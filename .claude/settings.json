@@ -9,5 +9,19 @@
   "enabledPlugins": {
     "claude-md-management@claude-plugins-official": true,
     "superpowers@claude-plugins-official": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/metadata-updater.sh",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
   }
 }
