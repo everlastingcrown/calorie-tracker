@@ -1,0 +1,28 @@
+port: 3000
+terminalPort: 14800
+directTerminalPort: 14801
+defaults:
+  runtime: tmux
+  agent: claude-code
+  workspace: worktree
+  notifiers:
+    - slack
+projects:
+  agent-orchestrator-template:
+    name: agent-orchestrator-template
+    sessionPrefix: aot
+    repo: everlastingcrown/agent-orchestrator-template
+    path: /workspaces/agent-orchestrator-template
+    defaultBranch: main
+    postCreate:
+      - "bash scripts/setup.sh"
+notifiers:
+  slack:
+    plugin: slack
+    webhookUrl: ${SLACK_WEBHOOK_URL}
+    channel: "#orchestrator"
+notificationRouting:
+  urgent: [slack] # Agent stuck, needs input, errored
+  action: [slack] # PR ready to merge
+  warning: [slack] # Auto-fix failed
+  info: [slack] # Summary, all done

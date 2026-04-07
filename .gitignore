@@ -1,0 +1,2 @@
+# Ignore local user settings
+.claude/settings.local.json

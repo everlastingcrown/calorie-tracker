@@ -1,0 +1,24 @@
+{
+  "name": "Agent Orchestrator Template",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/tailscale/codespace/tailscale": {
+      "version": "latest"
+    }
+  },
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y tmux supervisor && npm install -g pnpm @anthropic-ai/claude-code @composio/ao",
+  "postCreateCommand": "bash scripts/setup.sh",
+  "postStartCommand": "supervisord -c .devcontainer/supervisord.conf",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.formatOnSave": true
+      }
+    }
+  },
+  "remoteEnv": {
+    "TS_AUTH_KEY": "${localEnv:TS_AUTH_KEY}",
+    "SLACK_WEBHOOK_URL": "${localEnv:SLACK_WEBHOOK_URL}"
+  }
+}
