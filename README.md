@@ -1,4 +1,4 @@
-# agent-orchestrator-template
+# Calorie Tracker
 A template that installs the Agent Orchestrator with Claude Code, accessible using Tailscale.
 
 # First time setup

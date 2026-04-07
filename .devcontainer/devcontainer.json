@@ -1,5 +1,5 @@
 {
-  "name": "Agent Orchestrator Template",
+  "name": "Calorie Tracker",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {},
@@ -7,7 +7,7 @@
       "version": "latest"
     }
   },
-  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y tmux supervisor && npm install -g pnpm @anthropic-ai/claude-code @composio/ao",
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y tmux supervisor && npm install -g @anthropic-ai/claude-code @composio/ao",
   "postCreateCommand": "bash scripts/setup.sh",
   "postStartCommand": "supervisord -c .devcontainer/supervisord.conf",
   "customizations": {

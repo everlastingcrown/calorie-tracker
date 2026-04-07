@@ -8,11 +8,11 @@ defaults:
   notifiers:
     - slack
 projects:
-  agent-orchestrator-template:
-    name: agent-orchestrator-template
-    sessionPrefix: aot
-    repo: everlastingcrown/agent-orchestrator-template
-    path: /workspaces/agent-orchestrator-template
+  calorie-tracker:
+    name: calorie-tracker
+    sessionPrefix: ct
+    repo: everlastingcrown/calorie-tracker
+    path: /workspaces/calorie-tracker
     defaultBranch: main
     postCreate:
       - "bash scripts/setup.sh"
