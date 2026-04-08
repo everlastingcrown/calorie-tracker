@@ -1,0 +1,52 @@
+import { z } from 'zod';
+
+export const FoodItemSchema = z.object({
+  id: z.string().uuid(),
+  version: z.number().int().positive(),
+  name: z.string().min(1),
+  caloriesPer100g: z.number().nonnegative(),
+  servingSize: z.number().positive(),
+  servingUnit: z.string().min(1),
+  macros: z.object({
+    proteinG: z.number().nonnegative(),
+    carbsG: z.number().nonnegative(),
+    fatG: z.number().nonnegative(),
+  }),
+  micros: z.record(z.number().nonnegative()).optional(),
+});
+export type FoodItem = z.infer<typeof FoodItemSchema>;
+
+export const FoodEntrySchema = z.object({
+  id: z.string().uuid(),
+  foodItemId: z.string().uuid(),
+  foodItemVersion: z.number().int().positive(),
+  quantity: z.number().positive(),
+  mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
+});
+export type FoodEntry = z.infer<typeof FoodEntrySchema>;
+
+export const DailyLogSchema = z.object({
+  id: z.string().uuid(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(
+    (val) => {
+      const d = new Date(val + 'T00:00:00');
+      if (isNaN(d.getTime())) return false;
+      const [y, m, day] = val.split('-').map(Number);
+      return d.getFullYear() === y && d.getMonth() + 1 === m && d.getDate() === day;
+    },
+    { message: 'Invalid calendar date' }
+  ),
+  entryIds: z.array(z.string().uuid()),
+  calorieTarget: z.number().positive().optional(),
+  notes: z.string().optional(),
+});
+export type DailyLog = z.infer<typeof DailyLogSchema>;
+
+export const UserProfileSchema = z.object({
+  id: z.string().uuid(),
+  calorieTarget: z.number().positive(),
+  preferredUnits: z.enum(['metric', 'imperial']),
+  dietaryPreferences: z.array(z.string()).optional(),
+});
+export type UserProfile = z.infer<typeof UserProfileSchema>;
