@@ -1,3 +1,9 @@
+// Copied from node_modules/nativewind/node_modules/react-native-css-interop/types.d.ts
+// Required because react-native-css-interop is a nested dependency of nativewind and
+// TypeScript cannot resolve it from root node_modules.
+// When upgrading nativewind, verify this file matches:
+// node_modules/nativewind/node_modules/react-native-css-interop/types.d.ts
+
 import {
   ScrollViewProps,
   ScrollViewPropsAndroid,
