@@ -1,0 +1,23 @@
+import { create } from 'zustand';
+import { TargetsRepository } from '@/db/repositories/TargetsRepository';
+import { getDatabase } from '@/db/database';
+import type { Target } from '@/types';
+
+interface TargetsState {
+  currentTarget: Target | null;
+  loadCurrentTarget: (date: string) => void;
+  saveTarget: (target: Target) => void;
+}
+
+export const useTargetsStore = create<TargetsState>((set) => ({
+  currentTarget: null,
+  loadCurrentTarget: (date) => {
+    const repo = new TargetsRepository(getDatabase());
+    set({ currentTarget: repo.findCurrent(date) });
+  },
+  saveTarget: (target) => {
+    const repo = new TargetsRepository(getDatabase());
+    repo.save(target);
+    set({ currentTarget: target });
+  },
+}));
