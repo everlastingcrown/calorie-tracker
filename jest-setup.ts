@@ -1,1 +1,1 @@
-import '@testing-library/react-native/extend-expect';
+// @testing-library/react-native v13+ automatically extends jest matchers
