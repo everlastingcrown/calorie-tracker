@@ -35,4 +35,10 @@ export const DailyLogSchema = z.object({
 });
 export type DailyLog = z.infer<typeof DailyLogSchema>;
 
-export const UserProfileSchema = z.object({});
+export const UserProfileSchema = z.object({
+  id: z.string().uuid(),
+  calorieTarget: z.number().positive(),
+  preferredUnits: z.enum(['metric', 'imperial']),
+  dietaryPreferences: z.array(z.string()).optional(),
+});
+export type UserProfile = z.infer<typeof UserProfileSchema>;

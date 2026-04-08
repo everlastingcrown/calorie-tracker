@@ -204,3 +204,57 @@ describe('DailyLogSchema', () => {
     expect(result.success).toBe(false);
   });
 });
+
+const validUserProfile = {
+  id: '423e4567-e89b-12d3-a456-426614174003',
+  calorieTarget: 2000,
+  preferredUnits: 'metric' as const,
+};
+
+describe('UserProfileSchema', () => {
+  it('parses a valid user profile', () => {
+    const result = UserProfileSchema.safeParse(validUserProfile);
+    expect(result.success).toBe(true);
+  });
+
+  it('parses a profile with optional dietaryPreferences', () => {
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      dietaryPreferences: ['vegetarian', 'gluten-free'],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('parses a profile with an empty dietaryPreferences array', () => {
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      dietaryPreferences: [],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a non-UUID id', () => {
+    const result = UserProfileSchema.safeParse({ ...validUserProfile, id: 'not-a-uuid' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-positive calorieTarget', () => {
+    const result = UserProfileSchema.safeParse({ ...validUserProfile, calorieTarget: 0 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an invalid preferredUnits value', () => {
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      preferredUnits: 'cups',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts both metric and imperial', () => {
+    for (const preferredUnits of ['metric', 'imperial']) {
+      const result = UserProfileSchema.safeParse({ ...validUserProfile, preferredUnits });
+      expect(result.success).toBe(true);
+    }
+  });
+});
