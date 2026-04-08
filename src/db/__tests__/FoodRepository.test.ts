@@ -1,14 +1,6 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { FoodRepository } from '../repositories/FoodRepository';
 import type { Food } from '@/types';
-
-jest.mock('expo-sqlite', () => ({
-  openDatabaseSync: () => ({
-    execSync: jest.fn(),
-    getFirstSync: jest.fn(),
-    getAllSync: jest.fn(),
-    runSync: jest.fn(),
-  }),
-}));
 
 const mockFood: Food = {
   id: 'food-1',
@@ -23,14 +15,18 @@ const mockFood: Food = {
   createdAt: '2026-04-08T00:00:00.000Z',
 };
 
+const mockDb = {
+  execSync: jest.fn(),
+  getFirstSync: jest.fn(),
+  getAllSync: jest.fn(),
+  runSync: jest.fn(),
+} as unknown as SQLiteDatabase;
+
 describe('FoodRepository', () => {
   let repo: FoodRepository;
-  let mockDb: ReturnType<typeof import('expo-sqlite').openDatabaseSync>;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    const { getDatabase } = require('../database');
-    mockDb = getDatabase();
     repo = new FoodRepository(mockDb);
   });
 
@@ -39,7 +35,18 @@ describe('FoodRepository', () => {
       repo.create(mockFood);
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO foods'),
-        expect.arrayContaining([mockFood.id, mockFood.name])
+        [
+          mockFood.id,
+          mockFood.name,
+          mockFood.caloriesPer100g,
+          mockFood.proteinPer100g,
+          mockFood.carbsPer100g,
+          mockFood.fatPer100g,
+          mockFood.servingSizeG,
+          mockFood.barcode,
+          mockFood.source,
+          mockFood.createdAt,
+        ]
       );
     });
   });

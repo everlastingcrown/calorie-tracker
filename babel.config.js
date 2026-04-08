@@ -1,9 +1,14 @@
 module.exports = function (api) {
-  api.cache(true);
+  const isJest = api.env('test');
+  if (isJest) {
+    api.cache(false);
+  } else {
+    api.cache(true);
+  }
   return {
     presets: [
       ['babel-preset-expo', { jsxImportSource: 'nativewind' }],
     ],
-    plugins: ['nativewind/babel'],
+    plugins: isJest ? [] : ['nativewind/babel'],
   };
 };
