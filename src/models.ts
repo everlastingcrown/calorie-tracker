@@ -16,6 +16,15 @@ export const FoodItemSchema = z.object({
 });
 export type FoodItem = z.infer<typeof FoodItemSchema>;
 
-export const FoodEntrySchema = z.object({});
+export const FoodEntrySchema = z.object({
+  id: z.string().uuid(),
+  foodItemId: z.string().uuid(),
+  foodItemVersion: z.number().int().positive(),
+  quantity: z.number().positive(),
+  mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),
+});
+export type FoodEntry = z.infer<typeof FoodEntrySchema>;
+
 export const DailyLogSchema = z.object({});
 export const UserProfileSchema = z.object({});
