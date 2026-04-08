@@ -33,10 +33,12 @@ This repo uses an agent orchestrator (`agent-orchestrator.yaml`) to manage paral
 
 ## Commands
 
-No build/test/lint commands exist yet. Once the tech stack is chosen (#1) and the project is scaffolded (#2), update this section with:
-- Install dependencies
-- Run dev server
-- Run tests (all and single)
-- Lint and format
-- Build for production
-- Build Android APK
+- **Install dependencies**: `npm install`
+- **Dev server (web)**: `npx expo start --web`
+- **Dev server (all platforms)**: `npx expo start`
+- **Run on Android**: `npx expo run:android`
+- **Run on iOS**: `npx expo run:ios`
+- **Run all tests**: `npm test`
+- **Run a single test file**: `npm test -- <filename>`
+- **Type check**: `npx tsc --noEmit`
+- **Build Android APK (local)**: `eas build --platform android --local`
