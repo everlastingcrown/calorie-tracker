@@ -1,0 +1,37 @@
+export interface Food {
+  id: string;
+  name: string;
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  servingSizeG: number | null;
+  barcode: string | null;
+  source: 'user' | 'openfoodfacts' | 'usda';
+  createdAt: string; // ISO 8601
+}
+
+export interface DiaryEntry {
+  id: string;
+  foodId: string;
+  date: string; // YYYY-MM-DD
+  mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  quantityG: number;
+  createdAt: string; // ISO 8601
+}
+
+export interface Target {
+  id: string;
+  calories: number;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  effectiveFrom: string; // YYYY-MM-DD
+}
+
+export interface HealthReading {
+  type: 'active_calories' | 'resting_calories' | 'steps';
+  value: number;
+  date: string; // YYYY-MM-DD
+  source: string;
+}

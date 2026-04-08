@@ -1,2 +1,19 @@
 # Ignore local user settings
 .claude/settings.local.json
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+android/
+ios/
+
+# macOS
+.DS_Store
