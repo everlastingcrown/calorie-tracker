@@ -1,0 +1,72 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Food } from '@/types';
+
+interface FoodRow {
+  id: string;
+  name: string;
+  calories_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fat_per_100g: number;
+  serving_size_g: number | null;
+  barcode: string | null;
+  source: string;
+  created_at: string;
+}
+
+function rowToFood(row: FoodRow): Food {
+  return {
+    id: row.id,
+    name: row.name,
+    caloriesPer100g: row.calories_per_100g,
+    proteinPer100g: row.protein_per_100g,
+    carbsPer100g: row.carbs_per_100g,
+    fatPer100g: row.fat_per_100g,
+    servingSizeG: row.serving_size_g,
+    barcode: row.barcode,
+    source: row.source as Food['source'],
+    createdAt: row.created_at,
+  };
+}
+
+export class FoodRepository {
+  constructor(private db: SQLiteDatabase) {}
+
+  create(food: Food): void {
+    this.db.runSync(
+      `INSERT INTO foods
+        (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
+         fat_per_100g, serving_size_g, barcode, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        food.id,
+        food.name,
+        food.caloriesPer100g,
+        food.proteinPer100g,
+        food.carbsPer100g,
+        food.fatPer100g,
+        food.servingSizeG,
+        food.barcode,
+        food.source,
+        food.createdAt,
+      ]
+    );
+  }
+
+  findById(id: string): Food | null {
+    const row = this.db.getFirstSync<FoodRow>(
+      'SELECT * FROM foods WHERE id = ?',
+      [id]
+    );
+    return row ? rowToFood(row) : null;
+  }
+
+  findAll(): Food[] {
+    const rows = this.db.getAllSync<FoodRow>('SELECT * FROM foods ORDER BY name ASC');
+    return rows.map(rowToFood);
+  }
+
+  delete(id: string): void {
+    this.db.runSync('DELETE FROM foods WHERE id = ?', [id]);
+  }
+}
