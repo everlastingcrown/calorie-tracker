@@ -26,5 +26,13 @@ export const FoodEntrySchema = z.object({
 });
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;
 
-export const DailyLogSchema = z.object({});
+export const DailyLogSchema = z.object({
+  id: z.string().uuid(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  entryIds: z.array(z.string().uuid()),
+  calorieTarget: z.number().positive(),
+  notes: z.string().optional(),
+});
+export type DailyLog = z.infer<typeof DailyLogSchema>;
+
 export const UserProfileSchema = z.object({});

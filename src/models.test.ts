@@ -149,3 +149,58 @@ describe('FoodEntrySchema', () => {
     expect(result.success).toBe(false);
   });
 });
+
+const validDailyLog = {
+  id: '323e4567-e89b-12d3-a456-426614174002',
+  date: '2026-04-08',
+  entryIds: ['223e4567-e89b-12d3-a456-426614174001'],
+  calorieTarget: 2000,
+};
+
+describe('DailyLogSchema', () => {
+  it('parses a valid daily log', () => {
+    const result = DailyLogSchema.safeParse(validDailyLog);
+    expect(result.success).toBe(true);
+  });
+
+  it('parses a daily log with optional notes', () => {
+    const result = DailyLogSchema.safeParse({ ...validDailyLog, notes: 'Rest day' });
+    expect(result.success).toBe(true);
+  });
+
+  it('parses a daily log with an empty entryIds array', () => {
+    const result = DailyLogSchema.safeParse({ ...validDailyLog, entryIds: [] });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a non-UUID id', () => {
+    const result = DailyLogSchema.safeParse({ ...validDailyLog, id: 'not-a-uuid' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a date with a time component', () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      date: '2026-04-08T00:00:00',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a malformed date', () => {
+    const result = DailyLogSchema.safeParse({ ...validDailyLog, date: '08-04-2026' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-positive calorieTarget', () => {
+    const result = DailyLogSchema.safeParse({ ...validDailyLog, calorieTarget: 0 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects entryIds containing non-UUIDs', () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      entryIds: ['not-a-uuid'],
+    });
+    expect(result.success).toBe(false);
+  });
+});
