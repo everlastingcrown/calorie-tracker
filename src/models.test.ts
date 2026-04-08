@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { DailyLogSchema, FoodEntrySchema, FoodItemSchema, UserProfileSchema } from './models.js';
+
+const validFoodItem = {
+  id: '123e4567-e89b-12d3-a456-426614174000',
+  version: 1,
+  name: 'Chicken Breast',
+  caloriesPer100g: 165,
+  servingSize: 100,
+  servingUnit: 'g',
+  macros: { proteinG: 31, carbsG: 0, fatG: 3.6 },
+};
+
+describe('FoodItemSchema', () => {
+  it('parses a valid food item', () => {
+    const result = FoodItemSchema.safeParse(validFoodItem);
+    expect(result.success).toBe(true);
+  });
+
+  it('parses a food item with optional micros', () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      micros: { sodiumMg: 74, potassiumMg: 256 },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a non-UUID id', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, id: 'not-a-uuid' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects version 0', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, version: 0 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a non-integer version', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, version: 1.5 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an empty name', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, name: '' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects negative caloriesPer100g', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: -1 });
+    expect(result.success).toBe(false);
+  });
+
+  it('allows 0 caloriesPer100g', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: 0 });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects non-positive servingSize', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingSize: 0 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an empty servingUnit', () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingUnit: '' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects negative macro values', () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      macros: { proteinG: -1, carbsG: 0, fatG: 0 },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects negative micro values', () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      micros: { sodiumMg: -10 },
+    });
+    expect(result.success).toBe(false);
+  });
+});
