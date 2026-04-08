@@ -13,7 +13,15 @@ Key design principles:
 
 ## Project Status
 
-This is a greenfield project. Tech stack has not yet been chosen (tracked in GitHub issue #1). Check GitHub milestones and issues labelled `mvp` for current roadmap priorities.
+This is a greenfield project. The tech stack has been chosen (see `docs/adr/0001-tech-stack.md`):
+- **UI**: React 18 + TypeScript
+- **Build**: Vite
+- **Native**: Capacitor 6 (Android/iOS)
+- **Storage**: Dexie.js (IndexedDB)
+- **State**: Zustand
+- **Styling**: Tailwind CSS
+
+Project scaffolding is tracked in issue #2. Check GitHub milestones and issues labelled `mvp` for current roadmap priorities.
 
 ## Agent Orchestrator
 
