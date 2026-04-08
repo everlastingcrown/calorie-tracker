@@ -22,7 +22,7 @@ export const FoodEntrySchema = z.object({
   foodItemVersion: z.number().int().positive(),
   quantity: z.number().positive(),
   mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
-  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),
+  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
 });
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;
 

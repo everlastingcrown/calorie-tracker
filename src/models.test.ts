@@ -138,4 +138,14 @@ describe('FoodEntrySchema', () => {
     const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: 'not-a-date' });
     expect(result.success).toBe(false);
   });
+
+  it('rejects a timestamp with trailing garbage', () => {
+    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: '2026-04-08T12:30:00GARBAGE' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a non-integer foodItemVersion', () => {
+    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemVersion: 1.5 });
+    expect(result.success).toBe(false);
+  });
 });
