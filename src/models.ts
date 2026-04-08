@@ -28,9 +28,17 @@ export type FoodEntry = z.infer<typeof FoodEntrySchema>;
 
 export const DailyLogSchema = z.object({
   id: z.string().uuid(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(
+    (val) => {
+      const d = new Date(val + 'T00:00:00');
+      if (isNaN(d.getTime())) return false;
+      const [y, m, day] = val.split('-').map(Number);
+      return d.getFullYear() === y && d.getMonth() + 1 === m && d.getDate() === day;
+    },
+    { message: 'Invalid calendar date' }
+  ),
   entryIds: z.array(z.string().uuid()),
-  calorieTarget: z.number().positive(),
+  calorieTarget: z.number().positive().optional(),
   notes: z.string().optional(),
 });
 export type DailyLog = z.infer<typeof DailyLogSchema>;
