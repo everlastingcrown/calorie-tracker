@@ -4,7 +4,7 @@ set -euo pipefail
 echo "=== Environment Setup ==="
 echo ""
 
-# TODO: Add any setup script here (eg. `pnpm i` or `pip install`)
+npm install
 
 echo ""
 echo "=== Setup complete! ==="
