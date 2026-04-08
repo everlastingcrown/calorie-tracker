@@ -1,0 +1,47 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { DiaryEntry } from '@/types';
+
+interface DiaryRow {
+  id: string;
+  food_id: string;
+  date: string;
+  meal_type: string;
+  quantity_g: number;
+  created_at: string;
+}
+
+function rowToEntry(row: DiaryRow): DiaryEntry {
+  return {
+    id: row.id,
+    foodId: row.food_id,
+    date: row.date,
+    mealType: row.meal_type as DiaryEntry['mealType'],
+    quantityG: row.quantity_g,
+    createdAt: row.created_at,
+  };
+}
+
+export class DiaryRepository {
+  constructor(private db: SQLiteDatabase) {}
+
+  create(entry: DiaryEntry): void {
+    this.db.runSync(
+      `INSERT INTO diary_entries
+        (id, food_id, date, meal_type, quantity_g, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [entry.id, entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.createdAt]
+    );
+  }
+
+  findByDate(date: string): DiaryEntry[] {
+    const rows = this.db.getAllSync<DiaryRow>(
+      'SELECT * FROM diary_entries WHERE date = ? ORDER BY created_at ASC',
+      [date]
+    );
+    return rows.map(rowToEntry);
+  }
+
+  delete(id: string): void {
+    this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
+  }
+}
