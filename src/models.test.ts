@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { DailyLogSchema, FoodEntrySchema, FoodItemSchema, UserProfileSchema } from './models.js';
+import { DailyLogSchema, FoodEntrySchema, FoodItemSchema, UserProfileSchema } from './models';
 
 const validFoodItem = {
   id: '123e4567-e89b-12d3-a456-426614174000',
