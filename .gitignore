@@ -15,5 +15,9 @@ expo-env.d.ts
 android/
 ios/
 
+# Playwright
+test-results/
+playwright-report/
+
 # macOS
 .DS_Store

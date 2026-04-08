@@ -24,7 +24,7 @@ We will use the following stack:
 | Concern | Choice |
 |---|---|
 | Language | TypeScript |
-| Framework | React Native + Expo SDK 52 |
+| Framework | React Native + Expo SDK 55 |
 | Navigation | Expo Router |
 | Local storage | expo-sqlite |
 | State management | Zustand |

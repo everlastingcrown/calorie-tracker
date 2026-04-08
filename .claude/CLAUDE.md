@@ -14,7 +14,7 @@ Key design principles:
 ## Project Status
 
 This is a greenfield project. The tech stack has been chosen (see `docs/adr/0001-tech-stack.md`):
-- **Framework**: React Native + Expo SDK 52
+- **Framework**: React Native + Expo SDK 55
 - **Navigation**: Expo Router
 - **Storage**: expo-sqlite (via repository pattern)
 - **State**: Zustand
