@@ -26,3 +26,9 @@ notificationRouting:
   action: [slack] # PR ready to merge
   warning: [slack] # Auto-fix failed
   info: [slack] # Summary, all done
+reactions:
+  ci-failed:
+    auto: false
+    action: send-to-agent
+    retries: 2
+    escalateAfter: 2
