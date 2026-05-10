@@ -4,7 +4,7 @@ set -euo pipefail
 echo "=== Environment Setup ==="
 echo ""
 
-npm ci
+npm ci --include=dev
 
 echo ""
 echo "=== Setup complete! ==="
