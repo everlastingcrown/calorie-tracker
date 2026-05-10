@@ -41,6 +41,13 @@ export class DiaryRepository {
     return rows.map(rowToEntry);
   }
 
+  findAll(): DiaryEntry[] {
+    const rows = this.db.getAllSync<DiaryRow>(
+      'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'
+    );
+    return rows.map(rowToEntry);
+  }
+
   delete(id: string): void {
     this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
   }

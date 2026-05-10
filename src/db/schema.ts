@@ -36,5 +36,14 @@ export function initialiseSchema(): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_diary_date ON diary_entries(date);
+
+    CREATE TABLE IF NOT EXISTS user_profiles (
+      id TEXT PRIMARY KEY NOT NULL,
+      calorie_target REAL NOT NULL,
+      preferred_units TEXT NOT NULL DEFAULT 'metric',
+      dietary_preferences TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 }

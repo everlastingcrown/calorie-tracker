@@ -35,3 +35,12 @@ export interface HealthReading {
   date: string; // YYYY-MM-DD
   source: string;
 }
+
+export interface UserProfile {
+  id: string;
+  calorieTarget: number;
+  preferredUnits: 'metric' | 'imperial';
+  dietaryPreferences: string[];
+  createdAt: string; // ISO 8601
+  updatedAt: string; // ISO 8601
+}
