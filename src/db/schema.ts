@@ -1,4 +1,4 @@
-import { getDatabase } from './database';
+import { getDatabase } from "./database";
 
 export function initialiseSchema(): void {
   const db = getDatabase();

@@ -1,7 +1,7 @@
-import { create } from 'zustand';
-import { TargetsRepository } from '@/db/repositories/TargetsRepository';
-import { getDatabase } from '@/db/database';
-import type { Target } from '@/types';
+import { create } from "zustand";
+import { TargetsRepository } from "@/db/repositories/TargetsRepository";
+import { getDatabase } from "@/db/database";
+import type { Target } from "@/types";
 
 interface TargetsState {
   currentTarget: Target | null;

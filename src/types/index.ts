@@ -7,7 +7,7 @@ export interface Food {
   fatPer100g: number;
   servingSizeG: number | null;
   barcode: string | null;
-  source: 'user' | 'openfoodfacts' | 'usda';
+  source: "user" | "openfoodfacts" | "usda";
   createdAt: string; // ISO 8601
 }
 
@@ -15,7 +15,7 @@ export interface DiaryEntry {
   id: string;
   foodId: string;
   date: string; // YYYY-MM-DD
-  mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  mealType: "breakfast" | "lunch" | "dinner" | "snack";
   quantityG: number;
   createdAt: string; // ISO 8601
 }
@@ -30,7 +30,7 @@ export interface Target {
 }
 
 export interface HealthReading {
-  type: 'active_calories' | 'resting_calories' | 'steps';
+  type: "active_calories" | "resting_calories" | "steps";
   value: number;
   date: string; // YYYY-MM-DD
   source: string;
@@ -39,7 +39,7 @@ export interface HealthReading {
 export interface UserProfile {
   id: string;
   calorieTarget: number;
-  preferredUnits: 'metric' | 'imperial';
+  preferredUnits: "metric" | "imperial";
   dietaryPreferences: string[];
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601

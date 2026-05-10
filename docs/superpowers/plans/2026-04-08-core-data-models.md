@@ -91,26 +91,31 @@ git commit -m "chore: bootstrap typescript, zod, and vitest"
 - [ ] **Step 1: Create `src/models.test.ts` with FoodItem tests**
 
 ```typescript
-import { describe, expect, it } from 'vitest';
-import { DailyLogSchema, FoodEntrySchema, FoodItemSchema, UserProfileSchema } from './models.js';
+import { describe, expect, it } from "vitest";
+import {
+  DailyLogSchema,
+  FoodEntrySchema,
+  FoodItemSchema,
+  UserProfileSchema,
+} from "./models.js";
 
 const validFoodItem = {
-  id: '123e4567-e89b-12d3-a456-426614174000',
+  id: "123e4567-e89b-12d3-a456-426614174000",
   version: 1,
-  name: 'Chicken Breast',
+  name: "Chicken Breast",
   caloriesPer100g: 165,
   servingSize: 100,
-  servingUnit: 'g',
+  servingUnit: "g",
   macros: { proteinG: 31, carbsG: 0, fatG: 3.6 },
 };
 
-describe('FoodItemSchema', () => {
-  it('parses a valid food item', () => {
+describe("FoodItemSchema", () => {
+  it("parses a valid food item", () => {
     const result = FoodItemSchema.safeParse(validFoodItem);
     expect(result.success).toBe(true);
   });
 
-  it('parses a food item with optional micros', () => {
+  it("parses a food item with optional micros", () => {
     const result = FoodItemSchema.safeParse({
       ...validFoodItem,
       micros: { sodiumMg: 74, potassiumMg: 256 },
@@ -118,47 +123,62 @@ describe('FoodItemSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects a non-UUID id', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, id: 'not-a-uuid' });
+  it("rejects a non-UUID id", () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      id: "not-a-uuid",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects version 0', () => {
+  it("rejects version 0", () => {
     const result = FoodItemSchema.safeParse({ ...validFoodItem, version: 0 });
     expect(result.success).toBe(false);
   });
 
-  it('rejects a non-integer version', () => {
+  it("rejects a non-integer version", () => {
     const result = FoodItemSchema.safeParse({ ...validFoodItem, version: 1.5 });
     expect(result.success).toBe(false);
   });
 
-  it('rejects an empty name', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, name: '' });
+  it("rejects an empty name", () => {
+    const result = FoodItemSchema.safeParse({ ...validFoodItem, name: "" });
     expect(result.success).toBe(false);
   });
 
-  it('rejects negative caloriesPer100g', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: -1 });
+  it("rejects negative caloriesPer100g", () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      caloriesPer100g: -1,
+    });
     expect(result.success).toBe(false);
   });
 
-  it('allows 0 caloriesPer100g', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: 0 });
+  it("allows 0 caloriesPer100g", () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      caloriesPer100g: 0,
+    });
     expect(result.success).toBe(true);
   });
 
-  it('rejects non-positive servingSize', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingSize: 0 });
+  it("rejects non-positive servingSize", () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      servingSize: 0,
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects an empty servingUnit', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingUnit: '' });
+  it("rejects an empty servingUnit", () => {
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      servingUnit: "",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects negative macro values', () => {
+  it("rejects negative macro values", () => {
     const result = FoodItemSchema.safeParse({
       ...validFoodItem,
       macros: { proteinG: -1, carbsG: 0, fatG: 0 },
@@ -166,7 +186,7 @@ describe('FoodItemSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects negative micro values', () => {
+  it("rejects negative micro values", () => {
     const result = FoodItemSchema.safeParse({
       ...validFoodItem,
       micros: { sodiumMg: -10 },
@@ -179,7 +199,7 @@ describe('FoodItemSchema', () => {
 - [ ] **Step 2: Create `src/models.ts` with empty export to confirm test file loads**
 
 ```typescript
-import { z } from 'zod';
+import { z } from "zod";
 
 export const FoodItemSchema = z.object({});
 export type FoodItem = z.infer<typeof FoodItemSchema>;
@@ -196,7 +216,7 @@ Expected: FAIL — multiple FoodItemSchema tests failing (missing fields, wrong 
 Replace the contents of `src/models.ts` with:
 
 ```typescript
-import { z } from 'zod';
+import { z } from "zod";
 
 export const FoodItemSchema = z.object({
   id: z.string().uuid(),
@@ -243,59 +263,80 @@ Add after the existing `FoodItemSchema` describe block:
 
 ```typescript
 const validFoodEntry = {
-  id: '223e4567-e89b-12d3-a456-426614174001',
-  foodItemId: '123e4567-e89b-12d3-a456-426614174000',
+  id: "223e4567-e89b-12d3-a456-426614174001",
+  foodItemId: "123e4567-e89b-12d3-a456-426614174000",
   foodItemVersion: 1,
   quantity: 1.5,
-  mealType: 'lunch' as const,
-  timestamp: '2026-04-08T12:30:00',
+  mealType: "lunch" as const,
+  timestamp: "2026-04-08T12:30:00",
 };
 
-describe('FoodEntrySchema', () => {
-  it('parses a valid food entry', () => {
+describe("FoodEntrySchema", () => {
+  it("parses a valid food entry", () => {
     const result = FoodEntrySchema.safeParse(validFoodEntry);
     expect(result.success).toBe(true);
   });
 
-  it('rejects a non-UUID id', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, id: 'not-a-uuid' });
+  it("rejects a non-UUID id", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      id: "not-a-uuid",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects a non-UUID foodItemId', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemId: 'bad' });
+  it("rejects a non-UUID foodItemId", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      foodItemId: "bad",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects foodItemVersion 0', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemVersion: 0 });
+  it("rejects foodItemVersion 0", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      foodItemVersion: 0,
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects non-positive quantity', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, quantity: 0 });
+  it("rejects non-positive quantity", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      quantity: 0,
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects an invalid mealType', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, mealType: 'brunch' });
+  it("rejects an invalid mealType", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      mealType: "brunch",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('accepts all valid mealType values', () => {
-    for (const mealType of ['breakfast', 'lunch', 'dinner', 'snack']) {
+  it("accepts all valid mealType values", () => {
+    for (const mealType of ["breakfast", "lunch", "dinner", "snack"]) {
       const result = FoodEntrySchema.safeParse({ ...validFoodEntry, mealType });
       expect(result.success).toBe(true);
     }
   });
 
-  it('rejects a timestamp without date and time', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: '2026-04-08' });
+  it("rejects a timestamp without date and time", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      timestamp: "2026-04-08",
+    });
     expect(result.success).toBe(false);
   });
 
-  it('rejects a malformed timestamp', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: 'not-a-date' });
+  it("rejects a malformed timestamp", () => {
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      timestamp: "not-a-date",
+    });
     expect(result.success).toBe(false);
   });
 });
@@ -317,7 +358,7 @@ export const FoodEntrySchema = z.object({
   foodItemId: z.string().uuid(),
   foodItemVersion: z.number().int().positive(),
   quantity: z.number().positive(),
-  mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
   timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),
 });
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;
@@ -351,55 +392,67 @@ Add after the `FoodEntrySchema` describe block:
 
 ```typescript
 const validDailyLog = {
-  id: '323e4567-e89b-12d3-a456-426614174002',
-  date: '2026-04-08',
-  entryIds: ['223e4567-e89b-12d3-a456-426614174001'],
+  id: "323e4567-e89b-12d3-a456-426614174002",
+  date: "2026-04-08",
+  entryIds: ["223e4567-e89b-12d3-a456-426614174001"],
   calorieTarget: 2000,
 };
 
-describe('DailyLogSchema', () => {
-  it('parses a valid daily log', () => {
+describe("DailyLogSchema", () => {
+  it("parses a valid daily log", () => {
     const result = DailyLogSchema.safeParse(validDailyLog);
     expect(result.success).toBe(true);
   });
 
-  it('parses a daily log with optional notes', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, notes: 'Rest day' });
+  it("parses a daily log with optional notes", () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      notes: "Rest day",
+    });
     expect(result.success).toBe(true);
   });
 
-  it('parses a daily log with an empty entryIds array', () => {
+  it("parses a daily log with an empty entryIds array", () => {
     const result = DailyLogSchema.safeParse({ ...validDailyLog, entryIds: [] });
     expect(result.success).toBe(true);
   });
 
-  it('rejects a non-UUID id', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, id: 'not-a-uuid' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects a date with a time component', () => {
+  it("rejects a non-UUID id", () => {
     const result = DailyLogSchema.safeParse({
       ...validDailyLog,
-      date: '2026-04-08T00:00:00',
+      id: "not-a-uuid",
     });
     expect(result.success).toBe(false);
   });
 
-  it('rejects a malformed date', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, date: '08-04-2026' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects non-positive calorieTarget', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, calorieTarget: 0 });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects entryIds containing non-UUIDs', () => {
+  it("rejects a date with a time component", () => {
     const result = DailyLogSchema.safeParse({
       ...validDailyLog,
-      entryIds: ['not-a-uuid'],
+      date: "2026-04-08T00:00:00",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a malformed date", () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      date: "08-04-2026",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects non-positive calorieTarget", () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      calorieTarget: 0,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects entryIds containing non-UUIDs", () => {
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      entryIds: ["not-a-uuid"],
     });
     expect(result.success).toBe(false);
   });
@@ -455,26 +508,26 @@ Add after the `DailyLogSchema` describe block:
 
 ```typescript
 const validUserProfile = {
-  id: '423e4567-e89b-12d3-a456-426614174003',
+  id: "423e4567-e89b-12d3-a456-426614174003",
   calorieTarget: 2000,
-  preferredUnits: 'metric' as const,
+  preferredUnits: "metric" as const,
 };
 
-describe('UserProfileSchema', () => {
-  it('parses a valid user profile', () => {
+describe("UserProfileSchema", () => {
+  it("parses a valid user profile", () => {
     const result = UserProfileSchema.safeParse(validUserProfile);
     expect(result.success).toBe(true);
   });
 
-  it('parses a profile with optional dietaryPreferences', () => {
+  it("parses a profile with optional dietaryPreferences", () => {
     const result = UserProfileSchema.safeParse({
       ...validUserProfile,
-      dietaryPreferences: ['vegetarian', 'gluten-free'],
+      dietaryPreferences: ["vegetarian", "gluten-free"],
     });
     expect(result.success).toBe(true);
   });
 
-  it('parses a profile with an empty dietaryPreferences array', () => {
+  it("parses a profile with an empty dietaryPreferences array", () => {
     const result = UserProfileSchema.safeParse({
       ...validUserProfile,
       dietaryPreferences: [],
@@ -482,27 +535,36 @@ describe('UserProfileSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects a non-UUID id', () => {
-    const result = UserProfileSchema.safeParse({ ...validUserProfile, id: 'not-a-uuid' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects non-positive calorieTarget', () => {
-    const result = UserProfileSchema.safeParse({ ...validUserProfile, calorieTarget: 0 });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects an invalid preferredUnits value', () => {
+  it("rejects a non-UUID id", () => {
     const result = UserProfileSchema.safeParse({
       ...validUserProfile,
-      preferredUnits: 'cups',
+      id: "not-a-uuid",
     });
     expect(result.success).toBe(false);
   });
 
-  it('accepts both metric and imperial', () => {
-    for (const preferredUnits of ['metric', 'imperial']) {
-      const result = UserProfileSchema.safeParse({ ...validUserProfile, preferredUnits });
+  it("rejects non-positive calorieTarget", () => {
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      calorieTarget: 0,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects an invalid preferredUnits value", () => {
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      preferredUnits: "cups",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts both metric and imperial", () => {
+    for (const preferredUnits of ["metric", "imperial"]) {
+      const result = UserProfileSchema.safeParse({
+        ...validUserProfile,
+        preferredUnits,
+      });
       expect(result.success).toBe(true);
     }
   });
@@ -523,7 +585,7 @@ Add after the `DailyLog` type export:
 export const UserProfileSchema = z.object({
   id: z.string().uuid(),
   calorieTarget: z.number().positive(),
-  preferredUnits: z.enum(['metric', 'imperial']),
+  preferredUnits: z.enum(["metric", "imperial"]),
   dietaryPreferences: z.array(z.string()).optional(),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;

@@ -1,5 +1,5 @@
-import type { IHealthService } from './HealthService';
-import type { HealthReading } from '@/types';
+import type { IHealthService } from "./HealthService";
+import type { HealthReading } from "@/types";
 
 export class AppleHealthService implements IHealthService {
   async isAvailable(): Promise<boolean> {

@@ -52,9 +52,7 @@ export class TargetsRepository {
   }
 
   findAll(): Target[] {
-    const rows = this.db.getAllSync<TargetRow>(
-      'SELECT * FROM targets ORDER BY effective_from ASC'
-    );
+    const rows = this.db.getAllSync<TargetRow>('SELECT * FROM targets ORDER BY effective_from ASC');
     return rows.map(rowToTarget);
   }
 }

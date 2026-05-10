@@ -1,14 +1,14 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { UserProfileRepository } from '../repositories/UserProfileRepository';
-import type { UserProfile } from '@/types';
+import type { SQLiteDatabase } from "expo-sqlite";
+import { UserProfileRepository } from "../repositories/UserProfileRepository";
+import type { UserProfile } from "@/types";
 
 const mockProfile: UserProfile = {
-  id: 'profile-1',
+  id: "profile-1",
   calorieTarget: 2000,
-  preferredUnits: 'metric',
-  dietaryPreferences: ['vegetarian'],
-  createdAt: '2026-05-01T00:00:00.000Z',
-  updatedAt: '2026-05-01T00:00:00.000Z',
+  preferredUnits: "metric",
+  dietaryPreferences: ["vegetarian"],
+  createdAt: "2026-05-01T00:00:00.000Z",
+  updatedAt: "2026-05-01T00:00:00.000Z",
 };
 
 const mockDb = {
@@ -18,7 +18,7 @@ const mockDb = {
   runSync: jest.fn(),
 } as unknown as SQLiteDatabase;
 
-describe('UserProfileRepository', () => {
+describe("UserProfileRepository", () => {
   let repo: UserProfileRepository;
 
   beforeEach(() => {
@@ -26,11 +26,11 @@ describe('UserProfileRepository', () => {
     repo = new UserProfileRepository(mockDb);
   });
 
-  describe('save', () => {
-    it('inserts a user profile into the database', () => {
+  describe("save", () => {
+    it("inserts a user profile into the database", () => {
       repo.save(mockProfile);
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO user_profiles'),
+        expect.stringContaining("INSERT INTO user_profiles"),
         [
           mockProfile.id,
           mockProfile.calorieTarget,
@@ -38,27 +38,27 @@ describe('UserProfileRepository', () => {
           JSON.stringify(mockProfile.dietaryPreferences),
           mockProfile.createdAt,
           mockProfile.updatedAt,
-        ]
+        ],
       );
     });
 
-    it('upserts an existing profile on conflict', () => {
+    it("upserts an existing profile on conflict", () => {
       repo.save(mockProfile);
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('ON CONFLICT(id) DO UPDATE SET'),
-        expect.any(Array)
+        expect.stringContaining("ON CONFLICT(id) DO UPDATE SET"),
+        expect.any(Array),
       );
     });
   });
 
-  describe('find', () => {
-    it('returns null when no profile exists', () => {
+  describe("find", () => {
+    it("returns null when no profile exists", () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue(null);
       const result = repo.find();
       expect(result).toBeNull();
     });
 
-    it('returns a UserProfile when found', () => {
+    it("returns a UserProfile when found", () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockProfile.id,
         calorie_target: mockProfile.calorieTarget,
@@ -71,7 +71,7 @@ describe('UserProfileRepository', () => {
       expect(result).toEqual(mockProfile);
     });
 
-    it('correctly parses dietary_preferences JSON array', () => {
+    it("correctly parses dietary_preferences JSON array", () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockProfile.id,
         calorie_target: mockProfile.calorieTarget,
@@ -81,7 +81,7 @@ describe('UserProfileRepository', () => {
         updated_at: mockProfile.updatedAt,
       });
       const result = repo.find();
-      expect(result?.dietaryPreferences).toEqual(['vegan', 'gluten-free']);
+      expect(result?.dietaryPreferences).toEqual(["vegan", "gluten-free"]);
     });
   });
 });

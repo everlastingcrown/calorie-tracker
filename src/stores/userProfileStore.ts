@@ -1,7 +1,7 @@
-import { create } from 'zustand';
-import { UserProfileRepository } from '@/db/repositories/UserProfileRepository';
-import { getDatabase } from '@/db/database';
-import type { UserProfile } from '@/types';
+import { create } from "zustand";
+import { UserProfileRepository } from "@/db/repositories/UserProfileRepository";
+import { getDatabase } from "@/db/database";
+import type { UserProfile } from "@/types";
 
 interface UserProfileState {
   profile: UserProfile | null;

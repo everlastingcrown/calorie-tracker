@@ -1,4 +1,4 @@
-import type { Food } from '@/types';
+import type { Food } from "@/types";
 
 export interface IFoodSearchService {
   search(query: string): Promise<Food[]>;

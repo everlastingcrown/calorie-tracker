@@ -1,14 +1,14 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { DiaryRepository } from '../repositories/DiaryRepository';
-import type { DiaryEntry } from '@/types';
+import type { SQLiteDatabase } from "expo-sqlite";
+import { DiaryRepository } from "../repositories/DiaryRepository";
+import type { DiaryEntry } from "@/types";
 
 const mockEntry: DiaryEntry = {
-  id: 'entry-1',
-  foodId: 'food-1',
-  date: '2026-04-08',
-  mealType: 'lunch',
+  id: "entry-1",
+  foodId: "food-1",
+  date: "2026-04-08",
+  mealType: "lunch",
   quantityG: 150,
-  createdAt: '2026-04-08T12:00:00.000Z',
+  createdAt: "2026-04-08T12:00:00.000Z",
 };
 
 const mockDb = {
@@ -18,7 +18,7 @@ const mockDb = {
   runSync: jest.fn(),
 } as unknown as SQLiteDatabase;
 
-describe('DiaryRepository', () => {
+describe("DiaryRepository", () => {
   let repo: DiaryRepository;
 
   beforeEach(() => {
@@ -26,11 +26,11 @@ describe('DiaryRepository', () => {
     repo = new DiaryRepository(mockDb);
   });
 
-  describe('create', () => {
-    it('inserts a diary entry into the database', () => {
+  describe("create", () => {
+    it("inserts a diary entry into the database", () => {
       repo.create(mockEntry);
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO diary_entries'),
+        expect.stringContaining("INSERT INTO diary_entries"),
         [
           mockEntry.id,
           mockEntry.foodId,
@@ -38,13 +38,13 @@ describe('DiaryRepository', () => {
           mockEntry.mealType,
           mockEntry.quantityG,
           mockEntry.createdAt,
-        ]
+        ],
       );
     });
   });
 
-  describe('findByDate', () => {
-    it('returns all entries for a given date', () => {
+  describe("findByDate", () => {
+    it("returns all entries for a given date", () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([
         {
           id: mockEntry.id,
@@ -55,24 +55,24 @@ describe('DiaryRepository', () => {
           created_at: mockEntry.createdAt,
         },
       ]);
-      const results = repo.findByDate('2026-04-08');
+      const results = repo.findByDate("2026-04-08");
       expect(results).toHaveLength(1);
       expect(results[0]).toEqual(mockEntry);
     });
 
-    it('returns an empty array when no entries exist for the date', () => {
+    it("returns an empty array when no entries exist for the date", () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
-      const results = repo.findByDate('2026-01-01');
+      const results = repo.findByDate("2026-01-01");
       expect(results).toHaveLength(0);
     });
   });
 
-  describe('delete', () => {
-    it('deletes a diary entry by id', () => {
+  describe("delete", () => {
+    it("deletes a diary entry by id", () => {
       repo.delete(mockEntry.id);
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('DELETE FROM diary_entries'),
-        [mockEntry.id]
+        expect.stringContaining("DELETE FROM diary_entries"),
+        [mockEntry.id],
       );
     });
   });
