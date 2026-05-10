@@ -54,10 +54,10 @@ Tailwind CSS utility classes for React Native via NativeWind. Provides consisten
 
 ### Health Integrations
 
-| Platform | Library |
-|---|---|
-| iOS | `react-native-health` (HealthKit) |
-| Android | `react-native-health-connect` (Health Connect) |
+| Platform | Library                                        |
+| -------- | ---------------------------------------------- |
+| iOS      | `react-native-health` (HealthKit)              |
+| Android  | `react-native-health-connect` (Health Connect) |
 
 Both are accessed through a shared `HealthService` interface. Platform-specific implementations are swapped at runtime — UI code never imports platform-specific health libraries directly.
 
@@ -117,18 +117,18 @@ Food database search results are never persisted without explicit user action.
 
 ## Development Workflow
 
-| Task | Command |
-|---|---|
-| Start dev server | `npx expo start` |
-| Run on Android | `npx expo run:android` |
-| Run on iOS | `npx expo run:ios` |
-| Run on web | `npx expo start --web` |
+| Task                      | Command                                |
+| ------------------------- | -------------------------------------- |
+| Start dev server          | `npx expo start`                       |
+| Run on Android            | `npx expo run:android`                 |
+| Run on iOS                | `npx expo run:ios`                     |
+| Run on web                | `npx expo start --web`                 |
 | Build Android APK (local) | `eas build --platform android --local` |
 
 ## Alternatives Considered
 
-| Option | Why Not Chosen |
-|---|---|
+| Option                   | Why Not Chosen                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | React + Vite + Capacitor | Health service integration (HealthKit, Health Connect) has no well-maintained Capacitor plugins; would require custom native code |
-| Flutter | Dart rather than TypeScript; smaller ecosystem for this use case |
-| SvelteKit + Capacitor | Same health integration weakness as Capacitor; smaller ecosystem |
+| Flutter                  | Dart rather than TypeScript; smaller ecosystem for this use case                                                                  |
+| SvelteKit + Capacitor    | Same health integration weakness as Capacitor; smaller ecosystem                                                                  |

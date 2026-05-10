@@ -54,10 +54,7 @@ export class FoodRepository {
   }
 
   findById(id: string): Food | null {
-    const row = this.db.getFirstSync<FoodRow>(
-      'SELECT * FROM foods WHERE id = ?',
-      [id]
-    );
+    const row = this.db.getFirstSync<FoodRow>('SELECT * FROM foods WHERE id = ?', [id]);
     return row ? rowToFood(row) : null;
   }
 

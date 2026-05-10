@@ -28,13 +28,13 @@ const FoodItemSchema = z.object({
   name: z.string().min(1),
   caloriesPer100g: z.number().nonnegative(),
   servingSize: z.number().positive(),
-  servingUnit: z.string().min(1),  // e.g. "g", "ml", "oz"
+  servingUnit: z.string().min(1), // e.g. "g", "ml", "oz"
   macros: z.object({
     proteinG: z.number().nonnegative(),
     carbsG: z.number().nonnegative(),
     fatG: z.number().nonnegative(),
   }),
-  micros: z.record(z.number().nonnegative()).optional(),  // e.g. { sodiumMg: 200 }
+  micros: z.record(z.number().nonnegative()).optional(), // e.g. { sodiumMg: 200 }
 });
 type FoodItem = z.infer<typeof FoodItemSchema>;
 ```
@@ -52,9 +52,9 @@ const FoodEntrySchema = z.object({
   id: z.string().uuid(),
   foodItemId: z.string().uuid(),
   foodItemVersion: z.number().int().positive(),
-  quantity: z.number().positive(),  // multiplier of FoodItem.servingSize
+  quantity: z.number().positive(), // multiplier of FoodItem.servingSize
   mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
-  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),  // ISO 8601
+  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/), // ISO 8601
 });
 type FoodEntry = z.infer<typeof FoodEntrySchema>;
 ```
@@ -69,7 +69,7 @@ Represents a single calendar day of food logging.
 ```ts
 const DailyLogSchema = z.object({
   id: z.string().uuid(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),  // ISO 8601 date, e.g. "2026-04-08"
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // ISO 8601 date, e.g. "2026-04-08"
   entryIds: z.array(z.string().uuid()),
   calorieTarget: z.number().positive(),
   notes: z.string().optional(),
@@ -89,7 +89,7 @@ const UserProfileSchema = z.object({
   id: z.string().uuid(),
   calorieTarget: z.number().positive(),
   preferredUnits: z.enum(['metric', 'imperial']),
-  dietaryPreferences: z.array(z.string()).optional(),  // e.g. ["vegetarian", "gluten-free"]
+  dietaryPreferences: z.array(z.string()).optional(), // e.g. ["vegetarian", "gluten-free"]
 });
 type UserProfile = z.infer<typeof UserProfileSchema>;
 ```

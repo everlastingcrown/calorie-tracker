@@ -12,18 +12,19 @@
 
 ## File Map
 
-| Action | Path | Responsibility |
-|--------|------|----------------|
-| Create | `package.json` | Project metadata, deps, test script |
-| Create | `tsconfig.json` | TypeScript compiler config |
-| Create | `src/models.ts` | All Zod schemas and inferred types |
-| Create | `src/models.test.ts` | Vitest tests for all schemas |
+| Action | Path                 | Responsibility                      |
+| ------ | -------------------- | ----------------------------------- |
+| Create | `package.json`       | Project metadata, deps, test script |
+| Create | `tsconfig.json`      | TypeScript compiler config          |
+| Create | `src/models.ts`      | All Zod schemas and inferred types  |
+| Create | `src/models.test.ts` | Vitest tests for all schemas        |
 
 ---
 
 ## Task 1: Bootstrap TypeScript + Zod + Vitest
 
 **Files:**
+
 - Create: `package.json`
 - Create: `tsconfig.json`
 
@@ -83,6 +84,7 @@ git commit -m "chore: bootstrap typescript, zod, and vitest"
 ## Task 2: FoodItem schema (TDD)
 
 **Files:**
+
 - Create: `src/models.test.ts`
 - Create: `src/models.ts`
 
@@ -231,6 +233,7 @@ git commit -m "feat: add FoodItem schema and type"
 ## Task 3: FoodEntry schema (TDD)
 
 **Files:**
+
 - Modify: `src/models.test.ts`
 - Modify: `src/models.ts`
 
@@ -338,6 +341,7 @@ git commit -m "feat: add FoodEntry schema and type"
 ## Task 4: DailyLog schema (TDD)
 
 **Files:**
+
 - Modify: `src/models.test.ts`
 - Modify: `src/models.ts`
 
@@ -441,6 +445,7 @@ git commit -m "feat: add DailyLog schema and type"
 ## Task 5: UserProfile schema (TDD)
 
 **Files:**
+
 - Modify: `src/models.test.ts`
 - Modify: `src/models.ts`
 

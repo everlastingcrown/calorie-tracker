@@ -29,7 +29,14 @@ export class TargetsRepository {
       `INSERT INTO targets
         (id, calories, protein_g, carbs_g, fat_g, effective_from)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [target.id, target.calories, target.proteinG, target.carbsG, target.fatG, target.effectiveFrom]
+      [
+        target.id,
+        target.calories,
+        target.proteinG,
+        target.carbsG,
+        target.fatG,
+        target.effectiveFrom,
+      ]
     );
   }
 

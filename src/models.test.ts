@@ -139,7 +139,10 @@ describe('FoodEntrySchema', () => {
   });
 
   it('rejects a timestamp with trailing garbage', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: '2026-04-08T12:30:00GARBAGE' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      timestamp: '2026-04-08T12:30:00GARBAGE',
+    });
     expect(result.success).toBe(false);
   });
 

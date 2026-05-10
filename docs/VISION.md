@@ -3,6 +3,7 @@
 Calorie Tracker is an application, available on web, Android and iOS, that tracks calories from food intake and body calorie burn.
 
 The key features this app will support are:
+
 - Ability to add individual food items
 - Search food items from a variety of food databases
 - Intuative and easy to use UI that makes it easy to quickly add food items

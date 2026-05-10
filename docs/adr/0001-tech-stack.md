@@ -21,17 +21,17 @@ Google Drive / OneDrive sync is **out of scope for MVP**.
 
 We will use the following stack:
 
-| Concern | Choice |
-|---|---|
-| Language | TypeScript |
-| Framework | React Native + Expo SDK 55 |
-| Navigation | Expo Router |
-| Local storage | expo-sqlite |
-| State management | Zustand |
-| Styling | NativeWind (Tailwind for React Native) |
-| Health (iOS) | `react-native-health` (HealthKit) |
+| Concern          | Choice                                         |
+| ---------------- | ---------------------------------------------- |
+| Language         | TypeScript                                     |
+| Framework        | React Native + Expo SDK 55                     |
+| Navigation       | Expo Router                                    |
+| Local storage    | expo-sqlite                                    |
+| State management | Zustand                                        |
+| Styling          | NativeWind (Tailwind for React Native)         |
+| Health (iOS)     | `react-native-health` (HealthKit)              |
 | Health (Android) | `react-native-health-connect` (Health Connect) |
-| Builds | Expo local builds (no EAS required) |
+| Builds           | Expo local builds (no EAS required)            |
 
 ### Architecture
 
