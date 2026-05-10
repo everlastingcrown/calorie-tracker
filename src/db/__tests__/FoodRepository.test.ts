@@ -33,21 +33,18 @@ describe('FoodRepository', () => {
   describe('create', () => {
     it('inserts a food record into the database', () => {
       repo.create(mockFood);
-      expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO foods'),
-        [
-          mockFood.id,
-          mockFood.name,
-          mockFood.caloriesPer100g,
-          mockFood.proteinPer100g,
-          mockFood.carbsPer100g,
-          mockFood.fatPer100g,
-          mockFood.servingSizeG,
-          mockFood.barcode,
-          mockFood.source,
-          mockFood.createdAt,
-        ]
-      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'), [
+        mockFood.id,
+        mockFood.name,
+        mockFood.caloriesPer100g,
+        mockFood.proteinPer100g,
+        mockFood.carbsPer100g,
+        mockFood.fatPer100g,
+        mockFood.servingSizeG,
+        mockFood.barcode,
+        mockFood.source,
+        mockFood.createdAt,
+      ]);
     });
   });
 
@@ -101,10 +98,9 @@ describe('FoodRepository', () => {
   describe('delete', () => {
     it('deletes a food record by id', () => {
       repo.delete(mockFood.id);
-      expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('DELETE FROM foods'),
-        [mockFood.id]
-      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'), [
+        mockFood.id,
+      ]);
     });
   });
 });

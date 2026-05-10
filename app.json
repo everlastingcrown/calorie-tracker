@@ -20,12 +20,7 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": [
-      "expo-router",
-      "expo-sqlite",
-      "expo-asset",
-      "expo-font"
-    ],
+    "plugins": ["expo-router", "expo-sqlite", "expo-asset", "expo-font"],
     "experiments": {
       "typedRoutes": true
     }

@@ -13,6 +13,7 @@
 ## File Map
 
 ### Root config (created/modified)
+
 - Create: `package.json`
 - Create: `app.json` — Expo app config
 - Create: `tsconfig.json`
@@ -24,6 +25,7 @@
 - Modify: `scripts/setup.sh` — add `npm install`
 
 ### App shell (Expo Router)
+
 - Create: `app/_layout.tsx` — root layout, DB initialisation
 - Create: `app/(tabs)/_layout.tsx` — bottom tab navigator
 - Create: `app/(tabs)/index.tsx` — Diary tab (placeholder)
@@ -31,9 +33,11 @@
 - Create: `app/(tabs)/settings.tsx` — Settings tab (placeholder)
 
 ### Types
+
 - Create: `src/types/index.ts` — Food, DiaryEntry, Target, HealthReading interfaces
 
 ### Database layer
+
 - Create: `src/db/database.ts` — SQLite instance singleton
 - Create: `src/db/schema.ts` — schema creation + migrations
 - Create: `src/db/repositories/FoodRepository.ts`
@@ -44,6 +48,7 @@
 - Create: `src/db/__tests__/TargetsRepository.test.ts`
 
 ### Services
+
 - Create: `src/services/health/HealthService.ts` — interface
 - Create: `src/services/health/AppleHealthService.ts` — iOS stub
 - Create: `src/services/health/GoogleHealthService.ts` — Android stub
@@ -55,6 +60,7 @@
 - Create: `src/services/food-search/__tests__/foodSearchResolver.test.ts`
 
 ### Stores
+
 - Create: `src/stores/foodStore.ts`
 - Create: `src/stores/diaryStore.ts`
 - Create: `src/stores/targetsStore.ts`
@@ -64,6 +70,7 @@
 ## Task 1: Initialise Expo project
 
 **Files:**
+
 - Create: `package.json`
 - Create: `app.json`
 - Create: `tsconfig.json`
@@ -133,10 +140,7 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": [
-      "expo-router",
-      "expo-sqlite"
-    ],
+    "plugins": ["expo-router", "expo-sqlite"],
     "experiments": {
       "typedRoutes": true
     }
@@ -155,12 +159,7 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".expo/types/**/*.d.ts",
-    "expo-env.d.ts"
-  ]
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.d.ts", "expo-env.d.ts"]
 }
 ```
 
@@ -212,6 +211,7 @@ git commit -m "chore: initialise Expo project"
 ## Task 2: Configure Babel, Metro, Tailwind, and Jest
 
 **Files:**
+
 - Create: `babel.config.js`
 - Create: `tailwind.config.js`
 - Create: `metro.config.js`
@@ -224,9 +224,7 @@ git commit -m "chore: initialise Expo project"
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: [
-      ['babel-preset-expo', { jsxImportSource: 'nativewind' }],
-    ],
+    presets: [['babel-preset-expo', { jsxImportSource: 'nativewind' }]],
     plugins: ['nativewind/babel'],
   };
 };
@@ -306,6 +304,7 @@ git commit -m "chore: configure NativeWind, Metro, and Jest"
 ## Task 3: Create the app shell with Expo Router
 
 **Files:**
+
 - Create: `app/_layout.tsx`
 - Create: `app/(tabs)/_layout.tsx`
 - Create: `app/(tabs)/index.tsx`
@@ -412,6 +411,7 @@ git commit -m "feat: add Expo Router shell with three-tab navigation"
 ## Task 4: Define shared TypeScript types
 
 **Files:**
+
 - Create: `src/types/index.ts`
 
 These are the contracts used by every layer. Issue #3 will expand the schema, but repositories and stores need stable interfaces now.
@@ -480,6 +480,7 @@ git commit -m "feat: add shared TypeScript interfaces"
 ## Task 5: Set up SQLite database and schema
 
 **Files:**
+
 - Create: `src/db/database.ts`
 - Create: `src/db/schema.ts`
 
@@ -596,6 +597,7 @@ git commit -m "feat: add SQLite database setup and schema"
 ## Task 6: Implement FoodRepository
 
 **Files:**
+
 - Create: `src/db/repositories/FoodRepository.ts`
 - Create: `src/db/__tests__/FoodRepository.test.ts`
 
@@ -699,10 +701,9 @@ describe('FoodRepository', () => {
   describe('delete', () => {
     it('deletes a food record by id', () => {
       repo.delete(mockFood.id);
-      expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('DELETE FROM foods'),
-        [mockFood.id]
-      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'), [
+        mockFood.id,
+      ]);
     });
   });
 });
@@ -776,10 +777,7 @@ export class FoodRepository {
   }
 
   findById(id: string): Food | null {
-    const row = this.db.getFirstSync<FoodRow>(
-      'SELECT * FROM foods WHERE id = ?',
-      [id]
-    );
+    const row = this.db.getFirstSync<FoodRow>('SELECT * FROM foods WHERE id = ?', [id]);
     return row ? rowToFood(row) : null;
   }
 
@@ -814,6 +812,7 @@ git commit -m "feat: add FoodRepository with SQLite CRUD operations"
 ## Task 7: Implement DiaryRepository
 
 **Files:**
+
 - Create: `src/db/repositories/DiaryRepository.ts`
 - Create: `src/db/__tests__/DiaryRepository.test.ts`
 
@@ -980,6 +979,7 @@ git commit -m "feat: add DiaryRepository with date-based lookup"
 ## Task 8: Implement TargetsRepository
 
 **Files:**
+
 - Create: `src/db/repositories/TargetsRepository.ts`
 - Create: `src/db/__tests__/TargetsRepository.test.ts`
 
@@ -1095,7 +1095,14 @@ export class TargetsRepository {
       `INSERT INTO targets
         (id, calories, protein_g, carbs_g, fat_g, effective_from)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [target.id, target.calories, target.proteinG, target.carbsG, target.fatG, target.effectiveFrom]
+      [
+        target.id,
+        target.calories,
+        target.proteinG,
+        target.carbsG,
+        target.fatG,
+        target.effectiveFrom,
+      ]
     );
   }
 
@@ -1132,6 +1139,7 @@ git commit -m "feat: add TargetsRepository"
 ## Task 9: Create HealthService abstraction
 
 **Files:**
+
 - Create: `src/services/health/HealthService.ts`
 - Create: `src/services/health/AppleHealthService.ts`
 - Create: `src/services/health/GoogleHealthService.ts`
@@ -1274,6 +1282,7 @@ git commit -m "feat: add HealthService interface with iOS/Android platform resol
 ## Task 10: Create FoodSearchService abstraction
 
 **Files:**
+
 - Create: `src/services/food-search/FoodSearchService.ts`
 - Create: `src/services/food-search/OpenFoodFactsService.ts`
 - Create: `src/services/food-search/index.ts`
@@ -1367,6 +1376,7 @@ git commit -m "feat: add FoodSearchService interface with Open Food Facts stub"
 ## Task 11: Create Zustand stores
 
 **Files:**
+
 - Create: `src/stores/foodStore.ts`
 - Create: `src/stores/diaryStore.ts`
 - Create: `src/stores/targetsStore.ts`
@@ -1496,6 +1506,7 @@ git commit -m "feat: add Zustand stores for food, diary, and targets"
 ## Task 12: Update setup.sh and run the full test suite
 
 **Files:**
+
 - Modify: `scripts/setup.sh`
 
 - [ ] **Step 1: Update setup.sh to install dependencies on worktree creation**
@@ -1520,6 +1531,7 @@ npm test
 ```
 
 Expected: All tests pass. Output should include:
+
 ```
 Test Suites: 5 passed, 5 total
 Tests:       X passed, X total
@@ -1537,6 +1549,7 @@ git commit -m "chore: add npm install to setup.sh"
 ## Task 13: Update CLAUDE.md with build commands
 
 **Files:**
+
 - Modify: `.claude/CLAUDE.md`
 
 - [ ] **Step 1: Replace the Commands section**
@@ -1547,6 +1560,7 @@ In `.claude/CLAUDE.md`, replace:
 ## Commands
 
 No build/test/lint commands exist yet. Once the tech stack is chosen (#1) and the project is scaffolded (#2), update this section with:
+
 - Install dependencies
 - Run dev server
 - Run tests (all and single)
@@ -1580,4 +1594,4 @@ git commit -m "docs: update CLAUDE.md with build and test commands"
 
 ---
 
-*End of plan. This produces a running Expo app shell with the full layered architecture in place — repositories, service interfaces, and Zustand stores — ready for feature work in subsequent issues.*
+_End of plan. This produces a running Expo app shell with the full layered architecture in place — repositories, service interfaces, and Zustand stores — ready for feature work in subsequent issues._

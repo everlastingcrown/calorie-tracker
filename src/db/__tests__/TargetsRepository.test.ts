@@ -29,17 +29,14 @@ describe('TargetsRepository', () => {
   describe('save', () => {
     it('inserts a target into the database', () => {
       repo.save(mockTarget);
-      expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO targets'),
-        [
-          mockTarget.id,
-          mockTarget.calories,
-          mockTarget.proteinG,
-          mockTarget.carbsG,
-          mockTarget.fatG,
-          mockTarget.effectiveFrom,
-        ]
-      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
+        mockTarget.id,
+        mockTarget.calories,
+        mockTarget.proteinG,
+        mockTarget.carbsG,
+        mockTarget.fatG,
+        mockTarget.effectiveFrom,
+      ]);
     });
   });
 
