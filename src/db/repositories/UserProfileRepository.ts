@@ -1,5 +1,5 @@
-import type { SQLiteDatabase } from "expo-sqlite";
-import type { UserProfile } from "@/types";
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { UserProfile } from '@/types';
 
 interface UserProfileRow {
   id: string;
@@ -14,7 +14,7 @@ function rowToProfile(row: UserProfileRow): UserProfile {
   return {
     id: row.id,
     calorieTarget: row.calorie_target,
-    preferredUnits: row.preferred_units as UserProfile["preferredUnits"],
+    preferredUnits: row.preferred_units as UserProfile['preferredUnits'],
     dietaryPreferences: JSON.parse(row.dietary_preferences),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -41,14 +41,12 @@ export class UserProfileRepository {
         JSON.stringify(profile.dietaryPreferences),
         profile.createdAt,
         profile.updatedAt,
-      ],
+      ]
     );
   }
 
   find(): UserProfile | null {
-    const row = this.db.getFirstSync<UserProfileRow>(
-      "SELECT * FROM user_profiles LIMIT 1",
-    );
+    const row = this.db.getFirstSync<UserProfileRow>('SELECT * FROM user_profiles LIMIT 1');
     return row ? rowToProfile(row) : null;
   }
 }

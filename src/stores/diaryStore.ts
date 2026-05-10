@@ -1,7 +1,7 @@
-import { create } from "zustand";
-import { DiaryRepository } from "@/db/repositories/DiaryRepository";
-import { getDatabase } from "@/db/database";
-import type { DiaryEntry } from "@/types";
+import { create } from 'zustand';
+import { DiaryRepository } from '@/db/repositories/DiaryRepository';
+import { getDatabase } from '@/db/database';
+import type { DiaryEntry } from '@/types';
 
 interface DiaryState {
   entries: DiaryEntry[];
@@ -13,7 +13,7 @@ interface DiaryState {
 
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
-  selectedDate: new Date().toISOString().split("T")[0],
+  selectedDate: new Date().toISOString().split('T')[0],
   loadEntriesForDate: (date) => {
     const repo = new DiaryRepository(getDatabase());
     set({ entries: repo.findByDate(date), selectedDate: date });

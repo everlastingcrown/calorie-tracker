@@ -1,7 +1,7 @@
-import { create } from "zustand";
-import { FoodRepository } from "@/db/repositories/FoodRepository";
-import { getDatabase } from "@/db/database";
-import type { Food } from "@/types";
+import { create } from 'zustand';
+import { FoodRepository } from '@/db/repositories/FoodRepository';
+import { getDatabase } from '@/db/database';
+import type { Food } from '@/types';
 
 interface FoodState {
   foods: Food[];

@@ -1,4 +1,4 @@
-import type { HealthReading } from "@/types";
+import type { HealthReading } from '@/types';
 
 export interface IHealthService {
   isAvailable(): Promise<boolean>;

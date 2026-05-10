@@ -1,5 +1,5 @@
-import type { SQLiteDatabase } from "expo-sqlite";
-import type { DiaryEntry } from "@/types";
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { DiaryEntry } from '@/types';
 
 interface DiaryRow {
   id: string;
@@ -15,7 +15,7 @@ function rowToEntry(row: DiaryRow): DiaryEntry {
     id: row.id,
     foodId: row.food_id,
     date: row.date,
-    mealType: row.meal_type as DiaryEntry["mealType"],
+    mealType: row.meal_type as DiaryEntry['mealType'],
     quantityG: row.quantity_g,
     createdAt: row.created_at,
   };
@@ -29,33 +29,26 @@ export class DiaryRepository {
       `INSERT INTO diary_entries
         (id, food_id, date, meal_type, quantity_g, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        entry.id,
-        entry.foodId,
-        entry.date,
-        entry.mealType,
-        entry.quantityG,
-        entry.createdAt,
-      ],
+      [entry.id, entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.createdAt]
     );
   }
 
   findByDate(date: string): DiaryEntry[] {
     const rows = this.db.getAllSync<DiaryRow>(
-      "SELECT * FROM diary_entries WHERE date = ? ORDER BY created_at ASC",
-      [date],
+      'SELECT * FROM diary_entries WHERE date = ? ORDER BY created_at ASC',
+      [date]
     );
     return rows.map(rowToEntry);
   }
 
   findAll(): DiaryEntry[] {
     const rows = this.db.getAllSync<DiaryRow>(
-      "SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC",
+      'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'
     );
     return rows.map(rowToEntry);
   }
 
   delete(id: string): void {
-    this.db.runSync("DELETE FROM diary_entries WHERE id = ?", [id]);
+    this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
   }
 }
