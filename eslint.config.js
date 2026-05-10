@@ -1,8 +1,10 @@
-const expo = require('eslint-config-expo/flat');
+const { FlatCompat } = require('@eslint/eslintrc');
 const prettier = require('eslint-config-prettier');
 
+const compat = new FlatCompat();
+
 module.exports = [
-  ...expo,
+  ...compat.extends('eslint-config-expo'),
   prettier,
   {
     ignores: ['node_modules/**', '.expo/**', 'android/**', 'ios/**', 'dist/**', 'web-build/**'],
