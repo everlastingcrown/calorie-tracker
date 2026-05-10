@@ -23,14 +23,6 @@ This is a greenfield project. The tech stack has been chosen (see `docs/adr/0001
 
 Project scaffolding is tracked in issue #2. Check GitHub milestones and issues labelled `mvp` for current roadmap priorities.
 
-## Agent Orchestrator
-
-This repo uses an agent orchestrator (`agent-orchestrator.yaml`) to manage parallel Claude Code worker sessions. Worker sessions run in tmux with git worktrees. The orchestrator session (prefix `ct`) coordinates but never writes code directly.
-
-- Dashboard: port 3000
-- Worker setup script: `scripts/setup.sh` — runs on worktree creation, add build/install commands here as the project develops
-- Slack notifications route to `#orchestrator`
-
 ## Commands
 
 - **Install dependencies**: `npm install`
