@@ -61,7 +61,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
     if (Platform.OS === 'web') return;
     const start = new Date(endDate + 'T00:00:00');
     start.setDate(start.getDate() - 6);
-    const startDate = start.toISOString().split('T')[0];
+    const startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
     const repo = new DiaryRepository(getDatabase());
     set({ weeklyEntries: repo.findByDateRange(startDate, endDate) });
   },
