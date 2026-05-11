@@ -21,3 +21,6 @@ playwright-report/
 
 # macOS
 .DS_Store
+
+# Paperclip worktrees
+.paperclip/
