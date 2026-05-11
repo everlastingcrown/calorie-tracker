@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
+import { useTargetsStore } from '@/stores/targetsStore';
 import type { DiaryEntry, Food } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -29,6 +30,20 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function dateOffset(dateStr: string, days: number): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
+function formatDateLabel(date: string, today: string): string {
+  if (date === today) return 'Today';
+  const yesterday = dateOffset(today, -1);
+  if (date === yesterday) return 'Yesterday';
+  const d = new Date(date + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 type EnrichedEntry = DiaryEntry & { food: Food; totalCalories: number };
 
 interface AddForm {
@@ -39,9 +54,18 @@ interface AddForm {
 }
 
 export default function DiaryScreen() {
-  const { entries, selectedDate, loadEntriesForDate, addEntry, removeEntry, updateEntry } =
-    useDiaryStore();
+  const {
+    entries,
+    selectedDate,
+    weeklyEntries,
+    loadEntriesForDate,
+    addEntry,
+    removeEntry,
+    updateEntry,
+    loadWeeklyData,
+  } = useDiaryStore();
   const { foods, loadFoods, addFood } = useFoodStore();
+  const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
@@ -54,6 +78,8 @@ export default function DiaryScreen() {
   });
 
   const [today, setToday] = useState(() => new Date().toISOString().split('T')[0]);
+
+  // Auto-update today at midnight
   useEffect(() => {
     const now = new Date();
     const msUntilMidnight =
@@ -62,10 +88,22 @@ export default function DiaryScreen() {
     return () => clearTimeout(t);
   }, [today]);
 
+  // Initial load
   useEffect(() => {
     loadEntriesForDate(today);
+    loadWeeklyData(today);
+    loadCurrentTarget(today);
     loadFoods();
-  }, [today, loadEntriesForDate, loadFoods]);
+  }, [today, loadEntriesForDate, loadWeeklyData, loadCurrentTarget, loadFoods]);
+
+  const navigateToDate = useCallback(
+    (date: string) => {
+      loadEntriesForDate(date);
+      loadWeeklyData(date);
+      loadCurrentTarget(date);
+    },
+    [loadEntriesForDate, loadWeeklyData, loadCurrentTarget]
+  );
 
   const foodMap = useMemo(() => {
     const map = new Map<string, Food>();
@@ -88,6 +126,34 @@ export default function DiaryScreen() {
   const totalCalories = useMemo(
     () => enrichedEntries.reduce((sum, e) => sum + e.totalCalories, 0),
     [enrichedEntries]
+  );
+
+  const targetCalories = currentTarget?.calories ?? null;
+  const remaining = targetCalories !== null ? targetCalories - totalCalories : null;
+  const progress = targetCalories ? Math.min(totalCalories / targetCalories, 1) : 0;
+
+  // 7 days ending on selectedDate
+  const weekDates = useMemo(() => {
+    const dates: string[] = [];
+    for (let i = 6; i >= 0; i--) dates.push(dateOffset(selectedDate, -i));
+    return dates;
+  }, [selectedDate]);
+
+  const weeklyTotals = useMemo(() => {
+    const calMap = new Map<string, number>();
+    for (const d of weekDates) calMap.set(d, 0);
+    for (const entry of weeklyEntries) {
+      const food = foodMap.get(entry.foodId);
+      if (!food) continue;
+      const cals = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
+      calMap.set(entry.date, (calMap.get(entry.date) ?? 0) + cals);
+    }
+    return weekDates.map((d) => ({ date: d, calories: calMap.get(d) ?? 0 }));
+  }, [weeklyEntries, foodMap, weekDates]);
+
+  const maxWeeklyCal = useMemo(
+    () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
+    [weeklyTotals, targetCalories]
   );
 
   function handleAddEntry() {
@@ -120,7 +186,7 @@ export default function DiaryScreen() {
     const entry: DiaryEntry = {
       id: generateId(),
       foodId,
-      date: today,
+      date: selectedDate,
       mealType: form.mealType,
       quantityG,
       createdAt: now,
@@ -128,20 +194,23 @@ export default function DiaryScreen() {
 
     addFood(food);
     addEntry(entry);
+    loadWeeklyData(selectedDate);
     setShowAddModal(false);
     setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
   }
 
   function handleDeleteEntry(id: string) {
+    const doDelete = () => {
+      removeEntry(id);
+      loadWeeklyData(selectedDate);
+    };
     if (Platform.OS === 'web') {
-      if (window.confirm('Remove this food from your diary?')) {
-        removeEntry(id);
-      }
+      if (window.confirm('Remove this food from your diary?')) doDelete();
       return;
     }
     Alert.alert('Delete entry', 'Remove this food from your diary?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => removeEntry(id) },
+      { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
   }
 
@@ -155,6 +224,7 @@ export default function DiaryScreen() {
     const quantityG = parseFloat(editQuantity);
     if (isNaN(quantityG) || quantityG <= 0) return;
     updateEntry(editingEntry.id, quantityG);
+    loadWeeklyData(selectedDate);
     setEditingEntry(null);
   }
 
@@ -164,16 +234,106 @@ export default function DiaryScreen() {
       ? Math.round((editFood.caloriesPer100g * parseFloat(editQuantity)) / 100)
       : null;
 
+  const canGoForward = selectedDate < today;
+
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
-      {/* Calorie summary header */}
-      <View className="bg-white px-4 py-3 border-b border-gray-200">
-        <Text className="text-sm text-gray-500">
-          {today === selectedDate ? 'Today' : selectedDate}
-        </Text>
-        <View className="flex-row items-baseline mt-0.5">
+      {/* Header: date nav + calorie summary + progress bar */}
+      <View className="bg-white px-4 pt-3 pb-4 border-b border-gray-200">
+        <View className="flex-row items-center justify-between mb-2">
+          <TouchableOpacity
+            onPress={() => navigateToDate(dateOffset(selectedDate, -1))}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            className="w-8 h-8 items-center justify-center"
+          >
+            <Text className="text-2xl text-gray-400">‹</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => selectedDate !== today && navigateToDate(today)}
+            activeOpacity={selectedDate !== today ? 0.6 : 1}
+          >
+            <Text className="text-base font-semibold text-gray-800">
+              {formatDateLabel(selectedDate, today)}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => canGoForward && navigateToDate(dateOffset(selectedDate, 1))}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            className="w-8 h-8 items-center justify-center"
+          >
+            <Text className={`text-2xl ${canGoForward ? 'text-gray-400' : 'text-gray-200'}`}>
+              ›
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View className="flex-row items-baseline">
           <Text className="text-4xl font-bold text-emerald-600">{totalCalories}</Text>
           <Text className="text-base text-gray-400 ml-1">kcal</Text>
+          {remaining !== null && (
+            <Text className={`text-sm ml-2 ${remaining >= 0 ? 'text-gray-400' : 'text-red-400'}`}>
+              {remaining >= 0 ? `${remaining} remaining` : `${Math.abs(remaining)} over`}
+            </Text>
+          )}
+        </View>
+
+        {targetCalories !== null && (
+          <View className="mt-2">
+            <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
+              <View
+                className={`h-full rounded-full ${progress >= 1 ? 'bg-red-400' : 'bg-emerald-500'}`}
+                style={{ width: `${Math.min(progress * 100, 100)}%` }}
+              />
+            </View>
+            <Text className="text-xs text-gray-400 mt-1 text-right">
+              goal: {targetCalories} kcal
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Weekly overview strip */}
+      <View className="bg-white border-b border-gray-100 px-3 py-2">
+        <View className="flex-row">
+          {weeklyTotals.map(({ date, calories }) => {
+            const isSelected = date === selectedDate;
+            const isFuture = date > today;
+            const barHeight = isFuture ? 0 : Math.round((calories / maxWeeklyCal) * 28);
+            const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+              weekday: 'narrow',
+            });
+            return (
+              <TouchableOpacity
+                key={date}
+                className="flex-1 items-center"
+                onPress={() => !isFuture && navigateToDate(date)}
+                activeOpacity={isFuture ? 1 : 0.6}
+              >
+                <Text
+                  className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
+                >
+                  {dayLetter}
+                </Text>
+                <View
+                  style={{ height: 28, width: 16 }}
+                  className="bg-gray-100 rounded-sm my-1 justify-end overflow-hidden"
+                >
+                  {barHeight > 0 && (
+                    <View
+                      style={{ height: barHeight, width: '100%' }}
+                      className={isSelected ? 'bg-emerald-500' : 'bg-emerald-200'}
+                    />
+                  )}
+                </View>
+                <Text
+                  className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300'}`}
+                  numberOfLines={1}
+                >
+                  {isFuture ? '' : calories > 0 ? `${calories}` : '–'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
 

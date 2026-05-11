@@ -41,6 +41,14 @@ export class DiaryRepository {
     return rows.map(rowToEntry);
   }
 
+  findByDateRange(startDate: string, endDate: string): DiaryEntry[] {
+    const rows = this.db.getAllSync<DiaryRow>(
+      'SELECT * FROM diary_entries WHERE date >= ? AND date <= ? ORDER BY date ASC, created_at ASC',
+      [startDate, endDate]
+    );
+    return rows.map(rowToEntry);
+  }
+
   findAll(): DiaryEntry[] {
     const rows = this.db.getAllSync<DiaryRow>(
       'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'

@@ -7,15 +7,18 @@ import type { DiaryEntry } from '@/types';
 interface DiaryState {
   entries: DiaryEntry[];
   selectedDate: string;
+  weeklyEntries: DiaryEntry[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: DiaryEntry) => void;
   removeEntry: (id: string) => void;
   updateEntry: (id: string, quantityG: number) => void;
+  loadWeeklyData: (endDate: string) => void;
 }
 
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
   selectedDate: new Date().toISOString().split('T')[0],
+  weeklyEntries: [],
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {
       set({ selectedDate: date });
@@ -48,5 +51,13 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
     set((state) => ({
       entries: state.entries.map((e) => (e.id === id ? { ...e, quantityG } : e)),
     }));
+  },
+  loadWeeklyData: (endDate) => {
+    if (Platform.OS === 'web') return;
+    const start = new Date(endDate + 'T00:00:00');
+    start.setDate(start.getDate() - 6);
+    const startDate = start.toISOString().split('T')[0];
+    const repo = new DiaryRepository(getDatabase());
+    set({ weeklyEntries: repo.findByDateRange(startDate, endDate) });
   },
 }));

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Platform } from 'react-native';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
 import { getDatabase } from '@/db/database';
 import type { Target } from '@/types';
@@ -12,6 +13,7 @@ interface TargetsState {
 export const useTargetsStore = create<TargetsState>((set) => ({
   currentTarget: null,
   loadCurrentTarget: (date) => {
+    if (Platform.OS === 'web') return;
     const repo = new TargetsRepository(getDatabase());
     set({ currentTarget: repo.findCurrent(date) });
   },
