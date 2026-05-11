@@ -42,6 +42,7 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 ## Before pushing a change
 
 **ALWAYS** run the following checks:
+
 - `npm test`
 - `npm run lint`
 - `npm run type-check`
