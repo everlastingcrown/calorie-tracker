@@ -133,6 +133,12 @@ export default function DiaryScreen() {
   }
 
   function handleDeleteEntry(id: string) {
+    if (Platform.OS === 'web') {
+      if (window.confirm('Remove this food from your diary?')) {
+        removeEntry(id);
+      }
+      return;
+    }
     Alert.alert('Delete entry', 'Remove this food from your diary?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => removeEntry(id) },
