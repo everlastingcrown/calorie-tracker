@@ -7,15 +7,23 @@ import type { DiaryEntry } from '@/types';
 interface DiaryState {
   entries: DiaryEntry[];
   selectedDate: string;
+  weeklyEntries: DiaryEntry[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: DiaryEntry) => void;
   removeEntry: (id: string) => void;
   updateEntry: (id: string, quantityG: number) => void;
+  loadWeeklyData: (endDate: string) => void;
+}
+
+function localDateStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
-  selectedDate: new Date().toISOString().split('T')[0],
+  selectedDate: localDateStr(),
+  weeklyEntries: [],
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {
       set({ selectedDate: date });
@@ -48,5 +56,13 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
     set((state) => ({
       entries: state.entries.map((e) => (e.id === id ? { ...e, quantityG } : e)),
     }));
+  },
+  loadWeeklyData: (endDate) => {
+    if (Platform.OS === 'web') return;
+    const start = new Date(endDate + 'T00:00:00');
+    start.setDate(start.getDate() - 6);
+    const startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+    const repo = new DiaryRepository(getDatabase());
+    set({ weeklyEntries: repo.findByDateRange(startDate, endDate) });
   },
 }));

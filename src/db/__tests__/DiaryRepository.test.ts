@@ -77,6 +77,34 @@ describe('DiaryRepository', () => {
     });
   });
 
+  describe('findByDateRange', () => {
+    it('returns entries within the given date range', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: mockEntry.id,
+          food_id: mockEntry.foodId,
+          date: mockEntry.date,
+          meal_type: mockEntry.mealType,
+          quantity_g: mockEntry.quantityG,
+          created_at: mockEntry.createdAt,
+        },
+      ]);
+      const results = repo.findByDateRange('2026-04-01', '2026-04-30');
+      expect(results).toHaveLength(1);
+      expect(results[0]).toEqual(mockEntry);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('date >= ?'), [
+        '2026-04-01',
+        '2026-04-30',
+      ]);
+    });
+
+    it('returns an empty array when no entries exist in range', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+      const results = repo.findByDateRange('2026-01-01', '2026-01-07');
+      expect(results).toHaveLength(0);
+    });
+  });
+
   describe('delete', () => {
     it('deletes a diary entry by id', () => {
       repo.delete(mockEntry.id);
