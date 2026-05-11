@@ -5,6 +5,7 @@ echo "=== Environment Setup ==="
 echo ""
 
 npm ci --include=dev
+npm run prepare
 
 echo ""
 echo "=== Setup complete! ==="
