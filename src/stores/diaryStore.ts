@@ -15,9 +15,14 @@ interface DiaryState {
   loadWeeklyData: (endDate: string) => void;
 }
 
+function localDateStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
-  selectedDate: new Date().toISOString().split('T')[0],
+  selectedDate: localDateStr(),
   weeklyEntries: [],
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {

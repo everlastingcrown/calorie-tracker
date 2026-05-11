@@ -33,7 +33,7 @@ function generateId(): string {
 function dateOffset(dateStr: string, days: number): string {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function formatDateLabel(date: string, today: string): string {
@@ -77,14 +77,22 @@ export default function DiaryScreen() {
     quantityG: '100',
   });
 
-  const [today, setToday] = useState(() => new Date().toISOString().split('T')[0]);
+  const [today, setToday] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
 
   // Auto-update today at midnight
   useEffect(() => {
     const now = new Date();
     const msUntilMidnight =
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
-    const t = setTimeout(() => setToday(new Date().toISOString().split('T')[0]), msUntilMidnight);
+    const t = setTimeout(() => {
+      const d = new Date();
+      setToday(
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      );
+    }, msUntilMidnight);
     return () => clearTimeout(t);
   }, [today]);
 
@@ -257,7 +265,8 @@ export default function DiaryScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => canGoForward && navigateToDate(dateOffset(selectedDate, 1))}
+            onPress={() => navigateToDate(dateOffset(selectedDate, 1))}
+            disabled={!canGoForward}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             className="w-8 h-8 items-center justify-center"
           >

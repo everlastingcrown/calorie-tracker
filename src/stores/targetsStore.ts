@@ -18,8 +18,10 @@ export const useTargetsStore = create<TargetsState>((set) => ({
     set({ currentTarget: repo.findCurrent(date) });
   },
   saveTarget: (target) => {
-    const repo = new TargetsRepository(getDatabase());
-    repo.save(target);
+    if (Platform.OS !== 'web') {
+      const repo = new TargetsRepository(getDatabase());
+      repo.save(target);
+    }
     set({ currentTarget: target });
   },
 }));
