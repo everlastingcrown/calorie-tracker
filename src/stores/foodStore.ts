@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Platform } from 'react-native';
 import { FoodRepository } from '@/db/repositories/FoodRepository';
 import { getDatabase } from '@/db/database';
 import type { Food } from '@/types';
@@ -13,17 +14,22 @@ interface FoodState {
 export const useFoodStore = create<FoodState>((set) => ({
   foods: [],
   loadFoods: () => {
+    if (Platform.OS === 'web') return;
     const repo = new FoodRepository(getDatabase());
     set({ foods: repo.findAll() });
   },
   addFood: (food) => {
-    const repo = new FoodRepository(getDatabase());
-    repo.create(food);
+    if (Platform.OS !== 'web') {
+      const repo = new FoodRepository(getDatabase());
+      repo.create(food);
+    }
     set((state) => ({ foods: [...state.foods, food] }));
   },
   removeFood: (id) => {
-    const repo = new FoodRepository(getDatabase());
-    repo.delete(id);
+    if (Platform.OS !== 'web') {
+      const repo = new FoodRepository(getDatabase());
+      repo.delete(id);
+    }
     set((state) => ({ foods: state.foods.filter((f) => f.id !== id) }));
   },
 }));
