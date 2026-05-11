@@ -25,7 +25,10 @@ describe('FoodItemSchema', () => {
   });
 
   it('rejects a non-UUID id', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, id: 'not-a-uuid' });
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      id: 'not-a-uuid',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -45,22 +48,34 @@ describe('FoodItemSchema', () => {
   });
 
   it('rejects negative caloriesPer100g', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: -1 });
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      caloriesPer100g: -1,
+    });
     expect(result.success).toBe(false);
   });
 
   it('allows 0 caloriesPer100g', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, caloriesPer100g: 0 });
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      caloriesPer100g: 0,
+    });
     expect(result.success).toBe(true);
   });
 
   it('rejects non-positive servingSize', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingSize: 0 });
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      servingSize: 0,
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects an empty servingUnit', () => {
-    const result = FoodItemSchema.safeParse({ ...validFoodItem, servingUnit: '' });
+    const result = FoodItemSchema.safeParse({
+      ...validFoodItem,
+      servingUnit: '',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -97,27 +112,42 @@ describe('FoodEntrySchema', () => {
   });
 
   it('rejects a non-UUID id', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, id: 'not-a-uuid' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      id: 'not-a-uuid',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects a non-UUID foodItemId', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemId: 'bad' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      foodItemId: 'bad',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects foodItemVersion 0', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemVersion: 0 });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      foodItemVersion: 0,
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects non-positive quantity', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, quantity: 0 });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      quantity: 0,
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects an invalid mealType', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, mealType: 'brunch' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      mealType: 'brunch',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -129,12 +159,18 @@ describe('FoodEntrySchema', () => {
   });
 
   it('rejects a timestamp without date and time', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: '2026-04-08' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      timestamp: '2026-04-08',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects a malformed timestamp', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, timestamp: 'not-a-date' });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      timestamp: 'not-a-date',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -147,7 +183,10 @@ describe('FoodEntrySchema', () => {
   });
 
   it('rejects a non-integer foodItemVersion', () => {
-    const result = FoodEntrySchema.safeParse({ ...validFoodEntry, foodItemVersion: 1.5 });
+    const result = FoodEntrySchema.safeParse({
+      ...validFoodEntry,
+      foodItemVersion: 1.5,
+    });
     expect(result.success).toBe(false);
   });
 });
@@ -165,7 +204,10 @@ describe('DailyLogSchema', () => {
   });
 
   it('parses a daily log with optional notes', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, notes: 'Rest day' });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      notes: 'Rest day',
+    });
     expect(result.success).toBe(true);
   });
 
@@ -175,7 +217,10 @@ describe('DailyLogSchema', () => {
   });
 
   it('rejects a non-UUID id', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, id: 'not-a-uuid' });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      id: 'not-a-uuid',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -188,12 +233,18 @@ describe('DailyLogSchema', () => {
   });
 
   it('rejects a malformed date', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, date: '08-04-2026' });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      date: '08-04-2026',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects non-positive calorieTarget', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, calorieTarget: 0 });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      calorieTarget: 0,
+    });
     expect(result.success).toBe(false);
   });
 
@@ -206,17 +257,26 @@ describe('DailyLogSchema', () => {
   });
 
   it('rejects an out-of-range date (Feb 30)', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, date: '2026-02-30' });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      date: '2026-02-30',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects an invalid month (month 13)', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, date: '2026-13-01' });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      date: '2026-13-01',
+    });
     expect(result.success).toBe(false);
   });
 
   it('parses a daily log with an explicit calorieTarget override', () => {
-    const result = DailyLogSchema.safeParse({ ...validDailyLog, calorieTarget: 1800 });
+    const result = DailyLogSchema.safeParse({
+      ...validDailyLog,
+      calorieTarget: 1800,
+    });
     expect(result.success).toBe(true);
   });
 });
@@ -250,12 +310,18 @@ describe('UserProfileSchema', () => {
   });
 
   it('rejects a non-UUID id', () => {
-    const result = UserProfileSchema.safeParse({ ...validUserProfile, id: 'not-a-uuid' });
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      id: 'not-a-uuid',
+    });
     expect(result.success).toBe(false);
   });
 
   it('rejects non-positive calorieTarget', () => {
-    const result = UserProfileSchema.safeParse({ ...validUserProfile, calorieTarget: 0 });
+    const result = UserProfileSchema.safeParse({
+      ...validUserProfile,
+      calorieTarget: 0,
+    });
     expect(result.success).toBe(false);
   });
 
@@ -269,7 +335,10 @@ describe('UserProfileSchema', () => {
 
   it('accepts both metric and imperial', () => {
     for (const preferredUnits of ['metric', 'imperial']) {
-      const result = UserProfileSchema.safeParse({ ...validUserProfile, preferredUnits });
+      const result = UserProfileSchema.safeParse({
+        ...validUserProfile,
+        preferredUnits,
+      });
       expect(result.success).toBe(true);
     }
   });
