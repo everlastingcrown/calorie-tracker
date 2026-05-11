@@ -67,6 +67,16 @@ describe('DiaryRepository', () => {
     });
   });
 
+  describe('updateQuantity', () => {
+    it('updates quantity for an existing entry', () => {
+      repo.updateQuantity(mockEntry.id, 250);
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('UPDATE diary_entries'), [
+        250,
+        mockEntry.id,
+      ]);
+    });
+  });
+
   describe('delete', () => {
     it('deletes a diary entry by id', () => {
       repo.delete(mockEntry.id);

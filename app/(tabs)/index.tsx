@@ -53,7 +53,14 @@ export default function DiaryScreen() {
     quantityG: '100',
   });
 
-  const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [today, setToday] = useState(() => new Date().toISOString().split('T')[0]);
+  useEffect(() => {
+    const now = new Date();
+    const msUntilMidnight =
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+    const t = setTimeout(() => setToday(new Date().toISOString().split('T')[0]), msUntilMidnight);
+    return () => clearTimeout(t);
+  }, [today]);
 
   useEffect(() => {
     loadEntriesForDate(today);
