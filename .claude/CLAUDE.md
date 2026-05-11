@@ -39,6 +39,14 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 - **Type check**: `npm run type-check` (or `npx tsc --noEmit`)
 - **Build Android APK (local)**: `eas build --platform android --local`
 
+## Before pushing a change
+
+**ALWAYS** run the following checks:
+- `npm test`
+- `npm run lint`
+- `npm run type-check`
+- `npm run format:check`
+
 ## Dependency Management
 
 Always use `npm install --include=dev` (never bare `npm install`) when adding or regenerating dependencies. Bare `npm install` may run in production mode and exclude devDependencies from the lock file, causing `npm ci` failures in CI.
