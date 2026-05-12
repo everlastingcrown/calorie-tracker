@@ -63,6 +63,52 @@ export class FoodRepository {
     return rows.map(rowToFood);
   }
 
+  update(food: Food): void {
+    this.db.runSync(
+      `UPDATE foods
+       SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
+           fat_per_100g=?, serving_size_g=?, barcode=?, source=?
+       WHERE id=?`,
+      [
+        food.name,
+        food.caloriesPer100g,
+        food.proteinPer100g,
+        food.carbsPer100g,
+        food.fatPer100g,
+        food.servingSizeG,
+        food.barcode,
+        food.source,
+        food.id,
+      ]
+    );
+  }
+
+  findFrequent(limit: number = 5): Food[] {
+    const rows = this.db.getAllSync<FoodRow>(
+      `SELECT f.*, COUNT(d.id) as use_count
+       FROM foods f
+       INNER JOIN diary_entries d ON f.id = d.food_id
+       GROUP BY f.id
+       ORDER BY use_count DESC
+       LIMIT ?`,
+      [limit]
+    );
+    return rows.map(rowToFood);
+  }
+
+  findRecent(limit: number = 5): Food[] {
+    const rows = this.db.getAllSync<FoodRow>(
+      `SELECT f.*, MAX(d.created_at) as last_used
+       FROM foods f
+       INNER JOIN diary_entries d ON f.id = d.food_id
+       GROUP BY f.id
+       ORDER BY last_used DESC
+       LIMIT ?`,
+      [limit]
+    );
+    return rows.map(rowToFood);
+  }
+
   delete(id: string): void {
     this.db.runSync('DELETE FROM foods WHERE id = ?', [id]);
   }
