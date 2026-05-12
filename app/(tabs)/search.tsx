@@ -1,9 +1,562 @@
-import { Text, View } from 'react-native';
+import { useState, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Modal,
+  Alert,
+  Platform,
+  KeyboardAvoidingView,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFoodStore } from '@/stores/foodStore';
+import { useDiaryStore } from '@/stores/diaryStore';
+import type { Food, DiaryEntry } from '@/types';
+
+const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+type MealType = (typeof MEAL_TYPES)[number];
+
+const MEAL_LABELS: Record<MealType, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snacks',
+};
+
+function generateId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function todayStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+interface FoodForm {
+  name: string;
+  caloriesPer100g: string;
+  proteinPer100g: string;
+  carbsPer100g: string;
+  fatPer100g: string;
+  servingSizeG: string;
+}
+
+const emptyForm: FoodForm = {
+  name: '',
+  caloriesPer100g: '',
+  proteinPer100g: '',
+  carbsPer100g: '',
+  fatPer100g: '',
+  servingSizeG: '',
+};
+
+interface FoodRowProps {
+  food: Food;
+  isLast: boolean;
+  onQuickAdd: (food: Food) => void;
+  onEdit: (food: Food) => void;
+  onDelete: (food: Food) => void;
+}
+
+function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
+  const macros = [
+    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
+    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
+    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View
+      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100' : ''}`}
+    >
+      <View className="flex-1 mr-3">
+        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+          {food.name}
+        </Text>
+        <Text className="text-gray-400 text-xs mt-0.5">
+          {food.caloriesPer100g.toFixed(0)} kcal/100g{macros ? ` · ${macros}` : ''}
+        </Text>
+      </View>
+      <TouchableOpacity
+        onPress={() => onEdit(food)}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        className="mr-3"
+      >
+        <Text className="text-blue-400 text-sm">Edit</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => onDelete(food)}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        className="mr-3"
+      >
+        <Text className="text-red-400 text-sm">✕</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => onQuickAdd(food)}
+        className="w-8 h-8 bg-emerald-500 rounded-full items-center justify-center"
+      >
+        <Text className="text-white text-xl font-light" style={{ lineHeight: 22 }}>
+          +
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+interface FoodSectionProps {
+  title: string;
+  foods: Food[];
+  onQuickAdd: (food: Food) => void;
+  onEdit: (food: Food) => void;
+  onDelete: (food: Food) => void;
+}
+
+function FoodSection({ title, foods, onQuickAdd, onEdit, onDelete }: FoodSectionProps) {
+  if (foods.length === 0) return null;
+  return (
+    <View className="mb-4">
+      <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2 px-1">
+        {title}
+      </Text>
+      <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+        {foods.map((food, idx) => (
+          <FoodRow
+            key={food.id}
+            food={food}
+            isLast={idx === foods.length - 1}
+            onQuickAdd={onQuickAdd}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export default function SearchScreen() {
+  const {
+    foods,
+    loadFoods,
+    addFood,
+    updateFood,
+    removeFood,
+    frequentFoods,
+    recentFoods,
+    loadFrequentAndRecent,
+  } = useFoodStore();
+  const { addEntry } = useDiaryStore();
+
+  const [query, setQuery] = useState('');
+  const [showFoodForm, setShowFoodForm] = useState(false);
+  const [editingFood, setEditingFood] = useState<Food | null>(null);
+  const [foodForm, setFoodForm] = useState<FoodForm>(emptyForm);
+  const [quickAddFood, setQuickAddFood] = useState<Food | null>(null);
+  const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
+  const [quickAddQuantity, setQuickAddQuantity] = useState('100');
+
+  useEffect(() => {
+    loadFoods();
+    loadFrequentAndRecent();
+  }, [loadFoods, loadFrequentAndRecent]);
+
+  const filteredFoods = useMemo(() => {
+    if (!query.trim()) return foods;
+    const q = query.toLowerCase();
+    return foods.filter((f) => f.name.toLowerCase().includes(q));
+  }, [foods, query]);
+
+  const showSections = !query.trim();
+
+  function openAddForm() {
+    setEditingFood(null);
+    setFoodForm(emptyForm);
+    setShowFoodForm(true);
+  }
+
+  function openEditForm(food: Food) {
+    setEditingFood(food);
+    setFoodForm({
+      name: food.name,
+      caloriesPer100g: String(food.caloriesPer100g),
+      proteinPer100g: food.proteinPer100g > 0 ? String(food.proteinPer100g) : '',
+      carbsPer100g: food.carbsPer100g > 0 ? String(food.carbsPer100g) : '',
+      fatPer100g: food.fatPer100g > 0 ? String(food.fatPer100g) : '',
+      servingSizeG: food.servingSizeG != null ? String(food.servingSizeG) : '',
+    });
+    setShowFoodForm(true);
+  }
+
+  function handleSaveFood() {
+    const name = foodForm.name.trim();
+    const caloriesPer100g = parseFloat(foodForm.caloriesPer100g);
+    if (!name || isNaN(caloriesPer100g) || caloriesPer100g < 0) {
+      Alert.alert('Invalid input', 'Name and calories are required.');
+      return;
+    }
+    const proteinPer100g = parseFloat(foodForm.proteinPer100g) || 0;
+    const carbsPer100g = parseFloat(foodForm.carbsPer100g) || 0;
+    const fatPer100g = parseFloat(foodForm.fatPer100g) || 0;
+    const rawServing = parseFloat(foodForm.servingSizeG);
+    const servingSizeG = !isNaN(rawServing) && rawServing > 0 ? rawServing : null;
+
+    if (editingFood) {
+      updateFood({
+        ...editingFood,
+        name,
+        caloriesPer100g,
+        proteinPer100g,
+        carbsPer100g,
+        fatPer100g,
+        servingSizeG,
+      });
+    } else {
+      addFood({
+        id: generateId(),
+        name,
+        caloriesPer100g,
+        proteinPer100g,
+        carbsPer100g,
+        fatPer100g,
+        servingSizeG,
+        barcode: null,
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      });
+    }
+    setShowFoodForm(false);
+  }
+
+  function handleDeleteFood(food: Food) {
+    const doDelete = () => removeFood(food.id);
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Delete "${food.name}" from your library?`)) doDelete();
+      return;
+    }
+    Alert.alert('Delete food', `Delete "${food.name}" from your library?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: doDelete },
+    ]);
+  }
+
+  function openQuickAdd(food: Food) {
+    setQuickAddFood(food);
+    setQuickAddMealType('breakfast');
+    setQuickAddQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
+  }
+
+  function handleQuickAdd() {
+    if (!quickAddFood) return;
+    const quantityG = parseFloat(quickAddQuantity);
+    if (isNaN(quantityG) || quantityG <= 0) {
+      Alert.alert('Invalid quantity', 'Please enter a valid amount.');
+      return;
+    }
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId: quickAddFood.id,
+      date: todayStr(),
+      mealType: quickAddMealType,
+      quantityG,
+      createdAt: new Date().toISOString(),
+    };
+    addEntry(entry);
+    loadFrequentAndRecent();
+    setQuickAddFood(null);
+  }
+
+  const quickAddCalories =
+    quickAddFood && quickAddQuantity && !isNaN(parseFloat(quickAddQuantity))
+      ? Math.round((quickAddFood.caloriesPer100g * parseFloat(quickAddQuantity)) / 100)
+      : null;
+
   return (
-    <View className="flex-1 items-center justify-center bg-white">
-      <Text className="text-lg font-semibold">Search</Text>
-    </View>
+    <SafeAreaView className="flex-1 bg-gray-50">
+      {/* Header */}
+      <View className="bg-white border-b border-gray-200 px-4 pt-3 pb-3">
+        <Text className="text-xl font-bold text-gray-900 mb-3">Food Library</Text>
+        <View className="bg-gray-100 rounded-xl px-3 py-2.5">
+          <TextInput
+            className="text-gray-900"
+            placeholder="Search foods..."
+            placeholderTextColor="#9ca3af"
+            value={query}
+            onChangeText={setQuery}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
+        </View>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {showSections && (
+          <>
+            <FoodSection
+              title="Frequent"
+              foods={frequentFoods}
+              onQuickAdd={openQuickAdd}
+              onEdit={openEditForm}
+              onDelete={handleDeleteFood}
+            />
+            <FoodSection
+              title="Recent"
+              foods={recentFoods}
+              onQuickAdd={openQuickAdd}
+              onEdit={openEditForm}
+              onDelete={handleDeleteFood}
+            />
+          </>
+        )}
+
+        <View className="mb-4">
+          <View className="flex-row items-center justify-between mb-2 px-1">
+            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              My Library
+            </Text>
+            <Text className="text-xs text-gray-400">{filteredFoods.length} items</Text>
+          </View>
+          <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+            {filteredFoods.length === 0 ? (
+              <View className="px-4 py-8 items-center">
+                <Text className="text-gray-400 text-sm text-center">
+                  {query.trim()
+                    ? `No foods matching "${query}"`
+                    : 'No foods yet. Tap + to add your first food item.'}
+                </Text>
+              </View>
+            ) : (
+              filteredFoods.map((food, idx) => (
+                <FoodRow
+                  key={food.id}
+                  food={food}
+                  isLast={idx === filteredFoods.length - 1}
+                  onQuickAdd={openQuickAdd}
+                  onEdit={openEditForm}
+                  onDelete={handleDeleteFood}
+                />
+              ))
+            )}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* FAB */}
+      <TouchableOpacity
+        onPress={openAddForm}
+        className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
+        style={{
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.2,
+          shadowRadius: 4,
+        }}
+      >
+        <Text className="text-white text-3xl font-light" style={{ lineHeight: 36 }}>
+          +
+        </Text>
+      </TouchableOpacity>
+
+      {/* Add/Edit Food Modal */}
+      <Modal
+        visible={showFoodForm}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowFoodForm(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowFoodForm(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-5">
+              {editingFood ? 'Edit Food' : 'New Food Item'}
+            </Text>
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Food name *</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              placeholder="e.g. Chicken breast"
+              placeholderTextColor="#9ca3af"
+              value={foodForm.name}
+              onChangeText={(v) => setFoodForm((f) => ({ ...f, name: v }))}
+              autoCapitalize="words"
+              returnKeyType="next"
+            />
+
+            <View className="flex-row mb-4">
+              <View className="flex-1 mr-2">
+                <Text className="text-sm font-medium text-gray-600 mb-1">Calories / 100g *</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  placeholder="e.g. 165"
+                  placeholderTextColor="#9ca3af"
+                  value={foodForm.caloriesPer100g}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, caloriesPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                />
+              </View>
+              <View className="flex-1 ml-2">
+                <Text className="text-sm font-medium text-gray-600 mb-1">Serving size (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  placeholder="e.g. 120"
+                  placeholderTextColor="#9ca3af"
+                  value={foodForm.servingSizeG}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, servingSizeG: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
+
+            <Text className="text-sm font-medium text-gray-500 mb-2">
+              Macros per 100g (optional)
+            </Text>
+            <View className="flex-row mb-6">
+              <View className="flex-1 mr-1">
+                <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={foodForm.proteinPer100g}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, proteinPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                />
+              </View>
+              <View className="flex-1 mx-1">
+                <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={foodForm.carbsPer100g}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, carbsPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                />
+              </View>
+              <View className="flex-1 ml-1">
+                <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={foodForm.fatPer100g}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, fatPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="done"
+                />
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleSaveFood}
+              className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+            >
+              <Text className="text-white font-bold text-base">
+                {editingFood ? 'Save Changes' : 'Add to Library'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowFoodForm(false)} className="py-3 items-center">
+              <Text className="text-gray-500">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Quick Add to Diary Modal */}
+      <Modal
+        visible={!!quickAddFood}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setQuickAddFood(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setQuickAddFood(null)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-1" numberOfLines={1}>
+              {quickAddFood?.name ?? ''}
+            </Text>
+            {quickAddFood && (
+              <Text className="text-gray-400 text-sm mb-5">
+                {quickAddFood.caloriesPer100g.toFixed(0)} kcal per 100g
+              </Text>
+            )}
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
+              value={quickAddQuantity}
+              onChangeText={setQuickAddQuantity}
+              keyboardType="numeric"
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={handleQuickAdd}
+            />
+
+            {quickAddCalories !== null && (
+              <Text className="text-gray-400 text-sm text-center mb-4">
+                = {quickAddCalories} kcal
+              </Text>
+            )}
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Meal</Text>
+            <View className="flex-row mb-6">
+              {MEAL_TYPES.map((mt, idx) => (
+                <TouchableOpacity
+                  key={mt}
+                  onPress={() => setQuickAddMealType(mt)}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickAddMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                >
+                  <Text
+                    className={`text-xs font-semibold${quickAddMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    numberOfLines={1}
+                  >
+                    {MEAL_LABELS[mt]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              onPress={handleQuickAdd}
+              className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+            >
+              <Text className="text-white font-bold text-base">Add to today's diary</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setQuickAddFood(null)} className="py-3 items-center">
+              <Text className="text-gray-500">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </SafeAreaView>
   );
 }

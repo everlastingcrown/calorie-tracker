@@ -95,6 +95,89 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('update', () => {
+    it('updates a food record by id', () => {
+      repo.update(mockFood);
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('UPDATE foods'), [
+        mockFood.name,
+        mockFood.caloriesPer100g,
+        mockFood.proteinPer100g,
+        mockFood.carbsPer100g,
+        mockFood.fatPer100g,
+        mockFood.servingSizeG,
+        mockFood.barcode,
+        mockFood.source,
+        mockFood.id,
+      ]);
+    });
+  });
+
+  describe('findFrequent', () => {
+    it('returns foods ordered by diary use count', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: mockFood.id,
+          name: mockFood.name,
+          calories_per_100g: mockFood.caloriesPer100g,
+          protein_per_100g: mockFood.proteinPer100g,
+          carbs_per_100g: mockFood.carbsPer100g,
+          fat_per_100g: mockFood.fatPer100g,
+          serving_size_g: mockFood.servingSizeG,
+          barcode: mockFood.barcode,
+          source: mockFood.source,
+          created_at: mockFood.createdAt,
+          use_count: 3,
+        },
+      ]);
+      const results = repo.findFrequent(5);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining('ORDER BY use_count'),
+        [5]
+      );
+      expect(results).toHaveLength(1);
+      expect(results[0]).toEqual(mockFood);
+    });
+
+    it('uses default limit of 5', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+      repo.findFrequent();
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.any(String), [5]);
+    });
+  });
+
+  describe('findRecent', () => {
+    it('returns foods ordered by most recent diary entry', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: mockFood.id,
+          name: mockFood.name,
+          calories_per_100g: mockFood.caloriesPer100g,
+          protein_per_100g: mockFood.proteinPer100g,
+          carbs_per_100g: mockFood.carbsPer100g,
+          fat_per_100g: mockFood.fatPer100g,
+          serving_size_g: mockFood.servingSizeG,
+          barcode: mockFood.barcode,
+          source: mockFood.source,
+          created_at: mockFood.createdAt,
+          last_used: '2026-05-10T12:00:00.000Z',
+        },
+      ]);
+      const results = repo.findRecent(5);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining('ORDER BY last_used'),
+        [5]
+      );
+      expect(results).toHaveLength(1);
+      expect(results[0]).toEqual(mockFood);
+    });
+
+    it('uses default limit of 5', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+      repo.findRecent();
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.any(String), [5]);
+    });
+  });
+
   describe('delete', () => {
     it('deletes a food record by id', () => {
       repo.delete(mockFood.id);
