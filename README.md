@@ -29,7 +29,61 @@ There are two ways to build: locally on your machine, or in the cloud via Expo A
 
 ### Local build (no EAS account required)
 
+#### Preparing for the build
+
 Requires the Android SDK and Java 17+ to be installed locally.
+
+Install Java 17:
+
+```bash
+sudo apt update
+sudo apt install openjdk-17-jdk -y
+```
+
+Install Android command line:
+
+```bash
+mkdir -p ~/android/cmdline-tools
+cd ~/android/cmdline-tools
+wget https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+```
+
+Need to adjust the path:
+
+```bash
+sudo apt install unzip -y
+unzip commandlinetools-linux-*.zip
+mv cmdline-tools latest
+# Your path should now be: ~/android/cmdline-tools/latest/bin/...
+```
+
+Configure environment variables on start up:
+
+```bash
+# Add to bottom of ~/.bashrc
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export ANDROID_HOME=$HOME/android
+export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
+export PATH=$PATH:$ANDROID_HOME/platform-tools
+export PATH=$PATH:$ANDROID_HOME/emulator
+
+source ~/.bashrc
+```
+
+Install the Android SDK 36 and accept the licenses:
+
+```bash
+sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+sdkmanager --licenses
+```
+
+Install NDK (project specific)
+
+```bash
+sdkmanager --install "ndk;27.1.12297006"
+```
+
+#### Running the build
 
 ```sh
 # Preview APK (sideloadable, no dev client)
