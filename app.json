@@ -11,16 +11,37 @@
       "bundleIdentifier": "com.calorietracker.app"
     },
     "android": {
+      "package": "com.calorietracker.app",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#10b981"
       },
-      "package": "com.calorietracker.app"
+      "softwareKeyboardLayoutMode": "pan",
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": ["expo-router", "expo-sqlite", "expo-asset", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#10b981",
+          "defaultChannel": "reminders"
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }
