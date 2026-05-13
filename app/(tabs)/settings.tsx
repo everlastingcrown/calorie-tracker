@@ -7,7 +7,6 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
 import {
   cancelDailyReminder,
-  createAndroidNotificationChannel,
   getDailyReminderTime,
   requestNotificationPermissions,
   scheduleDailyReminder,
@@ -53,7 +52,6 @@ export default function SettingsScreen() {
   useEffect(() => {
     loadCurrentTarget(localDateStr());
     if (Platform.OS !== 'web') {
-      createAndroidNotificationChannel();
       getDailyReminderTime().then((time) => {
         if (time) {
           setReminderEnabled(true);

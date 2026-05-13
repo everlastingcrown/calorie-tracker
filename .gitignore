@@ -24,3 +24,6 @@ playwright-report/
 
 # Paperclip worktrees
 .paperclip/
+
+# Play Store service account key — never commit
+google-services-account.json
