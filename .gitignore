@@ -13,6 +13,7 @@ npm-debug.log*
 dist/
 web-build/
 expo-env.d.ts
+*.apk
 
 # Native
 android/
