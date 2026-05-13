@@ -1,6 +1,9 @@
 # Ignore local user settings
 .claude/settings.local.json
 
+# Ignore .env
+.env
+
 # Node
 node_modules/
 npm-debug.log*
