@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,12 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
+import { usdaFoodService, RateLimitError } from '@/services/food-search';
 import type { Food, DiaryEntry } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -93,7 +95,7 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         className="mr-3"
       >
-        <Text className="text-red-400 text-sm">✕</Text>
+        <Text className="text-red-400 text-sm">{'✕'}</Text>
       </TouchableOpacity>
       <TouchableOpacity
         onPress={() => onQuickAdd(food)}
@@ -138,6 +140,49 @@ function FoodSection({ title, foods, onQuickAdd, onEdit, onDelete }: FoodSection
   );
 }
 
+interface UsdaFoodRowProps {
+  food: Food;
+  isLast: boolean;
+  alreadySaved: boolean;
+  onImport: (food: Food) => void;
+}
+
+function UsdaFoodRow({ food, isLast, alreadySaved, onImport }: UsdaFoodRowProps) {
+  const macros = [
+    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
+    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
+    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View
+      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100' : ''}`}
+    >
+      <View className="flex-1 mr-3">
+        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+          {food.name}
+        </Text>
+        <Text className="text-gray-400 text-xs mt-0.5">
+          {food.caloriesPer100g.toFixed(0)} kcal/100g{macros ? ` · ${macros}` : ''}
+        </Text>
+      </View>
+      <TouchableOpacity
+        onPress={() => onImport(food)}
+        className={`w-8 h-8 rounded-full items-center justify-center ${alreadySaved ? 'bg-gray-200' : 'bg-emerald-500'}`}
+      >
+        <Text
+          className={`text-xl font-light ${alreadySaved ? 'text-gray-400' : 'text-white'}`}
+          style={{ lineHeight: 22 }}
+        >
+          +
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function SearchScreen() {
   const {
     foods,
@@ -159,10 +204,54 @@ export default function SearchScreen() {
   const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
 
+  const [usdaResults, setUsdaResults] = useState<Food[]>([]);
+  const [usdaLoading, setUsdaLoading] = useState(false);
+  const [usdaError, setUsdaError] = useState<string | null>(null);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     loadFoods();
     loadFrequentAndRecent();
   }, [loadFoods, loadFrequentAndRecent]);
+
+  useEffect(() => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+
+    const trimmed = query.trim();
+    const delay = trimmed ? 400 : 0;
+
+    debounceTimer.current = setTimeout(async () => {
+      if (!trimmed) {
+        setUsdaResults([]);
+        setUsdaError(null);
+        setUsdaLoading(false);
+        return;
+      }
+
+      setUsdaLoading(true);
+      setUsdaError(null);
+
+      try {
+        const results = await usdaFoodService.search(trimmed);
+        setUsdaResults(results);
+      } catch (err) {
+        if (err instanceof RateLimitError) {
+          setUsdaError('Rate limit reached. Please wait a moment before searching again.');
+        } else {
+          setUsdaError('Could not reach USDA database. Check your connection.');
+        }
+        setUsdaResults([]);
+      } finally {
+        setUsdaLoading(false);
+      }
+    }, delay);
+
+    return () => {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, [query]);
+
+  const localFoodIds = useMemo(() => new Set(foods.map((f) => f.id)), [foods]);
 
   const filteredFoods = useMemo(() => {
     if (!query.trim()) return foods;
@@ -247,6 +336,13 @@ export default function SearchScreen() {
     setQuickAddFood(food);
     setQuickAddMealType('breakfast');
     setQuickAddQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
+  }
+
+  function handleImportUsda(food: Food) {
+    if (!localFoodIds.has(food.id)) {
+      addFood(food);
+    }
+    openQuickAdd(food);
   }
 
   function handleQuickAdd() {
@@ -347,6 +443,42 @@ export default function SearchScreen() {
             )}
           </View>
         </View>
+
+        {/* USDA Database Results */}
+        {query.trim().length > 0 && (
+          <View className="mb-4">
+            <View className="flex-row items-center justify-between mb-2 px-1">
+              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                USDA Database
+              </Text>
+              {usdaLoading && <ActivityIndicator size="small" color="#10b981" />}
+            </View>
+
+            {usdaError ? (
+              <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                <Text className="text-amber-500 text-sm text-center">{usdaError}</Text>
+              </View>
+            ) : usdaResults.length === 0 && !usdaLoading ? (
+              <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                <Text className="text-gray-400 text-sm text-center">
+                  {`No USDA results for "${query}"`}
+                </Text>
+              </View>
+            ) : (
+              <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+                {usdaResults.map((food, idx) => (
+                  <UsdaFoodRow
+                    key={food.id}
+                    food={food}
+                    isLast={idx === usdaResults.length - 1}
+                    alreadySaved={localFoodIds.has(food.id)}
+                    onImport={handleImportUsda}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
 
       {/* FAB */}
@@ -549,7 +681,7 @@ export default function SearchScreen() {
               onPress={handleQuickAdd}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
             >
-              <Text className="text-white font-bold text-base">Add to today's diary</Text>
+              <Text className="text-white font-bold text-base">{"Add to today's diary"}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setQuickAddFood(null)} className="py-3 items-center">
               <Text className="text-gray-500">Cancel</Text>
