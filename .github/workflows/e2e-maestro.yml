@@ -84,5 +84,7 @@ jobs:
           target: default
           arch: x86_64
           script: |
-            adb install $GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/app-debug.apk
+            APK=$(find $GITHUB_WORKSPACE/android/app/build/outputs/apk/debug -name "*.apk" -type f | head -1)
+            echo "Installing APK: $APK"
+            adb install "$APK"
             maestro test .maestro/flows/
