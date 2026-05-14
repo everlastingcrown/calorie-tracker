@@ -1,0 +1,4 @@
+appId: com.calorietracker.app
+---
+- launchApp
+- assertVisible: "Diary"

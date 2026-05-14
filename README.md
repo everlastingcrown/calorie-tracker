@@ -135,6 +135,51 @@ eas submit --platform android --profile production
 
 This submits the latest production build to the Play Store internal testing track as configured in `eas.json`.
 
+## E2E Testing
+
+### Playwright (Web)
+
+Playwright tests live in `e2e/` and run against the web build.
+
+**Run locally** (starts the Expo dev server automatically):
+
+```sh
+npm run test:e2e
+```
+
+**Run against a pre-built static export** (mirrors CI):
+
+```sh
+npx expo export --platform web
+npx serve dist -p 8082 &
+BASE_URL=http://localhost:8082 npx playwright test
+```
+
+To add new tests, create `.spec.ts` files in `e2e/`. The Playwright config lives in `playwright.config.ts`.
+
+**CI**: runs on every push and PR via `.github/workflows/e2e-playwright.yml`. The HTML report is uploaded as a workflow artifact on every run.
+
+### Maestro (Android)
+
+Maestro flows live in `.maestro/flows/`. Each YAML file is an independent test flow.
+
+**Run locally** (requires a connected device or running emulator):
+
+```sh
+# Install Maestro once
+curl -Ls "https://get.maestro.mobile.dev" | bash
+
+# Run all flows
+maestro test .maestro/flows/
+
+# Run a single flow
+maestro test .maestro/flows/tab-navigation.yaml
+```
+
+To add new flows, create `.yaml` files in `.maestro/flows/`. Each file must start with `appId: com.calorietracker.app`.
+
+**CI**: runs on pushes to `main` and on manual dispatch via `.github/workflows/e2e-maestro.yml`. The workflow prebuilds the Android project, builds a debug APK, and runs all flows on an emulator. It does not run on PRs due to build time.
+
 ## Other commands
 
 ```sh
