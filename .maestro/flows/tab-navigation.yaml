@@ -1,0 +1,10 @@
+appId: com.calorietracker.app
+---
+- launchApp
+- assertVisible: 'Diary'
+- tapOn: 'Search'
+- assertVisible: 'Search'
+- tapOn: 'Settings'
+- assertVisible: 'Settings'
+- tapOn: 'Diary'
+- assertVisible: 'Diary'

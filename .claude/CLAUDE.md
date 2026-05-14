@@ -47,6 +47,7 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 - `npm run lint`
 - `npm run type-check`
 - `npm run format:check`
+- `npx playwright test` (web E2E — see [E2E Testing](#e2e-testing) below)
 
 ## Dependency Management
 
@@ -60,6 +61,45 @@ npm install --include=dev
 ```
 
 This avoids lock file drift from sequential installs that CI's stricter `npm ci` will reject.
+
+## E2E Testing
+
+### Playwright (web)
+
+Playwright runs against an exported web build served statically. Config: `playwright.config.ts`. Tests live in `e2e/`.
+
+```sh
+# Build and serve, then run tests
+npx expo export --platform web
+npx serve dist -p 8082 &
+npx playwright test
+
+# Run a single test file
+npx playwright test e2e/app.spec.ts
+
+# Open the HTML report after a run
+npx playwright show-report
+```
+
+**Adding tests:** create `e2e/<feature>.spec.ts`. Use `page.goto('/')` — the base URL is set via `BASE_URL` env var (defaults to `http://localhost:8081` when running `npm run test:e2e` against the Expo dev server; set `BASE_URL=http://localhost:8082` when testing a static export). Keep tests focused on user-visible behaviour, not implementation details.
+
+**Maintaining tests:** when a screen is renamed, a tab is added/removed, or a major UI flow changes, update the corresponding spec files. Playwright tests run on every push and PR to `main` in CI.
+
+### Maestro (Android)
+
+Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com.calorietracker.app`.
+
+```sh
+# Run all flows against a connected device or running emulator
+maestro test .maestro/flows/
+
+# Run a single flow
+maestro test .maestro/flows/tab-navigation.yaml
+```
+
+**Adding flows:** create `.maestro/flows/<feature>.yaml`. Use `assertVisible` to verify screen state, `tapOn` to navigate. Flows run against the debug APK in CI on push to `main`.
+
+**Maintaining flows:** when UI labels or navigation structure change, update the affected YAML files. Maestro tests run only on push to `main` (not on PRs) due to the long Android build time.
 
 ## ESLint
 

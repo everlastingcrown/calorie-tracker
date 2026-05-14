@@ -1,17 +1,51 @@
 import { test, expect } from '@playwright/test';
 
-test('loads the app home screen', async ({ page }) => {
-  await page.goto('/');
-  // The app should load without errors
-  await expect(page).not.toHaveTitle('Error');
-  // The root element should exist
-  await expect(page.locator('#root')).toBeVisible();
+test.describe('App shell', () => {
+  test('loads without error', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).not.toHaveTitle('Error');
+    await expect(page.locator('#root')).toBeVisible();
+  });
+
+  test('shows all three tab buttons', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('tab', { name: /Diary/i }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Search/i }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
+  });
 });
 
-test('shows tab navigation', async ({ page }) => {
-  await page.goto('/');
-  // The tab bar should be present with Diary, Search, Settings tabs
-  await expect(page.getByRole('tab', { name: /Diary/i }).first()).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Search/i }).first()).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
+test.describe('Tab navigation', () => {
+  test('Diary tab is active by default', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Diary').first()).toBeVisible();
+  });
+
+  test('navigates to Search tab', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /Search/i })
+      .first()
+      .click();
+    await expect(page.getByText('Search').first()).toBeVisible();
+  });
+
+  test('navigates to Settings tab', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /Settings/i })
+      .first()
+      .click();
+    await expect(page.getByText('Settings').first()).toBeVisible();
+  });
+
+  test('navigates back to Diary tab from Settings', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /Settings/i })
+      .first()
+      .click();
+    await page.getByRole('tab', { name: /Diary/i }).first().click();
+    await expect(page.getByText('Diary').first()).toBeVisible();
+  });
 });
