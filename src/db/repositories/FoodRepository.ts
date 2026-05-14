@@ -88,6 +88,7 @@ export class FoodRepository {
       `SELECT f.*, COUNT(d.id) as use_count
        FROM foods f
        INNER JOIN diary_entries d ON f.id = d.food_id
+       WHERE f.source != 'quick_add'
        GROUP BY f.id
        ORDER BY use_count DESC
        LIMIT ?`,
@@ -101,6 +102,7 @@ export class FoodRepository {
       `SELECT f.*, MAX(d.created_at) as last_used
        FROM foods f
        INNER JOIN diary_entries d ON f.id = d.food_id
+       WHERE f.source != 'quick_add'
        GROUP BY f.id
        ORDER BY last_used DESC
        LIMIT ?`,

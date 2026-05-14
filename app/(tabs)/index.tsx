@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -72,6 +72,8 @@ export default function DiaryScreen() {
   } = useDiaryStore();
   const { foods, loadFoods, addFood } = useFoodStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
+
+  const quickAddLabelRef = useRef<TextInput>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
@@ -239,7 +241,7 @@ export default function DiaryScreen() {
       fatPer100g: 0,
       servingSizeG: null,
       barcode: null,
-      source: 'user',
+      source: 'quick_add',
       createdAt: now,
     };
 
@@ -521,14 +523,16 @@ export default function DiaryScreen() {
               placeholderTextColor="#9ca3af"
               value={quickForm.calories}
               onChangeText={(v) => setQuickForm((f) => ({ ...f, calories: v }))}
-              keyboardType="numeric"
+              keyboardType="number-pad"
               autoFocus
               returnKeyType="next"
+              onSubmitEditing={() => quickAddLabelRef.current?.focus()}
               accessibilityLabel="Calories input"
             />
 
             <Text className="text-sm font-medium text-gray-600 mb-1">Label (optional)</Text>
             <TextInput
+              ref={quickAddLabelRef}
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
               placeholder="e.g. afternoon snack"
               placeholderTextColor="#9ca3af"
@@ -536,6 +540,7 @@ export default function DiaryScreen() {
               onChangeText={(v) => setQuickForm((f) => ({ ...f, label: v }))}
               autoCapitalize="none"
               returnKeyType="done"
+              accessibilityLabel="Label input"
             />
 
             <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>

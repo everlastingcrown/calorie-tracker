@@ -253,11 +253,13 @@ export default function SearchScreen() {
 
   const localFoodIds = useMemo(() => new Set(foods.map((f) => f.id)), [foods]);
 
+  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
+
   const filteredFoods = useMemo(() => {
-    if (!query.trim()) return foods;
+    if (!query.trim()) return libraryFoods;
     const q = query.toLowerCase();
-    return foods.filter((f) => f.name.toLowerCase().includes(q));
-  }, [foods, query]);
+    return libraryFoods.filter((f) => f.name.toLowerCase().includes(q));
+  }, [libraryFoods, query]);
 
   const showSections = !query.trim();
 
