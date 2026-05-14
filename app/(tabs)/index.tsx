@@ -309,16 +309,19 @@ export default function DiaryScreen() {
   }
 
   function handleConfirmEatAgain() {
+    const validItems = eatAgainItems.filter(({ quantityStr }) => {
+      const q = parseFloat(quantityStr);
+      return !isNaN(q) && q > 0;
+    });
+    if (validItems.length === 0) return;
     const now = new Date().toISOString();
-    for (const { entry, quantityStr } of eatAgainItems) {
-      const quantityG = parseFloat(quantityStr);
-      if (isNaN(quantityG) || quantityG <= 0) continue;
+    for (const { entry, quantityStr } of validItems) {
       const newEntry: DiaryEntry = {
         id: generateId(),
         foodId: entry.foodId,
         date: selectedDate,
         mealType: eatAgainTargetMealType,
-        quantityG,
+        quantityG: parseFloat(quantityStr),
         createdAt: now,
       };
       addEntry(newEntry);
@@ -479,6 +482,7 @@ export default function DiaryScreen() {
                             onPress={() => selectGroupToRepeat(group)}
                             className="flex-row items-center bg-gray-50 rounded-xl px-3 py-2.5 mb-2 border border-gray-100"
                             activeOpacity={0.6}
+                            accessibilityLabel="Repeat this meal"
                           >
                             <View className="flex-1 mr-2">
                               <Text className="text-xs text-gray-400 mb-0.5">
