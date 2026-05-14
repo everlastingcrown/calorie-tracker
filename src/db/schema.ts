@@ -1,8 +1,6 @@
-import { getDatabase } from './database';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
-export function initialiseSchema(): void {
-  const db = getDatabase();
-
+export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS foods (
       id TEXT PRIMARY KEY NOT NULL,

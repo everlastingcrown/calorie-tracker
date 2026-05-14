@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
-import { initialiseSchema } from '@/db/schema';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import '../global.css';
 
@@ -16,7 +15,6 @@ if (typeof document === 'undefined') {
 export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      initialiseSchema();
       createAndroidNotificationChannel();
     }
   }, []);
