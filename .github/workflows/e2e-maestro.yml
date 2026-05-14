@@ -61,6 +61,17 @@ jobs:
       - name: Build debug APK (x86_64 only)
         run: cd android && ./gradlew assembleDebug --no-daemon -Pandroid.injected.build.abi=x86_64
 
+      - name: Locate debug APK
+        run: |
+          APK_PATH=$(find android -name "*.apk" -type f 2>/dev/null | head -1)
+          if [ -z "$APK_PATH" ]; then
+            echo "ERROR: No APK found. android/app/build tree:"
+            find android/app/build -type f 2>/dev/null | head -50 || echo "(android/app/build does not exist)"
+            exit 1
+          fi
+          echo "Found APK: $APK_PATH"
+          echo "APK_PATH=$GITHUB_WORKSPACE/$APK_PATH" >> $GITHUB_ENV
+
       - name: Cache Maestro binary
         id: cache-maestro
         uses: actions/cache@v4
@@ -83,8 +94,4 @@ jobs:
           api-level: 33
           target: default
           arch: x86_64
-          script: |
-            APK=$(find $GITHUB_WORKSPACE/android/app/build/outputs/apk/debug -name "*.apk" -type f | head -1)
-            echo "Installing APK: $APK"
-            adb install "$APK"
-            maestro test .maestro/flows/
+          script: adb install "$APK_PATH" && maestro test .maestro/flows/
