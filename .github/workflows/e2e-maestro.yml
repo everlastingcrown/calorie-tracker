@@ -9,6 +9,7 @@ jobs:
   maestro:
     name: Maestro Android E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -65,13 +66,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.maestro
-          key: maestro-${{ runner.os }}-${{ hashFiles('.maestro/**') }}
+          key: maestro-${{ runner.os }}-1.38.0
           restore-keys: maestro-${{ runner.os }}-
 
       - name: Install Maestro
         if: steps.cache-maestro.outputs.cache-hit != 'true'
         run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
+          curl -Ls "https://get.maestro.mobile.dev" | VERSION=1.38.0 bash
 
       - name: Add Maestro to PATH
         run: echo "$HOME/.maestro/bin" >> $GITHUB_PATH

@@ -10,6 +10,7 @@ jobs:
   playwright:
     name: Playwright Web E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +30,9 @@ jobs:
 
       - name: Start static server
         run: npx --yes serve dist -p 8082 &
+
+      - name: Wait for server
+        run: npx --yes wait-on http://localhost:8082 --timeout 30000
 
       - name: Run Playwright tests
         run: BASE_URL=http://localhost:8082 npx playwright test

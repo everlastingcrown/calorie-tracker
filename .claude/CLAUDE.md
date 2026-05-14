@@ -81,7 +81,7 @@ npx playwright test e2e/app.spec.ts
 npx playwright show-report
 ```
 
-**Adding tests:** create `e2e/<feature>.spec.ts`. Use `page.goto('/')` — the base URL is set via `BASE_URL` env var (defaults to `http://localhost:8082` locally). Keep tests focused on user-visible behaviour, not implementation details.
+**Adding tests:** create `e2e/<feature>.spec.ts`. Use `page.goto('/')` — the base URL is set via `BASE_URL` env var (defaults to `http://localhost:8081` when running `npm run test:e2e` against the Expo dev server; set `BASE_URL=http://localhost:8082` when testing a static export). Keep tests focused on user-visible behaviour, not implementation details.
 
 **Maintaining tests:** when a screen is renamed, a tab is added/removed, or a major UI flow changes, update the corresponding spec files. Playwright tests run on every push and PR to `main` in CI.
 
