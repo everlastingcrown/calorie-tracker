@@ -94,4 +94,4 @@ jobs:
           api-level: 33
           target: default
           arch: x86_64
-          script: adb install "$APK_PATH" && maestro test .maestro/flows/
+          script: adb install -t "$APK_PATH" && maestro test .maestro/flows/
