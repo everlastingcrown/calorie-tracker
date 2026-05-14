@@ -60,7 +60,7 @@ test.describe('Quick Add Calories', () => {
 
     // The entry and calorie total should now be visible in the diary
     await expect(page.getByText('afternoon snack')).toBeVisible();
-    await expect(page.getByText('450 kcal')).toBeVisible();
+    await expect(page.getByText('450 kcal').first()).toBeVisible();
   });
 
   test('quick-added entry does not appear in the food library', async ({ page }) => {
@@ -79,6 +79,7 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('Food Library')).toBeVisible();
 
     // The quick-add food should not appear in My Library
-    await expect(page.getByText('Quick add')).not.toBeVisible();
+    // Use exact:true to avoid case-insensitive match against the modal title "Quick Add"
+    await expect(page.getByText('Quick add', { exact: true })).not.toBeVisible();
   });
 });
