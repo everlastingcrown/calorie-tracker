@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
 import { initialiseSchema } from '@/db/schema';
+import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import '../global.css';
 
 // React Native Web: useLayoutEffect is a no-op during server rendering and
@@ -14,9 +15,9 @@ if (typeof document === 'undefined') {
 
 export default function RootLayout() {
   useEffect(() => {
-    // expo-sqlite requires a native module unavailable on web
     if (Platform.OS !== 'web') {
       initialiseSchema();
+      createAndroidNotificationChannel();
     }
   }, []);
 

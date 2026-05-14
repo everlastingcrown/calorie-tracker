@@ -1,6 +1,9 @@
 # Ignore local user settings
 .claude/settings.local.json
 
+# Ignore .env
+.env
+
 # Node
 node_modules/
 npm-debug.log*
@@ -10,6 +13,7 @@ npm-debug.log*
 dist/
 web-build/
 expo-env.d.ts
+*.apk
 
 # Native
 android/
@@ -24,3 +28,6 @@ playwright-report/
 
 # Paperclip worktrees
 .paperclip/
+
+# Play Store service account key — never commit
+google-services-account.json
