@@ -466,6 +466,7 @@ export default function DiaryScreen() {
       <TouchableOpacity
         onPress={() => setShowQuickAddModal(true)}
         accessibilityLabel="Quick add calories"
+        accessibilityRole="button"
         className="absolute bottom-6 right-24 w-14 h-14 bg-white border-2 border-emerald-500 rounded-full items-center justify-center"
         style={{
           elevation: 6,
@@ -549,6 +550,8 @@ export default function DiaryScreen() {
                 <TouchableOpacity
                   key={mt}
                   onPress={() => setQuickForm((f) => ({ ...f, mealType: mt }))}
+                  accessibilityRole="button"
+                  accessibilityLabel={MEAL_LABELS[mt]}
                   className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickForm.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
                 >
                   <Text
@@ -565,6 +568,7 @@ export default function DiaryScreen() {
               onPress={handleQuickAdd}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
               accessibilityLabel="Add to diary"
+              accessibilityRole="button"
             >
               <Text className="text-white font-bold text-base">Add to diary</Text>
             </TouchableOpacity>
