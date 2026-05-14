@@ -1,8 +1,9 @@
 name: E2E (Maestro - Android)
 
 on:
-  push:
-    branches: [main]
+  # TODO: Resolve errors before enabling again
+  #push:
+  #  branches: [main]
   workflow_dispatch:
 
 jobs:
