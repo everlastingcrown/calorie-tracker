@@ -31,18 +31,39 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            android/.gradle
+          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --clean
         env:
           CI: true
 
-      - name: Build debug APK
-        run: cd android && ./gradlew assembleDebug --no-daemon
+      - name: Build debug APK (x86_64 only)
+        run: cd android && ./gradlew assembleDebug --no-daemon -Pandroid.injected.build.abi=x86_64
+
+      - name: Cache Maestro binary
+        id: cache-maestro
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro
+          key: maestro-${{ runner.os }}-${{ hashFiles('.maestro/**') }}
+          restore-keys: maestro-${{ runner.os }}-
 
       - name: Install Maestro
+        if: steps.cache-maestro.outputs.cache-hit != 'true'
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+
+      - name: Add Maestro to PATH
+        run: echo "$HOME/.maestro/bin" >> $GITHUB_PATH
 
       - name: Run Maestro flows
         uses: reactivecircus/android-emulator-runner@v2
