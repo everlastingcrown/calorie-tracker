@@ -3,9 +3,6 @@ name: E2E (Maestro - Android)
 on:
   push:
     branches: [main]
-  # TODO: Remove pull request trigger
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
