@@ -53,6 +53,12 @@ interface AddForm {
   quantityG: string;
 }
 
+interface QuickAddForm {
+  calories: string;
+  label: string;
+  mealType: MealType;
+}
+
 export default function DiaryScreen() {
   const {
     entries,
@@ -68,6 +74,12 @@ export default function DiaryScreen() {
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [quickForm, setQuickForm] = useState<QuickAddForm>({
+    calories: '',
+    label: '',
+    mealType: 'snack',
+  });
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [editQuantity, setEditQuantity] = useState('');
   const [form, setForm] = useState<AddForm>({
@@ -205,6 +217,46 @@ export default function DiaryScreen() {
     loadWeeklyData(selectedDate);
     setShowAddModal(false);
     setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
+  }
+
+  function handleQuickAdd() {
+    const calories = parseFloat(quickForm.calories);
+    if (isNaN(calories) || calories <= 0) {
+      Alert.alert('Invalid input', 'Please enter a valid calorie amount.');
+      return;
+    }
+
+    const label = quickForm.label.trim() || 'Quick add';
+    const now = new Date().toISOString();
+    const foodId = generateId();
+
+    const food: Food = {
+      id: foodId,
+      name: label,
+      caloriesPer100g: calories,
+      proteinPer100g: 0,
+      carbsPer100g: 0,
+      fatPer100g: 0,
+      servingSizeG: null,
+      barcode: null,
+      source: 'user',
+      createdAt: now,
+    };
+
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId,
+      date: selectedDate,
+      mealType: quickForm.mealType,
+      quantityG: 100,
+      createdAt: now,
+    };
+
+    addFood(food);
+    addEntry(entry);
+    loadWeeklyData(selectedDate);
+    setShowQuickAddModal(false);
+    setQuickForm({ calories: '', label: '', mealType: 'snack' });
   }
 
   function handleDeleteEntry(id: string) {
@@ -408,6 +460,22 @@ export default function DiaryScreen() {
         })}
       </ScrollView>
 
+      {/* Quick-add calorie button */}
+      <TouchableOpacity
+        onPress={() => setShowQuickAddModal(true)}
+        accessibilityLabel="Quick add calories"
+        className="absolute bottom-6 right-24 w-14 h-14 bg-white border-2 border-emerald-500 rounded-full items-center justify-center"
+        style={{
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.15,
+          shadowRadius: 4,
+        }}
+      >
+        <Text className="text-emerald-500 text-xl font-bold">⚡</Text>
+      </TouchableOpacity>
+
       {/* Floating add button */}
       <TouchableOpacity
         onPress={() => setShowAddModal(true)}
@@ -424,6 +492,86 @@ export default function DiaryScreen() {
           +
         </Text>
       </TouchableOpacity>
+
+      {/* Quick Add Calories modal */}
+      <Modal
+        visible={showQuickAddModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowQuickAddModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowQuickAddModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-1">Quick Add</Text>
+            <Text className="text-sm text-gray-400 mb-5">Log calories without a food item</Text>
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Calories (kcal)</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 text-2xl font-semibold mb-4"
+              placeholder="e.g. 300"
+              placeholderTextColor="#9ca3af"
+              value={quickForm.calories}
+              onChangeText={(v) => setQuickForm((f) => ({ ...f, calories: v }))}
+              keyboardType="numeric"
+              autoFocus
+              returnKeyType="next"
+              accessibilityLabel="Calories input"
+            />
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Label (optional)</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              placeholder="e.g. afternoon snack"
+              placeholderTextColor="#9ca3af"
+              value={quickForm.label}
+              onChangeText={(v) => setQuickForm((f) => ({ ...f, label: v }))}
+              autoCapitalize="none"
+              returnKeyType="done"
+            />
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+            <View className="flex-row mb-6">
+              {MEAL_TYPES.map((mt, idx) => (
+                <TouchableOpacity
+                  key={mt}
+                  onPress={() => setQuickForm((f) => ({ ...f, mealType: mt }))}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickForm.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                >
+                  <Text
+                    className={`text-xs font-semibold${quickForm.mealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    numberOfLines={1}
+                  >
+                    {MEAL_LABELS[mt]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              onPress={handleQuickAdd}
+              className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              accessibilityLabel="Add to diary"
+            >
+              <Text className="text-white font-bold text-base">Add to diary</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowQuickAddModal(false)}
+              className="py-3 items-center"
+            >
+              <Text className="text-gray-500">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Add Food modal */}
       <Modal
