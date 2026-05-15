@@ -13,8 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
+import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
-import type { DiaryEntry, Food } from '@/types';
+import type { DiaryEntry, Food, MealCombo } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
@@ -55,6 +56,22 @@ interface RecentMealGroup {
   totalCalories: number;
 }
 
+type ComboStep = 'list' | 'log' | 'edit' | 'picker';
+
+interface EnrichedComboItem {
+  id: string;
+  foodId: string;
+  quantityG: number;
+  sortOrder: number;
+  food: Food;
+  itemCalories: number;
+}
+
+interface EnrichedCombo extends MealCombo {
+  items: EnrichedComboItem[];
+  totalCalories: number;
+}
+
 interface AddForm {
   name: string;
   calories: string;
@@ -80,6 +97,8 @@ export default function DiaryScreen() {
     loadWeeklyData,
   } = useDiaryStore();
   const { foods, loadFoods, addFood } = useFoodStore();
+  const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
+    useMealComboStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
   const quickAddLabelRef = useRef<TextInput>(null);
@@ -108,6 +127,16 @@ export default function DiaryScreen() {
   >([]);
   const [eatAgainTargetMealType, setEatAgainTargetMealType] = useState<MealType>('breakfast');
 
+  const [showMealCombosModal, setShowMealCombosModal] = useState(false);
+  const [mealCombosStep, setMealCombosStep] = useState<ComboStep>('list');
+  const [logComboId, setLogComboId] = useState<string | null>(null);
+  const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
+  const [logComboQuantities, setLogComboQuantities] = useState<string[]>([]);
+  const [editingComboId, setEditingComboId] = useState<string | null>(null);
+  const [editComboName, setEditComboName] = useState('');
+  const [editComboItems, setEditComboItems] = useState<{ food: Food; quantityStr: string }[]>([]);
+  const [pickerQuery, setPickerQuery] = useState('');
+
   const [today, setToday] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -133,7 +162,8 @@ export default function DiaryScreen() {
     loadWeeklyData(today);
     loadCurrentTarget(today);
     loadFoods();
-  }, [today, loadEntriesForDate, loadWeeklyData, loadCurrentTarget, loadFoods]);
+    loadCombos();
+  }, [today, loadEntriesForDate, loadWeeklyData, loadCurrentTarget, loadFoods, loadCombos]);
 
   const navigateToDate = useCallback(
     (date: string) => {
@@ -229,6 +259,37 @@ export default function DiaryScreen() {
         ? recentMealGroups
         : recentMealGroups.filter((g) => g.mealType === eatAgainFilterType),
     [recentMealGroups, eatAgainFilterType]
+  );
+
+  const enrichedCombos = useMemo<EnrichedCombo[]>(() => {
+    return combos.map((combo) => {
+      const items = comboItems
+        .filter((item) => item.comboId === combo.id)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .flatMap((item) => {
+          const food = foodMap.get(item.foodId);
+          if (!food) return [];
+          return [
+            {
+              ...item,
+              food,
+              itemCalories: Math.round((food.caloriesPer100g * item.quantityG) / 100),
+            },
+          ];
+        });
+      const totalCalories = items.reduce((sum, item) => sum + item.itemCalories, 0);
+      return { ...combo, items, totalCalories };
+    });
+  }, [combos, comboItems, foodMap]);
+
+  const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
+
+  const filteredPickerFoods = useMemo(
+    () =>
+      foods.filter(
+        (f) => f.source !== 'quick_add' && f.name.toLowerCase().includes(pickerQuery.toLowerCase())
+      ),
+    [foods, pickerQuery]
   );
 
   function handleAddEntry() {
@@ -384,6 +445,89 @@ export default function DiaryScreen() {
     setShowEatAgainModal(false);
   }
 
+  function openMealCombosModal(initialStep: ComboStep = 'list') {
+    if (initialStep === 'edit') {
+      setEditingComboId(null);
+      setEditComboName('');
+      setEditComboItems([]);
+    }
+    setMealCombosStep(initialStep);
+    setShowMealCombosModal(true);
+  }
+
+  function openLogCombo(combo: EnrichedCombo) {
+    setLogComboId(combo.id);
+    setLogComboQuantities(combo.items.map((i) => i.quantityG.toString()));
+    setLogComboMealType('breakfast');
+    setMealCombosStep('log');
+    setShowMealCombosModal(true);
+  }
+
+  function handleLogCombo() {
+    if (!logCombo) return;
+    const now = new Date().toISOString();
+    for (let i = 0; i < logCombo.items.length; i++) {
+      const item = logCombo.items[i];
+      const qty = parseFloat(logComboQuantities[i] ?? '');
+      if (isNaN(qty) || qty <= 0) continue;
+      addEntry({
+        id: generateId(),
+        foodId: item.foodId,
+        date: selectedDate,
+        mealType: logComboMealType,
+        quantityG: qty,
+        createdAt: now,
+      });
+    }
+    loadWeeklyData(selectedDate);
+    setShowMealCombosModal(false);
+  }
+
+  function openEditCombo(combo: EnrichedCombo | null) {
+    setEditingComboId(combo?.id ?? null);
+    setEditComboName(combo?.name ?? '');
+    setEditComboItems(
+      combo?.items.map((i) => ({ food: i.food, quantityStr: i.quantityG.toString() })) ?? []
+    );
+    setMealCombosStep('edit');
+  }
+
+  function handleSaveCombo() {
+    const name = editComboName.trim();
+    if (!name || editComboItems.length === 0) return;
+    const items = editComboItems
+      .map((i) => ({ foodId: i.food.id, quantityG: parseFloat(i.quantityStr) }))
+      .filter((i) => !isNaN(i.quantityG) && i.quantityG > 0);
+    if (items.length === 0) return;
+    if (editingComboId) {
+      updateCombo(editingComboId, name, items);
+    } else {
+      createCombo(name, items);
+    }
+    setMealCombosStep('list');
+  }
+
+  function handleDeleteCombo(id: string) {
+    const doDelete = () => deleteCombo(id);
+    if (Platform.OS === 'web') {
+      if (window.confirm('Delete this saved meal?')) doDelete();
+      return;
+    }
+    Alert.alert('Delete saved meal', 'This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: doDelete },
+    ]);
+  }
+
+  function addFoodToComboEdit(food: Food) {
+    setEditComboItems((prev) => {
+      if (prev.some((i) => i.food.id === food.id)) return prev;
+      const defaultQty = food.servingSizeG?.toString() ?? '100';
+      return [...prev, { food, quantityStr: defaultQty }];
+    });
+    setMealCombosStep('edit');
+  }
+
   const canGoForward = selectedDate < today;
 
   return (
@@ -494,6 +638,63 @@ export default function DiaryScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Saved Meals */}
+        <View className="mb-4">
+          <View className="flex-row items-center justify-between mb-1.5 px-1">
+            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              Saved Meals
+            </Text>
+            <TouchableOpacity
+              onPress={() => openMealCombosModal('edit')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text className="text-xs text-emerald-500 font-medium">+ New</Text>
+            </TouchableOpacity>
+          </View>
+          {enrichedCombos.length === 0 ? (
+            <TouchableOpacity
+              onPress={() => openMealCombosModal('edit')}
+              className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-4 items-center"
+              activeOpacity={0.6}
+            >
+              <Text className="text-gray-300 text-sm">Save a meal combo for one-tap logging</Text>
+            </TouchableOpacity>
+          ) : (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {enrichedCombos.map((combo) => (
+                  <TouchableOpacity
+                    key={combo.id}
+                    onPress={() => openLogCombo(combo)}
+                    className="bg-white rounded-2xl border border-gray-100 px-3 py-2.5 mr-2"
+                    style={{ width: 148 }}
+                    activeOpacity={0.6}
+                    accessibilityLabel={`Log ${combo.name}`}
+                  >
+                    <Text className="text-gray-900 font-semibold text-sm" numberOfLines={1}>
+                      {combo.name}
+                    </Text>
+                    <Text className="text-gray-400 text-xs mt-0.5">
+                      {combo.totalCalories} kcal · {combo.items.length} item
+                      {combo.items.length !== 1 ? 's' : ''}
+                    </Text>
+                    <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
+                      Tap to log ↗
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <TouchableOpacity
+                onPress={() => openMealCombosModal('list')}
+                className="mt-2"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+
         {MEAL_TYPES.map((mealType) => {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
@@ -1039,6 +1240,380 @@ export default function DiaryScreen() {
                 >
                   <Text className="text-gray-500">Cancel</Text>
                 </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+      {/* Saved Meals modal — browse, log, create, edit */}
+      <Modal
+        visible={showMealCombosModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowMealCombosModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowMealCombosModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '88%' }}>
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-4" />
+
+            {mealCombosStep === 'list' && (
+              <>
+                <View className="flex-row items-center justify-between mb-4">
+                  <Text className="text-xl font-bold text-gray-900">Saved Meals</Text>
+                  <TouchableOpacity
+                    onPress={() => openEditCombo(null)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text className="text-emerald-500 font-semibold">+ New</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {enrichedCombos.length === 0 ? (
+                  <Text className="text-gray-400 text-sm text-center py-8">
+                    No saved meals yet.{'\n'}Create one to log multiple foods in one tap.
+                  </Text>
+                ) : (
+                  <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                    {enrichedCombos.map((combo) => (
+                      <View
+                        key={combo.id}
+                        className="bg-gray-50 rounded-2xl px-4 py-3 mb-3 border border-gray-100"
+                      >
+                        <View className="flex-row items-start justify-between mb-1">
+                          <Text
+                            className="text-base font-semibold text-gray-900 flex-1 mr-2"
+                            numberOfLines={1}
+                          >
+                            {combo.name}
+                          </Text>
+                          <Text className="text-sm text-gray-400">{combo.totalCalories} kcal</Text>
+                        </View>
+                        <Text className="text-sm text-gray-500 mb-3" numberOfLines={2}>
+                          {combo.items.map((i) => i.food.name).join(', ')}
+                        </Text>
+                        <View className="flex-row">
+                          <TouchableOpacity
+                            onPress={() => openLogCombo(combo)}
+                            className="flex-1 bg-emerald-500 rounded-xl py-2 items-center mr-2"
+                            accessibilityLabel={`Log ${combo.name}`}
+                          >
+                            <Text className="text-white font-semibold text-sm">Log</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => openEditCombo(combo)}
+                            className="px-4 bg-gray-100 rounded-xl py-2 items-center mr-2"
+                          >
+                            <Text className="text-gray-700 font-semibold text-sm">Edit</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteCombo(combo.id)}
+                            className="px-3 bg-red-50 rounded-xl py-2 items-center"
+                            accessibilityLabel={`Delete ${combo.name}`}
+                          >
+                            <Text className="text-red-400 text-sm">✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
+
+                <TouchableOpacity
+                  onPress={() => setShowMealCombosModal(false)}
+                  className="py-3 items-center mt-2"
+                >
+                  <Text className="text-gray-500">Close</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {mealCombosStep === 'log' && logCombo && (
+              <>
+                <View className="flex-row items-center mb-4">
+                  <TouchableOpacity
+                    onPress={() => setMealCombosStep('list')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="mr-3"
+                  >
+                    <Text className="text-emerald-500 text-base">‹ Back</Text>
+                  </TouchableOpacity>
+                  <Text className="text-xl font-bold text-gray-900" numberOfLines={1}>
+                    {logCombo.name}
+                  </Text>
+                </View>
+
+                <Text className="text-sm font-medium text-gray-600 mb-2">Add to meal</Text>
+                <View className="flex-row mb-4">
+                  {MEAL_TYPES.map((mt, idx) => (
+                    <TouchableOpacity
+                      key={mt}
+                      onPress={() => setLogComboMealType(mt)}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${logComboMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${logComboMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        numberOfLines={1}
+                      >
+                        {MEAL_LABELS[mt]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                  {logCombo.items.map((item, idx) => (
+                    <View
+                      key={item.id}
+                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                    >
+                      <View className="flex-1 mr-3">
+                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          {item.food.name}
+                        </Text>
+                        <Text className="text-xs text-gray-400 mt-0.5">
+                          {item.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center">
+                        <TextInput
+                          className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                          style={{ width: 72 }}
+                          value={logComboQuantities[idx] ?? ''}
+                          onChangeText={(v) =>
+                            setLogComboQuantities((prev) => {
+                              const next = [...prev];
+                              next[idx] = v;
+                              return next;
+                            })
+                          }
+                          keyboardType="numeric"
+                          returnKeyType="done"
+                        />
+                        <Text className="text-gray-400 text-xs ml-1">g</Text>
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+
+                <View className="border-t border-gray-100 pt-3 mt-2 mb-4">
+                  <Text className="text-center text-gray-500 text-sm">
+                    Total:{' '}
+                    {logCombo.items.reduce((sum, item, idx) => {
+                      const qty = parseFloat(logComboQuantities[idx] ?? '');
+                      return (
+                        sum + (isNaN(qty) ? 0 : Math.round((item.food.caloriesPer100g * qty) / 100))
+                      );
+                    }, 0)}{' '}
+                    kcal
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleLogCombo}
+                  className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+                  accessibilityLabel="Add to diary"
+                >
+                  <Text className="text-white font-bold text-base">Add to diary</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowMealCombosModal(false)}
+                  className="py-3 items-center"
+                >
+                  <Text className="text-gray-500">Cancel</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {mealCombosStep === 'edit' && (
+              <>
+                <View className="flex-row items-center mb-4">
+                  <TouchableOpacity
+                    onPress={() => setMealCombosStep('list')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="mr-3"
+                  >
+                    <Text className="text-emerald-500 text-base">‹ Back</Text>
+                  </TouchableOpacity>
+                  <Text className="text-xl font-bold text-gray-900">
+                    {editingComboId ? 'Edit Meal' : 'New Meal'}
+                  </Text>
+                </View>
+
+                <Text className="text-sm font-medium text-gray-600 mb-1">Meal name</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+                  placeholder="e.g. My usual breakfast"
+                  placeholderTextColor="#9ca3af"
+                  value={editComboName}
+                  onChangeText={setEditComboName}
+                  autoCapitalize="words"
+                  returnKeyType="done"
+                  accessibilityLabel="Meal name input"
+                />
+
+                <View className="flex-row items-center justify-between mb-2">
+                  <Text className="text-sm font-medium text-gray-600">Items</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setPickerQuery('');
+                      setMealCombosStep('picker');
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text className="text-emerald-500 font-medium text-sm">+ Add item</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {editComboItems.length === 0 ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setPickerQuery('');
+                      setMealCombosStep('picker');
+                    }}
+                    className="bg-gray-50 border border-dashed border-gray-200 rounded-xl py-6 items-center mb-4"
+                    activeOpacity={0.6}
+                  >
+                    <Text className="text-gray-400 text-sm">Tap to add food items</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    nestedScrollEnabled
+                    className="mb-4"
+                    style={{ maxHeight: 200 }}
+                  >
+                    {editComboItems.map((item, idx) => (
+                      <View
+                        key={item.food.id + idx}
+                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                      >
+                        <View className="flex-1 mr-3">
+                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                            {item.food.name}
+                          </Text>
+                          <Text className="text-xs text-gray-400">
+                            {item.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                          </Text>
+                        </View>
+                        <View className="flex-row items-center">
+                          <TextInput
+                            className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                            style={{ width: 64 }}
+                            value={item.quantityStr}
+                            onChangeText={(v) =>
+                              setEditComboItems((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, quantityStr: v } : it))
+                              )
+                            }
+                            keyboardType="numeric"
+                            returnKeyType="done"
+                          />
+                          <Text className="text-gray-400 text-xs ml-1 mr-2">g</Text>
+                          <TouchableOpacity
+                            onPress={() =>
+                              setEditComboItems((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <Text className="text-red-400">✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
+
+                <TouchableOpacity
+                  onPress={handleSaveCombo}
+                  disabled={!editComboName.trim() || editComboItems.length === 0}
+                  className={`rounded-xl py-4 items-center mb-3 ${
+                    !editComboName.trim() || editComboItems.length === 0
+                      ? 'bg-gray-200'
+                      : 'bg-emerald-500'
+                  }`}
+                  accessibilityLabel="Save meal"
+                >
+                  <Text
+                    className={`font-bold text-base ${
+                      !editComboName.trim() || editComboItems.length === 0
+                        ? 'text-gray-400'
+                        : 'text-white'
+                    }`}
+                  >
+                    Save Meal
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowMealCombosModal(false)}
+                  className="py-3 items-center"
+                >
+                  <Text className="text-gray-500">Cancel</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {mealCombosStep === 'picker' && (
+              <>
+                <View className="flex-row items-center mb-4">
+                  <TouchableOpacity
+                    onPress={() => setMealCombosStep('edit')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="mr-3"
+                  >
+                    <Text className="text-emerald-500 text-base">‹ Back</Text>
+                  </TouchableOpacity>
+                  <Text className="text-xl font-bold text-gray-900">Add Item</Text>
+                </View>
+
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+                  placeholder="Search foods…"
+                  placeholderTextColor="#9ca3af"
+                  value={pickerQuery}
+                  onChangeText={setPickerQuery}
+                  autoFocus
+                  returnKeyType="search"
+                  autoCapitalize="none"
+                  accessibilityLabel="Search foods"
+                />
+
+                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                  {filteredPickerFoods.length === 0 ? (
+                    <Text className="text-gray-400 text-sm text-center py-8">
+                      {foods.filter((f) => f.source !== 'quick_add').length === 0
+                        ? 'No foods in your library yet.\nAdd foods from the diary or Search tab first.'
+                        : 'No foods match your search.'}
+                    </Text>
+                  ) : (
+                    filteredPickerFoods.map((food) => (
+                      <TouchableOpacity
+                        key={food.id}
+                        onPress={() => addFoodToComboEdit(food)}
+                        className="flex-row items-center py-3 border-b border-gray-100"
+                        activeOpacity={0.6}
+                        accessibilityLabel={`Add ${food.name}`}
+                      >
+                        <View className="flex-1">
+                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                            {food.name}
+                          </Text>
+                          <Text className="text-xs text-gray-400">
+                            {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                          </Text>
+                        </View>
+                        <Text className="text-emerald-500 text-lg ml-2">+</Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
               </>
             )}
           </View>

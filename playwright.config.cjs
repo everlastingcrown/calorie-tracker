@@ -1,3 +1,4 @@
+/* global __dirname */
 const { defineConfig, devices } = require('@playwright/test');
 const crypto = require('node:crypto');
 

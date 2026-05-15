@@ -35,6 +35,21 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_diary_date ON diary_entries(date);
 
+    CREATE TABLE IF NOT EXISTS meal_combos (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS meal_combo_items (
+      id TEXT PRIMARY KEY NOT NULL,
+      combo_id TEXT NOT NULL,
+      food_id TEXT NOT NULL,
+      quantity_g REAL NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS user_profiles (
       id TEXT PRIMARY KEY NOT NULL,
       calorie_target REAL NOT NULL,

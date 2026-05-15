@@ -1,0 +1,106 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { MealCombo, MealComboItem } from '@/types';
+
+interface MealComboRow {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface MealComboItemRow {
+  id: string;
+  combo_id: string;
+  food_id: string;
+  quantity_g: number;
+  sort_order: number;
+}
+
+function rowToCombo(row: MealComboRow): MealCombo {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function rowToItem(row: MealComboItemRow): MealComboItem {
+  return {
+    id: row.id,
+    comboId: row.combo_id,
+    foodId: row.food_id,
+    quantityG: row.quantity_g,
+    sortOrder: row.sort_order,
+  };
+}
+
+export class MealComboRepository {
+  constructor(private db: SQLiteDatabase) {}
+
+  findAll(): MealCombo[] {
+    const rows = this.db.getAllSync<MealComboRow>('SELECT * FROM meal_combos ORDER BY name ASC');
+    return rows.map(rowToCombo);
+  }
+
+  findById(id: string): MealCombo | null {
+    const row = this.db.getFirstSync<MealComboRow>('SELECT * FROM meal_combos WHERE id = ?', [id]);
+    return row ? rowToCombo(row) : null;
+  }
+
+  create(combo: MealCombo): void {
+    this.db.runSync(
+      `INSERT INTO meal_combos (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+      [combo.id, combo.name, combo.createdAt, combo.updatedAt]
+    );
+  }
+
+  update(id: string, name: string, updatedAt: string): void {
+    this.db.runSync('UPDATE meal_combos SET name = ?, updated_at = ? WHERE id = ?', [
+      name,
+      updatedAt,
+      id,
+    ]);
+  }
+
+  delete(id: string): void {
+    this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [id]);
+    this.db.runSync('DELETE FROM meal_combos WHERE id = ?', [id]);
+  }
+
+  findAllItems(): MealComboItem[] {
+    const rows = this.db.getAllSync<MealComboItemRow>(
+      'SELECT * FROM meal_combo_items ORDER BY combo_id ASC, sort_order ASC'
+    );
+    return rows.map(rowToItem);
+  }
+
+  findItemsByComboId(comboId: string): MealComboItem[] {
+    const rows = this.db.getAllSync<MealComboItemRow>(
+      'SELECT * FROM meal_combo_items WHERE combo_id = ? ORDER BY sort_order ASC',
+      [comboId]
+    );
+    return rows.map(rowToItem);
+  }
+
+  addItem(item: MealComboItem): void {
+    this.db.runSync(
+      `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
+      [item.id, item.comboId, item.foodId, item.quantityG, item.sortOrder]
+    );
+  }
+
+  deleteItemsByComboId(comboId: string): void {
+    this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [comboId]);
+  }
+
+  replaceItems(comboId: string, items: Omit<MealComboItem, 'comboId'>[]): void {
+    this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [comboId]);
+    for (const item of items) {
+      this.db.runSync(
+        `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
+        [item.id, comboId, item.foodId, item.quantityG, item.sortOrder]
+      );
+    }
+  }
+}

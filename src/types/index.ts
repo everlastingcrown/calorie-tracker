@@ -36,6 +36,21 @@ export interface HealthReading {
   source: string;
 }
 
+export interface MealCombo {
+  id: string;
+  name: string;
+  createdAt: string; // ISO 8601
+  updatedAt: string; // ISO 8601
+}
+
+export interface MealComboItem {
+  id: string;
+  comboId: string;
+  foodId: string;
+  quantityG: number;
+  sortOrder: number;
+}
+
 export interface UserProfile {
   id: string;
   calorieTarget: number;
