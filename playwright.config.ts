@@ -18,15 +18,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  // Start the Expo web dev server automatically when running locally.
-  // In CI, pre-build with `npx expo export --platform web` and serve with
-  // `BASE_URL=http://localhost:8082 npx serve dist -p 8082` before running tests.
+  // Export the static web bundle and serve it cleanly to avoid file watcher (ENOSPC) limits.
+  // If BASE_URL is provided, assume a server is already running and skip the webServer block.
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: 'npx expo start --web --port 8081',
+        command: 'npx expo export --platform web && npx serve dist -p 8081',
         url: baseURL,
-        reuseExistingServer: true,
+        reuseExistingServer: !process.env.CI,
         timeout: 120000,
+        stdout: 'ignore', // Hides the verbose build output from your test runs
+        stderr: 'pipe', // Surfaces errors if the build or serve step fails
       },
 });
