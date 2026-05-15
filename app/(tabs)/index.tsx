@@ -18,6 +18,8 @@ import type { DiaryEntry, Food } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
+const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
+type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -45,6 +47,13 @@ function formatDateLabel(date: string, today: string): string {
 }
 
 type EnrichedEntry = DiaryEntry & { food: Food; totalCalories: number };
+
+interface RecentMealGroup {
+  date: string;
+  mealType: MealType;
+  entries: EnrichedEntry[];
+  totalCalories: number;
+}
 
 interface AddForm {
   name: string;
@@ -90,6 +99,14 @@ export default function DiaryScreen() {
     mealType: 'breakfast',
     quantityG: '100',
   });
+
+  const [showEatAgainModal, setShowEatAgainModal] = useState(false);
+  const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
+  const [eatAgainFilterType, setEatAgainFilterType] = useState<EatAgainFilterType>('all');
+  const [eatAgainItems, setEatAgainItems] = useState<
+    { entry: EnrichedEntry; quantityStr: string }[]
+  >([]);
+  const [eatAgainTargetMealType, setEatAgainTargetMealType] = useState<MealType>('breakfast');
 
   const [today, setToday] = useState(() => {
     const d = new Date();
@@ -176,6 +193,42 @@ export default function DiaryScreen() {
   const maxWeeklyCal = useMemo(
     () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
     [weeklyTotals, targetCalories]
+  );
+
+  const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
+    const groupMap = new Map<string, RecentMealGroup>();
+    for (const entry of weeklyEntries) {
+      if (entry.date === selectedDate) continue;
+      const food = foodMap.get(entry.foodId);
+      if (!food) continue;
+      const totalCalories = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
+      const enriched: EnrichedEntry = { ...entry, food, totalCalories };
+      const key = `${entry.date}|${entry.mealType}`;
+      if (!groupMap.has(key)) {
+        groupMap.set(key, {
+          date: entry.date,
+          mealType: entry.mealType as MealType,
+          entries: [],
+          totalCalories: 0,
+        });
+      }
+      const group = groupMap.get(key)!;
+      group.entries.push(enriched);
+      group.totalCalories += totalCalories;
+    }
+    return Array.from(groupMap.values()).sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType)
+    );
+  }, [weeklyEntries, foodMap, selectedDate]);
+
+  const filteredGroups = useMemo(
+    () =>
+      eatAgainFilterType === 'all'
+        ? recentMealGroups
+        : recentMealGroups.filter((g) => g.mealType === eatAgainFilterType),
+    [recentMealGroups, eatAgainFilterType]
   );
 
   function handleAddEntry() {
@@ -296,6 +349,41 @@ export default function DiaryScreen() {
       ? Math.round((editFood.caloriesPer100g * parseFloat(editQuantity)) / 100)
       : null;
 
+  function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
+    setEatAgainStep('pick');
+    setEatAgainFilterType(filterType);
+    setShowEatAgainModal(true);
+  }
+
+  function selectGroupToRepeat(group: RecentMealGroup) {
+    setEatAgainItems(group.entries.map((e) => ({ entry: e, quantityStr: e.quantityG.toString() })));
+    setEatAgainTargetMealType(group.mealType);
+    setEatAgainStep('confirm');
+    setShowEatAgainModal(true);
+  }
+
+  function handleConfirmEatAgain() {
+    const validItems = eatAgainItems.filter(({ quantityStr }) => {
+      const q = parseFloat(quantityStr);
+      return !isNaN(q) && q > 0;
+    });
+    if (validItems.length === 0) return;
+    const now = new Date().toISOString();
+    for (const { entry, quantityStr } of validItems) {
+      const newEntry: DiaryEntry = {
+        id: generateId(),
+        foodId: entry.foodId,
+        date: selectedDate,
+        mealType: eatAgainTargetMealType,
+        quantityG: parseFloat(quantityStr),
+        createdAt: now,
+      };
+      addEntry(newEntry);
+    }
+    loadWeeklyData(selectedDate);
+    setShowEatAgainModal(false);
+  }
+
   const canGoForward = selectedDate < today;
 
   return (
@@ -409,6 +497,7 @@ export default function DiaryScreen() {
         {MEAL_TYPES.map((mealType) => {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
+          const recentGroupsForType = recentMealGroups.filter((g) => g.mealType === mealType);
 
           return (
             <View key={mealType} className="mb-4">
@@ -416,15 +505,66 @@ export default function DiaryScreen() {
                 <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
                   {MEAL_LABELS[mealType]}
                 </Text>
-                {mealCalories > 0 && (
-                  <Text className="text-xs text-gray-400">{mealCalories} kcal</Text>
-                )}
+                <View className="flex-row items-center">
+                  {mealCalories > 0 && (
+                    <Text className="text-xs text-gray-400 mr-3">{mealCalories} kcal</Text>
+                  )}
+                  {recentGroupsForType.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => openEatAgainModal(mealType)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium">Eat again</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
 
               <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
                 {mealEntries.length === 0 ? (
                   <View className="px-4 py-3">
-                    <Text className="text-gray-300 text-sm text-center">No entries yet</Text>
+                    {recentGroupsForType.length === 0 ? (
+                      <Text className="text-gray-300 text-sm text-center">No entries yet</Text>
+                    ) : (
+                      <>
+                        <Text className="text-gray-300 text-sm text-center mb-3">
+                          No entries yet
+                        </Text>
+                        {recentGroupsForType.slice(0, 2).map((group) => (
+                          <TouchableOpacity
+                            key={`${group.date}|${group.mealType}`}
+                            onPress={() => selectGroupToRepeat(group)}
+                            className="flex-row items-center bg-gray-50 rounded-xl px-3 py-2.5 mb-2 border border-gray-100"
+                            activeOpacity={0.6}
+                            accessibilityLabel="Repeat this meal"
+                          >
+                            <View className="flex-1 mr-2">
+                              <Text className="text-xs text-gray-400 mb-0.5">
+                                {formatDateLabel(group.date, today)}
+                              </Text>
+                              <Text className="text-sm text-gray-700" numberOfLines={1}>
+                                {group.entries.map((e) => e.food.name).join(', ')}
+                              </Text>
+                            </View>
+                            <Text className="text-xs text-gray-400 mr-2">
+                              {group.totalCalories} kcal
+                            </Text>
+                            <Text className="text-emerald-500 text-sm">↺</Text>
+                          </TouchableOpacity>
+                        ))}
+                        {recentGroupsForType.length > 2 && (
+                          <TouchableOpacity
+                            onPress={() => openEatAgainModal(mealType)}
+                            className="py-1"
+                          >
+                            <Text className="text-xs text-emerald-500 text-center">
+                              {recentGroupsForType.length - 2} more recent{' '}
+                              {MEAL_LABELS[mealType].toLowerCase()}s
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </>
+                    )}
                   </View>
                 ) : (
                   mealEntries.map((e, idx) => (
@@ -724,6 +864,183 @@ export default function DiaryScreen() {
             <TouchableOpacity onPress={() => setEditingEntry(null)} className="py-3 items-center">
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Eat Again modal — pick a past meal or confirm quantities */}
+      <Modal
+        visible={showEatAgainModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowEatAgainModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowEatAgainModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '85%' }}>
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-4" />
+
+            {eatAgainStep === 'pick' ? (
+              <>
+                <Text className="text-xl font-bold text-gray-900 mb-4">Eat again</Text>
+
+                {/* Meal type filter chips */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingBottom: 4 }}
+                  className="mb-4"
+                >
+                  {EAT_AGAIN_FILTER_TYPES.map((type, idx) => (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => setEatAgainFilterType(type)}
+                      className={`px-4 py-1.5 rounded-full${idx > 0 ? ' ml-2' : ''}${eatAgainFilterType === type ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                    >
+                      <Text
+                        className={`text-sm font-medium${eatAgainFilterType === type ? ' text-white' : ' text-gray-600'}`}
+                      >
+                        {type === 'all' ? 'All' : MEAL_LABELS[type]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  {filteredGroups.length === 0 ? (
+                    <Text className="text-gray-400 text-sm text-center py-8">
+                      No recent meals found
+                    </Text>
+                  ) : (
+                    filteredGroups.map((group) => (
+                      <TouchableOpacity
+                        key={`${group.date}|${group.mealType}`}
+                        onPress={() => selectGroupToRepeat(group)}
+                        className="bg-gray-50 rounded-2xl px-4 py-3 mb-3 border border-gray-100"
+                        activeOpacity={0.6}
+                      >
+                        <View className="flex-row items-center mb-1.5">
+                          <Text className="text-xs text-gray-400 font-medium mr-2">
+                            {formatDateLabel(group.date, today)}
+                          </Text>
+                          <View className="bg-emerald-50 px-2 py-0.5 rounded-full">
+                            <Text className="text-xs text-emerald-600 font-medium">
+                              {MEAL_LABELS[group.mealType]}
+                            </Text>
+                          </View>
+                          <Text className="text-xs text-gray-400 ml-auto">
+                            {group.totalCalories} kcal
+                          </Text>
+                        </View>
+                        <Text className="text-sm text-gray-700" numberOfLines={2}>
+                          {group.entries.map((e) => `${e.food.name} (${e.quantityG}g)`).join(' · ')}
+                        </Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
+              </>
+            ) : (
+              <>
+                <View className="flex-row items-center mb-4">
+                  <TouchableOpacity
+                    onPress={() => setEatAgainStep('pick')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="mr-3"
+                  >
+                    <Text className="text-emerald-500 text-base">‹ Back</Text>
+                  </TouchableOpacity>
+                  <Text className="text-xl font-bold text-gray-900">Confirm</Text>
+                </View>
+
+                <Text className="text-sm font-medium text-gray-600 mb-2">Add to meal</Text>
+                <View className="flex-row mb-4">
+                  {MEAL_TYPES.map((mt, idx) => (
+                    <TouchableOpacity
+                      key={mt}
+                      onPress={() => setEatAgainTargetMealType(mt)}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${eatAgainTargetMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${eatAgainTargetMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        numberOfLines={1}
+                      >
+                        {MEAL_LABELS[mt]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  {eatAgainItems.map(({ entry, quantityStr }, idx) => (
+                    <View
+                      key={entry.id}
+                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                    >
+                      <View className="flex-1 mr-3">
+                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          {entry.food.name}
+                        </Text>
+                        <Text className="text-xs text-gray-400 mt-0.5">
+                          {entry.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center">
+                        <TextInput
+                          className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                          style={{ width: 72 }}
+                          value={quantityStr}
+                          onChangeText={(v) =>
+                            setEatAgainItems((items) =>
+                              items.map((item, i) =>
+                                i === idx ? { ...item, quantityStr: v } : item
+                              )
+                            )
+                          }
+                          keyboardType="numeric"
+                          returnKeyType="done"
+                        />
+                        <Text className="text-gray-400 text-xs ml-1">g</Text>
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+
+                <View className="border-t border-gray-100 pt-3 mt-2 mb-4">
+                  <Text className="text-center text-gray-500 text-sm">
+                    Total:{' '}
+                    {eatAgainItems.reduce((sum, { entry, quantityStr }) => {
+                      const qty = parseFloat(quantityStr);
+                      return (
+                        sum +
+                        (isNaN(qty) ? 0 : Math.round((entry.food.caloriesPer100g * qty) / 100))
+                      );
+                    }, 0)}{' '}
+                    kcal
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleConfirmEatAgain}
+                  className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+                >
+                  <Text className="text-white font-bold text-base">Add to diary</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowEatAgainModal(false)}
+                  className="py-3 items-center"
+                >
+                  <Text className="text-gray-500">Cancel</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </KeyboardAvoidingView>
       </Modal>
