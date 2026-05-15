@@ -1,0 +1,217 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { ImportService } from '../ImportService';
+
+const mockDb = {
+  execSync: jest.fn(),
+  getFirstSync: jest.fn(),
+  getAllSync: jest.fn(),
+  runSync: jest.fn(),
+} as unknown as SQLiteDatabase;
+
+const validV2Backup = {
+  exportedAt: '2026-05-15T10:00:00.000Z',
+  version: 2,
+  foods: [
+    {
+      id: 'food-1',
+      name: 'Chicken Breast',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      carbsPer100g: 0,
+      fatPer100g: 3.6,
+      servingSizeG: 100,
+      barcode: null,
+      source: 'user',
+      createdAt: '2026-05-01T00:00:00.000Z',
+    },
+  ],
+  diaryEntries: [
+    {
+      id: 'entry-1',
+      foodId: 'food-1',
+      date: '2026-05-01',
+      mealType: 'lunch',
+      quantityG: 200,
+      createdAt: '2026-05-01T12:00:00.000Z',
+    },
+  ],
+  targets: [
+    {
+      id: 'target-1',
+      calories: 2000,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      effectiveFrom: '2026-01-01',
+    },
+  ],
+  userProfile: {
+    id: 'profile-1',
+    calorieTarget: 2000,
+    preferredUnits: 'metric',
+    dietaryPreferences: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-05-01T00:00:00.000Z',
+  },
+  mealCombos: [
+    {
+      id: 'combo-1',
+      name: 'My Breakfast',
+      createdAt: '2026-05-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z',
+    },
+  ],
+  mealComboItems: [
+    {
+      id: 'item-1',
+      comboId: 'combo-1',
+      foodId: 'food-1',
+      quantityG: 150,
+      sortOrder: 0,
+    },
+  ],
+};
+
+const validV1Backup = {
+  exportedAt: '2026-05-01T10:00:00.000Z',
+  version: 1,
+  foods: validV2Backup.foods,
+  diaryEntries: validV2Backup.diaryEntries,
+  targets: validV2Backup.targets,
+  userProfile: validV2Backup.userProfile,
+};
+
+describe('ImportService', () => {
+  let service: ImportService;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    service = new ImportService(mockDb);
+  });
+
+  describe('parse', () => {
+    it('accepts a valid v2 backup', () => {
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      expect(raw.version).toBe(2);
+    });
+
+    it('accepts a valid v1 backup', () => {
+      const raw = service.parse(JSON.stringify(validV1Backup));
+      expect(raw.version).toBe(1);
+    });
+
+    it('throws on invalid JSON', () => {
+      expect(() => service.parse('not json')).toThrow('not valid JSON');
+    });
+
+    it('throws on missing version field', () => {
+      expect(() => service.parse('{"foods":[]}')).toThrow(
+        'Not a valid calorie-tracker backup file'
+      );
+    });
+
+    it('throws on unsupported version', () => {
+      expect(() => service.parse(JSON.stringify({ ...validV2Backup, version: 99 }))).toThrow(
+        'Unsupported backup version'
+      );
+    });
+  });
+
+  describe('importData — overwrite mode', () => {
+    it('clears all tables then inserts records', () => {
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      const result = service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM meal_combo_items')
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM diary_entries')
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'));
+
+      expect(result.foodsImported).toBe(1);
+      expect(result.diaryEntriesImported).toBe(1);
+      expect(result.targetsImported).toBe(1);
+      expect(result.mealCombosImported).toBe(1);
+      expect(result.mealComboItemsImported).toBe(1);
+    });
+
+    it('returns zero counts when backup is empty', () => {
+      const empty = { version: 2, exportedAt: new Date().toISOString() };
+      const raw = service.parse(JSON.stringify(empty));
+      const result = service.importData(raw, 'overwrite');
+
+      expect(result.foodsImported).toBe(0);
+      expect(result.diaryEntriesImported).toBe(0);
+      expect(result.targetsImported).toBe(0);
+      expect(result.mealCombosImported).toBe(0);
+    });
+  });
+
+  describe('importData — merge mode', () => {
+    it('does not clear tables', () => {
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      service.importData(raw, 'merge');
+
+      const deleteCalls = (mockDb.runSync as jest.Mock).mock.calls.filter(
+        (call: unknown[]) =>
+          typeof call[0] === 'string' && (call[0] as string).startsWith('DELETE FROM')
+      );
+      expect(deleteCalls).toHaveLength(0);
+    });
+
+    it('skips records that throw on insert (duplicate IDs)', () => {
+      (mockDb.runSync as jest.Mock).mockImplementation((sql: string) => {
+        if (typeof sql === 'string' && sql.includes('INSERT INTO foods')) {
+          throw new Error('UNIQUE constraint failed: foods.id');
+        }
+      });
+
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      const result = service.importData(raw, 'merge');
+      expect(result.foodsImported).toBe(0);
+      // diary entries depend on food — they may also fail, but import continues
+    });
+  });
+
+  describe('importData — v1 backup (no mealCombos)', () => {
+    it('imports v1 backup without crashing on missing combo fields', () => {
+      const raw = service.parse(JSON.stringify(validV1Backup));
+      const result = service.importData(raw, 'overwrite');
+
+      expect(result.foodsImported).toBe(1);
+      expect(result.diaryEntriesImported).toBe(1);
+      expect(result.mealCombosImported).toBe(0);
+    });
+  });
+
+  describe('validation', () => {
+    it('throws when a food record is missing required fields', () => {
+      const badBackup = {
+        ...validV2Backup,
+        foods: [{ id: 'f1', name: 'Bad Food' }],
+      };
+      const raw = service.parse(JSON.stringify(badBackup));
+      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid food record');
+    });
+
+    it('throws when a diary entry has an invalid mealType', () => {
+      const badBackup = {
+        ...validV2Backup,
+        diaryEntries: [{ ...validV2Backup.diaryEntries[0], mealType: 'brunch' }],
+      };
+      const raw = service.parse(JSON.stringify(badBackup));
+      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid diary entry');
+    });
+
+    it('throws when a meal combo is missing updatedAt', () => {
+      const badBackup = {
+        ...validV2Backup,
+        mealCombos: [{ id: 'c1', name: 'Bad Combo', createdAt: '2026-01-01T00:00:00.000Z' }],
+      };
+      const raw = service.parse(JSON.stringify(badBackup));
+      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid meal combo');
+    });
+  });
+});
