@@ -7,7 +7,7 @@ export interface Food {
   fatPer100g: number;
   servingSizeG: number | null;
   barcode: string | null;
-  source: 'user' | 'openfoodfacts' | 'usda';
+  source: 'user' | 'openfoodfacts' | 'usda' | 'quick_add';
   createdAt: string; // ISO 8601
 }
 

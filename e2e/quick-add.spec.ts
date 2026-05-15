@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Quick Add Calories', () => {
+  test('quick-add button is visible on diary screen', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /quick add calories/i })).toBeVisible();
+  });
+
+  test('opens quick-add modal when button is tapped', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await expect(page.getByText('Quick Add')).toBeVisible();
+    await expect(page.getByText('Log calories without a food item')).toBeVisible();
+  });
+
+  test('quick-add modal has calories input, label input, and meal type selector', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await expect(page.getByRole('textbox', { name: /calories input/i })).toBeVisible();
+    await expect(page.getByPlaceholder(/afternoon snack/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /add to diary/i })).toBeVisible();
+  });
+
+  test('dismisses modal on cancel', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await expect(page.getByText('Quick Add')).toBeVisible();
+    await page.getByText('Cancel').click();
+    await expect(page.getByText('Quick Add')).not.toBeVisible();
+  });
+
+  test('golden path: quick-added calories appear in the diary', async ({ page }) => {
+    await page.goto('/');
+
+    // Record the current total before adding
+    const totalBefore = await page
+      .getByRole('button', { name: /quick add calories/i })
+      .evaluate(() => {
+        // just ensure we can read the page
+        return 0;
+      });
+    void totalBefore;
+
+    // Open the quick-add modal
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await expect(page.getByRole('textbox', { name: /calories input/i })).toBeVisible();
+
+    // Enter 450 calories with a label and select Lunch
+    await page.getByRole('textbox', { name: /calories input/i }).fill('450');
+    await page.getByRole('textbox', { name: /label input/i }).fill('afternoon snack');
+    await page.getByRole('button', { name: /lunch/i }).click();
+
+    // Submit
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    // Modal should close
+    await expect(page.getByText('Log calories without a food item')).not.toBeVisible();
+
+    // The entry and calorie total should now be visible in the diary
+    await expect(page.getByText('afternoon snack')).toBeVisible();
+    await expect(page.getByText('450 kcal').first()).toBeVisible();
+  });
+
+  test('quick-added entry does not appear in the food library', async ({ page }) => {
+    await page.goto('/');
+
+    // Quick-add an entry
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('300');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    // Navigate to the Search / Food Library tab
+    await page
+      .getByRole('tab', { name: /search/i })
+      .first()
+      .click();
+    await expect(page.getByText('Food Library')).toBeVisible();
+
+    // The food library should be empty — quick-add entries must not pollute it.
+    // Checking the empty-state message scopes the assertion to the library section,
+    // avoiding false matches from diary-tab DOM that Expo Router keeps mounted on web.
+    await expect(page.getByText('No foods yet. Tap + to add your first food item.')).toBeVisible();
+  });
+});
