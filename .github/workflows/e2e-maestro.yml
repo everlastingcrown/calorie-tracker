@@ -2,7 +2,7 @@ name: E2E (Maestro - Android)
 
 on:
   workflow_run:
-    workflows: ['Build Android Debug APK']
+    workflows: ['Build Android APK']
     types: [completed]
 
 jobs:
@@ -25,17 +25,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Download debug APK
+      - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: debug-apk
+          name: android-apk
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
 
       - name: Set APK path
         run: |
-          APK_PATH="apk/app-debug.apk"
+          APK_PATH="apk/app-release.apk"
           if [ ! -f "$APK_PATH" ]; then
             echo "ERROR: APK not found at $APK_PATH"
             exit 1
