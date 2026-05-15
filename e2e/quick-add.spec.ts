@@ -78,8 +78,9 @@ test.describe('Quick Add Calories', () => {
       .click();
     await expect(page.getByText('Food Library')).toBeVisible();
 
-    // The quick-add food should not appear in My Library
-    // Use exact:true to avoid case-insensitive match against the modal title "Quick Add"
-    await expect(page.getByText('Quick add', { exact: true })).not.toBeVisible();
+    // The food library should be empty — quick-add entries must not pollute it.
+    // Checking the empty-state message scopes the assertion to the library section,
+    // avoiding false matches from diary-tab DOM that Expo Router keeps mounted on web.
+    await expect(page.getByText('No foods yet. Tap + to add your first food item.')).toBeVisible();
   });
 });
