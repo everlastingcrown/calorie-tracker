@@ -109,3 +109,7 @@ ESLint is configured with flat config in `eslint.config.js` using ESLint 9+. `es
 If you see `Cannot find module 'eslint-config-expo/flat'`, the config is broken; use `FlatCompat` instead.
 
 Plugins that `eslint-config-expo` references, such as `eslint-plugin-react-hooks`, must be listed as explicit devDependencies. `FlatCompat` resolves them directly, and transitive installs are not sufficient.
+
+## CI — Android build path filter
+
+`.github/workflows/build-android-debug.yml` has a `paths:` filter that controls when the debug APK is rebuilt. If you add a new directory or config file that affects the Android build, add it to that list too. See [FIT-88](/FIT/issues/FIT-88) for a known gap (`eas.json`).
