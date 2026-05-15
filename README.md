@@ -83,6 +83,20 @@ Install NDK (project specific)
 sdkmanager --install "ndk;27.1.12297006"
 ```
 
+#### Running Expo dev (preferred)
+
+Install Windows USB bridge (if not installed):
+
+```
+winget install --interactive --exact dorssel.usbipd-win
+```
+
+Follow the [usbipd guide](https://learn.microsoft.com/en-us/windows/wsl/connect-usb) to bridge the ADB USB port.
+
+Run `lsusb` to verify it is connected, then run `adb devices` to verify it is installed. If an error occurs in `adb`, there may be additional setup steps required (which will be explained in the message).
+
+Once installed, execute `npm run android` to deploy a development build of the app. The build process will be a one-time action.
+
 #### Running the build
 
 ```sh

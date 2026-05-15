@@ -1,28 +1,23 @@
 name: E2E (Maestro - Android)
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_run:
+    workflows: ['Build Android APK']
+    types: [completed]
 
 jobs:
   maestro:
     name: Maestro Android E2E
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v4
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
         with:
-          tool-cache: false
-          android: false
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: false
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Enable KVM
         run: |
@@ -30,43 +25,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - uses: actions/setup-node@v4
+      - name: Download release APK
+        uses: actions/download-artifact@v4
         with:
-          node-version: 20
-          cache: npm
+          name: android-apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
 
-      - name: Install dependencies
-        run: npm ci --include=dev
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Cache Gradle packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            android/.gradle
-          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-
-
-      - name: Prebuild Android project
-        run: npx expo prebuild --platform android --clean
-        env:
-          CI: true
-
-      - name: Build debug APK (x86_64 only)
-        run: cd android && ./gradlew assembleDebug --no-daemon -Pandroid.injected.build.abi=x86_64
-
-      - name: Locate debug APK
+      - name: Set APK path
         run: |
-          APK_PATH=$(find android -name "*.apk" -type f 2>/dev/null | head -1)
-          if [ -z "$APK_PATH" ]; then
-            echo "ERROR: No APK found. android/app/build tree:"
-            find android/app/build -type f 2>/dev/null | head -50 || echo "(android/app/build does not exist)"
+          APK_PATH="apk/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK not found at $APK_PATH"
             exit 1
           fi
           echo "Found APK: $APK_PATH"
