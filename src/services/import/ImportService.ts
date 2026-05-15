@@ -12,6 +12,7 @@ export interface ImportResult {
   foodsImported: number;
   diaryEntriesImported: number;
   targetsImported: number;
+  userProfileImported: number;
   mealCombosImported: number;
   mealComboItemsImported: number;
 }
@@ -232,65 +233,71 @@ export class ImportService {
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
     const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
 
-    if (mode === 'overwrite') {
-      this.clearAll();
-    }
-
     const result: ImportResult = {
       foodsImported: 0,
       diaryEntriesImported: 0,
       targetsImported: 0,
+      userProfileImported: 0,
       mealCombosImported: 0,
       mealComboItemsImported: 0,
     };
 
-    for (const food of foods) {
-      try {
-        this.foodRepo.create(food);
-        result.foodsImported++;
-      } catch {
-        // merge: skip duplicate IDs
+    const insertAll = () => {
+      for (const food of foods) {
+        try {
+          this.foodRepo.create(food);
+          result.foodsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
       }
-    }
-
-    for (const entry of diaryEntries) {
-      try {
-        this.diaryRepo.create(entry);
-        result.diaryEntriesImported++;
-      } catch {
-        // merge: skip duplicate IDs
+      for (const entry of diaryEntries) {
+        try {
+          this.diaryRepo.create(entry);
+          result.diaryEntriesImported++;
+        } catch {
+          // skip duplicate IDs
+        }
       }
-    }
-
-    for (const target of targets) {
-      try {
-        this.targetsRepo.save(target);
-        result.targetsImported++;
-      } catch {
-        // merge: skip duplicate IDs
+      for (const target of targets) {
+        try {
+          this.targetsRepo.save(target);
+          result.targetsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
       }
-    }
-
-    if (userProfile) {
-      this.profileRepo.save(userProfile);
-    }
-
-    for (const combo of mealCombos) {
-      try {
-        this.comboRepo.create(combo);
-        result.mealCombosImported++;
-      } catch {
-        // merge: skip duplicate IDs
+      if (userProfile) {
+        this.profileRepo.save(userProfile);
+        result.userProfileImported = 1;
       }
-    }
-
-    for (const item of mealComboItems) {
-      try {
-        this.comboRepo.addItem(item);
-        result.mealComboItemsImported++;
-      } catch {
-        // merge: skip duplicate IDs
+      for (const combo of mealCombos) {
+        try {
+          this.comboRepo.create(combo);
+          result.mealCombosImported++;
+        } catch {
+          // skip duplicate IDs
+        }
       }
+      for (const item of mealComboItems) {
+        try {
+          this.comboRepo.addItem(item);
+          result.mealComboItemsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+    };
+
+    if (mode === 'overwrite') {
+      // clearAll + inserts are atomic: if any insert fails after the delete,
+      // the transaction rolls back and the user's data is restored.
+      this.db.withTransactionSync(() => {
+        this.clearAll();
+        insertAll();
+      });
+    } else {
+      insertAll();
     }
 
     return result;

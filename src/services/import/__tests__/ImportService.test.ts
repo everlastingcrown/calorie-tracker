@@ -6,6 +6,7 @@ const mockDb = {
   getFirstSync: jest.fn(),
   getAllSync: jest.fn(),
   runSync: jest.fn(),
+  withTransactionSync: jest.fn((fn: () => void) => fn()),
 } as unknown as SQLiteDatabase;
 
 const validV2Backup = {
@@ -86,6 +87,7 @@ describe('ImportService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    (mockDb.withTransactionSync as jest.Mock).mockImplementation((fn: () => void) => fn());
     service = new ImportService(mockDb);
   });
 
@@ -118,6 +120,12 @@ describe('ImportService', () => {
   });
 
   describe('importData — overwrite mode', () => {
+    it('wraps clear and inserts in a transaction', () => {
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      service.importData(raw, 'overwrite');
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
+    });
+
     it('clears all tables then inserts records', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
       const result = service.importData(raw, 'overwrite');
@@ -133,6 +141,7 @@ describe('ImportService', () => {
       expect(result.foodsImported).toBe(1);
       expect(result.diaryEntriesImported).toBe(1);
       expect(result.targetsImported).toBe(1);
+      expect(result.userProfileImported).toBe(1);
       expect(result.mealCombosImported).toBe(1);
       expect(result.mealComboItemsImported).toBe(1);
     });
@@ -150,7 +159,7 @@ describe('ImportService', () => {
   });
 
   describe('importData — merge mode', () => {
-    it('does not clear tables', () => {
+    it('does not clear tables and does not use a transaction', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
       service.importData(raw, 'merge');
 
@@ -159,6 +168,7 @@ describe('ImportService', () => {
           typeof call[0] === 'string' && (call[0] as string).startsWith('DELETE FROM')
       );
       expect(deleteCalls).toHaveLength(0);
+      expect(mockDb.withTransactionSync).not.toHaveBeenCalled();
     });
 
     it('skips records that throw on insert (duplicate IDs)', () => {

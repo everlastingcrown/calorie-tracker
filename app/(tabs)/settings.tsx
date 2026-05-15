@@ -162,10 +162,9 @@ export default function SettingsScreen() {
       Alert.alert('Not supported', 'Data export is not available on web.');
       return;
     }
+    const exportFile = new File(Paths.cache, `calorie-tracker-backup-${Date.now()}.json`);
     try {
       const json = new ExportService(getDatabase()).exportAsJson();
-      const filename = `calorie-tracker-backup-${Date.now()}.json`;
-      const exportFile = new File(Paths.cache, filename);
       exportFile.write(json);
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
@@ -182,6 +181,12 @@ export default function SettingsScreen() {
       setLastExportedAt(now);
     } catch {
       Alert.alert('Export failed', 'Unable to export data. Please try again.');
+    } finally {
+      try {
+        exportFile.delete();
+      } catch {
+        // best-effort cleanup
+      }
     }
   }, []);
 
