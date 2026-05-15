@@ -48,7 +48,7 @@ Always run these checks before pushing a change:
 - `npm run lint`
 - `npm run type-check`
 - `npm run format:check`
-- `npx playwright test`
+- `npm run test:e2e`
 
 ## Dependency Management
 
@@ -67,16 +67,14 @@ This avoids lock file drift from sequential installs that CI's stricter `npm ci`
 
 ### Playwright (web)
 
-Playwright runs against an exported web build served statically. Config lives in `playwright.config.ts`. Tests live in `e2e/`.
+Playwright runs against an exported web build served statically. Config lives in `playwright.config.cjs`. Tests live in `e2e/`.
 
 ```sh
 # Build and serve, then run tests
-npx expo export --platform web
-npx serve dist -p 8082 &
-npx playwright test
+npm run test:e2e
 
 # Run a single test file
-npx playwright test e2e/app.spec.ts
+npm run test:e2e -- e2e/app.spec.ts
 
 # Open the HTML report after a run
 npx playwright show-report

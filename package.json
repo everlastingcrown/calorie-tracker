@@ -52,6 +52,7 @@
     "@playwright/test": "^1.50.0",
     "@testing-library/react-native": "~13.3.3",
     "@types/jest": "^29.5.0",
+    "@types/node": "^25.8.0",
     "@types/react": "~19.2.10",
     "eslint": "^9.0.0",
     "eslint-config-expo": "^8.0.0",

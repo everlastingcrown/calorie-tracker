@@ -4,7 +4,8 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "types": ["node"]
   },
   "include": [
     "**/*.ts",
@@ -12,6 +13,7 @@
     ".expo/types/**/*.d.ts",
     "expo-env.d.ts",
     "nativewind-env.d.ts",
-    ".expo/types/**/*.ts"
+    ".expo/types/**/*.ts",
+    "playwright.config.cjs"
   ]
 }

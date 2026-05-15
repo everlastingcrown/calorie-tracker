@@ -169,7 +169,7 @@ npx serve dist -p 8082 &
 BASE_URL=http://localhost:8082 npx playwright test
 ```
 
-To add new tests, create `.spec.ts` files in `e2e/`. The Playwright config lives in `playwright.config.ts`.
+To add new tests, create `.spec.ts` files in `e2e/`. The Playwright config lives in `playwright.config.cjs`.
 
 **CI**: runs on every push and PR via `.github/workflows/e2e-playwright.yml`. The HTML report is uploaded as a workflow artifact on every run.
 
