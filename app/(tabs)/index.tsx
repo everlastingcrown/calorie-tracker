@@ -876,10 +876,10 @@ export default function DiaryScreen() {
                           <TouchableOpacity
                             onPress={() => dismissSuggestion(suggestion.foodId)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="ml-2 rounded-full bg-emerald-200 w-5 h-5 items-center justify-center"
+                            className="ml-2"
                             accessibilityLabel={`Dismiss ${food.name} suggestion`}
                           >
-                            <Text className="text-emerald-900 text-xs leading-none">✕</Text>
+                            <Text className="text-gray-500 text-sm">✕</Text>
                           </TouchableOpacity>
                         </View>
                       );
