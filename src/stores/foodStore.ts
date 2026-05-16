@@ -3,11 +3,13 @@ import { Platform } from 'react-native';
 import { FoodRepository } from '@/db/repositories/FoodRepository';
 import { getDatabase } from '@/db/database';
 import type { Food } from '@/types';
+import type { FoodUsageStat } from '@/utils/searchRanking';
 
 interface FoodState {
   foods: Food[];
   frequentFoods: Food[];
   recentFoods: Food[];
+  usageStats: Map<string, FoodUsageStat>;
   loadFoods: () => void;
   addFood: (food: Food) => void;
   updateFood: (food: Food) => void;
@@ -19,6 +21,7 @@ export const useFoodStore = create<FoodState>((set) => ({
   foods: [],
   frequentFoods: [],
   recentFoods: [],
+  usageStats: new Map(),
   loadFoods: () => {
     if (Platform.OS === 'web') return;
     const repo = new FoodRepository(getDatabase());
@@ -59,6 +62,7 @@ export const useFoodStore = create<FoodState>((set) => ({
     set({
       frequentFoods: repo.findFrequent(),
       recentFoods: repo.findRecent(),
+      usageStats: repo.getUsageStats(),
     });
   },
 }));
