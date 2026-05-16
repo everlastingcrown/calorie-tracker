@@ -15,6 +15,7 @@ import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { useSuggestionStore } from '@/stores/suggestionStore';
 import type { DiaryEntry, Food, MealCombo } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -100,6 +101,13 @@ export default function DiaryScreen() {
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
+  const {
+    activeMealType: suggestionMealType,
+    suggestions,
+    loadSuggestions,
+    dismissSuggestion,
+    clearSuggestions,
+  } = useSuggestionStore();
 
   const quickAddLabelRef = useRef<TextInput>(null);
 
@@ -170,8 +178,9 @@ export default function DiaryScreen() {
       loadEntriesForDate(date);
       loadWeeklyData(date);
       loadCurrentTarget(date);
+      clearSuggestions();
     },
-    [loadEntriesForDate, loadWeeklyData, loadCurrentTarget]
+    [loadEntriesForDate, loadWeeklyData, loadCurrentTarget, clearSuggestions]
   );
 
   const foodMap = useMemo(() => {
@@ -331,6 +340,10 @@ export default function DiaryScreen() {
     addFood(food);
     addEntry(entry);
     loadWeeklyData(selectedDate);
+    const existingFoodIds = entries
+      .filter((e) => e.mealType === form.mealType && e.date === selectedDate)
+      .map((e) => e.foodId);
+    loadSuggestions(foodId, form.mealType, [foodId, ...existingFoodIds]);
     setShowAddModal(false);
     setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
   }
@@ -442,6 +455,7 @@ export default function DiaryScreen() {
       addEntry(newEntry);
     }
     loadWeeklyData(selectedDate);
+    clearSuggestions();
     setShowEatAgainModal(false);
   }
 
@@ -480,6 +494,7 @@ export default function DiaryScreen() {
       });
     }
     loadWeeklyData(selectedDate);
+    clearSuggestions();
     setShowMealCombosModal(false);
   }
 
@@ -526,6 +541,26 @@ export default function DiaryScreen() {
       return [...prev, { food, quantityStr: defaultQty }];
     });
     setMealCombosStep('edit');
+  }
+
+  function handleAddSuggestion(foodId: string, quantityG: number, mealType: MealType) {
+    const food = foodMap.get(foodId);
+    if (!food) return;
+    const now = new Date().toISOString();
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId,
+      date: selectedDate,
+      mealType,
+      quantityG,
+      createdAt: now,
+    };
+    addEntry(entry);
+    loadWeeklyData(selectedDate);
+    const existingFoodIds = entries
+      .filter((e) => e.mealType === mealType && e.date === selectedDate)
+      .map((e) => e.foodId);
+    loadSuggestions(foodId, mealType, [foodId, ...existingFoodIds]);
   }
 
   const canGoForward = selectedDate < today;
@@ -699,6 +734,8 @@ export default function DiaryScreen() {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
           const recentGroupsForType = recentMealGroups.filter((g) => g.mealType === mealType);
+          const visibleSuggestions =
+            suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
 
           return (
             <View key={mealType} className="mb-4">
@@ -798,6 +835,58 @@ export default function DiaryScreen() {
                   ))
                 )}
               </View>
+
+              {visibleSuggestions.length > 0 && (
+                <View className="mt-2">
+                  <Text className="text-xs text-gray-400 px-1 mb-1.5">You usually also have…</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {visibleSuggestions.map((suggestion) => {
+                      const food = foodMap.get(suggestion.foodId);
+                      if (!food) return null;
+                      const previewCal = Math.round(
+                        (food.caloriesPer100g * suggestion.avgQuantityG) / 100
+                      );
+                      return (
+                        <View
+                          key={suggestion.foodId}
+                          className="flex-row items-center bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 mr-2"
+                        >
+                          <TouchableOpacity
+                            onPress={() =>
+                              handleAddSuggestion(
+                                suggestion.foodId,
+                                suggestion.avgQuantityG || 100,
+                                mealType
+                              )
+                            }
+                            accessibilityLabel={`Add ${food.name}`}
+                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                          >
+                            <Text
+                              className="text-gray-800 font-medium text-sm"
+                              numberOfLines={1}
+                              style={{ maxWidth: 120 }}
+                            >
+                              {food.name}
+                            </Text>
+                            <Text className="text-xs text-emerald-600 mt-0.5">
+                              {suggestion.avgQuantityG}g · {previewCal} kcal
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => dismissSuggestion(suggestion.foodId)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="ml-2"
+                            accessibilityLabel={`Dismiss ${food.name} suggestion`}
+                          >
+                            <Text className="text-gray-300 text-xs">✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
             </View>
           );
         })}

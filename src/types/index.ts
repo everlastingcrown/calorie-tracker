@@ -59,3 +59,9 @@ export interface UserProfile {
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
 }
+
+export interface FoodSuggestion {
+  foodId: string;
+  coCount: number;
+  avgQuantityG: number;
+}
