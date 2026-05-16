@@ -178,6 +178,31 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('getUsageStats', () => {
+    it('returns an empty map when no diary entries exist', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+      const stats = repo.getUsageStats();
+      expect(stats.size).toBe(0);
+    });
+
+    it('returns a map of food_id -> { useCount, lastUsed }', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        { food_id: 'food-1', use_count: 3, last_used: '2026-05-10T12:00:00.000Z' },
+        { food_id: 'food-2', use_count: 1, last_used: '2026-04-01T08:00:00.000Z' },
+      ]);
+      const stats = repo.getUsageStats();
+      expect(stats.size).toBe(2);
+      expect(stats.get('food-1')).toEqual({ useCount: 3, lastUsed: '2026-05-10T12:00:00.000Z' });
+      expect(stats.get('food-2')).toEqual({ useCount: 1, lastUsed: '2026-04-01T08:00:00.000Z' });
+    });
+
+    it('queries diary_entries grouped by food_id', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+      repo.getUsageStats();
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY food_id'));
+    });
+  });
+
   describe('delete', () => {
     it('deletes a food record by id', () => {
       repo.delete(mockFood.id);

@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { usdaFoodService, RateLimitError } from '@/services/food-search';
+import { rankFoods } from '@/utils/searchRanking';
 import type { Food, DiaryEntry } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -192,6 +193,7 @@ export default function SearchScreen() {
     removeFood,
     frequentFoods,
     recentFoods,
+    usageStats,
     loadFrequentAndRecent,
   } = useFoodStore();
   const { addEntry } = useDiaryStore();
@@ -256,10 +258,10 @@ export default function SearchScreen() {
   const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
 
   const filteredFoods = useMemo(() => {
-    if (!query.trim()) return libraryFoods;
-    const q = query.toLowerCase();
-    return libraryFoods.filter((f) => f.name.toLowerCase().includes(q));
-  }, [libraryFoods, query]);
+    const q = query.trim().toLowerCase();
+    const matches = q ? libraryFoods.filter((f) => f.name.toLowerCase().includes(q)) : libraryFoods;
+    return q ? rankFoods(matches, usageStats) : matches;
+  }, [libraryFoods, query, usageStats]);
 
   const showSections = !query.trim();
 

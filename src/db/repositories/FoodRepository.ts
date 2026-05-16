@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Food } from '@/types';
+import type { FoodUsageStat } from '@/utils/searchRanking';
 
 interface FoodRow {
   id: string;
@@ -109,6 +110,19 @@ export class FoodRepository {
       [limit]
     );
     return rows.map(rowToFood);
+  }
+
+  getUsageStats(): Map<string, FoodUsageStat> {
+    const rows = this.db.getAllSync<{ food_id: string; use_count: number; last_used: string }>(
+      `SELECT food_id, COUNT(id) as use_count, MAX(created_at) as last_used
+       FROM diary_entries
+       GROUP BY food_id`
+    );
+    const map = new Map<string, FoodUsageStat>();
+    for (const row of rows) {
+      map.set(row.food_id, { useCount: row.use_count, lastUsed: row.last_used ?? null });
+    }
+    return map;
   }
 
   delete(id: string): void {
