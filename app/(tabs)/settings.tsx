@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { ExportService } from '@/services/export/ExportService';
+import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
@@ -26,16 +30,53 @@ function padTwo(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-async function handleExport() {
-  if (Platform.OS === 'web') {
-    Alert.alert('Not supported', 'Data export is not available on web.');
-    return;
-  }
+function formatExportDate(isoString: string): string {
+  const d = new Date(isoString);
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+async function readLastExportDate(): Promise<string | null> {
   try {
-    const json = new ExportService(getDatabase()).exportAsJson();
-    await Share.share({ message: json, title: 'calorie-tracker-backup.json' });
+    const metaFile = new File(Paths.document, '.backup-meta.json');
+    if (!metaFile.exists) return null;
+    const content = await metaFile.text();
+    const meta = JSON.parse(content) as { lastExportedAt?: string };
+    return meta.lastExportedAt ?? null;
   } catch {
-    Alert.alert('Export failed', 'Unable to export data. Please try again.');
+    return null;
+  }
+}
+
+function writeLastExportDate(isoString: string): void {
+  try {
+    const metaFile = new File(Paths.document, '.backup-meta.json');
+    metaFile.write(JSON.stringify({ lastExportedAt: isoString }));
+  } catch {
+    // best-effort; don't block export flow
+  }
+}
+
+function executeImport(
+  service: ImportService,
+  rawData: ReturnType<typeof service.parse>,
+  mode: ImportMode,
+  onStart: () => void,
+  onDone: () => void
+): void {
+  onStart();
+  try {
+    const result = service.importData(rawData, mode);
+    Alert.alert(
+      'Import complete',
+      `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
+    );
+  } catch (err) {
+    Alert.alert(
+      'Import failed',
+      err instanceof Error ? err.message : 'An error occurred during import.'
+    );
+  } finally {
+    onDone();
   }
 }
 
@@ -49,6 +90,9 @@ export default function SettingsScreen() {
   const [reminderHourInput, setReminderHourInput] = useState('20');
   const [reminderMinuteInput, setReminderMinuteInput] = useState('00');
 
+  const [lastExportedAt, setLastExportedAt] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+
   useEffect(() => {
     loadCurrentTarget(localDateStr());
     if (Platform.OS !== 'web') {
@@ -60,6 +104,7 @@ export default function SettingsScreen() {
           setReminderMinuteInput(padTwo(time.minute));
         }
       });
+      readLastExportDate().then(setLastExportedAt);
     }
   }, [loadCurrentTarget]);
 
@@ -111,6 +156,101 @@ export default function SettingsScreen() {
       await scheduleDailyReminder(time);
     }
   }
+
+  const handleExport = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Not supported', 'Data export is not available on web.');
+      return;
+    }
+    const exportFile = new File(Paths.cache, `calorie-tracker-backup-${Date.now()}.json`);
+    try {
+      const json = new ExportService(getDatabase()).exportAsJson();
+      exportFile.write(json);
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        Alert.alert('Export failed', 'File sharing is not available on this device.');
+        return;
+      }
+      await Sharing.shareAsync(exportFile.uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Save backup file',
+        UTI: 'public.json',
+      });
+      const now = new Date().toISOString();
+      writeLastExportDate(now);
+      setLastExportedAt(now);
+    } catch {
+      Alert.alert('Export failed', 'Unable to export data. Please try again.');
+    } finally {
+      try {
+        exportFile.delete();
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  }, []);
+
+  const handleImport = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Not supported', 'Data import is not available on web.');
+      return;
+    }
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled) return;
+      const uri = picked.assets[0].uri;
+      const pickedFile = new File(uri);
+      const content = await pickedFile.text();
+      const service = new ImportService(getDatabase());
+      let rawData: ReturnType<typeof service.parse>;
+      try {
+        rawData = service.parse(content);
+      } catch (err) {
+        Alert.alert('Invalid file', err instanceof Error ? err.message : 'Could not read backup.');
+        return;
+      }
+
+      const foodCount = Array.isArray(rawData.foods) ? rawData.foods.length : 0;
+      const entryCount = Array.isArray(rawData.diaryEntries) ? rawData.diaryEntries.length : 0;
+      const comboCount = Array.isArray(rawData.mealCombos) ? rawData.mealCombos.length : 0;
+
+      Alert.alert(
+        'Import backup',
+        `This backup contains ${foodCount} food${foodCount !== 1 ? 's' : ''}, ${entryCount} diary entr${entryCount !== 1 ? 'ies' : 'y'}, and ${comboCount} meal combo${comboCount !== 1 ? 's' : ''}.\n\nHow would you like to import?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Add missing only',
+            onPress: () =>
+              executeImport(
+                service,
+                rawData,
+                'merge',
+                () => setImporting(true),
+                () => setImporting(false)
+              ),
+          },
+          {
+            text: 'Overwrite all data',
+            style: 'destructive',
+            onPress: () =>
+              executeImport(
+                service,
+                rawData,
+                'overwrite',
+                () => setImporting(true),
+                () => setImporting(false)
+              ),
+          },
+        ]
+      );
+    } catch {
+      Alert.alert('Import failed', 'Unable to open file. Please try again.');
+    }
+  }, []);
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
@@ -191,16 +331,44 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Export */}
-        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
-          <Text className="text-base font-semibold text-gray-800 mb-3">Data</Text>
-          <Pressable
-            onPress={handleExport}
-            className="bg-blue-600 rounded-xl py-3 px-5 items-center"
-          >
-            <Text className="text-white font-semibold text-base">Export data as JSON</Text>
-          </Pressable>
-        </View>
+        {/* Data — export and import (Android/iOS only) */}
+        {Platform.OS !== 'web' ? (
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
+            <Text className="text-base font-semibold text-gray-800 mb-1">Data backup</Text>
+            {lastExportedAt ? (
+              <Text className="text-xs text-gray-400 mb-3">
+                Last backup: {formatExportDate(lastExportedAt)}
+              </Text>
+            ) : (
+              <Text className="text-xs text-gray-400 mb-3">No backup yet.</Text>
+            )}
+            <Pressable
+              onPress={handleExport}
+              className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+            >
+              <Text className="text-white font-semibold text-base">Export data as JSON</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleImport}
+              disabled={importing}
+              className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+            >
+              <Text className="text-white font-semibold text-base">
+                {importing ? 'Importing…' : 'Import from JSON backup'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
+            <Text className="text-base font-semibold text-gray-800 mb-3">Data</Text>
+            <Pressable
+              onPress={handleExport}
+              className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+            >
+              <Text className="text-white font-semibold text-base">Export data as JSON</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );

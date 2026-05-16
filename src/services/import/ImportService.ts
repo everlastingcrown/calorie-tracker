@@ -1,0 +1,314 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { FoodRepository } from '@/db/repositories/FoodRepository';
+import { DiaryRepository } from '@/db/repositories/DiaryRepository';
+import { TargetsRepository } from '@/db/repositories/TargetsRepository';
+import { UserProfileRepository } from '@/db/repositories/UserProfileRepository';
+import { MealComboRepository } from '@/db/repositories/MealComboRepository';
+import type { Food, DiaryEntry, Target, UserProfile, MealCombo, MealComboItem } from '@/types';
+
+export type ImportMode = 'overwrite' | 'merge';
+
+export interface ImportResult {
+  foodsImported: number;
+  diaryEntriesImported: number;
+  targetsImported: number;
+  userProfileImported: number;
+  mealCombosImported: number;
+  mealComboItemsImported: number;
+}
+
+interface RawExport {
+  version: number;
+  exportedAt?: unknown;
+  foods?: unknown;
+  diaryEntries?: unknown;
+  targets?: unknown;
+  userProfile?: unknown;
+  mealCombos?: unknown;
+  mealComboItems?: unknown;
+}
+
+function isString(v: unknown): v is string {
+  return typeof v === 'string';
+}
+
+function isNumber(v: unknown): v is number {
+  return typeof v === 'number' && isFinite(v);
+}
+
+function isNullOrString(v: unknown): v is string | null {
+  return v === null || isString(v);
+}
+
+function isNullOrNumber(v: unknown): v is number | null {
+  return v === null || isNumber(v);
+}
+
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every(isString);
+}
+
+const FOOD_SOURCES = ['user', 'openfoodfacts', 'usda', 'quick_add'] as const;
+const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const UNIT_TYPES = ['metric', 'imperial'] as const;
+
+function validateFood(item: unknown): Food {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid food record');
+  const f = item as Record<string, unknown>;
+  if (
+    !isString(f.id) ||
+    !isString(f.name) ||
+    !isNumber(f.caloriesPer100g) ||
+    !isNumber(f.proteinPer100g) ||
+    !isNumber(f.carbsPer100g) ||
+    !isNumber(f.fatPer100g) ||
+    !isNullOrNumber(f.servingSizeG) ||
+    !isNullOrString(f.barcode) ||
+    !FOOD_SOURCES.includes(f.source as Food['source']) ||
+    !isString(f.createdAt)
+  ) {
+    throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+  }
+  return {
+    id: f.id,
+    name: f.name,
+    caloriesPer100g: f.caloriesPer100g,
+    proteinPer100g: f.proteinPer100g,
+    carbsPer100g: f.carbsPer100g,
+    fatPer100g: f.fatPer100g,
+    servingSizeG: f.servingSizeG,
+    barcode: f.barcode,
+    source: f.source as Food['source'],
+    createdAt: f.createdAt,
+  };
+}
+
+function validateDiaryEntry(item: unknown): DiaryEntry {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid diary entry');
+  const e = item as Record<string, unknown>;
+  if (
+    !isString(e.id) ||
+    !isString(e.foodId) ||
+    !isString(e.date) ||
+    !MEAL_TYPES.includes(e.mealType as DiaryEntry['mealType']) ||
+    !isNumber(e.quantityG) ||
+    !isString(e.createdAt)
+  ) {
+    throw new Error(`Invalid diary entry: ${String(e.id ?? '?')}`);
+  }
+  return {
+    id: e.id,
+    foodId: e.foodId,
+    date: e.date,
+    mealType: e.mealType as DiaryEntry['mealType'],
+    quantityG: e.quantityG,
+    createdAt: e.createdAt,
+  };
+}
+
+function validateTarget(item: unknown): Target {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid target record');
+  const t = item as Record<string, unknown>;
+  if (
+    !isString(t.id) ||
+    !isNumber(t.calories) ||
+    !isNullOrNumber(t.proteinG) ||
+    !isNullOrNumber(t.carbsG) ||
+    !isNullOrNumber(t.fatG) ||
+    !isString(t.effectiveFrom)
+  ) {
+    throw new Error(`Invalid target: ${String(t.id ?? '?')}`);
+  }
+  return {
+    id: t.id,
+    calories: t.calories,
+    proteinG: t.proteinG,
+    carbsG: t.carbsG,
+    fatG: t.fatG,
+    effectiveFrom: t.effectiveFrom,
+  };
+}
+
+function validateUserProfile(item: unknown): UserProfile {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid user profile');
+  const p = item as Record<string, unknown>;
+  if (
+    !isString(p.id) ||
+    !isNumber(p.calorieTarget) ||
+    !UNIT_TYPES.includes(p.preferredUnits as UserProfile['preferredUnits']) ||
+    !isStringArray(p.dietaryPreferences) ||
+    !isString(p.createdAt) ||
+    !isString(p.updatedAt)
+  ) {
+    throw new Error('Invalid user profile record');
+  }
+  return {
+    id: p.id,
+    calorieTarget: p.calorieTarget,
+    preferredUnits: p.preferredUnits as UserProfile['preferredUnits'],
+    dietaryPreferences: p.dietaryPreferences,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
+function validateMealCombo(item: unknown): MealCombo {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid meal combo');
+  const c = item as Record<string, unknown>;
+  if (!isString(c.id) || !isString(c.name) || !isString(c.createdAt) || !isString(c.updatedAt)) {
+    throw new Error(`Invalid meal combo: ${String(c.id ?? '?')}`);
+  }
+  return { id: c.id, name: c.name, createdAt: c.createdAt, updatedAt: c.updatedAt };
+}
+
+function validateMealComboItem(item: unknown): MealComboItem {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid meal combo item');
+  const i = item as Record<string, unknown>;
+  if (
+    !isString(i.id) ||
+    !isString(i.comboId) ||
+    !isString(i.foodId) ||
+    !isNumber(i.quantityG) ||
+    !isNumber(i.sortOrder)
+  ) {
+    throw new Error(`Invalid meal combo item: ${String(i.id ?? '?')}`);
+  }
+  return {
+    id: i.id,
+    comboId: i.comboId,
+    foodId: i.foodId,
+    quantityG: i.quantityG,
+    sortOrder: i.sortOrder,
+  };
+}
+
+function validateArray<T>(raw: unknown, validate: (item: unknown) => T): T[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(validate);
+}
+
+export class ImportService {
+  private db: SQLiteDatabase;
+  private foodRepo: FoodRepository;
+  private diaryRepo: DiaryRepository;
+  private targetsRepo: TargetsRepository;
+  private profileRepo: UserProfileRepository;
+  private comboRepo: MealComboRepository;
+
+  constructor(db: SQLiteDatabase) {
+    this.db = db;
+    this.foodRepo = new FoodRepository(db);
+    this.diaryRepo = new DiaryRepository(db);
+    this.targetsRepo = new TargetsRepository(db);
+    this.profileRepo = new UserProfileRepository(db);
+    this.comboRepo = new MealComboRepository(db);
+  }
+
+  parse(json: string): RawExport {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      throw new Error('The file is not valid JSON.');
+    }
+    if (typeof parsed !== 'object' || parsed === null) {
+      throw new Error('Not a valid calorie-tracker backup file.');
+    }
+    const data = parsed as Record<string, unknown>;
+    if (!('version' in data)) {
+      throw new Error('Not a valid calorie-tracker backup file.');
+    }
+    const version = data.version;
+    if (version !== 1 && version !== 2) {
+      throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
+    }
+    return parsed as RawExport;
+  }
+
+  importData(raw: RawExport, mode: ImportMode): ImportResult {
+    const foods = validateArray(raw.foods, validateFood);
+    const diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
+    const targets = validateArray(raw.targets, validateTarget);
+    const userProfile = raw.userProfile != null ? validateUserProfile(raw.userProfile) : null;
+    const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
+    const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
+
+    const result: ImportResult = {
+      foodsImported: 0,
+      diaryEntriesImported: 0,
+      targetsImported: 0,
+      userProfileImported: 0,
+      mealCombosImported: 0,
+      mealComboItemsImported: 0,
+    };
+
+    const insertAll = () => {
+      for (const food of foods) {
+        try {
+          this.foodRepo.create(food);
+          result.foodsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+      for (const entry of diaryEntries) {
+        try {
+          this.diaryRepo.create(entry);
+          result.diaryEntriesImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+      for (const target of targets) {
+        try {
+          this.targetsRepo.save(target);
+          result.targetsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+      if (userProfile) {
+        this.profileRepo.save(userProfile);
+        result.userProfileImported = 1;
+      }
+      for (const combo of mealCombos) {
+        try {
+          this.comboRepo.create(combo);
+          result.mealCombosImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+      for (const item of mealComboItems) {
+        try {
+          this.comboRepo.addItem(item);
+          result.mealComboItemsImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+    };
+
+    if (mode === 'overwrite') {
+      // clearAll + inserts are atomic: if any insert fails after the delete,
+      // the transaction rolls back and the user's data is restored.
+      this.db.withTransactionSync(() => {
+        this.clearAll();
+        insertAll();
+      });
+    } else {
+      insertAll();
+    }
+
+    return result;
+  }
+
+  private clearAll(): void {
+    this.db.runSync('DELETE FROM meal_combo_items');
+    this.db.runSync('DELETE FROM meal_combos');
+    this.db.runSync('DELETE FROM diary_entries');
+    this.db.runSync('DELETE FROM foods');
+    this.db.runSync('DELETE FROM targets');
+    this.db.runSync('DELETE FROM user_profiles');
+  }
+}
