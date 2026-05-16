@@ -879,7 +879,7 @@ export default function DiaryScreen() {
                             className="ml-2"
                             accessibilityLabel={`Dismiss ${food.name} suggestion`}
                           >
-                            <Text className="text-gray-500 text-sm">✕</Text>
+                            <Text className="text-gray-300 text-xs">✕</Text>
                           </TouchableOpacity>
                         </View>
                       );
