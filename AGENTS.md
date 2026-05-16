@@ -28,27 +28,30 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 ## Commands
 
 - **Install dependencies**: `npm install --include=dev`
-- **Dev server (web)**: `npm run dev` or `npx expo start --web`
-- **Dev server (all platforms)**: `npx expo start`
-- **Run on Android**: `npx expo run:android`
-- **Run on iOS**: `npx expo run:ios`
 - **Run all tests**: `npm test`
 - **Run a single test file**: `npm test -- <filename>`
+- **Run E2E Playwright tests**: `npm run test:e2e`
 - **Lint**: `npm run lint`
 - **Format**: `npm run format`
 - **Format check**: `npm run format:check`
 - **Type check**: `npm run type-check` or `npx tsc --noEmit`
-- **Build Android APK locally**: `eas build --platform android --local`
+
+## Keep tests up to date
+
+Every time you make a codechange, you **must**:
+
+- Add new unit tests & e2e playwright tests for new code/features
+- Maintain existing tests for code that is changed
 
 ## Before Pushing
 
-Always run these checks before pushing a change:
+**ALWAYS** run these checks before pushing a change:
 
 - `npm test`
+- `npm run test:e2e`
 - `npm run lint`
 - `npm run type-check`
 - `npm run format:check`
-- `npm run test:e2e`
 
 ## Dependency Management
 
@@ -87,14 +90,6 @@ When maintaining tests, update the corresponding specs whenever a screen is rena
 ### Maestro (Android)
 
 Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com.calorietracker.app`.
-
-```sh
-# Run all flows against a connected device or running emulator
-maestro test .maestro/flows/
-
-# Run a single flow
-maestro test .maestro/flows/tab-navigation.yaml
-```
 
 When adding flows, create `.maestro/flows/<feature>.yaml`. Use `assertVisible` to verify screen state and `tapOn` to navigate. Flows run against the debug APK in CI on push to `main`.
 
