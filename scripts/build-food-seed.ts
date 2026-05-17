@@ -1,4 +1,4 @@
-import { buildFoodSeedArtifacts, parseBuildArgs } from './food-seed/pipeline';
+import { buildFoodSeedArtifacts, parseBuildArgs } from './food-seed/pipeline.ts';
 
 async function main(): Promise<void> {
   const args = parseBuildArgs(process.argv.slice(2));
