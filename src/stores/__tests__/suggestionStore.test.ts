@@ -1,0 +1,71 @@
+const mockDb = {};
+const mockFindByDate = jest.fn();
+const mockGetSuggestions = jest.fn();
+
+jest.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+}));
+
+jest.mock('@/db/database', () => ({
+  getDatabase: jest.fn(() => mockDb),
+}));
+
+jest.mock('@/db/repositories/DiaryRepository', () => ({
+  DiaryRepository: jest.fn().mockImplementation(() => ({
+    findByDate: mockFindByDate,
+  })),
+}));
+
+jest.mock('@/db/repositories/PairingRepository', () => ({
+  PairingRepository: jest.fn().mockImplementation(() => ({
+    getSuggestions: mockGetSuggestions,
+  })),
+}));
+
+import { useSuggestionStore } from '../suggestionStore';
+
+describe('suggestionStore', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useSuggestionStore.setState({
+      activeMealType: null,
+      suggestions: [],
+      dismissedIds: [],
+    });
+  });
+
+  it('loads suggestions using current meal foods for exclusion', () => {
+    mockFindByDate.mockReturnValue([
+      {
+        id: 'today-chicken',
+        foodId: 'usda-2090362',
+        date: '2026-05-17',
+        mealType: 'breakfast',
+        quantityG: 85,
+        createdAt: '2026-05-17T08:00:00.000Z',
+      },
+      {
+        id: 'today-snack',
+        foodId: 'coffee',
+        date: '2026-05-17',
+        mealType: 'snack',
+        quantityG: 250,
+        createdAt: '2026-05-17T10:00:00.000Z',
+      },
+    ]);
+    mockGetSuggestions.mockReturnValue([{ foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 }]);
+    useSuggestionStore.setState({ dismissedIds: ['dismissed-food'] });
+
+    useSuggestionStore.getState().loadSuggestionsForMeal('usda-2090362', 'breakfast', '2026-05-17');
+
+    expect(mockFindByDate).toHaveBeenCalledWith('2026-05-17');
+    expect(mockGetSuggestions).toHaveBeenCalledWith('usda-2090362', 'breakfast', [
+      'usda-2090362',
+      'dismissed-food',
+    ]);
+    expect(useSuggestionStore.getState()).toMatchObject({
+      activeMealType: 'breakfast',
+      suggestions: [{ foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 }],
+    });
+  });
+});

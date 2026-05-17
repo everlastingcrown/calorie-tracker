@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
+import { useSuggestionStore } from '@/stores/suggestionStore';
 import { RateLimitError } from '@/services/food-search';
 import {
   unifiedFoodSearchService,
@@ -201,6 +202,7 @@ export default function SearchScreen() {
     loadFrequentAndRecent,
   } = useFoodStore();
   const { addEntry } = useDiaryStore();
+  const { loadSuggestionsForMeal } = useSuggestionStore();
 
   const [query, setQuery] = useState('');
   const [showFoodForm, setShowFoodForm] = useState(false);
@@ -428,6 +430,7 @@ export default function SearchScreen() {
       createdAt: new Date().toISOString(),
     };
     addEntry(entry);
+    loadSuggestionsForMeal(entry.foodId, entry.mealType, entry.date);
     loadFrequentAndRecent();
     setQuickAddFood(null);
   }
