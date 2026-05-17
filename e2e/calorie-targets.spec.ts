@@ -35,4 +35,30 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('50 over')).toBeVisible();
     await expect(page.getByText('110% of 500 kcal')).toBeVisible();
   });
+
+  test('includes diary entries across the selected week on web', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
+    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('700');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    await page.getByText('‹').click();
+    await expect(page.getByText('Yesterday')).toBeVisible();
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('700');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    await page.getByText('Yesterday').click();
+
+    await expect(page.getByText(/200 kcal\/day/)).toBeVisible();
+  });
 });
