@@ -16,6 +16,7 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { SuggestionChip } from '@/components/SuggestionChip';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import type { DiaryEntry, Food, MealCombo } from '@/types';
 
@@ -921,41 +922,20 @@ export default function DiaryScreen() {
                         (food.caloriesPer100g * suggestion.avgQuantityG) / 100
                       );
                       return (
-                        <View
+                        <SuggestionChip
                           key={suggestion.foodId}
-                          className="flex-row items-center bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 mr-2"
-                        >
-                          <TouchableOpacity
-                            onPress={() =>
-                              handleAddSuggestion(
-                                suggestion.foodId,
-                                suggestion.avgQuantityG || 100,
-                                mealType
-                              )
-                            }
-                            accessibilityLabel={`Add ${food.name}`}
-                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                          >
-                            <Text
-                              className="text-gray-800 font-medium text-sm"
-                              numberOfLines={1}
-                              style={{ maxWidth: 120 }}
-                            >
-                              {food.name}
-                            </Text>
-                            <Text className="text-xs text-emerald-600 mt-0.5">
-                              {suggestion.avgQuantityG}g · {previewCal} kcal
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() => dismissSuggestion(suggestion.foodId)}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="ml-2"
-                            accessibilityLabel={`Dismiss ${food.name} suggestion`}
-                          >
-                            <Text className="text-gray-300 text-xs">✕</Text>
-                          </TouchableOpacity>
-                        </View>
+                          foodName={food.name}
+                          quantityG={suggestion.avgQuantityG}
+                          calories={previewCal}
+                          onAdd={() =>
+                            handleAddSuggestion(
+                              suggestion.foodId,
+                              suggestion.avgQuantityG || 100,
+                              mealType
+                            )
+                          }
+                          onDismiss={() => dismissSuggestion(suggestion.foodId)}
+                        />
                       );
                     })}
                   </ScrollView>
