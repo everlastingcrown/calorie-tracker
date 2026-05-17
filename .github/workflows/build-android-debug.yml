@@ -1,25 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-android-debug.yml'
-      - '.github/workflows/e2e-maestro.yml'
-      - '.maestro/**'
-      - 'app/**'
-      - 'src/**'
-      - 'app.json'
-      - 'app.config.*'
-      - 'eas.json'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'babel.config.js'
-      - 'metro.config.js'
-      - 'tsconfig.json'
-      - 'global.css'
-      - 'tailwind.config.js'
-      - 'nativewind-env.d.ts'
   schedule:
     - cron: '0 14 * * *'
   workflow_dispatch:
