@@ -10,9 +10,9 @@ Use a hybrid model:
 1. Bundle a small, curated offline seed database built from permissively redistributable reference datasets.
 2. Fetch long-tail and branded foods on demand from remote providers.
 3. Cache only user-selected foods into local SQLite; do not mirror whole remote datasets on device.
-4. Keep Open Food Facts data operationally separate from the bundled seed dataset because its ODbL share-alike terms are materially different from USDA public-domain data and FSANZ CC-BY data.
+4. Keep Open Food Facts data operationally separate from the bundled seed dataset because its ODbL share-alike terms are materially different from USDA public-domain data and FSANZ's publicly posted copyright terms.
 
-This gives the app a real offline starting point without shipping multi-gigabyte branded datasets or forcing a license decision too early.
+This gives the app a real offline starting point without shipping multi-gigabyte branded datasets or forcing an Open Food Facts license decision too early. The Australian bundled seed question still needs one explicit redistribution confirmation because AUSNUT 2023's public files sit behind FSANZ's site-wide copyright terms, which include a third-party-material carveout.
 
 ## Candidate Databases
 
@@ -49,13 +49,13 @@ This gives the app a real offline starting point without shipping multi-gigabyte
 **Best for:** Australian offline coverage with practical food names, measures, and survey-oriented foods.
 
 - **Formats:** downloadable Excel files, including food details, nutrient profiles, recipes, nutrient list, and food measures.
-- **License:** FSANZ publishes AUSNUT 2011-13 under CC BY 3.0 Australia. The current AUSNUT 2023 data files are publicly downloadable from the same agency site; attribution should be preserved in the data pipeline and app notices.
+- **License:** FSANZ's current copyright page says website material is available under CC BY 4.0 unless expressly noted otherwise, with a carveout for third-party material. AUSNUT 2023's methodology documentation says the dataset incorporates product labels and international datasets, so redistribution looks plausible but is not fully de-risked for app bundling without an explicit AUSNUT 2023 confirmation from FSANZ or legal review.
 - **Coverage:** 3,741 foods, 58 nutrient values per food, and 9,816 food measures in the current AUSNUT 2023 release.
 - **Update cadence:** tied to national nutrition study publication cycles rather than frequent live updates.
 - **Data quality:** strong for reference foods and Australian consumption patterns; less useful for live branded-market churn.
 - **Access constraints:** bulk files only; no public search API surfaced in the cited data-files page.
 
-**Recommendation:** Use AUSNUT 2023 as the primary Australian bundled reference dataset. It is small enough to preprocess at build time and has better offline utility than relying on remote APIs for Australian users.
+**Recommendation:** Treat AUSNUT 2023 as the leading Australian reference dataset for MVP and design the importer around it, but do not treat bundled redistribution as fully approved yet. It is small enough to preprocess at build time and has better offline utility than relying on remote APIs for Australian users, but shipping it inside the app should stay behind an explicit licensing confirmation task.
 
 ### FSANZ AFCD
 
@@ -88,10 +88,10 @@ This gives the app a real offline starting point without shipping multi-gigabyte
 
 ### What to bundle
 
-Bundle one offline seed database built from permissive reference datasets only:
+Bundle one offline seed database built from clearly redistributable reference datasets only:
 
 - A curated USDA-derived core set for US/common foods.
-- AUSNUT 2023 for Australian foods.
+- AUSNUT 2023 only after its redistribution position is explicitly confirmed for the 2023 release.
 - No bundled Open Food Facts data in MVP.
 
 The seed database should optimize for:
@@ -108,7 +108,7 @@ This is more important than raw row count. A high-quality seed set of a few thou
 
 - USDA Branded full dump: too large for app/web distribution.
 - Full Open Food Facts dump: too large, noisy, and license-sensitive.
-- Country-specific Open Food Facts slices in MVP: technically possible, but still operationally expensive and legally more complex than USDA/FSANZ.
+- Country-specific Open Food Facts slices in MVP: technically possible, but still operationally expensive and legally more complex than USDA plus a confirmed Australian reference source.
 
 ### On-demand providers
 
@@ -256,7 +256,7 @@ Do not fully automate source downloads in CI for MVP. Some sources are large, an
 
 ## Implications for Existing Issues
 
-- **FIT-22:** scope should explicitly choose AUSNUT 2023 as the first Australian bundled dataset, with AFCD noted as optional enrichment.
+- **FIT-22:** scope should assume AUSNUT 2023 is the preferred Australian source format, but keep the bundled-AU seed decision conditional on explicit redistribution confirmation.
 - **FIT-8:** should focus on barcode lookup and user-selected local caching, not on shipping Open Food Facts as bundled offline data.
 - **FIT-9:** unified search should merge results from local seed data first, then cached user foods, then remote providers when online.
 - **FIT-7:** USDA integration should split into two concerns if it has not already:
@@ -279,7 +279,8 @@ Do not fully automate source downloads in CI for MVP. Some sources are large, an
 - Open Food Facts API documentation: https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/
 - Open Food Facts country export note: https://support.openfoodfacts.org/help/en-gb/7-data-download/68-where-to-get-the-data-for-a-specific-country
 - FSANZ AUSNUT 2023 data files: https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files
-- FSANZ AUSNUT licensing page: https://www.foodstandards.gov.au/science-data/monitoringnutrients/ausnut/disclaimer
+- FSANZ copyright terms: https://www.foodstandards.gov.au/legal-policies/copyright
+- FSANZ AUSNUT 2023 methodology notes: https://www.foodstandards.gov.au/sites/default/files/2025-08/AUSNUT%202023%20-%20About%20the%20foods%20and%20nutrients.pdf
 - FSANZ Australian Food Composition Database: https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd
 - Health Canada nutrient data / CNF: https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/nutrient-data.html
 - Health Canada CNF user guide: https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/nutrient-data/canadian-nutrient-file-compilation-canadian-food-composition-data-users-guide.html
