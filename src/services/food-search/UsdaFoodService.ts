@@ -1,4 +1,5 @@
 import type { IFoodSearchService } from './FoodSearchService';
+import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import type { Food } from '@/types';
 
 const USDA_BASE_URL = 'https://api.nal.usda.gov/fdc/v1';
@@ -32,13 +33,6 @@ interface UsdaSearchFood {
 
 interface UsdaSearchResponse {
   foods?: UsdaSearchFood[];
-}
-
-export class RateLimitError extends Error {
-  constructor() {
-    super('USDA API rate limit exceeded. Please try again later.');
-    this.name = 'RateLimitError';
-  }
 }
 
 function getNutrient(nutrients: UsdaNutrient[], id: number): number {
@@ -89,11 +83,11 @@ export class UsdaFoodService implements IFoodSearchService {
     try {
       response = await fetch(url);
     } catch {
-      return [];
+      throw new NetworkSearchError('USDA database');
     }
 
     if (response.status === 429) {
-      throw new RateLimitError();
+      throw new RateLimitError('USDA database');
     }
 
     if (!response.ok) {

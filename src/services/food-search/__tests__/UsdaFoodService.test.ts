@@ -1,4 +1,5 @@
-import { UsdaFoodService, RateLimitError, usdaFoodToFood } from '../UsdaFoodService';
+import { RateLimitError, NetworkSearchError } from '../SearchErrors';
+import { UsdaFoodService, usdaFoodToFood } from '../UsdaFoodService';
 
 const mockFood = {
   fdcId: 123456,
@@ -136,10 +137,10 @@ describe('UsdaFoodService', () => {
     await expect(service.search('chicken')).resolves.toEqual([]);
   });
 
-  it('returns empty array on network error', async () => {
+  it('throws NetworkSearchError on network error', async () => {
     fetchSpy.mockRejectedValueOnce(new Error('Network request failed'));
 
-    await expect(service.search('chicken')).resolves.toEqual([]);
+    await expect(service.search('chicken')).rejects.toBeInstanceOf(NetworkSearchError);
   });
 
   it('returns cached results on second call with same query', async () => {
