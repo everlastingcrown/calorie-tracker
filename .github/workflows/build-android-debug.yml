@@ -21,12 +21,72 @@ on:
       - 'tailwind.config.js'
       - 'nativewind-env.d.ts'
   schedule:
-    - cron: '0 5 * * *'
+    - cron: '0 14 * * *'
   workflow_dispatch:
 
 jobs:
+  nightly-change-check:
+    name: Check Nightly Android Changes
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.evaluate.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Evaluate nightly build window
+        id: evaluate
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "This is not a scheduled run; continue with the Android build."
+            exit 0
+          fi
+
+          SINCE="$(date -u -d '24 hours ago' '+%Y-%m-%dT%H:%M:%SZ')"
+          TOTAL_COMMITS="$(git rev-list --count --since="$SINCE" HEAD)"
+          RELEVANT_COMMITS="$(git rev-list --count --since="$SINCE" HEAD -- \
+            .github/workflows/build-android-debug.yml \
+            .github/workflows/e2e-maestro.yml \
+            .maestro \
+            app \
+            src \
+            app.json \
+            eas.json \
+            package.json \
+            package-lock.json \
+            babel.config.js \
+            metro.config.js \
+            tsconfig.json \
+            global.css \
+            tailwind.config.js \
+            nativewind-env.d.ts \
+            ':(glob)app.config.*')"
+
+          echo "Commits on main in the last 24 hours: $TOTAL_COMMITS"
+          echo "Relevant Android/Maestro commits in the last 24 hours: $RELEVANT_COMMITS"
+
+          if [ "$TOTAL_COMMITS" -eq 0 ]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "No commits landed on main since the previous nightly window; skipping Android build."
+            exit 0
+          fi
+
+          if [ "$RELEVANT_COMMITS" -eq 0 ]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "Recent commits did not touch Android build or Maestro inputs; skipping Android build."
+            exit 0
+          fi
+
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+          echo "Relevant changes landed on main in the nightly window; continue with the Android build."
+
   build-release-apk:
     name: Build Release APK
+    needs: nightly-change-check
+    if: ${{ needs.nightly-change-check.outputs.should_run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
