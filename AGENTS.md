@@ -38,20 +38,20 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 
 ## Keep tests up to date
 
-Every time you make a codechange, you **must**:
+Every time you make a code change, you **must**:
 
-- Add new unit tests & e2e playwright tests for new code/features
+- Add new unit tests & e2e playwright tests that cover the code change/s
 - Maintain existing tests for code that is changed
 
 ## Before Pushing
 
 **ALWAYS** run these checks before pushing a change:
 
-- `npm test`
-- `npm run test:e2e`
-- `npm run lint`
 - `npm run type-check`
-- `npm run format:check`
+
+`eslint` and `prettier` run on commit, and `test` runs on push.
+
+Run `npm run test:e2e` if the change effects the playwright tests.
 
 ## Dependency Management
 
