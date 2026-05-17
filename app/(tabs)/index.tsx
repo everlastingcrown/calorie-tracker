@@ -16,6 +16,7 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import type { DiaryEntry, Food, MealCombo } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -29,6 +30,30 @@ const MEAL_LABELS: Record<MealType, string> = {
   dinner: 'Dinner',
   snack: 'Snacks',
 };
+
+const TARGET_STATUS_STYLES = {
+  on_track: {
+    text: 'text-emerald-600',
+    mutedText: 'text-emerald-600',
+    bar: 'bg-emerald-500',
+    badge: 'bg-emerald-50 border-emerald-100',
+    label: 'On track',
+  },
+  approaching: {
+    text: 'text-amber-600',
+    mutedText: 'text-amber-600',
+    bar: 'bg-amber-400',
+    badge: 'bg-amber-50 border-amber-100',
+    label: 'Approaching',
+  },
+  over: {
+    text: 'text-red-500',
+    mutedText: 'text-red-500',
+    bar: 'bg-red-400',
+    badge: 'bg-red-50 border-red-100',
+    label: 'Over target',
+  },
+} as const;
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -207,8 +232,10 @@ export default function DiaryScreen() {
   );
 
   const targetCalories = currentTarget?.calories ?? null;
-  const remaining = targetCalories !== null ? targetCalories - totalCalories : null;
-  const progress = targetCalories ? Math.min(totalCalories / targetCalories, 1) : 0;
+  const targetProgress =
+    targetCalories !== null ? getCalorieTargetProgress(totalCalories, targetCalories) : null;
+  const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
+  const progress = targetProgress ? Math.min(targetProgress.ratio, 1) : 0;
 
   // 7 days ending on selectedDate
   const weekDates = useMemo(() => {
@@ -233,6 +260,12 @@ export default function DiaryScreen() {
     () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
     [weeklyTotals, targetCalories]
   );
+
+  const weeklyAverage = useMemo(
+    () => getWeeklyAverageCalories(weeklyTotals.map((w) => w.calories)),
+    [weeklyTotals]
+  );
+  const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
 
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     const groupMap = new Map<string, RecentMealGroup>();
@@ -598,37 +631,81 @@ export default function DiaryScreen() {
         </View>
 
         <View className="flex-row items-baseline">
-          <Text className="text-4xl font-bold text-emerald-600">{totalCalories}</Text>
+          <Text className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}>
+            {totalCalories}
+          </Text>
           <Text className="text-base text-gray-400 ml-1">kcal</Text>
-          {remaining !== null && (
-            <Text className={`text-sm ml-2 ${remaining >= 0 ? 'text-gray-400' : 'text-red-400'}`}>
-              {remaining >= 0 ? `${remaining} remaining` : `${Math.abs(remaining)} over`}
+          {targetProgress !== null && targetStyle !== null && (
+            <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
+              {targetProgress.remaining >= 0
+                ? `${targetProgress.remaining} remaining`
+                : `${Math.abs(targetProgress.remaining)} over`}
             </Text>
           )}
         </View>
 
-        {targetCalories !== null && (
+        {targetCalories !== null && targetProgress !== null && targetStyle !== null && (
           <View className="mt-2">
             <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
               <View
-                className={`h-full rounded-full ${progress >= 1 ? 'bg-red-400' : 'bg-emerald-500'}`}
+                className={`h-full rounded-full ${targetStyle.bar}`}
                 style={{ width: `${Math.min(progress * 100, 100)}%` }}
               />
             </View>
-            <Text className="text-xs text-gray-400 mt-1 text-right">
-              goal: {targetCalories} kcal
-            </Text>
+            <View className="flex-row items-center justify-between mt-1">
+              <View className={`border rounded-full px-2 py-0.5 ${targetStyle.badge}`}>
+                <Text className={`text-xs font-semibold ${targetStyle.mutedText}`}>
+                  {targetStyle.label}
+                </Text>
+              </View>
+              <Text className="text-xs text-gray-400">
+                {targetProgress.percent}% of {targetCalories} kcal
+              </Text>
+            </View>
           </View>
         )}
       </View>
 
       {/* Weekly overview strip */}
       <View className="bg-white border-b border-gray-100 px-3 py-2">
+        <View className="flex-row items-center justify-between px-1 mb-2">
+          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+            Weekly average
+          </Text>
+          {targetCalories === null ? (
+            <Text className="text-xs text-gray-300">Set a target in Settings</Text>
+          ) : (
+            <Text className="text-xs text-gray-500">
+              {weeklyAverage} kcal/day ·{' '}
+              <Text
+                className={
+                  weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                    ? 'text-red-500'
+                    : 'text-emerald-600'
+                }
+              >
+                {weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                  ? `${weeklyTargetDelta} over`
+                  : `${Math.abs(weeklyTargetDelta ?? 0)} under`}
+              </Text>
+            </Text>
+          )}
+        </View>
         <View className="flex-row">
           {weeklyTotals.map(({ date, calories }) => {
             const isSelected = date === selectedDate;
             const isFuture = date > today;
             const barHeight = isFuture ? 0 : Math.round((calories / maxWeeklyCal) * 28);
+            const dailyTargetProgress =
+              targetCalories !== null && !isFuture
+                ? getCalorieTargetProgress(calories, targetCalories)
+                : null;
+            const dailyBarClass =
+              dailyTargetProgress !== null
+                ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
+                : isSelected
+                  ? 'bg-emerald-500'
+                  : 'bg-emerald-200';
             const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
               weekday: 'narrow',
             });
@@ -649,10 +726,7 @@ export default function DiaryScreen() {
                   className="bg-gray-100 rounded-sm my-1 justify-end overflow-hidden"
                 >
                   {barHeight > 0 && (
-                    <View
-                      style={{ height: barHeight, width: '100%' }}
-                      className={isSelected ? 'bg-emerald-500' : 'bg-emerald-200'}
-                    />
+                    <View style={{ height: barHeight, width: '100%' }} className={dailyBarClass} />
                   )}
                 </View>
                 <Text
