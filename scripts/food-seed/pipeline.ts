@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
-import * as XLSX from 'xlsx';
+import * as XLSXModule from 'xlsx';
 
 type Provider = 'usda_foundation' | 'usda_sr_legacy' | 'ausnut';
 
@@ -118,15 +118,24 @@ const USDA_NUTRIENTS = {
 } as const;
 
 const AUSNUT_HEADER_MATCHERS = {
-  foodId: [/^food[_\s-]*id$/i, /^food[_\s-]*code$/i, /^survey[_\s-]*food[_\s-]*id$/i],
+  foodId: [
+    /^survey[_\s-]*id$/i,
+    /^food[_\s-]*id$/i,
+    /^food[_\s-]*code$/i,
+    /^survey[_\s-]*food[_\s-]*id$/i,
+  ],
   foodName: [/^food$/i, /^food[_\s-]*name$/i, /^food[_\s-]*description$/i],
   energyKj: [/^energy.*kj/i, /^kj$/i],
   protein: [/^protein/i],
   carbs: [/^carbohydrate/i, /^available carbohydrate/i],
   fat: [/^fat[, ]*total/i, /^total fat/i],
-  gramWeight: [/^gram[_\s-]*weight$/i, /^weight.*g/i],
-  measureDescription: [/^measure/i, /^portion/i, /^description$/i],
+  gramWeight: [/^gram[_\s-]*amount$/i, /^gram[_\s-]*weight$/i, /^weight.*g/i],
+  measureDescription: [/^measure/i, /^portion/i, /^descriptor/i, /^quantity$/i, /^description$/i],
 } as const;
+
+type XlsxModule = typeof import('xlsx');
+const XLSX = ((XLSXModule as XlsxModule & { default?: XlsxModule }).default ??
+  XLSXModule) as XlsxModule;
 
 function parseNumber(value: string | number | null | undefined): number | null {
   if (typeof value === 'number') {
@@ -651,9 +660,11 @@ function findWorkbook(files: string[], matchers: readonly RegExp[], description:
 
 function readWorkbookRows(workbookPath: string): Record<string, unknown>[] {
   const workbook = XLSX.readFile(workbookPath, { cellDates: false });
-  const sheetName = workbook.SheetNames[0];
+  const sheetName =
+    workbook.SheetNames.find((name) => !/contents/i.test(name)) ?? workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
   return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    range: 2,
     defval: '',
     raw: true,
   });
@@ -890,5 +901,6 @@ export const testExports = {
   buildSeedFood,
   createManifestFileCollector,
   readManifestFileInfo,
+  readWorkbookRows,
   sha256,
 };

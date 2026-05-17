@@ -13,14 +13,16 @@ async function makeTempDir(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
-async function writeWorkbook(
+async function writeAusnutWorkbook(
   dirPath: string,
   fileName: string,
-  rows: Record<string, string | number>[]
+  sheetName: string,
+  headerRow: (string | number)[],
+  rows: (string | number)[][]
 ): Promise<string> {
   const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1');
+  const sheet = XLSX.utils.aoa_to_sheet([['AUSNUT 2023'], [], headerRow, ...rows]);
+  XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
   const target = path.join(dirPath, fileName);
   XLSX.writeFile(workbook, target);
   return target;
@@ -131,6 +133,47 @@ describe('food seed pipeline helpers', () => {
       sizeBytes: Buffer.byteLength(contents),
     });
   });
+
+  it('reads the AUSNUT data sheet instead of the contents sheet', async () => {
+    const rootDir = await makeTempDir('food-seed-workbook-');
+    const filePath = path.join(rootDir, 'food nutrient profiles.xlsx');
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Contents']]), 'Contents');
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.aoa_to_sheet([
+        ['AUSNUT 2023 - Food nutrient profiles (per 100 g)'],
+        [],
+        [
+          'Survey ID',
+          'Public food key',
+          'Derivation',
+          'Food name',
+          'Energy with dietary fibre (kJ)',
+          'Protein (g)',
+          'Total fat (g)',
+          'Available carbohydrate, without sugar alcohols (g)',
+        ],
+        [123, 'F000123', 'Analysed', 'Test Food', 100, 1.5, 2, 3],
+      ]),
+      'Food nutrient profiles'
+    );
+    XLSX.writeFile(workbook, filePath);
+
+    expect(testExports.readWorkbookRows(filePath)).toEqual([
+      {
+        'Survey ID': 123,
+        'Public food key': 'F000123',
+        Derivation: 'Analysed',
+        'Food name': 'Test Food',
+        'Energy with dietary fibre (kJ)': 100,
+        'Protein (g)': 1.5,
+        'Total fat (g)': 2,
+        'Available carbohydrate, without sugar alcohols (g)': 3,
+      },
+    ]);
+  });
 });
 
 describe('buildFoodSeedArtifacts', () => {
@@ -178,30 +221,45 @@ describe('buildFoodSeedArtifacts', () => {
       'utf8'
     );
 
-    await writeWorkbook(ausnutDir, 'AUSNUT 2023 - Food details.xlsx', [
-      { 'Food ID': '200', 'Food Name': 'Flat White' },
-      { 'Food ID': '201', 'Food Name': 'Water, tap' },
-    ]);
-    await writeWorkbook(ausnutDir, 'AUSNUT 2023 - Food nutrient profiles.xlsx', [
-      {
-        'Food ID': '200',
-        'Energy, with dietary fibre, equated (kJ)': 500,
-        'Protein (g)': 4,
-        'Carbohydrate, available (g)': 6,
-        'Fat, total (g)': 5,
-      },
-      {
-        'Food ID': '201',
-        'Energy, with dietary fibre, equated (kJ)': '',
-        'Protein (g)': '',
-        'Carbohydrate, available (g)': '',
-        'Fat, total (g)': '',
-      },
-    ]);
-    await writeWorkbook(ausnutDir, 'AUSNUT 2023 - Food measures.xlsx', [
-      { 'Food ID': '200', Measure: '1 cup', 'Gram weight': 250 },
-      { 'Food ID': '201', Measure: '1 cup', 'Gram weight': 250 },
-    ]);
+    await writeAusnutWorkbook(
+      ausnutDir,
+      'AUSNUT 2023 - Food details.xlsx',
+      'Food details',
+      ['Survey ID', 'Public food key', 'Derivation', 'Food name'],
+      [
+        [200, 'F000200', 'Analysed', 'Flat White'],
+        [201, 'F000201', 'Analysed', 'Water, tap'],
+      ]
+    );
+    await writeAusnutWorkbook(
+      ausnutDir,
+      'AUSNUT 2023 - Food nutrient profiles.xlsx',
+      'Food nutrient profiles',
+      [
+        'Survey ID',
+        'Public food key',
+        'Derivation',
+        'Food name',
+        'Energy with dietary fibre (kJ)',
+        'Protein (g)',
+        'Total fat (g)',
+        'Available carbohydrate, without sugar alcohols (g)',
+      ],
+      [
+        [200, 'F000200', 'Analysed', 'Flat White', 500, 4, 5, 6],
+        [201, 'F000201', 'Analysed', 'Water, tap', '', '', '', ''],
+      ]
+    );
+    await writeAusnutWorkbook(
+      ausnutDir,
+      'AUSNUT 2023 - Food measures.xlsx',
+      'AUSNUT 2023',
+      ['Survey ID', 'Public food key', 'Food name', 'Quantity', 'Descriptor 1', 'Gram amount'],
+      [
+        [200, 'F000200', 'Flat White', 1, 'cup', 250],
+        [201, 'F000201', 'Water, tap', 1, 'cup', 250],
+      ]
+    );
 
     const summary = await buildFoodSeedArtifacts({ usdaDir, ausnutDir, outputDir });
     expect(summary.seedCount).toBe(2);
