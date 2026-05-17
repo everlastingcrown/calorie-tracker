@@ -6,11 +6,42 @@ on:
     types: [completed]
 
 jobs:
+  inspect-upstream-build:
+    name: Inspect Upstream Android Build
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.inspect.outputs.should_run }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check upstream build job conclusion
+        id: inspect
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runId = context.payload.workflow_run.id;
+            const jobs = await github.paginate(
+              github.rest.actions.listJobsForWorkflowRun,
+              { owner, repo, run_id: runId, per_page: 100 },
+            );
+            const buildJob = jobs.find((job) => job.name === 'Build Release APK');
+
+            if (!buildJob) {
+              core.setFailed('Could not find the upstream "Build Release APK" job.');
+              return;
+            }
+
+            core.info(`Upstream build job conclusion: ${buildJob.conclusion}`);
+            core.setOutput('should_run', buildJob.conclusion === 'success' ? 'true' : 'false');
+
   maestro:
     name: Maestro Android E2E
+    needs: inspect-upstream-build
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && needs.inspect-upstream-build.outputs.should_run == 'true' }}
     permissions:
       actions: read
       contents: read
