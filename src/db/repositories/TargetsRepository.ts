@@ -44,7 +44,7 @@ export class TargetsRepository {
     const row = this.db.getFirstSync<TargetRow>(
       `SELECT * FROM targets
        WHERE effective_from <= ?
-       ORDER BY effective_from DESC
+       ORDER BY effective_from DESC, rowid DESC
        LIMIT 1`,
       [date]
     );
@@ -52,7 +52,9 @@ export class TargetsRepository {
   }
 
   findAll(): Target[] {
-    const rows = this.db.getAllSync<TargetRow>('SELECT * FROM targets ORDER BY effective_from ASC');
+    const rows = this.db.getAllSync<TargetRow>(
+      'SELECT * FROM targets ORDER BY effective_from ASC, rowid ASC'
+    );
     return rows.map(rowToTarget);
   }
 }
