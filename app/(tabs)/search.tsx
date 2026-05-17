@@ -19,6 +19,7 @@ import {
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
+import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import type { Food, DiaryEntry } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -217,11 +218,6 @@ export default function SearchScreen() {
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRun = useRef(0);
-  const localFoodIds = useMemo(() => new Set(foods.map((f) => f.id)), [foods]);
-  const localBarcodes = useMemo(
-    () => new Set(foods.map((f) => f.barcode).filter((barcode): barcode is string => !!barcode)),
-    [foods]
-  );
   const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
   const localSearchSections = useMemo(
     () =>
@@ -372,9 +368,13 @@ export default function SearchScreen() {
   }
 
   function handleImportSourceFood(food: Food) {
-    if (!localFoodIds.has(food.id)) {
-      addFood(food);
+    const savedFood = findSavedFoodMatch(food, libraryFoods);
+    if (savedFood) {
+      openQuickAdd(savedFood);
+      return;
     }
+
+    addFood(food);
     openQuickAdd(food);
   }
 
@@ -394,12 +394,13 @@ export default function SearchScreen() {
         return;
       }
 
-      if (!localFoodIds.has(result.id)) {
-        addFood(result);
-      }
+      const savedFood = findSavedFoodMatch(result, libraryFoods);
+      const foodToAdd = savedFood ?? result;
+      if (!savedFood) addFood(result);
+
       setShowBarcodeModal(false);
       setBarcodeInput('');
-      openQuickAdd(result);
+      openQuickAdd(foodToAdd);
     } catch (err) {
       if (err instanceof RateLimitError) {
         setBarcodeError('Barcode lookup rate limit reached. Please wait a moment.');
@@ -560,10 +561,7 @@ export default function SearchScreen() {
                         key={food.id}
                         food={food}
                         isLast={idx === section.foods.length - 1}
-                        alreadySaved={
-                          localFoodIds.has(food.id) ||
-                          (!!food.barcode && localBarcodes.has(food.barcode))
-                        }
+                        alreadySaved={!!findSavedFoodMatch(food, libraryFoods)}
                         onImport={handleImportSourceFood}
                       />
                     ))}
