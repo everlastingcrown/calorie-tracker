@@ -130,7 +130,7 @@ export default function DiaryScreen() {
   const {
     activeMealType: suggestionMealType,
     suggestions,
-    loadSuggestions,
+    loadSuggestionsForMeal,
     dismissSuggestion,
     clearSuggestions,
   } = useSuggestionStore();
@@ -374,10 +374,7 @@ export default function DiaryScreen() {
     addFood(food);
     addEntry(entry);
     loadWeeklyData(selectedDate);
-    const existingFoodIds = entries
-      .filter((e) => e.mealType === form.mealType && e.date === selectedDate)
-      .map((e) => e.foodId);
-    loadSuggestions(foodId, form.mealType, [foodId, ...existingFoodIds]);
+    loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
     setShowAddModal(false);
     setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
   }
@@ -591,10 +588,7 @@ export default function DiaryScreen() {
     };
     addEntry(entry);
     loadWeeklyData(selectedDate);
-    const existingFoodIds = entries
-      .filter((e) => e.mealType === mealType && e.date === selectedDate)
-      .map((e) => e.foodId);
-    loadSuggestions(foodId, mealType, [foodId, ...existingFoodIds]);
+    loadSuggestionsForMeal(foodId, mealType, selectedDate);
   }
 
   const canGoForward = selectedDate < today;
