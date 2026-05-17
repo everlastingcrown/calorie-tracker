@@ -273,8 +273,14 @@ export default function SettingsScreen() {
               keyboardType="numeric"
               returnKeyType="done"
               onSubmitEditing={handleSaveTarget}
+              accessibilityLabel="Daily calorie target input"
             />
-            <Pressable onPress={handleSaveTarget} className="bg-emerald-500 rounded-xl px-5 py-3">
+            <Pressable
+              onPress={handleSaveTarget}
+              className="bg-emerald-500 rounded-xl px-5 py-3"
+              accessibilityRole="button"
+              accessibilityLabel="Save daily calorie target"
+            >
               <Text className="text-white font-semibold">Save</Text>
             </Pressable>
           </View>

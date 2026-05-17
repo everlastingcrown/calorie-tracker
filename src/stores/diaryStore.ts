@@ -20,6 +20,16 @@ function localDateStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function weekStartDate(endDate: string): string {
+  const start = new Date(endDate + 'T00:00:00');
+  start.setDate(start.getDate() - 6);
+  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+}
+
+function isInWeek(date: string, endDate: string): boolean {
+  return date >= weekStartDate(endDate) && date <= endDate;
+}
+
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
   selectedDate: localDateStr(),
@@ -37,16 +47,26 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
       const repo = new DiaryRepository(getDatabase());
       repo.create(entry);
     }
-    if (entry.date === get().selectedDate) {
-      set((state) => ({ entries: [...state.entries, entry] }));
-    }
+    set((state) => ({
+      entries: entry.date === state.selectedDate ? [...state.entries, entry] : state.entries,
+      weeklyEntries:
+        Platform.OS === 'web' && isInWeek(entry.date, state.selectedDate)
+          ? [...state.weeklyEntries, entry]
+          : state.weeklyEntries,
+    }));
   },
   removeEntry: (id) => {
     if (Platform.OS !== 'web') {
       const repo = new DiaryRepository(getDatabase());
       repo.delete(id);
     }
-    set((state) => ({ entries: state.entries.filter((e) => e.id !== id) }));
+    set((state) => ({
+      entries: state.entries.filter((e) => e.id !== id),
+      weeklyEntries:
+        Platform.OS === 'web'
+          ? state.weeklyEntries.filter((e) => e.id !== id)
+          : state.weeklyEntries,
+    }));
   },
   updateEntry: (id, quantityG) => {
     if (Platform.OS !== 'web') {
@@ -55,13 +75,22 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
     }
     set((state) => ({
       entries: state.entries.map((e) => (e.id === id ? { ...e, quantityG } : e)),
+      weeklyEntries:
+        Platform.OS === 'web'
+          ? state.weeklyEntries.map((e) => (e.id === id ? { ...e, quantityG } : e))
+          : state.weeklyEntries,
     }));
   },
   loadWeeklyData: (endDate) => {
-    if (Platform.OS === 'web') return;
-    const start = new Date(endDate + 'T00:00:00');
-    start.setDate(start.getDate() - 6);
-    const startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+    const startDate = weekStartDate(endDate);
+    if (Platform.OS === 'web') {
+      set((state) => ({
+        weeklyEntries: state.entries.filter(
+          (entry) => entry.date >= startDate && entry.date <= endDate
+        ),
+      }));
+      return;
+    }
     const repo = new DiaryRepository(getDatabase());
     set({ weeklyEntries: repo.findByDateRange(startDate, endDate) });
   },
