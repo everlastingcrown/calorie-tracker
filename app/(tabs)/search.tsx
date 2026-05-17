@@ -14,8 +14,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
-import { usdaFoodService, RateLimitError } from '@/services/food-search';
-import { rankFoods } from '@/utils/searchRanking';
+import { RateLimitError } from '@/services/food-search';
+import {
+  unifiedFoodSearchService,
+  type FoodSearchSection,
+} from '@/services/food-search/UnifiedFoodSearchService';
+import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import type { Food, DiaryEntry } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -141,14 +145,14 @@ function FoodSection({ title, foods, onQuickAdd, onEdit, onDelete }: FoodSection
   );
 }
 
-interface UsdaFoodRowProps {
+interface SourceFoodRowProps {
   food: Food;
   isLast: boolean;
   alreadySaved: boolean;
   onImport: (food: Food) => void;
 }
 
-function UsdaFoodRow({ food, isLast, alreadySaved, onImport }: UsdaFoodRowProps) {
+function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowProps) {
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -177,7 +181,7 @@ function UsdaFoodRow({ food, isLast, alreadySaved, onImport }: UsdaFoodRowProps)
           className={`text-xl font-light ${alreadySaved ? 'text-gray-400' : 'text-white'}`}
           style={{ lineHeight: 22 }}
         >
-          +
+          {alreadySaved ? '✓' : '+'}
         </Text>
       </TouchableOpacity>
     </View>
@@ -206,10 +210,24 @@ export default function SearchScreen() {
   const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
 
-  const [usdaResults, setUsdaResults] = useState<Food[]>([]);
-  const [usdaLoading, setUsdaLoading] = useState(false);
-  const [usdaError, setUsdaError] = useState<string | null>(null);
+  const [networkSearchSections, setNetworkSearchSections] = useState<FoodSearchSection[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [barcodeLoading, setBarcodeLoading] = useState(false);
+  const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchRun = useRef(0);
+  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
+  const localSearchSections = useMemo(
+    () =>
+      unifiedFoodSearchService.getLocalSections({
+        query,
+        personalFoods: libraryFoods,
+        usageStats,
+      }),
+    [libraryFoods, query, usageStats]
+  );
 
   useEffect(() => {
     loadFoods();
@@ -220,48 +238,55 @@ export default function SearchScreen() {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
 
     const trimmed = query.trim();
-    const delay = trimmed ? 400 : 0;
+    const runId = ++searchRun.current;
+
+    if (!trimmed) {
+      return;
+    }
 
     debounceTimer.current = setTimeout(async () => {
-      if (!trimmed) {
-        setUsdaResults([]);
-        setUsdaError(null);
-        setUsdaLoading(false);
-        return;
+      setSearchLoading(true);
+      const result = await unifiedFoodSearchService.searchNetworkSections(trimmed);
+      if (runId === searchRun.current) {
+        setNetworkSearchSections(result.sections);
+        setSearchLoading(false);
       }
-
-      setUsdaLoading(true);
-      setUsdaError(null);
-
-      try {
-        const results = await usdaFoodService.search(trimmed);
-        setUsdaResults(results);
-      } catch (err) {
-        if (err instanceof RateLimitError) {
-          setUsdaError('Rate limit reached. Please wait a moment before searching again.');
-        } else {
-          setUsdaError('Could not reach USDA database. Check your connection.');
-        }
-        setUsdaResults([]);
-      } finally {
-        setUsdaLoading(false);
-      }
-    }, delay);
+    }, 400);
 
     return () => {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
   }, [query]);
 
-  const localFoodIds = useMemo(() => new Set(foods.map((f) => f.id)), [foods]);
+  function handleQueryChange(value: string) {
+    setQuery(value);
+    if (value.trim()) {
+      setSearchLoading(true);
+      setNetworkSearchSections([]);
+    } else {
+      setSearchLoading(false);
+      setNetworkSearchSections([]);
+    }
+  }
 
-  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
-
-  const filteredFoods = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matches = q ? libraryFoods.filter((f) => f.name.toLowerCase().includes(q)) : libraryFoods;
-    return q ? rankFoods(matches, usageStats) : matches;
-  }, [libraryFoods, query, usageStats]);
+  const myFoodsSection = useMemo(
+    () =>
+      localSearchSections.find((section) => section.sourceId === 'my-foods') ?? {
+        sourceId: 'my-foods' as const,
+        title: 'My Foods',
+        foods: libraryFoods,
+        status: 'ready' as const,
+        message: null,
+      },
+    [libraryFoods, localSearchSections]
+  );
+  const networkSections = useMemo(
+    () => [
+      ...localSearchSections.filter((section) => section.sourceId !== 'my-foods'),
+      ...networkSearchSections,
+    ],
+    [localSearchSections, networkSearchSections]
+  );
 
   const showSections = !query.trim();
 
@@ -342,11 +367,49 @@ export default function SearchScreen() {
     setQuickAddQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
   }
 
-  function handleImportUsda(food: Food) {
-    if (!localFoodIds.has(food.id)) {
-      addFood(food);
+  function handleImportSourceFood(food: Food) {
+    const savedFood = findSavedFoodMatch(food, libraryFoods);
+    if (savedFood) {
+      openQuickAdd(savedFood);
+      return;
     }
+
+    addFood(food);
     openQuickAdd(food);
+  }
+
+  async function handleBarcodeLookup() {
+    const code = barcodeInput.replace(/\D/g, '');
+    if (!code) {
+      setBarcodeError('Enter a barcode number.');
+      return;
+    }
+
+    setBarcodeLoading(true);
+    setBarcodeError(null);
+    try {
+      const result = await unifiedFoodSearchService.findByBarcode(code, libraryFoods);
+      if (!result) {
+        setBarcodeError('No food found for that barcode.');
+        return;
+      }
+
+      const savedFood = findSavedFoodMatch(result, libraryFoods);
+      const foodToAdd = savedFood ?? result;
+      if (!savedFood) addFood(result);
+
+      setShowBarcodeModal(false);
+      setBarcodeInput('');
+      openQuickAdd(foodToAdd);
+    } catch (err) {
+      if (err instanceof RateLimitError) {
+        setBarcodeError('Barcode lookup rate limit reached. Please wait a moment.');
+      } else {
+        setBarcodeError('Barcode lookup is unavailable. Check your connection.');
+      }
+    } finally {
+      setBarcodeLoading(false);
+    }
   }
 
   function handleQuickAdd() {
@@ -379,17 +442,31 @@ export default function SearchScreen() {
       {/* Header */}
       <View className="bg-white border-b border-gray-200 px-4 pt-3 pb-3">
         <Text className="text-xl font-bold text-gray-900 mb-3">Food Library</Text>
-        <View className="bg-gray-100 rounded-xl px-3 py-2.5">
-          <TextInput
-            className="text-gray-900"
-            placeholder="Search foods..."
-            placeholderTextColor="#9ca3af"
-            value={query}
-            onChangeText={setQuery}
-            autoCapitalize="none"
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
+        <View className="flex-row items-center">
+          <View className="flex-1 bg-gray-100 rounded-xl px-3 py-2.5">
+            <TextInput
+              className="text-gray-900"
+              placeholder="Search foods..."
+              placeholderTextColor="#9ca3af"
+              value={query}
+              onChangeText={handleQueryChange}
+              autoCapitalize="none"
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              accessibilityLabel="Search foods"
+            />
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              setBarcodeError(null);
+              setShowBarcodeModal(true);
+            }}
+            className="ml-2 bg-gray-900 rounded-xl px-3 py-2.5"
+            accessibilityRole="button"
+            accessibilityLabel="Enter barcode"
+          >
+            <Text className="text-white font-semibold text-sm">Barcode</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -420,12 +497,12 @@ export default function SearchScreen() {
         <View className="mb-4">
           <View className="flex-row items-center justify-between mb-2 px-1">
             <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-              My Library
+              My Foods
             </Text>
-            <Text className="text-xs text-gray-400">{filteredFoods.length} items</Text>
+            <Text className="text-xs text-gray-400">{myFoodsSection.foods.length} items</Text>
           </View>
           <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
-            {filteredFoods.length === 0 ? (
+            {myFoodsSection.foods.length === 0 ? (
               <View className="px-4 py-8 items-center">
                 <Text className="text-gray-400 text-sm text-center">
                   {query.trim()
@@ -434,11 +511,11 @@ export default function SearchScreen() {
                 </Text>
               </View>
             ) : (
-              filteredFoods.map((food, idx) => (
+              myFoodsSection.foods.map((food, idx) => (
                 <FoodRow
                   key={food.id}
                   food={food}
-                  isLast={idx === filteredFoods.length - 1}
+                  isLast={idx === myFoodsSection.foods.length - 1}
                   onQuickAdd={openQuickAdd}
                   onEdit={openEditForm}
                   onDelete={handleDeleteFood}
@@ -448,40 +525,51 @@ export default function SearchScreen() {
           </View>
         </View>
 
-        {/* USDA Database Results */}
+        {/* Network Database Results */}
         {query.trim().length > 0 && (
-          <View className="mb-4">
-            <View className="flex-row items-center justify-between mb-2 px-1">
-              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-                USDA Database
-              </Text>
-              {usdaLoading && <ActivityIndicator size="small" color="#10b981" />}
-            </View>
-
-            {usdaError ? (
-              <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
-                <Text className="text-amber-500 text-sm text-center">{usdaError}</Text>
-              </View>
-            ) : usdaResults.length === 0 && !usdaLoading ? (
-              <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
-                <Text className="text-gray-400 text-sm text-center">
-                  {`No USDA results for "${query}"`}
-                </Text>
-              </View>
-            ) : (
-              <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
-                {usdaResults.map((food, idx) => (
-                  <UsdaFoodRow
-                    key={food.id}
-                    food={food}
-                    isLast={idx === usdaResults.length - 1}
-                    alreadySaved={localFoodIds.has(food.id)}
-                    onImport={handleImportUsda}
-                  />
-                ))}
+          <>
+            {searchLoading && (
+              <View className="py-3 items-center">
+                <ActivityIndicator size="small" color="#10b981" />
               </View>
             )}
-          </View>
+            {networkSections.map((section) => (
+              <View className="mb-4" key={section.sourceId}>
+                <View className="flex-row items-center justify-between mb-2 px-1">
+                  <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                    {section.title}
+                  </Text>
+                  {section.status === 'ready' && (
+                    <Text className="text-xs text-gray-400">{section.foods.length} items</Text>
+                  )}
+                </View>
+
+                {section.message ? (
+                  <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                    <Text className="text-amber-500 text-sm text-center">{section.message}</Text>
+                  </View>
+                ) : section.foods.length === 0 && !searchLoading ? (
+                  <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                    <Text className="text-gray-400 text-sm text-center">
+                      {`No ${section.title} results for "${query}"`}
+                    </Text>
+                  </View>
+                ) : section.foods.length > 0 ? (
+                  <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+                    {section.foods.map((food, idx) => (
+                      <SourceFoodRow
+                        key={food.id}
+                        food={food}
+                        isLast={idx === section.foods.length - 1}
+                        alreadySaved={!!findSavedFoodMatch(food, libraryFoods)}
+                        onImport={handleImportSourceFood}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </>
         )}
       </ScrollView>
 
@@ -613,6 +701,72 @@ export default function SearchScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setShowFoodForm(false)} className="py-3 items-center">
+              <Text className="text-gray-500">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Barcode Lookup Modal */}
+      <Modal
+        visible={showBarcodeModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowBarcodeModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowBarcodeModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-5">Barcode Lookup</Text>
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Barcode number</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
+              placeholder="e.g. 737628064502"
+              placeholderTextColor="#9ca3af"
+              value={barcodeInput}
+              onChangeText={(value) => {
+                setBarcodeInput(value);
+                setBarcodeError(null);
+              }}
+              keyboardType="numeric"
+              returnKeyType="search"
+              onSubmitEditing={handleBarcodeLookup}
+              accessibilityLabel="Barcode number"
+              autoFocus
+            />
+
+            {barcodeError && (
+              <Text className="text-amber-500 text-sm text-center mb-4">{barcodeError}</Text>
+            )}
+
+            <TouchableOpacity
+              onPress={handleBarcodeLookup}
+              disabled={barcodeLoading}
+              className={`rounded-xl py-4 items-center mb-3 ${
+                barcodeLoading ? 'bg-gray-200' : 'bg-emerald-500'
+              }`}
+              accessibilityRole="button"
+              accessibilityLabel="Look up barcode"
+            >
+              {barcodeLoading ? (
+                <ActivityIndicator size="small" color="#9ca3af" />
+              ) : (
+                <Text className="text-white font-bold text-base">Look Up Barcode</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowBarcodeModal(false)}
+              className="py-3 items-center"
+            >
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>

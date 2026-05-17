@@ -316,10 +316,6 @@ function dedupeSeedRecords(records: SeedStagingRecord[]): {
   return { records: deduped, duplicateGroups };
 }
 
-async function readText(filePath: string): Promise<string> {
-  return fs.readFile(filePath, 'utf8');
-}
-
 interface CsvRowParser {
   push(chunk: string): string[][];
   finish(): string[][];

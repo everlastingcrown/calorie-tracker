@@ -1,0 +1,113 @@
+import { OpenFoodFactsService, openFoodFactsProductToFood } from '../OpenFoodFactsService';
+import { NetworkSearchError, RateLimitError } from '../SearchErrors';
+
+const mockProduct = {
+  code: '737628064502',
+  product_name: 'Black Beans',
+  brands: 'Sample Brand',
+  serving_quantity: 130,
+  nutriments: {
+    'energy-kcal_100g': 92,
+    proteins_100g: 6,
+    carbohydrates_100g: 16,
+    fat_100g: 0.5,
+  },
+};
+
+describe('openFoodFactsProductToFood', () => {
+  it('maps an Open Food Facts product to Food', () => {
+    const food = openFoodFactsProductToFood(mockProduct);
+
+    expect(food).toMatchObject({
+      id: 'openfoodfacts-737628064502',
+      name: 'Sample Brand - Black Beans',
+      caloriesPer100g: 92,
+      proteinPer100g: 6,
+      carbsPer100g: 16,
+      fatPer100g: 0.5,
+      servingSizeG: 130,
+      barcode: '737628064502',
+      source: 'openfoodfacts',
+    });
+  });
+
+  it('returns null when calories are missing', () => {
+    expect(
+      openFoodFactsProductToFood({
+        ...mockProduct,
+        nutriments: {},
+      })
+    ).toBeNull();
+  });
+});
+
+describe('OpenFoodFactsService', () => {
+  let service: OpenFoodFactsService;
+  let fetchSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    service = new OpenFoodFactsService();
+    fetchSpy = jest.spyOn(global, 'fetch');
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  it('returns empty array for empty search', async () => {
+    await expect(service.search('')).resolves.toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('maps search results', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ products: [mockProduct] }),
+    } as Response);
+
+    const results = await service.search('beans');
+
+    expect(results).toHaveLength(1);
+    expect(results[0].id).toBe('openfoodfacts-737628064502');
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('/cgi/search.pl?');
+  });
+
+  it('maps barcode lookup result', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 1, code: '737628064502', product: mockProduct }),
+    } as Response);
+
+    const result = await service.findByBarcode('737628064502');
+
+    expect(result?.barcode).toBe('737628064502');
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('/api/v2/product/737628064502.json');
+  });
+
+  it('returns null when barcode is not found', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 0 }),
+    } as Response);
+
+    await expect(service.findByBarcode('000')).resolves.toBeNull();
+  });
+
+  it('throws RateLimitError on 429 response', async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+    } as Response);
+
+    await expect(service.search('beans')).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it('throws NetworkSearchError on network error', async () => {
+    fetchSpy.mockRejectedValueOnce(new Error('Network request failed'));
+
+    await expect(service.search('beans')).rejects.toBeInstanceOf(NetworkSearchError);
+  });
+});
