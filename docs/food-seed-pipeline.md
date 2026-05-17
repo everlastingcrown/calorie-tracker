@@ -17,6 +17,14 @@ Prepare two local directories outside git:
 
 The USDA input should come from the official FoodData Central bulk CSV download. The AUSNUT input should come from the official FSANZ AUSNUT 2023 data files.
 
+To fetch both inputs into the repo-local ignored `inputs/food-seed/` directory, run:
+
+```sh
+npm run download:food-seed-inputs
+```
+
+That command downloads the USDA archive into `inputs/food-seed/usda/`, extracts the needed CSVs there, and writes the AUSNUT workbooks into `inputs/food-seed/ausnut-2023/` with the filenames the build script expects.
+
 ## Command
 
 ```sh

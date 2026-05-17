@@ -9,6 +9,7 @@ node_modules/
 npm-debug.log*
 .cache/food-seed/
 generated/food-seed/
+inputs/
 
 # Expo
 .expo/
