@@ -192,7 +192,7 @@ maestro test .maestro/flows/tab-navigation.yaml
 
 To add new flows, create `.yaml` files in `.maestro/flows/`. Each file must start with `appId: com.calorietracker.app`.
 
-**CI**: runs on pushes to `main` and on manual dispatch via `.github/workflows/e2e-maestro.yml`. The workflow prebuilds the Android project, builds a debug APK, and runs all flows on an emulator. It does not run on PRs due to build time.
+**CI**: runs after the Android build workflow completes for relevant pushes to `main`, on the nightly Android build schedule, and on manual dispatch. Flow changes in `.maestro/` and Android build config changes such as `eas.json` also trigger the Android build workflow on `main`. It does not run on PRs due to build time.
 
 ## Other commands
 

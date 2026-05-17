@@ -93,7 +93,7 @@ Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com
 
 When adding flows, create `.maestro/flows/<feature>.yaml`. Use `assertVisible` to verify screen state and `tapOn` to navigate. Flows run against the debug APK in CI on push to `main`.
 
-When maintaining flows, update affected YAML files whenever UI labels or navigation structure change. Maestro tests run only on push to `main`, not on PRs, due to the long Android build time.
+When maintaining flows, update affected YAML files whenever UI labels or navigation structure change. Maestro tests run after Android build workflow runs on relevant pushes to `main`, on the nightly Android build schedule, and on manual dispatch. They do not run on PRs due to the long Android build time.
 
 ## ESLint
 
