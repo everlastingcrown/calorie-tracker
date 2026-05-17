@@ -78,9 +78,6 @@ npm run test:e2e
 
 # Run a single test file
 npm run test:e2e -- e2e/app.spec.ts
-
-# Open the HTML report after a run
-npx playwright show-report
 ```
 
 When adding tests, create `e2e/<feature>.spec.ts`. Use `page.goto('/')`; the base URL is set via `BASE_URL`. It defaults to a random port when running `npm run test:e2e`. Keep tests focused on user-visible behaviour, not implementation details.

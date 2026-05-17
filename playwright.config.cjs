@@ -17,7 +17,8 @@ module.exports = defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  reporter: [['html', { open: 'never' }]],
+  reporter: 'dot', // Reduces tokens for agents
+  quiet: true, // Reduces tokens for agents
   use: {
     baseURL,
     trace: 'on-first-retry',
