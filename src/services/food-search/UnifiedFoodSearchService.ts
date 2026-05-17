@@ -1,10 +1,11 @@
 import { openFoodFactsService, usdaFoodService } from './index';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
+import { bundledFoodSeed } from '@/data/bundledFoodSeed';
 import type { IFoodSearchService } from './FoodSearchService';
 import type { Food } from '@/types';
 import { rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
-export type FoodSearchSourceId = 'my-foods' | 'usda' | 'openfoodfacts';
+export type FoodSearchSourceId = 'my-foods' | 'bundled-foods' | 'usda' | 'openfoodfacts';
 
 export interface FoodSearchSection {
   sourceId: FoodSearchSourceId;
@@ -27,7 +28,7 @@ export interface UnifiedFoodSearchResult {
 }
 
 type NetworkSource = {
-  sourceId: Exclude<FoodSearchSourceId, 'my-foods'>;
+  sourceId: Exclude<FoodSearchSourceId, 'my-foods' | 'bundled-foods'>;
   title: string;
   service: IFoodSearchService;
 };
@@ -52,14 +53,16 @@ function messageForError(error: unknown, title: string): string {
 }
 
 export class UnifiedFoodSearchService {
-  constructor(private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES) {}
+  constructor(
+    private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
+    private bundledFoods: Food[] = bundledFoodSeed
+  ) {}
 
-  async search({
+  getLocalSections({
     query,
     personalFoods,
     usageStats,
-    includeNetworkSources = true,
-  }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
+  }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
     const q = query.trim().toLowerCase();
     const personalMatches = q
       ? personalFoods.filter((food) => food.name.toLowerCase().includes(q))
@@ -74,23 +77,42 @@ export class UnifiedFoodSearchService {
       },
     ];
 
-    const networkSkipped = !includeNetworkSources || isProbablyOffline();
-    if (!q || networkSkipped) {
-      if (q && networkSkipped) {
-        for (const source of this.networkSources) {
-          sections.push({
-            sourceId: source.sourceId,
-            title: source.title,
-            foods: [],
-            status: 'unavailable',
-            message: 'Offline. Connect to search this source.',
-          });
-        }
-      }
-      return { sections, networkSkipped };
+    if (q) {
+      sections.push({
+        sourceId: 'bundled-foods',
+        title: 'Bundled Foods',
+        foods: this.bundledFoods.filter((food) => food.name.toLowerCase().includes(q)),
+        status: 'ready',
+        message: null,
+      });
     }
 
-    const networkSections = await Promise.all(
+    return sections;
+  }
+
+  async searchNetworkSections(
+    query: string,
+    includeNetworkSources = true
+  ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
+    const q = query.trim();
+    const networkSkipped = !includeNetworkSources || isProbablyOffline();
+    if (!q || networkSkipped) {
+      return {
+        sections:
+          q && networkSkipped
+            ? this.networkSources.map((source) => ({
+                sourceId: source.sourceId,
+                title: source.title,
+                foods: [],
+                status: 'unavailable' as const,
+                message: 'Offline. Connect to search this source.',
+              }))
+            : [],
+        networkSkipped,
+      };
+    }
+
+    const sections = await Promise.all(
       this.networkSources.map(async (source): Promise<FoodSearchSection> => {
         try {
           const foods = await source.service.search(query);
@@ -113,7 +135,21 @@ export class UnifiedFoodSearchService {
       })
     );
 
-    return { sections: [...sections, ...networkSections], networkSkipped };
+    return { sections, networkSkipped };
+  }
+
+  async search({
+    query,
+    personalFoods,
+    usageStats,
+    includeNetworkSources = true,
+  }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
+    const localSections = this.getLocalSections({ query, personalFoods, usageStats });
+    const networkResult = await this.searchNetworkSections(query, includeNetworkSources);
+    return {
+      sections: [...localSections, ...networkResult.sections],
+      networkSkipped: networkResult.networkSkipped,
+    };
   }
 
   async findByBarcode(barcode: string, personalFoods: Food[]): Promise<Food | null> {

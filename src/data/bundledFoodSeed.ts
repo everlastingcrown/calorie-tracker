@@ -1,0 +1,40 @@
+import type { Food } from '@/types';
+
+export const bundledFoodSeed: Food[] = [
+  {
+    id: 'usda-seed-171688',
+    name: 'Chicken Breast, Roasted',
+    caloriesPer100g: 165,
+    proteinPer100g: 31,
+    carbsPer100g: 0,
+    fatPer100g: 3.6,
+    servingSizeG: 100,
+    barcode: null,
+    source: 'usda',
+    createdAt: '2026-05-17T00:00:00.000Z',
+  },
+  {
+    id: 'usda-seed-1102653',
+    name: 'Apple, Raw',
+    caloriesPer100g: 52,
+    proteinPer100g: 0.3,
+    carbsPer100g: 13.8,
+    fatPer100g: 0.2,
+    servingSizeG: 100,
+    barcode: null,
+    source: 'usda',
+    createdAt: '2026-05-17T00:00:00.000Z',
+  },
+  {
+    id: 'usda-seed-173944',
+    name: 'Brown Rice, Cooked',
+    caloriesPer100g: 123,
+    proteinPer100g: 2.7,
+    carbsPer100g: 25.6,
+    fatPer100g: 1,
+    servingSizeG: 195,
+    barcode: null,
+    source: 'usda',
+    createdAt: '2026-05-17T00:00:00.000Z',
+  },
+];

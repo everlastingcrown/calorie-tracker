@@ -43,9 +43,13 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections.map((section) => section.sourceId)).toEqual(['my-foods', 'usda']);
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'my-foods',
+      'bundled-foods',
+      'usda',
+    ]);
     expect(result.sections[0].foods).toEqual([apple]);
-    expect(result.sections[1].foods).toEqual([remoteApple]);
+    expect(result.sections[2].foods).toEqual([remoteApple]);
   });
 
   it('skips network sources for empty queries', async () => {
@@ -64,6 +68,29 @@ describe('UnifiedFoodSearchService', () => {
     expect(usdaSearch).not.toHaveBeenCalled();
   });
 
+  it('builds local sections synchronously with bundled seed results', () => {
+    const service = new UnifiedFoodSearchService(
+      [],
+      [
+        {
+          ...apple,
+          id: 'usda-seed-apple',
+          source: 'usda',
+        },
+      ]
+    );
+
+    const sections = service.getLocalSections({
+      query: 'app',
+      personalFoods: [apple],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(sections.map((section) => section.sourceId)).toEqual(['my-foods', 'bundled-foods']);
+    expect(sections[0].foods).toEqual([apple]);
+    expect(sections[1].foods).toEqual([{ ...apple, id: 'usda-seed-apple', source: 'usda' }]);
+  });
+
   it('keeps a source section with a message when a provider is rate-limited', async () => {
     const service = new UnifiedFoodSearchService([
       {
@@ -79,7 +106,7 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections[1]).toMatchObject({
+    expect(result.sections[2]).toMatchObject({
       sourceId: 'usda',
       foods: [],
       status: 'unavailable',

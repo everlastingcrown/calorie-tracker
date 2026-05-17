@@ -209,7 +209,7 @@ export default function SearchScreen() {
   const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
 
-  const [searchSections, setSearchSections] = useState<FoodSearchSection[]>([]);
+  const [networkSearchSections, setNetworkSearchSections] = useState<FoodSearchSection[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -223,6 +223,15 @@ export default function SearchScreen() {
     [foods]
   );
   const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
+  const localSearchSections = useMemo(
+    () =>
+      unifiedFoodSearchService.getLocalSections({
+        query,
+        personalFoods: libraryFoods,
+        usageStats,
+      }),
+    [libraryFoods, query, usageStats]
+  );
 
   useEffect(() => {
     loadFoods();
@@ -233,41 +242,54 @@ export default function SearchScreen() {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
 
     const trimmed = query.trim();
-    const delay = trimmed ? 400 : 0;
     const runId = ++searchRun.current;
 
+    if (!trimmed) {
+      return;
+    }
+
     debounceTimer.current = setTimeout(async () => {
-      setSearchLoading(!!trimmed);
-      const result = await unifiedFoodSearchService.search({
-        query: trimmed,
-        personalFoods: libraryFoods,
-        usageStats,
-      });
+      setSearchLoading(true);
+      const result = await unifiedFoodSearchService.searchNetworkSections(trimmed);
       if (runId === searchRun.current) {
-        setSearchSections(result.sections);
+        setNetworkSearchSections(result.sections);
         setSearchLoading(false);
       }
-    }, delay);
+    }, 400);
 
     return () => {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
-  }, [libraryFoods, query, usageStats]);
+  }, [query]);
+
+  function handleQueryChange(value: string) {
+    setQuery(value);
+    if (value.trim()) {
+      setSearchLoading(true);
+      setNetworkSearchSections([]);
+    } else {
+      setSearchLoading(false);
+      setNetworkSearchSections([]);
+    }
+  }
 
   const myFoodsSection = useMemo(
     () =>
-      searchSections.find((section) => section.sourceId === 'my-foods') ?? {
+      localSearchSections.find((section) => section.sourceId === 'my-foods') ?? {
         sourceId: 'my-foods' as const,
         title: 'My Foods',
         foods: libraryFoods,
         status: 'ready' as const,
         message: null,
       },
-    [libraryFoods, searchSections]
+    [libraryFoods, localSearchSections]
   );
   const networkSections = useMemo(
-    () => searchSections.filter((section) => section.sourceId !== 'my-foods'),
-    [searchSections]
+    () => [
+      ...localSearchSections.filter((section) => section.sourceId !== 'my-foods'),
+      ...networkSearchSections,
+    ],
+    [localSearchSections, networkSearchSections]
   );
 
   const showSections = !query.trim();
@@ -426,7 +448,7 @@ export default function SearchScreen() {
               placeholder="Search foods..."
               placeholderTextColor="#9ca3af"
               value={query}
-              onChangeText={setQuery}
+              onChangeText={handleQueryChange}
               autoCapitalize="none"
               returnKeyType="search"
               clearButtonMode="while-editing"
