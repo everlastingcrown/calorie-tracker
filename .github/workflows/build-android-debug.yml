@@ -30,58 +30,104 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.evaluate.outputs.should_run }}
+    permissions:
+      actions: read
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: Evaluate nightly build window
         id: evaluate
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "This is not a scheduled run; continue with the Android build."
-            exit 0
-          fi
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName !== 'schedule') {
+              core.setOutput('should_run', 'true');
+              core.info('This is not a scheduled run; continue with the Android build.');
+              return;
+            }
 
-          SINCE="$(date -u -d '24 hours ago' '+%Y-%m-%dT%H:%M:%SZ')"
-          TOTAL_COMMITS="$(git rev-list --count --since="$SINCE" HEAD)"
-          RELEVANT_COMMITS="$(git rev-list --count --since="$SINCE" HEAD -- \
-            .github/workflows/build-android-debug.yml \
-            .github/workflows/e2e-maestro.yml \
-            .maestro \
-            app \
-            src \
-            app.json \
-            eas.json \
-            package.json \
-            package-lock.json \
-            babel.config.js \
-            metro.config.js \
-            tsconfig.json \
-            global.css \
-            tailwind.config.js \
-            nativewind-env.d.ts \
-            ':(glob)app.config.*')"
+            const workflowId = 'build-android-debug.yml';
+            const { owner, repo } = context.repo;
+            const currentRunId = context.runId;
+            const currentSha = context.sha;
+            const relevantPathMatchers = [
+              (path) => path === '.github/workflows/build-android-debug.yml',
+              (path) => path === '.github/workflows/e2e-maestro.yml',
+              (path) => path.startsWith('.maestro/'),
+              (path) => path.startsWith('app/'),
+              (path) => path.startsWith('src/'),
+              (path) => path === 'app.json',
+              (path) => path === 'eas.json',
+              (path) => path === 'package.json',
+              (path) => path === 'package-lock.json',
+              (path) => path === 'babel.config.js',
+              (path) => path === 'metro.config.js',
+              (path) => path === 'tsconfig.json',
+              (path) => path === 'global.css',
+              (path) => path === 'tailwind.config.js',
+              (path) => path === 'nativewind-env.d.ts',
+              (path) => /^app\.config\.[^/]+$/.test(path),
+            ];
 
-          echo "Commits on main in the last 24 hours: $TOTAL_COMMITS"
-          echo "Relevant Android/Maestro commits in the last 24 hours: $RELEVANT_COMMITS"
+            const workflowRuns = await github.paginate(
+              github.rest.actions.listWorkflowRuns,
+              {
+                owner,
+                repo,
+                workflow_id: workflowId,
+                branch: 'main',
+                event: 'schedule',
+                per_page: 100,
+              },
+            );
 
-          if [ "$TOTAL_COMMITS" -eq 0 ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "No commits landed on main since the previous nightly window; skipping Android build."
-            exit 0
-          fi
+            const previousScheduledRun = workflowRuns.find(
+              (run) => run.id !== currentRunId,
+            );
 
-          if [ "$RELEVANT_COMMITS" -eq 0 ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "Recent commits did not touch Android build or Maestro inputs; skipping Android build."
-            exit 0
-          fi
+            if (!previousScheduledRun) {
+              core.setOutput('should_run', 'true');
+              core.info('No previous scheduled run found; running the Android build conservatively.');
+              return;
+            }
 
-          echo "should_run=true" >> "$GITHUB_OUTPUT"
-          echo "Relevant changes landed on main in the nightly window; continue with the Android build."
+            core.info(
+              `Comparing current HEAD ${currentSha} against previous scheduled run ${previousScheduledRun.id} at ${previousScheduledRun.head_sha}.`,
+            );
+
+            if (previousScheduledRun.head_sha === currentSha) {
+              core.setOutput('should_run', 'false');
+              core.info('No commits landed on main since the previous scheduled run; skipping Android build.');
+              return;
+            }
+
+            try {
+              const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                owner,
+                repo,
+                basehead: `${previousScheduledRun.head_sha}...${currentSha}`,
+              });
+
+              const changedFiles = comparison.data.files ?? [];
+              const relevantFiles = changedFiles
+                .map((file) => file.filename)
+                .filter((path) => relevantPathMatchers.some((matches) => matches(path)));
+
+              core.info(`Changed files since previous scheduled run: ${changedFiles.length}`);
+              core.info(`Relevant Android/Maestro files changed: ${relevantFiles.length}`);
+
+              if (relevantFiles.length === 0) {
+                core.setOutput('should_run', 'false');
+                core.info('Commits landed on main, but none touched Android build or Maestro inputs; skipping Android build.');
+                return;
+              }
+
+              core.info(`Relevant files: ${relevantFiles.join(', ')}`);
+              core.setOutput('should_run', 'true');
+              core.info('Relevant changes landed on main since the previous scheduled run; continue with the Android build.');
+            } catch (error) {
+              core.warning(`Falling back to running the Android build because commit comparison failed: ${error.message}`);
+              core.setOutput('should_run', 'true');
+            }
 
   build-release-apk:
     name: Build Release APK
