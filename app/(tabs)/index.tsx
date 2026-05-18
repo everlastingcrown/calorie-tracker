@@ -192,6 +192,7 @@ export default function DiaryScreen() {
   const quickAddLabelRef = useRef<TextInput>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
@@ -206,6 +207,10 @@ export default function DiaryScreen() {
     mealType: 'breakfast',
     quantityG: '100',
   });
+  const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
+  const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
+  const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
+  const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
@@ -400,6 +405,14 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
+  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
+
+  const filteredLibraryFoods = useMemo(() => {
+    const normalizedQuery = libraryFoodQuery.trim().toLowerCase();
+    if (!normalizedQuery) return libraryFoods;
+    return libraryFoods.filter((food) => food.name.toLowerCase().includes(normalizedQuery));
+  }, [libraryFoods, libraryFoodQuery]);
+
   const filteredPickerFoods = useMemo(
     () =>
       foods.filter(
@@ -490,6 +503,44 @@ export default function DiaryScreen() {
     loadWeeklyData(selectedDate);
     setShowQuickAddModal(false);
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
+  }
+
+  function openLibraryFoodModal() {
+    setShowAddModal(false);
+    setSelectedLibraryFood(null);
+    setLibraryFoodQuantity('100');
+    setLibraryFoodMealType('breakfast');
+    setLibraryFoodQuery('');
+    setShowLibraryFoodModal(true);
+  }
+
+  function selectLibraryFood(food: Food) {
+    setSelectedLibraryFood(food);
+    setLibraryFoodQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
+  }
+
+  function handleAddLibraryFood() {
+    if (!selectedLibraryFood) return;
+    const quantityG = parseFloat(libraryFoodQuantity);
+    if (isNaN(quantityG) || quantityG <= 0) {
+      Alert.alert('Invalid quantity', 'Please enter a valid amount.');
+      return;
+    }
+
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId: selectedLibraryFood.id,
+      date: selectedDate,
+      mealType: libraryFoodMealType,
+      quantityG,
+      createdAt: new Date().toISOString(),
+    };
+
+    addEntry(entry);
+    loadWeeklyData(selectedDate);
+    loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+    setShowLibraryFoodModal(false);
+    setSelectedLibraryFood(null);
   }
 
   function handleDeleteEntry(id: string) {
@@ -1115,6 +1166,8 @@ export default function DiaryScreen() {
       {/* Floating add button */}
       <TouchableOpacity
         onPress={() => setShowAddModal(true)}
+        accessibilityLabel="Add food to diary"
+        accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
         style={{
           elevation: 6,
@@ -1235,6 +1288,23 @@ export default function DiaryScreen() {
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
             <Text className="text-xl font-bold text-gray-900 mb-5">Add Food</Text>
 
+            <TouchableOpacity
+              onPress={openLibraryFoodModal}
+              className="bg-gray-900 rounded-xl py-4 items-center mb-3"
+              accessibilityLabel="Choose from food library"
+              accessibilityRole="button"
+            >
+              <Text className="text-white font-bold text-base">Choose from Library</Text>
+            </TouchableOpacity>
+
+            <View className="flex-row items-center mb-4">
+              <View className="flex-1 h-px bg-gray-100" />
+              <Text className="text-xs text-gray-400 mx-3 uppercase tracking-widest">
+                Or create new
+              </Text>
+              <View className="flex-1 h-px bg-gray-100" />
+            </View>
+
             <Text className="text-sm font-medium text-gray-600 mb-1">Food name</Text>
             <TextInput
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
@@ -1300,6 +1370,150 @@ export default function DiaryScreen() {
             <TouchableOpacity onPress={() => setShowAddModal(false)} className="py-3 items-center">
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Library Food modal */}
+      <Modal
+        visible={showLibraryFoodModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowLibraryFoodModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowLibraryFoodModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '88%' }}>
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-1">Food Library</Text>
+            <Text className="text-sm text-gray-400 mb-4">
+              Add a saved food to {formatDateLabel(selectedDate, today).toLowerCase()}
+            </Text>
+
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              placeholder="Search saved foods"
+              placeholderTextColor="#9ca3af"
+              value={libraryFoodQuery}
+              onChangeText={setLibraryFoodQuery}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search saved foods"
+            />
+
+            {selectedLibraryFood ? (
+              <>
+                <View className="flex-row items-center mb-4">
+                  <TouchableOpacity
+                    onPress={() => setSelectedLibraryFood(null)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="mr-3"
+                  >
+                    <Text className="text-emerald-500 text-base">‹ Back</Text>
+                  </TouchableOpacity>
+                  <Text className="text-xl font-bold text-gray-900 flex-1" numberOfLines={1}>
+                    {selectedLibraryFood.name}
+                  </Text>
+                </View>
+
+                <Text className="text-gray-400 text-sm mb-5">
+                  {selectedLibraryFood.caloriesPer100g.toFixed(0)} kcal per 100g
+                </Text>
+
+                <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
+                  value={libraryFoodQuantity}
+                  onChangeText={setLibraryFoodQuantity}
+                  keyboardType="numeric"
+                  returnKeyType="done"
+                  onSubmitEditing={handleAddLibraryFood}
+                  accessibilityLabel="Library food quantity"
+                />
+
+                <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+                <View className="flex-row mb-6">
+                  {MEAL_TYPES.map((mt, idx) => (
+                    <TouchableOpacity
+                      key={mt}
+                      onPress={() => setLibraryFoodMealType(mt)}
+                      accessibilityRole="button"
+                      accessibilityLabel={MEAL_LABELS[mt]}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${libraryFoodMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${libraryFoodMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        numberOfLines={1}
+                      >
+                        {MEAL_LABELS[mt]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleAddLibraryFood}
+                  className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+                  accessibilityLabel="Add selected food to diary"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-white font-bold text-base">Add to diary</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowLibraryFoodModal(false)}
+                  className="py-3 items-center"
+                >
+                  <Text className="text-gray-500">Cancel</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                  {filteredLibraryFoods.length === 0 ? (
+                    <Text className="text-gray-400 text-sm text-center py-8">
+                      {libraryFoods.length === 0
+                        ? 'No saved foods yet. Add foods in Search first.'
+                        : 'No saved foods match your search.'}
+                    </Text>
+                  ) : (
+                    filteredLibraryFoods.map((food, idx) => (
+                      <TouchableOpacity
+                        key={food.id}
+                        onPress={() => selectLibraryFood(food)}
+                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                        activeOpacity={0.6}
+                        accessibilityLabel={`Select ${food.name}`}
+                        accessibilityRole="button"
+                      >
+                        <View className="flex-1 mr-3">
+                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                            {food.name}
+                          </Text>
+                          <Text className="text-xs text-gray-400 mt-0.5">
+                            {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                          </Text>
+                        </View>
+                        <Text className="text-emerald-500 text-sm">Add</Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
+
+                <TouchableOpacity
+                  onPress={() => setShowLibraryFoodModal(false)}
+                  className="py-3 items-center mt-2"
+                >
+                  <Text className="text-gray-500">Cancel</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </KeyboardAvoidingView>
       </Modal>
