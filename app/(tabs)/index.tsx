@@ -18,6 +18,14 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
+import {
+  getEntryMacroTotals,
+  getMacroSummary,
+  getMacroTargetPercentages,
+  getWeeklyMacroAverages,
+  type MacroKey,
+  type MacroTotals,
+} from '@/utils/nutritionBreakdown';
 import type { DiaryEntry, Food, MealCombo } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -56,6 +64,40 @@ const TARGET_STATUS_STYLES = {
   },
 } as const;
 
+const MACRO_CONFIG: {
+  key: MacroKey;
+  label: string;
+  shortLabel: string;
+  color: string;
+  bg: string;
+  targetKey: 'proteinG' | 'carbsG' | 'fatG';
+}[] = [
+  {
+    key: 'protein',
+    label: 'Protein',
+    shortLabel: 'P',
+    color: '#2563eb',
+    bg: 'bg-blue-500',
+    targetKey: 'proteinG',
+  },
+  {
+    key: 'carbs',
+    label: 'Carbs',
+    shortLabel: 'C',
+    color: '#10b981',
+    bg: 'bg-emerald-500',
+    targetKey: 'carbsG',
+  },
+  {
+    key: 'fat',
+    label: 'Fat',
+    shortLabel: 'F',
+    color: '#f59e0b',
+    bg: 'bg-amber-500',
+    targetKey: 'fatG',
+  },
+];
+
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -74,13 +116,25 @@ function formatDateLabel(date: string, today: string): string {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+function formatMacroValue(value: number): string {
+  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+}
+
+function formatMacroLine(totals: MacroTotals): string {
+  return MACRO_CONFIG.map(
+    (macro) => `${macro.shortLabel} ${formatMacroValue(totals[macro.key])}g`
+  ).join(' · ');
+}
+
 type EnrichedEntry = DiaryEntry & { food: Food; totalCalories: number };
+type EnrichedEntryWithMacros = EnrichedEntry & { macros: MacroTotals | null };
 
 interface RecentMealGroup {
   date: string;
   mealType: MealType;
-  entries: EnrichedEntry[];
+  entries: EnrichedEntryWithMacros[];
   totalCalories: number;
+  macroSummary: ReturnType<typeof getMacroSummary>;
 }
 
 type ComboStep = 'list' | 'log' | 'edit' | 'picker';
@@ -215,15 +269,16 @@ export default function DiaryScreen() {
     return map;
   }, [foods]);
 
-  const enrichedEntries = useMemo<EnrichedEntry[]>(() => {
+  const enrichedEntries = useMemo<EnrichedEntryWithMacros[]>(() => {
     return entries
       .map((entry) => {
         const food = foodMap.get(entry.foodId);
         if (!food) return null;
         const totalCalories = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
-        return { ...entry, food, totalCalories };
+        const macros = getEntryMacroTotals(entry, food);
+        return { ...entry, food, totalCalories, macros };
       })
-      .filter((e): e is EnrichedEntry => e !== null)
+      .filter((e): e is EnrichedEntryWithMacros => e !== null)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [entries, foodMap]);
 
@@ -257,6 +312,21 @@ export default function DiaryScreen() {
     return weekDates.map((d) => ({ date: d, calories: calMap.get(d) ?? 0 }));
   }, [weeklyEntries, foodMap, weekDates]);
 
+  const dailyMacroSummary = useMemo(
+    () => getMacroSummary(enrichedEntries.map((entry) => entry.macros)),
+    [enrichedEntries]
+  );
+
+  const weeklyMacroAverages = useMemo(
+    () => getWeeklyMacroAverages(weeklyEntries, foodMap, 7),
+    [weeklyEntries, foodMap]
+  );
+
+  const macroTargetPercentages = useMemo(
+    () => getMacroTargetPercentages(currentTarget),
+    [currentTarget]
+  );
+
   const maxWeeklyCal = useMemo(
     () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
     [weeklyTotals, targetCalories]
@@ -283,11 +353,14 @@ export default function DiaryScreen() {
           mealType: entry.mealType as MealType,
           entries: [],
           totalCalories: 0,
+          macroSummary: getMacroSummary([]),
         });
       }
       const group = groupMap.get(key)!;
-      group.entries.push(enriched);
+      const macros = getEntryMacroTotals(entry, food);
+      group.entries.push({ ...enriched, macros });
       group.totalCalories += totalCalories;
+      group.macroSummary = getMacroSummary(group.entries.map((e) => e.macros));
     }
     return Array.from(groupMap.values()).sort(
       (a, b) =>
@@ -736,6 +809,79 @@ export default function DiaryScreen() {
         </View>
       </View>
 
+      {/* Daily macro breakdown */}
+      <View className="bg-white border-b border-gray-100 px-4 py-3">
+        <View className="flex-row items-center justify-between mb-2">
+          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+            Macros
+          </Text>
+          {dailyMacroSummary.unknownEntries > 0 ? (
+            <Text className="text-xs text-amber-600">
+              {dailyMacroSummary.unknownEntries} unknown
+            </Text>
+          ) : (
+            <Text className="text-xs text-gray-400">
+              7-day avg {formatMacroLine(weeklyMacroAverages)}
+            </Text>
+          )}
+        </View>
+
+        {dailyMacroSummary.knownEntries === 0 ? (
+          <View className="bg-gray-50 rounded-xl px-3 py-3">
+            <Text className="text-sm font-medium text-gray-700">Macro data unknown</Text>
+            <Text className="text-xs text-gray-400 mt-0.5">
+              Add foods with protein, carbs, and fat to see your breakdown.
+            </Text>
+          </View>
+        ) : (
+          <>
+            <View className="h-3 bg-gray-100 rounded-full overflow-hidden flex-row mb-3">
+              {MACRO_CONFIG.map((macro) => (
+                <View
+                  key={macro.key}
+                  className={macro.bg}
+                  style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
+                />
+              ))}
+            </View>
+            <View className="flex-row">
+              {MACRO_CONFIG.map((macro, idx) => {
+                const target = currentTarget?.[macro.targetKey] ?? null;
+                const targetPct = macroTargetPercentages?.[macro.key] ?? null;
+                return (
+                  <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
+                    <View className="flex-row items-center mb-0.5">
+                      <View
+                        className="w-2 h-2 rounded-full mr-1.5"
+                        style={{ backgroundColor: macro.color }}
+                      />
+                      <Text className="text-xs text-gray-500 font-medium">{macro.label}</Text>
+                    </View>
+                    <Text className="text-base font-semibold text-gray-900">
+                      {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
+                    </Text>
+                    <Text className="text-xs text-gray-400">
+                      {dailyMacroSummary.percentages[macro.key]}%
+                      {target !== null
+                        ? ` · ${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
+                        : ''}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+            {dailyMacroSummary.unknownEntries > 0 && (
+              <Text className="text-xs text-gray-400 mt-2">
+                Unknown entries are excluded from macro totals.
+              </Text>
+            )}
+            <Text className="text-xs text-gray-400 mt-2">
+              7-day avg {formatMacroLine(weeklyMacroAverages)}
+            </Text>
+          </>
+        )}
+      </View>
+
       {/* Meal sections */}
       <ScrollView
         className="flex-1"
@@ -802,6 +948,7 @@ export default function DiaryScreen() {
         {MEAL_TYPES.map((mealType) => {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
+          const mealMacroSummary = getMacroSummary(mealEntries.map((entry) => entry.macros));
           const recentGroupsForType = recentMealGroups.filter((g) => g.mealType === mealType);
           const visibleSuggestions =
             suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
@@ -813,6 +960,11 @@ export default function DiaryScreen() {
                   {MEAL_LABELS[mealType]}
                 </Text>
                 <View className="flex-row items-center">
+                  {mealMacroSummary.knownEntries > 0 && (
+                    <Text className="text-xs text-gray-400 mr-3">
+                      {formatMacroLine(mealMacroSummary.totals)}
+                    </Text>
+                  )}
                   {mealCalories > 0 && (
                     <Text className="text-xs text-gray-400 mr-3">{mealCalories} kcal</Text>
                   )}
@@ -888,7 +1040,10 @@ export default function DiaryScreen() {
                           <Text className="text-gray-900 font-medium" numberOfLines={1}>
                             {e.food.name}
                           </Text>
-                          <Text className="text-gray-400 text-xs mt-0.5">{e.quantityG}g</Text>
+                          <Text className="text-gray-400 text-xs mt-0.5">
+                            {e.quantityG}g ·{' '}
+                            {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
+                          </Text>
                         </View>
                         <Text className="text-gray-700 font-semibold text-sm mr-3">
                           {e.totalCalories} kcal
