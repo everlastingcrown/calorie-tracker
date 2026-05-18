@@ -10,7 +10,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.8,
     servingSizeG: 85,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -22,7 +22,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 3.6,
     servingSizeG: 560,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -34,7 +34,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 6,
     servingSizeG: 1.06,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -46,7 +46,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 31.4,
     servingSizeG: 0.5,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -58,7 +58,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -70,7 +70,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -82,7 +82,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -94,7 +94,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -106,7 +106,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -118,7 +118,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -130,7 +130,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -142,7 +142,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -154,7 +154,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -166,7 +166,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 42.8,
     servingSizeG: 1.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -178,7 +178,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 52.5,
     servingSizeG: 1.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -190,7 +190,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 51.4,
     servingSizeG: 1.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -202,7 +202,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 6.4,
     servingSizeG: 0.82,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -214,7 +214,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 2.6,
     servingSizeG: 1.03,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -226,7 +226,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.04,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -238,7 +238,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.01,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -250,7 +250,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.5,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -262,7 +262,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 8.9,
     servingSizeG: 0.63,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -274,7 +274,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 4.8,
     servingSizeG: 1,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -286,7 +286,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.79,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -298,7 +298,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.3,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -310,7 +310,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.06,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -322,7 +322,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.4,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -334,7 +334,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.3,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -346,7 +346,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -358,7 +358,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -370,7 +370,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -382,7 +382,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -394,7 +394,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -406,7 +406,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -418,7 +418,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -430,7 +430,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -442,7 +442,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -454,7 +454,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -466,7 +466,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -478,7 +478,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -490,7 +490,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.06,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -502,7 +502,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.76,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -514,7 +514,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.46,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -586,7 +586,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.92,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -598,7 +598,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.92,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -610,7 +610,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.05,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -622,7 +622,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.03,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -634,7 +634,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.92,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -646,7 +646,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 1.04,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -658,7 +658,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.4,
     servingSizeG: 0.76,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -670,7 +670,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.4,
     servingSizeG: 0.65,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -682,7 +682,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.4,
     servingSizeG: 1.06,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -694,7 +694,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.3,
     servingSizeG: 0.71,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -706,7 +706,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.2,
     servingSizeG: 0.71,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -718,7 +718,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.2,
     servingSizeG: 0.71,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -730,7 +730,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.71,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -742,7 +742,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.71,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -754,7 +754,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 1.02,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -766,7 +766,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 6.2,
     servingSizeG: 0.76,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -778,7 +778,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.76,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -790,7 +790,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.76,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -802,7 +802,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.57,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -814,7 +814,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 15.4,
     servingSizeG: 0.98,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -826,7 +826,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 14.6,
     servingSizeG: 0.98,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -838,7 +838,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.1,
     servingSizeG: 0.61,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -850,7 +850,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 2.6,
     servingSizeG: 1.03,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -862,7 +862,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 1.04,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -874,7 +874,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 12.7,
     servingSizeG: 0.6,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -886,7 +886,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 7.4,
     servingSizeG: 0.6,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -898,7 +898,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 7.4,
     servingSizeG: 0.6,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -910,7 +910,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 8.5,
     servingSizeG: 0.48,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -922,7 +922,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 5.5,
     servingSizeG: 0.37,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -934,7 +934,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 37.6,
     servingSizeG: 0.48,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -946,7 +946,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 28.2,
     servingSizeG: 0.37,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -958,7 +958,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 18.1,
     servingSizeG: 0.37,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -970,7 +970,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 13.9,
     servingSizeG: 0.48,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -982,7 +982,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 33.6,
     servingSizeG: 0.48,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -994,7 +994,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 0.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1006,7 +1006,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.6,
     servingSizeG: 0.17,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1018,7 +1018,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.3,
     servingSizeG: 0.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1030,7 +1030,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 1.4,
     servingSizeG: 0.17,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1042,7 +1042,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.3,
     servingSizeG: 1.1,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1054,7 +1054,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.5,
     servingSizeG: 1.1,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1066,7 +1066,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.3,
     servingSizeG: 1.1,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1078,7 +1078,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 2.3,
     servingSizeG: 1.1,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1090,7 +1090,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.2,
     servingSizeG: 0.91,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1102,7 +1102,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.91,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1114,7 +1114,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 32,
     servingSizeG: 0.79,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1126,7 +1126,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.55,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1138,7 +1138,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.55,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1150,7 +1150,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 33.6,
     servingSizeG: 0.3,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1162,7 +1162,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 8.9,
     servingSizeG: 0.5,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1174,7 +1174,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.2,
     servingSizeG: 0.63,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1186,7 +1186,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 3.4,
     servingSizeG: 10.3,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1198,7 +1198,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.2,
     servingSizeG: 0.63,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1210,7 +1210,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0,
     servingSizeG: 0.63,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1246,7 +1246,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 7.6,
     servingSizeG: 1.2,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1258,7 +1258,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 4.1,
     servingSizeG: 70,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1270,7 +1270,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 5.2,
     servingSizeG: 70,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1282,7 +1282,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 6.2,
     servingSizeG: 70,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1294,7 +1294,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 9.7,
     servingSizeG: 70,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1306,7 +1306,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 3.9,
     servingSizeG: 70,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1318,7 +1318,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 20.9,
     servingSizeG: 30,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1330,7 +1330,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 0.8,
     servingSizeG: 20,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1342,7 +1342,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 4,
     servingSizeG: 7.4,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1354,7 +1354,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 43.8,
     servingSizeG: 0.6,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1366,7 +1366,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 22.4,
     servingSizeG: 14,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1378,7 +1378,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 14.8,
     servingSizeG: 14,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1390,7 +1390,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 22.4,
     servingSizeG: 14,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1402,7 +1402,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 10.7,
     servingSizeG: 11.5,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1414,7 +1414,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 13.5,
     servingSizeG: 30,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
   {
@@ -1426,7 +1426,7 @@ export const bundledFoodSeed: Food[] = [
     fatPer100g: 14,
     servingSizeG: 68,
     barcode: null,
-    source: 'usda',
+    source: 'ausnut',
     createdAt: '2026-05-17T07:10:15.450Z',
   },
 ];

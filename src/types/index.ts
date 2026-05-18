@@ -1,3 +1,5 @@
+export type FoodSource = 'user' | 'openfoodfacts' | 'usda' | 'ausnut' | 'quick_add';
+
 export interface Food {
   id: string;
   name: string;
@@ -7,7 +9,7 @@ export interface Food {
   fatPer100g: number;
   servingSizeG: number | null;
   barcode: string | null;
-  source: 'user' | 'openfoodfacts' | 'usda' | 'quick_add';
+  source: FoodSource;
   createdAt: string; // ISO 8601
 }
 
