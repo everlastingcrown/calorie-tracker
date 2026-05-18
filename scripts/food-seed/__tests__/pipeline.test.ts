@@ -281,7 +281,7 @@ describe('buildFoodSeedArtifacts', () => {
     expect(seedFoods[0].source).toBe('usda');
     expect(seedFoods[1].caloriesPer100g).toBeCloseTo(119.5, 1);
     expect(seedFoods[1].servingSizeG).toBe(250);
-    expect(seedFoods[1].source).toBe('usda');
+    expect(seedFoods[1].source).toBe('ausnut');
 
     const manifest = JSON.parse(
       await fs.readFile(path.join(outputDir, 'foods.manifest.json'), 'utf8')

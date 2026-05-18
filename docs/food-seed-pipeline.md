@@ -29,9 +29,9 @@ That command downloads the USDA archive into `inputs/food-seed/usda/`, extracts 
 
 ```sh
 npm run build:food-seed -- \
-  --usda-dir /absolute/path/to/usda-csv \
-  --ausnut-dir /absolute/path/to/ausnut-2023 \
-  --output-dir /absolute/path/to/generated/food-seed
+  --usda-dir ./inputs/food-seed/usda \
+  --ausnut-dir ./inputs/food-seed/ausnut-2023 \
+  --output-dir ./generated/food-seed
 ```
 
 `--output-dir` is optional. It defaults to `generated/food-seed`.

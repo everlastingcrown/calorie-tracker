@@ -21,7 +21,7 @@ export interface SeedFood {
   fatPer100g: number;
   servingSizeG: number | null;
   barcode: string | null;
-  source: 'usda' | 'openfoodfacts' | 'user' | 'quick_add';
+  source: 'usda' | 'ausnut' | 'openfoodfacts' | 'user' | 'quick_add';
   createdAt: string;
 }
 
@@ -259,7 +259,7 @@ function buildSeedFood(record: SeedStagingRecord, generatedAt: string): SeedFood
     fatPer100g: record.fatPer100g ?? 0,
     servingSizeG: record.servingSizeG,
     barcode: record.barcode,
-    source: 'usda',
+    source: record.provider === 'ausnut' ? 'ausnut' : 'usda',
     createdAt: generatedAt,
   };
 }
