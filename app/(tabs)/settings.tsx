@@ -35,6 +35,13 @@ function formatExportDate(isoString: string): string {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function parseOptionalMacroTarget(value: string): number | null | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = parseFloat(trimmed);
+  return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 async function readLastExportDate(): Promise<string | null> {
   try {
     const metaFile = new File(Paths.document, '.backup-meta.json');
@@ -83,7 +90,13 @@ function executeImport(
 export default function SettingsScreen() {
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
+  const [proteinTargetOverride, setProteinTargetOverride] = useState<string | null>(null);
+  const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
+  const [fatTargetOverride, setFatTargetOverride] = useState<string | null>(null);
   const inputValue = targetOverride ?? currentTarget?.calories?.toString() ?? '';
+  const proteinInputValue = proteinTargetOverride ?? currentTarget?.proteinG?.toString() ?? '';
+  const carbsInputValue = carbsTargetOverride ?? currentTarget?.carbsG?.toString() ?? '';
+  const fatInputValue = fatTargetOverride ?? currentTarget?.fatG?.toString() ?? '';
 
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState<ReminderTime>({ hour: 20, minute: 0 });
@@ -114,16 +127,26 @@ export default function SettingsScreen() {
       Alert.alert('Invalid value', 'Please enter a valid calorie target greater than 0.');
       return;
     }
+    const proteinG = parseOptionalMacroTarget(proteinInputValue);
+    const carbsG = parseOptionalMacroTarget(carbsInputValue);
+    const fatG = parseOptionalMacroTarget(fatInputValue);
+    if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
+      Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
+      return;
+    }
     const target: Target = {
       id: generateId(),
       calories,
-      proteinG: null,
-      carbsG: null,
-      fatG: null,
+      proteinG,
+      carbsG,
+      fatG,
       effectiveFrom: localDateStr(),
     };
     saveTarget(target);
     setTargetOverride(null);
+    setProteinTargetOverride(null);
+    setCarbsTargetOverride(null);
+    setFatTargetOverride(null);
   }
 
   async function handleToggleReminder(enabled: boolean) {
@@ -284,9 +307,57 @@ export default function SettingsScreen() {
               <Text className="text-white font-semibold">Save</Text>
             </Pressable>
           </View>
+          <Text className="text-sm font-medium text-gray-500 mt-4 mb-2">
+            Macro targets (optional)
+          </Text>
+          <View className="flex-row">
+            <View className="flex-1 mr-1">
+              <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
+              <TextInput
+                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                placeholder="e.g. 150"
+                placeholderTextColor="#9ca3af"
+                value={proteinInputValue}
+                onChangeText={setProteinTargetOverride}
+                keyboardType="numeric"
+                returnKeyType="next"
+                accessibilityLabel="Protein target input"
+              />
+            </View>
+            <View className="flex-1 mx-1">
+              <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
+              <TextInput
+                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                placeholder="e.g. 200"
+                placeholderTextColor="#9ca3af"
+                value={carbsInputValue}
+                onChangeText={setCarbsTargetOverride}
+                keyboardType="numeric"
+                returnKeyType="next"
+                accessibilityLabel="Carbs target input"
+              />
+            </View>
+            <View className="flex-1 ml-1">
+              <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
+              <TextInput
+                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                placeholder="e.g. 67"
+                placeholderTextColor="#9ca3af"
+                value={fatInputValue}
+                onChangeText={setFatTargetOverride}
+                keyboardType="numeric"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveTarget}
+                accessibilityLabel="Fat target input"
+              />
+            </View>
+          </View>
           {currentTarget !== null && (
             <Text className="text-xs text-gray-400 mt-2">
               Current goal: {currentTarget.calories} kcal/day
+              {currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
+                ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
+                : ''}
             </Text>
           )}
         </View>

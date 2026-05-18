@@ -106,6 +106,8 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
       <TouchableOpacity
         onPress={() => onQuickAdd(food)}
         className="w-8 h-8 bg-emerald-500 rounded-full items-center justify-center"
+        accessibilityRole="button"
+        accessibilityLabel={`Log ${food.name}`}
       >
         <Text className="text-white text-xl font-light" style={{ lineHeight: 22 }}>
           +
@@ -579,6 +581,8 @@ export default function SearchScreen() {
       {/* FAB */}
       <TouchableOpacity
         onPress={openAddForm}
+        accessibilityLabel="Add food"
+        accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
         style={{
           elevation: 6,
@@ -624,6 +628,7 @@ export default function SearchScreen() {
               onChangeText={(v) => setFoodForm((f) => ({ ...f, name: v }))}
               autoCapitalize="words"
               returnKeyType="next"
+              accessibilityLabel="Food name"
             />
 
             <View className="flex-row mb-4">
@@ -637,6 +642,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, caloriesPer100g: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
+                  accessibilityLabel="Calories per 100g"
                 />
               </View>
               <View className="flex-1 ml-2">
@@ -649,6 +655,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, servingSizeG: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
+                  accessibilityLabel="Serving size"
                 />
               </View>
             </View>
@@ -667,6 +674,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, proteinPer100g: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
+                  accessibilityLabel="Protein per 100g"
                 />
               </View>
               <View className="flex-1 mx-1">
@@ -679,6 +687,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, carbsPer100g: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
+                  accessibilityLabel="Carbs per 100g"
                 />
               </View>
               <View className="flex-1 ml-1">
@@ -691,6 +700,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, fatPer100g: v }))}
                   keyboardType="numeric"
                   returnKeyType="done"
+                  accessibilityLabel="Fat per 100g"
                 />
               </View>
             </View>
@@ -812,6 +822,7 @@ export default function SearchScreen() {
               autoFocus
               returnKeyType="done"
               onSubmitEditing={handleQuickAdd}
+              accessibilityLabel="Food quantity"
             />
 
             {quickAddCalories !== null && (
@@ -841,6 +852,8 @@ export default function SearchScreen() {
             <TouchableOpacity
               onPress={handleQuickAdd}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              accessibilityRole="button"
+              accessibilityLabel="Add to today's diary"
             >
               <Text className="text-white font-bold text-base">{"Add to today's diary"}</Text>
             </TouchableOpacity>

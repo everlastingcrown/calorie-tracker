@@ -1,0 +1,113 @@
+import type { DiaryEntry, Food, Target } from '@/types';
+
+export type MacroKey = 'protein' | 'carbs' | 'fat';
+
+export interface MacroTotals {
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface MacroSummary {
+  totals: MacroTotals;
+  percentages: MacroTotals;
+  knownEntries: number;
+  unknownEntries: number;
+}
+
+export interface MacroAverages extends MacroTotals {
+  days: number;
+}
+
+const EMPTY_TOTALS: MacroTotals = { protein: 0, carbs: 0, fat: 0 };
+
+function roundGram(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function hasMacroData(food: Food): boolean {
+  if (food.source === 'quick_add') return false;
+  return food.proteinPer100g > 0 || food.carbsPer100g > 0 || food.fatPer100g > 0;
+}
+
+export function getEntryMacroTotals(entry: DiaryEntry, food: Food): MacroTotals | null {
+  if (!hasMacroData(food)) return null;
+  const scale = entry.quantityG / 100;
+  return {
+    protein: roundGram(food.proteinPer100g * scale),
+    carbs: roundGram(food.carbsPer100g * scale),
+    fat: roundGram(food.fatPer100g * scale),
+  };
+}
+
+export function sumMacroTotals(values: (MacroTotals | null)[]): MacroTotals {
+  return values.reduce<MacroTotals>(
+    (sum, value) =>
+      value === null
+        ? sum
+        : {
+            protein: roundGram(sum.protein + value.protein),
+            carbs: roundGram(sum.carbs + value.carbs),
+            fat: roundGram(sum.fat + value.fat),
+          },
+    { ...EMPTY_TOTALS }
+  );
+}
+
+export function getMacroPercentages(totals: MacroTotals): MacroTotals {
+  const proteinCalories = totals.protein * 4;
+  const carbsCalories = totals.carbs * 4;
+  const fatCalories = totals.fat * 9;
+  const totalMacroCalories = proteinCalories + carbsCalories + fatCalories;
+  if (totalMacroCalories <= 0) return { ...EMPTY_TOTALS };
+  return {
+    protein: Math.round((proteinCalories / totalMacroCalories) * 100),
+    carbs: Math.round((carbsCalories / totalMacroCalories) * 100),
+    fat: Math.max(
+      0,
+      100 -
+        Math.round((proteinCalories / totalMacroCalories) * 100) -
+        Math.round((carbsCalories / totalMacroCalories) * 100)
+    ),
+  };
+}
+
+export function getMacroSummary(values: (MacroTotals | null)[]): MacroSummary {
+  const knownEntries = values.filter((value) => value !== null).length;
+  const totals = sumMacroTotals(values);
+  return {
+    totals,
+    percentages: getMacroPercentages(totals),
+    knownEntries,
+    unknownEntries: values.length - knownEntries,
+  };
+}
+
+export function getWeeklyMacroAverages(
+  entries: DiaryEntry[],
+  foodsById: Map<string, Food>,
+  days: number
+): MacroAverages {
+  const totals = sumMacroTotals(
+    entries.map((entry) => {
+      const food = foodsById.get(entry.foodId);
+      return food ? getEntryMacroTotals(entry, food) : null;
+    })
+  );
+  const divisor = Math.max(days, 1);
+  return {
+    protein: roundGram(totals.protein / divisor),
+    carbs: roundGram(totals.carbs / divisor),
+    fat: roundGram(totals.fat / divisor),
+    days: divisor,
+  };
+}
+
+export function getMacroTargetPercentages(target: Target | null): MacroTotals | null {
+  if (!target?.proteinG || !target.carbsG || !target.fatG) return null;
+  return getMacroPercentages({
+    protein: target.proteinG,
+    carbs: target.carbsG,
+    fat: target.fatG,
+  });
+}
