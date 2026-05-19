@@ -45,6 +45,22 @@ export function getMonthDateRange(anchorDate: string): string[] {
   return dates;
 }
 
+export function getHistoryDateRange(entries: DiaryEntry[], today: string): string[] {
+  if (entries.length === 0) return [today];
+
+  const entryDates = entries.map((entry) => entry.date).sort();
+  const startDate = entryDates[0];
+  const endDate =
+    entryDates[entryDates.length - 1] > today ? entryDates[entryDates.length - 1] : today;
+  const dates: string[] = [];
+
+  for (let date = startDate; date <= endDate; date = dateOffset(date, 1)) {
+    dates.push(date);
+  }
+
+  return dates;
+}
+
 export function calculateDailyTotals(
   entries: DiaryEntry[],
   foods: Food[],

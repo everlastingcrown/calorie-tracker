@@ -11,6 +11,7 @@ import {
   calculateDailyTotals,
   dateOffset,
   getDateRange,
+  getHistoryDateRange,
   getMonthDateRange,
   summarizePeriod,
   type DailyCalorieTotal,
@@ -132,6 +133,10 @@ export default function HistoryScreen() {
     return getDateRange(today, option.days);
   }, [period, today]);
   const monthDates = useMemo(() => getMonthDateRange(calendarAnchor), [calendarAnchor]);
+  const historyDates = useMemo(
+    () => getHistoryDateRange(historyEntries, today),
+    [historyEntries, today]
+  );
   const periodTotals = useMemo(
     () => calculateDailyTotals(historyEntries, foods, periodDates),
     [historyEntries, foods, periodDates]
@@ -139,6 +144,10 @@ export default function HistoryScreen() {
   const monthTotals = useMemo(
     () => calculateDailyTotals(historyEntries, foods, monthDates),
     [historyEntries, foods, monthDates]
+  );
+  const historyTotals = useMemo(
+    () => calculateDailyTotals(historyEntries, foods, historyDates),
+    [historyEntries, foods, historyDates]
   );
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),
@@ -152,8 +161,8 @@ export default function HistoryScreen() {
   const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
 
   const exportCsv = useCallback(async () => {
-    const csv = buildHistoryCsv(periodTotals);
-    const filename = `calorie-history-${period}-${today}.csv`;
+    const csv = buildHistoryCsv(historyTotals);
+    const filename = `calorie-history-${today}.csv`;
 
     if (Platform.OS === 'web') {
       downloadWebCsv(csv, filename);
@@ -182,7 +191,7 @@ export default function HistoryScreen() {
         // best-effort cleanup
       }
     }
-  }, [period, periodTotals, today]);
+  }, [historyTotals, today]);
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">

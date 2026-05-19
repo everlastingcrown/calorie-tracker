@@ -3,6 +3,7 @@ import {
   calculateDailyTotals,
   calculateStreakDays,
   getDateRange,
+  getHistoryDateRange,
   getMonthDateRange,
   summarizePeriod,
 } from '../historyTrends';
@@ -57,6 +58,28 @@ describe('historyTrends', () => {
     expect(dates[0]).toBe('2026-02-01');
     expect(dates[dates.length - 1]).toBe('2026-02-28');
     expect(dates).toHaveLength(28);
+  });
+
+  it('builds the full history date range from earliest entry through today', () => {
+    expect(
+      getHistoryDateRange(
+        [
+          entry('entry-1', 'food-1', '2026-04-07', 50),
+          entry('entry-2', 'food-2', '2026-04-05', 200),
+        ],
+        '2026-04-08'
+      )
+    ).toEqual(['2026-04-05', '2026-04-06', '2026-04-07', '2026-04-08']);
+  });
+
+  it('includes future-dated entries in the full history date range', () => {
+    expect(
+      getHistoryDateRange([entry('entry-1', 'food-1', '2026-04-10', 50)], '2026-04-08')
+    ).toEqual(['2026-04-10']);
+  });
+
+  it('exports today when there are no history entries', () => {
+    expect(getHistoryDateRange([], '2026-04-08')).toEqual(['2026-04-08']);
   });
 
   it('calculates daily totals from diary entries and foods', () => {
