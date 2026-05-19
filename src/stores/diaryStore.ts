@@ -40,7 +40,14 @@ function isInWeek(date: string, endDate: string): boolean {
   return date >= weekStartDate(endDate) && date <= endDate;
 }
 
-export const useDiaryStore = create<DiaryState>((set, get) => ({
+function findAllEntries(): DiaryEntry[] {
+  if (Platform.OS === 'web') {
+    return findAllWebEntries();
+  }
+  return new DiaryRepository(getDatabase()).findAll();
+}
+
+export const useDiaryStore = create<DiaryState>((set) => ({
   entries: [],
   selectedDate: localDateStr(),
   weeklyEntries: [],
@@ -71,10 +78,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
         Platform.OS === 'web' && isInWeek(entry.date, state.selectedDate)
           ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : state.weeklyEntries,
-      historyEntries:
-        Platform.OS === 'web' && state.historyEntries.length > 0
-          ? findAllWebEntries()
-          : state.historyEntries,
+      historyEntries: findAllEntries(),
     }));
   },
   removeEntry: (id) => {
@@ -93,10 +97,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
         Platform.OS === 'web'
           ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : state.weeklyEntries,
-      historyEntries:
-        Platform.OS === 'web' && state.historyEntries.length > 0
-          ? findAllWebEntries()
-          : state.historyEntries,
+      historyEntries: findAllEntries(),
     }));
   },
   updateEntry: (id, quantityG) => {
@@ -115,10 +116,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
         Platform.OS === 'web'
           ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : state.weeklyEntries,
-      historyEntries:
-        Platform.OS === 'web' && state.historyEntries.length > 0
-          ? findAllWebEntries()
-          : state.historyEntries,
+      historyEntries: findAllEntries(),
     }));
   },
   loadWeeklyData: (endDate) => {
