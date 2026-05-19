@@ -250,7 +250,11 @@ export default function SearchScreen() {
 
     debounceTimer.current = setTimeout(async () => {
       setSearchLoading(true);
-      const result = await unifiedFoodSearchService.searchNetworkSections(trimmed);
+      const result = await unifiedFoodSearchService.searchNetworkSections(
+        trimmed,
+        true,
+        localSearchSections.flatMap((section) => section.foods)
+      );
       if (runId === searchRun.current) {
         setNetworkSearchSections(result.sections);
         setSearchLoading(false);
@@ -260,7 +264,7 @@ export default function SearchScreen() {
     return () => {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
-  }, [query]);
+  }, [localSearchSections, query]);
 
   function handleQueryChange(value: string) {
     setQuery(value);

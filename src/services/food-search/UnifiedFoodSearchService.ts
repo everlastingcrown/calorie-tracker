@@ -52,6 +52,38 @@ function messageForError(error: unknown, title: string): string {
   return `${title} is unavailable right now.`;
 }
 
+function normaliseName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function foodDeduplicationKeys(food: Food): string[] {
+  const keys: string[] = [];
+  const barcode = food.barcode?.trim();
+  if (barcode) keys.push(`barcode:${barcode}`);
+
+  const name = normaliseName(food.name);
+  if (name) keys.push(`name-calories:${name}:${Math.round(food.caloriesPer100g)}`);
+
+  return keys;
+}
+
+function filterDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
+  const uniqueFoods: Food[] = [];
+
+  for (const food of foods) {
+    const keys = foodDeduplicationKeys(food);
+    if (keys.some((key) => seenKeys.has(key))) continue;
+
+    keys.forEach((key) => seenKeys.add(key));
+    uniqueFoods.push(food);
+  }
+
+  return uniqueFoods;
+}
+
 export class UnifiedFoodSearchService {
   constructor(
     private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
@@ -67,21 +99,26 @@ export class UnifiedFoodSearchService {
     const personalMatches = q
       ? personalFoods.filter((food) => food.name.toLowerCase().includes(q))
       : personalFoods;
+    const seenKeys = new Set<string>();
+    const rankedPersonalFoods = q ? rankFoods(personalMatches, usageStats) : personalMatches;
     const sections: FoodSearchSection[] = [
       {
         sourceId: 'my-foods',
         title: 'My Foods',
-        foods: q ? rankFoods(personalMatches, usageStats) : personalMatches,
+        foods: filterDuplicateFoods(rankedPersonalFoods, seenKeys),
         status: 'ready',
         message: null,
       },
     ];
 
     if (q) {
+      const bundledMatches = this.bundledFoods.filter((food) =>
+        food.name.toLowerCase().includes(q)
+      );
       sections.push({
         sourceId: 'bundled-foods',
         title: 'Bundled Foods',
-        foods: this.bundledFoods.filter((food) => food.name.toLowerCase().includes(q)),
+        foods: filterDuplicateFoods(bundledMatches, seenKeys),
         status: 'ready',
         message: null,
       });
@@ -92,7 +129,8 @@ export class UnifiedFoodSearchService {
 
   async searchNetworkSections(
     query: string,
-    includeNetworkSources = true
+    includeNetworkSources = true,
+    existingFoods: Food[] = []
   ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
     const q = query.trim();
     const networkSkipped = !includeNetworkSources || isProbablyOffline();
@@ -112,7 +150,7 @@ export class UnifiedFoodSearchService {
       };
     }
 
-    const sections = await Promise.all(
+    const rawSections = await Promise.all(
       this.networkSources.map(async (source): Promise<FoodSearchSection> => {
         try {
           const foods = await source.service.search(query);
@@ -135,6 +173,15 @@ export class UnifiedFoodSearchService {
       })
     );
 
+    const seenKeys = new Set<string>();
+    filterDuplicateFoods(existingFoods, seenKeys);
+
+    const sections = rawSections.map((section) =>
+      section.status === 'ready'
+        ? { ...section, foods: filterDuplicateFoods(section.foods, seenKeys) }
+        : section
+    );
+
     return { sections, networkSkipped };
   }
 
@@ -145,7 +192,11 @@ export class UnifiedFoodSearchService {
     includeNetworkSources = true,
   }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
     const localSections = this.getLocalSections({ query, personalFoods, usageStats });
-    const networkResult = await this.searchNetworkSections(query, includeNetworkSources);
+    const networkResult = await this.searchNetworkSections(
+      query,
+      includeNetworkSources,
+      localSections.flatMap((section) => section.foods)
+    );
     return {
       sections: [...localSections, ...networkResult.sections],
       networkSkipped: networkResult.networkSkipped,
