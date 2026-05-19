@@ -1,0 +1,76 @@
+import type { DiaryEntry } from '@/types';
+
+const mockDiaryRepository = {
+  create: jest.fn(),
+  delete: jest.fn(),
+  findAll: jest.fn(),
+  findByDate: jest.fn(),
+  findByDateRange: jest.fn(),
+  updateQuantity: jest.fn(),
+};
+
+function loadDiaryModules(platform: 'android' | 'web'): {
+  DiaryRepository: jest.Mock;
+  useDiaryStore: typeof import('../diaryStore').useDiaryStore;
+} {
+  jest.resetModules();
+  jest.doMock('react-native', () => ({
+    __esModule: true,
+    Platform: { OS: platform },
+  }));
+  jest.doMock('react-native/Libraries/Utilities/Platform', () => ({
+    __esModule: true,
+    default: { OS: platform },
+    OS: platform,
+  }));
+  jest.doMock('@/db/database', () => ({
+    getDatabase: jest.fn(() => ({})),
+  }));
+  jest.doMock('@/db/repositories/DiaryRepository', () => ({
+    DiaryRepository: jest.fn(() => mockDiaryRepository),
+  }));
+  return {
+    DiaryRepository: jest.requireMock('@/db/repositories/DiaryRepository').DiaryRepository,
+    useDiaryStore: require('../diaryStore').useDiaryStore,
+  };
+}
+
+function entry(id: string, date = '2026-04-14', quantityG = 100): DiaryEntry {
+  return {
+    id,
+    foodId: `food-${id}`,
+    date,
+    mealType: 'lunch',
+    quantityG,
+    createdAt: `${date}T12:00:00.000Z`,
+  };
+}
+
+describe('diaryStore history data', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDiaryRepository.findAll.mockReset();
+  });
+
+  it('refreshes native history from the repository after diary mutations', () => {
+    const { DiaryRepository, useDiaryStore } = loadDiaryModules('android');
+    const originalEntry = entry('entry-1');
+    const updatedEntry = entry('entry-1', '2026-04-14', 250);
+    mockDiaryRepository.findAll
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([originalEntry])
+      .mockReturnValueOnce([updatedEntry])
+      .mockReturnValueOnce([]);
+
+    useDiaryStore.getState().loadHistoryData();
+    useDiaryStore.getState().addEntry(originalEntry);
+    expect(useDiaryStore.getState().historyEntries).toEqual([originalEntry]);
+
+    useDiaryStore.getState().updateEntry(originalEntry.id, 250);
+    expect(useDiaryStore.getState().historyEntries).toEqual([updatedEntry]);
+
+    useDiaryStore.getState().removeEntry(originalEntry.id);
+    expect(useDiaryStore.getState().historyEntries).toEqual([]);
+    expect(DiaryRepository).toHaveBeenCalled();
+  });
+});

@@ -1,6 +1,7 @@
 import {
   addWebDiaryEntry,
   clearWebDiaryEntriesForTests,
+  findAllWebEntries,
   findWebEntriesByDate,
   findWebEntriesByDateRange,
   removeWebDiaryEntry,
@@ -34,6 +35,7 @@ describe('webDiaryEntries', () => {
       'today',
     ]);
     expect(findWebEntriesByDate('2026-04-11').map((e) => e.id)).toEqual(['earlier']);
+    expect(findAllWebEntries().map((e) => e.id)).toEqual(['outside', 'earlier', 'today']);
   });
 
   it('keeps derived web ranges current when entries change', () => {

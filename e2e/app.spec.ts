@@ -7,10 +7,11 @@ test.describe('App shell', () => {
     await expect(page.locator('#root')).toBeVisible();
   });
 
-  test('shows all three tab buttons', async ({ page }) => {
+  test('shows all four tab buttons', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('tab', { name: /Diary/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Search/i }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: /History/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
   });
 });
@@ -37,6 +38,17 @@ test.describe('Tab navigation', () => {
       .first()
       .click();
     await expect(page.getByText('Settings').first()).toBeVisible();
+  });
+
+  test('navigates to History tab', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /History/i })
+      .first()
+      .click();
+    await expect(page.getByText('History').first()).toBeVisible();
+    await expect(page.getByText('Trend').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Export history as CSV/i })).toBeVisible();
   });
 
   test('navigates back to Diary tab from Settings', async ({ page }) => {
