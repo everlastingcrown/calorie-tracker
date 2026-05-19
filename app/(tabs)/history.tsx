@@ -1,0 +1,314 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { useDiaryStore } from '@/stores/diaryStore';
+import { useFoodStore } from '@/stores/foodStore';
+import { useTargetsStore } from '@/stores/targetsStore';
+import {
+  buildHistoryCsv,
+  calculateDailyTotals,
+  dateOffset,
+  getDateRange,
+  getMonthDateRange,
+  summarizePeriod,
+  type DailyCalorieTotal,
+} from '@/utils/historyTrends';
+
+type TrendPeriod = 'week' | 'month';
+
+const PERIOD_OPTIONS: { value: TrendPeriod; label: string; days: number }[] = [
+  { value: 'week', label: 'Week', days: 7 },
+  { value: 'month', label: 'Month', days: 30 },
+];
+
+function localDateStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatShortDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function monthLabel(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function downloadWebCsv(csv: string, filename: string): void {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function TrendLineChart({
+  data,
+  targetCalories,
+}: {
+  data: DailyCalorieTotal[];
+  targetCalories: number | null;
+}) {
+  const maxCalories = Math.max(...data.map((day) => day.calories), targetCalories ?? 0, 1);
+  const points = data.map((day, index) => {
+    const x = data.length <= 1 ? 0 : (index / (data.length - 1)) * 100;
+    const y = (day.calories / maxCalories) * 100;
+    return { ...day, x, y };
+  });
+
+  return (
+    <View className="mt-4 h-44 rounded border border-gray-100 bg-white">
+      {targetCalories ? (
+        <View
+          className="absolute left-0 right-0 border-t border-dashed border-emerald-300"
+          style={{ bottom: `${Math.min(100, (targetCalories / maxCalories) * 100)}%` }}
+        />
+      ) : null}
+      {points.slice(0, -1).map((point, index) => {
+        const next = points[index + 1];
+        const dx = next.x - point.x;
+        const dy = next.y - point.y;
+        const width = Math.sqrt(dx * dx + dy * dy);
+        const angle = Math.atan2(-dy, dx) * (180 / Math.PI);
+        return (
+          <View
+            key={`${point.date}-${next.date}`}
+            className="absolute h-0.5 bg-emerald-500"
+            style={{
+              left: `${point.x}%`,
+              bottom: `${point.y}%`,
+              width: `${width}%`,
+              transform: [{ rotate: `${angle}deg` }],
+              transformOrigin: '0 50%',
+            }}
+          />
+        );
+      })}
+      {points.map((point) => (
+        <View
+          key={point.date}
+          accessibilityLabel={`${formatShortDate(point.date)} ${point.calories} calories`}
+          className="absolute h-3 w-3 rounded-full border-2 border-white bg-emerald-600"
+          style={{ left: `${point.x}%`, bottom: `${point.y}%`, marginLeft: -6, marginBottom: -6 }}
+        />
+      ))}
+      <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
+        <Text className="text-xs text-gray-500">{formatShortDate(data[0]?.date ?? '')}</Text>
+        <Text className="text-xs text-gray-500">
+          {formatShortDate(data[data.length - 1]?.date ?? '')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export default function HistoryScreen() {
+  const today = useMemo(() => localDateStr(), []);
+  const [period, setPeriod] = useState<TrendPeriod>('week');
+  const [calendarAnchor, setCalendarAnchor] = useState(today);
+  const { historyEntries, loadHistoryData } = useDiaryStore();
+  const { foods, loadFoods } = useFoodStore();
+  const { currentTarget, loadCurrentTarget } = useTargetsStore();
+
+  useEffect(() => {
+    loadFoods();
+    loadCurrentTarget(today);
+    loadHistoryData();
+  }, [loadFoods, loadCurrentTarget, loadHistoryData, today]);
+
+  const targetCalories = currentTarget?.calories ?? null;
+  const periodDates = useMemo(() => {
+    const option = PERIOD_OPTIONS.find((item) => item.value === period) ?? PERIOD_OPTIONS[0];
+    return getDateRange(today, option.days);
+  }, [period, today]);
+  const monthDates = useMemo(() => getMonthDateRange(calendarAnchor), [calendarAnchor]);
+  const periodTotals = useMemo(
+    () => calculateDailyTotals(historyEntries, foods, periodDates),
+    [historyEntries, foods, periodDates]
+  );
+  const monthTotals = useMemo(
+    () => calculateDailyTotals(historyEntries, foods, monthDates),
+    [historyEntries, foods, monthDates]
+  );
+  const summary = useMemo(
+    () => summarizePeriod(periodTotals, targetCalories),
+    [periodTotals, targetCalories]
+  );
+  const maxCalendarCalories = Math.max(
+    ...monthTotals.map((day) => day.calories),
+    targetCalories ?? 0,
+    1
+  );
+  const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
+
+  const exportCsv = useCallback(async () => {
+    const csv = buildHistoryCsv(periodTotals);
+    const filename = `calorie-history-${period}-${today}.csv`;
+
+    if (Platform.OS === 'web') {
+      downloadWebCsv(csv, filename);
+      return;
+    }
+
+    const exportFile = new File(Paths.cache, filename);
+    try {
+      exportFile.write(csv);
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        Alert.alert('Export failed', 'File sharing is not available on this device.');
+        return;
+      }
+      await Sharing.shareAsync(exportFile.uri, {
+        mimeType: 'text/csv',
+        dialogTitle: 'Export calorie history',
+        UTI: 'public.comma-separated-values-text',
+      });
+    } catch {
+      Alert.alert('Export failed', 'Unable to export history. Please try again.');
+    } finally {
+      try {
+        exportFile.delete();
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  }, [period, periodTotals, today]);
+
+  return (
+    <SafeAreaView className="flex-1 bg-gray-50">
+      <ScrollView className="flex-1" contentContainerClassName="p-4 pb-8">
+        <View className="mb-5 flex-row items-center justify-between">
+          <View>
+            <Text className="text-3xl font-bold text-gray-900">History</Text>
+            <Text className="mt-1 text-sm text-gray-500">Calories over time</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Export history as CSV"
+            className="rounded bg-emerald-600 px-4 py-3"
+            onPress={exportCsv}
+          >
+            <Text className="font-semibold text-white">Export CSV</Text>
+          </Pressable>
+        </View>
+
+        <View className="mb-4 flex-row rounded border border-gray-200 bg-white p-1">
+          {PERIOD_OPTIONS.map((option) => (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              className={`flex-1 rounded px-3 py-2 ${period === option.value ? 'bg-emerald-600' : 'bg-white'}`}
+              onPress={() => setPeriod(option.value)}
+            >
+              <Text
+                className={`text-center font-semibold ${period === option.value ? 'text-white' : 'text-gray-700'}`}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View className="mb-4 rounded border border-gray-200 bg-white p-4">
+          <Text className="text-lg font-semibold text-gray-900">Trend</Text>
+          <TrendLineChart data={periodTotals} targetCalories={targetCalories} />
+        </View>
+
+        <View className="mb-4 flex-row gap-3">
+          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
+            <Text className="text-sm text-gray-500">Daily average</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.averageCalories}</Text>
+            <Text className="text-xs text-gray-500">calories</Text>
+          </View>
+          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
+            <Text className="text-sm text-gray-500">Target streak</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.streakDays}</Text>
+            <Text className="text-xs text-gray-500">days</Text>
+          </View>
+        </View>
+
+        <View className="mb-4 flex-row gap-3">
+          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
+            <Text className="text-sm text-gray-500">Logged days</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.loggedDays}</Text>
+          </View>
+          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
+            <Text className="text-sm text-gray-500">Period total</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.totalCalories}</Text>
+          </View>
+        </View>
+
+        <View className="rounded border border-gray-200 bg-white p-4">
+          <View className="mb-3 flex-row items-center justify-between">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+              className="rounded border border-gray-200 px-3 py-2"
+              onPress={() => setCalendarAnchor(dateOffset(monthDates[0], -1))}
+            >
+              <Text className="font-semibold text-gray-700">Prev</Text>
+            </Pressable>
+            <Text className="text-lg font-semibold text-gray-900">
+              {monthLabel(calendarAnchor)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+              className="rounded border border-gray-200 px-3 py-2"
+              onPress={() => setCalendarAnchor(dateOffset(monthDates[monthDates.length - 1], 1))}
+            >
+              <Text className="font-semibold text-gray-700">Next</Text>
+            </Pressable>
+          </View>
+
+          <View className="mb-2 flex-row">
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
+              <Text key={`${day}-${index}`} className="flex-1 text-center text-xs text-gray-500">
+                {day}
+              </Text>
+            ))}
+          </View>
+          <View className="flex-row flex-wrap">
+            {Array.from({ length: blankPrefix }).map((_, index) => (
+              <View key={`blank-${index}`} className="w-[14.285%] p-1" />
+            ))}
+            {monthTotals.map((day) => {
+              const intensity = Math.min(1, day.calories / maxCalendarCalories);
+              return (
+                <View key={day.date} className="w-[14.285%] p-1">
+                  <View
+                    accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} calories`}
+                    className="aspect-square items-center justify-center rounded border border-gray-100"
+                    style={{
+                      backgroundColor:
+                        day.calories === 0
+                          ? '#f9fafb'
+                          : `rgba(16, 185, 129, ${0.18 + intensity * 0.62})`,
+                    }}
+                  >
+                    <Text className="text-xs font-semibold text-gray-800">
+                      {Number(day.date.slice(-2))}
+                    </Text>
+                    {day.calories > 0 ? (
+                      <Text className="mt-0.5 text-[10px] text-gray-700">{day.calories}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

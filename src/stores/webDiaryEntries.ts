@@ -22,6 +22,10 @@ export function findWebEntriesByDateRange(startDate: string, endDate: string): D
   return entriesForWeek(webEntries, startDate, endDate);
 }
 
+export function findAllWebEntries(): DiaryEntry[] {
+  return entriesForWeek(webEntries, '0000-01-01', '9999-12-31');
+}
+
 export function addWebDiaryEntry(entry: DiaryEntry): void {
   webEntries = [...webEntries, entry];
 }

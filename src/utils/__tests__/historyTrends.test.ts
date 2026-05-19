@@ -1,0 +1,131 @@
+import {
+  buildHistoryCsv,
+  calculateDailyTotals,
+  calculateStreakDays,
+  getDateRange,
+  getMonthDateRange,
+  summarizePeriod,
+} from '../historyTrends';
+import type { DiaryEntry, Food } from '@/types';
+
+const foods: Food[] = [
+  {
+    id: 'food-1',
+    name: 'Oats',
+    caloriesPer100g: 380,
+    proteinPer100g: 13,
+    carbsPer100g: 67,
+    fatPer100g: 7,
+    servingSizeG: null,
+    barcode: null,
+    source: 'user',
+    createdAt: '2026-04-01T00:00:00.000Z',
+  },
+  {
+    id: 'food-2',
+    name: 'Yogurt',
+    caloriesPer100g: 80,
+    proteinPer100g: 10,
+    carbsPer100g: 4,
+    fatPer100g: 2,
+    servingSizeG: null,
+    barcode: null,
+    source: 'user',
+    createdAt: '2026-04-01T00:00:00.000Z',
+  },
+];
+
+function entry(id: string, foodId: string, date: string, quantityG: number): DiaryEntry {
+  return {
+    id,
+    foodId,
+    date,
+    mealType: 'breakfast',
+    quantityG,
+    createdAt: `${date}T08:00:00.000Z`,
+  };
+}
+
+describe('historyTrends', () => {
+  it('builds inclusive date ranges ending on the selected date', () => {
+    expect(getDateRange('2026-04-08', 3)).toEqual(['2026-04-06', '2026-04-07', '2026-04-08']);
+  });
+
+  it('builds all dates for the anchor month', () => {
+    const dates = getMonthDateRange('2026-02-14');
+
+    expect(dates[0]).toBe('2026-02-01');
+    expect(dates[dates.length - 1]).toBe('2026-02-28');
+    expect(dates).toHaveLength(28);
+  });
+
+  it('calculates daily totals from diary entries and foods', () => {
+    const totals = calculateDailyTotals(
+      [
+        entry('entry-1', 'food-1', '2026-04-07', 50),
+        entry('entry-2', 'food-2', '2026-04-07', 200),
+        entry('entry-3', 'missing-food', '2026-04-08', 100),
+        entry('entry-4', 'food-1', '2026-04-09', 100),
+      ],
+      foods,
+      ['2026-04-07', '2026-04-08']
+    );
+
+    expect(totals).toEqual([
+      { date: '2026-04-07', calories: 350 },
+      { date: '2026-04-08', calories: 0 },
+    ]);
+  });
+
+  it('tracks consecutive latest days at or below target', () => {
+    expect(
+      calculateStreakDays(
+        [
+          { date: '2026-04-05', calories: 2500 },
+          { date: '2026-04-06', calories: 1700 },
+          { date: '2026-04-07', calories: 1850 },
+          { date: '2026-04-08', calories: 0 },
+        ],
+        2000
+      )
+    ).toBe(0);
+
+    expect(
+      calculateStreakDays(
+        [
+          { date: '2026-04-05', calories: 2500 },
+          { date: '2026-04-06', calories: 1700 },
+          { date: '2026-04-07', calories: 1850 },
+        ],
+        2000
+      )
+    ).toBe(2);
+  });
+
+  it('summarizes averages, logged days, totals, and streak', () => {
+    const summary = summarizePeriod(
+      [
+        { date: '2026-04-06', calories: 0 },
+        { date: '2026-04-07', calories: 1500 },
+        { date: '2026-04-08', calories: 2100 },
+      ],
+      2200
+    );
+
+    expect(summary).toEqual({
+      averageCalories: 1200,
+      loggedDays: 2,
+      streakDays: 2,
+      totalCalories: 3600,
+    });
+  });
+
+  it('exports daily totals as CSV', () => {
+    expect(
+      buildHistoryCsv([
+        { date: '2026-04-07', calories: 350 },
+        { date: '2026-04-08', calories: 0 },
+      ])
+    ).toBe('Date,Calories\n2026-04-07,350\n2026-04-08,0\n');
+  });
+});
