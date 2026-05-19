@@ -49,7 +49,7 @@ describe('UnifiedFoodSearchService', () => {
       'usda',
     ]);
     expect(result.sections[0].foods).toEqual([apple]);
-    expect(result.sections[2].foods).toEqual([remoteApple]);
+    expect(result.sections[2].foods).toEqual([]);
   });
 
   it('skips network sources for empty queries', async () => {
@@ -74,7 +74,9 @@ describe('UnifiedFoodSearchService', () => {
       [
         {
           ...apple,
-          id: 'usda-seed-apple',
+          id: 'usda-seed-applesauce',
+          name: 'Applesauce',
+          caloriesPer100g: 68,
           source: 'usda',
         },
       ]
@@ -88,7 +90,33 @@ describe('UnifiedFoodSearchService', () => {
 
     expect(sections.map((section) => section.sourceId)).toEqual(['my-foods', 'bundled-foods']);
     expect(sections[0].foods).toEqual([apple]);
-    expect(sections[1].foods).toEqual([{ ...apple, id: 'usda-seed-apple', source: 'usda' }]);
+    expect(sections[1].foods).toEqual([
+      {
+        ...apple,
+        id: 'usda-seed-applesauce',
+        name: 'Applesauce',
+        caloriesPer100g: 68,
+        source: 'usda',
+      },
+    ]);
+  });
+
+  it('deduplicates bundled foods already present in personal foods', () => {
+    const bundledApple = {
+      ...apple,
+      id: 'ausnut-apple',
+      source: 'ausnut' as const,
+    };
+    const service = new UnifiedFoodSearchService([], [bundledApple]);
+
+    const sections = service.getLocalSections({
+      query: 'apple',
+      personalFoods: [apple],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(sections[0].foods).toEqual([apple]);
+    expect(sections[1].foods).toEqual([]);
   });
 
   it('keeps a source section with a message when a provider is rate-limited', async () => {
@@ -112,5 +140,49 @@ describe('UnifiedFoodSearchService', () => {
       status: 'unavailable',
       message: 'USDA Database rate limit reached. Please wait a moment before searching again.',
     });
+  });
+
+  it('deduplicates network results against existing foods and earlier providers', async () => {
+    const barcodeMatch = {
+      ...apple,
+      id: 'openfoodfacts-012345678905',
+      barcode: '012345678905',
+      source: 'openfoodfacts' as const,
+    };
+    const localBarcodeFood = {
+      ...apple,
+      id: 'local-barcode-apple',
+      barcode: '012345678905',
+    };
+    const orange: Food = {
+      ...apple,
+      id: 'usda-orange',
+      name: 'Orange',
+      caloriesPer100g: 47,
+      barcode: null,
+      source: 'usda',
+    };
+    const duplicateOrange = {
+      ...orange,
+      id: 'openfoodfacts-orange',
+      source: 'openfoodfacts' as const,
+    };
+    const service = new UnifiedFoodSearchService([
+      {
+        sourceId: 'usda',
+        title: 'USDA Database',
+        service: source(jest.fn().mockResolvedValue([orange])),
+      },
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(jest.fn().mockResolvedValue([barcodeMatch, duplicateOrange])),
+      },
+    ]);
+
+    const result = await service.searchNetworkSections('fruit', true, [localBarcodeFood]);
+
+    expect(result.sections[0].foods).toEqual([orange]);
+    expect(result.sections[1].foods).toEqual([]);
   });
 });
