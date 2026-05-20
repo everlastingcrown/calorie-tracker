@@ -1,6 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+const CURRENT_SCHEMA_VERSION = 1;
+
 export function initialiseSchema(db: SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY NOT NULL,
+      applied_at TEXT NOT NULL
+    );
+  `);
+
   db.execSync(`
     CREATE TABLE IF NOT EXISTS foods (
       id TEXT PRIMARY KEY NOT NULL,
@@ -58,5 +67,60 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS sync_metadata (
+      provider_id TEXT PRIMARY KEY NOT NULL,
+      cursor TEXT,
+      last_synced_at TEXT,
+      schema_version INTEGER NOT NULL DEFAULT ${CURRENT_SCHEMA_VERSION}
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_changes (
+      id TEXT PRIMARY KEY NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      operation TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      changed_at TEXT NOT NULL,
+      synced_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sync_changes_record
+      ON sync_changes(entity_type, entity_id, synced_at);
+
+    CREATE TABLE IF NOT EXISTS sync_queue (
+      id TEXT PRIMARY KEY NOT NULL,
+      change_id TEXT NOT NULL REFERENCES sync_changes(id),
+      provider_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      next_attempt_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sync_queue_provider_status
+      ON sync_queue(provider_id, status, next_attempt_at);
+
+    CREATE TABLE IF NOT EXISTS sync_conflicts (
+      id TEXT PRIMARY KEY NOT NULL,
+      provider_id TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      local_change_id TEXT,
+      remote_payload TEXT NOT NULL,
+      local_changed_at TEXT,
+      remote_changed_at TEXT NOT NULL,
+      resolution TEXT NOT NULL,
+      resolved_at TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
+
+  db.runSync(
+    `INSERT OR IGNORE INTO schema_migrations (version, applied_at)
+     VALUES (?, ?)`,
+    [CURRENT_SCHEMA_VERSION, new Date().toISOString()]
+  );
 }
