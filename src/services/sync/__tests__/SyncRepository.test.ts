@@ -104,4 +104,21 @@ describe('SyncRepository', () => {
       },
     ]);
   });
+
+  it('only marks a change synced when every provider queue item is completed', () => {
+    const repo = new SyncRepository(mockDb);
+
+    repo.markQueueCompleted('queue-1', 'change-1', '2026-05-20T10:05:00.000Z');
+
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("SET status = 'completed'"),
+      ['2026-05-20T10:05:00.000Z', 'queue-1']
+    );
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(2, expect.stringContaining('NOT EXISTS'), [
+      '2026-05-20T10:05:00.000Z',
+      'change-1',
+      'change-1',
+    ]);
+  });
 });

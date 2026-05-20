@@ -177,7 +177,18 @@ export class SyncRepository {
        WHERE id = ?`,
       [syncedAt, queueId]
     );
-    this.db.runSync('UPDATE sync_changes SET synced_at = ? WHERE id = ?', [syncedAt, changeId]);
+    this.db.runSync(
+      `UPDATE sync_changes
+       SET synced_at = ?
+       WHERE id = ?
+        AND NOT EXISTS (
+          SELECT 1
+          FROM sync_queue
+          WHERE change_id = ?
+           AND status != 'completed'
+        )`,
+      [syncedAt, changeId, changeId]
+    );
   }
 
   markQueueFailed(
