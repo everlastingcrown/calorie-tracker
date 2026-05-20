@@ -148,7 +148,7 @@ jobs:
         run: npx expo prebuild --platform android --clean
         env:
           CI: true
-      
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
