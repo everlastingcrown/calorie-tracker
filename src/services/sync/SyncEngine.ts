@@ -35,6 +35,10 @@ function resolveLastWriteWins(
   return remoteChange.changedAt > localChange.changedAt ? 'remote_wins' : 'local_wins';
 }
 
+function entityKey(entityType: string, entityId: string): string {
+  return `${entityType}:${entityId}`;
+}
+
 export class SyncEngine {
   private batchSize: number;
   private maxAttempts: number;
@@ -58,11 +62,13 @@ export class SyncEngine {
     const now = this.clock();
     const nowIso = now.toISOString();
     const dueItems = this.repository.getDueQueueItems(this.provider.id, nowIso, this.batchSize);
+    const pushedChangesByEntity = new Map<string, SyncChange>();
 
     for (const item of dueItems) {
       this.repository.markQueueInFlight(item.queueId, nowIso);
       try {
         await this.provider.pushChanges([item]);
+        pushedChangesByEntity.set(entityKey(item.entityType, item.entityId), item);
         this.repository.markQueueCompleted(item.queueId, item.id, this.clock().toISOString());
         result.pushed++;
       } catch (error) {
@@ -86,10 +92,10 @@ export class SyncEngine {
     const pulled = await this.provider.pullChanges(cursor);
 
     for (const remoteChange of pulled.changes) {
-      const localChange = this.repository.findUnsyncedLocalChange(
-        remoteChange.entityType,
-        remoteChange.entityId
-      );
+      const localChange =
+        this.repository.findUnsyncedLocalChange(remoteChange.entityType, remoteChange.entityId) ??
+        pushedChangesByEntity.get(entityKey(remoteChange.entityType, remoteChange.entityId)) ??
+        null;
       const resolution = resolveLastWriteWins(localChange, remoteChange);
 
       if (localChange) {

@@ -188,4 +188,43 @@ describe('SyncEngine', () => {
     expect(repository.markChangeCompleted).not.toHaveBeenCalled();
     expect(result).toEqual<SyncResult>({ pushed: 0, pulled: 0, conflicts: 1, failed: 0 });
   });
+
+  it('compares just-pushed local changes against pulled remote changes for the same entity', async () => {
+    const localChange = makeChange({
+      id: 'local-change',
+      entityType: 'foods',
+      entityId: 'food-1',
+      payload: { name: 'Local name' },
+      changedAt: '2026-05-20T09:45:00.000Z',
+    });
+    const remoteChange = {
+      entityType: 'foods',
+      entityId: 'food-1',
+      operation: 'update' as const,
+      payload: { name: 'Remote name' },
+      changedAt: '2026-05-20T09:30:00.000Z',
+    };
+    const repository = makeRepository({
+      getDueQueueItems: jest.fn().mockReturnValue([localChange]),
+      findUnsyncedLocalChange: jest.fn().mockReturnValue(null),
+    } as Partial<jest.Mocked<SyncRepository>>);
+    const provider = makeProvider({
+      pullChanges: jest.fn().mockResolvedValue({ cursor: 'cursor-3', changes: [remoteChange] }),
+    });
+    const applier = makeApplier();
+
+    const result = await new SyncEngine(repository, provider, applier, {
+      clock: () => fixedNow,
+    }).syncOnce();
+
+    expect(repository.recordConflict).toHaveBeenCalledWith({
+      providerId: 'drive',
+      localChange,
+      remoteChange,
+      resolution: 'local_wins',
+      createdAt: fixedNow.toISOString(),
+    });
+    expect(applier.applyRemoteChange).not.toHaveBeenCalled();
+    expect(result).toEqual<SyncResult>({ pushed: 1, pulled: 0, conflicts: 1, failed: 0 });
+  });
 });
