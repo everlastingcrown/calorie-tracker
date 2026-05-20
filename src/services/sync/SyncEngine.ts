@@ -105,6 +105,9 @@ export class SyncEngine {
 
       if (resolution === 'remote_wins') {
         await this.remoteApplier.applyRemoteChange(remoteChange);
+        if (localChange) {
+          this.repository.markChangeCompleted(localChange.id, this.clock().toISOString());
+        }
         result.pulled++;
       }
     }

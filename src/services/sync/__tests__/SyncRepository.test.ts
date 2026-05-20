@@ -121,4 +121,21 @@ describe('SyncRepository', () => {
       'change-1',
     ]);
   });
+
+  it('marks every queue row completed when a local change is superseded', () => {
+    const repo = new SyncRepository(mockDb);
+
+    repo.markChangeCompleted('change-1', '2026-05-20T10:05:00.000Z');
+
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('WHERE change_id = ?'),
+      ['2026-05-20T10:05:00.000Z', 'change-1']
+    );
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('SET synced_at = ?'),
+      ['2026-05-20T10:05:00.000Z', 'change-1']
+    );
+  });
 });

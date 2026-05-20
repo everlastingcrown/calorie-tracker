@@ -191,6 +191,21 @@ export class SyncRepository {
     );
   }
 
+  markChangeCompleted(changeId: string, syncedAt: string): void {
+    this.db.runSync(
+      `UPDATE sync_queue
+       SET status = 'completed', last_error = NULL, next_attempt_at = NULL, updated_at = ?
+       WHERE change_id = ?`,
+      [syncedAt, changeId]
+    );
+    this.db.runSync(
+      `UPDATE sync_changes
+       SET synced_at = ?
+       WHERE id = ?`,
+      [syncedAt, changeId]
+    );
+  }
+
   markQueueFailed(
     queueId: string,
     error: string,

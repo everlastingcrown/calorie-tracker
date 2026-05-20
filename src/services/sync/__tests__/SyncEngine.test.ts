@@ -34,6 +34,7 @@ function makeRepository(overrides: Partial<jest.Mocked<SyncRepository>> = {}) {
     getDueQueueItems: jest.fn().mockReturnValue([]),
     markQueueInFlight: jest.fn(),
     markQueueCompleted: jest.fn(),
+    markChangeCompleted: jest.fn(),
     markQueueFailed: jest.fn(),
     getCursor: jest.fn().mockReturnValue(null),
     setCursor: jest.fn(),
@@ -144,6 +145,10 @@ describe('SyncEngine', () => {
       createdAt: fixedNow.toISOString(),
     });
     expect(applier.applyRemoteChange).toHaveBeenCalledWith(remoteChange);
+    expect(repository.markChangeCompleted).toHaveBeenCalledWith(
+      'local-change',
+      fixedNow.toISOString()
+    );
     expect(result).toEqual<SyncResult>({ pushed: 0, pulled: 1, conflicts: 1, failed: 0 });
   });
 
@@ -180,6 +185,7 @@ describe('SyncEngine', () => {
       expect.objectContaining({ resolution: 'local_wins' })
     );
     expect(applier.applyRemoteChange).not.toHaveBeenCalled();
+    expect(repository.markChangeCompleted).not.toHaveBeenCalled();
     expect(result).toEqual<SyncResult>({ pushed: 0, pulled: 0, conflicts: 1, failed: 0 });
   });
 });
