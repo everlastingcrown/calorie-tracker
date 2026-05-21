@@ -1,4 +1,10 @@
-import { DailyLogSchema, FoodEntrySchema, FoodItemSchema, UserProfileSchema } from './models';
+import {
+  BurnEntrySchema,
+  DailyLogSchema,
+  FoodEntrySchema,
+  FoodItemSchema,
+  UserProfileSchema,
+} from './models';
 
 const validFoodItem = {
   id: '123e4567-e89b-12d3-a456-426614174000',
@@ -187,6 +193,37 @@ describe('FoodEntrySchema', () => {
       ...validFoodEntry,
       foodItemVersion: 1.5,
     });
+    expect(result.success).toBe(false);
+  });
+});
+
+const validBurnEntry = {
+  id: '423e4567-e89b-12d3-a456-426614174003',
+  name: 'Running',
+  date: '2026-04-08',
+  durationMinutes: 30,
+  caloriesBurned: 295,
+  timestamp: '2026-04-08T12:30:00',
+};
+
+describe('BurnEntrySchema', () => {
+  it('parses a valid burn entry', () => {
+    const result = BurnEntrySchema.safeParse(validBurnEntry);
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects an empty exercise name', () => {
+    const result = BurnEntrySchema.safeParse({ ...validBurnEntry, name: '' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-positive duration', () => {
+    const result = BurnEntrySchema.safeParse({ ...validBurnEntry, durationMinutes: 0 });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-positive calories burned', () => {
+    const result = BurnEntrySchema.safeParse({ ...validBurnEntry, caloriesBurned: 0 });
     expect(result.success).toBe(false);
   });
 });

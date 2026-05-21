@@ -1,0 +1,76 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { BurnRepository } from '../repositories/BurnRepository';
+import type { BurnEntry } from '@/types';
+
+const mockEntry: BurnEntry = {
+  id: 'burn-1',
+  name: 'Running',
+  date: '2026-04-08',
+  durationMinutes: 30,
+  caloriesBurned: 295,
+  createdAt: '2026-04-08T12:00:00.000Z',
+};
+
+const mockDb = {
+  execSync: jest.fn(),
+  getFirstSync: jest.fn(),
+  getAllSync: jest.fn(),
+  runSync: jest.fn(),
+} as unknown as SQLiteDatabase;
+
+describe('BurnRepository', () => {
+  let repo: BurnRepository;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    repo = new BurnRepository(mockDb);
+  });
+
+  it('inserts a burn entry into the database', () => {
+    repo.create(mockEntry);
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO burn_entries'),
+      [
+        mockEntry.id,
+        mockEntry.name,
+        mockEntry.date,
+        mockEntry.durationMinutes,
+        mockEntry.caloriesBurned,
+        mockEntry.createdAt,
+      ]
+    );
+  });
+
+  it('returns burn entries for a date', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([
+      {
+        id: mockEntry.id,
+        name: mockEntry.name,
+        date: mockEntry.date,
+        duration_minutes: mockEntry.durationMinutes,
+        calories_burned: mockEntry.caloriesBurned,
+        created_at: mockEntry.createdAt,
+      },
+    ]);
+
+    expect(repo.findByDate('2026-04-08')).toEqual([mockEntry]);
+  });
+
+  it('returns burn entries within a date range', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+
+    expect(repo.findByDateRange('2026-04-01', '2026-04-30')).toEqual([]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('date >= ?'), [
+      '2026-04-01',
+      '2026-04-30',
+    ]);
+  });
+
+  it('deletes a burn entry by id', () => {
+    repo.delete(mockEntry.id);
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('DELETE FROM burn_entries'),
+      [mockEntry.id]
+    );
+  });
+});

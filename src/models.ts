@@ -26,6 +26,16 @@ export const FoodEntrySchema = z.object({
 });
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;
 
+export const BurnEntrySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  durationMinutes: z.number().positive(),
+  caloriesBurned: z.number().positive(),
+  timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
+});
+export type BurnEntry = z.infer<typeof BurnEntrySchema>;
+
 export const DailyLogSchema = z.object({
   id: z.string().uuid(),
   date: z
