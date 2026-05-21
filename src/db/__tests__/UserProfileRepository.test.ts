@@ -4,7 +4,6 @@ import type { UserProfile } from '@/types';
 
 const mockProfile: UserProfile = {
   id: 'profile-1',
-  calorieTarget: 2000,
   preferredUnits: 'metric',
   dietaryPreferences: ['vegetarian'],
   createdAt: '2026-05-01T00:00:00.000Z',
@@ -33,7 +32,6 @@ describe('UserProfileRepository', () => {
         expect.stringContaining('INSERT INTO user_profiles'),
         [
           mockProfile.id,
-          mockProfile.calorieTarget,
           mockProfile.preferredUnits,
           JSON.stringify(mockProfile.dietaryPreferences),
           mockProfile.createdAt,
@@ -61,7 +59,6 @@ describe('UserProfileRepository', () => {
     it('returns a UserProfile when found', () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockProfile.id,
-        calorie_target: mockProfile.calorieTarget,
         preferred_units: mockProfile.preferredUnits,
         dietary_preferences: JSON.stringify(mockProfile.dietaryPreferences),
         created_at: mockProfile.createdAt,
@@ -74,7 +71,6 @@ describe('UserProfileRepository', () => {
     it('correctly parses dietary_preferences JSON array', () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockProfile.id,
-        calorie_target: mockProfile.calorieTarget,
         preferred_units: mockProfile.preferredUnits,
         dietary_preferences: '["vegan","gluten-free"]',
         created_at: mockProfile.createdAt,

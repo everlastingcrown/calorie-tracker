@@ -64,7 +64,6 @@ export interface MealComboItem {
 
 export interface UserProfile {
   id: string;
-  calorieTarget: number;
   preferredUnits: 'metric' | 'imperial';
   dietaryPreferences: string[];
   createdAt: string; // ISO 8601
