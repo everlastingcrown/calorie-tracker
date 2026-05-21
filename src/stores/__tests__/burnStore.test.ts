@@ -1,0 +1,92 @@
+import type { BurnEntry } from '@/types';
+
+const mockBurnRepository = {
+  create: jest.fn(),
+  delete: jest.fn(),
+  findByDate: jest.fn(),
+  findByDateRange: jest.fn(),
+};
+
+function loadBurnModules(platform: 'android' | 'web'): {
+  BurnRepository: jest.Mock;
+  useBurnStore: typeof import('../burnStore').useBurnStore;
+  clearWebBurnEntriesForTests: typeof import('../webBurnEntries').clearWebBurnEntriesForTests;
+} {
+  jest.resetModules();
+  jest.dontMock('react-native');
+  jest.dontMock('react-native/Libraries/Utilities/Platform');
+  jest.doMock('react-native', () => ({
+    __esModule: true,
+    Platform: { OS: platform },
+  }));
+  jest.doMock('react-native/Libraries/Utilities/Platform', () => ({
+    __esModule: true,
+    default: { OS: platform },
+    OS: platform,
+  }));
+  jest.doMock('@/db/database', () => ({
+    getDatabase: jest.fn(() => ({})),
+  }));
+  jest.doMock('@/db/repositories/BurnRepository', () => ({
+    BurnRepository: jest.fn(() => mockBurnRepository),
+  }));
+  return {
+    BurnRepository: jest.requireMock('@/db/repositories/BurnRepository').BurnRepository,
+    useBurnStore: require('../burnStore').useBurnStore,
+    clearWebBurnEntriesForTests: require('../webBurnEntries').clearWebBurnEntriesForTests,
+  };
+}
+
+function entry(id: string, date = '2026-04-14'): BurnEntry {
+  return {
+    id,
+    name: 'Walking',
+    date,
+    durationMinutes: 30,
+    caloriesBurned: 105,
+    createdAt: `${date}T12:00:00.000Z`,
+  };
+}
+
+describe('burnStore', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockBurnRepository.findByDate.mockReset();
+    mockBurnRepository.findByDateRange.mockReset();
+  });
+
+  it('loads and mutates native burn entries through the repository', () => {
+    const { BurnRepository, useBurnStore } = loadBurnModules('android');
+    const burn = entry('burn-1');
+    mockBurnRepository.findByDate.mockReturnValue([burn]);
+
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+    expect(useBurnStore.getState().entries).toEqual([burn]);
+
+    useBurnStore.getState().addEntry(entry('burn-2'));
+    useBurnStore.getState().removeEntry('burn-1');
+
+    expect(mockBurnRepository.create).toHaveBeenCalled();
+    expect(mockBurnRepository.delete).toHaveBeenCalledWith('burn-1');
+    expect(BurnRepository).toHaveBeenCalled();
+  });
+
+  it('stores web burn entries by date and week', () => {
+    jest.resetModules();
+    const {
+      addWebBurnEntry,
+      clearWebBurnEntriesForTests,
+      findWebBurnEntriesByDate,
+      findWebBurnEntriesByDateRange,
+    } = require('../webBurnEntries') as typeof import('../webBurnEntries');
+    clearWebBurnEntriesForTests();
+
+    addWebBurnEntry(entry('burn-1', '2026-04-14'));
+    addWebBurnEntry(entry('burn-2', '2026-04-13'));
+
+    expect(findWebBurnEntriesByDate('2026-04-14').map((burn) => burn.id)).toEqual(['burn-1']);
+    expect(
+      findWebBurnEntriesByDateRange('2026-04-08', '2026-04-14').map((burn) => burn.id)
+    ).toEqual(['burn-2', 'burn-1']);
+  });
+});

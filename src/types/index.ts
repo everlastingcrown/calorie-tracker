@@ -22,6 +22,15 @@ export interface DiaryEntry {
   createdAt: string; // ISO 8601
 }
 
+export interface BurnEntry {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD
+  durationMinutes: number;
+  caloriesBurned: number;
+  createdAt: string; // ISO 8601
+}
+
 export interface Target {
   id: string;
   calories: number;

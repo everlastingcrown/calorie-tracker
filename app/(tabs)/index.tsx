@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
@@ -19,6 +20,11 @@ import { useSuggestionStore } from '@/stores/suggestionStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import {
+  EXERCISE_PRESETS,
+  estimateExerciseCalories,
+  type ExercisePreset,
+} from '@/utils/exerciseBurn';
+import {
   getEntryMacroTotals,
   getMacroSummary,
   getMacroTargetPercentages,
@@ -26,7 +32,7 @@ import {
   type MacroKey,
   type MacroTotals,
 } from '@/utils/nutritionBreakdown';
-import type { DiaryEntry, Food, MealCombo } from '@/types';
+import type { BurnEntry, DiaryEntry, Food, MealCombo } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
@@ -166,7 +172,22 @@ interface QuickAddForm {
   mealType: MealType;
 }
 
+interface ExerciseForm {
+  name: string;
+  durationMinutes: string;
+  calories: string;
+  presetId: string | null;
+}
+
 export default function DiaryScreen() {
+  const {
+    entries: burnEntries,
+    weeklyEntries: weeklyBurnEntries,
+    loadEntriesForDate: loadBurnEntriesForDate,
+    addEntry: addBurnEntry,
+    removeEntry: removeBurnEntry,
+    loadWeeklyData: loadWeeklyBurnData,
+  } = useBurnStore();
   const {
     entries,
     selectedDate,
@@ -192,6 +213,7 @@ export default function DiaryScreen() {
   const quickAddLabelRef = useRef<TextInput>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
@@ -206,6 +228,12 @@ export default function DiaryScreen() {
     calories: '',
     mealType: 'breakfast',
     quantityG: '100',
+  });
+  const [exerciseForm, setExerciseForm] = useState<ExerciseForm>({
+    name: '',
+    durationMinutes: '30',
+    calories: '',
+    presetId: null,
   });
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
@@ -252,20 +280,40 @@ export default function DiaryScreen() {
   // Initial load
   useEffect(() => {
     loadEntriesForDate(today);
+    loadBurnEntriesForDate(today);
     loadWeeklyData(today);
+    loadWeeklyBurnData(today);
     loadCurrentTarget(today);
     loadFoods();
     loadCombos();
-  }, [today, loadEntriesForDate, loadWeeklyData, loadCurrentTarget, loadFoods, loadCombos]);
+  }, [
+    today,
+    loadEntriesForDate,
+    loadBurnEntriesForDate,
+    loadWeeklyData,
+    loadWeeklyBurnData,
+    loadCurrentTarget,
+    loadFoods,
+    loadCombos,
+  ]);
 
   const navigateToDate = useCallback(
     (date: string) => {
       loadEntriesForDate(date);
+      loadBurnEntriesForDate(date);
       loadWeeklyData(date);
+      loadWeeklyBurnData(date);
       loadCurrentTarget(date);
       clearSuggestions();
     },
-    [loadEntriesForDate, loadWeeklyData, loadCurrentTarget, clearSuggestions]
+    [
+      loadEntriesForDate,
+      loadBurnEntriesForDate,
+      loadWeeklyData,
+      loadWeeklyBurnData,
+      loadCurrentTarget,
+      clearSuggestions,
+    ]
   );
 
   const foodMap = useMemo(() => {
@@ -291,10 +339,15 @@ export default function DiaryScreen() {
     () => enrichedEntries.reduce((sum, e) => sum + e.totalCalories, 0),
     [enrichedEntries]
   );
+  const totalBurnCalories = useMemo(
+    () => burnEntries.reduce((sum, entry) => sum + Math.round(entry.caloriesBurned), 0),
+    [burnEntries]
+  );
+  const netCalories = totalCalories - totalBurnCalories;
 
   const targetCalories = currentTarget?.calories ?? null;
   const targetProgress =
-    targetCalories !== null ? getCalorieTargetProgress(totalCalories, targetCalories) : null;
+    targetCalories !== null ? getCalorieTargetProgress(netCalories, targetCalories) : null;
   const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
   const progress = targetProgress ? Math.min(targetProgress.ratio, 1) : 0;
 
@@ -317,6 +370,18 @@ export default function DiaryScreen() {
     return weekDates.map((d) => ({ date: d, calories: calMap.get(d) ?? 0 }));
   }, [weeklyEntries, foodMap, weekDates]);
 
+  const weeklyNetTotals = useMemo(() => {
+    const burnMap = new Map<string, number>();
+    for (const d of weekDates) burnMap.set(d, 0);
+    for (const entry of weeklyBurnEntries) {
+      burnMap.set(entry.date, (burnMap.get(entry.date) ?? 0) + Math.round(entry.caloriesBurned));
+    }
+    return weeklyTotals.map(({ date, calories }) => ({
+      date,
+      calories: calories - (burnMap.get(date) ?? 0),
+    }));
+  }, [weeklyBurnEntries, weeklyTotals, weekDates]);
+
   const dailyMacroSummary = useMemo(
     () => getMacroSummary(enrichedEntries.map((entry) => entry.macros)),
     [enrichedEntries]
@@ -333,13 +398,13 @@ export default function DiaryScreen() {
   );
 
   const maxWeeklyCal = useMemo(
-    () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
-    [weeklyTotals, targetCalories]
+    () => Math.max(...weeklyNetTotals.map((w) => Math.max(w.calories, 0)), targetCalories ?? 0, 1),
+    [weeklyNetTotals, targetCalories]
   );
 
   const weeklyAverage = useMemo(
-    () => getWeeklyAverageCalories(weeklyTotals.map((w) => w.calories)),
-    [weeklyTotals]
+    () => getWeeklyAverageCalories(weeklyNetTotals.map((w) => w.calories)),
+    [weeklyNetTotals]
   );
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
 
@@ -503,6 +568,75 @@ export default function DiaryScreen() {
     loadWeeklyData(selectedDate);
     setShowQuickAddModal(false);
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
+  }
+
+  function applyExercisePreset(preset: ExercisePreset) {
+    const duration = parseFloat(exerciseForm.durationMinutes);
+    const calories = estimateExerciseCalories(preset.caloriesPerHour, duration);
+    setExerciseForm((current) => ({
+      ...current,
+      name: preset.name,
+      presetId: preset.id,
+      calories: calories > 0 ? String(calories) : current.calories,
+    }));
+  }
+
+  function updateExerciseDuration(durationMinutes: string) {
+    const preset = EXERCISE_PRESETS.find((p) => p.id === exerciseForm.presetId);
+    const duration = parseFloat(durationMinutes);
+    setExerciseForm((current) => ({
+      ...current,
+      durationMinutes,
+      calories: preset
+        ? String(estimateExerciseCalories(preset.caloriesPerHour, duration) || '')
+        : current.calories,
+    }));
+  }
+
+  function handleAddExercise() {
+    const name = exerciseForm.name.trim();
+    const durationMinutes = parseFloat(exerciseForm.durationMinutes);
+    const caloriesBurned = parseFloat(exerciseForm.calories);
+
+    if (
+      !name ||
+      isNaN(durationMinutes) ||
+      durationMinutes <= 0 ||
+      isNaN(caloriesBurned) ||
+      caloriesBurned <= 0
+    ) {
+      Alert.alert('Invalid input', 'Please enter an exercise, duration, and calories burned.');
+      return;
+    }
+
+    const entry: BurnEntry = {
+      id: generateId(),
+      name,
+      date: selectedDate,
+      durationMinutes,
+      caloriesBurned: Math.round(caloriesBurned),
+      createdAt: new Date().toISOString(),
+    };
+
+    addBurnEntry(entry);
+    loadWeeklyBurnData(selectedDate);
+    setShowExerciseModal(false);
+    setExerciseForm({ name: '', durationMinutes: '30', calories: '', presetId: null });
+  }
+
+  function handleDeleteBurnEntry(id: string) {
+    const doDelete = () => {
+      removeBurnEntry(id);
+      loadWeeklyBurnData(selectedDate);
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm('Remove this exercise from your diary?')) doDelete();
+      return;
+    }
+    Alert.alert('Delete exercise', 'Remove this exercise from your diary?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: doDelete },
+    ]);
   }
 
   function openLibraryFoodModal() {
@@ -751,9 +885,10 @@ export default function DiaryScreen() {
 
         <View className="flex-row items-baseline">
           <Text className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}>
-            {totalCalories}
+            {netCalories}
           </Text>
           <Text className="text-base text-gray-400 ml-1">kcal</Text>
+          <Text className="text-sm text-gray-400 ml-2">net</Text>
           {targetProgress !== null && targetStyle !== null && (
             <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
               {targetProgress.remaining >= 0
@@ -761,6 +896,13 @@ export default function DiaryScreen() {
                 : `${Math.abs(targetProgress.remaining)} over`}
             </Text>
           )}
+        </View>
+        <View className="flex-row items-center mt-1">
+          <Text className="text-xs text-gray-500">{totalCalories} intake</Text>
+          <Text className="text-xs text-gray-300 mx-2">-</Text>
+          <Text className="text-xs text-blue-500">{totalBurnCalories} burned</Text>
+          <Text className="text-xs text-gray-300 mx-2">=</Text>
+          <Text className="text-xs text-gray-700 font-semibold">{netCalories} net</Text>
         </View>
 
         {targetCalories !== null && targetProgress !== null && targetStyle !== null && (
@@ -811,10 +953,12 @@ export default function DiaryScreen() {
           )}
         </View>
         <View className="flex-row">
-          {weeklyTotals.map(({ date, calories }) => {
+          {weeklyNetTotals.map(({ date, calories }) => {
             const isSelected = date === selectedDate;
             const isFuture = date > today;
-            const barHeight = isFuture ? 0 : Math.round((calories / maxWeeklyCal) * 28);
+            const barHeight = isFuture
+              ? 0
+              : Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
             const dailyTargetProgress =
               targetCalories !== null && !isFuture
                 ? getCalorieTargetProgress(calories, targetCalories)
@@ -996,6 +1140,59 @@ export default function DiaryScreen() {
           )}
         </View>
 
+        {/* Exercise */}
+        <View className="mb-4">
+          <View className="flex-row items-center justify-between mb-1.5 px-1">
+            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              Exercise
+            </Text>
+            {totalBurnCalories > 0 && (
+              <Text className="text-xs text-blue-500 font-medium">{totalBurnCalories} kcal</Text>
+            )}
+          </View>
+          <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+            {burnEntries.length === 0 ? (
+              <TouchableOpacity
+                onPress={() => setShowExerciseModal(true)}
+                className="px-4 py-3"
+                activeOpacity={0.6}
+                accessibilityLabel="Add exercise"
+                accessibilityRole="button"
+              >
+                <Text className="text-gray-300 text-sm text-center">No exercise logged</Text>
+              </TouchableOpacity>
+            ) : (
+              burnEntries
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((entry, idx) => (
+                  <View
+                    key={entry.id}
+                    className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100' : ''}`}
+                  >
+                    <View className="flex-1 mr-3">
+                      <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                        {entry.name}
+                      </Text>
+                      <Text className="text-gray-400 text-xs mt-0.5">
+                        {entry.durationMinutes} min
+                      </Text>
+                    </View>
+                    <Text className="text-blue-500 font-semibold text-sm mr-3">
+                      {Math.round(entry.caloriesBurned)} kcal
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteBurnEntry(entry.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text className="text-red-400 text-base">✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+            )}
+          </View>
+        </View>
+
         {MEAL_TYPES.map((mealType) => {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
@@ -1146,6 +1343,23 @@ export default function DiaryScreen() {
         })}
       </ScrollView>
 
+      {/* Exercise button */}
+      <TouchableOpacity
+        onPress={() => setShowExerciseModal(true)}
+        accessibilityLabel="Add exercise burn"
+        accessibilityRole="button"
+        className="absolute bottom-6 left-6 w-14 h-14 bg-blue-500 rounded-full items-center justify-center"
+        style={{
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.2,
+          shadowRadius: 4,
+        }}
+      >
+        <Text className="text-white text-xl font-bold">↯</Text>
+      </TouchableOpacity>
+
       {/* Quick-add calorie button */}
       <TouchableOpacity
         onPress={() => setShowQuickAddModal(true)}
@@ -1181,6 +1395,117 @@ export default function DiaryScreen() {
           +
         </Text>
       </TouchableOpacity>
+
+      {/* Add Exercise modal */}
+      <Modal
+        visible={showExerciseModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowExerciseModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            activeOpacity={1}
+            onPress={() => setShowExerciseModal(false)}
+          />
+          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 mb-1">Add Exercise</Text>
+            <Text className="text-sm text-gray-400 mb-5">
+              Log calorie burn without a fitness device
+            </Text>
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Preset</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+              {EXERCISE_PRESETS.map((preset) => {
+                const selected = exerciseForm.presetId === preset.id;
+                return (
+                  <TouchableOpacity
+                    key={preset.id}
+                    onPress={() => applyExercisePreset(preset)}
+                    className={`rounded-xl px-3 py-2 mr-2 border ${
+                      selected ? 'bg-blue-500 border-blue-500' : 'bg-gray-100 border-gray-100'
+                    }`}
+                    accessibilityLabel={`Use ${preset.name} preset`}
+                    accessibilityRole="button"
+                  >
+                    <Text
+                      className={`text-sm font-semibold ${selected ? 'text-white' : 'text-gray-700'}`}
+                    >
+                      {preset.name}
+                    </Text>
+                    <Text className={`text-xs ${selected ? 'text-blue-100' : 'text-gray-400'}`}>
+                      {preset.caloriesPerHour} kcal/hr
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <Text className="text-sm font-medium text-gray-600 mb-1">Exercise name</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              placeholder="e.g. Evening walk"
+              placeholderTextColor="#9ca3af"
+              value={exerciseForm.name}
+              onChangeText={(v) =>
+                setExerciseForm((f) => ({ ...f, name: v, presetId: f.presetId }))
+              }
+              autoCapitalize="words"
+              returnKeyType="next"
+              accessibilityLabel="Exercise name input"
+            />
+
+            <View className="flex-row mb-6">
+              <View className="flex-1 mr-2">
+                <Text className="text-sm font-medium text-gray-600 mb-1">Duration</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  placeholder="30"
+                  placeholderTextColor="#9ca3af"
+                  value={exerciseForm.durationMinutes}
+                  onChangeText={updateExerciseDuration}
+                  keyboardType="number-pad"
+                  accessibilityLabel="Exercise duration minutes input"
+                />
+              </View>
+              <View className="flex-1 ml-2">
+                <Text className="text-sm font-medium text-gray-600 mb-1">Calories burned</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  placeholder="150"
+                  placeholderTextColor="#9ca3af"
+                  value={exerciseForm.calories}
+                  onChangeText={(v) =>
+                    setExerciseForm((f) => ({ ...f, calories: v, presetId: null }))
+                  }
+                  keyboardType="number-pad"
+                  accessibilityLabel="Calories burned input"
+                />
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleAddExercise}
+              className="bg-blue-500 rounded-xl py-4 items-center mb-3"
+              accessibilityLabel="Add exercise to diary"
+              accessibilityRole="button"
+            >
+              <Text className="text-white font-bold text-base">Add exercise</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowExerciseModal(false)}
+              className="py-3 items-center"
+            >
+              <Text className="text-gray-500">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Quick Add Calories modal */}
       <Modal
