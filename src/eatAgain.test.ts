@@ -1,0 +1,184 @@
+import type { DiaryEntry, Food } from './types';
+import { handleConfirmEatAgain, recentMealGroups, selectGroupToRepeat } from './eatAgain';
+
+function food(id: string, caloriesPer100g: number, name = id): Food {
+  return {
+    id,
+    name,
+    caloriesPer100g,
+    proteinPer100g: 0,
+    carbsPer100g: 0,
+    fatPer100g: 0,
+    servingSizeG: null,
+    barcode: null,
+    source: 'user',
+    createdAt: '2026-05-01T00:00:00.000Z',
+  };
+}
+
+function entry(
+  id: string,
+  date: string,
+  mealType: DiaryEntry['mealType'],
+  foodId: string,
+  quantityG: number
+): DiaryEntry {
+  return {
+    id,
+    date,
+    mealType,
+    foodId,
+    quantityG,
+    createdAt: `2026-05-01T00:00:0${id.length}.000Z`,
+  };
+}
+
+describe('recentMealGroups', () => {
+  it('excludes the selected date, groups by date and meal type, totals calories, and sorts recent meals', () => {
+    const foods = new Map([
+      ['eggs', food('eggs', 150)],
+      ['rice', food('rice', 200)],
+      ['yogurt', food('yogurt', 60)],
+    ]);
+    const groups = recentMealGroups(
+      [
+        entry('today', '2026-05-10', 'breakfast', 'eggs', 100),
+        entry('dinner', '2026-05-09', 'dinner', 'rice', 50),
+        entry('breakfast-a', '2026-05-09', 'breakfast', 'eggs', 100),
+        entry('breakfast-b', '2026-05-09', 'breakfast', 'yogurt', 200),
+        entry('missing-food', '2026-05-09', 'lunch', 'missing', 100),
+        entry('snack', '2026-05-08', 'snack', 'yogurt', 50),
+      ],
+      foods,
+      '2026-05-10'
+    );
+
+    expect(groups.map((group) => `${group.date}|${group.mealType}`)).toEqual([
+      '2026-05-09|breakfast',
+      '2026-05-09|dinner',
+      '2026-05-08|snack',
+    ]);
+    expect(groups[0].entries.map((groupEntry) => groupEntry.id)).toEqual([
+      'breakfast-a',
+      'breakfast-b',
+    ]);
+    expect(groups[0].totalCalories).toBe(270);
+    expect(groups[0].entries[0].totalCalories).toBe(150);
+  });
+
+  it('returns no groups when there is no usable weekly data', () => {
+    expect(recentMealGroups([], new Map(), '2026-05-10')).toEqual([]);
+    expect(
+      recentMealGroups(
+        [entry('today', '2026-05-10', 'breakfast', 'eggs', 100)],
+        new Map([['eggs', food('eggs', 150)]]),
+        '2026-05-10'
+      )
+    ).toEqual([]);
+  });
+
+  it('handles a single previous meal entry', () => {
+    const groups = recentMealGroups(
+      [entry('one', '2026-05-09', 'lunch', 'rice', 75)],
+      new Map([['rice', food('rice', 200)]]),
+      '2026-05-10'
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({
+      date: '2026-05-09',
+      mealType: 'lunch',
+      totalCalories: 150,
+    });
+  });
+});
+
+describe('selectGroupToRepeat', () => {
+  it('seeds editable items from the group and advances to confirm', () => {
+    const [group] = recentMealGroups(
+      [
+        entry('eggs-entry', '2026-05-09', 'breakfast', 'eggs', 125),
+        entry('rice-entry', '2026-05-09', 'breakfast', 'rice', 80),
+      ],
+      new Map([
+        ['eggs', food('eggs', 150)],
+        ['rice', food('rice', 200)],
+      ]),
+      '2026-05-10'
+    );
+
+    expect(selectGroupToRepeat(group)).toEqual({
+      items: [
+        { entry: group.entries[0], quantityStr: '125' },
+        { entry: group.entries[1], quantityStr: '80' },
+      ],
+      targetMealType: 'breakfast',
+      step: 'confirm',
+    });
+  });
+});
+
+describe('handleConfirmEatAgain', () => {
+  const [group] = recentMealGroups(
+    [
+      entry('eggs-entry', '2026-05-09', 'breakfast', 'eggs', 125),
+      entry('rice-entry', '2026-05-09', 'breakfast', 'rice', 80),
+    ],
+    new Map([
+      ['eggs', food('eggs', 150)],
+      ['rice', food('rice', 200)],
+    ]),
+    '2026-05-10'
+  );
+
+  it('creates new diary entries for valid repeated items', () => {
+    let nextId = 1;
+    const entries = handleConfirmEatAgain({
+      items: [
+        { entry: group.entries[0], quantityStr: '130.5' },
+        { entry: group.entries[1], quantityStr: '80' },
+      ],
+      selectedDate: '2026-05-10',
+      targetMealType: 'lunch',
+      now: '2026-05-10T12:00:00.000Z',
+      generateId: () => `new-${nextId++}`,
+    });
+
+    expect(entries).toEqual([
+      {
+        id: 'new-1',
+        foodId: 'eggs',
+        date: '2026-05-10',
+        mealType: 'lunch',
+        quantityG: 130.5,
+        createdAt: '2026-05-10T12:00:00.000Z',
+      },
+      {
+        id: 'new-2',
+        foodId: 'rice',
+        date: '2026-05-10',
+        mealType: 'lunch',
+        quantityG: 80,
+        createdAt: '2026-05-10T12:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('returns no entries when every quantity is invalid or zero', () => {
+    const generateId = jest.fn();
+
+    expect(
+      handleConfirmEatAgain({
+        items: [
+          { entry: group.entries[0], quantityStr: '0' },
+          { entry: group.entries[1], quantityStr: 'not-a-number' },
+        ],
+        selectedDate: '2026-05-10',
+        targetMealType: 'dinner',
+        now: '2026-05-10T12:00:00.000Z',
+        generateId,
+      })
+    ).toEqual([]);
+    expect(generateId).not.toHaveBeenCalled();
+  });
+});

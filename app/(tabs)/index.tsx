@@ -33,9 +33,17 @@ import {
   type MacroTotals,
 } from '@/utils/nutritionBreakdown';
 import type { BurnEntry, DiaryEntry, Food, MealCombo } from '@/types';
+import {
+  MEAL_TYPES,
+  recentMealGroups as buildRecentMealGroups,
+  selectGroupToRepeat as buildGroupToRepeatSelection,
+  handleConfirmEatAgain as buildEatAgainEntries,
+  type EatAgainItem,
+  type EnrichedEntry as EatAgainEnrichedEntry,
+  type MealType,
+  type RecentMealGroup as BaseRecentMealGroup,
+} from '@/eatAgain';
 
-const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
-type MealType = (typeof MEAL_TYPES)[number];
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 
@@ -132,14 +140,11 @@ function formatMacroLine(totals: MacroTotals): string {
   ).join(' · ');
 }
 
-type EnrichedEntry = DiaryEntry & { food: Food; totalCalories: number };
+type EnrichedEntry = EatAgainEnrichedEntry;
 type EnrichedEntryWithMacros = EnrichedEntry & { macros: MacroTotals | null };
 
-interface RecentMealGroup {
-  date: string;
-  mealType: MealType;
+interface RecentMealGroup extends BaseRecentMealGroup {
   entries: EnrichedEntryWithMacros[];
-  totalCalories: number;
   macroSummary: ReturnType<typeof getMacroSummary>;
 }
 
@@ -243,9 +248,7 @@ export default function DiaryScreen() {
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
   const [eatAgainFilterType, setEatAgainFilterType] = useState<EatAgainFilterType>('all');
-  const [eatAgainItems, setEatAgainItems] = useState<
-    { entry: EnrichedEntry; quantityStr: string }[]
-  >([]);
+  const [eatAgainItems, setEatAgainItems] = useState<EatAgainItem[]>([]);
   const [eatAgainTargetMealType, setEatAgainTargetMealType] = useState<MealType>('breakfast');
 
   const [showMealCombosModal, setShowMealCombosModal] = useState(false);
@@ -409,34 +412,17 @@ export default function DiaryScreen() {
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
 
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
-    const groupMap = new Map<string, RecentMealGroup>();
-    for (const entry of weeklyEntries) {
-      if (entry.date === selectedDate) continue;
-      const food = foodMap.get(entry.foodId);
-      if (!food) continue;
-      const totalCalories = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
-      const enriched: EnrichedEntry = { ...entry, food, totalCalories };
-      const key = `${entry.date}|${entry.mealType}`;
-      if (!groupMap.has(key)) {
-        groupMap.set(key, {
-          date: entry.date,
-          mealType: entry.mealType as MealType,
-          entries: [],
-          totalCalories: 0,
-          macroSummary: getMacroSummary([]),
-        });
-      }
-      const group = groupMap.get(key)!;
-      const macros = getEntryMacroTotals(entry, food);
-      group.entries.push({ ...enriched, macros });
-      group.totalCalories += totalCalories;
-      group.macroSummary = getMacroSummary(group.entries.map((e) => e.macros));
-    }
-    return Array.from(groupMap.values()).sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) ||
-        MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType)
-    );
+    return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
+      const entries = group.entries.map((entry) => ({
+        ...entry,
+        macros: getEntryMacroTotals(entry, entry.food),
+      }));
+      return {
+        ...group,
+        entries,
+        macroSummary: getMacroSummary(entries.map((entry) => entry.macros)),
+      };
+    });
   }, [weeklyEntries, foodMap, selectedDate]);
 
   const filteredGroups = useMemo(
@@ -719,28 +705,24 @@ export default function DiaryScreen() {
   }
 
   function selectGroupToRepeat(group: RecentMealGroup) {
-    setEatAgainItems(group.entries.map((e) => ({ entry: e, quantityStr: e.quantityG.toString() })));
-    setEatAgainTargetMealType(group.mealType);
-    setEatAgainStep('confirm');
+    const selection = buildGroupToRepeatSelection(group);
+    setEatAgainItems(selection.items);
+    setEatAgainTargetMealType(selection.targetMealType);
+    setEatAgainStep(selection.step);
     setShowEatAgainModal(true);
   }
 
   function handleConfirmEatAgain() {
-    const validItems = eatAgainItems.filter(({ quantityStr }) => {
-      const q = parseFloat(quantityStr);
-      return !isNaN(q) && q > 0;
-    });
-    if (validItems.length === 0) return;
     const now = new Date().toISOString();
-    for (const { entry, quantityStr } of validItems) {
-      const newEntry: DiaryEntry = {
-        id: generateId(),
-        foodId: entry.foodId,
-        date: selectedDate,
-        mealType: eatAgainTargetMealType,
-        quantityG: parseFloat(quantityStr),
-        createdAt: now,
-      };
+    const entriesToAdd = buildEatAgainEntries({
+      items: eatAgainItems,
+      selectedDate,
+      targetMealType: eatAgainTargetMealType,
+      now,
+      generateId,
+    });
+    if (entriesToAdd.length === 0) return;
+    for (const newEntry of entriesToAdd) {
       addEntry(newEntry);
     }
     loadWeeklyData(selectedDate);
