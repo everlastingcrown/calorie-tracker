@@ -48,6 +48,7 @@ const validV2Backup = {
   ],
   userProfile: {
     id: 'profile-1',
+    // Legacy v1/v2 exports may contain this field; targets remain authoritative.
     calorieTarget: 2000,
     preferredUnits: 'metric',
     dietaryPreferences: [],
@@ -193,6 +194,18 @@ describe('ImportService', () => {
       expect(result.foodsImported).toBe(1);
       expect(result.diaryEntriesImported).toBe(1);
       expect(result.mealCombosImported).toBe(0);
+    });
+
+    it('ignores legacy userProfile calorieTarget during import', () => {
+      const raw = service.parse(JSON.stringify(validV1Backup));
+      service.importData(raw, 'overwrite');
+
+      const profileInsert = (mockDb.runSync as jest.Mock).mock.calls.find(
+        (call: unknown[]) =>
+          typeof call[0] === 'string' && (call[0] as string).includes('INSERT INTO user_profiles')
+      );
+
+      expect(profileInsert?.[1]).not.toContain(validV1Backup.userProfile.calorieTarget);
     });
   });
 

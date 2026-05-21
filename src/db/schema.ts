@@ -2,6 +2,38 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 const CURRENT_SCHEMA_VERSION = 1;
 
+interface TableInfoRow {
+  name: string;
+}
+
+function dropLegacyUserProfileCalorieTarget(db: SQLiteDatabase): void {
+  const userProfileColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(user_profiles)');
+  const hasLegacyCalorieTarget = userProfileColumns.some(
+    (column) => column.name === 'calorie_target'
+  );
+
+  if (!hasLegacyCalorieTarget) return;
+
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS user_profiles_without_calorie_target (
+      id TEXT PRIMARY KEY NOT NULL,
+      preferred_units TEXT NOT NULL DEFAULT 'metric',
+      dietary_preferences TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    INSERT INTO user_profiles_without_calorie_target
+      (id, preferred_units, dietary_preferences, created_at, updated_at)
+    SELECT id, preferred_units, dietary_preferences, created_at, updated_at
+    FROM user_profiles;
+
+    DROP TABLE user_profiles;
+
+    ALTER TABLE user_profiles_without_calorie_target RENAME TO user_profiles;
+  `);
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -71,7 +103,6 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS user_profiles (
       id TEXT PRIMARY KEY NOT NULL,
-      calorie_target REAL NOT NULL,
       preferred_units TEXT NOT NULL DEFAULT 'metric',
       dietary_preferences TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL,
@@ -133,4 +164,6 @@ export function initialiseSchema(db: SQLiteDatabase): void {
      VALUES (?, ?)`,
     [CURRENT_SCHEMA_VERSION, new Date().toISOString()]
   );
+
+  dropLegacyUserProfileCalorieTarget(db);
 }

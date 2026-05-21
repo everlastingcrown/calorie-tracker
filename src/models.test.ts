@@ -320,7 +320,6 @@ describe('DailyLogSchema', () => {
 
 const validUserProfile = {
   id: '423e4567-e89b-12d3-a456-426614174003',
-  calorieTarget: 2000,
   preferredUnits: 'metric' as const,
 };
 
@@ -354,12 +353,15 @@ describe('UserProfileSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects non-positive calorieTarget', () => {
+  it('does not expose legacy calorieTarget data', () => {
     const result = UserProfileSchema.safeParse({
       ...validUserProfile,
-      calorieTarget: 0,
+      calorieTarget: 2000,
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).not.toHaveProperty('calorieTarget');
+    }
   });
 
   it('rejects an invalid preferredUnits value', () => {

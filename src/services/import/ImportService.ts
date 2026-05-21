@@ -134,7 +134,6 @@ function validateUserProfile(item: unknown): UserProfile {
   const p = item as Record<string, unknown>;
   if (
     !isString(p.id) ||
-    !isNumber(p.calorieTarget) ||
     !UNIT_TYPES.includes(p.preferredUnits as UserProfile['preferredUnits']) ||
     !isStringArray(p.dietaryPreferences) ||
     !isString(p.createdAt) ||
@@ -144,7 +143,6 @@ function validateUserProfile(item: unknown): UserProfile {
   }
   return {
     id: p.id,
-    calorieTarget: p.calorieTarget,
     preferredUnits: p.preferredUnits as UserProfile['preferredUnits'],
     dietaryPreferences: p.dietaryPreferences,
     createdAt: p.createdAt,
