@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   View,
   Text,
@@ -185,6 +186,7 @@ interface ExerciseForm {
 }
 
 export default function DiaryScreen() {
+  const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
     entries: burnEntries,
     weeklyEntries: weeklyBurnEntries,
@@ -226,6 +228,7 @@ export default function DiaryScreen() {
     label: '',
     mealType: 'snack',
   });
+  const openedQuickAddLink = useRef(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [editQuantity, setEditQuantity] = useState('');
   const [form, setForm] = useState<AddForm>({
@@ -299,6 +302,13 @@ export default function DiaryScreen() {
     loadFoods,
     loadCombos,
   ]);
+
+  useEffect(() => {
+    if (params.quickAdd === '1' && !openedQuickAddLink.current) {
+      openedQuickAddLink.current = true;
+      setShowAddModal(true);
+    }
+  }, [params.quickAdd]);
 
   const navigateToDate = useCallback(
     (date: string) => {

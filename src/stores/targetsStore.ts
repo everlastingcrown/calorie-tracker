@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
 import { getDatabase } from '@/db/database';
+import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import type { Target } from '@/types';
 
 interface TargetsState {
@@ -21,6 +22,7 @@ export const useTargetsStore = create<TargetsState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new TargetsRepository(getDatabase());
       repo.save(target);
+      refreshAndroidCalorieWidget();
     }
     set({ currentTarget: target });
   },

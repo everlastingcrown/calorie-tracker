@@ -10,6 +10,7 @@ import {
   removeWebDiaryEntry,
   updateWebDiaryEntryQuantity,
 } from '@/stores/webDiaryEntries';
+import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import type { DiaryEntry } from '@/types';
 
 interface DiaryState {
@@ -64,6 +65,7 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new DiaryRepository(getDatabase());
       repo.create(entry);
+      refreshAndroidCalorieWidget();
     } else {
       addWebDiaryEntry(entry);
     }
@@ -85,6 +87,7 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new DiaryRepository(getDatabase());
       repo.delete(id);
+      refreshAndroidCalorieWidget();
     } else {
       removeWebDiaryEntry(id);
     }
@@ -104,6 +107,7 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new DiaryRepository(getDatabase());
       repo.updateQuantity(id, quantityG);
+      refreshAndroidCalorieWidget();
     } else {
       updateWebDiaryEntryQuantity(id, quantityG);
     }

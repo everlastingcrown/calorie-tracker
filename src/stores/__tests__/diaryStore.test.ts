@@ -26,6 +26,9 @@ function loadDiaryModules(platform: 'android' | 'web'): {
   jest.doMock('@/db/database', () => ({
     getDatabase: jest.fn(() => ({})),
   }));
+  jest.doMock('@/services/widget/CalorieWidget', () => ({
+    refreshAndroidCalorieWidget: jest.fn(),
+  }));
   jest.doMock('@/db/repositories/DiaryRepository', () => ({
     DiaryRepository: jest.fn(() => mockDiaryRepository),
   }));
