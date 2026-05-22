@@ -36,7 +36,7 @@ export class ExportService {
     const data: ExportData = {
       exportedAt: new Date().toISOString(),
       version: 2,
-      foods: this.foodRepo.findAll(),
+      foods: this.foodRepo.findAllIncludingQuickAdd(),
       diaryEntries: this.diaryRepo.findAll(),
       targets: this.targetsRepo.findAll(),
       userProfile: this.profileRepo.find(),

@@ -74,7 +74,7 @@ describe('FoodRepository', () => {
   });
 
   describe('findAll', () => {
-    it('returns all food records mapped to Food objects', () => {
+    it('returns library food records mapped to Food objects', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([
         {
           id: mockFood.id,
@@ -90,8 +90,35 @@ describe('FoodRepository', () => {
         },
       ]);
       const results = repo.findAll();
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining("source != 'quick_add'")
+      );
       expect(results).toHaveLength(1);
       expect(results[0]).toEqual(mockFood);
+    });
+  });
+
+  describe('findAllIncludingQuickAdd', () => {
+    it('returns all food records without filtering quick-add foods', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: mockFood.id,
+          name: mockFood.name,
+          calories_per_100g: mockFood.caloriesPer100g,
+          protein_per_100g: mockFood.proteinPer100g,
+          carbs_per_100g: mockFood.carbsPer100g,
+          fat_per_100g: mockFood.fatPer100g,
+          serving_size_g: mockFood.servingSizeG,
+          barcode: mockFood.barcode,
+          source: mockFood.source,
+          created_at: mockFood.createdAt,
+        },
+      ]);
+
+      const results = repo.findAllIncludingQuickAdd();
+
+      expect(mockDb.getAllSync).toHaveBeenCalledWith('SELECT * FROM foods ORDER BY name ASC');
+      expect(results).toEqual([mockFood]);
     });
   });
 

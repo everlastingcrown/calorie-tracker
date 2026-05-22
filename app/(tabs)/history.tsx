@@ -118,7 +118,7 @@ export default function HistoryScreen() {
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const { historyEntries, loadHistoryData } = useDiaryStore();
-  const { foods, loadFoods } = useFoodStore();
+  const { allFoods, loadFoods } = useFoodStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
   useEffect(() => {
@@ -138,16 +138,16 @@ export default function HistoryScreen() {
     [historyEntries, today]
   );
   const periodTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, foods, periodDates),
-    [historyEntries, foods, periodDates]
+    () => calculateDailyTotals(historyEntries, allFoods, periodDates),
+    [historyEntries, allFoods, periodDates]
   );
   const monthTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, foods, monthDates),
-    [historyEntries, foods, monthDates]
+    () => calculateDailyTotals(historyEntries, allFoods, monthDates),
+    [historyEntries, allFoods, monthDates]
   );
   const historyTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, foods, historyDates),
-    [historyEntries, foods, historyDates]
+    () => calculateDailyTotals(historyEntries, allFoods, historyDates),
+    [historyEntries, allFoods, historyDates]
   );
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),

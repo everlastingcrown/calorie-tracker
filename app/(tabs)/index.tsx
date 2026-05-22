@@ -205,7 +205,7 @@ export default function DiaryScreen() {
     updateEntry,
     loadWeeklyData,
   } = useDiaryStore();
-  const { foods, loadFoods, addFood } = useFoodStore();
+  const { foods, allFoods, loadFoods, addFood } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
@@ -331,9 +331,9 @@ export default function DiaryScreen() {
 
   const foodMap = useMemo(() => {
     const map = new Map<string, Food>();
-    for (const f of foods) map.set(f.id, f);
+    for (const f of allFoods) map.set(f.id, f);
     return map;
-  }, [foods]);
+  }, [allFoods]);
 
   const enrichedEntries = useMemo<EnrichedEntryWithMacros[]>(() => {
     return entries
@@ -466,19 +466,14 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
-  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
-
   const filteredLibraryFoods = useMemo(() => {
     const normalizedQuery = libraryFoodQuery.trim().toLowerCase();
-    if (!normalizedQuery) return libraryFoods;
-    return libraryFoods.filter((food) => food.name.toLowerCase().includes(normalizedQuery));
-  }, [libraryFoods, libraryFoodQuery]);
+    if (!normalizedQuery) return foods;
+    return foods.filter((food) => food.name.toLowerCase().includes(normalizedQuery));
+  }, [foods, libraryFoodQuery]);
 
   const filteredPickerFoods = useMemo(
-    () =>
-      foods.filter(
-        (f) => f.source !== 'quick_add' && f.name.toLowerCase().includes(pickerQuery.toLowerCase())
-      ),
+    () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
     [foods, pickerQuery]
   );
 
@@ -1795,7 +1790,7 @@ export default function DiaryScreen() {
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   {filteredLibraryFoods.length === 0 ? (
                     <Text className="text-gray-400 text-sm text-center py-8">
-                      {libraryFoods.length === 0
+                      {foods.length === 0
                         ? 'No saved foods yet. Add foods in Search first.'
                         : 'No saved foods match your search.'}
                     </Text>
@@ -2411,7 +2406,7 @@ export default function DiaryScreen() {
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   {filteredPickerFoods.length === 0 ? (
                     <Text className="text-gray-400 text-sm text-center py-8">
-                      {foods.filter((f) => f.source !== 'quick_add').length === 0
+                      {foods.length === 0
                         ? 'No foods in your library yet.\nAdd foods from the diary or Search tab first.'
                         : 'No foods match your search.'}
                     </Text>
