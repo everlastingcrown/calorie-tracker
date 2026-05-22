@@ -222,15 +222,14 @@ export default function SearchScreen() {
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRun = useRef(0);
-  const libraryFoods = useMemo(() => foods.filter((f) => f.source !== 'quick_add'), [foods]);
   const localSearchSections = useMemo(
     () =>
       unifiedFoodSearchService.getLocalSections({
         query,
-        personalFoods: libraryFoods,
+        personalFoods: foods,
         usageStats,
       }),
-    [libraryFoods, query, usageStats]
+    [foods, query, usageStats]
   );
 
   useEffect(() => {
@@ -282,11 +281,11 @@ export default function SearchScreen() {
       localSearchSections.find((section) => section.sourceId === 'my-foods') ?? {
         sourceId: 'my-foods' as const,
         title: 'My Foods',
-        foods: libraryFoods,
+        foods,
         status: 'ready' as const,
         message: null,
       },
-    [libraryFoods, localSearchSections]
+    [foods, localSearchSections]
   );
   const networkSections = useMemo(
     () => [
@@ -376,7 +375,7 @@ export default function SearchScreen() {
   }
 
   function handleImportSourceFood(food: Food) {
-    const savedFood = findSavedFoodMatch(food, libraryFoods);
+    const savedFood = findSavedFoodMatch(food, foods);
     if (savedFood) {
       openQuickAdd(savedFood);
       return;
@@ -396,13 +395,13 @@ export default function SearchScreen() {
     setBarcodeLoading(true);
     setBarcodeError(null);
     try {
-      const result = await unifiedFoodSearchService.findByBarcode(code, libraryFoods);
+      const result = await unifiedFoodSearchService.findByBarcode(code, foods);
       if (!result) {
         setBarcodeError('No food found for that barcode.');
         return;
       }
 
-      const savedFood = findSavedFoodMatch(result, libraryFoods);
+      const savedFood = findSavedFoodMatch(result, foods);
       const foodToAdd = savedFood ?? result;
       if (!savedFood) addFood(result);
 
@@ -570,7 +569,7 @@ export default function SearchScreen() {
                         key={food.id}
                         food={food}
                         isLast={idx === section.foods.length - 1}
-                        alreadySaved={!!findSavedFoodMatch(food, libraryFoods)}
+                        alreadySaved={!!findSavedFoodMatch(food, foods)}
                         onImport={handleImportSourceFood}
                       />
                     ))}

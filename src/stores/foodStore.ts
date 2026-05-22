@@ -7,6 +7,7 @@ import type { FoodUsageStat } from '@/utils/searchRanking';
 
 interface FoodState {
   foods: Food[];
+  allFoods: Food[];
   frequentFoods: Food[];
   recentFoods: Food[];
   usageStats: Map<string, FoodUsageStat>;
@@ -19,20 +20,24 @@ interface FoodState {
 
 export const useFoodStore = create<FoodState>((set) => ({
   foods: [],
+  allFoods: [],
   frequentFoods: [],
   recentFoods: [],
   usageStats: new Map(),
   loadFoods: () => {
     if (Platform.OS === 'web') return;
     const repo = new FoodRepository(getDatabase());
-    set({ foods: repo.findAll() });
+    set({ foods: repo.findAll(), allFoods: repo.findAllIncludingQuickAdd() });
   },
   addFood: (food) => {
     if (Platform.OS !== 'web') {
       const repo = new FoodRepository(getDatabase());
       repo.create(food);
     }
-    set((state) => ({ foods: [...state.foods, food] }));
+    set((state) => ({
+      foods: food.source === 'quick_add' ? state.foods : [...state.foods, food],
+      allFoods: [...state.allFoods, food],
+    }));
   },
   updateFood: (food) => {
     if (Platform.OS !== 'web') {
@@ -41,6 +46,7 @@ export const useFoodStore = create<FoodState>((set) => ({
     }
     set((state) => ({
       foods: state.foods.map((f) => (f.id === food.id ? food : f)),
+      allFoods: state.allFoods.map((f) => (f.id === food.id ? food : f)),
       frequentFoods: state.frequentFoods.map((f) => (f.id === food.id ? food : f)),
       recentFoods: state.recentFoods.map((f) => (f.id === food.id ? food : f)),
     }));
@@ -52,6 +58,7 @@ export const useFoodStore = create<FoodState>((set) => ({
     }
     set((state) => ({
       foods: state.foods.filter((f) => f.id !== id),
+      allFoods: state.allFoods.filter((f) => f.id !== id),
       frequentFoods: state.frequentFoods.filter((f) => f.id !== id),
       recentFoods: state.recentFoods.filter((f) => f.id !== id),
     }));

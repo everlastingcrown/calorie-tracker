@@ -60,6 +60,13 @@ export class FoodRepository {
   }
 
   findAll(): Food[] {
+    const rows = this.db.getAllSync<FoodRow>(
+      "SELECT * FROM foods WHERE source != 'quick_add' ORDER BY name ASC"
+    );
+    return rows.map(rowToFood);
+  }
+
+  findAllIncludingQuickAdd(): Food[] {
     const rows = this.db.getAllSync<FoodRow>('SELECT * FROM foods ORDER BY name ASC');
     return rows.map(rowToFood);
   }
