@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Google from 'expo-auth-session/providers/google';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as WebBrowser from 'expo-web-browser';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
+import {
+  GoogleDriveSyncService,
+  type GoogleDriveSyncStatus,
+} from '@/services/sync/GoogleDriveSyncService';
 import {
   cancelDailyReminder,
   getDailyReminderTime,
@@ -16,6 +23,30 @@ import {
   scheduleDailyReminder,
   type ReminderTime,
 } from '@/services/notifications/NotificationService';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
+
+interface GoogleOAuthConfig {
+  webClientId?: string;
+  iosClientId?: string;
+  androidClientId?: string;
+}
+
+function getGoogleOAuthConfig(): GoogleOAuthConfig {
+  const extra = Constants.expoConfig?.extra as { googleOAuth?: GoogleOAuthConfig } | undefined;
+  const config = extra?.googleOAuth ?? {};
+  return {
+    webClientId: config.webClientId || undefined,
+    iosClientId: config.iosClientId || undefined,
+    androidClientId: config.androidClientId || undefined,
+  };
+}
+
+function hasGoogleOAuthConfig(config: GoogleOAuthConfig): boolean {
+  return Boolean(config.webClientId || config.iosClientId || config.androidClientId);
+}
 
 function localDateStr(): string {
   const d = new Date();
@@ -33,6 +64,14 @@ function padTwo(n: number): string {
 function formatExportDate(isoString: string): string {
   const d = new Date(isoString);
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatSyncStatus(status: GoogleDriveSyncStatus, signedIn: boolean): string {
+  if (!signedIn) return 'Not connected.';
+  if (status.state === 'pending') return 'Sync pending.';
+  if (status.state === 'error') return status.lastError ?? 'Sync error.';
+  if (status.lastSyncedAt) return `Synced ${formatExportDate(status.lastSyncedAt)}.`;
+  return 'Ready to sync.';
 }
 
 function parseOptionalMacroTarget(value: string): number | null | undefined {
@@ -88,6 +127,18 @@ function executeImport(
 }
 
 export default function SettingsScreen() {
+  const googleOAuthConfig = getGoogleOAuthConfig();
+  const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
+  const [googleRequest, googleResponse, promptGoogleSignIn] = Google.useAuthRequest({
+    ...googleOAuthConfig,
+    clientId:
+      googleOAuthConfig.webClientId ??
+      googleOAuthConfig.iosClientId ??
+      googleOAuthConfig.androidClientId ??
+      'missing-google-oauth-client-id',
+    scopes: GOOGLE_DRIVE_SCOPES,
+    selectAccount: true,
+  });
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [proteinTargetOverride, setProteinTargetOverride] = useState<string | null>(null);
@@ -105,6 +156,13 @@ export default function SettingsScreen() {
 
   const [lastExportedAt, setLastExportedAt] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [driveStatus, setDriveStatus] = useState<GoogleDriveSyncStatus>({
+    state: 'signed_out',
+    lastSyncedAt: null,
+    lastError: null,
+  });
+  const [driveSignedIn, setDriveSignedIn] = useState(false);
+  const [driveSyncing, setDriveSyncing] = useState(false);
 
   useEffect(() => {
     loadCurrentTarget(localDateStr());
@@ -118,6 +176,9 @@ export default function SettingsScreen() {
         }
       });
       readLastExportDate().then(setLastExportedAt);
+      const service = new GoogleDriveSyncService(getDatabase());
+      service.getStatus().then(setDriveStatus);
+      service.getStoredToken().then((token) => setDriveSignedIn(Boolean(token)));
     }
   }, [loadCurrentTarget]);
 
@@ -275,6 +336,73 @@ export default function SettingsScreen() {
     }
   }, []);
 
+  const handleGoogleSignIn = useCallback(async () => {
+    if (!isGoogleOAuthConfigured) {
+      Alert.alert(
+        'Google Drive is not configured',
+        'Add Google OAuth client IDs to app config before enabling Drive sync.'
+      );
+      return;
+    }
+    await promptGoogleSignIn();
+  }, [isGoogleOAuthConfigured, promptGoogleSignIn]);
+
+  const handleDriveSync = useCallback(
+    async (providedAccessToken?: string) => {
+      const service = new GoogleDriveSyncService(getDatabase());
+      const token = providedAccessToken ?? (await service.getStoredToken())?.accessToken;
+      if (!token) {
+        await handleGoogleSignIn();
+        return;
+      }
+
+      setDriveSyncing(true);
+      const status = await service.syncNow(token);
+      setDriveStatus(status);
+      setDriveSignedIn(status.state !== 'signed_out');
+      setDriveSyncing(false);
+      if (status.state === 'error') {
+        Alert.alert('Google Drive sync failed', status.lastError ?? 'Unable to sync.');
+      }
+    },
+    [handleGoogleSignIn]
+  );
+
+  const handleDriveSignOut = useCallback(async () => {
+    const service = new GoogleDriveSyncService(getDatabase());
+    await service.signOut();
+    setDriveSignedIn(false);
+    setDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || googleResponse?.type !== 'success') return;
+    const authentication = googleResponse.authentication;
+    if (!authentication?.accessToken) {
+      Alert.alert('Google sign-in failed', 'No access token was returned.');
+      return;
+    }
+
+    const expiresAt =
+      authentication.expiresIn != null
+        ? new Date((authentication.issuedAt + authentication.expiresIn) * 1000).toISOString()
+        : null;
+
+    const service = new GoogleDriveSyncService(getDatabase());
+    service
+      .saveToken({ accessToken: authentication.accessToken, expiresAt })
+      .then(() => {
+        setDriveSignedIn(true);
+        return handleDriveSync(authentication.accessToken);
+      })
+      .catch((error) => {
+        Alert.alert(
+          'Google Drive sync failed',
+          error instanceof Error ? error.message : 'Unable to save Google sign-in.'
+        );
+      });
+  }, [googleResponse, handleDriveSync]);
+
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
       <View className="px-6 pt-6">
@@ -410,7 +538,7 @@ export default function SettingsScreen() {
 
         {/* Data — export and import (Android/iOS only) */}
         {Platform.OS !== 'web' ? (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
             <Text className="text-base font-semibold text-gray-800 mb-1">Data backup</Text>
             {lastExportedAt ? (
               <Text className="text-xs text-gray-400 mb-3">
@@ -444,6 +572,58 @@ export default function SettingsScreen() {
             >
               <Text className="text-white font-semibold text-base">Export data as JSON</Text>
             </Pressable>
+          </View>
+        )}
+
+        {/* Google Drive sync — Android/iOS only */}
+        {Platform.OS !== 'web' ? (
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
+            <Text className="text-base font-semibold text-gray-800 mb-1">Google Drive sync</Text>
+            <Text className="text-xs text-gray-400 mb-3">
+              {formatSyncStatus(driveStatus, driveSignedIn)}
+            </Text>
+            {!driveSignedIn ? (
+              <Pressable
+                onPress={handleGoogleSignIn}
+                disabled={!googleRequest}
+                className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Sign in with Google"
+              >
+                <Text className="text-white font-semibold text-base">Sign in with Google</Text>
+              </Pressable>
+            ) : (
+              <View>
+                <Pressable
+                  onPress={() => handleDriveSync()}
+                  disabled={driveSyncing}
+                  className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+                  accessibilityRole="button"
+                  accessibilityLabel="Sync with Google Drive"
+                >
+                  <Text className="text-white font-semibold text-base">
+                    {driveSyncing ? 'Syncing...' : 'Sync now'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleDriveSignOut}
+                  className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Disconnect Google Drive"
+                >
+                  <Text className="text-white font-semibold text-base">
+                    Disconnect Google Drive
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        ) : (
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
+            <Text className="text-base font-semibold text-gray-800 mb-1">Google Drive sync</Text>
+            <Text className="text-xs text-gray-400">
+              Available on Android and iOS. Web still works without sync.
+            </Text>
           </View>
         )}
       </View>
