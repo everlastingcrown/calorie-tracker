@@ -64,8 +64,10 @@ export class MealComboRepository {
   }
 
   delete(id: string): void {
-    this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [id]);
-    this.db.runSync('DELETE FROM meal_combos WHERE id = ?', [id]);
+    this.db.withTransactionSync(() => {
+      this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [id]);
+      this.db.runSync('DELETE FROM meal_combos WHERE id = ?', [id]);
+    });
   }
 
   findAllItems(): MealComboItem[] {
@@ -95,12 +97,14 @@ export class MealComboRepository {
   }
 
   replaceItems(comboId: string, items: Omit<MealComboItem, 'comboId'>[]): void {
-    this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [comboId]);
-    for (const item of items) {
-      this.db.runSync(
-        `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
-        [item.id, comboId, item.foodId, item.quantityG, item.sortOrder]
-      );
-    }
+    this.db.withTransactionSync(() => {
+      this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [comboId]);
+      for (const item of items) {
+        this.db.runSync(
+          `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
+          [item.id, comboId, item.foodId, item.quantityG, item.sortOrder]
+        );
+      }
+    });
   }
 }
