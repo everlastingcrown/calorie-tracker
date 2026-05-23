@@ -29,12 +29,13 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 
 - **Install dependencies**: `npm install --include=dev`
 - **Run all tests**: `npm test`
-- **Run a single test file**: `npm test -- <filename>`
+- **Run a single test file**: `npm test -- --runTestsByPath <filename>`
 - **Run E2E Playwright tests**: `npm run test:e2e`
 - **Lint**: `npm run lint`
 - **Format**: `npm run format`
 - **Format check**: `npm run format:check`
 - **Type check**: `npm run type-check` or `npx tsc --noEmit`
+- **Compile Android calorie widget module**: `cd modules/calorie-widget/android && ./gradlew :calorie-widget:compileDebugKotlin`
 
 ## Keep tests up to date
 
@@ -52,6 +53,10 @@ Every time you make a code change, you **must**:
 `eslint` and `prettier` run on commit, and `test` runs on push.
 
 Run `npm run test:e2e` if the change effects the playwright tests.
+
+## Calorie Widget Module
+
+The Android widget lives in `modules/calorie-widget`, with the JS wrapper in `src/services/widget/CalorieWidget.ts`.
 
 ## Dependency Management
 

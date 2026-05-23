@@ -34,3 +34,6 @@ playwright-report/
 
 # Play Store service account key — never commit
 google-services-account.json
+
+# Gradle
+.gradle

@@ -8,8 +8,9 @@ class CalorieWidgetModule : Module() {
     Name("CalorieWidget")
 
     AsyncFunction("refresh") {
-      val context = appContext.reactContext ?: return@AsyncFunction
+      val context = appContext.reactContext ?: return@AsyncFunction null
       CalorieWidgetProvider.requestRefresh(context)
+      null
     }
   }
 }
