@@ -35,7 +35,7 @@ Project scaffolding is tracked in issue #2. Check GitHub milestones and issues l
 - **Format**: `npm run format`
 - **Format check**: `npm run format:check`
 - **Type check**: `npm run type-check` or `npx tsc --noEmit`
-- **Compile Android calorie widget module**: `cd modules/calorie-widget/android && ./gradlew :calorie-widget:compileDebugKotlin`
+- **Compile Android calorie widget module**: `npm run test:calorie-widget-native`
 
 ## Keep tests up to date
 
@@ -57,6 +57,10 @@ Run `npm run test:e2e` if the change effects the playwright tests.
 ## Calorie Widget Module
 
 The Android widget lives in `modules/calorie-widget`, with the JS wrapper in `src/services/widget/CalorieWidget.ts`.
+
+When changing the widget module or wrapper, run:
+
+- `npm run test:calorie-widget-native`
 
 ## Dependency Management
 

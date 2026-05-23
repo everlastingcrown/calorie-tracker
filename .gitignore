@@ -37,3 +37,4 @@ google-services-account.json
 
 # Gradle
 .gradle
+tools/calorie-widget-android-check/build/

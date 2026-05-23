@@ -11,6 +11,7 @@
     "build:food-seed": "node --experimental-strip-types scripts/build-food-seed.ts",
     "download:food-seed-inputs": "node --experimental-strip-types scripts/download-food-seed-inputs.ts",
     "test": "jest --watchAll=false --silent --reporters=summary",
+    "test:calorie-widget-native": "tools/calorie-widget-android-check/gradlew -p tools/calorie-widget-android-check :calorie-widget:compileDebugKotlin",
     "test:watch": "jest --watchAll --silent --reporters=summary",
     "test:e2e": "PLAYWRIGHT_HTML_OPEN=never npx playwright test",
     "lint": "eslint --quiet .",
