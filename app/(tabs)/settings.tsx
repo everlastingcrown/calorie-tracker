@@ -7,9 +7,12 @@ import * as Google from 'expo-auth-session/providers/google';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
+import { healthService } from '@/services/health';
+import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
+import { useBurnStore } from '@/stores/burnStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
 import {
@@ -27,6 +30,8 @@ import {
 WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
+const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
+const FIT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 interface GoogleOAuthConfig {
   webClientId?: string;
@@ -71,6 +76,17 @@ function formatSyncStatus(status: GoogleDriveSyncStatus, signedIn: boolean): str
   if (status.state === 'pending') return 'Sync pending.';
   if (status.state === 'error') return status.lastError ?? 'Sync error.';
   if (status.lastSyncedAt) return `Synced ${formatExportDate(status.lastSyncedAt)}.`;
+  return 'Ready to sync.';
+}
+
+function formatFitStatus(
+  signedIn: boolean,
+  lastSyncedAt: string | null,
+  lastError: string | null
+): string {
+  if (lastError) return lastError;
+  if (!signedIn) return 'Not connected.';
+  if (lastSyncedAt) return `Synced ${formatExportDate(lastSyncedAt)}.`;
   return 'Ready to sync.';
 }
 
@@ -129,7 +145,7 @@ function executeImport(
 export default function SettingsScreen() {
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
-  const [googleRequest, googleResponse, promptGoogleSignIn] = Google.useAuthRequest({
+  const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest({
     ...googleOAuthConfig,
     clientId:
       googleOAuthConfig.webClientId ??
@@ -139,7 +155,18 @@ export default function SettingsScreen() {
     scopes: GOOGLE_DRIVE_SCOPES,
     selectAccount: true,
   });
+  const [fitGoogleRequest, fitGoogleResponse, promptFitGoogleSignIn] = Google.useAuthRequest({
+    ...googleOAuthConfig,
+    clientId:
+      googleOAuthConfig.webClientId ??
+      googleOAuthConfig.iosClientId ??
+      googleOAuthConfig.androidClientId ??
+      'missing-google-oauth-client-id',
+    scopes: GOOGLE_FIT_SCOPES,
+    selectAccount: true,
+  });
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
+  const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [proteinTargetOverride, setProteinTargetOverride] = useState<string | null>(null);
   const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
@@ -163,6 +190,11 @@ export default function SettingsScreen() {
   });
   const [driveSignedIn, setDriveSignedIn] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
+  const [fitSignedIn, setFitSignedIn] = useState(false);
+  const [fitAccessToken, setFitAccessToken] = useState<string | null>(null);
+  const [fitLastSyncedAt, setFitLastSyncedAt] = useState<string | null>(null);
+  const [fitLastError, setFitLastError] = useState<string | null>(null);
+  const [fitSyncing, setFitSyncing] = useState(false);
 
   useEffect(() => {
     loadCurrentTarget(localDateStr());
@@ -344,8 +376,61 @@ export default function SettingsScreen() {
       );
       return;
     }
-    await promptGoogleSignIn();
-  }, [isGoogleOAuthConfigured, promptGoogleSignIn]);
+    await promptDriveGoogleSignIn();
+  }, [isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
+
+  const handleFitSignIn = useCallback(async () => {
+    if (!isGoogleOAuthConfigured) {
+      Alert.alert(
+        'Google Fit is not configured',
+        'Add Google OAuth client IDs to app config before enabling Fit sync.'
+      );
+      return;
+    }
+    await promptFitGoogleSignIn();
+  }, [isGoogleOAuthConfigured, promptFitGoogleSignIn]);
+
+  const handleFitSync = useCallback(
+    async (providedAccessToken?: string) => {
+      const date = localDateStr();
+      setFitSyncing(true);
+      setFitLastError(null);
+      try {
+        const readings =
+          Platform.OS === 'android'
+            ? await (async () => {
+                const hasPermission = await healthService?.requestPermissions();
+                if (!hasPermission) throw new Error('Health Connect permission was not granted.');
+                setFitSignedIn(true);
+                return healthService?.getCaloriesBurned(date) ?? [];
+              })()
+            : await (async () => {
+                const token = providedAccessToken ?? fitAccessToken;
+                if (!token) {
+                  await handleFitSignIn();
+                  return null;
+                }
+                setFitSignedIn(true);
+                return new GoogleFitWebService().getCaloriesBurned(token, date);
+              })();
+
+        if (readings === null) return;
+        const imported = importHealthReadings(date, readings);
+        const syncedAt = new Date().toISOString();
+        setFitLastSyncedAt(syncedAt);
+        if (!imported) {
+          setFitLastError('No Google Fit calorie burn found for today.');
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to sync Google Fit.';
+        setFitLastError(message);
+        Alert.alert('Google Fit sync failed', message);
+      } finally {
+        setFitSyncing(false);
+      }
+    },
+    [fitAccessToken, handleFitSignIn, importHealthReadings]
+  );
 
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
@@ -376,8 +461,8 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || googleResponse?.type !== 'success') return;
-    const authentication = googleResponse.authentication;
+    if (driveGoogleResponse?.type !== 'success') return;
+    const authentication = driveGoogleResponse.authentication;
     if (!authentication?.accessToken) {
       Alert.alert('Google sign-in failed', 'No access token was returned.');
       return;
@@ -401,7 +486,30 @@ export default function SettingsScreen() {
           error instanceof Error ? error.message : 'Unable to save Google sign-in.'
         );
       });
-  }, [googleResponse, handleDriveSync]);
+  }, [driveGoogleResponse, handleDriveSync]);
+
+  useEffect(() => {
+    if (fitGoogleResponse?.type !== 'success') return;
+    const authentication = fitGoogleResponse.authentication;
+    if (!authentication?.accessToken) {
+      Alert.alert('Google sign-in failed', 'No access token was returned.');
+      return;
+    }
+
+    Promise.resolve().then(() => {
+      setFitAccessToken(authentication.accessToken);
+      setFitSignedIn(true);
+      handleFitSync(authentication.accessToken);
+    });
+  }, [fitGoogleResponse, handleFitSync]);
+
+  useEffect(() => {
+    if (!fitSignedIn) return;
+    const interval = setInterval(() => {
+      handleFitSync();
+    }, FIT_SYNC_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [fitSignedIn, handleFitSync]);
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
@@ -585,7 +693,7 @@ export default function SettingsScreen() {
             {!driveSignedIn ? (
               <Pressable
                 onPress={handleGoogleSignIn}
-                disabled={!googleRequest}
+                disabled={!driveGoogleRequest}
                 className="bg-blue-600 rounded-xl py-3 px-5 items-center"
                 accessibilityRole="button"
                 accessibilityLabel="Sign in with Google"
@@ -624,6 +732,31 @@ export default function SettingsScreen() {
             <Text className="text-xs text-gray-400">
               Available on Android and iOS. Web still works without sync.
             </Text>
+          </View>
+        )}
+
+        {/* Google Fit sync — Android and web */}
+        {(Platform.OS === 'android' || Platform.OS === 'web') && (
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
+            <Text className="text-base font-semibold text-gray-800 mb-1">Google Fit sync</Text>
+            <Text className="text-xs text-gray-400 mb-3">
+              {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
+            </Text>
+            <Pressable
+              onPress={() => handleFitSync()}
+              disabled={fitSyncing || (Platform.OS === 'web' && !fitGoogleRequest)}
+              className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+              accessibilityRole="button"
+              accessibilityLabel={fitSignedIn ? 'Sync Google Fit calories' : 'Connect Google Fit'}
+            >
+              <Text className="text-white font-semibold text-base">
+                {fitSyncing
+                  ? 'Syncing...'
+                  : fitSignedIn
+                    ? 'Sync Google Fit calories'
+                    : 'Connect Google Fit'}
+              </Text>
+            </Pressable>
           </View>
         )}
       </View>

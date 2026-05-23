@@ -8,7 +8,7 @@ import {
   findWebBurnEntriesByDateRange,
   removeWebBurnEntry,
 } from '@/stores/webBurnEntries';
-import type { BurnEntry } from '@/types';
+import type { BurnEntry, HealthReading } from '@/types';
 
 interface BurnState {
   entries: BurnEntry[];
@@ -16,6 +16,7 @@ interface BurnState {
   weeklyEntries: BurnEntry[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
+  importHealthReadings: (date: string, readings: HealthReading[]) => BurnEntry | null;
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
 }
@@ -33,6 +34,32 @@ function localDateStr(): string {
 
 function isInWeek(date: string, endDate: string): boolean {
   return date >= weekStartDate(endDate) && date <= endDate;
+}
+
+function healthBurnId(source: string, date: string): string {
+  return `health-${source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`;
+}
+
+function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntry | null {
+  const calorieReadings = readings.filter(
+    (reading) =>
+      reading.date === date &&
+      (reading.type === 'active_calories' || reading.type === 'total_calories') &&
+      reading.value > 0
+  );
+  const caloriesBurned = Math.round(
+    calorieReadings.reduce((sum, reading) => sum + reading.value, 0)
+  );
+  if (caloriesBurned <= 0) return null;
+  const source = calorieReadings[0]?.source ?? 'Health';
+  return {
+    id: healthBurnId(source, date),
+    name: `${source} calories`,
+    date,
+    durationMinutes: 0,
+    caloriesBurned,
+    createdAt: `${date}T23:59:59.000Z`,
+  };
 }
 
 export const useBurnStore = create<BurnState>((set) => ({
@@ -66,6 +93,39 @@ export const useBurnStore = create<BurnState>((set) => ({
           ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : (state.weeklyEntries ?? []),
     }));
+  },
+  importHealthReadings: (date, readings) => {
+    const entry = buildHealthBurnEntry(date, readings);
+    if (!entry) return null;
+    if (Platform.OS !== 'web') {
+      const repo = new BurnRepository(getDatabase());
+      repo.delete(entry.id);
+      repo.create(entry);
+    } else {
+      removeWebBurnEntry(entry.id);
+      addWebBurnEntry(entry);
+    }
+    set((state) => ({
+      entries:
+        Platform.OS === 'web'
+          ? findWebBurnEntriesByDate(state.selectedDate)
+          : entry.date === state.selectedDate
+            ? [...(state.entries ?? []).filter((existing) => existing.id !== entry.id), entry]
+            : (state.entries ?? []),
+      weeklyEntries:
+        isInWeek(entry.date, state.selectedDate) ||
+        state.weeklyEntries.some((e) => e.id === entry.id)
+          ? Platform.OS === 'web'
+            ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+            : [
+                ...(state.weeklyEntries ?? []).filter((existing) => existing.id !== entry.id),
+                entry,
+              ].sort(
+                (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+              )
+          : (state.weeklyEntries ?? []),
+    }));
+    return entry;
   },
   removeEntry: (id) => {
     if (Platform.OS !== 'web') {
