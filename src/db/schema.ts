@@ -101,6 +101,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       sort_order INTEGER NOT NULL DEFAULT 0
     );
 
+    CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id ON meal_combo_items(combo_id);
+
     CREATE TABLE IF NOT EXISTS user_profiles (
       id TEXT PRIMARY KEY NOT NULL,
       preferred_units TEXT NOT NULL DEFAULT 'metric',

@@ -22,6 +22,7 @@ const mockDb = {
   getFirstSync: jest.fn(),
   getAllSync: jest.fn(),
   runSync: jest.fn(),
+  withTransactionSync: jest.fn((callback: () => void) => callback()),
 } as unknown as SQLiteDatabase;
 
 describe('MealComboRepository', () => {
@@ -93,8 +94,9 @@ describe('MealComboRepository', () => {
   });
 
   describe('delete', () => {
-    it('deletes items then the combo', () => {
+    it('deletes items then the combo in a transaction', () => {
       repo.delete('combo-1');
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('DELETE FROM meal_combo_items'),
         ['combo-1']
@@ -134,9 +136,10 @@ describe('MealComboRepository', () => {
   });
 
   describe('replaceItems', () => {
-    it('deletes existing items and inserts new ones', () => {
+    it('deletes existing items and inserts new ones in a transaction', () => {
       const newItems = [{ id: 'item-2', foodId: 'food-2', quantityG: 200, sortOrder: 0 }];
       repo.replaceItems('combo-1', newItems);
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('DELETE FROM meal_combo_items'),
         ['combo-1']
