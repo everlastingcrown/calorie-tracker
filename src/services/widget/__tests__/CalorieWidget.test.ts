@@ -8,6 +8,11 @@ function loadWidgetModule(platform: 'android' | 'ios' | 'web'): {
     __esModule: true,
     Platform: { OS: platform },
   }));
+  jest.doMock('react-native/Libraries/Utilities/Platform', () => ({
+    __esModule: true,
+    default: { OS: platform },
+    OS: platform,
+  }));
   jest.doMock('expo-modules-core', () => ({
     __esModule: true,
     requireNativeModule: mockRequireNativeModule,

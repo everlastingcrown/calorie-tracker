@@ -6,9 +6,10 @@ interface CalorieWidgetModule {
 }
 
 let nativeModule: CalorieWidgetModule | null | undefined;
+const platformOSKey = 'OS';
 
 function getNativeModule(): CalorieWidgetModule | null {
-  if (Platform.OS !== 'android') return null;
+  if (Platform[platformOSKey] !== 'android') return null;
   if (nativeModule !== undefined) return nativeModule;
 
   try {

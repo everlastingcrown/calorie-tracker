@@ -1,5 +1,6 @@
 module.exports = {
   preset: 'jest-expo',
+  roots: ['<rootDir>/app', '<rootDir>/src', '<rootDir>/scripts'],
   setupFilesAfterEnv: ['./jest-setup.ts'],
   testPathIgnorePatterns: ['/node_modules/', '/e2e/', '/\\.paperclip/'],
   transformIgnorePatterns: [
