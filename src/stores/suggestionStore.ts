@@ -14,7 +14,7 @@ interface SuggestionState {
   clearSuggestions: () => void;
 }
 
-export const useSuggestionStore = create<SuggestionState>((set, get) => ({
+export const useSuggestionStore = create<SuggestionState>((set) => ({
   activeMealType: null,
   suggestions: [],
   dismissedIds: [],
@@ -27,10 +27,9 @@ export const useSuggestionStore = create<SuggestionState>((set, get) => ({
       .findByDate(date)
       .filter((entry) => entry.mealType === mealType)
       .map((entry) => entry.foodId);
-    const dismissed = get().dismissedIds;
     const repo = new PairingRepository(db);
-    const suggestions = repo.getSuggestions(foodId, mealType, [...existingFoodIds, ...dismissed]);
-    set({ activeMealType: mealType, suggestions });
+    const suggestions = repo.getSuggestions(foodId, mealType, existingFoodIds);
+    set({ activeMealType: mealType, suggestions, dismissedIds: [] });
   },
 
   dismissSuggestion: (foodId) => {
@@ -41,6 +40,6 @@ export const useSuggestionStore = create<SuggestionState>((set, get) => ({
   },
 
   clearSuggestions: () => {
-    set({ activeMealType: null, suggestions: [] });
+    set({ activeMealType: null, suggestions: [], dismissedIds: [] });
   },
 }));
