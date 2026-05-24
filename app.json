@@ -35,6 +35,14 @@
       "expo-sqlite",
       "expo-secure-store",
       "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
       "expo-asset",
       "expo-font",
       [
