@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
@@ -513,7 +522,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
-      <View className="px-6 pt-6">
+      <ScrollView className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
         <Text className="text-2xl font-bold text-gray-900 mb-6">Settings</Text>
 
         {/* Daily calorie target */}
@@ -759,7 +768,7 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

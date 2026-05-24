@@ -40,6 +40,21 @@ test.describe('Tab navigation', () => {
     await expect(page.getByText('Settings').first()).toBeVisible();
   });
 
+  test('scrolls through Settings content on short screens', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /Settings/i })
+      .first()
+      .click();
+
+    const googleFitSection = page.getByText('Google Fit sync');
+    await expect(googleFitSection).not.toBeInViewport();
+    await page.mouse.move(195, 260);
+    await page.mouse.wheel(0, 900);
+    await expect(googleFitSection).toBeInViewport();
+  });
+
   test('navigates to History tab', async ({ page }) => {
     await page.goto('/');
     await page
