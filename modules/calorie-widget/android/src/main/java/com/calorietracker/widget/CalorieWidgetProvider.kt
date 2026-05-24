@@ -9,6 +9,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.widget.RemoteViews
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,34 +27,44 @@ class CalorieWidgetProvider : AppWidgetProvider() {
   override fun onReceive(context: Context, intent: Intent) {
     super.onReceive(context, intent)
     if (intent.action == ACTION_REFRESH) {
-      refreshAll(context)
+      refreshAll(context, intent.getStringExtra(EXTRA_DATABASE_PATH))
     }
   }
 
   companion object {
     const val ACTION_REFRESH = "com.calorietracker.widget.REFRESH"
     private const val DATABASE_NAME = "calorie_tracker.db"
+    private const val EXTRA_DATABASE_PATH = "databasePath"
+    private const val PREFS_NAME = "calorie_widget"
+    private const val PREF_DATABASE_PATH = "databasePath"
     private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-    fun requestRefresh(context: Context) {
+    fun requestRefresh(context: Context, databasePath: String) {
+      context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(PREF_DATABASE_PATH, databasePath)
+        .apply()
+
       val intent = Intent(context, CalorieWidgetProvider::class.java).apply {
         action = ACTION_REFRESH
+        putExtra(EXTRA_DATABASE_PATH, databasePath)
       }
       context.sendBroadcast(intent)
     }
 
-    fun refreshAll(context: Context) {
+    fun refreshAll(context: Context, databasePath: String? = null) {
       val manager = AppWidgetManager.getInstance(context)
       val ids = manager.getAppWidgetIds(ComponentName(context, CalorieWidgetProvider::class.java))
-      ids.forEach { updateWidget(context, manager, it) }
+      ids.forEach { updateWidget(context, manager, it, databasePath) }
     }
 
     private fun updateWidget(
       context: Context,
       appWidgetManager: AppWidgetManager,
-      appWidgetId: Int
+      appWidgetId: Int,
+      databasePath: String? = null
     ) {
-      val stats = readTodayStats(context)
+      val stats = readTodayStats(context, databasePath)
       val views = RemoteViews(context.packageName, R.layout.calorie_widget)
 
       views.setTextViewText(R.id.widget_calories, "${stats.calories} kcal")
@@ -65,11 +76,11 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
-    private fun readTodayStats(context: Context): WidgetStats {
+    private fun readTodayStats(context: Context, requestedDatabasePath: String?): WidgetStats {
       val today = DATE_FORMATTER.format(Date())
-      val databaseFile = context.getDatabasePath(DATABASE_NAME)
+      val databaseFile = findDatabaseFile(context, requestedDatabasePath)
 
-      if (!databaseFile.exists()) {
+      if (databaseFile == null) {
         return WidgetStats(0, null)
       }
 
@@ -92,7 +103,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
               SELECT calories
               FROM targets
               WHERE effective_from <= ?
-              ORDER BY effective_from DESC
+              ORDER BY effective_from DESC, rowid DESC
               LIMIT 1
             """.trimIndent(),
             arrayOf(today)
@@ -105,6 +116,22 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       } catch (_: Exception) {
         WidgetStats(0, null)
       }
+    }
+
+    private fun findDatabaseFile(context: Context, requestedDatabasePath: String?): File? {
+      val persistedDatabasePath = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getString(PREF_DATABASE_PATH, null)
+      val candidates = listOfNotNull(
+        requestedDatabasePath,
+        persistedDatabasePath,
+        File(context.filesDir, "SQLite/$DATABASE_NAME").path,
+        context.getDatabasePath(DATABASE_NAME).path
+      )
+
+      return candidates
+        .distinct()
+        .map { File(it) }
+        .firstOrNull { it.exists() }
     }
 
     private fun openAddFoodIntent(context: Context): PendingIntent {

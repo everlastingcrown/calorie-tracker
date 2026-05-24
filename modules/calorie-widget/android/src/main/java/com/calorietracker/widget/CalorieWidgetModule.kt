@@ -7,9 +7,9 @@ class CalorieWidgetModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CalorieWidget")
 
-    AsyncFunction("refresh") {
+    AsyncFunction("refresh") { databasePath: String ->
       val context = appContext.reactContext ?: return@AsyncFunction null
-      CalorieWidgetProvider.requestRefresh(context)
+      CalorieWidgetProvider.requestRefresh(context, databasePath)
       null
     }
   }
