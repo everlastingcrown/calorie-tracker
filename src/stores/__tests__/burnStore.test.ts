@@ -89,4 +89,35 @@ describe('burnStore', () => {
       findWebBurnEntriesByDateRange('2026-04-08', '2026-04-14').map((burn) => burn.id)
     ).toEqual(['burn-2', 'burn-1']);
   });
+
+  it('imports health calorie readings with a stable burn entry id', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const imported = useBurnStore.getState().importHealthReadings('2026-04-14', [
+      { type: 'active_calories', value: 120.4, date: '2026-04-14', source: 'Google Fit' },
+      { type: 'steps', value: 3000, date: '2026-04-14', source: 'Google Fit' },
+    ]);
+
+    expect(imported).toMatchObject({
+      id: 'health-google-fit-2026-04-14',
+      name: 'Google Fit calories',
+      caloriesBurned: 120,
+    });
+    expect(useBurnStore.getState().entries).toHaveLength(1);
+
+    useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'active_calories', value: 225, date: '2026-04-14', source: 'Google Fit' },
+      ]);
+
+    expect(useBurnStore.getState().entries).toMatchObject([
+      {
+        id: 'health-google-fit-2026-04-14',
+        caloriesBurned: 225,
+      },
+    ]);
+  });
 });

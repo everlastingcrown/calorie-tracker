@@ -41,7 +41,7 @@ export interface Target {
 }
 
 export interface HealthReading {
-  type: 'active_calories' | 'resting_calories' | 'steps';
+  type: 'active_calories' | 'resting_calories' | 'total_calories' | 'steps';
   value: number;
   date: string; // YYYY-MM-DD
   source: string;
