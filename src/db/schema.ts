@@ -1,9 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const CURRENT_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 
 interface TableInfoRow {
   name: string;
+}
+
+interface ForeignKeyListRow {
+  table: string;
 }
 
 function dropLegacyUserProfileCalorieTarget(db: SQLiteDatabase): void {
@@ -34,6 +38,37 @@ function dropLegacyUserProfileCalorieTarget(db: SQLiteDatabase): void {
   `);
 }
 
+function migrateMealComboItemsForeignKeys(db: SQLiteDatabase): void {
+  const foreignKeys = db.getAllSync<ForeignKeyListRow>('PRAGMA foreign_key_list(meal_combo_items)');
+  const hasComboReference = foreignKeys.some((foreignKey) => foreignKey.table === 'meal_combos');
+  const hasFoodReference = foreignKeys.some((foreignKey) => foreignKey.table === 'foods');
+
+  if (hasComboReference && hasFoodReference) return;
+
+  db.execSync(`
+    DROP TABLE IF EXISTS meal_combo_items_with_foreign_keys;
+
+    CREATE TABLE IF NOT EXISTS meal_combo_items_with_foreign_keys (
+      id TEXT PRIMARY KEY NOT NULL,
+      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
+      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
+      quantity_g REAL NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
+
+    INSERT INTO meal_combo_items_with_foreign_keys
+      (id, combo_id, food_id, quantity_g, sort_order)
+    SELECT id, combo_id, food_id, quantity_g, sort_order
+    FROM meal_combo_items;
+
+    DROP TABLE meal_combo_items;
+
+    ALTER TABLE meal_combo_items_with_foreign_keys RENAME TO meal_combo_items;
+
+    CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id ON meal_combo_items(combo_id);
+  `);
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -58,7 +93,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS diary_entries (
       id TEXT PRIMARY KEY NOT NULL,
-      food_id TEXT NOT NULL REFERENCES foods(id),
+      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
       date TEXT NOT NULL,
       meal_type TEXT NOT NULL,
       quantity_g REAL NOT NULL,
@@ -95,8 +130,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS meal_combo_items (
       id TEXT PRIMARY KEY NOT NULL,
-      combo_id TEXT NOT NULL,
-      food_id TEXT NOT NULL,
+      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
+      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
       quantity_g REAL NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0
     );
@@ -168,4 +203,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   );
 
   dropLegacyUserProfileCalorieTarget(db);
+  migrateMealComboItemsForeignKeys(db);
 }
