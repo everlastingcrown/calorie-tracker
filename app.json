@@ -59,9 +59,9 @@
     "extra": {
       "router": {},
       "googleOAuth": {
-        "webClientId": "",
+        "webClientId": "474543277353-139kgmltg7ana9371jchlhicv78rjbmj.apps.googleusercontent.com",
         "iosClientId": "",
-        "androidClientId": ""
+        "androidClientId": "474543277353-aq3719v1fm4pjukpfpr95rsh25g552ul.apps.googleusercontent.com"
       },
       "eas": {
         "projectId": "24a75096-ed67-48aa-ab06-647d755d1dc1"
