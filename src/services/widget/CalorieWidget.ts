@@ -1,8 +1,9 @@
 import { Platform } from 'react-native';
 import { requireNativeModule } from 'expo-modules-core';
+import { getDatabase } from '@/db/database';
 
 interface CalorieWidgetModule {
-  refresh: () => Promise<void>;
+  refresh: (databasePath: string) => Promise<void>;
 }
 
 let nativeModule: CalorieWidgetModule | null | undefined;
@@ -22,5 +23,12 @@ function getNativeModule(): CalorieWidgetModule | null {
 }
 
 export function refreshAndroidCalorieWidget(): void {
-  void getNativeModule()?.refresh();
+  const module = getNativeModule();
+  if (!module) return;
+
+  try {
+    void module.refresh(getDatabase().databasePath);
+  } catch {
+    // Widget refresh is best-effort and should not interrupt diary or target writes.
+  }
 }
