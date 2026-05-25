@@ -1,18 +1,34 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { initialiseSchema } from '../schema';
 
-function createMockDb(columns: string[]): SQLiteDatabase {
+function createMockDb({
+  mealComboForeignKeys = [{ table: 'meal_combos' }, { table: 'foods' }],
+  userProfileColumns,
+}: {
+  mealComboForeignKeys?: Array<{ table: string }>;
+  userProfileColumns: string[];
+}): SQLiteDatabase {
   return {
     execSync: jest.fn(),
     getFirstSync: jest.fn(),
-    getAllSync: jest.fn(() => columns.map((name) => ({ name }))),
+    getAllSync: jest.fn((sql: string) => {
+      if (sql.includes('PRAGMA table_info(user_profiles)')) {
+        return userProfileColumns.map((name) => ({ name }));
+      }
+      if (sql.includes('PRAGMA foreign_key_list(meal_combo_items)')) {
+        return mealComboForeignKeys;
+      }
+      return [];
+    }),
     runSync: jest.fn(),
   } as unknown as SQLiteDatabase;
 }
 
 describe('initialiseSchema', () => {
   it('creates user profiles without a calorie target column', () => {
-    const db = createMockDb(['id', 'preferred_units', 'dietary_preferences']);
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
 
     initialiseSchema(db);
 
@@ -24,16 +40,49 @@ describe('initialiseSchema', () => {
     expect(userProfilesSql).not.toContain('calorie_target');
   });
 
-  it('migrates legacy user profile rows away from calorie_target', () => {
-    const db = createMockDb(['id', 'calorie_target', 'preferred_units', 'dietary_preferences']);
+  it('creates food references with explicit delete behavior', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
 
     initialiseSchema(db);
 
-    expect(db.execSync).toHaveBeenLastCalledWith(
-      expect.stringContaining('DROP TABLE user_profiles')
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain(
+      'food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT'
+    );
+    expect(createSchemaSql).toContain(
+      'combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE'
+    );
+  });
+
+  it('migrates legacy user profile rows away from calorie_target', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'calorie_target', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const userProfileMigrationSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('DROP TABLE user_profiles'));
+    expect(userProfileMigrationSql).toContain('DROP TABLE user_profiles');
+    expect(userProfileMigrationSql).not.toContain('SELECT id, calorie_target');
+  });
+
+  it('migrates meal combo items that are missing foreign keys', () => {
+    const db = createMockDb({
+      mealComboForeignKeys: [],
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    expect(db.execSync).toHaveBeenCalledWith(
+      expect.stringContaining('meal_combo_items_with_foreign_keys')
     );
     expect(db.execSync).toHaveBeenLastCalledWith(
-      expect.not.stringContaining('SELECT id, calorie_target')
+      expect.stringContaining('CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id')
     );
   });
 });
