@@ -16,6 +16,7 @@ import {
   summarizePeriod,
   type DailyCalorieTotal,
 } from '@/utils/historyTrends';
+import { getTrendChartPoints, getTrendChartSegments } from '@/utils/trendChart';
 
 type TrendPeriod = 'week' | 'month';
 
@@ -60,47 +61,58 @@ function TrendLineChart({
   data: DailyCalorieTotal[];
   targetCalories: number | null;
 }) {
-  const maxCalories = Math.max(...data.map((day) => day.calories), targetCalories ?? 0, 1);
-  const points = data.map((day, index) => {
-    const x = data.length <= 1 ? 0 : (index / (data.length - 1)) * 100;
-    const y = (day.calories / maxCalories) * 100;
-    return { ...day, x, y };
-  });
+  const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
+  const { maxCalories, points } = useMemo(
+    () => getTrendChartPoints(data, targetCalories),
+    [data, targetCalories]
+  );
+  const segments = useMemo(
+    () => getTrendChartSegments(points, chartSize.width, chartSize.height),
+    [points, chartSize]
+  );
 
   return (
-    <View className="mt-4 h-44 rounded border border-gray-100 bg-white">
+    <View
+      testID="history-trend-chart"
+      className="mt-4 h-44 rounded border border-gray-100 bg-white"
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setChartSize((current) =>
+          current.width === width && current.height === height ? current : { width, height }
+        );
+      }}
+    >
       {targetCalories ? (
         <View
           className="absolute left-0 right-0 border-t border-dashed border-emerald-300"
           style={{ bottom: `${Math.min(100, (targetCalories / maxCalories) * 100)}%` }}
         />
       ) : null}
-      {points.slice(0, -1).map((point, index) => {
-        const next = points[index + 1];
-        const dx = next.x - point.x;
-        const dy = next.y - point.y;
-        const width = Math.sqrt(dx * dx + dy * dy);
-        const angle = Math.atan2(-dy, dx) * (180 / Math.PI);
-        return (
-          <View
-            key={`${point.date}-${next.date}`}
-            className="absolute h-0.5 bg-emerald-500"
-            style={{
-              left: `${point.x}%`,
-              bottom: `${point.y}%`,
-              width: `${width}%`,
-              transform: [{ rotate: `${angle}deg` }],
-              transformOrigin: '0 50%',
-            }}
-          />
-        );
-      })}
+      {segments.map((segment) => (
+        <View
+          key={segment.key}
+          testID="history-trend-segment"
+          className="absolute h-0.5 bg-emerald-500"
+          style={{
+            left: segment.left,
+            bottom: segment.bottom,
+            width: segment.width,
+            transform: [{ rotate: `${segment.angle}deg` }],
+            transformOrigin: '0 50%',
+          }}
+        />
+      ))}
       {points.map((point) => (
         <View
           key={point.date}
           accessibilityLabel={`${formatShortDate(point.date)} ${point.calories} calories`}
           className="absolute h-3 w-3 rounded-full border-2 border-white bg-emerald-600"
-          style={{ left: `${point.x}%`, bottom: `${point.y}%`, marginLeft: -6, marginBottom: -6 }}
+          style={{
+            left: `${point.xPercent}%`,
+            bottom: `${point.yPercent}%`,
+            marginLeft: -6,
+            marginBottom: -6,
+          }}
         />
       ))}
       <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
