@@ -56,6 +56,24 @@ describe('BurnRepository', () => {
     expect(repo.findByDate('2026-04-08')).toEqual([mockEntry]);
   });
 
+  it('returns all burn entries ordered by date and creation time', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([
+      {
+        id: mockEntry.id,
+        name: mockEntry.name,
+        date: mockEntry.date,
+        duration_minutes: mockEntry.durationMinutes,
+        calories_burned: mockEntry.caloriesBurned,
+        created_at: mockEntry.createdAt,
+      },
+    ]);
+
+    expect(repo.findAll()).toEqual([mockEntry]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining('ORDER BY date ASC, created_at ASC')
+    );
+  });
+
   it('returns burn entries within a date range', () => {
     (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
 

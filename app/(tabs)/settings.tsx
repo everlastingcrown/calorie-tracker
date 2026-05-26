@@ -139,7 +139,7 @@ function executeImport(
     const result = service.importData(rawData, mode);
     Alert.alert(
       'Import complete',
-      `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
+      `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.burnEntriesImported} burn entr${result.burnEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
     );
   } catch (err) {
     Alert.alert(
@@ -340,11 +340,12 @@ export default function SettingsScreen() {
 
       const foodCount = Array.isArray(rawData.foods) ? rawData.foods.length : 0;
       const entryCount = Array.isArray(rawData.diaryEntries) ? rawData.diaryEntries.length : 0;
+      const burnCount = Array.isArray(rawData.burnEntries) ? rawData.burnEntries.length : 0;
       const comboCount = Array.isArray(rawData.mealCombos) ? rawData.mealCombos.length : 0;
 
       Alert.alert(
         'Import backup',
-        `This backup contains ${foodCount} food${foodCount !== 1 ? 's' : ''}, ${entryCount} diary entr${entryCount !== 1 ? 'ies' : 'y'}, and ${comboCount} meal combo${comboCount !== 1 ? 's' : ''}.\n\nHow would you like to import?`,
+        `This backup contains ${foodCount} food${foodCount !== 1 ? 's' : ''}, ${entryCount} diary entr${entryCount !== 1 ? 'ies' : 'y'}, ${burnCount} burn entr${burnCount !== 1 ? 'ies' : 'y'}, and ${comboCount} meal combo${comboCount !== 1 ? 's' : ''}.\n\nHow would you like to import?`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
