@@ -4,7 +4,7 @@
     "slug": "calorie-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": ["calorie-tracker", "com.calorietracker.app"],
+    "scheme": "com.calorietracker.app",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,

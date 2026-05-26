@@ -16,7 +16,6 @@ import * as Google from 'expo-auth-session/providers/google';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
@@ -40,6 +39,9 @@ WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
 const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
+const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.calorietracker.app';
+const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
+const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
 const FIT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 interface GoogleOAuthConfig {
@@ -154,26 +156,34 @@ function executeImport(
 export default function SettingsScreen() {
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
-  const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest({
-    ...googleOAuthConfig,
-    clientId:
-      googleOAuthConfig.webClientId ??
-      googleOAuthConfig.iosClientId ??
-      googleOAuthConfig.androidClientId ??
-      'missing-google-oauth-client-id',
-    scopes: GOOGLE_DRIVE_SCOPES,
-    selectAccount: true,
-  });
-  const [fitGoogleRequest, fitGoogleResponse, promptFitGoogleSignIn] = Google.useAuthRequest({
-    ...googleOAuthConfig,
-    clientId:
-      googleOAuthConfig.webClientId ??
-      googleOAuthConfig.iosClientId ??
-      googleOAuthConfig.androidClientId ??
-      'missing-google-oauth-client-id',
-    scopes: GOOGLE_FIT_SCOPES,
-    selectAccount: true,
-  });
+  const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest(
+    {
+      ...googleOAuthConfig,
+      clientId:
+        googleOAuthConfig.webClientId ??
+        googleOAuthConfig.iosClientId ??
+        googleOAuthConfig.androidClientId ??
+        'missing-google-oauth-client-id',
+      redirectUri: Platform.OS === 'web' ? undefined : GOOGLE_AUTH_NATIVE_REDIRECT_URI,
+      scopes: GOOGLE_DRIVE_SCOPES,
+      selectAccount: true,
+    },
+    GOOGLE_AUTH_REDIRECT_OPTIONS
+  );
+  const [fitGoogleRequest, fitGoogleResponse, promptFitGoogleSignIn] = Google.useAuthRequest(
+    {
+      ...googleOAuthConfig,
+      clientId:
+        googleOAuthConfig.webClientId ??
+        googleOAuthConfig.iosClientId ??
+        googleOAuthConfig.androidClientId ??
+        'missing-google-oauth-client-id',
+      redirectUri: Platform.OS === 'web' ? undefined : GOOGLE_AUTH_NATIVE_REDIRECT_URI,
+      scopes: GOOGLE_FIT_SCOPES,
+      selectAccount: true,
+    },
+    GOOGLE_AUTH_REDIRECT_OPTIONS
+  );
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
@@ -406,25 +416,15 @@ export default function SettingsScreen() {
       setFitSyncing(true);
       setFitLastError(null);
       try {
-        const readings =
-          Platform.OS === 'android'
-            ? await (async () => {
-                const hasPermission = await healthService?.requestPermissions();
-                if (!hasPermission) throw new Error('Health Connect permission was not granted.');
-                setFitSignedIn(true);
-                return healthService?.getCaloriesBurned(date) ?? [];
-              })()
-            : await (async () => {
-                const token = providedAccessToken ?? fitAccessToken;
-                if (!token) {
-                  await handleFitSignIn();
-                  return null;
-                }
-                setFitSignedIn(true);
-                return new GoogleFitWebService().getCaloriesBurned(token, date);
-              })();
+        const token = providedAccessToken ?? fitAccessToken;
+        if (!token) {
+          await handleFitSignIn();
+          return;
+        }
 
-        if (readings === null) return;
+        setFitSignedIn(true);
+        const readings = await new GoogleFitWebService().getCaloriesBurned(token, date);
+
         const imported = importHealthReadings(date, readings);
         const syncedAt = new Date().toISOString();
         setFitLastSyncedAt(syncedAt);
