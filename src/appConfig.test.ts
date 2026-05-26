@@ -2,9 +2,7 @@ import appConfig from '../app.json';
 
 describe('Expo Android build config', () => {
   it('registers the Android OAuth redirect scheme used by Expo Google auth', () => {
-    expect(appConfig.expo.scheme).toEqual(
-      expect.arrayContaining(['calorie-tracker', 'com.calorietracker.app'])
-    );
+    expect(appConfig.expo.scheme).toBe('com.calorietracker.app');
   });
 
   it('uses the Expo Health Connect plugin so permission requests have an activity handler', () => {
