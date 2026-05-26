@@ -48,6 +48,14 @@ function findAllEntries(): DiaryEntry[] {
   return new DiaryRepository(getDatabase()).findAll();
 }
 
+function findEntriesForWeek(endDate: string): DiaryEntry[] {
+  const startDate = weekStartDate(endDate);
+  if (Platform.OS === 'web') {
+    return findWebEntriesByDateRange(startDate, endDate);
+  }
+  return new DiaryRepository(getDatabase()).findByDateRange(startDate, endDate);
+}
+
 export const useDiaryStore = create<DiaryState>((set) => ({
   entries: [],
   selectedDate: localDateStr(),
@@ -77,8 +85,8 @@ export const useDiaryStore = create<DiaryState>((set) => ({
             ? [...state.entries, entry]
             : state.entries,
       weeklyEntries:
-        Platform.OS === 'web' && isInWeek(entry.date, state.selectedDate)
-          ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+        Platform.OS !== 'web' || isInWeek(entry.date, state.selectedDate)
+          ? findEntriesForWeek(state.selectedDate)
           : state.weeklyEntries,
       historyEntries: findAllEntries(),
     }));
@@ -96,10 +104,7 @@ export const useDiaryStore = create<DiaryState>((set) => ({
         Platform.OS === 'web'
           ? findWebEntriesByDate(state.selectedDate)
           : state.entries.filter((e) => e.id !== id),
-      weeklyEntries:
-        Platform.OS === 'web'
-          ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
-          : state.weeklyEntries,
+      weeklyEntries: findEntriesForWeek(state.selectedDate),
       historyEntries: findAllEntries(),
     }));
   },
@@ -116,21 +121,12 @@ export const useDiaryStore = create<DiaryState>((set) => ({
         Platform.OS === 'web'
           ? findWebEntriesByDate(state.selectedDate)
           : state.entries.map((e) => (e.id === id ? { ...e, quantityG } : e)),
-      weeklyEntries:
-        Platform.OS === 'web'
-          ? findWebEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
-          : state.weeklyEntries,
+      weeklyEntries: findEntriesForWeek(state.selectedDate),
       historyEntries: findAllEntries(),
     }));
   },
   loadWeeklyData: (endDate) => {
-    const startDate = weekStartDate(endDate);
-    if (Platform.OS === 'web') {
-      set({ weeklyEntries: findWebEntriesByDateRange(startDate, endDate) });
-      return;
-    }
-    const repo = new DiaryRepository(getDatabase());
-    set({ weeklyEntries: repo.findByDateRange(startDate, endDate) });
+    set({ weeklyEntries: findEntriesForWeek(endDate) });
   },
   loadHistoryData: () => {
     if (Platform.OS === 'web') {
