@@ -1,6 +1,13 @@
 import type { DiaryEntry } from '@/types';
+import {
+  clearWebStorageKeyForTests,
+  readWebStorageArray,
+  writeWebStorageArray,
+} from '@/stores/webStorage';
 
-let webEntries: DiaryEntry[] = [];
+const STORAGE_KEY = 'diary-entries';
+
+let webEntries: DiaryEntry[] = readWebStorageArray<DiaryEntry>(STORAGE_KEY);
 
 function entriesForDate(entries: DiaryEntry[], date: string): DiaryEntry[] {
   return entries
@@ -28,16 +35,20 @@ export function findAllWebEntries(): DiaryEntry[] {
 
 export function addWebDiaryEntry(entry: DiaryEntry): void {
   webEntries = [...webEntries, entry];
+  writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 
 export function removeWebDiaryEntry(id: string): void {
   webEntries = webEntries.filter((entry) => entry.id !== id);
+  writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 
 export function updateWebDiaryEntryQuantity(id: string, quantityG: number): void {
   webEntries = webEntries.map((entry) => (entry.id === id ? { ...entry, quantityG } : entry));
+  writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 
 export function clearWebDiaryEntriesForTests(): void {
   webEntries = [];
+  clearWebStorageKeyForTests(STORAGE_KEY);
 }

@@ -1,6 +1,13 @@
 import type { BurnEntry } from '@/types';
+import {
+  clearWebStorageKeyForTests,
+  readWebStorageArray,
+  writeWebStorageArray,
+} from '@/stores/webStorage';
 
-let webBurnEntries: BurnEntry[] = [];
+const STORAGE_KEY = 'burn-entries';
+
+let webBurnEntries: BurnEntry[] = readWebStorageArray<BurnEntry>(STORAGE_KEY);
 
 function entriesForDate(entries: BurnEntry[], date: string): BurnEntry[] {
   return entries
@@ -24,12 +31,15 @@ export function findWebBurnEntriesByDateRange(startDate: string, endDate: string
 
 export function addWebBurnEntry(entry: BurnEntry): void {
   webBurnEntries = [...webBurnEntries, entry];
+  writeWebStorageArray(STORAGE_KEY, webBurnEntries);
 }
 
 export function removeWebBurnEntry(id: string): void {
   webBurnEntries = webBurnEntries.filter((entry) => entry.id !== id);
+  writeWebStorageArray(STORAGE_KEY, webBurnEntries);
 }
 
 export function clearWebBurnEntriesForTests(): void {
   webBurnEntries = [];
+  clearWebStorageKeyForTests(STORAGE_KEY);
 }

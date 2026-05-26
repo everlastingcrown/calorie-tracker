@@ -1,4 +1,5 @@
 import type { BurnEntry } from '@/types';
+import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 const mockBurnRepository = {
   create: jest.fn(),
@@ -88,6 +89,24 @@ describe('burnStore', () => {
     expect(
       findWebBurnEntriesByDateRange('2026-04-08', '2026-04-14').map((burn) => burn.id)
     ).toEqual(['burn-2', 'burn-1']);
+  });
+
+  it('loads persisted web burn entries after the module is reloaded', () => {
+    installMockLocalStorage();
+    jest.resetModules();
+    const { addWebBurnEntry, clearWebBurnEntriesForTests } =
+      require('../webBurnEntries') as typeof import('../webBurnEntries');
+    clearWebBurnEntriesForTests();
+
+    addWebBurnEntry(entry('burn-persisted', '2026-04-14'));
+
+    jest.resetModules();
+    const reloaded = require('../webBurnEntries') as typeof import('../webBurnEntries');
+
+    expect(reloaded.findWebBurnEntriesByDate('2026-04-14').map((burn) => burn.id)).toEqual([
+      'burn-persisted',
+    ]);
+    reloaded.clearWebBurnEntriesForTests();
   });
 
   it('imports health calorie readings with a stable burn entry id', () => {

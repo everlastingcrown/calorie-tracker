@@ -8,6 +8,7 @@ import {
   updateWebDiaryEntryQuantity,
 } from '../webDiaryEntries';
 import type { DiaryEntry } from '@/types';
+import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 function entry(id: string, date: string, createdAt: string): DiaryEntry {
   return {
@@ -46,5 +47,18 @@ describe('webDiaryEntries', () => {
 
     removeWebDiaryEntry('entry-1');
     expect(findWebEntriesByDateRange('2026-04-08', '2026-04-14')).toEqual([]);
+  });
+
+  it('loads persisted entries after the module is reloaded', () => {
+    installMockLocalStorage();
+    jest.resetModules();
+    const initial = require('../webDiaryEntries') as typeof import('../webDiaryEntries');
+    initial.addWebDiaryEntry(entry('persisted', '2026-04-14', '2026-04-14T12:00:00.000Z'));
+
+    jest.resetModules();
+    const reloaded = require('../webDiaryEntries') as typeof import('../webDiaryEntries');
+
+    expect(reloaded.findWebEntriesByDate('2026-04-14').map((e) => e.id)).toEqual(['persisted']);
+    reloaded.clearWebDiaryEntriesForTests();
   });
 });
