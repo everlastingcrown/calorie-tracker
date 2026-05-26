@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { MealComboRepository } from '@/db/repositories/MealComboRepository';
 import { getDatabase } from '@/db/database';
+import {
+  addWebMealCombo,
+  findAllWebMealComboItems,
+  findAllWebMealCombos,
+  removeWebMealCombo,
+  updateWebMealCombo,
+} from '@/stores/webMealCombos';
 import type { MealCombo, MealComboItem } from '@/types';
 
 function generateId(): string {
@@ -22,7 +29,13 @@ export const useMealComboStore = create<MealComboState>((set, get) => ({
   comboItems: [],
 
   loadCombos: () => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      set({
+        combos: findAllWebMealCombos(),
+        comboItems: findAllWebMealComboItems(),
+      });
+      return;
+    }
     const repo = new MealComboRepository(getDatabase());
     set({ combos: repo.findAll(), comboItems: repo.findAllItems() });
   },
@@ -43,6 +56,8 @@ export const useMealComboStore = create<MealComboState>((set, get) => ({
       const repo = new MealComboRepository(getDatabase());
       repo.create(combo);
       for (const item of comboItems) repo.addItem(item);
+    } else {
+      addWebMealCombo(combo, comboItems);
     }
 
     set((state) => ({
@@ -70,6 +85,8 @@ export const useMealComboStore = create<MealComboState>((set, get) => ({
         id,
         newItems.map(({ comboId: _c, ...rest }) => rest)
       );
+    } else {
+      updateWebMealCombo(id, name, now, newItems);
     }
 
     set((state) => ({
@@ -84,6 +101,8 @@ export const useMealComboStore = create<MealComboState>((set, get) => ({
     if (Platform.OS !== 'web') {
       const repo = new MealComboRepository(getDatabase());
       repo.delete(id);
+    } else {
+      removeWebMealCombo(id);
     }
     set((state) => ({
       combos: state.combos.filter((c) => c.id !== id),

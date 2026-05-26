@@ -1,4 +1,6 @@
 import type { Food } from '@/types';
+import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
+import { addWebFood, clearWebFoodsForTests } from '../webFoods';
 
 const mockFoodRepository = {
   create: jest.fn(),
@@ -13,22 +15,21 @@ const mockFoodRepository = {
 
 function loadFoodStore(platform: 'android' | 'web'): typeof import('../foodStore').useFoodStore {
   jest.resetModules();
-  jest.doMock('react-native', () => ({
-    __esModule: true,
-    Platform: { OS: platform },
-  }));
-  jest.doMock('react-native/Libraries/Utilities/Platform', () => ({
-    __esModule: true,
-    default: { OS: platform },
-    OS: platform,
-  }));
-  jest.doMock('@/db/database', () => ({
-    getDatabase: jest.fn(() => ({})),
-  }));
-  jest.doMock('@/db/repositories/FoodRepository', () => ({
-    FoodRepository: jest.fn(() => mockFoodRepository),
-  }));
-  return require('../foodStore').useFoodStore;
+  let useFoodStore: typeof import('../foodStore').useFoodStore;
+  jest.isolateModules(() => {
+    jest.doMock('react-native', () => ({
+      __esModule: true,
+      Platform: { OS: platform },
+    }));
+    jest.doMock('@/db/database', () => ({
+      getDatabase: jest.fn(() => ({})),
+    }));
+    jest.doMock('@/db/repositories/FoodRepository', () => ({
+      FoodRepository: jest.fn(() => mockFoodRepository),
+    }));
+    useFoodStore = require('../foodStore').useFoodStore;
+  });
+  return useFoodStore!;
 }
 
 function food(source: Food['source']): Food {
@@ -49,6 +50,8 @@ function food(source: Food['source']): Food {
 describe('foodStore library foods', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    installMockLocalStorage();
+    globalThis.localStorage.clear();
     mockFoodRepository.findAll.mockReturnValue([]);
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
@@ -88,5 +91,22 @@ describe('foodStore library foods', () => {
 
     expect(useFoodStore.getState().foods).toEqual([libraryFood]);
     expect(useFoodStore.getState().allFoods).toEqual([libraryFood, quickAddFood]);
+  });
+
+  it('persists web foods and reloads them into a fresh store module', () => {
+    const libraryFood = food('user');
+    const quickAddFood = food('quick_add');
+
+    clearWebFoodsForTests();
+    addWebFood(libraryFood);
+    addWebFood(quickAddFood);
+
+    expect(globalThis.localStorage.getItem('calorie-tracker:foods')).not.toBeNull();
+
+    jest.resetModules();
+    const reloaded = require('../webFoods') as typeof import('../webFoods');
+
+    expect(reloaded.findAllWebFoods()).toEqual([libraryFood]);
+    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual([libraryFood, quickAddFood]);
   });
 });

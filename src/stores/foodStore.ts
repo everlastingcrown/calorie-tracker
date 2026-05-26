@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { FoodRepository } from '@/db/repositories/FoodRepository';
 import { getDatabase } from '@/db/database';
+import {
+  addWebFood,
+  findAllWebFoods,
+  findAllWebFoodsIncludingQuickAdd,
+  removeWebFood,
+  updateWebFood,
+} from '@/stores/webFoods';
 import type { Food } from '@/types';
 import type { FoodUsageStat } from '@/utils/searchRanking';
 
@@ -25,7 +32,10 @@ export const useFoodStore = create<FoodState>((set) => ({
   recentFoods: [],
   usageStats: new Map(),
   loadFoods: () => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      set({ foods: findAllWebFoods(), allFoods: findAllWebFoodsIncludingQuickAdd() });
+      return;
+    }
     const repo = new FoodRepository(getDatabase());
     set({ foods: repo.findAll(), allFoods: repo.findAllIncludingQuickAdd() });
   },
@@ -33,6 +43,8 @@ export const useFoodStore = create<FoodState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new FoodRepository(getDatabase());
       repo.create(food);
+    } else {
+      addWebFood(food);
     }
     set((state) => ({
       foods: food.source === 'quick_add' ? state.foods : [...state.foods, food],
@@ -43,6 +55,8 @@ export const useFoodStore = create<FoodState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new FoodRepository(getDatabase());
       repo.update(food);
+    } else {
+      updateWebFood(food);
     }
     set((state) => ({
       foods: state.foods.map((f) => (f.id === food.id ? food : f)),
@@ -55,6 +69,8 @@ export const useFoodStore = create<FoodState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new FoodRepository(getDatabase());
       repo.delete(id);
+    } else {
+      removeWebFood(id);
     }
     set((state) => ({
       foods: state.foods.filter((f) => f.id !== id),
@@ -64,7 +80,10 @@ export const useFoodStore = create<FoodState>((set) => ({
     }));
   },
   loadFrequentAndRecent: () => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      set({ frequentFoods: [], recentFoods: [], usageStats: new Map() });
+      return;
+    }
     const repo = new FoodRepository(getDatabase());
     set({
       frequentFoods: repo.findFrequent(),
