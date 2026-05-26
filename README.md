@@ -105,6 +105,8 @@ eas build --platform android --profile preview
 
 If Google sign-in opens but returns an OAuth error, check that the Google Cloud client ID matches the platform, package name or bundle ID, signing SHA-1, and redirect URI for the build being tested.
 
+For Android standalone and development builds, Expo's Google auth provider redirects to `com.calorietracker.app:/oauthredirect`. Keep `com.calorietracker.app` in `expo.scheme` so Android can route that redirect back into the app after consent.
+
 ## Building the Android APK
 
 There are two ways to build: locally on your machine, or in the cloud via Expo Application Services (EAS).

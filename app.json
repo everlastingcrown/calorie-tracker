@@ -4,7 +4,7 @@
     "slug": "calorie-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "calorie-tracker",
+    "scheme": ["calorie-tracker", "com.calorietracker.app"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
@@ -34,7 +34,7 @@
       "expo-router",
       "expo-sqlite",
       "expo-secure-store",
-      "react-native-health-connect",
+      "expo-health-connect",
       [
         "expo-build-properties",
         {
