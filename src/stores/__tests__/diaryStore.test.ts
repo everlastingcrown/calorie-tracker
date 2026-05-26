@@ -51,8 +51,7 @@ function entry(id: string, date = '2026-04-14', quantityG = 100): DiaryEntry {
 
 describe('diaryStore history data', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockDiaryRepository.findAll.mockReset();
+    Object.values(mockDiaryRepository).forEach((mock) => mock.mockReset());
   });
 
   it('refreshes native history from the repository after diary mutations', () => {
@@ -75,5 +74,43 @@ describe('diaryStore history data', () => {
     useDiaryStore.getState().removeEntry(originalEntry.id);
     expect(useDiaryStore.getState().historyEntries).toEqual([]);
     expect(DiaryRepository).toHaveBeenCalled();
+  });
+
+  it('refreshes native weekly entries from the repository after diary mutations', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const originalEntry = entry('entry-1');
+    const updatedEntry = entry('entry-1', '2026-04-14', 250);
+
+    mockDiaryRepository.findAll.mockReturnValue([]);
+    mockDiaryRepository.findByDateRange
+      .mockReturnValueOnce([originalEntry])
+      .mockReturnValueOnce([updatedEntry])
+      .mockReturnValueOnce([]);
+
+    useDiaryStore.setState({ selectedDate: '2026-04-14' });
+
+    useDiaryStore.getState().addEntry(originalEntry);
+    expect(useDiaryStore.getState().weeklyEntries).toEqual([originalEntry]);
+
+    useDiaryStore.getState().updateEntry(originalEntry.id, 250);
+    expect(useDiaryStore.getState().weeklyEntries).toEqual([updatedEntry]);
+
+    useDiaryStore.getState().removeEntry(originalEntry.id);
+    expect(useDiaryStore.getState().weeklyEntries).toEqual([]);
+    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
+      1,
+      '2026-04-08',
+      '2026-04-14'
+    );
+    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
+      2,
+      '2026-04-08',
+      '2026-04-14'
+    );
+    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
+      3,
+      '2026-04-08',
+      '2026-04-14'
+    );
   });
 });
