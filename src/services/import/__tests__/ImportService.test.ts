@@ -36,6 +36,16 @@ const validV2Backup = {
       createdAt: '2026-05-01T12:00:00.000Z',
     },
   ],
+  burnEntries: [
+    {
+      id: 'burn-1',
+      name: 'Walking',
+      date: '2026-05-01',
+      durationMinutes: 45,
+      caloriesBurned: 160,
+      createdAt: '2026-05-01T18:00:00.000Z',
+    },
+  ],
   targets: [
     {
       id: 'target-1',
@@ -137,10 +147,14 @@ describe('ImportService', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('DELETE FROM diary_entries')
       );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM burn_entries')
+      );
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'));
 
       expect(result.foodsImported).toBe(1);
       expect(result.diaryEntriesImported).toBe(1);
+      expect(result.burnEntriesImported).toBe(1);
       expect(result.targetsImported).toBe(1);
       expect(result.userProfileImported).toBe(1);
       expect(result.mealCombosImported).toBe(1);
@@ -154,6 +168,7 @@ describe('ImportService', () => {
 
       expect(result.foodsImported).toBe(0);
       expect(result.diaryEntriesImported).toBe(0);
+      expect(result.burnEntriesImported).toBe(0);
       expect(result.targetsImported).toBe(0);
       expect(result.mealCombosImported).toBe(0);
     });
@@ -193,6 +208,7 @@ describe('ImportService', () => {
 
       expect(result.foodsImported).toBe(1);
       expect(result.diaryEntriesImported).toBe(1);
+      expect(result.burnEntriesImported).toBe(0);
       expect(result.mealCombosImported).toBe(0);
     });
 
@@ -239,6 +255,15 @@ describe('ImportService', () => {
       };
       const raw = service.parse(JSON.stringify(badBackup));
       expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid diary entry');
+    });
+
+    it('throws when a burn entry is missing required fields', () => {
+      const badBackup = {
+        ...validV2Backup,
+        burnEntries: [{ id: 'burn-1', name: 'Walking' }],
+      };
+      const raw = service.parse(JSON.stringify(badBackup));
+      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid burn entry');
     });
 
     it('throws when a meal combo is missing updatedAt', () => {

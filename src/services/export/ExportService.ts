@@ -4,13 +4,23 @@ import { DiaryRepository } from '@/db/repositories/DiaryRepository';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
 import { UserProfileRepository } from '@/db/repositories/UserProfileRepository';
 import { MealComboRepository } from '@/db/repositories/MealComboRepository';
-import type { Food, DiaryEntry, Target, UserProfile, MealCombo, MealComboItem } from '@/types';
+import { BurnRepository } from '@/db/repositories/BurnRepository';
+import type {
+  Food,
+  DiaryEntry,
+  BurnEntry,
+  Target,
+  UserProfile,
+  MealCombo,
+  MealComboItem,
+} from '@/types';
 
 export interface ExportData {
   exportedAt: string;
-  version: 2;
+  version: 3;
   foods: Food[];
   diaryEntries: DiaryEntry[];
+  burnEntries: BurnEntry[];
   targets: Target[];
   userProfile: UserProfile | null;
   mealCombos: MealCombo[];
@@ -20,6 +30,7 @@ export interface ExportData {
 export class ExportService {
   private foodRepo: FoodRepository;
   private diaryRepo: DiaryRepository;
+  private burnRepo: BurnRepository;
   private targetsRepo: TargetsRepository;
   private profileRepo: UserProfileRepository;
   private comboRepo: MealComboRepository;
@@ -27,6 +38,7 @@ export class ExportService {
   constructor(db: SQLiteDatabase) {
     this.foodRepo = new FoodRepository(db);
     this.diaryRepo = new DiaryRepository(db);
+    this.burnRepo = new BurnRepository(db);
     this.targetsRepo = new TargetsRepository(db);
     this.profileRepo = new UserProfileRepository(db);
     this.comboRepo = new MealComboRepository(db);
@@ -35,9 +47,10 @@ export class ExportService {
   exportAsJson(): string {
     const data: ExportData = {
       exportedAt: new Date().toISOString(),
-      version: 2,
+      version: 3,
       foods: this.foodRepo.findAllIncludingQuickAdd(),
       diaryEntries: this.diaryRepo.findAll(),
+      burnEntries: this.burnRepo.findAll(),
       targets: this.targetsRepo.findAll(),
       userProfile: this.profileRepo.find(),
       mealCombos: this.comboRepo.findAll(),

@@ -40,6 +40,13 @@ export class BurnRepository {
     );
   }
 
+  findAll(): BurnEntry[] {
+    const rows = this.db.getAllSync<BurnRow>(
+      'SELECT * FROM burn_entries ORDER BY date ASC, created_at ASC'
+    );
+    return rows.map(rowToEntry);
+  }
+
   findByDate(date: string): BurnEntry[] {
     const rows = this.db.getAllSync<BurnRow>(
       'SELECT * FROM burn_entries WHERE date = ? ORDER BY created_at ASC',

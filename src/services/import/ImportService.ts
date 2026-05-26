@@ -4,13 +4,23 @@ import { DiaryRepository } from '@/db/repositories/DiaryRepository';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
 import { UserProfileRepository } from '@/db/repositories/UserProfileRepository';
 import { MealComboRepository } from '@/db/repositories/MealComboRepository';
-import type { Food, DiaryEntry, Target, UserProfile, MealCombo, MealComboItem } from '@/types';
+import { BurnRepository } from '@/db/repositories/BurnRepository';
+import type {
+  Food,
+  DiaryEntry,
+  BurnEntry,
+  Target,
+  UserProfile,
+  MealCombo,
+  MealComboItem,
+} from '@/types';
 
 export type ImportMode = 'overwrite' | 'merge';
 
 export interface ImportResult {
   foodsImported: number;
   diaryEntriesImported: number;
+  burnEntriesImported: number;
   targetsImported: number;
   userProfileImported: number;
   mealCombosImported: number;
@@ -22,6 +32,7 @@ interface RawExport {
   exportedAt?: unknown;
   foods?: unknown;
   diaryEntries?: unknown;
+  burnEntries?: unknown;
   targets?: unknown;
   userProfile?: unknown;
   mealCombos?: unknown;
@@ -102,6 +113,29 @@ function validateDiaryEntry(item: unknown): DiaryEntry {
     date: e.date,
     mealType: e.mealType as DiaryEntry['mealType'],
     quantityG: e.quantityG,
+    createdAt: e.createdAt,
+  };
+}
+
+function validateBurnEntry(item: unknown): BurnEntry {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid burn entry');
+  const e = item as Record<string, unknown>;
+  if (
+    !isString(e.id) ||
+    !isString(e.name) ||
+    !isString(e.date) ||
+    !isNumber(e.durationMinutes) ||
+    !isNumber(e.caloriesBurned) ||
+    !isString(e.createdAt)
+  ) {
+    throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
+  }
+  return {
+    id: e.id,
+    name: e.name,
+    date: e.date,
+    durationMinutes: e.durationMinutes,
+    caloriesBurned: e.caloriesBurned,
     createdAt: e.createdAt,
   };
 }
@@ -189,6 +223,7 @@ export class ImportService {
   private db: SQLiteDatabase;
   private foodRepo: FoodRepository;
   private diaryRepo: DiaryRepository;
+  private burnRepo: BurnRepository;
   private targetsRepo: TargetsRepository;
   private profileRepo: UserProfileRepository;
   private comboRepo: MealComboRepository;
@@ -197,6 +232,7 @@ export class ImportService {
     this.db = db;
     this.foodRepo = new FoodRepository(db);
     this.diaryRepo = new DiaryRepository(db);
+    this.burnRepo = new BurnRepository(db);
     this.targetsRepo = new TargetsRepository(db);
     this.profileRepo = new UserProfileRepository(db);
     this.comboRepo = new MealComboRepository(db);
@@ -217,7 +253,7 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (version !== 1 && version !== 2) {
+    if (version !== 1 && version !== 2 && version !== 3) {
       throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
     }
     return parsed as RawExport;
@@ -226,6 +262,7 @@ export class ImportService {
   importData(raw: RawExport, mode: ImportMode): ImportResult {
     const foods = validateArray(raw.foods, validateFood);
     const diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
+    const burnEntries = validateArray(raw.burnEntries, validateBurnEntry);
     const targets = validateArray(raw.targets, validateTarget);
     const userProfile = raw.userProfile != null ? validateUserProfile(raw.userProfile) : null;
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
@@ -234,6 +271,7 @@ export class ImportService {
     const result: ImportResult = {
       foodsImported: 0,
       diaryEntriesImported: 0,
+      burnEntriesImported: 0,
       targetsImported: 0,
       userProfileImported: 0,
       mealCombosImported: 0,
@@ -253,6 +291,14 @@ export class ImportService {
         try {
           this.diaryRepo.create(entry);
           result.diaryEntriesImported++;
+        } catch {
+          // skip duplicate IDs
+        }
+      }
+      for (const entry of burnEntries) {
+        try {
+          this.burnRepo.create(entry);
+          result.burnEntriesImported++;
         } catch {
           // skip duplicate IDs
         }
@@ -305,6 +351,7 @@ export class ImportService {
     this.db.runSync('DELETE FROM meal_combo_items');
     this.db.runSync('DELETE FROM meal_combos');
     this.db.runSync('DELETE FROM diary_entries');
+    this.db.runSync('DELETE FROM burn_entries');
     this.db.runSync('DELETE FROM foods');
     this.db.runSync('DELETE FROM targets');
     this.db.runSync('DELETE FROM user_profiles');
