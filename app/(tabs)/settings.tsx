@@ -17,6 +17,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
+import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
@@ -61,7 +62,9 @@ function getGoogleOAuthConfig(): GoogleOAuthConfig {
 }
 
 function hasGoogleOAuthConfig(config: GoogleOAuthConfig): boolean {
-  return Boolean(config.webClientId || config.iosClientId || config.androidClientId);
+  if (Platform.OS === 'web') return Boolean(config.webClientId);
+  if (Platform.OS === 'ios') return Boolean(config.iosClientId);
+  return Boolean(config.androidClientId);
 }
 
 function localDateStr(): string {
@@ -396,8 +399,33 @@ export default function SettingsScreen() {
       );
       return;
     }
+    if (Platform.OS !== 'web') {
+      try {
+        const token = await signInWithGoogleNative(googleOAuthConfig, GOOGLE_DRIVE_SCOPES);
+        if (!token) return;
+
+        const service = new GoogleDriveSyncService(getDatabase());
+        await service.saveToken({ accessToken: token.accessToken, expiresAt: null });
+        setDriveSignedIn(true);
+        setDriveSyncing(true);
+        const status = await service.syncNow(token.accessToken);
+        setDriveStatus(status);
+        setDriveSignedIn(status.state !== 'signed_out');
+        if (status.state === 'error') {
+          Alert.alert('Google Drive sync failed', status.lastError ?? 'Unable to sync.');
+        }
+      } catch (error) {
+        Alert.alert(
+          'Google sign-in failed',
+          error instanceof Error ? error.message : 'Unable to sign in with Google.'
+        );
+      } finally {
+        setDriveSyncing(false);
+      }
+      return;
+    }
     await promptDriveGoogleSignIn();
-  }, [isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
+  }, [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
 
   const handleFitSignIn = useCallback(async () => {
     if (!isGoogleOAuthConfigured) {
@@ -407,8 +435,33 @@ export default function SettingsScreen() {
       );
       return;
     }
+    if (Platform.OS !== 'web') {
+      const date = localDateStr();
+      setFitSyncing(true);
+      setFitLastError(null);
+      try {
+        const token = await signInWithGoogleNative(googleOAuthConfig, GOOGLE_FIT_SCOPES);
+        if (!token) return;
+
+        setFitAccessToken(token.accessToken);
+        setFitSignedIn(true);
+        const readings = await new GoogleFitWebService().getCaloriesBurned(token.accessToken, date);
+        const imported = importHealthReadings(date, readings);
+        setFitLastSyncedAt(new Date().toISOString());
+        if (!imported) {
+          setFitLastError('No Google Fit calorie burn found for today.');
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to sign in with Google.';
+        setFitLastError(message);
+        Alert.alert('Google sign-in failed', message);
+      } finally {
+        setFitSyncing(false);
+      }
+      return;
+    }
     await promptFitGoogleSignIn();
-  }, [isGoogleOAuthConfigured, promptFitGoogleSignIn]);
+  }, [googleOAuthConfig, importHealthReadings, isGoogleOAuthConfigured, promptFitGoogleSignIn]);
 
   const handleFitSync = useCallback(
     async (providedAccessToken?: string) => {
@@ -703,7 +756,7 @@ export default function SettingsScreen() {
             {!driveSignedIn ? (
               <Pressable
                 onPress={handleGoogleSignIn}
-                disabled={!driveGoogleRequest}
+                disabled={false}
                 className="bg-blue-600 rounded-xl py-3 px-5 items-center"
                 accessibilityRole="button"
                 accessibilityLabel="Sign in with Google"

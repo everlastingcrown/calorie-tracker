@@ -103,9 +103,7 @@ eas build --platform android --profile preview --local
 eas build --platform android --profile preview
 ```
 
-If Google sign-in opens but returns an OAuth error, check that the Google Cloud client ID matches the platform, package name or bundle ID, signing SHA-1, and redirect URI for the build being tested.
-
-For Android standalone and development builds, Expo's Google auth provider redirects to `com.calorietracker.app:/oauthredirect`. Keep `com.calorietracker.app` as the single `expo.scheme` value so Android can route that redirect back into the app after consent and Expo Linking does not choose a different scheme.
+If Google sign-in opens but returns an OAuth error, check that the Google Cloud client ID matches the platform, package name or bundle ID, and signing SHA-1 for the build being tested. Android and iOS Drive/Fit sign-in use the native Google Sign-In SDK, so they do not rely on an Expo AuthSession redirect after consent. Web still uses Expo AuthSession and must keep the matching web redirect URI registered in Google Cloud.
 
 ## Building the Android APK
 

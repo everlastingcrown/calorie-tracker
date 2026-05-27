@@ -1,7 +1,7 @@
 import appConfig from '../app.json';
 
 describe('Expo Android build config', () => {
-  it('registers the Android OAuth redirect scheme used by Expo Google auth', () => {
+  it('keeps the Android app scheme aligned with the package name', () => {
     expect(appConfig.expo.scheme).toBe('com.calorietracker.app');
   });
 
