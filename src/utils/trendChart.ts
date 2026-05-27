@@ -16,15 +16,17 @@ export interface TrendChartSegment {
 export function getTrendChartPoints(
   data: DailyCalorieTotal[],
   targetCalories: number | null
-): { maxCalories: number; points: TrendChartPoint[] } {
+): { minCalories: number; maxCalories: number; points: TrendChartPoint[] } {
+  const minCalories = Math.min(...data.map((day) => day.calories), 0);
   const maxCalories = Math.max(...data.map((day) => day.calories), targetCalories ?? 0, 1);
+  const calorieRange = Math.max(1, maxCalories - minCalories);
   const points = data.map((day, index) => {
     const xPercent = data.length <= 1 ? 0 : (index / (data.length - 1)) * 100;
-    const yPercent = (day.calories / maxCalories) * 100;
+    const yPercent = ((day.calories - minCalories) / calorieRange) * 100;
     return { ...day, xPercent, yPercent };
   });
 
-  return { maxCalories, points };
+  return { minCalories, maxCalories, points };
 }
 
 export function getTrendChartSegments(

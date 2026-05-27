@@ -1,8 +1,10 @@
-import type { DiaryEntry, Food } from '@/types';
+import type { BurnEntry, DiaryEntry, Food } from '@/types';
 
 export interface DailyCalorieTotal {
   date: string;
   calories: number;
+  consumedCalories?: number;
+  burnedCalories?: number;
 }
 
 export interface PeriodSummary {
@@ -45,10 +47,17 @@ export function getMonthDateRange(anchorDate: string): string[] {
   return dates;
 }
 
-export function getHistoryDateRange(entries: DiaryEntry[], today: string): string[] {
-  if (entries.length === 0) return [today];
+export function getHistoryDateRange(
+  entries: DiaryEntry[],
+  today: string,
+  burnEntries: BurnEntry[] = []
+): string[] {
+  if (entries.length === 0 && burnEntries.length === 0) return [today];
 
-  const entryDates = entries.map((entry) => entry.date).sort();
+  const entryDates = [
+    ...entries.map((entry) => entry.date),
+    ...burnEntries.map((entry) => entry.date),
+  ].sort();
   const startDate = entryDates[0];
   const endDate =
     entryDates[entryDates.length - 1] > today ? entryDates[entryDates.length - 1] : today;
@@ -64,20 +73,39 @@ export function getHistoryDateRange(entries: DiaryEntry[], today: string): strin
 export function calculateDailyTotals(
   entries: DiaryEntry[],
   foods: Food[],
+  burnEntries: BurnEntry[],
   dates: string[]
 ): DailyCalorieTotal[] {
   const foodMap = new Map(foods.map((food) => [food.id, food]));
-  const totals = new Map(dates.map((date) => [date, 0]));
+  const consumedTotals = new Map(dates.map((date) => [date, 0]));
+  const burnedTotals = new Map(dates.map((date) => [date, 0]));
 
   for (const entry of entries) {
-    if (!totals.has(entry.date)) continue;
+    if (!consumedTotals.has(entry.date)) continue;
     const food = foodMap.get(entry.foodId);
     if (!food) continue;
     const calories = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
-    totals.set(entry.date, (totals.get(entry.date) ?? 0) + calories);
+    consumedTotals.set(entry.date, (consumedTotals.get(entry.date) ?? 0) + calories);
   }
 
-  return dates.map((date) => ({ date, calories: totals.get(date) ?? 0 }));
+  for (const entry of burnEntries) {
+    if (!burnedTotals.has(entry.date)) continue;
+    burnedTotals.set(
+      entry.date,
+      (burnedTotals.get(entry.date) ?? 0) + Math.round(entry.caloriesBurned)
+    );
+  }
+
+  return dates.map((date) => {
+    const consumedCalories = consumedTotals.get(date) ?? 0;
+    const burnedCalories = burnedTotals.get(date) ?? 0;
+    return {
+      date,
+      calories: consumedCalories - burnedCalories,
+      consumedCalories,
+      burnedCalories,
+    };
+  });
 }
 
 export function calculateStreakDays(
@@ -121,6 +149,14 @@ function csvCell(value: string | number): string {
 }
 
 export function buildHistoryCsv(dailyTotals: DailyCalorieTotal[]): string {
-  const rows = [['Date', 'Calories'], ...dailyTotals.map((day) => [day.date, day.calories])];
+  const rows = [
+    ['Date', 'Consumed Calories', 'Exercise Calories Burned', 'Net Calories'],
+    ...dailyTotals.map((day) => [
+      day.date,
+      day.consumedCalories ?? day.calories,
+      day.burnedCalories ?? 0,
+      day.calories,
+    ]),
+  ];
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 }
