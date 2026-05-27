@@ -1,4 +1,5 @@
 import type { DiaryEntry, Food } from './types';
+import { defaultServingQuantityString } from './foodServing';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -55,7 +56,10 @@ export function selectGroupToRepeat(group: RecentMealGroup): {
   step: 'confirm';
 } {
   return {
-    items: group.entries.map((entry) => ({ entry, quantityStr: entry.quantityG.toString() })),
+    items: group.entries.map((entry) => ({
+      entry,
+      quantityStr: defaultServingQuantityString(entry.food),
+    })),
     targetMealType: group.mealType,
     step: 'confirm',
   };

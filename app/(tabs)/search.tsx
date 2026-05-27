@@ -21,6 +21,7 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
+import { defaultServingQuantityString } from '@/foodServing';
 import type { Food, DiaryEntry } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -371,7 +372,7 @@ export default function SearchScreen() {
   function openQuickAdd(food: Food) {
     setQuickAddFood(food);
     setQuickAddMealType('breakfast');
-    setQuickAddQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
+    setQuickAddQuantity(defaultServingQuantityString(food));
   }
 
   function handleImportSourceFood(food: Food) {

@@ -44,6 +44,7 @@ import {
   type MealType,
   type RecentMealGroup as BaseRecentMealGroup,
 } from '@/eatAgain';
+import { defaultServingQuantityG, defaultServingQuantityString } from '@/foodServing';
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
@@ -539,7 +540,7 @@ export default function DiaryScreen() {
       proteinPer100g: 0,
       carbsPer100g: 0,
       fatPer100g: 0,
-      servingSizeG: null,
+      servingSizeG: defaultServingQuantityG({ servingSizeG: null }),
       barcode: null,
       source: 'quick_add',
       createdAt: now,
@@ -550,7 +551,7 @@ export default function DiaryScreen() {
       foodId,
       date: selectedDate,
       mealType: quickForm.mealType,
-      quantityG: 100,
+      quantityG: defaultServingQuantityG(food),
       createdAt: now,
     };
 
@@ -633,7 +634,7 @@ export default function DiaryScreen() {
   function openLibraryFoodModal() {
     setShowAddModal(false);
     setSelectedLibraryFood(null);
-    setLibraryFoodQuantity('100');
+    setLibraryFoodQuantity(defaultServingQuantityString({ servingSizeG: null }));
     setLibraryFoodMealType('breakfast');
     setLibraryFoodQuery('');
     setShowLibraryFoodModal(true);
@@ -641,7 +642,7 @@ export default function DiaryScreen() {
 
   function selectLibraryFood(food: Food) {
     setSelectedLibraryFood(food);
-    setLibraryFoodQuantity(food.servingSizeG ? String(food.servingSizeG) : '100');
+    setLibraryFoodQuantity(defaultServingQuantityString(food));
   }
 
   function handleAddLibraryFood() {
@@ -813,7 +814,7 @@ export default function DiaryScreen() {
   function addFoodToComboEdit(food: Food) {
     setEditComboItems((prev) => {
       if (prev.some((i) => i.food.id === food.id)) return prev;
-      const defaultQty = food.servingSizeG?.toString() ?? '100';
+      const defaultQty = defaultServingQuantityString(food);
       return [...prev, { food, quantityStr: defaultQty }];
     });
     setMealCombosStep('edit');

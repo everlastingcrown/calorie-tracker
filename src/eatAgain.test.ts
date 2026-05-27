@@ -1,7 +1,12 @@
 import type { DiaryEntry, Food } from './types';
 import { handleConfirmEatAgain, recentMealGroups, selectGroupToRepeat } from './eatAgain';
 
-function food(id: string, caloriesPer100g: number, name = id): Food {
+function food(
+  id: string,
+  caloriesPer100g: number,
+  name = id,
+  servingSizeG: number | null = null
+): Food {
   return {
     id,
     name,
@@ -9,7 +14,7 @@ function food(id: string, caloriesPer100g: number, name = id): Food {
     proteinPer100g: 0,
     carbsPer100g: 0,
     fatPer100g: 0,
-    servingSizeG: null,
+    servingSizeG,
     barcode: null,
     source: 'user',
     createdAt: '2026-05-01T00:00:00.000Z',
@@ -94,7 +99,7 @@ describe('recentMealGroups', () => {
 });
 
 describe('selectGroupToRepeat', () => {
-  it('seeds editable items from the group and advances to confirm', () => {
+  it('seeds editable items with fallback servings and advances to confirm', () => {
     const [group] = recentMealGroups(
       [
         entry('eggs-entry', '2026-05-09', 'breakfast', 'eggs', 125),
@@ -109,12 +114,34 @@ describe('selectGroupToRepeat', () => {
 
     expect(selectGroupToRepeat(group)).toEqual({
       items: [
-        { entry: group.entries[0], quantityStr: '125' },
-        { entry: group.entries[1], quantityStr: '80' },
+        { entry: group.entries[0], quantityStr: '100' },
+        { entry: group.entries[1], quantityStr: '100' },
       ],
       targetMealType: 'breakfast',
       step: 'confirm',
     });
+  });
+
+  it('seeds editable items from each food serving size', () => {
+    const [group] = recentMealGroups(
+      [
+        entry('cereal-entry', '2026-05-09', 'breakfast', 'cereal', 100),
+        entry('milk-entry', '2026-05-09', 'breakfast', 'milk', 100),
+        entry('unknown-entry', '2026-05-09', 'breakfast', 'unknown', 250),
+      ],
+      new Map([
+        ['cereal', food('cereal', 380, 'Cereal', 30)],
+        ['milk', food('milk', 60, 'Milk', 244)],
+        ['unknown', food('unknown', 100)],
+      ]),
+      '2026-05-10'
+    );
+
+    expect(selectGroupToRepeat(group).items.map((item) => item.quantityStr)).toEqual([
+      '30',
+      '244',
+      '100',
+    ]);
   });
 });
 

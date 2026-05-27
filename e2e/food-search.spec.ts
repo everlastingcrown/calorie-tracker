@@ -61,6 +61,7 @@ test.describe('Unified food search', () => {
 
     await expect(page.getByText('Sample Brand - Black Beans').last()).toBeVisible();
     await expect(page.getByRole('button', { name: /add to today's diary/i })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /food quantity/i })).toHaveValue('130');
   });
 
   test('searches bundled AUSNUT foods offline', async ({ page }) => {
