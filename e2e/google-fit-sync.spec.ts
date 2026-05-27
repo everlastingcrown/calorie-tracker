@@ -10,6 +10,6 @@ test.describe('Google Fit sync settings', () => {
       .click();
 
     await expect(page.getByText('Google Fit sync')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Connect Google Fit/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Connect Google Fit/i })).toBeEnabled();
   });
 });
