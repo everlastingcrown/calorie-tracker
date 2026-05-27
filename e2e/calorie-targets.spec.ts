@@ -61,4 +61,48 @@ test.describe('Calorie targets', () => {
 
     await expect(page.getByText(/200 kcal\/day/)).toBeVisible();
   });
+
+  test('keeps the selected past-date target after saving a new target today', async ({ page }) => {
+    await page.addInitScript(() => {
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      const formatDate = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'past-target',
+            calories: 500,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: formatDate(yesterday),
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await expect(page.getByText('0% of 500 kcal')).toBeVisible();
+
+    await page.getByText('‹').click();
+    await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
+    await expect(page.getByText('0% of 500 kcal')).toBeVisible();
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
+    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await expect(page.getByText('Current goal: 700 kcal/day')).toBeVisible();
+
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
+    await expect(page.getByText('0% of 500 kcal')).toBeVisible();
+    await expect(page.getByText('0% of 700 kcal')).toHaveCount(0);
+  });
 });
