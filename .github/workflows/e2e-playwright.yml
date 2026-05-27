@@ -23,7 +23,8 @@ jobs:
         run: npm ci --include=dev
 
       - name: Install Playwright browsers
-        run: npx playwright install chromium --timeout 300000
+        timeout-minutes: 5
+        run: npx playwright install chromium
 
       - name: Export web build
         run: npx expo export --platform web
