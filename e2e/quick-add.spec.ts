@@ -31,6 +31,18 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('Quick Add')).not.toBeVisible();
   });
 
+  test('keeps quick-add modal usable after entering and leaving an input', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+
+    await page.getByRole('textbox', { name: /calories input/i }).fill('225');
+    await page.getByText('Meal type').click();
+
+    await expect(page.getByText('Quick Add')).toBeVisible();
+    await expect(page.getByRole('button', { name: /add to diary/i })).toBeVisible();
+    await expect(page.getByText('Cancel')).toBeVisible();
+  });
+
   test('golden path: quick-added calories appear in the diary', async ({ page }) => {
     await page.goto('/');
 

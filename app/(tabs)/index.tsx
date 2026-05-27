@@ -9,10 +9,10 @@ import {
   Modal,
   Alert,
   Platform,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBurnStore } from '@/stores/burnStore';
+import { ModalKeyboardView } from '@/components/ModalKeyboardView';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
@@ -1391,10 +1391,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowExerciseModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -1492,7 +1489,7 @@ export default function DiaryScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Quick Add Calories modal */}
@@ -1502,10 +1499,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowQuickAddModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -1578,7 +1572,7 @@ export default function DiaryScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Add Food modal */}
@@ -1588,10 +1582,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowAddModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -1684,7 +1675,7 @@ export default function DiaryScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Library Food modal */}
@@ -1694,10 +1685,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowLibraryFoodModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -1828,7 +1816,7 @@ export default function DiaryScreen() {
               </>
             )}
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Edit entry modal */}
@@ -1838,10 +1826,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setEditingEntry(null)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -1885,7 +1870,7 @@ export default function DiaryScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Eat Again modal — pick a past meal or confirm quantities */}
@@ -1895,10 +1880,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowEatAgainModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -2062,7 +2044,7 @@ export default function DiaryScreen() {
               </>
             )}
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
       {/* Saved Meals modal — browse, log, create, edit */}
       <Modal
@@ -2071,10 +2053,7 @@ export default function DiaryScreen() {
         transparent
         onRequestClose={() => setShowMealCombosModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -2436,7 +2415,7 @@ export default function DiaryScreen() {
               </>
             )}
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
     </SafeAreaView>
   );
