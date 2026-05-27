@@ -8,19 +8,23 @@ import type { Target } from '@/types';
 
 interface TargetsState {
   currentTarget: Target | null;
+  currentTargetDate: string | null;
   loadCurrentTarget: (date: string) => void;
   saveTarget: (target: Target) => void;
 }
 
-export const useTargetsStore = create<TargetsState>((set) => ({
+function findCurrentTarget(date: string): Target | null {
+  if (Platform.OS === 'web') {
+    return findCurrentWebTarget(date);
+  }
+  return new TargetsRepository(getDatabase()).findCurrent(date);
+}
+
+export const useTargetsStore = create<TargetsState>((set, get) => ({
   currentTarget: null,
+  currentTargetDate: null,
   loadCurrentTarget: (date) => {
-    if (Platform.OS === 'web') {
-      set({ currentTarget: findCurrentWebTarget(date) });
-      return;
-    }
-    const repo = new TargetsRepository(getDatabase());
-    set({ currentTarget: repo.findCurrent(date) });
+    set({ currentTarget: findCurrentTarget(date), currentTargetDate: date });
   },
   saveTarget: (target) => {
     if (Platform.OS !== 'web') {
@@ -30,6 +34,7 @@ export const useTargetsStore = create<TargetsState>((set) => ({
     } else {
       saveWebTarget(target);
     }
-    set({ currentTarget: target });
+    const currentTargetDate = get().currentTargetDate ?? target.effectiveFrom;
+    set({ currentTarget: findCurrentTarget(currentTargetDate), currentTargetDate });
   },
 }));

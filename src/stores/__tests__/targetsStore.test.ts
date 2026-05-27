@@ -1,6 +1,49 @@
 import type { Target } from '@/types';
+
+const mockTargetRows: Target[] = [];
+
+jest.mock('@/db/database', () => ({
+  getDatabase: jest.fn(() => ({
+    runSync: jest.fn((_sql: string, params: unknown[]) => {
+      mockTargetRows.push({
+        id: params[0] as string,
+        calories: params[1] as number,
+        proteinG: params[2] as number | null,
+        carbsG: params[3] as number | null,
+        fatG: params[4] as number | null,
+        effectiveFrom: params[5] as string,
+      });
+    }),
+    getFirstSync: jest.fn((_sql: string, params: unknown[]) => {
+      const date = params[0] as string;
+      const target = mockTargetRows
+        .map((item, rowid) => ({ item, rowid }))
+        .filter(({ item }) => item.effectiveFrom <= date)
+        .sort(
+          (a, b) => b.item.effectiveFrom.localeCompare(a.item.effectiveFrom) || b.rowid - a.rowid
+        )[0]?.item;
+
+      return target
+        ? {
+            id: target.id,
+            calories: target.calories,
+            protein_g: target.proteinG,
+            carbs_g: target.carbsG,
+            fat_g: target.fatG,
+            effective_from: target.effectiveFrom,
+          }
+        : null;
+    }),
+  })),
+}));
+
+jest.mock('@/services/widget/CalorieWidget', () => ({
+  refreshAndroidCalorieWidget: jest.fn(),
+}));
+
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 import { clearWebTargetsForTests, saveWebTarget } from '../webTargets';
+import { useTargetsStore } from '../targetsStore';
 
 function target(id: string, effectiveFrom: string, calories = 2100): Target {
   return {
@@ -16,8 +59,10 @@ function target(id: string, effectiveFrom: string, calories = 2100): Target {
 describe('targetsStore web persistence', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTargetRows.length = 0;
     installMockLocalStorage();
     globalThis.localStorage.clear();
+    useTargetsStore.setState({ currentTarget: null, currentTargetDate: null });
   });
 
   it('loads the current persisted web target after the store module is reloaded', () => {
@@ -32,5 +77,14 @@ describe('targetsStore web persistence', () => {
     expect(reloaded.findCurrentWebTarget('2026-04-20')).toEqual(
       target('current', '2026-04-14', 2200)
     );
+  });
+
+  it('keeps the loaded past-date target after saving a newer target', () => {
+    mockTargetRows.push(target('past', '2026-04-01', 1900));
+
+    useTargetsStore.getState().loadCurrentTarget('2026-04-10');
+    useTargetsStore.getState().saveTarget(target('today', '2026-05-01', 2400));
+
+    expect(useTargetsStore.getState().currentTarget).toEqual(target('past', '2026-04-01', 1900));
   });
 });

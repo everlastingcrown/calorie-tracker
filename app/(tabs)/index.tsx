@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   View,
   Text,
@@ -286,15 +286,15 @@ export default function DiaryScreen() {
 
   // Initial load
   useEffect(() => {
-    loadEntriesForDate(today);
-    loadBurnEntriesForDate(today);
-    loadWeeklyData(today);
-    loadWeeklyBurnData(today);
-    loadCurrentTarget(today);
+    loadEntriesForDate(selectedDate);
+    loadBurnEntriesForDate(selectedDate);
+    loadWeeklyData(selectedDate);
+    loadWeeklyBurnData(selectedDate);
+    loadCurrentTarget(selectedDate);
     loadFoods();
     loadCombos();
   }, [
-    today,
+    selectedDate,
     loadEntriesForDate,
     loadBurnEntriesForDate,
     loadWeeklyData,
@@ -303,6 +303,12 @@ export default function DiaryScreen() {
     loadFoods,
     loadCombos,
   ]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCurrentTarget(selectedDate);
+    }, [loadCurrentTarget, selectedDate])
+  );
 
   useEffect(() => {
     if (params.quickAdd === '1' && !openedQuickAddLink.current) {
