@@ -7,7 +7,7 @@ import {
   getMonthDateRange,
   summarizePeriod,
 } from '../historyTrends';
-import type { DiaryEntry, Food } from '@/types';
+import type { BurnEntry, DiaryEntry, Food } from '@/types';
 
 const foods: Food[] = [
   {
@@ -47,6 +47,17 @@ function entry(id: string, foodId: string, date: string, quantityG: number): Dia
   };
 }
 
+function burnEntry(id: string, date: string, caloriesBurned: number): BurnEntry {
+  return {
+    id,
+    name: 'Walking',
+    date,
+    durationMinutes: 30,
+    caloriesBurned,
+    createdAt: `${date}T12:30:00.000Z`,
+  };
+}
+
 describe('historyTrends', () => {
   it('builds inclusive date ranges ending on the selected date', () => {
     expect(getDateRange('2026-04-08', 3)).toEqual(['2026-04-06', '2026-04-07', '2026-04-08']);
@@ -78,6 +89,14 @@ describe('historyTrends', () => {
     ).toEqual(['2026-04-10']);
   });
 
+  it('builds the full history date range from diary and burn entries', () => {
+    expect(
+      getHistoryDateRange([entry('entry-1', 'food-1', '2026-04-07', 50)], '2026-04-08', [
+        burnEntry('burn-1', '2026-04-05', 120),
+      ])
+    ).toEqual(['2026-04-05', '2026-04-06', '2026-04-07', '2026-04-08']);
+  });
+
   it('exports today when there are no history entries', () => {
     expect(getHistoryDateRange([], '2026-04-08')).toEqual(['2026-04-08']);
   });
@@ -91,12 +110,27 @@ describe('historyTrends', () => {
         entry('entry-4', 'food-1', '2026-04-09', 100),
       ],
       foods,
+      [],
       ['2026-04-07', '2026-04-08']
     );
 
     expect(totals).toEqual([
-      { date: '2026-04-07', calories: 350 },
-      { date: '2026-04-08', calories: 0 },
+      { date: '2026-04-07', calories: 350, consumedCalories: 350, burnedCalories: 0 },
+      { date: '2026-04-08', calories: 0, consumedCalories: 0, burnedCalories: 0 },
+    ]);
+  });
+
+  it('subtracts exercise burn from daily net calories', () => {
+    const totals = calculateDailyTotals(
+      [entry('entry-1', 'food-1', '2026-04-07', 100)],
+      foods,
+      [burnEntry('burn-1', '2026-04-07', 125), burnEntry('burn-2', '2026-04-08', 200)],
+      ['2026-04-07', '2026-04-08']
+    );
+
+    expect(totals).toEqual([
+      { date: '2026-04-07', consumedCalories: 380, burnedCalories: 125, calories: 255 },
+      { date: '2026-04-08', consumedCalories: 0, burnedCalories: 200, calories: -200 },
     ]);
   });
 
@@ -146,9 +180,11 @@ describe('historyTrends', () => {
   it('exports daily totals as CSV', () => {
     expect(
       buildHistoryCsv([
-        { date: '2026-04-07', calories: 350 },
-        { date: '2026-04-08', calories: 0 },
+        { date: '2026-04-07', consumedCalories: 450, burnedCalories: 100, calories: 350 },
+        { date: '2026-04-08', consumedCalories: 0, burnedCalories: 210, calories: -210 },
       ])
-    ).toBe('Date,Calories\n2026-04-07,350\n2026-04-08,0\n');
+    ).toBe(
+      'Date,Consumed Calories,Exercise Calories Burned,Net Calories\n2026-04-07,450,100,350\n2026-04-08,0,210,-210\n'
+    );
   });
 });

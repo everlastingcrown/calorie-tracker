@@ -4,6 +4,7 @@ import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 const mockBurnRepository = {
   create: jest.fn(),
   delete: jest.fn(),
+  findAll: jest.fn(),
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
 };
@@ -52,6 +53,7 @@ function entry(id: string, date = '2026-04-14'): BurnEntry {
 describe('burnStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBurnRepository.findAll.mockReset();
     mockBurnRepository.findByDate.mockReset();
     mockBurnRepository.findByDateRange.mockReset();
   });
@@ -77,6 +79,7 @@ describe('burnStore', () => {
     const {
       addWebBurnEntry,
       clearWebBurnEntriesForTests,
+      findAllWebBurnEntries,
       findWebBurnEntriesByDate,
       findWebBurnEntriesByDateRange,
     } = require('../webBurnEntries') as typeof import('../webBurnEntries');
@@ -89,6 +92,17 @@ describe('burnStore', () => {
     expect(
       findWebBurnEntriesByDateRange('2026-04-08', '2026-04-14').map((burn) => burn.id)
     ).toEqual(['burn-2', 'burn-1']);
+    expect(findAllWebBurnEntries().map((burn) => burn.id)).toEqual(['burn-2', 'burn-1']);
+  });
+
+  it('loads native burn history from the repository', () => {
+    const { useBurnStore } = loadBurnModules('android');
+    const burn = entry('burn-1');
+    mockBurnRepository.findAll.mockReturnValue([burn]);
+
+    useBurnStore.getState().loadHistoryData();
+
+    expect(useBurnStore.getState().historyEntries).toEqual([burn]);
   });
 
   it('loads persisted web burn entries after the module is reloaded', () => {

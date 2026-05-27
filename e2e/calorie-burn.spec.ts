@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test.describe('Calorie burn manual entry', () => {
   test('logs exercise from a preset and shows net calories', async ({ page }) => {
@@ -17,5 +18,22 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('0 intake')).toBeVisible();
     await expect(page.getByText('210 burned')).toBeVisible();
     await expect(page.getByText('-210 net')).toBeVisible();
+
+    await page
+      .getByRole('tab', { name: /history/i })
+      .first()
+      .click();
+
+    await expect(page.getByText('-210').first()).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: /Export history as CSV/i }).click();
+    const download = await downloadPromise;
+    const csvPath = await download.path();
+    expect(csvPath).not.toBeNull();
+
+    const csv = await readFile(csvPath!, 'utf8');
+    expect(csv).toContain('Date,Consumed Calories,Exercise Calories Burned,Net Calories');
+    expect(csv).toContain(',0,210,-210');
   });
 });

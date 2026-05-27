@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useDiaryStore } from '@/stores/diaryStore';
+import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import {
@@ -62,7 +63,7 @@ function TrendLineChart({
   targetCalories: number | null;
 }) {
   const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
-  const { maxCalories, points } = useMemo(
+  const { minCalories, maxCalories, points } = useMemo(
     () => getTrendChartPoints(data, targetCalories),
     [data, targetCalories]
   );
@@ -85,7 +86,12 @@ function TrendLineChart({
       {targetCalories ? (
         <View
           className="absolute left-0 right-0 border-t border-dashed border-emerald-300"
-          style={{ bottom: `${Math.min(100, (targetCalories / maxCalories) * 100)}%` }}
+          style={{
+            bottom: `${Math.min(
+              100,
+              Math.max(0, ((targetCalories - minCalories) / (maxCalories - minCalories)) * 100)
+            )}%`,
+          }}
         />
       ) : null}
       {segments.map((segment) => (
@@ -130,6 +136,8 @@ export default function HistoryScreen() {
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const { historyEntries, loadHistoryData } = useDiaryStore();
+  const { historyEntries: historyBurnEntries, loadHistoryData: loadBurnHistoryData } =
+    useBurnStore();
   const { allFoods, loadFoods } = useFoodStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
@@ -137,7 +145,8 @@ export default function HistoryScreen() {
     loadFoods();
     loadCurrentTarget(today);
     loadHistoryData();
-  }, [loadFoods, loadCurrentTarget, loadHistoryData, today]);
+    loadBurnHistoryData();
+  }, [loadFoods, loadCurrentTarget, loadHistoryData, loadBurnHistoryData, today]);
 
   const targetCalories = currentTarget?.calories ?? null;
   const periodDates = useMemo(() => {
@@ -146,30 +155,26 @@ export default function HistoryScreen() {
   }, [period, today]);
   const monthDates = useMemo(() => getMonthDateRange(calendarAnchor), [calendarAnchor]);
   const historyDates = useMemo(
-    () => getHistoryDateRange(historyEntries, today),
-    [historyEntries, today]
+    () => getHistoryDateRange(historyEntries, today, historyBurnEntries),
+    [historyEntries, historyBurnEntries, today]
   );
   const periodTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, periodDates),
-    [historyEntries, allFoods, periodDates]
+    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, periodDates),
+    [historyEntries, allFoods, historyBurnEntries, periodDates]
   );
   const monthTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, monthDates),
-    [historyEntries, allFoods, monthDates]
+    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates),
+    [historyEntries, allFoods, historyBurnEntries, monthDates]
   );
   const historyTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, historyDates),
-    [historyEntries, allFoods, historyDates]
+    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, historyDates),
+    [historyEntries, allFoods, historyBurnEntries, historyDates]
   );
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),
     [periodTotals, targetCalories]
   );
-  const maxCalendarCalories = Math.max(
-    ...monthTotals.map((day) => day.calories),
-    targetCalories ?? 0,
-    1
-  );
+  const maxCalendarCalories = Math.max(...monthTotals.map((day) => Math.abs(day.calories)), 1);
   const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
 
   const exportCsv = useCallback(async () => {
@@ -304,11 +309,11 @@ export default function HistoryScreen() {
               <View key={`blank-${index}`} className="w-[14.285%] p-1" />
             ))}
             {monthTotals.map((day) => {
-              const intensity = Math.min(1, day.calories / maxCalendarCalories);
+              const intensity = Math.min(1, Math.abs(day.calories) / maxCalendarCalories);
               return (
                 <View key={day.date} className="w-[14.285%] p-1">
                   <View
-                    accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} calories`}
+                    accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} net calories`}
                     className="aspect-square items-center justify-center rounded border border-gray-100"
                     style={{
                       backgroundColor:

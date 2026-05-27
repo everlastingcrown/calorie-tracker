@@ -4,6 +4,7 @@ import { BurnRepository } from '@/db/repositories/BurnRepository';
 import { getDatabase } from '@/db/database';
 import {
   addWebBurnEntry,
+  findAllWebBurnEntries,
   findWebBurnEntriesByDate,
   findWebBurnEntriesByDateRange,
   removeWebBurnEntry,
@@ -14,11 +15,13 @@ interface BurnState {
   entries: BurnEntry[];
   selectedDate: string;
   weeklyEntries: BurnEntry[];
+  historyEntries: BurnEntry[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
   importHealthReadings: (date: string, readings: HealthReading[]) => BurnEntry | null;
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
+  loadHistoryData: () => void;
 }
 
 function weekStartDate(endDate: string): string {
@@ -66,6 +69,7 @@ export const useBurnStore = create<BurnState>((set) => ({
   entries: [],
   selectedDate: localDateStr(),
   weeklyEntries: [],
+  historyEntries: [],
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {
       set({ entries: findWebBurnEntriesByDate(date), selectedDate: date });
@@ -92,6 +96,8 @@ export const useBurnStore = create<BurnState>((set) => ({
         Platform.OS === 'web' && isInWeek(entry.date, state.selectedDate)
           ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : (state.weeklyEntries ?? []),
+      historyEntries:
+        Platform.OS === 'web' ? findAllWebBurnEntries() : [...(state.historyEntries ?? []), entry],
     }));
   },
   importHealthReadings: (date, readings) => {
@@ -124,6 +130,15 @@ export const useBurnStore = create<BurnState>((set) => ({
                 (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
               )
           : (state.weeklyEntries ?? []),
+      historyEntries:
+        Platform.OS === 'web'
+          ? findAllWebBurnEntries()
+          : [
+              ...(state.historyEntries ?? []).filter((existing) => existing.id !== entry.id),
+              entry,
+            ].sort(
+              (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+            ),
     }));
     return entry;
   },
@@ -143,6 +158,10 @@ export const useBurnStore = create<BurnState>((set) => ({
         Platform.OS === 'web'
           ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : (state.weeklyEntries ?? []),
+      historyEntries:
+        Platform.OS === 'web'
+          ? findAllWebBurnEntries()
+          : (state.historyEntries ?? []).filter((entry) => entry.id !== id),
     }));
   },
   loadWeeklyData: (endDate) => {
@@ -153,5 +172,13 @@ export const useBurnStore = create<BurnState>((set) => ({
     }
     const repo = new BurnRepository(getDatabase());
     set({ weeklyEntries: repo.findByDateRange(startDate, endDate) ?? [] });
+  },
+  loadHistoryData: () => {
+    if (Platform.OS === 'web') {
+      set({ historyEntries: findAllWebBurnEntries() });
+      return;
+    }
+    const repo = new BurnRepository(getDatabase());
+    set({ historyEntries: repo.findAll() ?? [] });
   },
 }));

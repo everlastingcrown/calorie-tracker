@@ -29,6 +29,12 @@ export function findWebBurnEntriesByDateRange(startDate: string, endDate: string
   return entriesForWeek(webBurnEntries, startDate, endDate);
 }
 
+export function findAllWebBurnEntries(): BurnEntry[] {
+  return [...webBurnEntries].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+  );
+}
+
 export function addWebBurnEntry(entry: BurnEntry): void {
   webBurnEntries = [...webBurnEntries, entry];
   writeWebStorageArray(STORAGE_KEY, webBurnEntries);
