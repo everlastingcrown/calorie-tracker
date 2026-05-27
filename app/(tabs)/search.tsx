@@ -8,10 +8,10 @@ import {
   Modal,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ModalKeyboardView } from '@/components/ModalKeyboardView';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
@@ -608,10 +608,7 @@ export default function SearchScreen() {
         transparent
         onRequestClose={() => setShowFoodForm(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -721,7 +718,7 @@ export default function SearchScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Barcode Lookup Modal */}
@@ -731,10 +728,7 @@ export default function SearchScreen() {
         transparent
         onRequestClose={() => setShowBarcodeModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -787,7 +781,7 @@ export default function SearchScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       {/* Quick Add to Diary Modal */}
@@ -797,10 +791,7 @@ export default function SearchScreen() {
         transparent
         onRequestClose={() => setQuickAddFood(null)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1 }}
-        >
+        <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
@@ -865,7 +856,7 @@ export default function SearchScreen() {
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
     </SafeAreaView>
   );
