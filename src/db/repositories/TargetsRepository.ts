@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
 import type { Target } from '@/types';
 
 interface TargetRow {
@@ -25,36 +26,42 @@ export class TargetsRepository {
   constructor(private db: SQLiteDatabase) {}
 
   save(target: Target): void {
-    this.db.runSync(
-      `INSERT INTO targets
+    withDatabaseErrorHandling('save calorie target', () => {
+      this.db.runSync(
+        `INSERT INTO targets
         (id, calories, protein_g, carbs_g, fat_g, effective_from)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        target.id,
-        target.calories,
-        target.proteinG,
-        target.carbsG,
-        target.fatG,
-        target.effectiveFrom,
-      ]
-    );
+        [
+          target.id,
+          target.calories,
+          target.proteinG,
+          target.carbsG,
+          target.fatG,
+          target.effectiveFrom,
+        ]
+      );
+    });
   }
 
   findCurrent(date: string): Target | null {
-    const row = this.db.getFirstSync<TargetRow>(
-      `SELECT * FROM targets
+    return withDatabaseErrorHandling('load calorie target', () => {
+      const row = this.db.getFirstSync<TargetRow>(
+        `SELECT * FROM targets
        WHERE effective_from <= ?
        ORDER BY effective_from DESC, rowid DESC
        LIMIT 1`,
-      [date]
-    );
-    return row ? rowToTarget(row) : null;
+        [date]
+      );
+      return row ? rowToTarget(row) : null;
+    });
   }
 
   findAll(): Target[] {
-    const rows = this.db.getAllSync<TargetRow>(
-      'SELECT * FROM targets ORDER BY effective_from ASC, rowid ASC'
-    );
-    return rows.map(rowToTarget);
+    return withDatabaseErrorHandling('load calorie targets', () => {
+      const rows = this.db.getAllSync<TargetRow>(
+        'SELECT * FROM targets ORDER BY effective_from ASC, rowid ASC'
+      );
+      return rows.map(rowToTarget);
+    });
   }
 }

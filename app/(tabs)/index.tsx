@@ -19,6 +19,7 @@ import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
+import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import {
   EXERCISE_PRESETS,
@@ -140,6 +141,10 @@ function formatMacroLine(totals: MacroTotals): string {
   return MACRO_CONFIG.map(
     (macro) => `${macro.shortLabel} ${formatMacroValue(totals[macro.key])}g`
   ).join(' · ');
+}
+
+function showDatabaseError(error: unknown, fallback: string): void {
+  Alert.alert('Database problem', formatDatabaseErrorMessage(error, fallback));
 }
 
 type EnrichedEntry = EatAgainEnrichedEntry;
@@ -291,13 +296,17 @@ export default function DiaryScreen() {
 
   // Initial load
   useEffect(() => {
-    loadEntriesForDate(selectedDate);
-    loadBurnEntriesForDate(selectedDate);
-    loadWeeklyData(selectedDate);
-    loadWeeklyBurnData(selectedDate);
-    loadCurrentTarget(selectedDate);
-    loadFoods();
-    loadCombos();
+    try {
+      loadEntriesForDate(selectedDate);
+      loadBurnEntriesForDate(selectedDate);
+      loadWeeklyData(selectedDate);
+      loadWeeklyBurnData(selectedDate);
+      loadCurrentTarget(selectedDate);
+      loadFoods();
+      loadCombos();
+    } catch (error) {
+      showDatabaseError(error, 'Could not load your diary. Please try again.');
+    }
   }, [
     selectedDate,
     loadEntriesForDate,
@@ -324,12 +333,16 @@ export default function DiaryScreen() {
 
   const navigateToDate = useCallback(
     (date: string) => {
-      loadEntriesForDate(date);
-      loadBurnEntriesForDate(date);
-      loadWeeklyData(date);
-      loadWeeklyBurnData(date);
-      loadCurrentTarget(date);
-      clearSuggestions();
+      try {
+        loadEntriesForDate(date);
+        loadBurnEntriesForDate(date);
+        loadWeeklyData(date);
+        loadWeeklyBurnData(date);
+        loadCurrentTarget(date);
+        clearSuggestions();
+      } catch (error) {
+        showDatabaseError(error, 'Could not load that date. Please try again.');
+      }
     },
     [
       loadEntriesForDate,
@@ -525,10 +538,15 @@ export default function DiaryScreen() {
       createdAt: now,
     };
 
-    addFood(food);
-    addEntry(entry);
-    loadWeeklyData(selectedDate);
-    loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
+    try {
+      addFood(food);
+      addEntry(entry);
+      loadWeeklyData(selectedDate);
+      loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save entry. Please try again.');
+      return;
+    }
     setShowAddModal(false);
     setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
   }
@@ -566,9 +584,14 @@ export default function DiaryScreen() {
       createdAt: now,
     };
 
-    addFood(food);
-    addEntry(entry);
-    loadWeeklyData(selectedDate);
+    try {
+      addFood(food);
+      addEntry(entry);
+      loadWeeklyData(selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save quick add. Please try again.');
+      return;
+    }
     setShowQuickAddModal(false);
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
   }
@@ -621,12 +644,17 @@ export default function DiaryScreen() {
       createdAt: editingBurnEntry?.createdAt ?? new Date().toISOString(),
     };
 
-    if (editingBurnEntry) {
-      updateBurnEntry(entry);
-    } else {
-      addBurnEntry(entry);
+    try {
+      if (editingBurnEntry) {
+        updateBurnEntry(entry);
+      } else {
+        addBurnEntry(entry);
+      }
+      loadWeeklyBurnData(selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save exercise. Please try again.');
+      return;
     }
-    loadWeeklyBurnData(selectedDate);
     setShowExerciseModal(false);
     setEditingBurnEntry(null);
     setExerciseForm({ name: '', durationMinutes: '30', calories: '', presetId: null });
@@ -655,8 +683,12 @@ export default function DiaryScreen() {
 
   function handleDeleteBurnEntry(id: string) {
     const doDelete = () => {
-      removeBurnEntry(id);
-      loadWeeklyBurnData(selectedDate);
+      try {
+        removeBurnEntry(id);
+        loadWeeklyBurnData(selectedDate);
+      } catch (error) {
+        showDatabaseError(error, 'Could not delete exercise. Please try again.');
+      }
     };
     if (Platform.OS === 'web') {
       if (window.confirm('Remove this exercise from your diary?')) doDelete();
@@ -699,17 +731,26 @@ export default function DiaryScreen() {
       createdAt: new Date().toISOString(),
     };
 
-    addEntry(entry);
-    loadWeeklyData(selectedDate);
-    loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+    try {
+      addEntry(entry);
+      loadWeeklyData(selectedDate);
+      loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save entry. Please try again.');
+      return;
+    }
     setShowLibraryFoodModal(false);
     setSelectedLibraryFood(null);
   }
 
   function handleDeleteEntry(id: string) {
     const doDelete = () => {
-      removeEntry(id);
-      loadWeeklyData(selectedDate);
+      try {
+        removeEntry(id);
+        loadWeeklyData(selectedDate);
+      } catch (error) {
+        showDatabaseError(error, 'Could not delete entry. Please try again.');
+      }
     };
     if (Platform.OS === 'web') {
       if (window.confirm('Remove this food from your diary?')) doDelete();
@@ -735,13 +776,18 @@ export default function DiaryScreen() {
     const foodId = editFoodId;
     if (isNaN(quantityG) || quantityG <= 0) return;
     if (!foodId || !foodMap.has(foodId)) return;
-    updateEntry({
-      ...editingEntry,
-      foodId,
-      mealType: editMealType,
-      quantityG,
-    });
-    loadWeeklyData(selectedDate);
+    try {
+      updateEntry({
+        ...editingEntry,
+        foodId,
+        mealType: editMealType,
+        quantityG,
+      });
+      loadWeeklyData(selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not update entry. Please try again.');
+      return;
+    }
     setEditingEntry(null);
   }
 
@@ -783,11 +829,16 @@ export default function DiaryScreen() {
       generateId,
     });
     if (entriesToAdd.length === 0) return;
-    for (const newEntry of entriesToAdd) {
-      addEntry(newEntry);
+    try {
+      for (const newEntry of entriesToAdd) {
+        addEntry(newEntry);
+      }
+      loadWeeklyData(selectedDate);
+      clearSuggestions();
+    } catch (error) {
+      showDatabaseError(error, 'Could not repeat this meal. Please try again.');
+      return;
     }
-    loadWeeklyData(selectedDate);
-    clearSuggestions();
     setShowEatAgainModal(false);
   }
 
@@ -816,17 +867,27 @@ export default function DiaryScreen() {
       const item = logCombo.items[i];
       const qty = parseFloat(logComboQuantities[i] ?? '');
       if (isNaN(qty) || qty <= 0) continue;
-      addEntry({
-        id: generateId(),
-        foodId: item.foodId,
-        date: selectedDate,
-        mealType: logComboMealType,
-        quantityG: qty,
-        createdAt: now,
-      });
+      try {
+        addEntry({
+          id: generateId(),
+          foodId: item.foodId,
+          date: selectedDate,
+          mealType: logComboMealType,
+          quantityG: qty,
+          createdAt: now,
+        });
+      } catch (error) {
+        showDatabaseError(error, 'Could not log saved meal. Please try again.');
+        return;
+      }
     }
-    loadWeeklyData(selectedDate);
-    clearSuggestions();
+    try {
+      loadWeeklyData(selectedDate);
+      clearSuggestions();
+    } catch (error) {
+      showDatabaseError(error, 'Could not refresh diary. Please try again.');
+      return;
+    }
     setShowMealCombosModal(false);
   }
 
@@ -846,16 +907,27 @@ export default function DiaryScreen() {
       .map((i) => ({ foodId: i.food.id, quantityG: parseFloat(i.quantityStr) }))
       .filter((i) => !isNaN(i.quantityG) && i.quantityG > 0);
     if (items.length === 0) return;
-    if (editingComboId) {
-      updateCombo(editingComboId, name, items);
-    } else {
-      createCombo(name, items);
+    try {
+      if (editingComboId) {
+        updateCombo(editingComboId, name, items);
+      } else {
+        createCombo(name, items);
+      }
+    } catch (error) {
+      showDatabaseError(error, 'Could not save meal. Please try again.');
+      return;
     }
     setMealCombosStep('list');
   }
 
   function handleDeleteCombo(id: string) {
-    const doDelete = () => deleteCombo(id);
+    const doDelete = () => {
+      try {
+        deleteCombo(id);
+      } catch (error) {
+        showDatabaseError(error, 'Could not delete meal. Please try again.');
+      }
+    };
     if (Platform.OS === 'web') {
       if (window.confirm('Delete this saved meal?')) doDelete();
       return;
@@ -887,9 +959,13 @@ export default function DiaryScreen() {
       quantityG,
       createdAt: now,
     };
-    addEntry(entry);
-    loadWeeklyData(selectedDate);
-    loadSuggestionsForMeal(foodId, mealType, selectedDate);
+    try {
+      addEntry(entry);
+      loadWeeklyData(selectedDate);
+      loadSuggestionsForMeal(foodId, mealType, selectedDate);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save suggestion. Please try again.');
+    }
   }
 
   const canGoForward = selectedDate < today;

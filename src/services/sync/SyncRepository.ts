@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
 import type {
   ConflictResolution,
   RemoteSyncChange,
@@ -76,65 +77,72 @@ export class SyncRepository {
   ) {}
 
   recordLocalChange(input: RecordLocalChangeInput): SyncChange {
-    const changeId = this.generateId();
-    const now = input.changedAt;
+    return withDatabaseErrorHandling('record sync change', () => {
+      const changeId = this.generateId();
+      const now = input.changedAt;
 
-    this.db.runSync(
-      `INSERT INTO sync_changes
+      this.db.runSync(
+        `INSERT INTO sync_changes
         (id, entity_type, entity_id, operation, payload, changed_at, synced_at)
        VALUES (?, ?, ?, ?, ?, ?, NULL)`,
-      [
-        changeId,
-        input.entityType,
-        input.entityId,
-        input.operation,
-        JSON.stringify(input.payload),
-        input.changedAt,
-      ]
-    );
+        [
+          changeId,
+          input.entityType,
+          input.entityId,
+          input.operation,
+          JSON.stringify(input.payload),
+          input.changedAt,
+        ]
+      );
 
-    for (const providerId of input.providerIds) {
-      this.db.runSync(
-        `INSERT INTO sync_queue
+      for (const providerId of input.providerIds) {
+        this.db.runSync(
+          `INSERT INTO sync_queue
           (id, change_id, provider_id, status, attempts, last_error, next_attempt_at, created_at, updated_at)
          VALUES (?, ?, ?, 'pending', 0, NULL, ?, ?, ?)`,
-        [this.generateId(), changeId, providerId, now, now, now]
-      );
-    }
+          [this.generateId(), changeId, providerId, now, now, now]
+        );
+      }
 
-    return {
-      id: changeId,
-      entityType: input.entityType,
-      entityId: input.entityId,
-      operation: input.operation,
-      payload: input.payload,
-      changedAt: input.changedAt,
-      syncedAt: null,
-    };
+      return {
+        id: changeId,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        operation: input.operation,
+        payload: input.payload,
+        changedAt: input.changedAt,
+        syncedAt: null,
+      };
+    });
   }
 
   getCursor(providerId: string): string | null {
-    const row = this.db.getFirstSync<{ cursor: string | null }>(
-      'SELECT cursor FROM sync_metadata WHERE provider_id = ?',
-      [providerId]
-    );
-    return row?.cursor ?? null;
+    return withDatabaseErrorHandling('load sync cursor', () => {
+      const row = this.db.getFirstSync<{ cursor: string | null }>(
+        'SELECT cursor FROM sync_metadata WHERE provider_id = ?',
+        [providerId]
+      );
+      return row?.cursor ?? null;
+    });
   }
 
   setCursor(providerId: string, cursor: string | null, syncedAt: string): void {
-    this.db.runSync(
-      `INSERT INTO sync_metadata (provider_id, cursor, last_synced_at, schema_version)
+    withDatabaseErrorHandling('save sync cursor', () => {
+      this.db.runSync(
+        `INSERT INTO sync_metadata (provider_id, cursor, last_synced_at, schema_version)
        VALUES (?, ?, ?, 1)
        ON CONFLICT(provider_id) DO UPDATE SET
         cursor = excluded.cursor,
         last_synced_at = excluded.last_synced_at`,
-      [providerId, cursor, syncedAt]
-    );
+        [providerId, cursor, syncedAt]
+      );
+    });
   }
 
   getDueQueueItems(providerId: string, now: string, limit: number): SyncQueueItem[] {
-    const rows = this.db.getAllSync<SyncQueueRow>(
-      `SELECT
+    return withDatabaseErrorHandling('load sync queue', () => {
+      const rows = this.db.getAllSync<SyncQueueRow>(
+        `SELECT
         q.id as queue_id,
         q.provider_id,
         q.status,
@@ -156,29 +164,33 @@ export class SyncRepository {
         AND q.next_attempt_at <= ?
        ORDER BY q.created_at ASC
        LIMIT ?`,
-      [providerId, now, limit]
-    );
-    return rows.map(rowToQueueItem);
+        [providerId, now, limit]
+      );
+      return rows.map(rowToQueueItem);
+    });
   }
 
   markQueueInFlight(queueId: string, updatedAt: string): void {
-    this.db.runSync(
-      `UPDATE sync_queue
+    withDatabaseErrorHandling('update sync queue', () => {
+      this.db.runSync(
+        `UPDATE sync_queue
        SET status = 'in_flight', updated_at = ?
        WHERE id = ?`,
-      [updatedAt, queueId]
-    );
+        [updatedAt, queueId]
+      );
+    });
   }
 
   markQueueCompleted(queueId: string, changeId: string, syncedAt: string): void {
-    this.db.runSync(
-      `UPDATE sync_queue
+    withDatabaseErrorHandling('complete sync queue item', () => {
+      this.db.runSync(
+        `UPDATE sync_queue
        SET status = 'completed', last_error = NULL, next_attempt_at = NULL, updated_at = ?
        WHERE id = ?`,
-      [syncedAt, queueId]
-    );
-    this.db.runSync(
-      `UPDATE sync_changes
+        [syncedAt, queueId]
+      );
+      this.db.runSync(
+        `UPDATE sync_changes
        SET synced_at = ?
        WHERE id = ?
         AND NOT EXISTS (
@@ -187,23 +199,26 @@ export class SyncRepository {
           WHERE change_id = ?
            AND status != 'completed'
         )`,
-      [syncedAt, changeId, changeId]
-    );
+        [syncedAt, changeId, changeId]
+      );
+    });
   }
 
   markChangeCompleted(changeId: string, syncedAt: string): void {
-    this.db.runSync(
-      `UPDATE sync_queue
+    withDatabaseErrorHandling('complete sync change', () => {
+      this.db.runSync(
+        `UPDATE sync_queue
        SET status = 'completed', last_error = NULL, next_attempt_at = NULL, updated_at = ?
        WHERE change_id = ?`,
-      [syncedAt, changeId]
-    );
-    this.db.runSync(
-      `UPDATE sync_changes
+        [syncedAt, changeId]
+      );
+      this.db.runSync(
+        `UPDATE sync_changes
        SET synced_at = ?
        WHERE id = ?`,
-      [syncedAt, changeId]
-    );
+        [syncedAt, changeId]
+      );
+    });
   }
 
   markQueueFailed(
@@ -213,51 +228,57 @@ export class SyncRepository {
     nextAttemptAt: string | null,
     updatedAt: string
   ): void {
-    this.db.runSync(
-      `UPDATE sync_queue
+    withDatabaseErrorHandling('mark sync queue failed', () => {
+      this.db.runSync(
+        `UPDATE sync_queue
        SET status = 'failed',
         attempts = ?,
         last_error = ?,
         next_attempt_at = ?,
         updated_at = ?
        WHERE id = ?`,
-      [attempts, error, nextAttemptAt, updatedAt, queueId]
-    );
+        [attempts, error, nextAttemptAt, updatedAt, queueId]
+      );
+    });
   }
 
   findUnsyncedLocalChange(entityType: string, entityId: string): SyncChange | null {
-    const row = this.db.getFirstSync<SyncChangeRow>(
-      `SELECT *
+    return withDatabaseErrorHandling('load unsynced change', () => {
+      const row = this.db.getFirstSync<SyncChangeRow>(
+        `SELECT *
        FROM sync_changes
        WHERE entity_type = ?
         AND entity_id = ?
         AND synced_at IS NULL
        ORDER BY changed_at DESC
        LIMIT 1`,
-      [entityType, entityId]
-    );
-    return row ? rowToChange(row) : null;
+        [entityType, entityId]
+      );
+      return row ? rowToChange(row) : null;
+    });
   }
 
   recordConflict(input: RecordConflictInput): void {
-    this.db.runSync(
-      `INSERT INTO sync_conflicts
+    withDatabaseErrorHandling('record sync conflict', () => {
+      this.db.runSync(
+        `INSERT INTO sync_conflicts
         (id, provider_id, entity_type, entity_id, local_change_id, remote_payload,
          local_changed_at, remote_changed_at, resolution, resolved_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        this.generateId(),
-        input.providerId,
-        input.remoteChange.entityType,
-        input.remoteChange.entityId,
-        input.localChange?.id ?? null,
-        JSON.stringify(input.remoteChange.payload),
-        input.localChange?.changedAt ?? null,
-        input.remoteChange.changedAt,
-        input.resolution,
-        input.resolution === 'manual' ? null : input.createdAt,
-        input.createdAt,
-      ]
-    );
+        [
+          this.generateId(),
+          input.providerId,
+          input.remoteChange.entityType,
+          input.remoteChange.entityId,
+          input.localChange?.id ?? null,
+          JSON.stringify(input.remoteChange.payload),
+          input.localChange?.changedAt ?? null,
+          input.remoteChange.changedAt,
+          input.resolution,
+          input.resolution === 'manual' ? null : input.createdAt,
+          input.createdAt,
+        ]
+      );
+    });
   }
 }

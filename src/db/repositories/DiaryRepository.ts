@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
 import type { DiaryEntry } from '@/types';
 
 interface DiaryRow {
@@ -25,45 +26,57 @@ export class DiaryRepository {
   constructor(private db: SQLiteDatabase) {}
 
   create(entry: DiaryEntry): void {
-    this.db.runSync(
-      `INSERT INTO diary_entries
+    withDatabaseErrorHandling('save diary entry', () => {
+      this.db.runSync(
+        `INSERT INTO diary_entries
         (id, food_id, date, meal_type, quantity_g, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [entry.id, entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.createdAt]
-    );
+        [entry.id, entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.createdAt]
+      );
+    });
   }
 
   findByDate(date: string): DiaryEntry[] {
-    const rows = this.db.getAllSync<DiaryRow>(
-      'SELECT * FROM diary_entries WHERE date = ? ORDER BY created_at ASC',
-      [date]
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load diary entries', () => {
+      const rows = this.db.getAllSync<DiaryRow>(
+        'SELECT * FROM diary_entries WHERE date = ? ORDER BY created_at ASC',
+        [date]
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   findByDateRange(startDate: string, endDate: string): DiaryEntry[] {
-    const rows = this.db.getAllSync<DiaryRow>(
-      'SELECT * FROM diary_entries WHERE date >= ? AND date <= ? ORDER BY date ASC, created_at ASC',
-      [startDate, endDate]
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load diary history', () => {
+      const rows = this.db.getAllSync<DiaryRow>(
+        'SELECT * FROM diary_entries WHERE date >= ? AND date <= ? ORDER BY date ASC, created_at ASC',
+        [startDate, endDate]
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   findAll(): DiaryEntry[] {
-    const rows = this.db.getAllSync<DiaryRow>(
-      'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load diary history', () => {
+      const rows = this.db.getAllSync<DiaryRow>(
+        'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   update(entry: DiaryEntry): void {
-    this.db.runSync(
-      'UPDATE diary_entries SET food_id = ?, date = ?, meal_type = ?, quantity_g = ? WHERE id = ?',
-      [entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.id]
-    );
+    withDatabaseErrorHandling('update diary entry', () => {
+      this.db.runSync(
+        'UPDATE diary_entries SET food_id = ?, date = ?, meal_type = ?, quantity_g = ? WHERE id = ?',
+        [entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.id]
+      );
+    });
   }
 
   delete(id: string): void {
-    this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
+    withDatabaseErrorHandling('delete diary entry', () => {
+      this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
+    });
   }
 }
