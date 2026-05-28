@@ -43,8 +43,8 @@ export function removeWebDiaryEntry(id: string): void {
   writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 
-export function updateWebDiaryEntryQuantity(id: string, quantityG: number): void {
-  webEntries = webEntries.map((entry) => (entry.id === id ? { ...entry, quantityG } : entry));
+export function updateWebDiaryEntry(updatedEntry: DiaryEntry): void {
+  webEntries = webEntries.map((entry) => (entry.id === updatedEntry.id ? updatedEntry : entry));
   writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 

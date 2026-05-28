@@ -233,6 +233,9 @@ export default function DiaryScreen() {
   const openedQuickAddLink = useRef(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [editQuantity, setEditQuantity] = useState('');
+  const [editMealType, setEditMealType] = useState<MealType>('breakfast');
+  const [editFoodId, setEditFoodId] = useState<string | null>(null);
+  const [editFoodQuery, setEditFoodQuery] = useState('');
   const [form, setForm] = useState<AddForm>({
     name: '',
     calories: '',
@@ -721,22 +724,40 @@ export default function DiaryScreen() {
   function openEditModal(entry: DiaryEntry) {
     setEditingEntry(entry);
     setEditQuantity(entry.quantityG.toString());
+    setEditMealType(entry.mealType);
+    setEditFoodId(entry.foodId);
+    setEditFoodQuery('');
   }
 
   function handleSaveEdit() {
     if (!editingEntry) return;
     const quantityG = parseFloat(editQuantity);
+    const foodId = editFoodId;
     if (isNaN(quantityG) || quantityG <= 0) return;
-    updateEntry(editingEntry.id, quantityG);
+    if (!foodId || !foodMap.has(foodId)) return;
+    updateEntry({
+      ...editingEntry,
+      foodId,
+      mealType: editMealType,
+      quantityG,
+    });
     loadWeeklyData(selectedDate);
     setEditingEntry(null);
   }
 
-  const editFood = editingEntry ? foodMap.get(editingEntry.foodId) : undefined;
+  const editFood = editFoodId ? foodMap.get(editFoodId) : undefined;
   const editPreviewCalories =
     editFood && editQuantity && !isNaN(parseFloat(editQuantity))
       ? Math.round((editFood.caloriesPer100g * parseFloat(editQuantity)) / 100)
       : null;
+  const filteredEditFoods = useMemo(() => {
+    const normalizedQuery = editFoodQuery.trim().toLowerCase();
+    const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
+    if (!normalizedQuery) return selectableFoods.slice(0, 8);
+    return selectableFoods
+      .filter((food) => food.name.toLowerCase().includes(normalizedQuery))
+      .slice(0, 8);
+  }, [allFoods, editFoodQuery]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');
@@ -1314,6 +1335,8 @@ export default function DiaryScreen() {
                         className="flex-1 flex-row items-center"
                         onPress={() => openEditModal(e)}
                         activeOpacity={0.6}
+                        accessibilityLabel={`Edit ${e.food.name} diary entry`}
+                        accessibilityRole="button"
                       >
                         <View className="flex-1 mr-3">
                           <Text className="text-gray-900 font-medium" numberOfLines={1}>
@@ -1891,6 +1914,70 @@ export default function DiaryScreen() {
               </Text>
             )}
 
+            <Text className="text-sm font-medium text-gray-600 mb-1">Food</Text>
+            <TextInput
+              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-2"
+              placeholder={editFood?.name ?? 'Search foods'}
+              placeholderTextColor="#9ca3af"
+              value={editFoodQuery}
+              onChangeText={setEditFoodQuery}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Edit food search"
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+              {filteredEditFoods.map((food, idx) => {
+                const selected = food.id === editFoodId;
+                return (
+                  <TouchableOpacity
+                    key={food.id}
+                    onPress={() => {
+                      setEditFoodId(food.id);
+                      setEditFoodQuery('');
+                      setEditQuantity(defaultServingQuantityString(food));
+                    }}
+                    accessibilityLabel={`Use ${food.name}`}
+                    accessibilityRole="button"
+                    className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                      selected
+                        ? ' bg-emerald-500 border-emerald-500'
+                        : ' bg-gray-100 border-gray-100'
+                    }`}
+                  >
+                    <Text
+                      className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700'}`}
+                      numberOfLines={1}
+                    >
+                      {food.name}
+                    </Text>
+                    <Text className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-400'}`}>
+                      {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+            <View className="flex-row mb-4">
+              {MEAL_TYPES.map((mt, idx) => (
+                <TouchableOpacity
+                  key={mt}
+                  onPress={() => setEditMealType(mt)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit meal type ${MEAL_LABELS[mt]}`}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${editMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                >
+                  <Text
+                    className={`text-xs font-semibold${editMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    numberOfLines={1}
+                  >
+                    {MEAL_LABELS[mt]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
             <TextInput
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
@@ -1900,6 +1987,7 @@ export default function DiaryScreen() {
               autoFocus
               returnKeyType="done"
               onSubmitEditing={handleSaveEdit}
+              accessibilityLabel="Edit food quantity"
             />
 
             {editPreviewCalories !== null && (
@@ -1911,6 +1999,8 @@ export default function DiaryScreen() {
             <TouchableOpacity
               onPress={handleSaveEdit}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              accessibilityLabel="Save diary entry changes"
+              accessibilityRole="button"
             >
               <Text className="text-white font-bold text-base">Save</Text>
             </TouchableOpacity>
