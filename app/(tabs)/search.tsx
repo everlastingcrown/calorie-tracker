@@ -15,6 +15,7 @@ import { ModalKeyboardView } from '@/components/ModalKeyboardView';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
   unifiedFoodSearchService,
@@ -41,6 +42,10 @@ function generateId(): string {
 function todayStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function showDatabaseError(error: unknown, fallback: string): void {
+  Alert.alert('Database problem', formatDatabaseErrorMessage(error, fallback));
 }
 
 interface FoodForm {
@@ -234,8 +239,12 @@ export default function SearchScreen() {
   );
 
   useEffect(() => {
-    loadFoods();
-    loadFrequentAndRecent();
+    try {
+      loadFoods();
+      loadFrequentAndRecent();
+    } catch (error) {
+      showDatabaseError(error, 'Could not load foods. Please try again.');
+    }
   }, [loadFoods, loadFrequentAndRecent]);
 
   useEffect(() => {
@@ -330,35 +339,46 @@ export default function SearchScreen() {
     const rawServing = parseFloat(foodForm.servingSizeG);
     const servingSizeG = !isNaN(rawServing) && rawServing > 0 ? rawServing : null;
 
-    if (editingFood) {
-      updateFood({
-        ...editingFood,
-        name,
-        caloriesPer100g,
-        proteinPer100g,
-        carbsPer100g,
-        fatPer100g,
-        servingSizeG,
-      });
-    } else {
-      addFood({
-        id: generateId(),
-        name,
-        caloriesPer100g,
-        proteinPer100g,
-        carbsPer100g,
-        fatPer100g,
-        servingSizeG,
-        barcode: null,
-        source: 'user',
-        createdAt: new Date().toISOString(),
-      });
+    try {
+      if (editingFood) {
+        updateFood({
+          ...editingFood,
+          name,
+          caloriesPer100g,
+          proteinPer100g,
+          carbsPer100g,
+          fatPer100g,
+          servingSizeG,
+        });
+      } else {
+        addFood({
+          id: generateId(),
+          name,
+          caloriesPer100g,
+          proteinPer100g,
+          carbsPer100g,
+          fatPer100g,
+          servingSizeG,
+          barcode: null,
+          source: 'user',
+          createdAt: new Date().toISOString(),
+        });
+      }
+    } catch (error) {
+      showDatabaseError(error, 'Could not save food. Please try again.');
+      return;
     }
     setShowFoodForm(false);
   }
 
   function handleDeleteFood(food: Food) {
-    const doDelete = () => removeFood(food.id);
+    const doDelete = () => {
+      try {
+        removeFood(food.id);
+      } catch (error) {
+        showDatabaseError(error, 'Could not delete food. Please try again.');
+      }
+    };
     if (Platform.OS === 'web') {
       if (window.confirm(`Delete "${food.name}" from your library?`)) doDelete();
       return;
@@ -382,7 +402,12 @@ export default function SearchScreen() {
       return;
     }
 
-    addFood(food);
+    try {
+      addFood(food);
+    } catch (error) {
+      showDatabaseError(error, 'Could not save food. Please try again.');
+      return;
+    }
     openQuickAdd(food);
   }
 
@@ -413,7 +438,9 @@ export default function SearchScreen() {
       if (err instanceof RateLimitError) {
         setBarcodeError('Barcode lookup rate limit reached. Please wait a moment.');
       } else {
-        setBarcodeError('Barcode lookup is unavailable. Check your connection.');
+        setBarcodeError(
+          formatDatabaseErrorMessage(err, 'Barcode lookup is unavailable. Check your connection.')
+        );
       }
     } finally {
       setBarcodeLoading(false);
@@ -435,9 +462,14 @@ export default function SearchScreen() {
       quantityG,
       createdAt: new Date().toISOString(),
     };
-    addEntry(entry);
-    loadSuggestionsForMeal(entry.foodId, entry.mealType, entry.date);
-    loadFrequentAndRecent();
+    try {
+      addEntry(entry);
+      loadSuggestionsForMeal(entry.foodId, entry.mealType, entry.date);
+      loadFrequentAndRecent();
+    } catch (error) {
+      showDatabaseError(error, 'Could not log food. Please try again.');
+      return;
+    }
     setQuickAddFood(null);
   }
 

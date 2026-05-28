@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
 import type { BurnEntry } from '@/types';
 
 interface BurnRow {
@@ -25,61 +26,73 @@ export class BurnRepository {
   constructor(private db: SQLiteDatabase) {}
 
   create(entry: BurnEntry): void {
-    this.db.runSync(
-      `INSERT INTO burn_entries
+    withDatabaseErrorHandling('save exercise entry', () => {
+      this.db.runSync(
+        `INSERT INTO burn_entries
         (id, name, date, duration_minutes, calories_burned, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        entry.id,
-        entry.name,
-        entry.date,
-        entry.durationMinutes,
-        entry.caloriesBurned,
-        entry.createdAt,
-      ]
-    );
+        [
+          entry.id,
+          entry.name,
+          entry.date,
+          entry.durationMinutes,
+          entry.caloriesBurned,
+          entry.createdAt,
+        ]
+      );
+    });
   }
 
   update(entry: BurnEntry): void {
-    this.db.runSync(
-      `UPDATE burn_entries
+    withDatabaseErrorHandling('update exercise entry', () => {
+      this.db.runSync(
+        `UPDATE burn_entries
        SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?
        WHERE id = ?`,
-      [
-        entry.name,
-        entry.date,
-        entry.durationMinutes,
-        entry.caloriesBurned,
-        entry.createdAt,
-        entry.id,
-      ]
-    );
+        [
+          entry.name,
+          entry.date,
+          entry.durationMinutes,
+          entry.caloriesBurned,
+          entry.createdAt,
+          entry.id,
+        ]
+      );
+    });
   }
 
   findAll(): BurnEntry[] {
-    const rows = this.db.getAllSync<BurnRow>(
-      'SELECT * FROM burn_entries ORDER BY date ASC, created_at ASC'
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load exercise history', () => {
+      const rows = this.db.getAllSync<BurnRow>(
+        'SELECT * FROM burn_entries ORDER BY date ASC, created_at ASC'
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   findByDate(date: string): BurnEntry[] {
-    const rows = this.db.getAllSync<BurnRow>(
-      'SELECT * FROM burn_entries WHERE date = ? ORDER BY created_at ASC',
-      [date]
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load exercise entries', () => {
+      const rows = this.db.getAllSync<BurnRow>(
+        'SELECT * FROM burn_entries WHERE date = ? ORDER BY created_at ASC',
+        [date]
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   findByDateRange(startDate: string, endDate: string): BurnEntry[] {
-    const rows = this.db.getAllSync<BurnRow>(
-      'SELECT * FROM burn_entries WHERE date >= ? AND date <= ? ORDER BY date ASC, created_at ASC',
-      [startDate, endDate]
-    );
-    return rows.map(rowToEntry);
+    return withDatabaseErrorHandling('load exercise history', () => {
+      const rows = this.db.getAllSync<BurnRow>(
+        'SELECT * FROM burn_entries WHERE date >= ? AND date <= ? ORDER BY date ASC, created_at ASC',
+        [startDate, endDate]
+      );
+      return rows.map(rowToEntry);
+    });
   }
 
   delete(id: string): void {
-    this.db.runSync('DELETE FROM burn_entries WHERE id = ?', [id]);
+    withDatabaseErrorHandling('delete exercise entry', () => {
+      this.db.runSync('DELETE FROM burn_entries WHERE id = ?', [id]);
+    });
   }
 }

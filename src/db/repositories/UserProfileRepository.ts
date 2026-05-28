@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
 import type { UserProfile } from '@/types';
 
 interface UserProfileRow {
@@ -23,26 +24,30 @@ export class UserProfileRepository {
   constructor(private db: SQLiteDatabase) {}
 
   save(profile: UserProfile): void {
-    this.db.runSync(
-      `INSERT INTO user_profiles
+    withDatabaseErrorHandling('save profile', () => {
+      this.db.runSync(
+        `INSERT INTO user_profiles
         (id, preferred_units, dietary_preferences, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
         preferred_units = excluded.preferred_units,
         dietary_preferences = excluded.dietary_preferences,
         updated_at = excluded.updated_at`,
-      [
-        profile.id,
-        profile.preferredUnits,
-        JSON.stringify(profile.dietaryPreferences),
-        profile.createdAt,
-        profile.updatedAt,
-      ]
-    );
+        [
+          profile.id,
+          profile.preferredUnits,
+          JSON.stringify(profile.dietaryPreferences),
+          profile.createdAt,
+          profile.updatedAt,
+        ]
+      );
+    });
   }
 
   find(): UserProfile | null {
-    const row = this.db.getFirstSync<UserProfileRow>('SELECT * FROM user_profiles LIMIT 1');
-    return row ? rowToProfile(row) : null;
+    return withDatabaseErrorHandling('load profile', () => {
+      const row = this.db.getFirstSync<UserProfileRow>('SELECT * FROM user_profiles LIMIT 1');
+      return row ? rowToProfile(row) : null;
+    });
   }
 }

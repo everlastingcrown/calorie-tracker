@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { DatabaseOperationError } from '@/db/errors';
 import { DiaryRepository } from '../repositories/DiaryRepository';
 import type { DiaryEntry } from '@/types';
 
@@ -41,6 +42,20 @@ describe('DiaryRepository', () => {
         ]
       );
     });
+
+    it('wraps database insert failures with a user-facing error', () => {
+      (mockDb.runSync as jest.Mock).mockImplementationOnce(() => {
+        throw new Error('SQLITE_FULL: database or disk is full');
+      });
+
+      try {
+        repo.create(mockEntry);
+        throw new Error('Expected create to throw');
+      } catch (error) {
+        expect(error).toBeInstanceOf(DatabaseOperationError);
+        expect((error as Error).message).toContain('Could not save diary entry');
+      }
+    });
   });
 
   describe('findByDate', () => {
@@ -64,6 +79,20 @@ describe('DiaryRepository', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
       const results = repo.findByDate('2026-01-01');
       expect(results).toHaveLength(0);
+    });
+
+    it('wraps database read failures with a user-facing error', () => {
+      (mockDb.getAllSync as jest.Mock).mockImplementationOnce(() => {
+        throw new Error('database disk image is malformed');
+      });
+
+      try {
+        repo.findByDate('2026-04-08');
+        throw new Error('Expected findByDate to throw');
+      } catch (error) {
+        expect(error).toBeInstanceOf(DatabaseOperationError);
+        expect((error as Error).message).toContain('Could not load diary entries');
+      }
     });
   });
 
