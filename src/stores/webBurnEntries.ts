@@ -40,6 +40,11 @@ export function addWebBurnEntry(entry: BurnEntry): void {
   writeWebStorageArray(STORAGE_KEY, webBurnEntries);
 }
 
+export function updateWebBurnEntry(entry: BurnEntry): void {
+  webBurnEntries = webBurnEntries.map((existing) => (existing.id === entry.id ? entry : existing));
+  writeWebStorageArray(STORAGE_KEY, webBurnEntries);
+}
+
 export function removeWebBurnEntry(id: string): void {
   webBurnEntries = webBurnEntries.filter((entry) => entry.id !== id);
   writeWebStorageArray(STORAGE_KEY, webBurnEntries);
