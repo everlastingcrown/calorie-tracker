@@ -56,8 +56,11 @@ export class DiaryRepository {
     return rows.map(rowToEntry);
   }
 
-  updateQuantity(id: string, quantityG: number): void {
-    this.db.runSync('UPDATE diary_entries SET quantity_g = ? WHERE id = ?', [quantityG, id]);
+  update(entry: DiaryEntry): void {
+    this.db.runSync(
+      'UPDATE diary_entries SET food_id = ?, date = ?, meal_type = ?, quantity_g = ? WHERE id = ?',
+      [entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.id]
+    );
   }
 
   delete(id: string): void {

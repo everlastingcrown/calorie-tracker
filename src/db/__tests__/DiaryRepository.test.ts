@@ -67,10 +67,13 @@ describe('DiaryRepository', () => {
     });
   });
 
-  describe('updateQuantity', () => {
-    it('updates quantity for an existing entry', () => {
-      repo.updateQuantity(mockEntry.id, 250);
+  describe('update', () => {
+    it('updates the selected food, date, meal type, and quantity for an existing entry', () => {
+      repo.update({ ...mockEntry, foodId: 'food-2', mealType: 'dinner', quantityG: 250 });
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('UPDATE diary_entries'), [
+        'food-2',
+        mockEntry.date,
+        'dinner',
         250,
         mockEntry.id,
       ]);

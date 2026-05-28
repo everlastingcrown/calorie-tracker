@@ -5,7 +5,7 @@ import {
   findWebEntriesByDate,
   findWebEntriesByDateRange,
   removeWebDiaryEntry,
-  updateWebDiaryEntryQuantity,
+  updateWebDiaryEntry,
 } from '../webDiaryEntries';
 import type { DiaryEntry } from '@/types';
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
@@ -42,8 +42,19 @@ describe('webDiaryEntries', () => {
   it('keeps derived web ranges current when entries change', () => {
     addWebDiaryEntry(entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'));
 
-    updateWebDiaryEntryQuantity('entry-1', 250);
-    expect(findWebEntriesByDateRange('2026-04-08', '2026-04-14')[0].quantityG).toBe(250);
+    updateWebDiaryEntry({
+      ...entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'),
+      foodId: 'updated-food',
+      mealType: 'dinner',
+      quantityG: 250,
+    });
+    expect(findWebEntriesByDateRange('2026-04-08', '2026-04-14')[0]).toEqual(
+      expect.objectContaining({
+        foodId: 'updated-food',
+        mealType: 'dinner',
+        quantityG: 250,
+      })
+    );
 
     removeWebDiaryEntry('entry-1');
     expect(findWebEntriesByDateRange('2026-04-08', '2026-04-14')).toEqual([]);

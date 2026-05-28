@@ -6,7 +6,7 @@ const mockDiaryRepository = {
   findAll: jest.fn(),
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
-  updateQuantity: jest.fn(),
+  update: jest.fn(),
 };
 
 function loadDiaryModules(platform: 'android' | 'web'): {
@@ -38,12 +38,17 @@ function loadDiaryModules(platform: 'android' | 'web'): {
   };
 }
 
-function entry(id: string, date = '2026-04-14', quantityG = 100): DiaryEntry {
+function entry(
+  id: string,
+  date = '2026-04-14',
+  quantityG = 100,
+  mealType: DiaryEntry['mealType'] = 'lunch'
+): DiaryEntry {
   return {
     id,
     foodId: `food-${id}`,
     date,
-    mealType: 'lunch',
+    mealType,
     quantityG,
     createdAt: `${date}T12:00:00.000Z`,
   };
@@ -57,7 +62,7 @@ describe('diaryStore history data', () => {
   it('refreshes native history from the repository after diary mutations', () => {
     const { DiaryRepository, useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
-    const updatedEntry = entry('entry-1', '2026-04-14', 250);
+    const updatedEntry = { ...entry('entry-1', '2026-04-14', 250, 'dinner'), foodId: 'food-2' };
     mockDiaryRepository.findAll
       .mockReturnValueOnce([])
       .mockReturnValueOnce([originalEntry])
@@ -68,8 +73,9 @@ describe('diaryStore history data', () => {
     useDiaryStore.getState().addEntry(originalEntry);
     expect(useDiaryStore.getState().historyEntries).toEqual([originalEntry]);
 
-    useDiaryStore.getState().updateEntry(originalEntry.id, 250);
+    useDiaryStore.getState().updateEntry(updatedEntry);
     expect(useDiaryStore.getState().historyEntries).toEqual([updatedEntry]);
+    expect(mockDiaryRepository.update).toHaveBeenCalledWith(updatedEntry);
 
     useDiaryStore.getState().removeEntry(originalEntry.id);
     expect(useDiaryStore.getState().historyEntries).toEqual([]);
@@ -79,7 +85,7 @@ describe('diaryStore history data', () => {
   it('refreshes native weekly entries from the repository after diary mutations', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
-    const updatedEntry = entry('entry-1', '2026-04-14', 250);
+    const updatedEntry = entry('entry-1', '2026-04-14', 250, 'dinner');
 
     mockDiaryRepository.findAll.mockReturnValue([]);
     mockDiaryRepository.findByDateRange
@@ -92,7 +98,7 @@ describe('diaryStore history data', () => {
     useDiaryStore.getState().addEntry(originalEntry);
     expect(useDiaryStore.getState().weeklyEntries).toEqual([originalEntry]);
 
-    useDiaryStore.getState().updateEntry(originalEntry.id, 250);
+    useDiaryStore.getState().updateEntry(updatedEntry);
     expect(useDiaryStore.getState().weeklyEntries).toEqual([updatedEntry]);
 
     useDiaryStore.getState().removeEntry(originalEntry.id);
