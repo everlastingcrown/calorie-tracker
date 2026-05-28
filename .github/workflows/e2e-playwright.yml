@@ -10,6 +10,9 @@ jobs:
   playwright:
     name: Playwright Web E2E
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.59.1-noble
+      options: --user 1001
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -21,10 +24,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --include=dev
-
-      - name: Install Playwright browsers
-        timeout-minutes: 5
-        run: npx playwright install chromium
 
       - name: Export web build
         run: npx expo export --platform web
