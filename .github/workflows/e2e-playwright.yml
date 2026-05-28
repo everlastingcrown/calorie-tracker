@@ -10,6 +10,9 @@ jobs:
   playwright:
     name: Playwright Web E2E
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.59.1-noble
+      options: --user 1001
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -22,21 +25,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev
 
-      - name: Install Playwright browsers
-        timeout-minutes: 5
-        run: npx playwright install chromium
-
-      - name: Export web build
-        run: npx expo export --platform web
-
-      - name: Start static server
-        run: npx --yes serve dist -p 8082 &
-
-      - name: Wait for server
-        run: npx --yes wait-on http://localhost:8082 --timeout 30000
-
       - name: Run Playwright tests
-        run: BASE_URL=http://localhost:8082 npx playwright test
+        run: npm run test:e2e
 
       - name: Upload Playwright report
         if: always()
