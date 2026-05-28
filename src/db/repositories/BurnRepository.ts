@@ -40,6 +40,22 @@ export class BurnRepository {
     );
   }
 
+  update(entry: BurnEntry): void {
+    this.db.runSync(
+      `UPDATE burn_entries
+       SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?
+       WHERE id = ?`,
+      [
+        entry.name,
+        entry.date,
+        entry.durationMinutes,
+        entry.caloriesBurned,
+        entry.createdAt,
+        entry.id,
+      ]
+    );
+  }
+
   findAll(): BurnEntry[] {
     const rows = this.db.getAllSync<BurnRow>(
       'SELECT * FROM burn_entries ORDER BY date ASC, created_at ASC'

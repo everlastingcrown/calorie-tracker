@@ -8,6 +8,7 @@ import {
   findWebBurnEntriesByDate,
   findWebBurnEntriesByDateRange,
   removeWebBurnEntry,
+  updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
 import type { BurnEntry, HealthReading } from '@/types';
 
@@ -18,6 +19,7 @@ interface BurnState {
   historyEntries: BurnEntry[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
+  updateEntry: (entry: BurnEntry) => void;
   importHealthReadings: (date: string, readings: HealthReading[]) => BurnEntry | null;
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
@@ -98,6 +100,32 @@ export const useBurnStore = create<BurnState>((set) => ({
           : (state.weeklyEntries ?? []),
       historyEntries:
         Platform.OS === 'web' ? findAllWebBurnEntries() : [...(state.historyEntries ?? []), entry],
+    }));
+  },
+  updateEntry: (entry) => {
+    if (Platform.OS !== 'web') {
+      const repo = new BurnRepository(getDatabase());
+      repo.update(entry);
+    } else {
+      updateWebBurnEntry(entry);
+    }
+    set((state) => ({
+      entries:
+        Platform.OS === 'web'
+          ? findWebBurnEntriesByDate(state.selectedDate)
+          : (state.entries ?? []).map((existing) => (existing.id === entry.id ? entry : existing)),
+      weeklyEntries:
+        Platform.OS === 'web'
+          ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+          : (state.weeklyEntries ?? []).map((existing) =>
+              existing.id === entry.id ? entry : existing
+            ),
+      historyEntries:
+        Platform.OS === 'web'
+          ? findAllWebBurnEntries()
+          : (state.historyEntries ?? []).map((existing) =>
+              existing.id === entry.id ? entry : existing
+            ),
     }));
   },
   importHealthReadings: (date, readings) => {

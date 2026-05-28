@@ -41,6 +41,19 @@ describe('BurnRepository', () => {
     );
   });
 
+  it('updates a burn entry by id', () => {
+    repo.update({ ...mockEntry, name: 'Trail run', durationMinutes: 45, caloriesBurned: 410 });
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('UPDATE burn_entries'), [
+      'Trail run',
+      mockEntry.date,
+      45,
+      410,
+      mockEntry.createdAt,
+      mockEntry.id,
+    ]);
+  });
+
   it('returns burn entries for a date', () => {
     (mockDb.getAllSync as jest.Mock).mockReturnValue([
       {

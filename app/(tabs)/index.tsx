@@ -193,6 +193,7 @@ export default function DiaryScreen() {
     weeklyEntries: weeklyBurnEntries,
     loadEntriesForDate: loadBurnEntriesForDate,
     addEntry: addBurnEntry,
+    updateEntry: updateBurnEntry,
     removeEntry: removeBurnEntry,
     loadWeeklyData: loadWeeklyBurnData,
   } = useBurnStore();
@@ -244,6 +245,7 @@ export default function DiaryScreen() {
     calories: '',
     presetId: null,
   });
+  const [editingBurnEntry, setEditingBurnEntry] = useState<BurnEntry | null>(null);
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
@@ -608,17 +610,43 @@ export default function DiaryScreen() {
     }
 
     const entry: BurnEntry = {
-      id: generateId(),
+      id: editingBurnEntry?.id ?? generateId(),
       name,
-      date: selectedDate,
+      date: editingBurnEntry?.date ?? selectedDate,
       durationMinutes,
       caloriesBurned: Math.round(caloriesBurned),
-      createdAt: new Date().toISOString(),
+      createdAt: editingBurnEntry?.createdAt ?? new Date().toISOString(),
     };
 
-    addBurnEntry(entry);
+    if (editingBurnEntry) {
+      updateBurnEntry(entry);
+    } else {
+      addBurnEntry(entry);
+    }
     loadWeeklyBurnData(selectedDate);
     setShowExerciseModal(false);
+    setEditingBurnEntry(null);
+    setExerciseForm({ name: '', durationMinutes: '30', calories: '', presetId: null });
+  }
+
+  function openExerciseModal(entry?: BurnEntry) {
+    setEditingBurnEntry(entry ?? null);
+    setExerciseForm(
+      entry
+        ? {
+            name: entry.name,
+            durationMinutes: entry.durationMinutes.toString(),
+            calories: Math.round(entry.caloriesBurned).toString(),
+            presetId: null,
+          }
+        : { name: '', durationMinutes: '30', calories: '', presetId: null }
+    );
+    setShowExerciseModal(true);
+  }
+
+  function closeExerciseModal() {
+    setShowExerciseModal(false);
+    setEditingBurnEntry(null);
     setExerciseForm({ name: '', durationMinutes: '30', calories: '', presetId: null });
   }
 
@@ -1147,7 +1175,7 @@ export default function DiaryScreen() {
           <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
             {burnEntries.length === 0 ? (
               <TouchableOpacity
-                onPress={() => setShowExerciseModal(true)}
+                onPress={() => openExerciseModal()}
                 className="px-4 py-3"
                 activeOpacity={0.6}
                 accessibilityLabel="Add exercise"
@@ -1164,17 +1192,26 @@ export default function DiaryScreen() {
                     key={entry.id}
                     className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100' : ''}`}
                   >
-                    <View className="flex-1 mr-3">
-                      <Text className="text-gray-900 font-medium" numberOfLines={1}>
-                        {entry.name}
+                    <TouchableOpacity
+                      className="flex-1 flex-row items-center"
+                      onPress={() => openExerciseModal(entry)}
+                      activeOpacity={0.6}
+                      accessibilityLabel={`Edit ${entry.name} exercise`}
+                      accessibilityRole="button"
+                    >
+                      <View className="flex-1 mr-3">
+                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          {entry.name}
+                        </Text>
+                        <Text className="text-gray-400 text-xs mt-0.5">
+                          {entry.durationMinutes} min
+                        </Text>
+                      </View>
+                      <Text className="text-blue-500 font-semibold text-sm mr-3">
+                        {Math.round(entry.caloriesBurned)} kcal
                       </Text>
-                      <Text className="text-gray-400 text-xs mt-0.5">
-                        {entry.durationMinutes} min
-                      </Text>
-                    </View>
-                    <Text className="text-blue-500 font-semibold text-sm mr-3">
-                      {Math.round(entry.caloriesBurned)} kcal
-                    </Text>
+                      <Text className="text-gray-300 text-sm mr-3">✎</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => handleDeleteBurnEntry(entry.id)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1339,7 +1376,7 @@ export default function DiaryScreen() {
 
       {/* Exercise button */}
       <TouchableOpacity
-        onPress={() => setShowExerciseModal(true)}
+        onPress={() => openExerciseModal()}
         accessibilityLabel="Add exercise burn"
         accessibilityRole="button"
         className="absolute bottom-6 left-6 w-14 h-14 bg-blue-500 rounded-full items-center justify-center"
@@ -1395,19 +1432,23 @@ export default function DiaryScreen() {
         visible={showExerciseModal}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowExerciseModal(false)}
+        onRequestClose={closeExerciseModal}
       >
         <ModalKeyboardView>
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
             activeOpacity={1}
-            onPress={() => setShowExerciseModal(false)}
+            onPress={closeExerciseModal}
           />
           <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-1">Add Exercise</Text>
+            <Text className="text-xl font-bold text-gray-900 mb-1">
+              {editingBurnEntry ? 'Edit Exercise' : 'Add Exercise'}
+            </Text>
             <Text className="text-sm text-gray-400 mb-5">
-              Log calorie burn without a fitness device
+              {editingBurnEntry
+                ? 'Update this exercise burn entry'
+                : 'Log calorie burn without a fitness device'}
             </Text>
 
             <Text className="text-sm font-medium text-gray-600 mb-2">Preset</Text>
@@ -1483,15 +1524,16 @@ export default function DiaryScreen() {
             <TouchableOpacity
               onPress={handleAddExercise}
               className="bg-blue-500 rounded-xl py-4 items-center mb-3"
-              accessibilityLabel="Add exercise to diary"
+              accessibilityLabel={
+                editingBurnEntry ? 'Save exercise changes' : 'Add exercise to diary'
+              }
               accessibilityRole="button"
             >
-              <Text className="text-white font-bold text-base">Add exercise</Text>
+              <Text className="text-white font-bold text-base">
+                {editingBurnEntry ? 'Save changes' : 'Add exercise'}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setShowExerciseModal(false)}
-              className="py-3 items-center"
-            >
+            <TouchableOpacity onPress={closeExerciseModal} className="py-3 items-center">
               <Text className="text-gray-500">Cancel</Text>
             </TouchableOpacity>
           </View>

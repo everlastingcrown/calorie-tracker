@@ -3,6 +3,7 @@ import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 const mockBurnRepository = {
   create: jest.fn(),
+  update: jest.fn(),
   delete: jest.fn(),
   findAll: jest.fn(),
   findByDate: jest.fn(),
@@ -67,9 +68,21 @@ describe('burnStore', () => {
     expect(useBurnStore.getState().entries).toEqual([burn]);
 
     useBurnStore.getState().addEntry(entry('burn-2'));
+    useBurnStore.getState().updateEntry({
+      ...burn,
+      name: 'Walking uphill',
+      durationMinutes: 45,
+      caloriesBurned: 160,
+    });
     useBurnStore.getState().removeEntry('burn-1');
 
     expect(mockBurnRepository.create).toHaveBeenCalled();
+    expect(mockBurnRepository.update).toHaveBeenCalledWith({
+      ...burn,
+      name: 'Walking uphill',
+      durationMinutes: 45,
+      caloriesBurned: 160,
+    });
     expect(mockBurnRepository.delete).toHaveBeenCalledWith('burn-1');
     expect(BurnRepository).toHaveBeenCalled();
   });
@@ -82,13 +95,23 @@ describe('burnStore', () => {
       findAllWebBurnEntries,
       findWebBurnEntriesByDate,
       findWebBurnEntriesByDateRange,
+      updateWebBurnEntry,
     } = require('../webBurnEntries') as typeof import('../webBurnEntries');
     clearWebBurnEntriesForTests();
 
     addWebBurnEntry(entry('burn-1', '2026-04-14'));
     addWebBurnEntry(entry('burn-2', '2026-04-13'));
+    updateWebBurnEntry({
+      ...entry('burn-1', '2026-04-14'),
+      name: 'Cycling',
+      caloriesBurned: 150,
+    });
 
     expect(findWebBurnEntriesByDate('2026-04-14').map((burn) => burn.id)).toEqual(['burn-1']);
+    expect(findWebBurnEntriesByDate('2026-04-14')[0]).toMatchObject({
+      name: 'Cycling',
+      caloriesBurned: 150,
+    });
     expect(
       findWebBurnEntriesByDateRange('2026-04-08', '2026-04-14').map((burn) => burn.id)
     ).toEqual(['burn-2', 'burn-1']);
@@ -150,6 +173,31 @@ describe('burnStore', () => {
       {
         id: 'health-google-fit-2026-04-14',
         caloriesBurned: 225,
+      },
+    ]);
+  });
+
+  it('updates web burn entries in state and persisted storage', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const original = entry('burn-edit', '2026-04-14');
+    useBurnStore.getState().addEntry(original);
+
+    useBurnStore.getState().updateEntry({
+      ...original,
+      name: 'Cycling',
+      durationMinutes: 40,
+      caloriesBurned: 180,
+    });
+
+    expect(useBurnStore.getState().entries).toMatchObject([
+      {
+        id: 'burn-edit',
+        name: 'Cycling',
+        durationMinutes: 40,
+        caloriesBurned: 180,
       },
     ]);
   });
