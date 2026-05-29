@@ -230,6 +230,7 @@ export default function DiaryScreen() {
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
     label: '',
@@ -1044,157 +1045,176 @@ export default function DiaryScreen() {
             </View>
           </View>
         )}
+
+        <TouchableOpacity
+          onPress={() => setShowDiaryDetails((current) => !current)}
+          className="mt-3 flex-row items-center justify-center border border-gray-100 rounded-full px-3 py-2"
+          accessibilityRole="button"
+          accessibilityLabel={showDiaryDetails ? 'Hide diary details' : 'Show diary details'}
+        >
+          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+            Details
+          </Text>
+          <Text className="text-gray-400 text-sm ml-2">{showDiaryDetails ? '⌃' : '⌄'}</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Weekly overview strip */}
-      <View className="bg-white border-b border-gray-100 px-3 py-2">
-        <View className="flex-row items-center justify-between px-1 mb-2">
-          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-            Weekly average
-          </Text>
-          {targetCalories === null ? (
-            <Text className="text-xs text-gray-300">Set a target in Settings</Text>
-          ) : (
-            <Text className="text-xs text-gray-500">
-              {weeklyAverage} kcal/day ·{' '}
-              <Text
-                className={
-                  weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                    ? 'text-red-500'
-                    : 'text-emerald-600'
-                }
-              >
-                {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                  ? `${weeklyTargetDelta} over`
-                  : `${Math.abs(weeklyTargetDelta ?? 0)} under`}
+      {showDiaryDetails && (
+        <>
+          {/* Weekly overview strip */}
+          <View className="bg-white border-b border-gray-100 px-3 py-2">
+            <View className="flex-row items-center justify-between px-1 mb-2">
+              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                Weekly average
               </Text>
-            </Text>
-          )}
-        </View>
-        <View className="flex-row">
-          {weeklyNetTotals.map(({ date, calories }) => {
-            const isSelected = date === selectedDate;
-            const isFuture = date > today;
-            const barHeight = isFuture
-              ? 0
-              : Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
-            const dailyTargetProgress =
-              targetCalories !== null && !isFuture
-                ? getCalorieTargetProgress(calories, targetCalories)
-                : null;
-            const dailyBarClass =
-              dailyTargetProgress !== null
-                ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
-                : isSelected
-                  ? 'bg-emerald-500'
-                  : 'bg-emerald-200';
-            const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
-              weekday: 'narrow',
-            });
-            return (
-              <TouchableOpacity
-                key={date}
-                className="flex-1 items-center"
-                onPress={() => !isFuture && navigateToDate(date)}
-                activeOpacity={isFuture ? 1 : 0.6}
-              >
-                <Text
-                  className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
-                >
-                  {dayLetter}
+              {targetCalories === null ? (
+                <Text className="text-xs text-gray-300">Set a target in Settings</Text>
+              ) : (
+                <Text className="text-xs text-gray-500">
+                  {weeklyAverage} kcal/day ·{' '}
+                  <Text
+                    className={
+                      weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                        ? 'text-red-500'
+                        : 'text-emerald-600'
+                    }
+                  >
+                    {weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                      ? `${weeklyTargetDelta} over`
+                      : `${Math.abs(weeklyTargetDelta ?? 0)} under`}
+                  </Text>
                 </Text>
-                <View
-                  style={{ height: 28, width: 16 }}
-                  className="bg-gray-100 rounded-sm my-1 justify-end overflow-hidden"
-                >
-                  {barHeight > 0 && (
-                    <View style={{ height: barHeight, width: '100%' }} className={dailyBarClass} />
-                  )}
-                </View>
-                <Text
-                  className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300'}`}
-                  numberOfLines={1}
-                >
-                  {isFuture ? '' : calories > 0 ? `${calories}` : '–'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Daily macro breakdown */}
-      <View className="bg-white border-b border-gray-100 px-4 py-3">
-        <View className="flex-row items-center justify-between mb-2">
-          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-            Macros
-          </Text>
-          {dailyMacroSummary.unknownEntries > 0 ? (
-            <Text className="text-xs text-amber-600">
-              {dailyMacroSummary.unknownEntries} unknown
-            </Text>
-          ) : (
-            <Text className="text-xs text-gray-400">
-              7-day avg {formatMacroLine(weeklyMacroAverages)}
-            </Text>
-          )}
-        </View>
-
-        {dailyMacroSummary.knownEntries === 0 ? (
-          <View className="bg-gray-50 rounded-xl px-3 py-3">
-            <Text className="text-sm font-medium text-gray-700">Macro data unknown</Text>
-            <Text className="text-xs text-gray-400 mt-0.5">
-              Add foods with protein, carbs, and fat to see your breakdown.
-            </Text>
-          </View>
-        ) : (
-          <>
-            <View className="h-3 bg-gray-100 rounded-full overflow-hidden flex-row mb-3">
-              {MACRO_CONFIG.map((macro) => (
-                <View
-                  key={macro.key}
-                  className={macro.bg}
-                  style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
-                />
-              ))}
+              )}
             </View>
             <View className="flex-row">
-              {MACRO_CONFIG.map((macro, idx) => {
-                const target = currentTarget?.[macro.targetKey] ?? null;
-                const targetPct = macroTargetPercentages?.[macro.key] ?? null;
+              {weeklyNetTotals.map(({ date, calories }) => {
+                const isSelected = date === selectedDate;
+                const isFuture = date > today;
+                const barHeight = isFuture
+                  ? 0
+                  : Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
+                const dailyTargetProgress =
+                  targetCalories !== null && !isFuture
+                    ? getCalorieTargetProgress(calories, targetCalories)
+                    : null;
+                const dailyBarClass =
+                  dailyTargetProgress !== null
+                    ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
+                    : isSelected
+                      ? 'bg-emerald-500'
+                      : 'bg-emerald-200';
+                const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+                  weekday: 'narrow',
+                });
                 return (
-                  <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
-                    <View className="flex-row items-center mb-0.5">
-                      <View
-                        className="w-2 h-2 rounded-full mr-1.5"
-                        style={{ backgroundColor: macro.color }}
-                      />
-                      <Text className="text-xs text-gray-500 font-medium">{macro.label}</Text>
+                  <TouchableOpacity
+                    key={date}
+                    className="flex-1 items-center"
+                    onPress={() => !isFuture && navigateToDate(date)}
+                    activeOpacity={isFuture ? 1 : 0.6}
+                  >
+                    <Text
+                      className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
+                    >
+                      {dayLetter}
+                    </Text>
+                    <View
+                      style={{ height: 28, width: 16 }}
+                      className="bg-gray-100 rounded-sm my-1 justify-end overflow-hidden"
+                    >
+                      {barHeight > 0 && (
+                        <View
+                          style={{ height: barHeight, width: '100%' }}
+                          className={dailyBarClass}
+                        />
+                      )}
                     </View>
-                    <Text className="text-base font-semibold text-gray-900">
-                      {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
+                    <Text
+                      className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300'}`}
+                      numberOfLines={1}
+                    >
+                      {isFuture ? '' : calories > 0 ? `${calories}` : '–'}
                     </Text>
-                    <Text className="text-xs text-gray-400">
-                      {dailyMacroSummary.percentages[macro.key]}%
-                      {target !== null
-                        ? ` · ${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
-                        : ''}
-                    </Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
-            {dailyMacroSummary.unknownEntries > 0 && (
-              <Text className="text-xs text-gray-400 mt-2">
-                Unknown entries are excluded from macro totals.
+          </View>
+
+          {/* Daily macro breakdown */}
+          <View className="bg-white border-b border-gray-100 px-4 py-3">
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                Macros
               </Text>
+              {dailyMacroSummary.unknownEntries > 0 ? (
+                <Text className="text-xs text-amber-600">
+                  {dailyMacroSummary.unknownEntries} unknown
+                </Text>
+              ) : (
+                <Text className="text-xs text-gray-400">
+                  7-day avg {formatMacroLine(weeklyMacroAverages)}
+                </Text>
+              )}
+            </View>
+
+            {dailyMacroSummary.knownEntries === 0 ? (
+              <View className="bg-gray-50 rounded-xl px-3 py-3">
+                <Text className="text-sm font-medium text-gray-700">Macro data unknown</Text>
+                <Text className="text-xs text-gray-400 mt-0.5">
+                  Add foods with protein, carbs, and fat to see your breakdown.
+                </Text>
+              </View>
+            ) : (
+              <>
+                <View className="h-3 bg-gray-100 rounded-full overflow-hidden flex-row mb-3">
+                  {MACRO_CONFIG.map((macro) => (
+                    <View
+                      key={macro.key}
+                      className={macro.bg}
+                      style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
+                    />
+                  ))}
+                </View>
+                <View className="flex-row">
+                  {MACRO_CONFIG.map((macro, idx) => {
+                    const target = currentTarget?.[macro.targetKey] ?? null;
+                    const targetPct = macroTargetPercentages?.[macro.key] ?? null;
+                    return (
+                      <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
+                        <View className="flex-row items-center mb-0.5">
+                          <View
+                            className="w-2 h-2 rounded-full mr-1.5"
+                            style={{ backgroundColor: macro.color }}
+                          />
+                          <Text className="text-xs text-gray-500 font-medium">{macro.label}</Text>
+                        </View>
+                        <Text className="text-base font-semibold text-gray-900">
+                          {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
+                        </Text>
+                        <Text className="text-xs text-gray-400">
+                          {dailyMacroSummary.percentages[macro.key]}%
+                          {target !== null
+                            ? ` · ${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
+                            : ''}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+                {dailyMacroSummary.unknownEntries > 0 && (
+                  <Text className="text-xs text-gray-400 mt-2">
+                    Unknown entries are excluded from macro totals.
+                  </Text>
+                )}
+                <Text className="text-xs text-gray-400 mt-2">
+                  7-day avg {formatMacroLine(weeklyMacroAverages)}
+                </Text>
+              </>
             )}
-            <Text className="text-xs text-gray-400 mt-2">
-              7-day avg {formatMacroLine(weeklyMacroAverages)}
-            </Text>
-          </>
-        )}
-      </View>
+          </View>
+        </>
+      )}
 
       {/* Meal sections */}
       <ScrollView
@@ -1202,62 +1222,63 @@ export default function DiaryScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Saved Meals */}
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-1.5 px-1">
-            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-              Saved Meals
-            </Text>
-            <TouchableOpacity
-              onPress={() => openMealCombosModal('edit')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text className="text-xs text-emerald-500 font-medium">+ New</Text>
-            </TouchableOpacity>
-          </View>
-          {enrichedCombos.length === 0 ? (
-            <TouchableOpacity
-              onPress={() => openMealCombosModal('edit')}
-              className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-4 items-center"
-              activeOpacity={0.6}
-            >
-              <Text className="text-gray-300 text-sm">Save a meal combo for one-tap logging</Text>
-            </TouchableOpacity>
-          ) : (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {enrichedCombos.map((combo) => (
-                  <TouchableOpacity
-                    key={combo.id}
-                    onPress={() => openLogCombo(combo)}
-                    className="bg-white rounded-2xl border border-gray-100 px-3 py-2.5 mr-2"
-                    style={{ width: 148 }}
-                    activeOpacity={0.6}
-                    accessibilityLabel={`Log ${combo.name}`}
-                  >
-                    <Text className="text-gray-900 font-semibold text-sm" numberOfLines={1}>
-                      {combo.name}
-                    </Text>
-                    <Text className="text-gray-400 text-xs mt-0.5">
-                      {combo.totalCalories} kcal · {combo.items.length} item
-                      {combo.items.length !== 1 ? 's' : ''}
-                    </Text>
-                    <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
-                      Tap to log ↗
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+        {showDiaryDetails && (
+          <View className="mb-4">
+            <View className="flex-row items-center justify-between mb-1.5 px-1">
+              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                Saved Meals
+              </Text>
               <TouchableOpacity
-                onPress={() => openMealCombosModal('list')}
-                className="mt-2"
+                onPress={() => openMealCombosModal('edit')}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
+                <Text className="text-xs text-emerald-500 font-medium">+ New</Text>
               </TouchableOpacity>
-            </>
-          )}
-        </View>
+            </View>
+            {enrichedCombos.length === 0 ? (
+              <TouchableOpacity
+                onPress={() => openMealCombosModal('edit')}
+                className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-4 items-center"
+                activeOpacity={0.6}
+              >
+                <Text className="text-gray-300 text-sm">Save a meal combo for one-tap logging</Text>
+              </TouchableOpacity>
+            ) : (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {enrichedCombos.map((combo) => (
+                    <TouchableOpacity
+                      key={combo.id}
+                      onPress={() => openLogCombo(combo)}
+                      className="bg-white rounded-2xl border border-gray-100 px-3 py-2.5 mr-2"
+                      style={{ width: 148 }}
+                      activeOpacity={0.6}
+                      accessibilityLabel={`Log ${combo.name}`}
+                    >
+                      <Text className="text-gray-900 font-semibold text-sm" numberOfLines={1}>
+                        {combo.name}
+                      </Text>
+                      <Text className="text-gray-400 text-xs mt-0.5">
+                        {combo.totalCalories} kcal · {combo.items.length} item
+                        {combo.items.length !== 1 ? 's' : ''}
+                      </Text>
+                      <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
+                        Tap to log ↗
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <TouchableOpacity
+                  onPress={() => openMealCombosModal('list')}
+                  className="mt-2"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        )}
 
         {/* Exercise */}
         <View className="mb-4">

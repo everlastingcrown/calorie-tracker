@@ -37,6 +37,7 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /add to today's diary/i }).click();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();
     await expect(page.getByText('20g').first()).toBeVisible();
@@ -52,6 +53,7 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
+    await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText('Macro data unknown')).toBeVisible();
     await expect(page.getByText('Macros unknown')).toBeVisible();
   });
