@@ -25,6 +25,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Approaching')).toBeVisible();
     await expect(page.getByText('50 remaining')).toBeVisible();
     await expect(page.getByText('90% of 500 kcal')).toBeVisible();
+    await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
 
     await page.getByRole('button', { name: /quick add calories/i }).click();
@@ -58,6 +59,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByText('Yesterday').click();
+    await page.getByRole('button', { name: /show diary details/i }).click();
 
     await expect(page.getByText(/200 kcal\/day/)).toBeVisible();
   });
