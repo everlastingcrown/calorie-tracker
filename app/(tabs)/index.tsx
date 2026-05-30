@@ -31,6 +31,11 @@ import {
   type ExercisePreset,
 } from '@/utils/exerciseBurn';
 import {
+  unifiedFoodSearchService,
+  type FoodSearchSection,
+} from '@/services/food-search/UnifiedFoodSearchService';
+import { findSavedFoodMatch } from '@/utils/foodDeduplication';
+import {
   getEntryMacroTotals,
   getMacroSummary,
   getMacroTargetPercentages,
@@ -178,6 +183,9 @@ interface EnrichedCombo extends MealCombo {
 interface AddForm {
   name: string;
   calories: string;
+  proteinPer100g: string;
+  carbsPer100g: string;
+  fatPer100g: string;
   mealType: MealType;
   quantityG: string;
 }
@@ -216,7 +224,7 @@ export default function DiaryScreen() {
     updateEntry,
     loadWeeklyData,
   } = useDiaryStore();
-  const { foods, allFoods, loadFoods, addFood } = useFoodStore();
+  const { foods, allFoods, usageStats, loadFoods, addFood, loadFrequentAndRecent } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
@@ -255,6 +263,9 @@ export default function DiaryScreen() {
   const [form, setForm] = useState<AddForm>({
     name: '',
     calories: '',
+    proteinPer100g: '',
+    carbsPer100g: '',
+    fatPer100g: '',
     mealType: 'breakfast',
     quantityG: '100',
   });
@@ -269,6 +280,11 @@ export default function DiaryScreen() {
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
   const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
+  const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
+  const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
+  const [librarySearchError, setLibrarySearchError] = useState<string | null>(null);
+  const libraryDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const librarySearchRun = useRef(0);
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
@@ -324,6 +340,7 @@ export default function DiaryScreen() {
         loadWeeklyBurnData(date);
         loadCurrentTarget(date);
         loadFoods();
+        loadFrequentAndRecent();
         loadCombos();
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
@@ -338,6 +355,7 @@ export default function DiaryScreen() {
       loadWeeklyBurnData,
       loadCurrentTarget,
       loadFoods,
+      loadFrequentAndRecent,
       loadCombos,
     ]
   );
@@ -358,6 +376,25 @@ export default function DiaryScreen() {
       loadCurrentTarget(selectedDate);
     }, [loadCurrentTarget, selectedDate])
   );
+
+  useEffect(() => {
+    if (libraryDebounceTimer.current) clearTimeout(libraryDebounceTimer.current);
+
+    const trimmed = libraryFoodQuery.trim();
+    const runId = ++librarySearchRun.current;
+
+    if (!showLibraryFoodModal || selectedLibraryFood || !trimmed) {
+      return;
+    }
+
+    libraryDebounceTimer.current = setTimeout(() => {
+      searchLibraryNetworkFoods(trimmed, runId);
+    }, 400);
+
+    return () => {
+      if (libraryDebounceTimer.current) clearTimeout(libraryDebounceTimer.current);
+    };
+  }, [libraryFoodQuery, selectedLibraryFood, showLibraryFoodModal]);
 
   useEffect(() => {
     if (params.quickAdd === '1' && !openedQuickAddLink.current) {
@@ -513,11 +550,25 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
-  const filteredLibraryFoods = useMemo(() => {
-    const normalizedQuery = libraryFoodQuery.trim().toLowerCase();
-    if (!normalizedQuery) return foods;
-    return foods.filter((food) => food.name.toLowerCase().includes(normalizedQuery));
-  }, [foods, libraryFoodQuery]);
+  const libraryLocalSections = useMemo(
+    () =>
+      unifiedFoodSearchService.getLocalSections({
+        query: libraryFoodQuery,
+        personalFoods: foods,
+        usageStats,
+      }),
+    [foods, libraryFoodQuery, usageStats]
+  );
+  const librarySearchSections = useMemo(
+    () => [...libraryLocalSections, ...libraryNetworkSections],
+    [libraryLocalSections, libraryNetworkSections]
+  );
+  const libraryResultCount = useMemo(
+    () => librarySearchSections.reduce((sum, section) => sum + section.foods.length, 0),
+    [librarySearchSections]
+  );
+  const showLibrarySearchEmptyState =
+    libraryFoodQuery.trim().length > 0 && !librarySearchLoading && libraryResultCount === 0;
 
   const filteredPickerFoods = useMemo(
     () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
@@ -535,6 +586,9 @@ export default function DiaryScreen() {
     }
 
     const caloriesPer100g = (calories / quantityG) * 100;
+    const proteinPer100g = parseFloat(form.proteinPer100g) || 0;
+    const carbsPer100g = parseFloat(form.carbsPer100g) || 0;
+    const fatPer100g = parseFloat(form.fatPer100g) || 0;
     const now = new Date().toISOString();
     const foodId = generateId();
 
@@ -542,10 +596,10 @@ export default function DiaryScreen() {
       id: foodId,
       name,
       caloriesPer100g,
-      proteinPer100g: 0,
-      carbsPer100g: 0,
-      fatPer100g: 0,
-      servingSizeG: null,
+      proteinPer100g,
+      carbsPer100g,
+      fatPer100g,
+      servingSizeG: quantityG,
       barcode: null,
       source: 'user',
       createdAt: now,
@@ -570,7 +624,15 @@ export default function DiaryScreen() {
       return;
     }
     setShowAddModal(false);
-    setForm({ name: '', calories: '', mealType: 'breakfast', quantityG: '100' });
+    setForm({
+      name: '',
+      calories: '',
+      proteinPer100g: '',
+      carbsPer100g: '',
+      fatPer100g: '',
+      mealType: 'breakfast',
+      quantityG: '100',
+    });
   }
 
   function handleQuickAdd() {
@@ -728,10 +790,62 @@ export default function DiaryScreen() {
     setLibraryFoodQuantity(defaultServingQuantityString({ servingSizeG: null }));
     setLibraryFoodMealType('breakfast');
     setLibraryFoodQuery('');
+    setLibraryNetworkSections([]);
+    setLibrarySearchLoading(false);
+    setLibrarySearchError(null);
     setShowLibraryFoodModal(true);
   }
 
+  async function searchLibraryNetworkFoods(searchTerm: string, runId = ++librarySearchRun.current) {
+    setLibrarySearchLoading(true);
+    setLibrarySearchError(null);
+    try {
+      const result = await unifiedFoodSearchService.searchNetworkSections(
+        searchTerm,
+        true,
+        libraryLocalSections.flatMap((section) => section.foods)
+      );
+      if (runId === librarySearchRun.current) {
+        setLibraryNetworkSections(result.sections);
+        const unavailableSection = result.sections.find(
+          (section) => section.status === 'unavailable'
+        );
+        setLibrarySearchError(
+          unavailableSection
+            ? 'Some food databases could not load. Check your connection and retry.'
+            : null
+        );
+      }
+    } catch {
+      if (runId === librarySearchRun.current) {
+        setLibraryNetworkSections([]);
+        setLibrarySearchError(
+          'Food search is unavailable right now. Check your connection and retry.'
+        );
+      }
+    } finally {
+      if (runId === librarySearchRun.current) {
+        setLibrarySearchLoading(false);
+      }
+    }
+  }
+
+  function handleLibraryFoodQueryChange(value: string) {
+    setLibraryFoodQuery(value);
+    setSelectedLibraryFood(null);
+    if (value.trim()) {
+      setLibrarySearchLoading(true);
+      setLibrarySearchError(null);
+      setLibraryNetworkSections([]);
+    } else {
+      setLibrarySearchLoading(false);
+      setLibrarySearchError(null);
+      setLibraryNetworkSections([]);
+    }
+  }
+
   function selectLibraryFood(food: Food) {
+    setLibrarySearchLoading(false);
     setSelectedLibraryFood(food);
     setLibraryFoodQuantity(defaultServingQuantityString(food));
   }
@@ -744,16 +858,21 @@ export default function DiaryScreen() {
       return;
     }
 
-    const entry: DiaryEntry = {
-      id: generateId(),
-      foodId: selectedLibraryFood.id,
-      date: selectedDate,
-      mealType: libraryFoodMealType,
-      quantityG,
-      createdAt: new Date().toISOString(),
-    };
-
     try {
+      const savedFood =
+        foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
+      const foodToLog = savedFood ?? selectedLibraryFood;
+      if (!savedFood) addFood(selectedLibraryFood);
+
+      const entry: DiaryEntry = {
+        id: generateId(),
+        foodId: foodToLog.id,
+        date: selectedDate,
+        mealType: libraryFoodMealType,
+        quantityG,
+        createdAt: new Date().toISOString(),
+      };
+
       addEntry(entry);
       loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
@@ -1697,6 +1816,8 @@ export default function DiaryScreen() {
                       <TouchableOpacity
                         onPress={() => handleDeleteEntry(e.id)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel={`Remove ${e.food.name} diary entry`}
+                        accessibilityRole="button"
                       >
                         <Text className="text-red-400 text-base">✕</Text>
                       </TouchableOpacity>
@@ -2032,6 +2153,7 @@ export default function DiaryScreen() {
               onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
               autoCapitalize="words"
               returnKeyType="next"
+              accessibilityLabel="Food name"
             />
 
             <View className="flex-row mb-4">
@@ -2045,6 +2167,7 @@ export default function DiaryScreen() {
                   onChangeText={(v) => setForm((f) => ({ ...f, calories: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
+                  accessibilityLabel="Calories"
                 />
               </View>
               <View className="flex-1 ml-2">
@@ -2057,6 +2180,52 @@ export default function DiaryScreen() {
                   onChangeText={(v) => setForm((f) => ({ ...f, quantityG: v }))}
                   keyboardType="numeric"
                   returnKeyType="done"
+                  accessibilityLabel="Quantity"
+                />
+              </View>
+            </View>
+
+            <Text className="text-sm font-medium text-gray-500 mb-2">
+              Macros per 100g (optional)
+            </Text>
+            <View className="flex-row mb-4">
+              <View className="flex-1 mr-1">
+                <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={form.proteinPer100g}
+                  onChangeText={(v) => setForm((f) => ({ ...f, proteinPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                  accessibilityLabel="Protein per 100g"
+                />
+              </View>
+              <View className="flex-1 mx-1">
+                <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={form.carbsPer100g}
+                  onChangeText={(v) => setForm((f) => ({ ...f, carbsPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="next"
+                  accessibilityLabel="Carbs per 100g"
+                />
+              </View>
+              <View className="flex-1 ml-1">
+                <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
+                <TextInput
+                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  placeholder="0"
+                  placeholderTextColor="#9ca3af"
+                  value={form.fatPer100g}
+                  onChangeText={(v) => setForm((f) => ({ ...f, fatPer100g: v }))}
+                  keyboardType="numeric"
+                  returnKeyType="done"
+                  accessibilityLabel="Fat per 100g"
                 />
               </View>
             </View>
@@ -2114,13 +2283,13 @@ export default function DiaryScreen() {
 
             <TextInput
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
-              placeholder="Search saved foods"
+              placeholder="Search foods"
               placeholderTextColor="#9ca3af"
               value={libraryFoodQuery}
-              onChangeText={setLibraryFoodQuery}
+              onChangeText={handleLibraryFoodQueryChange}
               autoCapitalize="none"
               returnKeyType="search"
-              accessibilityLabel="Search saved foods"
+              accessibilityLabel="Search food databases"
             />
 
             {selectedLibraryFood ? (
@@ -2191,33 +2360,100 @@ export default function DiaryScreen() {
             ) : (
               <>
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                  {filteredLibraryFoods.length === 0 ? (
-                    <Text className="text-gray-400 text-sm text-center py-8">
-                      {foods.length === 0
-                        ? 'No saved foods yet. Add foods in Search first.'
-                        : 'No saved foods match your search.'}
-                    </Text>
-                  ) : (
-                    filteredLibraryFoods.map((food, idx) => (
-                      <TouchableOpacity
-                        key={food.id}
-                        onPress={() => selectLibraryFood(food)}
-                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
-                        activeOpacity={0.6}
-                        accessibilityLabel={`Select ${food.name}`}
-                        accessibilityRole="button"
-                      >
-                        <View className="flex-1 mr-3">
-                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
-                            {food.name}
+                  {librarySearchError && (
+                    <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
+                      <Text className="text-amber-700 text-sm font-semibold mb-2">
+                        Food search needs a retry
+                      </Text>
+                      <View className="flex-row items-center">
+                        <Text className="text-amber-700 text-sm flex-1 mr-3">
+                          {librarySearchError}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => searchLibraryNetworkFoods(libraryFoodQuery.trim())}
+                          className="bg-amber-500 rounded-xl px-3 py-2"
+                          accessibilityRole="button"
+                          accessibilityLabel="Retry food database search"
+                        >
+                          <Text className="text-white text-sm font-semibold">Retry</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+
+                  {librarySearchLoading && (
+                    <View className="py-4 items-center">
+                      <ActivityIndicator size="small" color="#10b981" />
+                      <Text className="text-gray-400 text-sm mt-2">Searching food databases…</Text>
+                    </View>
+                  )}
+
+                  {librarySearchSections.map((section) => (
+                    <View className="mb-4" key={section.sourceId}>
+                      <View className="flex-row items-center justify-between mb-2 px-1">
+                        <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                          {section.title}
+                        </Text>
+                        {section.status === 'ready' && (
+                          <Text className="text-xs text-gray-400">
+                            {section.foods.length} items
                           </Text>
-                          <Text className="text-xs text-gray-400 mt-0.5">
-                            {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                        )}
+                      </View>
+
+                      {section.message ? (
+                        <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                          <Text className="text-amber-500 text-sm text-center">
+                            {section.message}
                           </Text>
                         </View>
-                        <Text className="text-emerald-500 text-sm">Add</Text>
-                      </TouchableOpacity>
-                    ))
+                      ) : section.foods.length === 0 && !librarySearchLoading ? (
+                        <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                          <Text className="text-gray-400 text-sm text-center">
+                            {libraryFoodQuery.trim()
+                              ? `No ${section.title} results for "${libraryFoodQuery}"`
+                              : section.sourceId === 'my-foods'
+                                ? 'No saved foods yet.'
+                                : `No ${section.title} results.`}
+                          </Text>
+                        </View>
+                      ) : section.foods.length > 0 ? (
+                        <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+                          {section.foods.map((food, idx) => (
+                            <TouchableOpacity
+                              key={food.id}
+                              onPress={() => selectLibraryFood(food)}
+                              className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                              activeOpacity={0.6}
+                              accessibilityLabel={`Select ${food.name}`}
+                              accessibilityRole="button"
+                            >
+                              <View className="flex-1 mr-3">
+                                <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                                  {food.name}
+                                </Text>
+                                <Text className="text-xs text-gray-400 mt-0.5">
+                                  {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                                </Text>
+                              </View>
+                              <Text className="text-emerald-500 text-sm">
+                                {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
+                                  ? 'Add'
+                                  : 'Import'}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+
+                  {showLibrarySearchEmptyState && (
+                    <View className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4">
+                      <Text className="text-gray-700 font-semibold text-base text-center">
+                        No foods found — try a different search
+                      </Text>
+                    </View>
                   )}
                 </ScrollView>
 
@@ -2886,7 +3122,7 @@ export default function DiaryScreen() {
                   {filteredPickerFoods.length === 0 ? (
                     <Text className="text-gray-400 text-sm text-center py-8">
                       {foods.length === 0
-                        ? 'No foods in your library yet.\nAdd foods from the diary or Search tab first.'
+                        ? 'No foods in your library yet.\nAdd foods from the diary first.'
                         : 'No foods match your search.'}
                     </Text>
                   ) : (

@@ -83,16 +83,12 @@ test.describe('Quick Add Calories', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    // Navigate to the Search / Food Library tab
-    await page
-      .getByRole('tab', { name: /search/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /choose from food library/i }).click();
     await expect(page.getByText('Food Library')).toBeVisible();
 
     // The food library should be empty — quick-add entries must not pollute it.
-    // Checking the empty-state message scopes the assertion to the library section,
-    // avoiding false matches from diary-tab DOM that Expo Router keeps mounted on web.
-    await expect(page.getByText('No foods yet. Tap + to add your first food item.')).toBeVisible();
+    await expect(page.getByText('No saved foods yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /select quick add/i })).toHaveCount(0);
   });
 });

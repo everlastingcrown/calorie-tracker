@@ -1,18 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 async function addMacroFood(page: import('@playwright/test').Page) {
-  await page
-    .getByRole('tab', { name: /search/i })
-    .first()
-    .click();
-  await page.getByRole('button', { name: /add food/i }).click();
+  await page.getByRole('tab', { name: /diary/i }).first().click();
+  await page.getByRole('button', { name: /add food to diary/i }).click();
   await page.getByRole('textbox', { name: /food name/i }).fill('Macro bowl');
-  await page.getByRole('textbox', { name: /calories per 100g/i }).fill('200');
-  await page.getByRole('textbox', { name: /serving size/i }).fill('100');
+  await page.getByRole('textbox', { name: /calories/i }).fill('200');
+  await page.getByRole('textbox', { name: /^quantity$/i }).fill('100');
   await page.getByRole('textbox', { name: /protein per 100g/i }).fill('20');
   await page.getByRole('textbox', { name: /carbs per 100g/i }).fill('30');
   await page.getByRole('textbox', { name: /fat per 100g/i }).fill('10');
-  await page.getByText('Add to Library').click();
+  await page.getByText('Add to diary').click();
 }
 
 test.describe('Nutrition breakdown', () => {
@@ -32,11 +29,7 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /save daily calorie target/i }).click();
 
     await addMacroFood(page);
-    await page.getByRole('button', { name: /log macro bowl/i }).click();
-    await page.getByRole('textbox', { name: /food quantity/i }).fill('100');
-    await page.getByRole('button', { name: /add to today's diary/i }).click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
     await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();

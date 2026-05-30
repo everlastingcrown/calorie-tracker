@@ -52,6 +52,65 @@ describe('UnifiedFoodSearchService', () => {
     expect(result.sections[2].foods).toEqual([]);
   });
 
+  it('returns sections for personal, bundled, USDA, and Open Food Facts sources', async () => {
+    const bundledBanana: Food = {
+      ...apple,
+      id: 'ausnut-banana',
+      name: 'Banana',
+      caloriesPer100g: 89,
+      source: 'ausnut',
+    };
+    const usdaPear: Food = {
+      ...apple,
+      id: 'usda-pear',
+      name: 'Pear',
+      caloriesPer100g: 57,
+      source: 'usda',
+    };
+    const offBeans: Food = {
+      ...apple,
+      id: 'openfoodfacts-beans',
+      name: 'Beans',
+      caloriesPer100g: 92,
+      source: 'openfoodfacts',
+      barcode: '737628064502',
+    };
+    const service = new UnifiedFoodSearchService(
+      [
+        {
+          sourceId: 'usda',
+          title: 'USDA Database',
+          service: source(jest.fn().mockResolvedValue([usdaPear])),
+        },
+        {
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
+          service: source(jest.fn().mockResolvedValue([offBeans])),
+        },
+      ],
+      [bundledBanana]
+    );
+
+    const result = await service.search({
+      query: 'a',
+      personalFoods: [apple],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'my-foods',
+      'bundled-foods',
+      'usda',
+      'openfoodfacts',
+    ]);
+    expect(result.sections.flatMap((section) => section.foods)).toEqual([
+      apple,
+      bundledBanana,
+      usdaPear,
+      offBeans,
+    ]);
+  });
+
   it('skips network sources for empty queries', async () => {
     const usdaSearch = jest.fn();
     const service = new UnifiedFoodSearchService([
