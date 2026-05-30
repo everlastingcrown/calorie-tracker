@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { AppleHealthService } from './AppleHealthService';
+import { GarminHealthService } from './GarminHealthService';
 import { GoogleHealthService } from './GoogleHealthService';
 import type { IHealthService } from './HealthService';
 
@@ -10,4 +11,5 @@ export function resolveHealthService(platform: string): IHealthService | null {
 }
 
 export const healthService: IHealthService | null = resolveHealthService(Platform.OS);
+export { GarminHealthService };
 export type { IHealthService };

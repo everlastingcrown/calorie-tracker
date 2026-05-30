@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -11,11 +11,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
+import * as AuthSession from 'expo-auth-session';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Google from 'expo-auth-session/providers/google';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
+import {
+  DEFAULT_GARMIN_SCOPES,
+  GarminHealthService,
+  type GarminOAuthConfig,
+} from '@/services/health/GarminHealthService';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
@@ -44,6 +50,7 @@ const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.calorietracker.app';
 const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
 const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
 const FIT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
 
 interface GoogleOAuthConfig {
   webClientId?: string;
@@ -65,6 +72,19 @@ function hasGoogleOAuthConfig(config: GoogleOAuthConfig): boolean {
   if (Platform.OS === 'web') return Boolean(config.webClientId);
   if (Platform.OS === 'ios') return Boolean(config.iosClientId);
   return Boolean(config.androidClientId);
+}
+
+function getGarminOAuthConfig(): GarminOAuthConfig {
+  const extra = Constants.expoConfig?.extra as { garminOAuth?: GarminOAuthConfig } | undefined;
+  const config = extra?.garminOAuth ?? {};
+  return {
+    clientId: config.clientId || undefined,
+    authorizationEndpoint: config.authorizationEndpoint || undefined,
+    tokenEndpoint: config.tokenEndpoint || undefined,
+    activityEndpoint: config.activityEndpoint || undefined,
+    dailyEndpoint: config.dailyEndpoint || undefined,
+    scopes: config.scopes?.length ? config.scopes : DEFAULT_GARMIN_SCOPES,
+  };
 }
 
 function localDateStr(): string {
@@ -104,6 +124,17 @@ function formatFitStatus(
   return 'Ready to sync.';
 }
 
+function formatGarminStatus(
+  connected: boolean,
+  lastSyncedAt: string | null,
+  lastError: string | null
+): string {
+  if (lastError) return lastError;
+  if (!connected) return 'Not connected.';
+  if (lastSyncedAt) return `Synced ${formatExportDate(lastSyncedAt)}.`;
+  return 'Ready to sync.';
+}
+
 function parseOptionalMacroTarget(value: string): number | null | undefined {
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -130,6 +161,46 @@ function writeLastExportDate(isoString: string): void {
   } catch {
     // best-effort; don't block export flow
   }
+}
+
+async function exchangeGarminCode(
+  service: GarminHealthService,
+  clientId: string,
+  code: string,
+  redirectUri: string,
+  codeVerifier: string
+) {
+  const response = await fetch(service.getTokenEndpoint(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: codeVerifier,
+    }).toString(),
+  });
+  if (!response.ok) {
+    throw new Error(`Garmin authorization failed (${response.status})`);
+  }
+
+  const token = (await response.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (!token.access_token) {
+    throw new Error('Garmin authorization did not return an access token.');
+  }
+  return {
+    accessToken: token.access_token,
+    refreshToken: token.refresh_token ?? null,
+    expiresAt:
+      token.expires_in != null
+        ? new Date(Date.now() + token.expires_in * 1000).toISOString()
+        : null,
+  };
 }
 
 function executeImport(
@@ -159,6 +230,29 @@ function executeImport(
 export default function SettingsScreen() {
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
+  const garminOAuthConfig = useMemo(() => getGarminOAuthConfig(), []);
+  const garminService = useMemo(
+    () => new GarminHealthService(garminOAuthConfig),
+    [garminOAuthConfig]
+  );
+  const isGarminOAuthConfigured = garminService.isConfigured();
+  const garminRedirectUri = AuthSession.makeRedirectUri({
+    scheme: GOOGLE_AUTH_REDIRECT_SCHEME,
+    path: GARMIN_AUTH_REDIRECT_PATH,
+  });
+  const [garminRequest, garminResponse, promptGarminSignIn] = AuthSession.useAuthRequest(
+    {
+      clientId: garminOAuthConfig.clientId ?? 'missing-garmin-oauth-client-id',
+      redirectUri: garminRedirectUri,
+      responseType: AuthSession.ResponseType.Code,
+      scopes: garminService.getScopes(),
+      usePKCE: true,
+    },
+    {
+      authorizationEndpoint: garminService.getAuthorizationEndpoint(),
+      tokenEndpoint: garminService.getTokenEndpoint(),
+    }
+  );
   const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest(
     {
       ...googleOAuthConfig,
@@ -189,6 +283,8 @@ export default function SettingsScreen() {
   );
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
+  const addEntry = useBurnStore((state) => state.addEntry);
+  const removeEntry = useBurnStore((state) => state.removeEntry);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [proteinTargetOverride, setProteinTargetOverride] = useState<string | null>(null);
   const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
@@ -217,6 +313,11 @@ export default function SettingsScreen() {
   const [fitLastSyncedAt, setFitLastSyncedAt] = useState<string | null>(null);
   const [fitLastError, setFitLastError] = useState<string | null>(null);
   const [fitSyncing, setFitSyncing] = useState(false);
+  const [garminConnected, setGarminConnected] = useState(false);
+  const [garminAccessToken, setGarminAccessToken] = useState<string | null>(null);
+  const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
+  const [garminLastError, setGarminLastError] = useState<string | null>(null);
+  const [garminSyncing, setGarminSyncing] = useState(false);
 
   useEffect(() => {
     loadCurrentTarget(localDateStr());
@@ -234,7 +335,16 @@ export default function SettingsScreen() {
       service.getStatus().then(setDriveStatus);
       service.getStoredToken().then((token) => setDriveSignedIn(Boolean(token)));
     }
-  }, [loadCurrentTarget]);
+    garminService.getStatus().then((status) => {
+      setGarminConnected(status.connected);
+      setGarminLastSyncedAt(status.lastSyncedAt);
+      setGarminLastError(status.lastError);
+    });
+    garminService.getStoredToken().then((token) => {
+      setGarminAccessToken(token?.accessToken ?? null);
+      setGarminConnected(Boolean(token));
+    });
+  }, [garminService, loadCurrentTarget]);
 
   function handleSaveTarget() {
     const calories = parseInt(inputValue, 10);
@@ -495,6 +605,65 @@ export default function SettingsScreen() {
     [fitAccessToken, handleFitSignIn, importHealthReadings]
   );
 
+  const handleGarminSync = useCallback(
+    async (providedAccessToken?: string) => {
+      const date = localDateStr();
+      setGarminSyncing(true);
+      setGarminLastError(null);
+      try {
+        const token =
+          providedAccessToken ??
+          garminAccessToken ??
+          (await garminService.getStoredToken())?.accessToken;
+        if (!token) {
+          if (!isGarminOAuthConfigured) {
+            Alert.alert(
+              'Garmin is not configured',
+              'Add Garmin OAuth credentials to app config before enabling Garmin sync.'
+            );
+            return;
+          }
+          await promptGarminSignIn();
+          return;
+        }
+
+        setGarminAccessToken(token);
+        setGarminConnected(true);
+        const [readings, activities] = await Promise.all([
+          garminService.getCaloriesBurned(token, date),
+          garminService.getActivityBurnEntries(token, date),
+        ]);
+        const importedDaily = importHealthReadings(date, readings);
+        if (!importedDaily) {
+          activities.forEach((activity) => {
+            removeEntry(activity.id);
+            addEntry(activity);
+          });
+        }
+        const status = await garminService.markSynced();
+        setGarminLastSyncedAt(status.lastSyncedAt);
+        setGarminLastError(
+          activities.length || importedDaily ? null : 'No Garmin calorie burn found for today.'
+        );
+      } catch (error) {
+        const status = await garminService.markError(error);
+        setGarminLastError(status.lastError);
+        Alert.alert('Garmin sync failed', status.lastError ?? 'Unable to sync Garmin.');
+      } finally {
+        setGarminSyncing(false);
+      }
+    },
+    [
+      addEntry,
+      garminAccessToken,
+      garminService,
+      importHealthReadings,
+      isGarminOAuthConfigured,
+      promptGarminSignIn,
+      removeEntry,
+    ]
+  );
+
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
       const service = new GoogleDriveSyncService(getDatabase());
@@ -522,6 +691,14 @@ export default function SettingsScreen() {
     setDriveSignedIn(false);
     setDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
   }, []);
+
+  const handleGarminDisconnect = useCallback(async () => {
+    await garminService.disconnect();
+    setGarminConnected(false);
+    setGarminAccessToken(null);
+    setGarminLastSyncedAt(null);
+    setGarminLastError(null);
+  }, [garminService]);
 
   useEffect(() => {
     if (driveGoogleResponse?.type !== 'success') return;
@@ -565,6 +742,41 @@ export default function SettingsScreen() {
       handleFitSync(authentication.accessToken);
     });
   }, [fitGoogleResponse, handleFitSync]);
+
+  useEffect(() => {
+    if (garminResponse?.type !== 'success') return;
+    const code = garminResponse.params.code;
+    if (!code || !garminRequest?.codeVerifier || !garminOAuthConfig.clientId) {
+      Alert.alert('Garmin sign-in failed', 'No authorization code was returned.');
+      return;
+    }
+
+    exchangeGarminCode(
+      garminService,
+      garminOAuthConfig.clientId,
+      code,
+      garminRedirectUri,
+      garminRequest.codeVerifier
+    )
+      .then((token) => garminService.saveToken(token).then(() => token))
+      .then((token) => {
+        setGarminAccessToken(token.accessToken);
+        setGarminConnected(true);
+        return handleGarminSync(token.accessToken);
+      })
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : 'Unable to sign in with Garmin.';
+        setGarminLastError(message);
+        Alert.alert('Garmin sign-in failed', message);
+      });
+  }, [
+    garminOAuthConfig.clientId,
+    garminRedirectUri,
+    garminRequest?.codeVerifier,
+    garminResponse,
+    garminService,
+    handleGarminSync,
+  ]);
 
   useEffect(() => {
     if (!fitSignedIn) return;
@@ -822,6 +1034,49 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         )}
+
+        {/* Garmin sync */}
+        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
+          <Text className="text-base font-semibold text-gray-800 mb-1">Garmin sync</Text>
+          <Text className="text-xs text-gray-400 mb-3">
+            {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
+          </Text>
+          {!garminConnected ? (
+            <Pressable
+              onPress={() => handleGarminSync()}
+              disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
+              className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+              accessibilityRole="button"
+              accessibilityLabel="Connect Garmin"
+            >
+              <Text className="text-white font-semibold text-base">
+                {garminSyncing ? 'Connecting...' : 'Connect Garmin'}
+              </Text>
+            </Pressable>
+          ) : (
+            <View>
+              <Pressable
+                onPress={() => handleGarminSync()}
+                disabled={garminSyncing}
+                className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+                accessibilityRole="button"
+                accessibilityLabel="Sync Garmin calories"
+              >
+                <Text className="text-white font-semibold text-base">
+                  {garminSyncing ? 'Syncing...' : 'Sync Garmin calories'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleGarminDisconnect}
+                className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Disconnect Garmin"
+              >
+                <Text className="text-white font-semibold text-base">Disconnect Garmin</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
