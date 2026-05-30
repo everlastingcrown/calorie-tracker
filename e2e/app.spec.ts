@@ -7,10 +7,10 @@ test.describe('App shell', () => {
     await expect(page.locator('#root')).toBeVisible();
   });
 
-  test('shows all four tab buttons', async ({ page }) => {
+  test('shows primary tab buttons', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('tab', { name: /Diary/i }).first()).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Search/i }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Search/i })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: /History/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
   });
@@ -20,15 +20,6 @@ test.describe('Tab navigation', () => {
   test('Diary tab is active by default', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Diary').first()).toBeVisible();
-  });
-
-  test('navigates to Search tab', async ({ page }) => {
-    await page.goto('/');
-    await page
-      .getByRole('tab', { name: /Search/i })
-      .first()
-      .click();
-    await expect(page.getByText('Search').first()).toBeVisible();
   });
 
   test('navigates to Settings tab', async ({ page }) => {

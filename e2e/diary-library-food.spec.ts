@@ -4,17 +4,12 @@ test.describe('Diary library foods', () => {
   test('logs a saved library food to a past selected date', async ({ page }) => {
     await page.goto('/');
 
-    await page
-      .getByRole('tab', { name: /search/i })
-      .first()
-      .click();
-    await page.getByRole('button', { name: /^add food$/i }).click();
-    await page.getByRole('textbox', { name: /food name/i }).fill('Past Date Oats');
-    await page.getByRole('textbox', { name: /calories per 100g/i }).fill('380');
-    await page.getByRole('textbox', { name: /serving size/i }).fill('50');
-    await page.getByText('Add to Library').click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByPlaceholder(/chicken breast/i).fill('Past Date Oats');
+    await page.getByRole('textbox', { name: /calories/i }).fill('190');
+    await page.getByPlaceholder('100').fill('50');
+    await page.getByText('Add to diary').click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
     await page.getByText('‹').click();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
 
