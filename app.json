@@ -63,6 +63,14 @@
         "iosClientId": "",
         "androidClientId": "474543277353-aq3719v1fm4pjukpfpr95rsh25g552ul.apps.googleusercontent.com"
       },
+      "garminOAuth": {
+        "clientId": "",
+        "authorizationEndpoint": "https://apis.garmin.com/oauth-service/oauth/authorize",
+        "tokenEndpoint": "https://apis.garmin.com/oauth-service/oauth/token",
+        "activityEndpoint": "https://apis.garmin.com/wellness-api/rest/activities",
+        "dailyEndpoint": "https://apis.garmin.com/wellness-api/rest/dailies",
+        "scopes": ["ACTIVITY_EXPORT", "HEALTH_EXPORT"]
+      },
       "eas": {
         "projectId": "24a75096-ed67-48aa-ab06-647d755d1dc1"
       }
