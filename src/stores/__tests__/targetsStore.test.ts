@@ -34,6 +34,16 @@ jest.mock('@/db/database', () => ({
           }
         : null;
     }),
+    getAllSync: jest.fn(() =>
+      mockTargetRows.map((target) => ({
+        id: target.id,
+        calories: target.calories,
+        protein_g: target.proteinG,
+        carbs_g: target.carbsG,
+        fat_g: target.fatG,
+        effective_from: target.effectiveFrom,
+      }))
+    ),
   })),
 }));
 
@@ -62,7 +72,7 @@ describe('targetsStore web persistence', () => {
     mockTargetRows.length = 0;
     installMockLocalStorage();
     globalThis.localStorage.clear();
-    useTargetsStore.setState({ currentTarget: null, currentTargetDate: null });
+    useTargetsStore.setState({ currentTarget: null, currentTargetDate: null, hasAnyTarget: false });
   });
 
   it('loads the current persisted web target after the store module is reloaded', () => {
@@ -86,5 +96,14 @@ describe('targetsStore web persistence', () => {
     useTargetsStore.getState().saveTarget(target('today', '2026-05-01', 2400));
 
     expect(useTargetsStore.getState().currentTarget).toEqual(target('past', '2026-04-01', 1900));
+  });
+
+  it('tracks whether any target exists for first-run setup gating', () => {
+    mockTargetRows.push(target('future', '2026-06-01', 2400));
+
+    useTargetsStore.getState().loadCurrentTarget('2026-05-01');
+
+    expect(useTargetsStore.getState().currentTarget).toBeNull();
+    expect(useTargetsStore.getState().hasAnyTarget).toBe(true);
   });
 });

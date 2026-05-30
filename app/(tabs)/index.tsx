@@ -10,13 +10,16 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { bundledFoodSeed } from '@/data/bundledFoodSeed';
 import { useBurnStore } from '@/stores/burnStore';
 import { ModalKeyboardView } from '@/components/ModalKeyboardView';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
+import { useOnboardingStore } from '@/stores/onboardingStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
@@ -216,7 +219,13 @@ export default function DiaryScreen() {
   const { foods, allFoods, loadFoods, addFood } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
-  const { currentTarget, loadCurrentTarget } = useTargetsStore();
+  const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
+  const {
+    completed: onboardingCompleted,
+    hydrated: onboardingHydrated,
+    loadOnboardingStatus,
+    completeOnboarding,
+  } = useOnboardingStore();
   const {
     activeMealType: suggestionMealType,
     suggestions,
@@ -279,6 +288,9 @@ export default function DiaryScreen() {
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
   const loadedDiaryDate = useRef<string | null>(null);
+  const [onboardingTargetInput, setOnboardingTargetInput] = useState('2000');
+  const [onboardingImportFoods, setOnboardingImportFoods] = useState(true);
+  const [onboardingSaving, setOnboardingSaving] = useState(false);
 
   const [today, setToday] = useState(() => {
     const d = new Date();
@@ -335,6 +347,10 @@ export default function DiaryScreen() {
       loadDiaryScreenData(selectedDate);
     }
   }, [loadDiaryScreenData, selectedDate]);
+
+  useEffect(() => {
+    loadOnboardingStatus();
+  }, [loadOnboardingStatus]);
 
   useFocusEffect(
     useCallback(() => {
@@ -449,6 +465,7 @@ export default function DiaryScreen() {
   );
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
   const hasDiaryEntries = enrichedEntries.length > 0;
+  const shouldShowOnboarding = onboardingHydrated && !onboardingCompleted && !hasAnyTarget;
 
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
@@ -972,6 +989,54 @@ export default function DiaryScreen() {
     }
   }
 
+  async function handleFinishOnboarding() {
+    const calories = parseInt(onboardingTargetInput, 10);
+    if (isNaN(calories) || calories <= 0) {
+      Alert.alert('Invalid value', 'Please enter a daily calorie target greater than 0.');
+      return;
+    }
+
+    setOnboardingSaving(true);
+    try {
+      saveTarget({
+        id: generateId(),
+        calories,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        effectiveFrom: today,
+      });
+
+      if (onboardingImportFoods) {
+        const existingFoodIds = new Set(allFoods.map((food) => food.id));
+        for (const food of bundledFoodSeed) {
+          if (!existingFoodIds.has(food.id)) {
+            addFood(food);
+            existingFoodIds.add(food.id);
+          }
+        }
+      }
+
+      await completeOnboarding();
+      loadFoods();
+    } catch (error) {
+      showDatabaseError(error, 'Could not finish setup. Please try again.');
+    } finally {
+      setOnboardingSaving(false);
+    }
+  }
+
+  async function handleSkipOnboarding() {
+    setOnboardingSaving(true);
+    try {
+      await completeOnboarding();
+    } catch {
+      Alert.alert('Setup not saved', 'Please try again.');
+    } finally {
+      setOnboardingSaving(false);
+    }
+  }
+
   const canGoForward = selectedDate < today;
 
   return (
@@ -1242,6 +1307,76 @@ export default function DiaryScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
+        {shouldShowOnboarding && (
+          <View
+            className="bg-white rounded-2xl border border-emerald-100 px-4 py-5 mb-4"
+            accessibilityLabel="First run onboarding"
+          >
+            <Text className="text-xs font-semibold text-emerald-600 uppercase tracking-widest">
+              Welcome
+            </Text>
+            <Text className="text-2xl font-bold text-gray-900 mt-1">Calorie Tracker</Text>
+            <Text className="text-sm text-gray-500 mt-2">
+              Track calorie intake and burn locally, without an account.
+            </Text>
+
+            <View className="mt-5">
+              <Text className="text-sm font-semibold text-gray-700 mb-2">Daily calorie target</Text>
+              <TextInput
+                value={onboardingTargetInput}
+                onChangeText={setOnboardingTargetInput}
+                keyboardType="numeric"
+                className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-lg text-gray-900"
+                accessibilityLabel="Onboarding daily calorie target input"
+              />
+            </View>
+
+            <View className="mt-4 flex-row items-center justify-between bg-gray-50 rounded-xl px-3 py-3">
+              <View className="flex-1 pr-3">
+                <Text className="text-sm font-semibold text-gray-700">Import seed foods</Text>
+                <Text className="text-xs text-gray-400 mt-0.5">
+                  Add common breakfast, lunch, dinner, and snack foods to your library.
+                </Text>
+              </View>
+              <Switch
+                value={onboardingImportFoods}
+                onValueChange={setOnboardingImportFoods}
+                accessibilityLabel="Import seed foods during onboarding"
+              />
+            </View>
+
+            <View className="mt-4 bg-emerald-50 rounded-xl px-3 py-3">
+              <Text className="text-sm font-semibold text-emerald-800">Diary layout</Text>
+              <Text className="text-xs text-emerald-700 mt-1">
+                Meals are grouped into Breakfast, Lunch, Dinner, and Snacks.
+              </Text>
+            </View>
+
+            <View className="mt-5 flex-row">
+              <TouchableOpacity
+                onPress={handleSkipOnboarding}
+                disabled={onboardingSaving}
+                className="flex-1 border border-gray-200 rounded-xl px-4 py-3 items-center mr-2"
+                accessibilityRole="button"
+                accessibilityLabel="Skip onboarding"
+              >
+                <Text className="text-gray-600 font-semibold">Skip</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleFinishOnboarding}
+                disabled={onboardingSaving}
+                className="flex-1 bg-emerald-500 rounded-xl px-4 py-3 items-center ml-2"
+                accessibilityRole="button"
+                accessibilityLabel="Finish onboarding"
+              >
+                <Text className="text-white font-semibold">
+                  {onboardingSaving ? 'Saving...' : 'Start tracking'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {diaryLoading && (
           <View className="py-4 items-center">
             <ActivityIndicator size="small" color="#10b981" />
@@ -1307,7 +1442,7 @@ export default function DiaryScreen() {
           </View>
         )}
 
-        {!diaryLoading && !diaryLoadError && !hasDiaryEntries && (
+        {!shouldShowOnboarding && !diaryLoading && !diaryLoadError && !hasDiaryEntries && (
           <TouchableOpacity
             onPress={() => setShowAddModal(true)}
             className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4"
