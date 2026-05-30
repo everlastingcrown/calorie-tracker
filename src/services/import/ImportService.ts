@@ -13,6 +13,7 @@ import type {
   UserProfile,
   MealCombo,
   MealComboItem,
+  ServingUnit,
 } from '@/types';
 
 export type ImportMode = 'overwrite' | 'merge';
@@ -62,6 +63,16 @@ function isStringArray(v: unknown): v is string[] {
 const FOOD_SOURCES = ['user', 'openfoodfacts', 'usda', 'ausnut', 'quick_add'] as const;
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const UNIT_TYPES = ['metric', 'imperial'] as const;
+const SERVING_UNITS: ServingUnit[] = [
+  'g',
+  'cup',
+  'tbsp',
+  'tsp',
+  'fl_oz',
+  'small',
+  'medium',
+  'large',
+];
 
 function validateFood(item: unknown): Food {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid food record');
@@ -88,6 +99,11 @@ function validateFood(item: unknown): Food {
     carbsPer100g: f.carbsPer100g,
     fatPer100g: f.fatPer100g,
     servingSizeG: f.servingSizeG,
+    servingQuantity: isNullOrNumber(f.servingQuantity) ? f.servingQuantity : f.servingSizeG,
+    servingUnit: SERVING_UNITS.includes(f.servingUnit as ServingUnit)
+      ? (f.servingUnit as ServingUnit)
+      : 'g',
+    servingDescription: isNullOrString(f.servingDescription) ? f.servingDescription : null,
     barcode: f.barcode,
     source: f.source as Food['source'],
     createdAt: f.createdAt,
@@ -113,6 +129,10 @@ function validateDiaryEntry(item: unknown): DiaryEntry {
     date: e.date,
     mealType: e.mealType as DiaryEntry['mealType'],
     quantityG: e.quantityG,
+    servingQuantity: isNullOrNumber(e.servingQuantity) ? e.servingQuantity : null,
+    servingUnit: SERVING_UNITS.includes(e.servingUnit as ServingUnit)
+      ? (e.servingUnit as ServingUnit)
+      : null,
     createdAt: e.createdAt,
   };
 }

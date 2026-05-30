@@ -9,6 +9,8 @@ const mockEntry: DiaryEntry = {
   date: '2026-04-08',
   mealType: 'lunch',
   quantityG: 150,
+  servingQuantity: 1,
+  servingUnit: 'cup',
   createdAt: '2026-04-08T12:00:00.000Z',
 };
 
@@ -38,6 +40,8 @@ describe('DiaryRepository', () => {
           mockEntry.date,
           mockEntry.mealType,
           mockEntry.quantityG,
+          mockEntry.servingQuantity,
+          mockEntry.servingUnit,
           mockEntry.createdAt,
         ]
       );
@@ -67,6 +71,8 @@ describe('DiaryRepository', () => {
           date: mockEntry.date,
           meal_type: mockEntry.mealType,
           quantity_g: mockEntry.quantityG,
+          serving_quantity: mockEntry.servingQuantity,
+          serving_unit: mockEntry.servingUnit,
           created_at: mockEntry.createdAt,
         },
       ]);
@@ -104,6 +110,8 @@ describe('DiaryRepository', () => {
         mockEntry.date,
         'dinner',
         250,
+        mockEntry.servingQuantity,
+        mockEntry.servingUnit,
         mockEntry.id,
       ]);
     });
@@ -118,6 +126,8 @@ describe('DiaryRepository', () => {
           date: mockEntry.date,
           meal_type: mockEntry.mealType,
           quantity_g: mockEntry.quantityG,
+          serving_quantity: mockEntry.servingQuantity,
+          serving_unit: mockEntry.servingUnit,
           created_at: mockEntry.createdAt,
         },
       ]);

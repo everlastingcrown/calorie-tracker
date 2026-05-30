@@ -8,6 +8,8 @@ interface DiaryRow {
   date: string;
   meal_type: string;
   quantity_g: number;
+  serving_quantity: number | null;
+  serving_unit: string | null;
   created_at: string;
 }
 
@@ -18,6 +20,8 @@ function rowToEntry(row: DiaryRow): DiaryEntry {
     date: row.date,
     mealType: row.meal_type as DiaryEntry['mealType'],
     quantityG: row.quantity_g,
+    servingQuantity: row.serving_quantity,
+    servingUnit: row.serving_unit as DiaryEntry['servingUnit'],
     createdAt: row.created_at,
   };
 }
@@ -29,9 +33,18 @@ export class DiaryRepository {
     withDatabaseErrorHandling('save diary entry', () => {
       this.db.runSync(
         `INSERT INTO diary_entries
-        (id, food_id, date, meal_type, quantity_g, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-        [entry.id, entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.createdAt]
+        (id, food_id, date, meal_type, quantity_g, serving_quantity, serving_unit, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          entry.id,
+          entry.foodId,
+          entry.date,
+          entry.mealType,
+          entry.quantityG,
+          entry.servingQuantity ?? null,
+          entry.servingUnit ?? null,
+          entry.createdAt,
+        ]
       );
     });
   }
@@ -68,8 +81,19 @@ export class DiaryRepository {
   update(entry: DiaryEntry): void {
     withDatabaseErrorHandling('update diary entry', () => {
       this.db.runSync(
-        'UPDATE diary_entries SET food_id = ?, date = ?, meal_type = ?, quantity_g = ? WHERE id = ?',
-        [entry.foodId, entry.date, entry.mealType, entry.quantityG, entry.id]
+        `UPDATE diary_entries
+         SET food_id = ?, date = ?, meal_type = ?, quantity_g = ?,
+             serving_quantity = ?, serving_unit = ?
+         WHERE id = ?`,
+        [
+          entry.foodId,
+          entry.date,
+          entry.mealType,
+          entry.quantityG,
+          entry.servingQuantity ?? null,
+          entry.servingUnit ?? null,
+          entry.id,
+        ]
       );
     });
   }

@@ -22,8 +22,16 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
-import { defaultServingQuantityString } from '@/foodServing';
-import type { Food, DiaryEntry } from '@/types';
+import {
+  SERVING_UNIT_OPTIONS,
+  defaultServingInputString,
+  defaultServingUnit,
+  formatServingAmount,
+  servingDescription,
+  servingQuantityToGrams,
+  servingUnitLabel,
+} from '@/foodServing';
+import type { Food, DiaryEntry, ServingUnit } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
@@ -54,7 +62,8 @@ interface FoodForm {
   proteinPer100g: string;
   carbsPer100g: string;
   fatPer100g: string;
-  servingSizeG: string;
+  servingQuantity: string;
+  servingUnit: ServingUnit;
 }
 
 const emptyForm: FoodForm = {
@@ -63,7 +72,8 @@ const emptyForm: FoodForm = {
   proteinPer100g: '',
   carbsPer100g: '',
   fatPer100g: '',
-  servingSizeG: '',
+  servingQuantity: '',
+  servingUnit: 'g',
 };
 
 interface FoodRowProps {
@@ -92,7 +102,8 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
           {food.name}
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
-          {food.caloriesPer100g.toFixed(0)} kcal/100g{macros ? ` · ${macros}` : ''}
+          {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
+          {macros ? ` · ${macros}` : ''}
         </Text>
       </View>
       <TouchableOpacity
@@ -179,7 +190,8 @@ function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowPr
           {food.name}
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
-          {food.caloriesPer100g.toFixed(0)} kcal/100g{macros ? ` · ${macros}` : ''}
+          {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
+          {macros ? ` · ${macros}` : ''}
         </Text>
       </View>
       <TouchableOpacity
@@ -219,6 +231,7 @@ export default function SearchScreen() {
   const [quickAddFood, setQuickAddFood] = useState<Food | null>(null);
   const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
+  const [quickAddUnit, setQuickAddUnit] = useState<ServingUnit>('g');
 
   const [networkSearchSections, setNetworkSearchSections] = useState<FoodSearchSection[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
@@ -361,7 +374,8 @@ export default function SearchScreen() {
       proteinPer100g: food.proteinPer100g > 0 ? String(food.proteinPer100g) : '',
       carbsPer100g: food.carbsPer100g > 0 ? String(food.carbsPer100g) : '',
       fatPer100g: food.fatPer100g > 0 ? String(food.fatPer100g) : '',
-      servingSizeG: food.servingSizeG != null ? String(food.servingSizeG) : '',
+      servingQuantity: defaultServingInputString(food),
+      servingUnit: defaultServingUnit(food),
     });
     setShowFoodForm(true);
   }
@@ -376,8 +390,15 @@ export default function SearchScreen() {
     const proteinPer100g = parseFloat(foodForm.proteinPer100g) || 0;
     const carbsPer100g = parseFloat(foodForm.carbsPer100g) || 0;
     const fatPer100g = parseFloat(foodForm.fatPer100g) || 0;
-    const rawServing = parseFloat(foodForm.servingSizeG);
-    const servingSizeG = !isNaN(rawServing) && rawServing > 0 ? rawServing : null;
+    const rawServing = parseFloat(foodForm.servingQuantity);
+    const servingQuantity = !isNaN(rawServing) && rawServing > 0 ? rawServing : null;
+    const servingUnit = foodForm.servingUnit;
+    const servingSizeG =
+      servingQuantity != null
+        ? servingQuantityToGrams({ foodName: name, quantity: servingQuantity, unit: servingUnit })
+        : null;
+    const servingDescriptionText =
+      servingQuantity != null ? `${servingQuantity} ${servingUnitLabel(servingUnit)}` : null;
 
     try {
       if (editingFood) {
@@ -389,6 +410,9 @@ export default function SearchScreen() {
           carbsPer100g,
           fatPer100g,
           servingSizeG,
+          servingQuantity,
+          servingUnit,
+          servingDescription: servingDescriptionText,
         });
       } else {
         addFood({
@@ -399,6 +423,9 @@ export default function SearchScreen() {
           carbsPer100g,
           fatPer100g,
           servingSizeG,
+          servingQuantity,
+          servingUnit,
+          servingDescription: servingDescriptionText,
           barcode: null,
           source: 'user',
           createdAt: new Date().toISOString(),
@@ -432,7 +459,8 @@ export default function SearchScreen() {
   function openQuickAdd(food: Food) {
     setQuickAddFood(food);
     setQuickAddMealType('breakfast');
-    setQuickAddQuantity(defaultServingQuantityString(food));
+    setQuickAddUnit(defaultServingUnit(food));
+    setQuickAddQuantity(defaultServingInputString(food));
   }
 
   function handleImportSourceFood(food: Food) {
@@ -489,17 +517,25 @@ export default function SearchScreen() {
 
   function handleQuickAdd() {
     if (!quickAddFood) return;
-    const quantityG = parseFloat(quickAddQuantity);
-    if (isNaN(quantityG) || quantityG <= 0) {
+    const servingQuantity = parseFloat(quickAddQuantity);
+    if (isNaN(servingQuantity) || servingQuantity <= 0) {
       Alert.alert('Invalid quantity', 'Please enter a valid amount.');
       return;
     }
+    const quantityG = servingQuantityToGrams({
+      foodName: quickAddFood.name,
+      quantity: servingQuantity,
+      unit: quickAddUnit,
+      servingSizeG: quickAddFood.servingSizeG,
+    });
     const entry: DiaryEntry = {
       id: generateId(),
       foodId: quickAddFood.id,
       date: todayStr(),
       mealType: quickAddMealType,
       quantityG,
+      servingQuantity,
+      servingUnit: quickAddUnit,
       createdAt: new Date().toISOString(),
     };
     try {
@@ -515,7 +551,16 @@ export default function SearchScreen() {
 
   const quickAddCalories =
     quickAddFood && quickAddQuantity && !isNaN(parseFloat(quickAddQuantity))
-      ? Math.round((quickAddFood.caloriesPer100g * parseFloat(quickAddQuantity)) / 100)
+      ? Math.round(
+          (quickAddFood.caloriesPer100g *
+            servingQuantityToGrams({
+              foodName: quickAddFood.name,
+              quantity: parseFloat(quickAddQuantity),
+              unit: quickAddUnit,
+              servingSizeG: quickAddFood.servingSizeG,
+            })) /
+            100
+        )
       : null;
 
   return (
@@ -779,19 +824,46 @@ export default function SearchScreen() {
                 />
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">Serving size (g)</Text>
+                <Text className="text-sm font-medium text-gray-600 mb-1">
+                  Serving ({servingUnitLabel(foodForm.servingUnit)})
+                </Text>
                 <TextInput
                   className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
-                  placeholder="e.g. 120"
+                  placeholder={foodForm.servingUnit === 'g' ? 'e.g. 120' : 'e.g. 1'}
                   placeholderTextColor="#9ca3af"
-                  value={foodForm.servingSizeG}
-                  onChangeText={(v) => setFoodForm((f) => ({ ...f, servingSizeG: v }))}
+                  value={foodForm.servingQuantity}
+                  onChangeText={(v) => setFoodForm((f) => ({ ...f, servingQuantity: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
                   accessibilityLabel="Serving size"
                 />
               </View>
             </View>
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Serving unit</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                <TouchableOpacity
+                  key={unit}
+                  onPress={() => setFoodForm((f) => ({ ...f, servingUnit: unit }))}
+                  className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                    foodForm.servingUnit === unit
+                      ? ' bg-emerald-500 border-emerald-500'
+                      : ' bg-gray-100 border-gray-100'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Serving unit ${label}`}
+                >
+                  <Text
+                    className={`text-sm font-semibold${
+                      foodForm.servingUnit === unit ? ' text-white' : ' text-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             <Text className="text-sm font-medium text-gray-500 mb-2">
               Macros per 100g (optional)
@@ -940,7 +1012,9 @@ export default function SearchScreen() {
               </Text>
             )}
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+            <Text className="text-sm font-medium text-gray-600 mb-1">
+              Quantity ({servingUnitLabel(quickAddUnit)})
+            </Text>
             <TextInput
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
               value={quickAddQuantity}
@@ -952,9 +1026,55 @@ export default function SearchScreen() {
               accessibilityLabel="Food quantity"
             />
 
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
+              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                <TouchableOpacity
+                  key={unit}
+                  onPress={() => {
+                    setQuickAddUnit(unit);
+                    setQuickAddQuantity(
+                      unit === defaultServingUnit(quickAddFood)
+                        ? defaultServingInputString(quickAddFood)
+                        : unit === 'g'
+                          ? String(quickAddFood?.servingSizeG ?? 100)
+                          : '1'
+                    );
+                  }}
+                  className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                    quickAddUnit === unit
+                      ? ' bg-emerald-500 border-emerald-500'
+                      : ' bg-gray-100 border-gray-100'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Quantity unit ${label}`}
+                >
+                  <Text
+                    className={`text-sm font-semibold${
+                      quickAddUnit === unit ? ' text-white' : ' text-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
             {quickAddCalories !== null && (
               <Text className="text-gray-400 text-sm text-center mb-4">
-                = {quickAddCalories} kcal
+                = {quickAddCalories} kcal (
+                {formatServingAmount({
+                  servingQuantity: parseFloat(quickAddQuantity),
+                  servingUnit: quickAddUnit,
+                  quantityG: quickAddFood
+                    ? servingQuantityToGrams({
+                        foodName: quickAddFood.name,
+                        quantity: parseFloat(quickAddQuantity),
+                        unit: quickAddUnit,
+                        servingSizeG: quickAddFood.servingSizeG,
+                      })
+                    : 0,
+                })}
+                )
               </Text>
             )}
 

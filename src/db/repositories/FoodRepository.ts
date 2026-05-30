@@ -11,6 +11,9 @@ interface FoodRow {
   carbs_per_100g: number;
   fat_per_100g: number;
   serving_size_g: number | null;
+  serving_quantity: number | null;
+  serving_unit: string | null;
+  serving_description: string | null;
   barcode: string | null;
   source: string;
   created_at: string;
@@ -25,6 +28,9 @@ function rowToFood(row: FoodRow): Food {
     carbsPer100g: row.carbs_per_100g,
     fatPer100g: row.fat_per_100g,
     servingSizeG: row.serving_size_g,
+    servingQuantity: row.serving_quantity ?? row.serving_size_g,
+    servingUnit: (row.serving_unit ?? 'g') as Food['servingUnit'],
+    servingDescription: row.serving_description,
     barcode: row.barcode,
     source: row.source as Food['source'],
     createdAt: row.created_at,
@@ -39,8 +45,9 @@ export class FoodRepository {
       this.db.runSync(
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-         fat_per_100g, serving_size_g, barcode, source, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
+         barcode, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
@@ -49,6 +56,9 @@ export class FoodRepository {
           food.carbsPer100g,
           food.fatPer100g,
           food.servingSizeG,
+          food.servingQuantity ?? food.servingSizeG,
+          food.servingUnit ?? 'g',
+          food.servingDescription ?? null,
           food.barcode,
           food.source,
           food.createdAt,
@@ -85,7 +95,8 @@ export class FoodRepository {
       this.db.runSync(
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
-           fat_per_100g=?, serving_size_g=?, barcode=?, source=?
+           fat_per_100g=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
+           serving_description=?, barcode=?, source=?
        WHERE id=?`,
         [
           food.name,
@@ -94,6 +105,9 @@ export class FoodRepository {
           food.carbsPer100g,
           food.fatPer100g,
           food.servingSizeG,
+          food.servingQuantity ?? food.servingSizeG,
+          food.servingUnit ?? 'g',
+          food.servingDescription ?? null,
           food.barcode,
           food.source,
           food.id,

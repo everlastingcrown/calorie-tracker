@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 interface TableInfoRow {
   name: string;
@@ -10,11 +10,23 @@ interface ForeignKeyListRow {
   table: string;
 }
 
+function tableHasColumn(db: SQLiteDatabase, table: string, column: string): boolean {
+  const columns = db.getAllSync<TableInfoRow>(`PRAGMA table_info(${table})`);
+  return columns.some((tableColumn) => tableColumn.name === column);
+}
+
+function addColumnIfMissing(
+  db: SQLiteDatabase,
+  table: string,
+  column: string,
+  definition: string
+): void {
+  if (tableHasColumn(db, table, column)) return;
+  db.execSync(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+}
+
 function dropLegacyUserProfileCalorieTarget(db: SQLiteDatabase): void {
-  const userProfileColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(user_profiles)');
-  const hasLegacyCalorieTarget = userProfileColumns.some(
-    (column) => column.name === 'calorie_target'
-  );
+  const hasLegacyCalorieTarget = tableHasColumn(db, 'user_profiles', 'calorie_target');
 
   if (!hasLegacyCalorieTarget) return;
 
@@ -69,6 +81,14 @@ function migrateMealComboItemsForeignKeys(db: SQLiteDatabase): void {
   `);
 }
 
+function addServingUnitColumns(db: SQLiteDatabase): void {
+  addColumnIfMissing(db, 'foods', 'serving_quantity', 'serving_quantity REAL');
+  addColumnIfMissing(db, 'foods', 'serving_unit', "serving_unit TEXT NOT NULL DEFAULT 'g'");
+  addColumnIfMissing(db, 'foods', 'serving_description', 'serving_description TEXT');
+  addColumnIfMissing(db, 'diary_entries', 'serving_quantity', 'serving_quantity REAL');
+  addColumnIfMissing(db, 'diary_entries', 'serving_unit', 'serving_unit TEXT');
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -86,6 +106,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       carbs_per_100g REAL NOT NULL,
       fat_per_100g REAL NOT NULL,
       serving_size_g REAL,
+      serving_quantity REAL,
+      serving_unit TEXT NOT NULL DEFAULT 'g',
+      serving_description TEXT,
       barcode TEXT,
       source TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL
@@ -97,6 +120,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       date TEXT NOT NULL,
       meal_type TEXT NOT NULL,
       quantity_g REAL NOT NULL,
+      serving_quantity REAL,
+      serving_unit TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -204,4 +229,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
   dropLegacyUserProfileCalorieTarget(db);
   migrateMealComboItemsForeignKeys(db);
+  addServingUnitColumns(db);
 }

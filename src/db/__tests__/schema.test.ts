@@ -15,6 +15,14 @@ function createMockDb({
       if (sql.includes('PRAGMA table_info(user_profiles)')) {
         return userProfileColumns.map((name) => ({ name }));
       }
+      if (sql.includes('PRAGMA table_info(foods)')) {
+        return ['serving_quantity', 'serving_unit', 'serving_description'].map((name) => ({
+          name,
+        }));
+      }
+      if (sql.includes('PRAGMA table_info(diary_entries)')) {
+        return ['serving_quantity', 'serving_unit'].map((name) => ({ name }));
+      }
       if (sql.includes('PRAGMA foreign_key_list(meal_combo_items)')) {
         return mealComboForeignKeys;
       }

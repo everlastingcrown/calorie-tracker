@@ -43,7 +43,7 @@ import {
   type MacroKey,
   type MacroTotals,
 } from '@/utils/nutritionBreakdown';
-import type { BurnEntry, DiaryEntry, Food, MealCombo } from '@/types';
+import type { BurnEntry, DiaryEntry, Food, MealCombo, ServingUnit } from '@/types';
 import {
   MEAL_TYPES,
   recentMealGroups as buildRecentMealGroups,
@@ -54,7 +54,16 @@ import {
   type MealType,
   type RecentMealGroup as BaseRecentMealGroup,
 } from '@/eatAgain';
-import { defaultServingQuantityG, defaultServingQuantityString } from '@/foodServing';
+import {
+  SERVING_UNIT_OPTIONS,
+  defaultServingInputString,
+  defaultServingQuantityG,
+  defaultServingUnit,
+  formatServingAmount,
+  servingDescription,
+  servingQuantityToGrams,
+  servingUnitLabel,
+} from '@/foodServing';
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
@@ -187,7 +196,8 @@ interface AddForm {
   carbsPer100g: string;
   fatPer100g: string;
   mealType: MealType;
-  quantityG: string;
+  servingQuantity: string;
+  servingUnit: ServingUnit;
 }
 
 interface QuickAddForm {
@@ -257,6 +267,7 @@ export default function DiaryScreen() {
   const openedQuickAddLink = useRef(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [editQuantity, setEditQuantity] = useState('');
+  const [editUnit, setEditUnit] = useState<ServingUnit>('g');
   const [editMealType, setEditMealType] = useState<MealType>('breakfast');
   const [editFoodId, setEditFoodId] = useState<string | null>(null);
   const [editFoodQuery, setEditFoodQuery] = useState('');
@@ -267,7 +278,8 @@ export default function DiaryScreen() {
     carbsPer100g: '',
     fatPer100g: '',
     mealType: 'breakfast',
-    quantityG: '100',
+    servingQuantity: '100',
+    servingUnit: 'g',
   });
   const [exerciseForm, setExerciseForm] = useState<ExerciseForm>({
     name: '',
@@ -279,6 +291,7 @@ export default function DiaryScreen() {
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
+  const [libraryFoodUnit, setLibraryFoodUnit] = useState<ServingUnit>('g');
   const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
@@ -578,13 +591,24 @@ export default function DiaryScreen() {
   function handleAddEntry() {
     const name = form.name.trim();
     const calories = parseFloat(form.calories);
-    const quantityG = parseFloat(form.quantityG);
+    const servingQuantity = parseFloat(form.servingQuantity);
 
-    if (!name || isNaN(calories) || calories <= 0 || isNaN(quantityG) || quantityG <= 0) {
+    if (
+      !name ||
+      isNaN(calories) ||
+      calories <= 0 ||
+      isNaN(servingQuantity) ||
+      servingQuantity <= 0
+    ) {
       Alert.alert('Invalid input', 'Please fill in all fields with valid values.');
       return;
     }
 
+    const quantityG = servingQuantityToGrams({
+      foodName: name,
+      quantity: servingQuantity,
+      unit: form.servingUnit,
+    });
     const caloriesPer100g = (calories / quantityG) * 100;
     const proteinPer100g = parseFloat(form.proteinPer100g) || 0;
     const carbsPer100g = parseFloat(form.carbsPer100g) || 0;
@@ -600,6 +624,9 @@ export default function DiaryScreen() {
       carbsPer100g,
       fatPer100g,
       servingSizeG: quantityG,
+      servingQuantity,
+      servingUnit: form.servingUnit,
+      servingDescription: `${servingQuantity} ${servingUnitLabel(form.servingUnit)}`,
       barcode: null,
       source: 'user',
       createdAt: now,
@@ -611,6 +638,8 @@ export default function DiaryScreen() {
       date: selectedDate,
       mealType: form.mealType,
       quantityG,
+      servingQuantity,
+      servingUnit: form.servingUnit,
       createdAt: now,
     };
 
@@ -631,7 +660,8 @@ export default function DiaryScreen() {
       carbsPer100g: '',
       fatPer100g: '',
       mealType: 'breakfast',
-      quantityG: '100',
+      servingQuantity: '100',
+      servingUnit: 'g',
     });
   }
 
@@ -654,6 +684,9 @@ export default function DiaryScreen() {
       carbsPer100g: 0,
       fatPer100g: 0,
       servingSizeG: defaultServingQuantityG({ servingSizeG: null }),
+      servingQuantity: defaultServingQuantityG({ servingSizeG: null }),
+      servingUnit: 'g',
+      servingDescription: '100 g',
       barcode: null,
       source: 'quick_add',
       createdAt: now,
@@ -665,6 +698,8 @@ export default function DiaryScreen() {
       date: selectedDate,
       mealType: quickForm.mealType,
       quantityG: defaultServingQuantityG(food),
+      servingQuantity: defaultServingQuantityG(food),
+      servingUnit: 'g',
       createdAt: now,
     };
 
@@ -787,7 +822,8 @@ export default function DiaryScreen() {
   function openLibraryFoodModal() {
     setShowAddModal(false);
     setSelectedLibraryFood(null);
-    setLibraryFoodQuantity(defaultServingQuantityString({ servingSizeG: null }));
+    setLibraryFoodQuantity(defaultServingInputString({ servingSizeG: null }));
+    setLibraryFoodUnit('g');
     setLibraryFoodMealType('breakfast');
     setLibraryFoodQuery('');
     setLibraryNetworkSections([]);
@@ -847,13 +883,14 @@ export default function DiaryScreen() {
   function selectLibraryFood(food: Food) {
     setLibrarySearchLoading(false);
     setSelectedLibraryFood(food);
-    setLibraryFoodQuantity(defaultServingQuantityString(food));
+    setLibraryFoodUnit(defaultServingUnit(food));
+    setLibraryFoodQuantity(defaultServingInputString(food));
   }
 
   function handleAddLibraryFood() {
     if (!selectedLibraryFood) return;
-    const quantityG = parseFloat(libraryFoodQuantity);
-    if (isNaN(quantityG) || quantityG <= 0) {
+    const servingQuantity = parseFloat(libraryFoodQuantity);
+    if (isNaN(servingQuantity) || servingQuantity <= 0) {
       Alert.alert('Invalid quantity', 'Please enter a valid amount.');
       return;
     }
@@ -863,6 +900,12 @@ export default function DiaryScreen() {
         foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
       const foodToLog = savedFood ?? selectedLibraryFood;
       if (!savedFood) addFood(selectedLibraryFood);
+      const quantityG = servingQuantityToGrams({
+        foodName: foodToLog.name,
+        quantity: servingQuantity,
+        unit: libraryFoodUnit,
+        servingSizeG: foodToLog.servingSizeG,
+      });
 
       const entry: DiaryEntry = {
         id: generateId(),
@@ -870,6 +913,8 @@ export default function DiaryScreen() {
         date: selectedDate,
         mealType: libraryFoodMealType,
         quantityG,
+        servingQuantity,
+        servingUnit: libraryFoodUnit,
         createdAt: new Date().toISOString(),
       };
 
@@ -905,7 +950,10 @@ export default function DiaryScreen() {
 
   function openEditModal(entry: DiaryEntry) {
     setEditingEntry(entry);
-    setEditQuantity(entry.quantityG.toString());
+    setEditQuantity(
+      entry.servingQuantity != null ? entry.servingQuantity.toString() : entry.quantityG.toString()
+    );
+    setEditUnit(entry.servingUnit ?? 'g');
     setEditMealType(entry.mealType);
     setEditFoodId(entry.foodId);
     setEditFoodQuery('');
@@ -913,16 +961,25 @@ export default function DiaryScreen() {
 
   function handleSaveEdit() {
     if (!editingEntry) return;
-    const quantityG = parseFloat(editQuantity);
+    const servingQuantity = parseFloat(editQuantity);
     const foodId = editFoodId;
-    if (isNaN(quantityG) || quantityG <= 0) return;
+    if (isNaN(servingQuantity) || servingQuantity <= 0) return;
     if (!foodId || !foodMap.has(foodId)) return;
+    const food = foodMap.get(foodId)!;
+    const quantityG = servingQuantityToGrams({
+      foodName: food.name,
+      quantity: servingQuantity,
+      unit: editUnit,
+      servingSizeG: food.servingSizeG,
+    });
     try {
       updateEntry({
         ...editingEntry,
         foodId,
         mealType: editMealType,
         quantityG,
+        servingQuantity,
+        servingUnit: editUnit,
       });
       loadWeeklyData(selectedDate);
     } catch (error) {
@@ -935,7 +992,16 @@ export default function DiaryScreen() {
   const editFood = editFoodId ? foodMap.get(editFoodId) : undefined;
   const editPreviewCalories =
     editFood && editQuantity && !isNaN(parseFloat(editQuantity))
-      ? Math.round((editFood.caloriesPer100g * parseFloat(editQuantity)) / 100)
+      ? Math.round(
+          (editFood.caloriesPer100g *
+            servingQuantityToGrams({
+              foodName: editFood.name,
+              quantity: parseFloat(editQuantity),
+              unit: editUnit,
+              servingSizeG: editFood.servingSizeG,
+            })) /
+            100
+        )
       : null;
   const filteredEditFoods = useMemo(() => {
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
@@ -1130,7 +1196,7 @@ export default function DiaryScreen() {
   function addFoodToComboEdit(food: Food) {
     setEditComboItems((prev) => {
       if (prev.some((i) => i.food.id === food.id)) return prev;
-      const defaultQty = defaultServingQuantityString(food);
+      const defaultQty = defaultServingInputString(food);
       return [...prev, { food, quantityStr: defaultQty }];
     });
     setMealCombosStep('edit');
@@ -1805,7 +1871,7 @@ export default function DiaryScreen() {
                             {e.food.name}
                           </Text>
                           <Text className="text-gray-400 text-xs mt-0.5">
-                            {e.quantityG}g ·{' '}
+                            {formatServingAmount(e)} ·{' '}
                             {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                           </Text>
                         </View>
@@ -2171,19 +2237,46 @@ export default function DiaryScreen() {
                 />
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+                <Text className="text-sm font-medium text-gray-600 mb-1">
+                  Quantity ({servingUnitLabel(form.servingUnit)})
+                </Text>
                 <TextInput
                   className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
                   placeholder="100"
                   placeholderTextColor="#9ca3af"
-                  value={form.quantityG}
-                  onChangeText={(v) => setForm((f) => ({ ...f, quantityG: v }))}
+                  value={form.servingQuantity}
+                  onChangeText={(v) => setForm((f) => ({ ...f, servingQuantity: v }))}
                   keyboardType="numeric"
                   returnKeyType="done"
                   accessibilityLabel="Quantity"
                 />
               </View>
             </View>
+
+            <Text className="text-sm font-medium text-gray-600 mb-2">Serving unit</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                <TouchableOpacity
+                  key={unit}
+                  onPress={() => setForm((f) => ({ ...f, servingUnit: unit }))}
+                  className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                    form.servingUnit === unit
+                      ? ' bg-emerald-500 border-emerald-500'
+                      : ' bg-gray-100 border-gray-100'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Serving unit ${label}`}
+                >
+                  <Text
+                    className={`text-sm font-semibold${
+                      form.servingUnit === unit ? ' text-white' : ' text-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             <Text className="text-sm font-medium text-gray-500 mb-2">
               Macros per 100g (optional)
@@ -2311,7 +2404,9 @@ export default function DiaryScreen() {
                   {selectedLibraryFood.caloriesPer100g.toFixed(0)} kcal per 100g
                 </Text>
 
-                <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+                <Text className="text-sm font-medium text-gray-600 mb-1">
+                  Quantity ({servingUnitLabel(libraryFoodUnit)})
+                </Text>
                 <TextInput
                   className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
                   value={libraryFoodQuantity}
@@ -2321,6 +2416,39 @@ export default function DiaryScreen() {
                   onSubmitEditing={handleAddLibraryFood}
                   accessibilityLabel="Library food quantity"
                 />
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
+                  {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                    <TouchableOpacity
+                      key={unit}
+                      onPress={() => {
+                        setLibraryFoodUnit(unit);
+                        setLibraryFoodQuantity(
+                          unit === defaultServingUnit(selectedLibraryFood)
+                            ? defaultServingInputString(selectedLibraryFood)
+                            : unit === 'g'
+                              ? String(selectedLibraryFood?.servingSizeG ?? 100)
+                              : '1'
+                        );
+                      }}
+                      className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                        libraryFoodUnit === unit
+                          ? ' bg-emerald-500 border-emerald-500'
+                          : ' bg-gray-100 border-gray-100'
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Library food unit ${label}`}
+                    >
+                      <Text
+                        className={`text-sm font-semibold${
+                          libraryFoodUnit === unit ? ' text-white' : ' text-gray-700'
+                        }`}
+                      >
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
 
                 <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
                 <View className="flex-row mb-6">
@@ -2433,7 +2561,8 @@ export default function DiaryScreen() {
                                   {food.name}
                                 </Text>
                                 <Text className="text-xs text-gray-400 mt-0.5">
-                                  {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                                  {food.caloriesPer100g.toFixed(0)} kcal / 100g ·{' '}
+                                  {servingDescription(food)}
                                 </Text>
                               </View>
                               <Text className="text-emerald-500 text-sm">
@@ -2513,7 +2642,8 @@ export default function DiaryScreen() {
                     onPress={() => {
                       setEditFoodId(food.id);
                       setEditFoodQuery('');
-                      setEditQuantity(defaultServingQuantityString(food));
+                      setEditUnit(defaultServingUnit(food));
+                      setEditQuantity(defaultServingInputString(food));
                     }}
                     accessibilityLabel={`Use ${food.name}`}
                     accessibilityRole="button"
@@ -2557,7 +2687,9 @@ export default function DiaryScreen() {
               ))}
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Quantity (g)</Text>
+            <Text className="text-sm font-medium text-gray-600 mb-1">
+              Quantity ({servingUnitLabel(editUnit)})
+            </Text>
             <TextInput
               className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
               value={editQuantity}
@@ -2568,6 +2700,39 @@ export default function DiaryScreen() {
               onSubmitEditing={handleSaveEdit}
               accessibilityLabel="Edit food quantity"
             />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
+              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                <TouchableOpacity
+                  key={unit}
+                  onPress={() => {
+                    setEditUnit(unit);
+                    setEditQuantity(
+                      unit === defaultServingUnit(editFood)
+                        ? defaultServingInputString(editFood)
+                        : unit === 'g'
+                          ? String(editFood?.servingSizeG ?? 100)
+                          : '1'
+                    );
+                  }}
+                  className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                    editUnit === unit
+                      ? ' bg-emerald-500 border-emerald-500'
+                      : ' bg-gray-100 border-gray-100'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit quantity unit ${label}`}
+                >
+                  <Text
+                    className={`text-sm font-semibold${
+                      editUnit === unit ? ' text-white' : ' text-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             {editPreviewCalories !== null && (
               <Text className="text-gray-400 text-sm text-center mb-5">
@@ -2659,7 +2824,9 @@ export default function DiaryScreen() {
                           </Text>
                         </View>
                         <Text className="text-sm text-gray-700" numberOfLines={2}>
-                          {group.entries.map((e) => `${e.food.name} (${e.quantityG}g)`).join(' · ')}
+                          {group.entries
+                            .map((e) => `${e.food.name} (${formatServingAmount(e)})`)
+                            .join(' · ')}
                         </Text>
                       </TouchableOpacity>
                     ))
