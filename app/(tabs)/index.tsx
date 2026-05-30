@@ -278,6 +278,7 @@ export default function DiaryScreen() {
 
   const [showMealCombosModal, setShowMealCombosModal] = useState(false);
   const [mealCombosStep, setMealCombosStep] = useState<ComboStep>('list');
+  const [templateTargetMealType, setTemplateTargetMealType] = useState<MealType | null>(null);
   const [logComboId, setLogComboId] = useState<string | null>(null);
   const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
   const [logComboQuantities, setLogComboQuantities] = useState<string[]>([]);
@@ -864,6 +865,7 @@ export default function DiaryScreen() {
   }
 
   function openMealCombosModal(initialStep: ComboStep = 'list') {
+    setTemplateTargetMealType(null);
     if (initialStep === 'edit') {
       setEditingComboId(null);
       setEditComboName('');
@@ -873,12 +875,59 @@ export default function DiaryScreen() {
     setShowMealCombosModal(true);
   }
 
+  function openTemplatesForMeal(mealType: MealType) {
+    setTemplateTargetMealType(mealType);
+    setMealCombosStep('list');
+    setShowMealCombosModal(true);
+  }
+
+  function openSaveMealTemplate(mealType: MealType, mealEntries: EnrichedEntryWithMacros[]) {
+    setTemplateTargetMealType(null);
+    setEditingComboId(null);
+    setEditComboName(
+      `${formatDateLabel(selectedDate, today)} ${MEAL_LABELS[mealType].toLowerCase()}`
+    );
+    setEditComboItems(
+      mealEntries.map((entry) => ({
+        food: entry.food,
+        quantityStr: entry.quantityG.toString(),
+      }))
+    );
+    setMealCombosStep('edit');
+    setShowMealCombosModal(true);
+  }
+
   function openLogCombo(combo: EnrichedCombo) {
+    setTemplateTargetMealType(null);
     setLogComboId(combo.id);
     setLogComboQuantities(combo.items.map((i) => i.quantityG.toString()));
     setLogComboMealType('breakfast');
     setMealCombosStep('log');
     setShowMealCombosModal(true);
+  }
+
+  function addComboToMeal(combo: EnrichedCombo, mealType: MealType) {
+    if (combo.items.length === 0) return;
+    const now = new Date().toISOString();
+    try {
+      for (const item of combo.items) {
+        addEntry({
+          id: generateId(),
+          foodId: item.foodId,
+          date: selectedDate,
+          mealType,
+          quantityG: item.quantityG,
+          createdAt: now,
+        });
+      }
+      loadWeeklyData(selectedDate);
+      clearSuggestions();
+    } catch (error) {
+      showDatabaseError(error, 'Could not log saved meal. Please try again.');
+      return;
+    }
+    setShowMealCombosModal(false);
+    setTemplateTargetMealType(null);
   }
 
   function handleLogCombo() {
@@ -1541,6 +1590,26 @@ export default function DiaryScreen() {
                   )}
                   {mealCalories > 0 && (
                     <Text className="text-xs text-gray-400 mr-3">{mealCalories} kcal</Text>
+                  )}
+                  {mealEntries.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => openSaveMealTemplate(mealType, mealEntries)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Save ${MEAL_LABELS[mealType]} as template`}
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium mr-3">Save</Text>
+                    </TouchableOpacity>
+                  )}
+                  {enrichedCombos.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => openTemplatesForMeal(mealType)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium mr-3">Templates</Text>
+                    </TouchableOpacity>
                   )}
                   {recentGroupsForType.length > 0 && (
                     <TouchableOpacity
@@ -2477,7 +2546,11 @@ export default function DiaryScreen() {
             {mealCombosStep === 'list' && (
               <>
                 <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-xl font-bold text-gray-900">Saved Meals</Text>
+                  <Text className="text-xl font-bold text-gray-900">
+                    {templateTargetMealType
+                      ? `${MEAL_LABELS[templateTargetMealType]} Templates`
+                      : 'Saved Meals'}
+                  </Text>
                   <TouchableOpacity
                     onPress={() => openEditCombo(null)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2511,11 +2584,24 @@ export default function DiaryScreen() {
                         </Text>
                         <View className="flex-row">
                           <TouchableOpacity
-                            onPress={() => openLogCombo(combo)}
+                            onPress={() =>
+                              templateTargetMealType
+                                ? addComboToMeal(combo, templateTargetMealType)
+                                : openLogCombo(combo)
+                            }
                             className="flex-1 bg-emerald-500 rounded-xl py-2 items-center mr-2"
-                            accessibilityLabel={`Log ${combo.name}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              templateTargetMealType
+                                ? `Log ${combo.name} to ${MEAL_LABELS[templateTargetMealType]}`
+                                : `Log ${combo.name}`
+                            }
                           >
-                            <Text className="text-white font-semibold text-sm">Log</Text>
+                            <Text className="text-white font-semibold text-sm">
+                              {templateTargetMealType
+                                ? `Log to ${MEAL_LABELS[templateTargetMealType]}`
+                                : 'Log'}
+                            </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => openEditCombo(combo)}
@@ -2749,6 +2835,7 @@ export default function DiaryScreen() {
                       ? 'bg-gray-200'
                       : 'bg-emerald-500'
                   }`}
+                  accessibilityRole="button"
                   accessibilityLabel="Save meal"
                 >
                   <Text
