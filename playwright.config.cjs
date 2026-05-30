@@ -34,7 +34,7 @@ module.exports = defineConfig({
     ? undefined
     : {
         // 2. Build the static app and serve it cleanly (no file watchers)
-        command: `npx expo export --platform web && npx serve dist -p ${port}`,
+        command: `EXPO_PUBLIC_E2E_ERROR_BOUNDARY=1 npx expo export --platform web && npx serve dist -p ${port}`,
         url: baseURL,
         reuseExistingServer: !isCI,
         timeout: 120000,

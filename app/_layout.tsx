@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import '../global.css';
 
@@ -20,9 +21,9 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <>
+    <ErrorBoundary>
       <Stack screenOptions={{ headerShown: false }} />
       <StatusBar style="auto" />
-    </>
+    </ErrorBoundary>
   );
 }
