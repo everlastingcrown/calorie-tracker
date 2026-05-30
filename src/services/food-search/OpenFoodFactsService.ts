@@ -19,6 +19,7 @@ interface OpenFoodFactsProduct {
   generic_name?: string;
   brands?: string;
   serving_quantity?: number;
+  serving_size?: string;
   nutriments?: OpenFoodFactsNutriments;
 }
 
@@ -64,6 +65,9 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     carbsPer100g: numberOrZero(nutriments.carbohydrates_100g),
     fatPer100g: numberOrZero(nutriments.fat_100g),
     servingSizeG: servingQuantity,
+    servingQuantity,
+    servingUnit: 'g',
+    servingDescription: product.serving_size?.trim() || null,
     barcode,
     source: 'openfoodfacts',
     createdAt: new Date().toISOString(),
@@ -81,6 +85,7 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'generic_name',
       'brands',
       'serving_quantity',
+      'serving_size',
       'nutriments',
     ].join(',');
     const params = new URLSearchParams({
@@ -111,6 +116,7 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'generic_name',
       'brands',
       'serving_quantity',
+      'serving_size',
       'nutriments',
     ].join(',');
     const response = await this.fetchJson<OpenFoodFactsProductResponse>(

@@ -1,4 +1,5 @@
 export type FoodSource = 'user' | 'openfoodfacts' | 'usda' | 'ausnut' | 'quick_add';
+export type ServingUnit = 'g' | 'cup' | 'tbsp' | 'tsp' | 'fl_oz' | 'small' | 'medium' | 'large';
 
 export interface Food {
   id: string;
@@ -8,6 +9,9 @@ export interface Food {
   carbsPer100g: number;
   fatPer100g: number;
   servingSizeG: number | null;
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit;
+  servingDescription?: string | null;
   barcode: string | null;
   source: FoodSource;
   createdAt: string; // ISO 8601
@@ -19,6 +23,8 @@ export interface DiaryEntry {
   date: string; // YYYY-MM-DD
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   quantityG: number;
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit | null;
   createdAt: string; // ISO 8601
 }
 

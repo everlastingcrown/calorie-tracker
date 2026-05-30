@@ -1,4 +1,10 @@
-import { defaultServingQuantityG, defaultServingQuantityString } from './foodServing';
+import {
+  defaultServingQuantityG,
+  defaultServingQuantityString,
+  formatServingAmount,
+  servingDescription,
+  servingQuantityToGrams,
+} from './foodServing';
 
 describe('defaultServingQuantityG', () => {
   it('uses the food serving size when present', () => {
@@ -9,5 +15,60 @@ describe('defaultServingQuantityG', () => {
   it('falls back to 100g when serving size is missing or invalid', () => {
     expect(defaultServingQuantityG({ servingSizeG: null })).toBe(100);
     expect(defaultServingQuantityG({ servingSizeG: 0 })).toBe(100);
+  });
+});
+
+describe('servingQuantityToGrams', () => {
+  it('keeps grams as the canonical quantity', () => {
+    expect(servingQuantityToGrams({ foodName: 'Anything', quantity: 42, unit: 'g' })).toBe(42);
+  });
+
+  it('uses reference data for common cup and spoon conversions', () => {
+    expect(
+      servingQuantityToGrams({ foodName: 'All purpose flour', quantity: 1, unit: 'cup' })
+    ).toBe(120);
+    expect(servingQuantityToGrams({ foodName: 'Butter', quantity: 2, unit: 'tbsp' })).toBe(28);
+    expect(servingQuantityToGrams({ foodName: 'Milk', quantity: 3, unit: 'fl_oz' })).toBe(90);
+  });
+
+  it('uses produce and meat size references', () => {
+    expect(servingQuantityToGrams({ foodName: 'Apple', quantity: 1, unit: 'medium' })).toBe(150);
+    expect(servingQuantityToGrams({ foodName: 'Chicken breast', quantity: 1, unit: 'large' })).toBe(
+      225
+    );
+  });
+
+  it('prefers a food-specific serving size for non-gram entries', () => {
+    expect(
+      servingQuantityToGrams({
+        foodName: 'Brand cereal',
+        quantity: 2,
+        unit: 'cup',
+        servingSizeG: 55,
+      })
+    ).toBe(110);
+  });
+});
+
+describe('serving display helpers', () => {
+  it('formats diary entries in the selected serving unit when present', () => {
+    expect(formatServingAmount({ servingQuantity: 1.5, servingUnit: 'cup', quantityG: 180 })).toBe(
+      '1.5 cup'
+    );
+  });
+
+  it('falls back to grams for existing diary entries', () => {
+    expect(formatServingAmount({ quantityG: 85 })).toBe('85g');
+  });
+
+  it('uses branded serving descriptions when available', () => {
+    expect(
+      servingDescription({
+        servingDescription: '1 bar (45 g)',
+        servingQuantity: 45,
+        servingUnit: 'g',
+        servingSizeG: 45,
+      })
+    ).toBe('1 bar (45 g)');
   });
 });
