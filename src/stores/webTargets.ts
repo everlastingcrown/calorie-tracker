@@ -22,6 +22,10 @@ export function findCurrentWebTarget(date: string): Target | null {
   );
 }
 
+export function hasAnyWebTarget(): boolean {
+  return readWebStorageArray<Target>(STORAGE_KEY).length > 0;
+}
+
 export function clearWebTargetsForTests(): void {
   clearWebStorageKeyForTests(STORAGE_KEY);
 }
