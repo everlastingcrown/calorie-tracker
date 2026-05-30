@@ -221,7 +221,10 @@ export default function SearchScreen() {
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
 
   const [networkSearchSections, setNetworkSearchSections] = useState<FoodSearchSection[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryLoadError, setLibraryLoadError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeLoading, setBarcodeLoading] = useState(false);
@@ -239,13 +242,21 @@ export default function SearchScreen() {
   );
 
   useEffect(() => {
+    loadFoodLibrary();
+  }, [loadFoods, loadFrequentAndRecent]);
+
+  function loadFoodLibrary() {
+    setLibraryLoading(true);
+    setLibraryLoadError(null);
     try {
       loadFoods();
       loadFrequentAndRecent();
     } catch (error) {
-      showDatabaseError(error, 'Could not load foods. Please try again.');
+      setLibraryLoadError(formatDatabaseErrorMessage(error, 'Could not load foods.'));
+    } finally {
+      setLibraryLoading(false);
     }
-  }, [loadFoods, loadFrequentAndRecent]);
+  }
 
   useEffect(() => {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
@@ -257,17 +268,8 @@ export default function SearchScreen() {
       return;
     }
 
-    debounceTimer.current = setTimeout(async () => {
-      setSearchLoading(true);
-      const result = await unifiedFoodSearchService.searchNetworkSections(
-        trimmed,
-        true,
-        localSearchSections.flatMap((section) => section.foods)
-      );
-      if (runId === searchRun.current) {
-        setNetworkSearchSections(result.sections);
-        setSearchLoading(false);
-      }
+    debounceTimer.current = setTimeout(() => {
+      searchNetworkFoods(trimmed, runId);
     }, 400);
 
     return () => {
@@ -275,13 +277,47 @@ export default function SearchScreen() {
     };
   }, [localSearchSections, query]);
 
+  async function searchNetworkFoods(searchTerm: string, runId = ++searchRun.current) {
+    setSearchLoading(true);
+    setSearchError(null);
+    try {
+      const result = await unifiedFoodSearchService.searchNetworkSections(
+        searchTerm,
+        true,
+        localSearchSections.flatMap((section) => section.foods)
+      );
+      if (runId === searchRun.current) {
+        setNetworkSearchSections(result.sections);
+        const unavailableSection = result.sections.find(
+          (section) => section.status === 'unavailable'
+        );
+        setSearchError(
+          unavailableSection
+            ? 'Some food databases could not load. Check your connection and retry.'
+            : null
+        );
+      }
+    } catch {
+      if (runId === searchRun.current) {
+        setNetworkSearchSections([]);
+        setSearchError('Food search is unavailable right now. Check your connection and retry.');
+      }
+    } finally {
+      if (runId === searchRun.current) {
+        setSearchLoading(false);
+      }
+    }
+  }
+
   function handleQueryChange(value: string) {
     setQuery(value);
     if (value.trim()) {
       setSearchLoading(true);
+      setSearchError(null);
       setNetworkSearchSections([]);
     } else {
       setSearchLoading(false);
+      setSearchError(null);
       setNetworkSearchSections([]);
     }
   }
@@ -306,6 +342,10 @@ export default function SearchScreen() {
   );
 
   const showSections = !query.trim();
+  const resultCount =
+    myFoodsSection.foods.length +
+    networkSections.reduce((sum, section) => sum + section.foods.length, 0);
+  const showSearchEmptyState = query.trim().length > 0 && !searchLoading && resultCount === 0;
 
   function openAddForm() {
     setEditingFood(null);
@@ -516,6 +556,32 @@ export default function SearchScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
+        {libraryLoadError && (
+          <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
+            <Text className="text-amber-700 text-sm font-semibold mb-2">
+              Food library needs a retry
+            </Text>
+            <View className="flex-row items-center">
+              <Text className="text-amber-700 text-sm flex-1 mr-3">{libraryLoadError}</Text>
+              <TouchableOpacity
+                onPress={loadFoodLibrary}
+                className="bg-amber-500 rounded-xl px-3 py-2"
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading food library"
+              >
+                <Text className="text-white text-sm font-semibold">Retry</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {libraryLoading && (
+          <View className="py-4 items-center">
+            <ActivityIndicator size="small" color="#10b981" />
+            <Text className="text-gray-400 text-sm mt-2">Loading food library…</Text>
+          </View>
+        )}
+
         {showSections && (
           <>
             <FoodSection
@@ -569,9 +635,28 @@ export default function SearchScreen() {
         {/* Network Database Results */}
         {query.trim().length > 0 && (
           <>
+            {searchError && (
+              <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
+                <Text className="text-amber-700 text-sm font-semibold mb-2">
+                  Food search needs a retry
+                </Text>
+                <View className="flex-row items-center">
+                  <Text className="text-amber-700 text-sm flex-1 mr-3">{searchError}</Text>
+                  <TouchableOpacity
+                    onPress={() => searchNetworkFoods(query.trim())}
+                    className="bg-amber-500 rounded-xl px-3 py-2"
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry food search"
+                  >
+                    <Text className="text-white text-sm font-semibold">Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
             {searchLoading && (
-              <View className="py-3 items-center">
+              <View className="py-4 items-center">
                 <ActivityIndicator size="small" color="#10b981" />
+                <Text className="text-gray-400 text-sm mt-2">Searching food databases…</Text>
               </View>
             )}
             {networkSections.map((section) => (
@@ -610,6 +695,21 @@ export default function SearchScreen() {
                 ) : null}
               </View>
             ))}
+            {showSearchEmptyState && (
+              <View className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4">
+                <Text className="text-gray-700 font-semibold text-base text-center">
+                  No foods found — try a different search
+                </Text>
+                <TouchableOpacity
+                  onPress={openAddForm}
+                  className="bg-emerald-500 rounded-xl px-4 py-3 mt-4"
+                  accessibilityRole="button"
+                  accessibilityLabel="Create a custom food"
+                >
+                  <Text className="text-white font-semibold">Create custom food</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </>
         )}
       </ScrollView>

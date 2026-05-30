@@ -9,6 +9,7 @@ import {
   Modal,
   Alert,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBurnStore } from '@/stores/burnStore';
@@ -275,6 +276,9 @@ export default function DiaryScreen() {
   const [editComboName, setEditComboName] = useState('');
   const [editComboItems, setEditComboItems] = useState<{ food: Food; quantityStr: string }[]>([]);
   const [pickerQuery, setPickerQuery] = useState('');
+  const [diaryLoading, setDiaryLoading] = useState(false);
+  const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
+  const loadedDiaryDate = useRef<string | null>(null);
 
   const [today, setToday] = useState(() => {
     const d = new Date();
@@ -295,29 +299,42 @@ export default function DiaryScreen() {
     return () => clearTimeout(t);
   }, [today]);
 
+  const loadDiaryScreenData = useCallback(
+    (date: string) => {
+      loadedDiaryDate.current = date;
+      setDiaryLoading(true);
+      setDiaryLoadError(null);
+      try {
+        loadEntriesForDate(date);
+        loadBurnEntriesForDate(date);
+        loadWeeklyData(date);
+        loadWeeklyBurnData(date);
+        loadCurrentTarget(date);
+        loadFoods();
+        loadCombos();
+      } catch (error) {
+        setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
+      } finally {
+        setDiaryLoading(false);
+      }
+    },
+    [
+      loadEntriesForDate,
+      loadBurnEntriesForDate,
+      loadWeeklyData,
+      loadWeeklyBurnData,
+      loadCurrentTarget,
+      loadFoods,
+      loadCombos,
+    ]
+  );
+
   // Initial load
   useEffect(() => {
-    try {
-      loadEntriesForDate(selectedDate);
-      loadBurnEntriesForDate(selectedDate);
-      loadWeeklyData(selectedDate);
-      loadWeeklyBurnData(selectedDate);
-      loadCurrentTarget(selectedDate);
-      loadFoods();
-      loadCombos();
-    } catch (error) {
-      showDatabaseError(error, 'Could not load your diary. Please try again.');
+    if (loadedDiaryDate.current !== selectedDate) {
+      loadDiaryScreenData(selectedDate);
     }
-  }, [
-    selectedDate,
-    loadEntriesForDate,
-    loadBurnEntriesForDate,
-    loadWeeklyData,
-    loadWeeklyBurnData,
-    loadCurrentTarget,
-    loadFoods,
-    loadCombos,
-  ]);
+  }, [loadDiaryScreenData, selectedDate]);
 
   useFocusEffect(
     useCallback(() => {
@@ -334,25 +351,10 @@ export default function DiaryScreen() {
 
   const navigateToDate = useCallback(
     (date: string) => {
-      try {
-        loadEntriesForDate(date);
-        loadBurnEntriesForDate(date);
-        loadWeeklyData(date);
-        loadWeeklyBurnData(date);
-        loadCurrentTarget(date);
-        clearSuggestions();
-      } catch (error) {
-        showDatabaseError(error, 'Could not load that date. Please try again.');
-      }
+      loadDiaryScreenData(date);
+      clearSuggestions();
     },
-    [
-      loadEntriesForDate,
-      loadBurnEntriesForDate,
-      loadWeeklyData,
-      loadWeeklyBurnData,
-      loadCurrentTarget,
-      clearSuggestions,
-    ]
+    [clearSuggestions, loadDiaryScreenData]
   );
 
   const foodMap = useMemo(() => {
@@ -446,6 +448,7 @@ export default function DiaryScreen() {
     [weeklyNetTotals]
   );
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
+  const hasDiaryEntries = enrichedEntries.length > 0;
 
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
@@ -1059,6 +1062,23 @@ export default function DiaryScreen() {
         </TouchableOpacity>
       </View>
 
+      {diaryLoadError && (
+        <View className="bg-amber-50 border-b border-amber-100 px-4 py-3">
+          <Text className="text-amber-700 text-sm font-semibold mb-2">Diary needs a retry</Text>
+          <View className="flex-row items-center">
+            <Text className="text-amber-700 text-sm flex-1 mr-3">{diaryLoadError}</Text>
+            <TouchableOpacity
+              onPress={() => loadDiaryScreenData(selectedDate)}
+              className="bg-amber-500 rounded-xl px-3 py-2"
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading diary"
+            >
+              <Text className="text-white text-sm font-semibold">Retry</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       {showDiaryDetails && (
         <>
           {/* Weekly overview strip */}
@@ -1222,6 +1242,13 @@ export default function DiaryScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
+        {diaryLoading && (
+          <View className="py-4 items-center">
+            <ActivityIndicator size="small" color="#10b981" />
+            <Text className="text-gray-400 text-sm mt-2">Loading diary…</Text>
+          </View>
+        )}
+
         {showDiaryDetails && (
           <View className="mb-4">
             <View className="flex-row items-center justify-between mb-1.5 px-1">
@@ -1278,6 +1305,21 @@ export default function DiaryScreen() {
               </>
             )}
           </View>
+        )}
+
+        {!diaryLoading && !diaryLoadError && !hasDiaryEntries && (
+          <TouchableOpacity
+            onPress={() => setShowAddModal(true)}
+            className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4"
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel="Add your first meal"
+          >
+            <Text className="text-gray-700 font-semibold text-base text-center">
+              No entries — tap + to add your first meal
+            </Text>
+            <Text className="text-emerald-500 text-sm font-semibold mt-3">Add meal</Text>
+          </TouchableOpacity>
         )}
 
         {/* Exercise */}

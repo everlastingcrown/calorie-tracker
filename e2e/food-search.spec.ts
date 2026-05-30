@@ -76,4 +76,33 @@ test.describe('Unified food search', () => {
     await expect(page.getByText('Bundled Foods')).toBeVisible();
     await expect(page.getByText('Acai bowl', { exact: true })).toBeVisible();
   });
+
+  test('shows an empty state with a custom food CTA when search has no results', async ({
+    page,
+  }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ foods: [] }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [] }),
+      })
+    );
+
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /search/i })
+      .first()
+      .click();
+
+    await page.getByRole('textbox', { name: /search foods/i }).fill('zzzzzz-no-food-191');
+
+    await expect(page.getByText('No foods found — try a different search')).toBeVisible();
+    await page.getByRole('button', { name: /create a custom food/i }).click();
+    await expect(page.getByText('New Food Item')).toBeVisible();
+  });
 });
