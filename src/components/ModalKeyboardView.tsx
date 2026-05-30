@@ -9,7 +9,7 @@ export function getModalKeyboardBehavior(
   }
 
   if (os === 'android') {
-    return undefined;
+    return 'height';
   }
 
   return 'height';

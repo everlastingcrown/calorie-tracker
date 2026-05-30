@@ -1,8 +1,8 @@
 import { getModalKeyboardBehavior } from '../ModalKeyboardView';
 
 describe('getModalKeyboardBehavior', () => {
-  it('does not use height behavior on Android modals', () => {
-    expect(getModalKeyboardBehavior('android')).toBeUndefined();
+  it('uses height behavior on Android modals to lift fields without padding jitter', () => {
+    expect(getModalKeyboardBehavior('android')).toBe('height');
   });
 
   it('keeps padding behavior on iOS modals', () => {
