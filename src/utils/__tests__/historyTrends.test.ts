@@ -5,7 +5,9 @@ import {
   getDateRange,
   getHistoryDateRange,
   getMonthDateRange,
+  getWeekDateRange,
   summarizePeriod,
+  summarizeWeeklyNutrition,
 } from '../historyTrends';
 import type { BurnEntry, DiaryEntry, Food } from '@/types';
 
@@ -69,6 +71,18 @@ describe('historyTrends', () => {
     expect(dates[0]).toBe('2026-02-01');
     expect(dates[dates.length - 1]).toBe('2026-02-28');
     expect(dates).toHaveLength(28);
+  });
+
+  it('builds Sunday-start week ranges for the anchor date', () => {
+    expect(getWeekDateRange('2026-04-08')).toEqual([
+      '2026-04-05',
+      '2026-04-06',
+      '2026-04-07',
+      '2026-04-08',
+      '2026-04-09',
+      '2026-04-10',
+      '2026-04-11',
+    ]);
   });
 
   it('builds the full history date range from earliest entry through today', () => {
@@ -186,5 +200,26 @@ describe('historyTrends', () => {
     ).toBe(
       'Date,Consumed Calories,Exercise Calories Burned,Net Calories\n2026-04-07,450,100,350\n2026-04-08,0,210,-210\n'
     );
+  });
+
+  it('summarizes weekly nutrition from diary entries and foods only', () => {
+    const summary = summarizeWeeklyNutrition(
+      [
+        entry('entry-1', 'food-1', '2026-04-06', 100),
+        entry('entry-2', 'food-2', '2026-04-07', 200),
+        entry('entry-3', 'food-1', '2026-04-13', 100),
+      ],
+      foods,
+      getWeekDateRange('2026-04-08'),
+      300
+    );
+
+    expect(summary.averageCalories).toBe(77);
+    expect(summary.totalCalories).toBe(540);
+    expect(summary.calorieTargetDifference).toBe(-223);
+    expect(summary.macroAverages).toEqual({ protein: 4.7, carbs: 10.7, fat: 1.6 });
+    expect(summary.macroPercentages).toEqual({ protein: 25, carbs: 56, fat: 19 });
+    expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
+    expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
   });
 });
