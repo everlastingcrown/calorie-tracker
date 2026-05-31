@@ -187,6 +187,23 @@ describe('burnStore', () => {
     ]);
   });
 
+  it('prefers total health calories over active calories for the same import', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const imported = useBurnStore.getState().importHealthReadings('2026-04-14', [
+      { type: 'active_calories', value: 350, date: '2026-04-14', source: 'Garmin Health Connect' },
+      { type: 'total_calories', value: 2200, date: '2026-04-14', source: 'Garmin Health Connect' },
+    ]);
+
+    expect(imported).toMatchObject({
+      id: 'health-garmin-health-connect-2026-04-14',
+      name: 'Garmin Health Connect calories',
+      caloriesBurned: 2200,
+    });
+  });
+
   it('updates web burn entries in state and persisted storage', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();

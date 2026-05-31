@@ -53,11 +53,14 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
       (reading.type === 'active_calories' || reading.type === 'total_calories') &&
       reading.value > 0
   );
+  const readingsToImport = calorieReadings.some((reading) => reading.type === 'total_calories')
+    ? calorieReadings.filter((reading) => reading.type === 'total_calories')
+    : calorieReadings;
   const caloriesBurned = Math.round(
-    calorieReadings.reduce((sum, reading) => sum + reading.value, 0)
+    readingsToImport.reduce((sum, reading) => sum + reading.value, 0)
   );
   if (caloriesBurned <= 0) return null;
-  const source = calorieReadings[0]?.source ?? 'Health';
+  const source = readingsToImport[0]?.source ?? 'Health';
   return {
     id: healthBurnId(source, date),
     name: `${source} calories`,

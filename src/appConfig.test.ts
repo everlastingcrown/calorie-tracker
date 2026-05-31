@@ -10,6 +10,15 @@ describe('Expo Android build config', () => {
     expect(appConfig.expo.plugins).not.toContain('react-native-health-connect');
   });
 
+  it('declares Health Connect calorie read permissions', () => {
+    expect(appConfig.expo.android.permissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.health.READ_ACTIVE_CALORIES_BURNED',
+        'android.permission.health.READ_TOTAL_CALORIES_BURNED',
+      ])
+    );
+  });
+
   it('keeps minSdkVersion compatible with Android Health Connect', () => {
     expect(appConfig.expo.plugins).toContainEqual([
       'expo-build-properties',
