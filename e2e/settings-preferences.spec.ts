@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Settings preferences', () => {
+  test('persists unit and theme preferences after reload', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await expect(page.getByText('Current goal: 2000 kcal/day')).toBeVisible();
+
+    await page.getByRole('button', { name: /use kJ units/i }).click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
+
+    await page.reload();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
+    const stored = await page.evaluate(() =>
+      window.localStorage.getItem('calorie-tracker:app-preferences')
+    );
+    expect(JSON.parse(stored ?? '{}')).toEqual({ units: 'metric', theme: 'dark' });
+  });
+
+  test('confirms before clearing diary data', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('350');
+    await page.getByRole('textbox', { name: /label input/i }).fill('clearing test snack');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+    await page.getByRole('button', { name: /show diary details/i }).click();
+    await expect(page.getByText('clearing test snack')).toBeVisible();
+    await expect(page.getByText('350 kcal').first()).toBeVisible();
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    page.on('dialog', async (dialog) => {
+      await dialog.accept();
+    });
+    await page.getByRole('button', { name: /clear all diary data/i }).click();
+
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByText('clearing test snack')).toHaveCount(0);
+    await expect(page.getByText(/No entries yet/).first()).toBeVisible();
+  });
+});

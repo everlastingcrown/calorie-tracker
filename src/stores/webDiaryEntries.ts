@@ -48,7 +48,9 @@ export function updateWebDiaryEntry(updatedEntry: DiaryEntry): void {
   writeWebStorageArray(STORAGE_KEY, webEntries);
 }
 
-export function clearWebDiaryEntriesForTests(): void {
+export function clearWebDiaryEntries(): void {
   webEntries = [];
   clearWebStorageKeyForTests(STORAGE_KEY);
 }
+
+export const clearWebDiaryEntriesForTests = clearWebDiaryEntries;

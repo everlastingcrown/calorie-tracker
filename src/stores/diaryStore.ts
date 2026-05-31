@@ -7,6 +7,7 @@ import {
   findAllWebEntries,
   findWebEntriesByDate,
   findWebEntriesByDateRange,
+  clearWebDiaryEntries,
   removeWebDiaryEntry,
   updateWebDiaryEntry,
 } from '@/stores/webDiaryEntries';
@@ -22,6 +23,7 @@ interface DiaryState {
   addEntry: (entry: DiaryEntry) => void;
   removeEntry: (id: string) => void;
   updateEntry: (entry: DiaryEntry) => void;
+  clearAllEntries: () => void;
   loadWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
 }
@@ -124,6 +126,15 @@ export const useDiaryStore = create<DiaryState>((set) => ({
       weeklyEntries: findEntriesForWeek(state.selectedDate),
       historyEntries: findAllEntries(),
     }));
+  },
+  clearAllEntries: () => {
+    if (Platform.OS !== 'web') {
+      new DiaryRepository(getDatabase()).deleteAll();
+      refreshAndroidCalorieWidget();
+    } else {
+      clearWebDiaryEntries();
+    }
+    set({ entries: [], weeklyEntries: [], historyEntries: [] });
   },
   loadWeeklyData: (endDate) => {
     set({ weeklyEntries: findEntriesForWeek(endDate) });
