@@ -147,6 +147,57 @@ describe('DiaryRepository', () => {
     });
   });
 
+  describe('findDailyNutritionByDateRange', () => {
+    it('returns daily nutrition totals grouped by date', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          date: '2026-04-08',
+          calories: 450,
+          protein: 30.5,
+          carbs: 42.1,
+          fat: 12.8,
+        },
+      ]);
+
+      expect(repo.findDailyNutritionByDateRange('2026-04-01', '2026-04-30')).toEqual([
+        {
+          date: '2026-04-08',
+          calories: 450,
+          protein: 30.5,
+          carbs: 42.1,
+          fat: 12.8,
+        },
+      ]);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY d.date'), [
+        '2026-04-01',
+        '2026-04-30',
+      ]);
+    });
+  });
+
+  describe('findDateBounds', () => {
+    it('returns the earliest and latest diary dates', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        start_date: '2026-04-01',
+        end_date: '2026-04-30',
+      });
+
+      expect(repo.findDateBounds()).toEqual({
+        startDate: '2026-04-01',
+        endDate: '2026-04-30',
+      });
+    });
+
+    it('returns null when no diary dates exist', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        start_date: null,
+        end_date: null,
+      });
+
+      expect(repo.findDateBounds()).toBeNull();
+    });
+  });
+
   describe('delete', () => {
     it('deletes a diary entry by id', () => {
       repo.delete(mockEntry.id);

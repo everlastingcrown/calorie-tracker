@@ -97,6 +97,32 @@ describe('BurnRepository', () => {
     ]);
   });
 
+  it('returns daily burned calorie totals grouped by date', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([
+      { date: '2026-04-08', calories_burned: 320 },
+    ]);
+
+    expect(repo.findDailyCaloriesByDateRange('2026-04-01', '2026-04-30')).toEqual([
+      { date: '2026-04-08', caloriesBurned: 320 },
+    ]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY date'), [
+      '2026-04-01',
+      '2026-04-30',
+    ]);
+  });
+
+  it('returns the earliest and latest burn dates', () => {
+    (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+      start_date: '2026-04-01',
+      end_date: '2026-04-30',
+    });
+
+    expect(repo.findDateBounds()).toEqual({
+      startDate: '2026-04-01',
+      endDate: '2026-04-30',
+    });
+  });
+
   it('deletes a burn entry by id', () => {
     repo.delete(mockEntry.id);
     expect(mockDb.runSync).toHaveBeenCalledWith(

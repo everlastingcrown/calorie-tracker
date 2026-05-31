@@ -10,13 +10,14 @@ import {
   removeWebBurnEntry,
   updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
-import type { BurnEntry, HealthReading } from '@/types';
+import type { BurnEntry, DailyBurnTotal, HealthReading } from '@/types';
 
 interface BurnState {
   entries: BurnEntry[];
   selectedDate: string;
   weeklyEntries: BurnEntry[];
   historyEntries: BurnEntry[];
+  historyCalorieTotals: DailyBurnTotal[];
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
   updateEntry: (entry: BurnEntry) => void;
@@ -67,11 +68,19 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
   };
 }
 
+function findAllCalorieTotals(): DailyBurnTotal[] {
+  const repo = new BurnRepository(getDatabase());
+  const bounds = repo.findDateBounds();
+  if (!bounds) return [];
+  return repo.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
+}
+
 export const useBurnStore = create<BurnState>((set) => ({
   entries: [],
   selectedDate: localDateStr(),
   weeklyEntries: [],
   historyEntries: [],
+  historyCalorieTotals: [],
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {
       set({ entries: findWebBurnEntriesByDate(date), selectedDate: date });
@@ -100,6 +109,8 @@ export const useBurnStore = create<BurnState>((set) => ({
           : (state.weeklyEntries ?? []),
       historyEntries:
         Platform.OS === 'web' ? findAllWebBurnEntries() : [...(state.historyEntries ?? []), entry],
+      historyCalorieTotals:
+        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
     }));
   },
   updateEntry: (entry) => {
@@ -126,6 +137,8 @@ export const useBurnStore = create<BurnState>((set) => ({
           : (state.historyEntries ?? []).map((existing) =>
               existing.id === entry.id ? entry : existing
             ),
+      historyCalorieTotals:
+        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
     }));
   },
   importHealthReadings: (date, readings) => {
@@ -167,6 +180,8 @@ export const useBurnStore = create<BurnState>((set) => ({
             ].sort(
               (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
             ),
+      historyCalorieTotals:
+        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
     }));
     return entry;
   },
@@ -190,6 +205,8 @@ export const useBurnStore = create<BurnState>((set) => ({
         Platform.OS === 'web'
           ? findAllWebBurnEntries()
           : (state.historyEntries ?? []).filter((entry) => entry.id !== id),
+      historyCalorieTotals:
+        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
     }));
   },
   loadWeeklyData: (endDate) => {
@@ -206,7 +223,6 @@ export const useBurnStore = create<BurnState>((set) => ({
       set({ historyEntries: findAllWebBurnEntries() });
       return;
     }
-    const repo = new BurnRepository(getDatabase());
-    set({ historyEntries: repo.findAll() ?? [] });
+    set({ historyCalorieTotals: findAllCalorieTotals(), historyEntries: [] });
   },
 }));
