@@ -103,4 +103,10 @@ export class DiaryRepository {
       this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
     });
   }
+
+  deleteAll(): void {
+    withDatabaseErrorHandling('delete all diary entries', () => {
+      this.db.runSync('DELETE FROM diary_entries');
+    });
+  }
 }

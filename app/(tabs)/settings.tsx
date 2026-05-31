@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
   Switch,
   Text,
   TextInput,
+  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +30,13 @@ import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useBurnStore } from '@/stores/burnStore';
+import { useDiaryStore } from '@/stores/diaryStore';
+import {
+  formatEnergy,
+  type ThemePreference,
+  type UnitPreference,
+  usePreferencesStore,
+} from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
 import {
@@ -51,6 +60,18 @@ const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthre
 const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
 const FIT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
+const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracker';
+
+const UNIT_OPTIONS: Array<{ value: UnitPreference; label: string }> = [
+  { value: 'imperial', label: 'cal' },
+  { value: 'metric', label: 'kJ' },
+];
+
+const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
 
 interface GoogleOAuthConfig {
   webClientId?: string;
@@ -228,6 +249,7 @@ function executeImport(
 }
 
 export default function SettingsScreen() {
+  const colorScheme = useColorScheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const garminOAuthConfig = useMemo(() => getGarminOAuthConfig(), []);
@@ -282,6 +304,11 @@ export default function SettingsScreen() {
     GOOGLE_AUTH_REDIRECT_OPTIONS
   );
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
+  const clearAllDiaryEntries = useDiaryStore((state) => state.clearAllEntries);
+  const { preferences, loadPreferences, setUnitsPreference, setThemePreference } =
+    usePreferencesStore();
+  const isDark =
+    preferences.theme === 'dark' || (preferences.theme === 'system' && colorScheme === 'dark');
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const addEntry = useBurnStore((state) => state.addEntry);
   const removeEntry = useBurnStore((state) => state.removeEntry);
@@ -320,6 +347,7 @@ export default function SettingsScreen() {
   const [garminSyncing, setGarminSyncing] = useState(false);
 
   useEffect(() => {
+    loadPreferences();
     loadCurrentTarget(localDateStr());
     if (Platform.OS !== 'web') {
       getDailyReminderTime().then((time) => {
@@ -344,7 +372,7 @@ export default function SettingsScreen() {
       setGarminAccessToken(token?.accessToken ?? null);
       setGarminConnected(Boolean(token));
     });
-  }, [garminService, loadCurrentTarget]);
+  }, [garminService, loadCurrentTarget, loadPreferences]);
 
   function handleSaveTarget() {
     const calories = parseInt(inputValue, 10);
@@ -372,6 +400,25 @@ export default function SettingsScreen() {
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
+  }
+
+  function handleClearDiaryData() {
+    clearAllDiaryEntries();
+    Alert.alert('Diary cleared', 'All diary entries have been deleted.');
+  }
+
+  function confirmClearDiaryData() {
+    if (Platform.OS === 'web' && typeof globalThis.confirm === 'function') {
+      if (globalThis.confirm('Delete all diary entries? This cannot be undone.')) {
+        handleClearDiaryData();
+      }
+      return;
+    }
+
+    Alert.alert('Clear diary data?', 'This deletes every diary entry. This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear data', style: 'destructive', onPress: handleClearDiaryData },
+    ]);
   }
 
   async function handleToggleReminder(enabled: boolean) {
@@ -787,9 +834,11 @@ export default function SettingsScreen() {
   }, [fitSignedIn, handleFitSync]);
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1" style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}>
       <ScrollView className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
-        <Text className="text-2xl font-bold text-gray-900 mb-6">Settings</Text>
+        <Text className="text-2xl font-bold mb-6" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
+          Settings
+        </Text>
 
         {/* Daily calorie target */}
         <View className="bg-white rounded-2xl px-4 py-4 mb-4 border border-gray-100">
@@ -865,12 +914,103 @@ export default function SettingsScreen() {
           </View>
           {currentTarget !== null && (
             <Text className="text-xs text-gray-400 mt-2">
-              Current goal: {currentTarget.calories} kcal/day
+              Current goal: {formatEnergy(currentTarget.calories, preferences.units)}/day
               {currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
                 ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
                 : ''}
             </Text>
           )}
+        </View>
+
+        {/* App preferences */}
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={{
+            backgroundColor: isDark ? '#1f2937' : '#ffffff',
+            borderColor: isDark ? '#374151' : '#f3f4f6',
+          }}
+        >
+          <Text
+            className="text-base font-semibold mb-1"
+            style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
+          >
+            App preferences
+          </Text>
+          <Text className="text-xs mb-3" style={{ color: '#9ca3af' }}>
+            Stored locally on this device.
+          </Text>
+
+          <Text
+            className="text-sm font-medium mb-2"
+            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+          >
+            Energy unit
+          </Text>
+          <View className="flex-row mb-4">
+            {UNIT_OPTIONS.map((option) => {
+              const selected = preferences.units === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setUnitsPreference(option.value)}
+                  className={`flex-1 py-3 items-center border ${
+                    option.value === 'imperial' ? 'rounded-l-xl' : 'rounded-r-xl'
+                  }`}
+                  style={{
+                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${option.label} units`}
+                >
+                  <Text
+                    className="font-semibold"
+                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text
+            className="text-sm font-medium mb-2"
+            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+          >
+            Theme
+          </Text>
+          <View className="flex-row">
+            {THEME_OPTIONS.map((option, index) => {
+              const selected = preferences.theme === option.value;
+              const rounded =
+                index === 0
+                  ? 'rounded-l-xl'
+                  : index === THEME_OPTIONS.length - 1
+                    ? 'rounded-r-xl'
+                    : '';
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setThemePreference(option.value)}
+                  className={`flex-1 py-3 items-center border ${rounded}`}
+                  style={{
+                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${option.label} theme`}
+                >
+                  <Text
+                    className="font-semibold"
+                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Meal reminders — Android/iOS only */}
@@ -947,7 +1087,7 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         ) : (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
+          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
             <Text className="text-base font-semibold text-gray-800 mb-3">Data</Text>
             <Pressable
               onPress={handleExport}
@@ -957,6 +1097,34 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         )}
+
+        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
+          <Text className="text-base font-semibold text-gray-800 mb-1">Diary data</Text>
+          <Text className="text-xs text-gray-400 mb-3">
+            Delete logged diary entries while keeping foods, targets, and preferences.
+          </Text>
+          <Pressable
+            onPress={confirmClearDiaryData}
+            className="bg-red-600 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="button"
+            accessibilityLabel="Clear all diary data"
+          >
+            <Text className="text-white font-semibold text-base">Clear all diary data</Text>
+          </Pressable>
+        </View>
+
+        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
+          <Text className="text-base font-semibold text-gray-800 mb-1">Open source</Text>
+          <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>
+          <Pressable
+            onPress={() => Linking.openURL(OPEN_SOURCE_REPO_URL)}
+            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="link"
+            accessibilityLabel="Open source repository"
+          >
+            <Text className="text-white font-semibold text-base">Open source repository</Text>
+          </Pressable>
+        </View>
 
         {/* Google Drive sync — Android/iOS only */}
         {Platform.OS !== 'web' ? (
