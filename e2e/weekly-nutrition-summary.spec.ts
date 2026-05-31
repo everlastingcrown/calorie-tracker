@@ -1,0 +1,111 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Weekly nutrition summary', () => {
+  test('shows current week aggregates and paginates to previous weeks', async ({ page }) => {
+    await page.addInitScript(() => {
+      const formatDate = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const dateOffset = (date: Date, days: number) => {
+        const next = new Date(date);
+        next.setDate(next.getDate() + days);
+        return next;
+      };
+      const today = new Date();
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - today.getDay());
+      const secondWeekDay = dateOffset(weekStart, 1);
+      const previousWeek = dateOffset(weekStart, -1);
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'summary-food',
+            name: 'Summary bowl',
+            caloriesPer100g: 700,
+            proteinPer100g: 21,
+            carbsPer100g: 35,
+            fatPer100g: 14,
+            servingSizeG: null,
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
+          {
+            id: 'previous-food',
+            name: 'Previous bowl',
+            caloriesPer100g: 900,
+            proteinPer100g: 20,
+            carbsPer100g: 40,
+            fatPer100g: 20,
+            servingSizeG: null,
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'entry-week-start',
+            foodId: 'summary-food',
+            date: formatDate(weekStart),
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: `${formatDate(weekStart)}T08:00:00.000Z`,
+          },
+          {
+            id: 'entry-second-week-day',
+            foodId: 'summary-food',
+            date: formatDate(secondWeekDay),
+            mealType: 'dinner',
+            quantityG: 50,
+            createdAt: `${formatDate(secondWeekDay)}T18:00:00.000Z`,
+          },
+          {
+            id: 'entry-previous-week',
+            foodId: 'previous-food',
+            date: formatDate(previousWeek),
+            mealType: 'lunch',
+            quantityG: 100,
+            createdAt: `${formatDate(previousWeek)}T12:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'summary-target',
+            calories: 300,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: formatDate(dateOffset(today, -30)),
+          },
+        ])
+      );
+    });
+
+    const expectedWeekAverage = Math.round(1050 / 7);
+    const expectedDifference = 300 - expectedWeekAverage;
+
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /history/i })
+      .first()
+      .click();
+
+    await expect(page.getByText('Weekly nutrition')).toBeVisible();
+    await expect(page.getByText(String(expectedWeekAverage), { exact: true })).toBeVisible();
+    await expect(page.getByText(`${expectedDifference} kcal under target`)).toBeVisible();
+    await expect(page.getByText(/P 4.5g .* C 7.5g .* F 3g/)).toBeVisible();
+    await expect(page.getByText(/24% protein .* 40% carbs .* 36% fat/)).toBeVisible();
+
+    await page.getByRole('button', { name: /previous weekly nutrition summary/i }).click();
+    await expect(page.getByText('129', { exact: true })).toBeVisible();
+    await expect(page.getByText('171 kcal under target')).toBeVisible();
+  });
+});

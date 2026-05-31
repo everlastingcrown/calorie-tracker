@@ -14,6 +14,33 @@ export interface PeriodSummary {
   streakDays: number;
 }
 
+export interface WeeklyNutritionDay {
+  date: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface WeeklyNutritionSummary {
+  days: WeeklyNutritionDay[];
+  totalCalories: number;
+  averageCalories: number;
+  calorieTargetDifference: number | null;
+  macroAverages: {
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
+  macroPercentages: {
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
+  bestDay: WeeklyNutritionDay | null;
+  worstDay: WeeklyNutritionDay | null;
+}
+
 function toDate(date: string): Date {
   return new Date(`${date}T00:00:00`);
 }
@@ -34,6 +61,13 @@ export function getDateRange(endDate: string, days: number): string[] {
     dates.push(dateOffset(endDate, -i));
   }
   return dates;
+}
+
+export function getWeekDateRange(anchorDate: string): string[] {
+  const anchor = toDate(anchorDate);
+  const day = anchor.getDay();
+  anchor.setDate(anchor.getDate() - day);
+  return getDateRange(dateOffset(formatDate(anchor), 6), 7);
 }
 
 export function getMonthDateRange(anchorDate: string): string[] {
@@ -106,6 +140,88 @@ export function calculateDailyTotals(
       burnedCalories,
     };
   });
+}
+
+function roundGram(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function calculateMacroPercentages(totals: { protein: number; carbs: number; fat: number }): {
+  protein: number;
+  carbs: number;
+  fat: number;
+} {
+  const proteinCalories = totals.protein * 4;
+  const carbsCalories = totals.carbs * 4;
+  const fatCalories = totals.fat * 9;
+  const totalMacroCalories = proteinCalories + carbsCalories + fatCalories;
+  if (totalMacroCalories <= 0) return { protein: 0, carbs: 0, fat: 0 };
+  const protein = Math.round((proteinCalories / totalMacroCalories) * 100);
+  const carbs = Math.round((carbsCalories / totalMacroCalories) * 100);
+  return {
+    protein,
+    carbs,
+    fat: Math.max(0, 100 - protein - carbs),
+  };
+}
+
+export function summarizeWeeklyNutrition(
+  entries: DiaryEntry[],
+  foods: Food[],
+  dates: string[],
+  targetCalories: number | null
+): WeeklyNutritionSummary {
+  const foodMap = new Map(foods.map((food) => [food.id, food]));
+  const dayMap = new Map<string, WeeklyNutritionDay>(
+    dates.map((date) => [date, { date, calories: 0, protein: 0, carbs: 0, fat: 0 }])
+  );
+
+  for (const entry of entries) {
+    const day = dayMap.get(entry.date);
+    const food = foodMap.get(entry.foodId);
+    if (!day || !food) continue;
+
+    const scale = entry.quantityG / 100;
+    day.calories += Math.round(food.caloriesPer100g * scale);
+    if (food.source !== 'quick_add') {
+      day.protein = roundGram(day.protein + food.proteinPer100g * scale);
+      day.carbs = roundGram(day.carbs + food.carbsPer100g * scale);
+      day.fat = roundGram(day.fat + food.fatPer100g * scale);
+    }
+  }
+
+  const days = dates.map(
+    (date) => dayMap.get(date) ?? { date, calories: 0, protein: 0, carbs: 0, fat: 0 }
+  );
+  const totalCalories = days.reduce((sum, day) => sum + day.calories, 0);
+  const totals = days.reduce(
+    (sum, day) => ({
+      protein: roundGram(sum.protein + day.protein),
+      carbs: roundGram(sum.carbs + day.carbs),
+      fat: roundGram(sum.fat + day.fat),
+    }),
+    { protein: 0, carbs: 0, fat: 0 }
+  );
+  const loggedDays = days.filter((day) => day.calories > 0);
+  const sortedLoggedDays = [...loggedDays].sort(
+    (a, b) => a.calories - b.calories || a.date.localeCompare(b.date)
+  );
+  const averageCalories = Math.round(totalCalories / Math.max(days.length, 1));
+
+  return {
+    days,
+    totalCalories,
+    averageCalories,
+    calorieTargetDifference: targetCalories === null ? null : averageCalories - targetCalories,
+    macroAverages: {
+      protein: roundGram(totals.protein / Math.max(days.length, 1)),
+      carbs: roundGram(totals.carbs / Math.max(days.length, 1)),
+      fat: roundGram(totals.fat / Math.max(days.length, 1)),
+    },
+    macroPercentages: calculateMacroPercentages(totals),
+    bestDay: sortedLoggedDays[0] ?? null,
+    worstDay: sortedLoggedDays[sortedLoggedDays.length - 1] ?? null,
+  };
 }
 
 export function calculateStreakDays(

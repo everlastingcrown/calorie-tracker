@@ -14,8 +14,11 @@ import {
   getDateRange,
   getHistoryDateRange,
   getMonthDateRange,
+  getWeekDateRange,
   summarizePeriod,
+  summarizeWeeklyNutrition,
   type DailyCalorieTotal,
+  type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
 import { getTrendChartPoints, getTrendChartSegments } from '@/utils/trendChart';
 
@@ -43,6 +46,29 @@ function monthLabel(date: string): string {
     month: 'long',
     year: 'numeric',
   });
+}
+
+function weekRangeLabel(dates: string[]): string {
+  if (dates.length === 0) return '';
+  const start = formatShortDate(dates[0]);
+  const end = formatShortDate(dates[dates.length - 1]);
+  return `${start} - ${end}`;
+}
+
+function formatMacroGrams(value: number): string {
+  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+}
+
+function formatTargetDifference(difference: number | null): string {
+  if (difference === null) return 'No target set';
+  if (difference === 0) return 'On target';
+  const direction = difference > 0 ? 'over' : 'under';
+  return `${Math.abs(difference)} kcal ${direction} target`;
+}
+
+function formatBestWorstDay(day: WeeklyNutritionDay | null): string {
+  if (!day) return 'No logged days';
+  return `${formatShortDate(day.date)} · ${day.calories} kcal`;
 }
 
 function downloadWebCsv(csv: string, filename: string): void {
@@ -135,6 +161,7 @@ export default function HistoryScreen() {
   const today = useMemo(() => localDateStr(), []);
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
+  const [weekAnchor, setWeekAnchor] = useState(today);
   const { historyEntries, loadHistoryData } = useDiaryStore();
   const { historyEntries: historyBurnEntries, loadHistoryData: loadBurnHistoryData } =
     useBurnStore();
@@ -143,10 +170,16 @@ export default function HistoryScreen() {
 
   useEffect(() => {
     loadFoods();
-    loadCurrentTarget(today);
     loadHistoryData();
     loadBurnHistoryData();
-  }, [loadFoods, loadCurrentTarget, loadHistoryData, loadBurnHistoryData, today]);
+  }, [loadFoods, loadHistoryData, loadBurnHistoryData]);
+
+  const weeklySummaryDates = useMemo(() => getWeekDateRange(weekAnchor), [weekAnchor]);
+  const weeklySummaryEndDate = weeklySummaryDates[weeklySummaryDates.length - 1] ?? today;
+
+  useEffect(() => {
+    loadCurrentTarget(weeklySummaryEndDate);
+  }, [loadCurrentTarget, weeklySummaryEndDate]);
 
   const targetCalories = currentTarget?.calories ?? null;
   const periodDates = useMemo(() => {
@@ -173,6 +206,15 @@ export default function HistoryScreen() {
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),
     [periodTotals, targetCalories]
+  );
+  const weeklyNutritionSummary = useMemo(
+    () => summarizeWeeklyNutrition(historyEntries, allFoods, weeklySummaryDates, targetCalories),
+    [historyEntries, allFoods, weeklySummaryDates, targetCalories]
+  );
+  const maxWeeklyCalories = Math.max(
+    ...weeklyNutritionSummary.days.map((day) => day.calories),
+    targetCalories ?? 0,
+    1
   );
   const maxCalendarCalories = Math.max(...monthTotals.map((day) => Math.abs(day.calories)), 1);
   const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
@@ -248,6 +290,95 @@ export default function HistoryScreen() {
         <View className="mb-4 rounded border border-gray-200 bg-white p-4">
           <Text className="text-lg font-semibold text-gray-900">Trend</Text>
           <TrendLineChart data={periodTotals} targetCalories={targetCalories} />
+        </View>
+
+        <View className="mb-4 rounded border border-gray-200 bg-white p-4">
+          <View className="mb-4 flex-row items-center justify-between">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous weekly nutrition summary"
+              className="rounded border border-gray-200 px-3 py-2"
+              onPress={() => setWeekAnchor(dateOffset(weeklySummaryDates[0], -1))}
+            >
+              <Text className="font-semibold text-gray-700">Prev</Text>
+            </Pressable>
+            <View className="items-center">
+              <Text className="text-lg font-semibold text-gray-900">Weekly nutrition</Text>
+              <Text className="mt-1 text-xs text-gray-500">
+                {weekRangeLabel(weeklySummaryDates)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next weekly nutrition summary"
+              className="rounded border border-gray-200 px-3 py-2"
+              onPress={() =>
+                setWeekAnchor(dateOffset(weeklySummaryDates[weeklySummaryDates.length - 1], 1))
+              }
+            >
+              <Text className="font-semibold text-gray-700">Next</Text>
+            </Pressable>
+          </View>
+
+          <View className="mb-4 flex-row gap-3">
+            <View className="flex-1 rounded border border-gray-100 bg-gray-50 p-3">
+              <Text className="text-xs text-gray-500">Average daily calories</Text>
+              <Text className="mt-1 text-2xl font-bold text-gray-900">
+                {weeklyNutritionSummary.averageCalories}
+              </Text>
+              <Text className="text-xs text-gray-500">
+                {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference)}
+              </Text>
+            </View>
+            <View className="flex-1 rounded border border-gray-100 bg-gray-50 p-3">
+              <Text className="text-xs text-gray-500">Macro averages</Text>
+              <Text className="mt-1 text-sm font-semibold text-gray-900">
+                P {formatMacroGrams(weeklyNutritionSummary.macroAverages.protein)}g · C{' '}
+                {formatMacroGrams(weeklyNutritionSummary.macroAverages.carbs)}g · F{' '}
+                {formatMacroGrams(weeklyNutritionSummary.macroAverages.fat)}g
+              </Text>
+              <Text className="mt-1 text-xs text-gray-500">
+                {weeklyNutritionSummary.macroPercentages.protein}% protein ·{' '}
+                {weeklyNutritionSummary.macroPercentages.carbs}% carbs ·{' '}
+                {weeklyNutritionSummary.macroPercentages.fat}% fat
+              </Text>
+            </View>
+          </View>
+
+          <View className="mb-4 h-36 flex-row items-end gap-2 border-b border-gray-100 pb-2">
+            {weeklyNutritionSummary.days.map((day) => (
+              <View key={day.date} className="flex-1 items-center justify-end">
+                <View
+                  accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} calories`}
+                  className="w-full rounded-t bg-emerald-500"
+                  style={{
+                    height: `${Math.max(3, (day.calories / maxWeeklyCalories) * 100)}%`,
+                    opacity: day.calories > 0 ? 1 : 0.2,
+                  }}
+                />
+                <Text className="mt-1 text-[10px] font-semibold text-gray-500">
+                  {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
+                    weekday: 'short',
+                  })}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View className="flex-row gap-3">
+            <View className="flex-1 rounded border border-gray-100 bg-white p-3">
+              <Text className="text-xs text-gray-500">Best day</Text>
+              <Text className="mt-1 font-semibold text-gray-900">
+                {formatBestWorstDay(weeklyNutritionSummary.bestDay)}
+              </Text>
+            </View>
+            <View className="flex-1 rounded border border-gray-100 bg-white p-3">
+              <Text className="text-xs text-gray-500">Worst day</Text>
+              <Text className="mt-1 font-semibold text-gray-900">
+                {formatBestWorstDay(weeklyNutritionSummary.worstDay)}
+              </Text>
+            </View>
+          </View>
         </View>
 
         <View className="mb-4 flex-row gap-3">
