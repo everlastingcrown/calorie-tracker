@@ -24,6 +24,7 @@ import {
   GarminHealthService,
   type GarminOAuthConfig,
 } from '@/services/health/GarminHealthService';
+import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
@@ -370,7 +371,7 @@ export default function SettingsScreen() {
     });
     garminService.getStoredToken().then((token) => {
       setGarminAccessToken(token?.accessToken ?? null);
-      setGarminConnected(Boolean(token));
+      setGarminConnected((connected) => connected || Boolean(token));
     });
   }, [garminService, loadCurrentTarget, loadPreferences]);
 
@@ -658,6 +659,31 @@ export default function SettingsScreen() {
       setGarminSyncing(true);
       setGarminLastError(null);
       try {
+        if (Platform.OS === 'android') {
+          if (!healthService || !(await healthService.isAvailable())) {
+            const message = 'Health Connect is unavailable on this device.';
+            await garminService.markError(new Error(message));
+            setGarminLastError(message);
+            return;
+          }
+
+          const granted = await healthService.requestPermissions();
+          if (!granted) {
+            const message = 'Health Connect calorie permission was not granted.';
+            await garminService.markError(new Error(message));
+            setGarminLastError(message);
+            return;
+          }
+
+          const readings = await healthService.getCaloriesBurned(date);
+          const imported = importHealthReadings(date, readings);
+          const status = await garminService.markSynced();
+          setGarminConnected(true);
+          setGarminLastSyncedAt(status.lastSyncedAt);
+          setGarminLastError(imported ? null : 'No Garmin calorie burn found for today.');
+          return;
+        }
+
         const token =
           providedAccessToken ??
           garminAccessToken ??

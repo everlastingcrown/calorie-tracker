@@ -23,30 +23,75 @@ describe('GoogleHealthService', () => {
     mockHealthConnect.initialize.mockResolvedValue(true);
   });
 
-  it('requests Health Connect active calorie permission', async () => {
+  it('requests Health Connect calorie permissions', async () => {
     mockHealthConnect.requestPermission.mockResolvedValue([
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+      { accessType: 'read', recordType: 'TotalCaloriesBurned' },
     ]);
 
     await expect(service().requestPermissions()).resolves.toBe(true);
     expect(mockHealthConnect.requestPermission).toHaveBeenCalledWith([
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+      { accessType: 'read', recordType: 'TotalCaloriesBurned' },
     ]);
   });
 
-  it('reads active calories from Health Connect aggregates', async () => {
-    mockHealthConnect.aggregateRecord.mockResolvedValue({
-      ACTIVE_CALORIES_TOTAL: { inKilocalories: 345.6 },
-    });
+  it('requires both active and total calorie permissions', async () => {
+    mockHealthConnect.requestPermission.mockResolvedValue([
+      { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+    ]);
+
+    await expect(service().requestPermissions()).resolves.toBe(false);
+  });
+
+  it('reads total calories from Garmin Health Connect aggregates', async () => {
+    mockHealthConnect.aggregateRecord
+      .mockResolvedValueOnce({
+        ACTIVE_CALORIES_TOTAL: { inKilocalories: 345.6 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      })
+      .mockResolvedValueOnce({
+        ENERGY_TOTAL: { inKilocalories: 2045.2 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      });
 
     await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
-      { type: 'active_calories', value: 345.6, date: '2026-04-14', source: 'Google Fit' },
+      {
+        type: 'total_calories',
+        value: 2045.2,
+        date: '2026-04-14',
+        source: 'Garmin Health Connect',
+      },
     ]);
-    expect(mockHealthConnect.aggregateRecord).toHaveBeenCalledWith(
+    expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({
         recordType: 'ActiveCaloriesBurned',
         timeRangeFilter: expect.objectContaining({ operator: 'between' }),
       })
     );
+    expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        recordType: 'TotalCaloriesBurned',
+        timeRangeFilter: expect.objectContaining({ operator: 'between' }),
+      })
+    );
+  });
+
+  it('falls back to active calories when total calories are empty', async () => {
+    mockHealthConnect.aggregateRecord
+      .mockResolvedValueOnce({
+        ACTIVE_CALORIES_TOTAL: { inKilocalories: 345.6 },
+        dataOrigins: [],
+      })
+      .mockResolvedValueOnce({
+        ENERGY_TOTAL: { inKilocalories: 0 },
+        dataOrigins: [],
+      });
+
+    await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
+      { type: 'active_calories', value: 345.6, date: '2026-04-14', source: 'Health Connect' },
+    ]);
   });
 });
