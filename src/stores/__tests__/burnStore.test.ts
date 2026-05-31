@@ -6,8 +6,10 @@ const mockBurnRepository = {
   update: jest.fn(),
   delete: jest.fn(),
   findAll: jest.fn(),
+  findDailyCaloriesByDateRange: jest.fn(),
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
+  findDateBounds: jest.fn(),
 };
 
 function loadBurnModules(platform: 'android' | 'web'): {
@@ -55,8 +57,10 @@ describe('burnStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockBurnRepository.findAll.mockReset();
+    mockBurnRepository.findDailyCaloriesByDateRange.mockReset();
     mockBurnRepository.findByDate.mockReset();
     mockBurnRepository.findByDateRange.mockReset();
+    mockBurnRepository.findDateBounds.mockReset();
   });
 
   it('loads and mutates native burn entries through the repository', () => {
@@ -120,12 +124,18 @@ describe('burnStore', () => {
 
   it('loads native burn history from the repository', () => {
     const { useBurnStore } = loadBurnModules('android');
-    const burn = entry('burn-1');
-    mockBurnRepository.findAll.mockReturnValue([burn]);
+    const burnTotal = { date: '2026-04-14', caloriesBurned: 105 };
+    mockBurnRepository.findDateBounds.mockReturnValue({
+      startDate: '2026-04-14',
+      endDate: '2026-04-14',
+    });
+    mockBurnRepository.findDailyCaloriesByDateRange.mockReturnValue([burnTotal]);
 
     useBurnStore.getState().loadHistoryData();
 
-    expect(useBurnStore.getState().historyEntries).toEqual([burn]);
+    expect(useBurnStore.getState().historyCalorieTotals).toEqual([burnTotal]);
+    expect(useBurnStore.getState().historyEntries).toEqual([]);
+    expect(mockBurnRepository.findAll).not.toHaveBeenCalled();
   });
 
   it('loads persisted web burn entries after the module is reloaded', () => {

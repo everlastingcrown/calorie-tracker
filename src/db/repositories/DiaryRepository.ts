@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { DiaryEntry } from '@/types';
+import type { DailyNutritionTotal, DateBounds, DiaryEntry } from '@/types';
 
 interface DiaryRow {
   id: string;
@@ -13,6 +13,14 @@ interface DiaryRow {
   created_at: string;
 }
 
+interface DailyNutritionRow {
+  date: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
 function rowToEntry(row: DiaryRow): DiaryEntry {
   return {
     id: row.id,
@@ -23,6 +31,16 @@ function rowToEntry(row: DiaryRow): DiaryEntry {
     servingQuantity: row.serving_quantity,
     servingUnit: row.serving_unit as DiaryEntry['servingUnit'],
     createdAt: row.created_at,
+  };
+}
+
+function rowToDailyNutritionTotal(row: DailyNutritionRow): DailyNutritionTotal {
+  return {
+    date: row.date,
+    calories: row.calories,
+    protein: row.protein,
+    carbs: row.carbs,
+    fat: row.fat,
   };
 }
 
@@ -66,6 +84,36 @@ export class DiaryRepository {
         [startDate, endDate]
       );
       return rows.map(rowToEntry);
+    });
+  }
+
+  findDailyNutritionByDateRange(startDate: string, endDate: string): DailyNutritionTotal[] {
+    return withDatabaseErrorHandling('load diary nutrition history', () => {
+      const rows = this.db.getAllSync<DailyNutritionRow>(
+        `SELECT
+           d.date,
+           SUM(ROUND((f.calories_per_100g * d.quantity_g) / 100)) AS calories,
+           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.protein_per_100g * d.quantity_g) / 100 END), 1) AS protein,
+           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.carbs_per_100g * d.quantity_g) / 100 END), 1) AS carbs,
+           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.fat_per_100g * d.quantity_g) / 100 END), 1) AS fat
+         FROM diary_entries d
+         INNER JOIN foods f ON f.id = d.food_id
+         WHERE d.date >= ? AND d.date <= ?
+         GROUP BY d.date
+         ORDER BY d.date ASC`,
+        [startDate, endDate]
+      );
+      return rows.map(rowToDailyNutritionTotal);
+    });
+  }
+
+  findDateBounds(): DateBounds | null {
+    return withDatabaseErrorHandling('load diary history date bounds', () => {
+      const row = this.db.getFirstSync<{ start_date: string | null; end_date: string | null }>(
+        'SELECT MIN(date) AS start_date, MAX(date) AS end_date FROM diary_entries'
+      );
+      if (!row?.start_date || !row.end_date) return null;
+      return { startDate: row.start_date, endDate: row.end_date };
     });
   }
 

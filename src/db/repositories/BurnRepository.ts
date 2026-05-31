@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { BurnEntry } from '@/types';
+import type { BurnEntry, DailyBurnTotal, DateBounds } from '@/types';
 
 interface BurnRow {
   id: string;
@@ -11,6 +11,11 @@ interface BurnRow {
   created_at: string;
 }
 
+interface DailyBurnRow {
+  date: string;
+  calories_burned: number;
+}
+
 function rowToEntry(row: BurnRow): BurnEntry {
   return {
     id: row.id,
@@ -19,6 +24,13 @@ function rowToEntry(row: BurnRow): BurnEntry {
     durationMinutes: row.duration_minutes,
     caloriesBurned: row.calories_burned,
     createdAt: row.created_at,
+  };
+}
+
+function rowToDailyBurnTotal(row: DailyBurnRow): DailyBurnTotal {
+  return {
+    date: row.date,
+    caloriesBurned: row.calories_burned,
   };
 }
 
@@ -87,6 +99,30 @@ export class BurnRepository {
         [startDate, endDate]
       );
       return rows.map(rowToEntry);
+    });
+  }
+
+  findDailyCaloriesByDateRange(startDate: string, endDate: string): DailyBurnTotal[] {
+    return withDatabaseErrorHandling('load exercise calorie history', () => {
+      const rows = this.db.getAllSync<DailyBurnRow>(
+        `SELECT date, SUM(ROUND(calories_burned)) AS calories_burned
+         FROM burn_entries
+         WHERE date >= ? AND date <= ?
+         GROUP BY date
+         ORDER BY date ASC`,
+        [startDate, endDate]
+      );
+      return rows.map(rowToDailyBurnTotal);
+    });
+  }
+
+  findDateBounds(): DateBounds | null {
+    return withDatabaseErrorHandling('load exercise history date bounds', () => {
+      const row = this.db.getFirstSync<{ start_date: string | null; end_date: string | null }>(
+        'SELECT MIN(date) AS start_date, MAX(date) AS end_date FROM burn_entries'
+      );
+      if (!row?.start_date || !row.end_date) return null;
+      return { startDate: row.start_date, endDate: row.end_date };
     });
   }
 

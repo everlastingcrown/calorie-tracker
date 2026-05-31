@@ -4,8 +4,10 @@ const mockDiaryRepository = {
   create: jest.fn(),
   delete: jest.fn(),
   findAll: jest.fn(),
+  findDailyNutritionByDateRange: jest.fn(),
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
+  findDateBounds: jest.fn(),
   update: jest.fn(),
 };
 
@@ -63,23 +65,30 @@ describe('diaryStore history data', () => {
     const { DiaryRepository, useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
     const updatedEntry = { ...entry('entry-1', '2026-04-14', 250, 'dinner'), foodId: 'food-2' };
-    mockDiaryRepository.findAll
+    const originalTotal = { date: '2026-04-14', calories: 120, protein: 8, carbs: 10, fat: 4 };
+    const updatedTotal = { date: '2026-04-14', calories: 300, protein: 20, carbs: 25, fat: 9 };
+    mockDiaryRepository.findDateBounds.mockReturnValue({
+      startDate: '2026-04-14',
+      endDate: '2026-04-14',
+    });
+    mockDiaryRepository.findDailyNutritionByDateRange
       .mockReturnValueOnce([])
-      .mockReturnValueOnce([originalEntry])
-      .mockReturnValueOnce([updatedEntry])
+      .mockReturnValueOnce([originalTotal])
+      .mockReturnValueOnce([updatedTotal])
       .mockReturnValueOnce([]);
 
     useDiaryStore.getState().loadHistoryData();
     useDiaryStore.getState().addEntry(originalEntry);
-    expect(useDiaryStore.getState().historyEntries).toEqual([originalEntry]);
+    expect(useDiaryStore.getState().historyNutritionTotals).toEqual([originalTotal]);
 
     useDiaryStore.getState().updateEntry(updatedEntry);
-    expect(useDiaryStore.getState().historyEntries).toEqual([updatedEntry]);
+    expect(useDiaryStore.getState().historyNutritionTotals).toEqual([updatedTotal]);
     expect(mockDiaryRepository.update).toHaveBeenCalledWith(updatedEntry);
 
     useDiaryStore.getState().removeEntry(originalEntry.id);
-    expect(useDiaryStore.getState().historyEntries).toEqual([]);
+    expect(useDiaryStore.getState().historyNutritionTotals).toEqual([]);
     expect(DiaryRepository).toHaveBeenCalled();
+    expect(mockDiaryRepository.findAll).not.toHaveBeenCalled();
   });
 
   it('refreshes native weekly entries from the repository after diary mutations', () => {

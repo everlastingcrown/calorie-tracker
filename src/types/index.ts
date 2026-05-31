@@ -37,6 +37,24 @@ export interface BurnEntry {
   createdAt: string; // ISO 8601
 }
 
+export interface DateBounds {
+  startDate: string;
+  endDate: string;
+}
+
+export interface DailyNutritionTotal {
+  date: string; // YYYY-MM-DD
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface DailyBurnTotal {
+  date: string; // YYYY-MM-DD
+  caloriesBurned: number;
+}
+
 export interface Target {
   id: string;
   calories: number;

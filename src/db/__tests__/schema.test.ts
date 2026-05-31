@@ -64,6 +64,25 @@ describe('initialiseSchema', () => {
     );
   });
 
+  it('creates indexes for diary and burn history queries', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain(
+      'CREATE INDEX IF NOT EXISTS idx_diary_date_created_at ON diary_entries(date, created_at)'
+    );
+    expect(createSchemaSql).toContain(
+      'CREATE INDEX IF NOT EXISTS idx_diary_meal_type_date ON diary_entries(meal_type, date)'
+    );
+    expect(createSchemaSql).toContain(
+      'CREATE INDEX IF NOT EXISTS idx_burn_date_created_at ON burn_entries(date, created_at)'
+    );
+  });
+
   it('migrates legacy user profile rows away from calorie_target', () => {
     const db = createMockDb({
       userProfileColumns: ['id', 'calorie_target', 'preferred_units', 'dietary_preferences'],

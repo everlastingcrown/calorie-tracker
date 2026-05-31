@@ -1,13 +1,16 @@
 import {
   buildHistoryCsv,
   calculateDailyTotals,
+  calculateDailyTotalsFromAggregates,
   calculateStreakDays,
   getDateRange,
   getHistoryDateRange,
+  getHistoryDateRangeFromDates,
   getMonthDateRange,
   getWeekDateRange,
   summarizePeriod,
   summarizeWeeklyNutrition,
+  summarizeWeeklyNutritionFromAggregates,
 } from '../historyTrends';
 import type { BurnEntry, DiaryEntry, Food } from '@/types';
 
@@ -115,6 +118,15 @@ describe('historyTrends', () => {
     expect(getHistoryDateRange([], '2026-04-08')).toEqual(['2026-04-08']);
   });
 
+  it('builds full history date ranges from aggregate dates', () => {
+    expect(getHistoryDateRangeFromDates(['2026-04-07', '2026-04-05'], '2026-04-08')).toEqual([
+      '2026-04-05',
+      '2026-04-06',
+      '2026-04-07',
+      '2026-04-08',
+    ]);
+  });
+
   it('calculates daily totals from diary entries and foods', () => {
     const totals = calculateDailyTotals(
       [
@@ -145,6 +157,19 @@ describe('historyTrends', () => {
     expect(totals).toEqual([
       { date: '2026-04-07', consumedCalories: 380, burnedCalories: 125, calories: 255 },
       { date: '2026-04-08', consumedCalories: 0, burnedCalories: 200, calories: -200 },
+    ]);
+  });
+
+  it('calculates daily totals from aggregate rows', () => {
+    expect(
+      calculateDailyTotalsFromAggregates(
+        [{ date: '2026-04-07', calories: 450, protein: 20, carbs: 40, fat: 10 }],
+        [{ date: '2026-04-07', caloriesBurned: 125 }],
+        ['2026-04-07', '2026-04-08']
+      )
+    ).toEqual([
+      { date: '2026-04-07', consumedCalories: 450, burnedCalories: 125, calories: 325 },
+      { date: '2026-04-08', consumedCalories: 0, burnedCalories: 0, calories: 0 },
     ]);
   });
 
@@ -219,6 +244,24 @@ describe('historyTrends', () => {
     expect(summary.calorieTargetDifference).toBe(-223);
     expect(summary.macroAverages).toEqual({ protein: 4.7, carbs: 10.7, fat: 1.6 });
     expect(summary.macroPercentages).toEqual({ protein: 25, carbs: 56, fat: 19 });
+    expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
+    expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
+  });
+
+  it('summarizes weekly nutrition from aggregate rows', () => {
+    const summary = summarizeWeeklyNutritionFromAggregates(
+      [
+        { date: '2026-04-06', calories: 380, protein: 13, carbs: 67, fat: 7 },
+        { date: '2026-04-07', calories: 160, protein: 20, carbs: 8, fat: 4 },
+      ],
+      getWeekDateRange('2026-04-08'),
+      300
+    );
+
+    expect(summary.averageCalories).toBe(77);
+    expect(summary.totalCalories).toBe(540);
+    expect(summary.calorieTargetDifference).toBe(-223);
+    expect(summary.macroAverages).toEqual({ protein: 4.7, carbs: 10.7, fat: 1.6 });
     expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
     expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
   });

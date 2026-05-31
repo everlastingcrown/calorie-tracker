@@ -10,13 +10,16 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import {
   buildHistoryCsv,
   calculateDailyTotals,
+  calculateDailyTotalsFromAggregates,
   dateOffset,
   getDateRange,
   getHistoryDateRange,
+  getHistoryDateRangeFromDates,
   getMonthDateRange,
   getWeekDateRange,
   summarizePeriod,
   summarizeWeeklyNutrition,
+  summarizeWeeklyNutritionFromAggregates,
   type DailyCalorieTotal,
   type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
@@ -162,14 +165,19 @@ export default function HistoryScreen() {
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const [weekAnchor, setWeekAnchor] = useState(today);
-  const { historyEntries, loadHistoryData } = useDiaryStore();
-  const { historyEntries: historyBurnEntries, loadHistoryData: loadBurnHistoryData } =
-    useBurnStore();
+  const { historyEntries, historyNutritionTotals, loadHistoryData } = useDiaryStore();
+  const {
+    historyEntries: historyBurnEntries,
+    historyCalorieTotals: historyBurnCalorieTotals,
+    loadHistoryData: loadBurnHistoryData,
+  } = useBurnStore();
   const { allFoods, loadFoods } = useFoodStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
 
   useEffect(() => {
-    loadFoods();
+    if (Platform.OS === 'web') {
+      loadFoods();
+    }
     loadHistoryData();
     loadBurnHistoryData();
   }, [loadFoods, loadHistoryData, loadBurnHistoryData]);
@@ -187,29 +195,92 @@ export default function HistoryScreen() {
     return getDateRange(today, option.days);
   }, [period, today]);
   const monthDates = useMemo(() => getMonthDateRange(calendarAnchor), [calendarAnchor]);
+  const nativeHistoryDates = useMemo(
+    () =>
+      getHistoryDateRangeFromDates(
+        [
+          ...historyNutritionTotals.map((entry) => entry.date),
+          ...historyBurnCalorieTotals.map((entry) => entry.date),
+        ],
+        today
+      ),
+    [historyNutritionTotals, historyBurnCalorieTotals, today]
+  );
   const historyDates = useMemo(
-    () => getHistoryDateRange(historyEntries, today, historyBurnEntries),
-    [historyEntries, historyBurnEntries, today]
+    () =>
+      Platform.OS === 'web'
+        ? getHistoryDateRange(historyEntries, today, historyBurnEntries)
+        : nativeHistoryDates,
+    [historyEntries, historyBurnEntries, nativeHistoryDates, today]
   );
   const periodTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, periodDates),
-    [historyEntries, allFoods, historyBurnEntries, periodDates]
+    () =>
+      Platform.OS === 'web'
+        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, periodDates)
+        : calculateDailyTotalsFromAggregates(
+            historyNutritionTotals,
+            historyBurnCalorieTotals,
+            periodDates
+          ),
+    [
+      historyEntries,
+      allFoods,
+      historyBurnEntries,
+      historyNutritionTotals,
+      historyBurnCalorieTotals,
+      periodDates,
+    ]
   );
   const monthTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates),
-    [historyEntries, allFoods, historyBurnEntries, monthDates]
+    () =>
+      Platform.OS === 'web'
+        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates)
+        : calculateDailyTotalsFromAggregates(
+            historyNutritionTotals,
+            historyBurnCalorieTotals,
+            monthDates
+          ),
+    [
+      historyEntries,
+      allFoods,
+      historyBurnEntries,
+      historyNutritionTotals,
+      historyBurnCalorieTotals,
+      monthDates,
+    ]
   );
   const historyTotals = useMemo(
-    () => calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, historyDates),
-    [historyEntries, allFoods, historyBurnEntries, historyDates]
+    () =>
+      Platform.OS === 'web'
+        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, historyDates)
+        : calculateDailyTotalsFromAggregates(
+            historyNutritionTotals,
+            historyBurnCalorieTotals,
+            historyDates
+          ),
+    [
+      historyEntries,
+      allFoods,
+      historyBurnEntries,
+      historyNutritionTotals,
+      historyBurnCalorieTotals,
+      historyDates,
+    ]
   );
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),
     [periodTotals, targetCalories]
   );
   const weeklyNutritionSummary = useMemo(
-    () => summarizeWeeklyNutrition(historyEntries, allFoods, weeklySummaryDates, targetCalories),
-    [historyEntries, allFoods, weeklySummaryDates, targetCalories]
+    () =>
+      Platform.OS === 'web'
+        ? summarizeWeeklyNutrition(historyEntries, allFoods, weeklySummaryDates, targetCalories)
+        : summarizeWeeklyNutritionFromAggregates(
+            historyNutritionTotals,
+            weeklySummaryDates,
+            targetCalories
+          ),
+    [historyEntries, allFoods, historyNutritionTotals, weeklySummaryDates, targetCalories]
   );
   const maxWeeklyCalories = Math.max(
     ...weeklyNutritionSummary.days.map((day) => day.calories),
