@@ -19,6 +19,10 @@ describe('Expo Android build config', () => {
     );
   });
 
+  it('uses resize keyboard layout so inputs stay visible without pan jitter', () => {
+    expect(appConfig.expo.android.softwareKeyboardLayoutMode).toBe('resize');
+  });
+
   it('keeps minSdkVersion compatible with Android Health Connect', () => {
     expect(appConfig.expo.plugins).toContainEqual([
       'expo-build-properties',
