@@ -74,6 +74,45 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('68 kcal').first()).toBeVisible();
   });
 
+  test('reveals the result source on long press', async ({ page }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          foods: [
+            {
+              fdcId: 12345,
+              description: 'TEST PEAR SLICES',
+              servingSize: 120,
+              servingSizeUnit: 'g',
+              foodNutrients: [{ nutrientId: 1008, value: 57 }],
+            },
+          ],
+        }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [] }),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('test pear slices');
+    const result = page.getByRole('button', { name: /select test pear slices/i });
+    await expect(result).toBeVisible();
+    await expect(page.getByText('Source: USDA')).toHaveCount(0);
+
+    const box = await result.boundingBox();
+    if (!box) throw new Error('Search result row was not visible');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.getByText('Source: USDA')).toBeVisible();
+    await page.mouse.up();
+  });
+
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
       route.fulfill({

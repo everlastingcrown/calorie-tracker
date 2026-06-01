@@ -22,6 +22,7 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
+import { getFoodSourceLabel } from '@/utils/foodSource';
 import {
   SERVING_UNIT_OPTIONS,
   defaultServingInputString,
@@ -169,10 +170,19 @@ interface SourceFoodRowProps {
   food: Food;
   isLast: boolean;
   alreadySaved: boolean;
+  showSource: boolean;
+  onRevealSource: (food: Food) => void;
   onImport: (food: Food) => void;
 }
 
-function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowProps) {
+function SourceFoodRow({
+  food,
+  isLast,
+  alreadySaved,
+  showSource,
+  onRevealSource,
+  onImport,
+}: SourceFoodRowProps) {
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -182,8 +192,13 @@ function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowPr
     .join(' · ');
 
   return (
-    <View
+    <TouchableOpacity
+      activeOpacity={1}
+      delayLongPress={350}
+      onLongPress={() => onRevealSource(food)}
       className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100' : ''}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Reveal source for ${food.name}`}
     >
       <View className="flex-1 mr-3">
         <Text className="text-gray-900 font-medium" numberOfLines={1}>
@@ -193,10 +208,15 @@ function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowPr
           {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
+        {showSource && (
+          <Text className="text-xs text-gray-500 mt-1">Source: {getFoodSourceLabel(food)}</Text>
+        )}
       </View>
       <TouchableOpacity
         onPress={() => onImport(food)}
         className={`w-8 h-8 rounded-full items-center justify-center ${alreadySaved ? 'bg-gray-200' : 'bg-emerald-500'}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${alreadySaved ? 'Log saved' : 'Import'} ${food.name}`}
       >
         <Text
           className={`text-xl font-light ${alreadySaved ? 'text-gray-400' : 'text-white'}`}
@@ -205,7 +225,7 @@ function SourceFoodRow({ food, isLast, alreadySaved, onImport }: SourceFoodRowPr
           {alreadySaved ? '✓' : '+'}
         </Text>
       </TouchableOpacity>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -238,6 +258,7 @@ export default function SearchScreen() {
   const [libraryLoadError, setLibraryLoadError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [revealedSourceFoodId, setRevealedSourceFoodId] = useState<string | null>(null);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeLoading, setBarcodeLoading] = useState(false);
@@ -325,6 +346,7 @@ export default function SearchScreen() {
 
   function handleQueryChange(value: string) {
     setQuery(value);
+    setRevealedSourceFoodId(null);
     if (value.trim()) {
       setSearchLoading(true);
       setSearchError(null);
@@ -358,11 +380,12 @@ export default function SearchScreen() {
     [localSearchSections, networkSearchSections]
   );
 
-  const showSections = !query.trim();
+  const hasSearchQuery = query.trim().length > 0;
+  const showSections = !hasSearchQuery;
   const resultCount =
-    myFoodsSection.foods.length +
+    (hasSearchQuery ? 0 : myFoodsSection.foods.length) +
     networkSections.reduce((sum, section) => sum + section.foods.length, 0);
-  const showSearchEmptyState = query.trim().length > 0 && !searchLoading && resultCount === 0;
+  const showSearchEmptyState = hasSearchQuery && !searchLoading && resultCount === 0;
 
   function openAddForm() {
     setEditingFood(null);
@@ -650,39 +673,39 @@ export default function SearchScreen() {
           </>
         )}
 
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-2 px-1">
-            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
-              My Foods
-            </Text>
-            <Text className="text-xs text-gray-400">{myFoodsSection.foods.length} items</Text>
+        {!hasSearchQuery && (
+          <View className="mb-4">
+            <View className="flex-row items-center justify-between mb-2 px-1">
+              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                My Foods
+              </Text>
+              <Text className="text-xs text-gray-400">{myFoodsSection.foods.length} items</Text>
+            </View>
+            <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+              {myFoodsSection.foods.length === 0 ? (
+                <View className="px-4 py-8 items-center">
+                  <Text className="text-gray-400 text-sm text-center">
+                    No foods yet. Tap + to add your first food item.
+                  </Text>
+                </View>
+              ) : (
+                myFoodsSection.foods.map((food, idx) => (
+                  <FoodRow
+                    key={food.id}
+                    food={food}
+                    isLast={idx === myFoodsSection.foods.length - 1}
+                    onQuickAdd={openQuickAdd}
+                    onEdit={openEditForm}
+                    onDelete={handleDeleteFood}
+                  />
+                ))
+              )}
+            </View>
           </View>
-          <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
-            {myFoodsSection.foods.length === 0 ? (
-              <View className="px-4 py-8 items-center">
-                <Text className="text-gray-400 text-sm text-center">
-                  {query.trim()
-                    ? `No foods matching "${query}"`
-                    : 'No foods yet. Tap + to add your first food item.'}
-                </Text>
-              </View>
-            ) : (
-              myFoodsSection.foods.map((food, idx) => (
-                <FoodRow
-                  key={food.id}
-                  food={food}
-                  isLast={idx === myFoodsSection.foods.length - 1}
-                  onQuickAdd={openQuickAdd}
-                  onEdit={openEditForm}
-                  onDelete={handleDeleteFood}
-                />
-              ))
-            )}
-          </View>
-        </View>
+        )}
 
         {/* Network Database Results */}
-        {query.trim().length > 0 && (
+        {hasSearchQuery && (
           <>
             {searchError && (
               <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
@@ -737,6 +760,8 @@ export default function SearchScreen() {
                         food={food}
                         isLast={idx === section.foods.length - 1}
                         alreadySaved={!!findSavedFoodMatch(food, foods)}
+                        showSource={revealedSourceFoodId === food.id}
+                        onRevealSource={(foodToReveal) => setRevealedSourceFoodId(foodToReveal.id)}
                         onImport={handleImportSourceFood}
                       />
                     ))}
