@@ -8,7 +8,6 @@ import {
   Switch,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +29,7 @@ import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService'
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import {
@@ -250,7 +250,7 @@ function executeImport(
 }
 
 export default function SettingsScreen() {
-  const colorScheme = useColorScheme();
+  const { isDark } = useResolvedTheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const garminOAuthConfig = useMemo(() => getGarminOAuthConfig(), []);
@@ -308,8 +308,6 @@ export default function SettingsScreen() {
   const clearAllDiaryEntries = useDiaryStore((state) => state.clearAllEntries);
   const { preferences, loadPreferences, setUnitsPreference, setThemePreference } =
     usePreferencesStore();
-  const isDark =
-    preferences.theme === 'dark' || (preferences.theme === 'system' && colorScheme === 'dark');
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const addEntry = useBurnStore((state) => state.addEntry);
   const removeEntry = useBurnStore((state) => state.removeEntry);
@@ -859,22 +857,44 @@ export default function SettingsScreen() {
     return () => clearInterval(interval);
   }, [fitSignedIn, handleFitSync]);
 
+  const cardStyle = {
+    backgroundColor: isDark ? '#1f2937' : '#ffffff',
+    borderColor: isDark ? '#374151' : '#f3f4f6',
+  };
+  const cardTitleStyle = { color: isDark ? '#f9fafb' : '#1f2937' };
+  const labelStyle = { color: isDark ? '#d1d5db' : '#4b5563' };
+  const inputStyle = {
+    backgroundColor: isDark ? '#111827' : '#f3f4f6',
+    color: isDark ? '#f9fafb' : '#111827',
+  };
+
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}>
+    <SafeAreaView
+      className="flex-1"
+      style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}
+      testID="settings-screen"
+    >
       <ScrollView className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
         <Text className="text-2xl font-bold mb-6" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
           Settings
         </Text>
 
         {/* Daily calorie target */}
-        <View className="bg-white rounded-2xl px-4 py-4 mb-4 border border-gray-100">
-          <Text className="text-base font-semibold text-gray-800 mb-1">Daily calorie target</Text>
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={cardStyle}
+          testID="settings-target-card"
+        >
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Daily calorie target
+          </Text>
           <Text className="text-xs text-gray-400 mb-3">
             Used to show your progress toward your goal on the home screen.
           </Text>
           <View className="flex-row items-center">
             <TextInput
-              className="flex-1 bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mr-3"
+              className="flex-1 rounded-xl px-4 py-3 mr-3"
+              style={inputStyle}
               placeholder="e.g. 2000"
               placeholderTextColor="#9ca3af"
               value={inputValue}
@@ -893,14 +913,15 @@ export default function SettingsScreen() {
               <Text className="text-white font-semibold">Save</Text>
             </Pressable>
           </View>
-          <Text className="text-sm font-medium text-gray-500 mt-4 mb-2">
+          <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
             Macro targets (optional)
           </Text>
           <View className="flex-row">
             <View className="flex-1 mr-1">
               <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
               <TextInput
-                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                className="rounded-xl px-3 py-3"
+                style={inputStyle}
                 placeholder="e.g. 150"
                 placeholderTextColor="#9ca3af"
                 value={proteinInputValue}
@@ -913,7 +934,8 @@ export default function SettingsScreen() {
             <View className="flex-1 mx-1">
               <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
               <TextInput
-                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                className="rounded-xl px-3 py-3"
+                style={inputStyle}
                 placeholder="e.g. 200"
                 placeholderTextColor="#9ca3af"
                 value={carbsInputValue}
@@ -926,7 +948,8 @@ export default function SettingsScreen() {
             <View className="flex-1 ml-1">
               <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
               <TextInput
-                className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                className="rounded-xl px-3 py-3"
+                style={inputStyle}
                 placeholder="e.g. 67"
                 placeholderTextColor="#9ca3af"
                 value={fatInputValue}
@@ -949,13 +972,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* App preferences */}
-        <View
-          className="rounded-2xl px-4 py-4 mb-4 border"
-          style={{
-            backgroundColor: isDark ? '#1f2937' : '#ffffff',
-            borderColor: isDark ? '#374151' : '#f3f4f6',
-          }}
-        >
+        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
           <Text
             className="text-base font-semibold mb-1"
             style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
@@ -1041,9 +1058,11 @@ export default function SettingsScreen() {
 
         {/* Meal reminders — Android/iOS only */}
         {Platform.OS !== 'web' && (
-          <View className="bg-white rounded-2xl px-4 py-4 mb-4 border border-gray-100">
+          <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-base font-semibold text-gray-800">Daily meal reminder</Text>
+              <Text className="text-base font-semibold" style={cardTitleStyle}>
+                Daily meal reminder
+              </Text>
               <Switch
                 value={reminderEnabled}
                 onValueChange={handleToggleReminder}
@@ -1055,9 +1074,12 @@ export default function SettingsScreen() {
 
             {reminderEnabled && (
               <View className="flex-row items-center mt-1">
-                <Text className="text-sm text-gray-600 mr-3">Time</Text>
+                <Text className="text-sm mr-3" style={labelStyle}>
+                  Time
+                </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 w-14 text-center"
+                  className="rounded-xl px-3 py-2 w-14 text-center"
+                  style={inputStyle}
                   value={reminderHourInput}
                   onChangeText={setReminderHourInput}
                   keyboardType="number-pad"
@@ -1066,7 +1088,8 @@ export default function SettingsScreen() {
                 />
                 <Text className="text-gray-400 mx-1 text-lg font-bold">:</Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 w-14 text-center"
+                  className="rounded-xl px-3 py-2 w-14 text-center"
+                  style={inputStyle}
                   value={reminderMinuteInput}
                   onChangeText={setReminderMinuteInput}
                   keyboardType="number-pad"
@@ -1087,8 +1110,10 @@ export default function SettingsScreen() {
 
         {/* Data — export and import (Android/iOS only) */}
         {Platform.OS !== 'web' ? (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
-            <Text className="text-base font-semibold text-gray-800 mb-1">Data backup</Text>
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              Data backup
+            </Text>
             {lastExportedAt ? (
               <Text className="text-xs text-gray-400 mb-3">
                 Last backup: {formatExportDate(lastExportedAt)}
@@ -1113,8 +1138,10 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         ) : (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
-            <Text className="text-base font-semibold text-gray-800 mb-3">Data</Text>
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-3" style={cardTitleStyle}>
+              Data
+            </Text>
             <Pressable
               onPress={handleExport}
               className="bg-blue-600 rounded-xl py-3 px-5 items-center"
@@ -1124,8 +1151,10 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
-          <Text className="text-base font-semibold text-gray-800 mb-1">Diary data</Text>
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Diary data
+          </Text>
           <Text className="text-xs text-gray-400 mb-3">
             Delete logged diary entries while keeping foods, targets, and preferences.
           </Text>
@@ -1139,8 +1168,10 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mb-4">
-          <Text className="text-base font-semibold text-gray-800 mb-1">Open source</Text>
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Open source
+          </Text>
           <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>
           <Pressable
             onPress={() => Linking.openURL(OPEN_SOURCE_REPO_URL)}
@@ -1154,8 +1185,10 @@ export default function SettingsScreen() {
 
         {/* Google Drive sync — Android/iOS only */}
         {Platform.OS !== 'web' ? (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100">
-            <Text className="text-base font-semibold text-gray-800 mb-1">Google Drive sync</Text>
+          <View className="rounded-2xl px-4 py-4 border" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              Google Drive sync
+            </Text>
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
@@ -1196,8 +1229,10 @@ export default function SettingsScreen() {
             )}
           </View>
         ) : (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
-            <Text className="text-base font-semibold text-gray-800 mb-1">Google Drive sync</Text>
+          <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              Google Drive sync
+            </Text>
             <Text className="text-xs text-gray-400">
               Available on Android and iOS. Web still works without sync.
             </Text>
@@ -1206,8 +1241,10 @@ export default function SettingsScreen() {
 
         {/* Google Fit sync — Android and web */}
         {(Platform.OS === 'android' || Platform.OS === 'web') && (
-          <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
-            <Text className="text-base font-semibold text-gray-800 mb-1">Google Fit sync</Text>
+          <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              Google Fit sync
+            </Text>
             <Text className="text-xs text-gray-400 mb-3">
               {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
             </Text>
@@ -1230,8 +1267,10 @@ export default function SettingsScreen() {
         )}
 
         {/* Garmin sync */}
-        <View className="bg-white rounded-2xl px-4 py-4 border border-gray-100 mt-4">
-          <Text className="text-base font-semibold text-gray-800 mb-1">Garmin sync</Text>
+        <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Garmin sync
+          </Text>
           <Text className="text-xs text-gray-400 mb-3">
             {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
           </Text>

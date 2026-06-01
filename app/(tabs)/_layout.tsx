@@ -1,16 +1,19 @@
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 
 export default function TabLayout() {
+  const { isDark } = useResolvedTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#10b981',
-        tabBarInactiveTintColor: '#9ca3af',
+        tabBarInactiveTintColor: isDark ? '#6b7280' : '#9ca3af',
         tabBarStyle: {
-          backgroundColor: '#ffffff',
-          borderTopColor: '#f3f4f6',
+          backgroundColor: isDark ? '#1f2937' : '#ffffff',
+          borderTopColor: isDark ? '#374151' : '#f3f4f6',
           elevation: 8,
         },
         tabBarLabelStyle: {
