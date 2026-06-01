@@ -5,6 +5,7 @@ test.describe('Serving units', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /create new food manually/i }).click();
     await page.getByPlaceholder(/chicken breast/i).fill('Serving Unit Oats');
     await page.getByRole('textbox', { name: /calories/i }).fill('150');
     await page.getByRole('button', { name: /serving unit cup/i }).click();

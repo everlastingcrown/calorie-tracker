@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 async function openChooseFromLibrary(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /add food to diary/i }).click();
-  await page.getByRole('button', { name: /choose from food library/i }).click();
 }
 
 test.describe('Diary food database search', () => {
@@ -13,7 +12,17 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('tab', { name: /search/i })).toHaveCount(0);
   });
 
-  test('searches bundled foods from Choose from Library', async ({ page }) => {
+  test('opens food search by default from add food', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+
+    await expect(page.getByText('Food Library')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /search food databases/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /create new food manually/i })).toBeVisible();
+  });
+
+  test('searches bundled foods from add food', async ({ page }) => {
     await openChooseFromLibrary(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('acai bowl');

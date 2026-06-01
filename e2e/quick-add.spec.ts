@@ -84,7 +84,6 @@ test.describe('Quick Add Calories', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
-    await page.getByRole('button', { name: /choose from food library/i }).click();
     await expect(page.getByText('Food Library')).toBeVisible();
 
     // The food library should be empty — quick-add entries must not pollute it.
