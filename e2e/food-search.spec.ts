@@ -27,7 +27,7 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('acai bowl');
 
-    await expect(page.getByText('Bundled Foods')).toBeVisible();
+    await expect(page.getByText('Search Results')).toBeVisible();
     await expect(page.getByText('Acai bowl', { exact: true })).toBeVisible();
   });
 
@@ -65,13 +65,57 @@ test.describe('Diary food database search', () => {
     await page.getByRole('textbox', { name: /search food databases/i }).fill('test pear slices');
 
     await expect(page.getByText('Searching food databases…')).toBeVisible();
-    await expect(page.getByText('USDA Database')).toBeVisible();
+    await expect(page.getByText('Search Results')).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
     await expect(page.getByText('Test Pear Slices').first()).toBeVisible();
     await expect(page.getByText('68 kcal').first()).toBeVisible();
+  });
+
+  test('orders search results by keyword relevance across food databases', async ({ page }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          foods: [
+            {
+              fdcId: 12345,
+              description: 'APPLE SLICES',
+              servingSize: 120,
+              servingSizeUnit: 'g',
+              foodNutrients: [{ nutrientId: 1008, value: 57 }],
+            },
+            {
+              fdcId: 67890,
+              description: 'APPLE',
+              servingSize: 100,
+              servingSizeUnit: 'g',
+              foodNutrients: [{ nutrientId: 1008, value: 52 }],
+            },
+          ],
+        }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [] }),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
+    await expect(page.getByText('Search Results')).toBeVisible();
+    await expect(page.locator('[aria-label="Select Apple"]')).toBeVisible();
+
+    const resultLabels = await page
+      .locator('[aria-label^="Select "]')
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+
+    expect(resultLabels[0]).toBe('Select Apple');
   });
 
   test('shows an empty state when all databases return no results', async ({ page }) => {

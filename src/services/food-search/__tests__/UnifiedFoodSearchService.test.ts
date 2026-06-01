@@ -33,9 +33,10 @@ function source(search: jest.Mock): IFoodSearchService {
 describe('UnifiedFoodSearchService', () => {
   it('always includes personal foods first', async () => {
     const usdaSearch = jest.fn().mockResolvedValue([remoteApple]);
-    const service = new UnifiedFoodSearchService([
-      { sourceId: 'usda', title: 'USDA Database', service: source(usdaSearch) },
-    ]);
+    const service = new UnifiedFoodSearchService(
+      [{ sourceId: 'usda', title: 'USDA Database', service: source(usdaSearch) }],
+      []
+    );
 
     const result = await service.search({
       query: 'apple',
@@ -43,13 +44,8 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections.map((section) => section.sourceId)).toEqual([
-      'my-foods',
-      'bundled-foods',
-      'usda',
-    ]);
+    expect(result.sections.map((section) => section.sourceId)).toEqual(['search-results']);
     expect(result.sections[0].foods).toEqual([apple]);
-    expect(result.sections[2].foods).toEqual([]);
   });
 
   it('returns sections for personal, bundled, USDA, and Open Food Facts sources', async () => {
@@ -97,18 +93,68 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections.map((section) => section.sourceId)).toEqual([
-      'my-foods',
-      'bundled-foods',
-      'usda',
-      'openfoodfacts',
+    expect(result.sections.map((section) => section.sourceId)).toEqual(['search-results']);
+    expect(result.sections[0].foods).toEqual([apple, bundledBanana, offBeans, usdaPear]);
+  });
+
+  it('orders local and network results together by keyword relevance', async () => {
+    const localPrefix: Food = {
+      ...apple,
+      id: 'local-apple-slices',
+      name: 'Apple slices',
+    };
+    const networkExact: Food = {
+      ...apple,
+      id: 'usda-apple',
+      source: 'usda',
+    };
+    const service = new UnifiedFoodSearchService(
+      [
+        {
+          sourceId: 'usda',
+          title: 'USDA Database',
+          service: source(jest.fn().mockResolvedValue([networkExact])),
+        },
+      ],
+      []
+    );
+
+    const result = await service.search({
+      query: 'apple',
+      personalFoods: [localPrefix],
+      usageStats: new Map([
+        ['local-apple-slices', { useCount: 20, lastUsed: new Date().toISOString() }],
+      ]),
+    });
+
+    expect(result.sections).toHaveLength(1);
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
+      'usda-apple',
+      'local-apple-slices',
     ]);
-    expect(result.sections.flatMap((section) => section.foods)).toEqual([
-      apple,
-      bundledBanana,
-      usdaPear,
-      offBeans,
-    ]);
+  });
+
+  it('uses usage as the tie-breaker for same-quality local matches', () => {
+    const now = new Date().toISOString();
+    const unused: Food = {
+      ...apple,
+      id: 'unused',
+      name: 'Apple sauce',
+    };
+    const frequent: Food = {
+      ...apple,
+      id: 'frequent',
+      name: 'Apple slices',
+    };
+    const service = new UnifiedFoodSearchService([], []);
+
+    const sections = service.getLocalSections({
+      query: 'apple',
+      personalFoods: [unused, frequent],
+      usageStats: new Map([['frequent', { useCount: 3, lastUsed: now }]]),
+    });
+
+    expect(sections[0].foods.map((food) => food.id)).toEqual(['frequent', 'unused']);
   });
 
   it('skips network sources for empty queries', async () => {
@@ -147,9 +193,9 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections.map((section) => section.sourceId)).toEqual(['my-foods', 'bundled-foods']);
-    expect(sections[0].foods).toEqual([apple]);
-    expect(sections[1].foods).toEqual([
+    expect(sections.map((section) => section.sourceId)).toEqual(['search-results']);
+    expect(sections[0].foods).toEqual([
+      apple,
       {
         ...apple,
         id: 'usda-seed-applesauce',
@@ -175,17 +221,20 @@ describe('UnifiedFoodSearchService', () => {
     });
 
     expect(sections[0].foods).toEqual([apple]);
-    expect(sections[1].foods).toEqual([]);
+    expect(sections).toHaveLength(1);
   });
 
   it('keeps a source section with a message when a provider is rate-limited', async () => {
-    const service = new UnifiedFoodSearchService([
-      {
-        sourceId: 'usda',
-        title: 'USDA Database',
-        service: source(jest.fn().mockRejectedValue(new RateLimitError('USDA database'))),
-      },
-    ]);
+    const service = new UnifiedFoodSearchService(
+      [
+        {
+          sourceId: 'usda',
+          title: 'USDA Database',
+          service: source(jest.fn().mockRejectedValue(new RateLimitError('USDA database'))),
+        },
+      ],
+      []
+    );
 
     const result = await service.search({
       query: 'apple',
@@ -193,7 +242,7 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections[2]).toMatchObject({
+    expect(result.sections[1]).toMatchObject({
       sourceId: 'usda',
       foods: [],
       status: 'unavailable',
@@ -239,9 +288,9 @@ describe('UnifiedFoodSearchService', () => {
       },
     ]);
 
-    const result = await service.searchNetworkSections('fruit', true, [localBarcodeFood]);
+    const result = await service.searchNetworkSections('apple', true, [localBarcodeFood]);
 
-    expect(result.sections[0].foods).toEqual([orange]);
-    expect(result.sections[1].foods).toEqual([]);
+    expect(result.sections[0].foods).toEqual([localBarcodeFood, orange]);
+    expect(result.sections).toHaveLength(1);
   });
 });

@@ -3,9 +3,14 @@ import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import { bundledFoodSeed } from '@/data/bundledFoodSeed';
 import type { IFoodSearchService } from './FoodSearchService';
 import type { Food } from '@/types';
-import { rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
+import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
-export type FoodSearchSourceId = 'my-foods' | 'bundled-foods' | 'usda' | 'openfoodfacts';
+export type FoodSearchSourceId =
+  | 'search-results'
+  | 'my-foods'
+  | 'bundled-foods'
+  | 'usda'
+  | 'openfoodfacts';
 
 export interface FoodSearchSection {
   sourceId: FoodSearchSourceId;
@@ -28,7 +33,7 @@ export interface UnifiedFoodSearchResult {
 }
 
 type NetworkSource = {
-  sourceId: Exclude<FoodSearchSourceId, 'my-foods' | 'bundled-foods'>;
+  sourceId: Exclude<FoodSearchSourceId, 'search-results' | 'my-foods' | 'bundled-foods'>;
   title: string;
   service: IFoodSearchService;
 };
@@ -84,6 +89,16 @@ function filterDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
   return uniqueFoods;
 }
 
+function searchResultsSection(foods: Food[]): FoodSearchSection {
+  return {
+    sourceId: 'search-results',
+    title: 'Search Results',
+    foods,
+    status: 'ready',
+    message: null,
+  };
+}
+
 export class UnifiedFoodSearchService {
   constructor(
     private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
@@ -95,57 +110,55 @@ export class UnifiedFoodSearchService {
     personalFoods,
     usageStats,
   }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     const personalMatches = q
-      ? personalFoods.filter((food) => food.name.toLowerCase().includes(q))
+      ? personalFoods.filter((food) => computeKeywordRelevance(food, q) > 0)
       : personalFoods;
     const seenKeys = new Set<string>();
-    const rankedPersonalFoods = q ? rankFoods(personalMatches, usageStats) : personalMatches;
-    const sections: FoodSearchSection[] = [
-      {
-        sourceId: 'my-foods',
-        title: 'My Foods',
-        foods: filterDuplicateFoods(rankedPersonalFoods, seenKeys),
-        status: 'ready',
-        message: null,
-      },
-    ];
+    const rankedPersonalFoods = q ? rankFoods(personalMatches, usageStats, q) : personalMatches;
 
-    if (q) {
-      const bundledMatches = this.bundledFoods.filter((food) =>
-        food.name.toLowerCase().includes(q)
-      );
-      sections.push({
-        sourceId: 'bundled-foods',
-        title: 'Bundled Foods',
-        foods: filterDuplicateFoods(bundledMatches, seenKeys),
-        status: 'ready',
-        message: null,
-      });
+    if (!q) {
+      return [
+        {
+          sourceId: 'my-foods',
+          title: 'My Foods',
+          foods: filterDuplicateFoods(rankedPersonalFoods, seenKeys),
+          status: 'ready',
+          message: null,
+        },
+      ];
     }
 
-    return sections;
+    const bundledMatches = this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0);
+    const localFoods = filterDuplicateFoods(
+      [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)],
+      seenKeys
+    );
+
+    return [searchResultsSection(rankFoods(localFoods, usageStats, q))];
   }
 
   async searchNetworkSections(
     query: string,
     includeNetworkSources = true,
-    existingFoods: Food[] = []
+    existingFoods: Food[] = [],
+    usageStats: Map<string, FoodUsageStat> = new Map()
   ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
     const q = query.trim();
     const networkSkipped = !includeNetworkSources || isProbablyOffline();
     if (!q || networkSkipped) {
+      const sections =
+        q && networkSkipped
+          ? this.networkSources.map((source) => ({
+              sourceId: source.sourceId,
+              title: source.title,
+              foods: [],
+              status: 'unavailable' as const,
+              message: 'Offline. Connect to search this source.',
+            }))
+          : [];
       return {
-        sections:
-          q && networkSkipped
-            ? this.networkSources.map((source) => ({
-                sourceId: source.sourceId,
-                title: source.title,
-                foods: [],
-                status: 'unavailable' as const,
-                message: 'Offline. Connect to search this source.',
-              }))
-            : [],
+        sections,
         networkSkipped,
       };
     }
@@ -174,15 +187,21 @@ export class UnifiedFoodSearchService {
     );
 
     const seenKeys = new Set<string>();
-    filterDuplicateFoods(existingFoods, seenKeys);
+    const deduplicatedFoods = [
+      ...filterDuplicateFoods(existingFoods, seenKeys),
+      ...rawSections.flatMap((section) =>
+        section.status === 'ready' ? filterDuplicateFoods(section.foods, seenKeys) : []
+      ),
+    ];
+    const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
 
-    const sections = rawSections.map((section) =>
-      section.status === 'ready'
-        ? { ...section, foods: filterDuplicateFoods(section.foods, seenKeys) }
-        : section
-    );
-
-    return { sections, networkSkipped };
+    return {
+      sections: [
+        searchResultsSection(rankFoods(deduplicatedFoods, usageStats, q)),
+        ...unavailableSections,
+      ],
+      networkSkipped,
+    };
   }
 
   async search({
@@ -195,10 +214,13 @@ export class UnifiedFoodSearchService {
     const networkResult = await this.searchNetworkSections(
       query,
       includeNetworkSources,
-      localSections.flatMap((section) => section.foods)
+      localSections.flatMap((section) => section.foods),
+      usageStats
     );
     return {
-      sections: [...localSections, ...networkResult.sections],
+      sections: networkResult.sections.some((section) => section.sourceId === 'search-results')
+        ? networkResult.sections
+        : [...localSections, ...networkResult.sections],
       networkSkipped: networkResult.networkSkipped,
     };
   }
