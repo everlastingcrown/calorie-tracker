@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 async function addMacroFood(page: import('@playwright/test').Page) {
   await page.getByRole('tab', { name: /diary/i }).first().click();
   await page.getByRole('button', { name: /add food to diary/i }).click();
+  await page.getByRole('button', { name: /create new food manually/i }).click();
   await page.getByRole('textbox', { name: /food name/i }).fill('Macro bowl');
   await page.getByRole('textbox', { name: /calories/i }).fill('200');
   await page.getByRole('textbox', { name: /^quantity$/i }).fill('100');

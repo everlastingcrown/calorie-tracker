@@ -5,6 +5,7 @@ test.describe('Meal templates', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /create new food manually/i }).click();
     await page.getByPlaceholder(/chicken breast/i).fill('Template Oats');
     await page.getByPlaceholder(/e.g. 350/i).fill('300');
     await page.getByPlaceholder('100').last().fill('100');

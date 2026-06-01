@@ -411,13 +411,6 @@ export default function DiaryScreen() {
     };
   }, [libraryFoodQuery, selectedLibraryFood, showLibraryFoodModal]);
 
-  useEffect(() => {
-    if (params.quickAdd === '1' && !openedQuickAddLink.current) {
-      openedQuickAddLink.current = true;
-      setShowAddModal(true);
-    }
-  }, [params.quickAdd]);
-
   const navigateToDate = useCallback(
     (date: string) => {
       loadDiaryScreenData(date);
@@ -821,7 +814,7 @@ export default function DiaryScreen() {
     ]);
   }
 
-  function openLibraryFoodModal() {
+  const openFoodSearchModal = useCallback(() => {
     setShowAddModal(false);
     setSelectedLibraryFood(null);
     setLibraryFoodQuantity(defaultServingInputString({ servingSizeG: null }));
@@ -832,7 +825,19 @@ export default function DiaryScreen() {
     setLibrarySearchLoading(false);
     setLibrarySearchError(null);
     setShowLibraryFoodModal(true);
+  }, []);
+
+  function openManualFoodModal() {
+    setShowLibraryFoodModal(false);
+    setShowAddModal(true);
   }
+
+  useEffect(() => {
+    if (params.quickAdd === '1' && !openedQuickAddLink.current) {
+      openedQuickAddLink.current = true;
+      openFoodSearchModal();
+    }
+  }, [openFoodSearchModal, params.quickAdd]);
 
   async function searchLibraryNetworkFoods(searchTerm: string, runId = ++librarySearchRun.current) {
     setLibrarySearchLoading(true);
@@ -1700,7 +1705,7 @@ export default function DiaryScreen() {
 
         {!shouldShowOnboarding && !diaryLoading && !diaryLoadError && !hasDiaryEntries && (
           <TouchableOpacity
-            onPress={() => setShowAddModal(true)}
+            onPress={openFoodSearchModal}
             className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4"
             activeOpacity={0.6}
             accessibilityRole="button"
@@ -1985,7 +1990,7 @@ export default function DiaryScreen() {
 
       {/* Floating add button */}
       <TouchableOpacity
-        onPress={() => setShowAddModal(true)}
+        onPress={openFoodSearchModal}
         accessibilityLabel="Add food to diary"
         accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
@@ -2216,7 +2221,7 @@ export default function DiaryScreen() {
             <Text className="text-xl font-bold text-gray-900 mb-5">Add Food</Text>
 
             <TouchableOpacity
-              onPress={openLibraryFoodModal}
+              onPress={openFoodSearchModal}
               className="bg-gray-900 rounded-xl py-4 items-center mb-3"
               accessibilityLabel="Choose from food library"
               accessibilityRole="button"
@@ -2509,6 +2514,15 @@ export default function DiaryScreen() {
               </>
             ) : (
               <>
+                <TouchableOpacity
+                  onPress={openManualFoodModal}
+                  className="border border-gray-200 rounded-xl py-3 items-center mb-4"
+                  accessibilityLabel="Create new food manually"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-gray-700 font-semibold text-base">Create new food</Text>
+                </TouchableOpacity>
+
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   {librarySearchError && (
                     <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">

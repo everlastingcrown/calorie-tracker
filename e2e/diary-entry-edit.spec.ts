@@ -7,6 +7,7 @@ async function addCustomFoodToDiary(
   quantity: string
 ) {
   await page.getByRole('button', { name: /add food to diary/i }).click();
+  await page.getByRole('button', { name: /create new food manually/i }).click();
   await page.getByRole('textbox', { name: /food name/i }).fill(name);
   await page.getByRole('textbox', { name: /calories/i }).fill(calories);
   await page.getByRole('textbox', { name: /^quantity$/i }).fill(quantity);
