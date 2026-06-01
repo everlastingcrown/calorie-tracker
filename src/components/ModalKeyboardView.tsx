@@ -8,11 +8,7 @@ export function getModalKeyboardBehavior(
     return 'padding';
   }
 
-  if (os === 'android') {
-    return 'height';
-  }
-
-  return 'height';
+  return undefined;
 }
 
 export const modalKeyboardBehavior = getModalKeyboardBehavior(Platform.OS);
