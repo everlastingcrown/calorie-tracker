@@ -36,6 +36,7 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
+import { getFoodSourceLabel } from '@/utils/foodSource';
 import {
   getEntryMacroTotals,
   getMacroSummary,
@@ -150,6 +151,20 @@ function formatDateLabel(date: string, today: string): string {
   if (date === yesterday) return 'Yesterday';
   const d = new Date(date + 'T00:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function foodSearchNutritionSummary(food: Food): string {
+  const macros = [
+    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
+    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
+    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return `${food.caloriesPer100g.toFixed(0)} kcal / 100g · ${servingDescription(food)}${
+    macros ? ` · ${macros}` : ''
+  }`;
 }
 
 function formatMacroValue(value: number): string {
@@ -298,6 +313,9 @@ export default function DiaryScreen() {
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
   const [librarySearchError, setLibrarySearchError] = useState<string | null>(null);
+  const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
+    null
+  );
   const libraryDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const librarySearchRun = useRef(0);
 
@@ -827,6 +845,7 @@ export default function DiaryScreen() {
     setLibraryNetworkSections([]);
     setLibrarySearchLoading(false);
     setLibrarySearchError(null);
+    setRevealedLibrarySourceFoodId(null);
     setShowLibraryFoodModal(true);
   }, []);
 
@@ -880,6 +899,7 @@ export default function DiaryScreen() {
   function handleLibraryFoodQueryChange(value: string) {
     setLibraryFoodQuery(value);
     setSelectedLibraryFood(null);
+    setRevealedLibrarySourceFoodId(null);
     if (value.trim()) {
       setLibrarySearchLoading(true);
       setLibrarySearchError(null);
@@ -893,6 +913,7 @@ export default function DiaryScreen() {
 
   function selectLibraryFood(food: Food) {
     setLibrarySearchLoading(false);
+    setRevealedLibrarySourceFoodId(null);
     setSelectedLibraryFood(food);
     setLibraryFoodUnit(defaultServingUnit(food));
     setLibraryFoodQuantity(defaultServingInputString(food));
@@ -2591,6 +2612,8 @@ export default function DiaryScreen() {
                             <TouchableOpacity
                               key={food.id}
                               onPress={() => selectLibraryFood(food)}
+                              onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
+                              delayLongPress={350}
                               className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
                               activeOpacity={0.6}
                               accessibilityLabel={`Select ${food.name}`}
@@ -2601,9 +2624,13 @@ export default function DiaryScreen() {
                                   {food.name}
                                 </Text>
                                 <Text className="text-xs text-gray-400 mt-0.5">
-                                  {food.caloriesPer100g.toFixed(0)} kcal / 100g ·{' '}
-                                  {servingDescription(food)}
+                                  {foodSearchNutritionSummary(food)}
                                 </Text>
+                                {revealedLibrarySourceFoodId === food.id && (
+                                  <Text className="text-xs text-gray-500 mt-1">
+                                    Source: {getFoodSourceLabel(food)}
+                                  </Text>
+                                )}
                               </View>
                               <Text className="text-emerald-500 text-sm">
                                 {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
