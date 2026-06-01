@@ -1,4 +1,4 @@
-import { computeFoodScore, rankFoods } from '../searchRanking';
+import { computeFoodScore, computeKeywordRelevance, rankFoods } from '../searchRanking';
 import type { FoodUsageStat } from '../searchRanking';
 import type { Food } from '@/types';
 
@@ -102,5 +102,47 @@ describe('rankFoods', () => {
     const stats = new Map([['a', { useCount: 5, lastUsed: new Date().toISOString() }]]);
     rankFoods(foods, stats);
     expect(foods[0].id).toBe('c'); // original order preserved
+  });
+
+  it('ranks exact matches above prefix and substring matches', () => {
+    const exact = makeFood('exact', 'Apple');
+    const prefix = makeFood('prefix', 'Apple slices');
+    const substring = makeFood('substring', 'Green apple');
+    const stats = new Map([
+      ['substring', { useCount: 20, lastUsed: new Date().toISOString() }],
+      ['prefix', { useCount: 10, lastUsed: new Date().toISOString() }],
+    ]);
+
+    const ranked = rankFoods([substring, prefix, exact], stats, 'apple');
+
+    expect(ranked.map((food) => food.id)).toEqual(['exact', 'prefix', 'substring']);
+  });
+
+  it('uses usage score as the tie-breaker for the same match quality', () => {
+    const now = new Date().toISOString();
+    const frequent = makeFood('frequent', 'Apple slices');
+    const unused = makeFood('unused', 'Apple sauce');
+    const stats = new Map([['frequent', { useCount: 5, lastUsed: now }]]);
+
+    const ranked = rankFoods([unused, frequent], stats, 'apple');
+
+    expect(ranked.map((food) => food.id)).toEqual(['frequent', 'unused']);
+  });
+});
+
+describe('computeKeywordRelevance', () => {
+  it('scores exact, prefix, and substring matches in descending order', () => {
+    expect(computeKeywordRelevance(makeFood('a', 'Apple'), 'apple')).toBeGreaterThan(
+      computeKeywordRelevance(makeFood('b', 'Apple slices'), 'apple')
+    );
+    expect(computeKeywordRelevance(makeFood('b', 'Apple slices'), 'apple')).toBeGreaterThan(
+      computeKeywordRelevance(makeFood('c', 'Green apple'), 'apple')
+    );
+  });
+
+  it('matches separate query keywords when the full phrase is not contiguous', () => {
+    expect(
+      computeKeywordRelevance(makeFood('a', 'Greek yoghurt with berries'), 'greek berries')
+    ).toBeGreaterThan(0);
   });
 });

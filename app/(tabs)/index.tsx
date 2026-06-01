@@ -568,7 +568,10 @@ export default function DiaryScreen() {
     [foods, libraryFoodQuery, usageStats]
   );
   const librarySearchSections = useMemo(
-    () => [...libraryLocalSections, ...libraryNetworkSections],
+    () =>
+      libraryNetworkSections.some((section) => section.sourceId === 'search-results')
+        ? libraryNetworkSections
+        : [...libraryLocalSections, ...libraryNetworkSections],
     [libraryLocalSections, libraryNetworkSections]
   );
   const libraryResultCount = useMemo(
@@ -846,7 +849,8 @@ export default function DiaryScreen() {
       const result = await unifiedFoodSearchService.searchNetworkSections(
         searchTerm,
         true,
-        libraryLocalSections.flatMap((section) => section.foods)
+        libraryLocalSections.flatMap((section) => section.foods),
+        usageStats
       );
       if (runId === librarySearchRun.current) {
         setLibraryNetworkSections(result.sections);

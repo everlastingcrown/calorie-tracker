@@ -297,7 +297,8 @@ export default function SearchScreen() {
       const result = await unifiedFoodSearchService.searchNetworkSections(
         searchTerm,
         true,
-        localSearchSections.flatMap((section) => section.foods)
+        localSearchSections.flatMap((section) => section.foods),
+        usageStats
       );
       if (runId === searchRun.current) {
         setNetworkSearchSections(result.sections);
@@ -340,17 +341,20 @@ export default function SearchScreen() {
       localSearchSections.find((section) => section.sourceId === 'my-foods') ?? {
         sourceId: 'my-foods' as const,
         title: 'My Foods',
-        foods,
+        foods: [],
         status: 'ready' as const,
         message: null,
       },
-    [foods, localSearchSections]
+    [localSearchSections]
   );
   const networkSections = useMemo(
-    () => [
-      ...localSearchSections.filter((section) => section.sourceId !== 'my-foods'),
-      ...networkSearchSections,
-    ],
+    () =>
+      networkSearchSections.some((section) => section.sourceId === 'search-results')
+        ? networkSearchSections
+        : [
+            ...localSearchSections.filter((section) => section.sourceId !== 'my-foods'),
+            ...networkSearchSections,
+          ],
     [localSearchSections, networkSearchSections]
   );
 
