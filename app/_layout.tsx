@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, useColorScheme, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import '../global.css';
 
@@ -15,10 +16,8 @@ if (typeof document === 'undefined') {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const { preferences, loadPreferences } = usePreferencesStore();
-  const isDark =
-    preferences.theme === 'dark' || (preferences.theme === 'system' && colorScheme === 'dark');
+  const { isDark, themePreference } = useResolvedTheme();
+  const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -29,10 +28,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS === 'web') {
-      document.documentElement.dataset.theme = preferences.theme;
+      document.documentElement.dataset.theme = themePreference;
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      document.body.style.backgroundColor = isDark ? '#111827' : '#f9fafb';
     }
-  }, [isDark, preferences.theme]);
+  }, [isDark, themePreference]);
 
   return (
     <ErrorBoundary>

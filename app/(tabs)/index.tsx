@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledFoodSeed } from '@/data/bundledFoodSeed';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { ModalKeyboardView } from '@/components/ModalKeyboardView';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -214,6 +215,7 @@ interface ExerciseForm {
 }
 
 export default function DiaryScreen() {
+  const { isDark } = useResolvedTheme();
   const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
     entries: burnEntries,
@@ -1274,9 +1276,19 @@ export default function DiaryScreen() {
   const canGoForward = selectedDate < today;
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView
+      className="flex-1"
+      style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}
+      testID="diary-screen"
+    >
       {/* Header: date nav + calorie summary + progress bar */}
-      <View className="bg-white px-4 pt-3 pb-4 border-b border-gray-200">
+      <View
+        className="px-4 pt-3 pb-4 border-b"
+        style={{
+          backgroundColor: isDark ? '#1f2937' : '#ffffff',
+          borderBottomColor: isDark ? '#374151' : '#e5e7eb',
+        }}
+      >
         <View className="flex-row items-center justify-between mb-2">
           <TouchableOpacity
             onPress={() => navigateToDate(dateOffset(selectedDate, -1))}
@@ -1289,7 +1301,10 @@ export default function DiaryScreen() {
             onPress={() => selectedDate !== today && navigateToDate(today)}
             activeOpacity={selectedDate !== today ? 0.6 : 1}
           >
-            <Text className="text-base font-semibold text-gray-800">
+            <Text
+              className="text-base font-semibold"
+              style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
+            >
               {formatDateLabel(selectedDate, today)}
             </Text>
           </TouchableOpacity>
@@ -1320,16 +1335,23 @@ export default function DiaryScreen() {
           )}
         </View>
         <View className="flex-row items-center mt-1">
-          <Text className="text-xs text-gray-500">{totalCalories} intake</Text>
+          <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
+            {totalCalories} intake
+          </Text>
           <Text className="text-xs text-gray-300 mx-2">-</Text>
           <Text className="text-xs text-blue-500">{totalBurnCalories} burned</Text>
           <Text className="text-xs text-gray-300 mx-2">=</Text>
-          <Text className="text-xs text-gray-700 font-semibold">{netCalories} net</Text>
+          <Text className="text-xs font-semibold" style={{ color: isDark ? '#f3f4f6' : '#374151' }}>
+            {netCalories} net
+          </Text>
         </View>
 
         {targetCalories !== null && targetProgress !== null && targetStyle !== null && (
           <View className="mt-2">
-            <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
+            <View
+              className="h-2 rounded-full overflow-hidden"
+              style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
+            >
               <View
                 className={`h-full rounded-full ${targetStyle.bar}`}
                 style={{ width: `${Math.min(progress * 100, 100)}%` }}
