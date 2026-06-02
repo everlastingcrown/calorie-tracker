@@ -1368,9 +1368,9 @@ export default function DiaryScreen() {
           <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
             {totalCalories} intake
           </Text>
-          <Text className="text-xs text-gray-300 mx-2">-</Text>
+          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">-</Text>
           <Text className="text-xs text-blue-500">{totalBurnCalories} burned</Text>
-          <Text className="text-xs text-gray-300 mx-2">=</Text>
+          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">=</Text>
           <Text className="text-xs font-semibold" style={{ color: isDark ? '#f3f4f6' : '#374151' }}>
             {netCalories} net
           </Text>
@@ -1402,11 +1402,11 @@ export default function DiaryScreen() {
 
         <TouchableOpacity
           onPress={() => setShowDiaryDetails((current) => !current)}
-          className="mt-3 flex-row items-center justify-center border border-gray-100 rounded-full px-3 py-2"
+          className="mt-3 flex-row items-center justify-center border border-gray-100 dark:border-gray-700 rounded-full px-3 py-2"
           accessibilityRole="button"
           accessibilityLabel={showDiaryDetails ? 'Hide diary details' : 'Show diary details'}
         >
-          <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
             Details
           </Text>
           <Text className="text-gray-400 text-sm ml-2">{showDiaryDetails ? '⌃' : '⌄'}</Text>
@@ -1433,15 +1433,20 @@ export default function DiaryScreen() {
       {showDiaryDetails && (
         <>
           {/* Weekly overview strip */}
-          <View className="bg-white border-b border-gray-100 px-3 py-2">
+          <View
+            className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-3 py-2"
+            testID="diary-weekly-details"
+          >
             <View className="flex-row items-center justify-between px-1 mb-2">
-              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Weekly average
               </Text>
               {targetCalories === null ? (
-                <Text className="text-xs text-gray-300">Set a target in Settings</Text>
+                <Text className="text-xs text-gray-300 dark:text-gray-500">
+                  Set a target in Settings
+                </Text>
               ) : (
-                <Text className="text-xs text-gray-500">
+                <Text className="text-xs text-gray-500 dark:text-gray-400">
                   {weeklyAverage} kcal/day ·{' '}
                   <Text
                     className={
@@ -1491,7 +1496,7 @@ export default function DiaryScreen() {
                     </Text>
                     <View
                       style={{ height: 28, width: 16 }}
-                      className="bg-gray-100 rounded-sm my-1 justify-end overflow-hidden"
+                      className="bg-gray-100 dark:bg-gray-700 rounded-sm my-1 justify-end overflow-hidden"
                     >
                       {barHeight > 0 && (
                         <View
@@ -1501,7 +1506,7 @@ export default function DiaryScreen() {
                       )}
                     </View>
                     <Text
-                      className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300'}`}
+                      className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300 dark:text-gray-500'}`}
                       numberOfLines={1}
                     >
                       {isFuture ? '' : calories > 0 ? `${calories}` : '–'}
@@ -1513,9 +1518,12 @@ export default function DiaryScreen() {
           </View>
 
           {/* Daily macro breakdown */}
-          <View className="bg-white border-b border-gray-100 px-4 py-3">
+          <View
+            className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-3"
+            testID="diary-macro-details"
+          >
             <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Macros
               </Text>
               {dailyMacroSummary.unknownEntries > 0 ? (
@@ -1530,15 +1538,17 @@ export default function DiaryScreen() {
             </View>
 
             {dailyMacroSummary.knownEntries === 0 ? (
-              <View className="bg-gray-50 rounded-xl px-3 py-3">
-                <Text className="text-sm font-medium text-gray-700">Macro data unknown</Text>
+              <View className="bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-3">
+                <Text className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  Macro data unknown
+                </Text>
                 <Text className="text-xs text-gray-400 mt-0.5">
                   Add foods with protein, carbs, and fat to see your breakdown.
                 </Text>
               </View>
             ) : (
               <>
-                <View className="h-3 bg-gray-100 rounded-full overflow-hidden flex-row mb-3">
+                <View className="h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row mb-3">
                   {MACRO_CONFIG.map((macro) => (
                     <View
                       key={macro.key}
@@ -1558,9 +1568,11 @@ export default function DiaryScreen() {
                             className="w-2 h-2 rounded-full mr-1.5"
                             style={{ backgroundColor: macro.color }}
                           />
-                          <Text className="text-xs text-gray-500 font-medium">{macro.label}</Text>
+                          <Text className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                            {macro.label}
+                          </Text>
                         </View>
-                        <Text className="text-base font-semibold text-gray-900">
+                        <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
                           {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
                         </Text>
                         <Text className="text-xs text-gray-400">
@@ -1595,31 +1607,37 @@ export default function DiaryScreen() {
       >
         {shouldShowOnboarding && (
           <View
-            className="bg-white rounded-2xl border border-emerald-100 px-4 py-5 mb-4"
+            className="bg-white dark:bg-gray-800 rounded-2xl border border-emerald-100 px-4 py-5 mb-4"
             accessibilityLabel="First run onboarding"
           >
             <Text className="text-xs font-semibold text-emerald-600 uppercase tracking-widest">
               Welcome
             </Text>
-            <Text className="text-2xl font-bold text-gray-900 mt-1">Calorie Tracker</Text>
-            <Text className="text-sm text-gray-500 mt-2">
+            <Text className="text-2xl font-bold text-gray-900 dark:text-gray-50 mt-1">
+              Calorie Tracker
+            </Text>
+            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-2">
               Track calorie intake and burn locally, without an account.
             </Text>
 
             <View className="mt-5">
-              <Text className="text-sm font-semibold text-gray-700 mb-2">Daily calorie target</Text>
+              <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                Daily calorie target
+              </Text>
               <TextInput
                 value={onboardingTargetInput}
                 onChangeText={setOnboardingTargetInput}
                 keyboardType="numeric"
-                className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-lg text-gray-900"
+                className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-lg text-gray-900 dark:text-gray-50"
                 accessibilityLabel="Onboarding daily calorie target input"
               />
             </View>
 
-            <View className="mt-4 flex-row items-center justify-between bg-gray-50 rounded-xl px-3 py-3">
+            <View className="mt-4 flex-row items-center justify-between bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-3">
               <View className="flex-1 pr-3">
-                <Text className="text-sm font-semibold text-gray-700">Import seed foods</Text>
+                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                  Import seed foods
+                </Text>
                 <Text className="text-xs text-gray-400 mt-0.5">
                   Add common breakfast, lunch, dinner, and snack foods to your library.
                 </Text>
@@ -1642,11 +1660,11 @@ export default function DiaryScreen() {
               <TouchableOpacity
                 onPress={handleSkipOnboarding}
                 disabled={onboardingSaving}
-                className="flex-1 border border-gray-200 rounded-xl px-4 py-3 items-center mr-2"
+                className="flex-1 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 items-center mr-2"
                 accessibilityRole="button"
                 accessibilityLabel="Skip onboarding"
               >
-                <Text className="text-gray-600 font-semibold">Skip</Text>
+                <Text className="text-gray-600 dark:text-gray-300 font-semibold">Skip</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleFinishOnboarding}
@@ -1673,7 +1691,7 @@ export default function DiaryScreen() {
         {showDiaryDetails && (
           <View className="mb-4">
             <View className="flex-row items-center justify-between mb-1.5 px-1">
-              <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Saved Meals
               </Text>
               <TouchableOpacity
@@ -1686,10 +1704,12 @@ export default function DiaryScreen() {
             {enrichedCombos.length === 0 ? (
               <TouchableOpacity
                 onPress={() => openMealCombosModal('edit')}
-                className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-4 items-center"
+                className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-4 items-center"
                 activeOpacity={0.6}
               >
-                <Text className="text-gray-300 text-sm">Save a meal combo for one-tap logging</Text>
+                <Text className="text-gray-300 dark:text-gray-500 text-sm">
+                  Save a meal combo for one-tap logging
+                </Text>
               </TouchableOpacity>
             ) : (
               <>
@@ -1698,12 +1718,15 @@ export default function DiaryScreen() {
                     <TouchableOpacity
                       key={combo.id}
                       onPress={() => openLogCombo(combo)}
-                      className="bg-white rounded-2xl border border-gray-100 px-3 py-2.5 mr-2"
+                      className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-3 py-2.5 mr-2"
                       style={{ width: 148 }}
                       activeOpacity={0.6}
                       accessibilityLabel={`Log ${combo.name}`}
                     >
-                      <Text className="text-gray-900 font-semibold text-sm" numberOfLines={1}>
+                      <Text
+                        className="text-gray-900 dark:text-gray-50 font-semibold text-sm"
+                        numberOfLines={1}
+                      >
                         {combo.name}
                       </Text>
                       <Text className="text-gray-400 text-xs mt-0.5">
@@ -1731,12 +1754,12 @@ export default function DiaryScreen() {
         {!shouldShowOnboarding && !diaryLoading && !diaryLoadError && !hasDiaryEntries && (
           <TouchableOpacity
             onPress={openFoodSearchModal}
-            className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4"
+            className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4"
             activeOpacity={0.6}
             accessibilityRole="button"
             accessibilityLabel="Add your first meal"
           >
-            <Text className="text-gray-700 font-semibold text-base text-center">
+            <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
               No entries — tap + to add your first meal
             </Text>
             <Text className="text-emerald-500 text-sm font-semibold mt-3">Add meal</Text>
@@ -1746,14 +1769,14 @@ export default function DiaryScreen() {
         {/* Exercise */}
         <View className="mb-4">
           <View className="flex-row items-center justify-between mb-1.5 px-1">
-            <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+            <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
               Exercise
             </Text>
             {totalBurnCalories > 0 && (
               <Text className="text-xs text-blue-500 font-medium">{totalBurnCalories} kcal</Text>
             )}
           </View>
-          <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
             {burnEntries.length === 0 ? (
               <TouchableOpacity
                 onPress={() => openExerciseModal()}
@@ -1762,7 +1785,9 @@ export default function DiaryScreen() {
                 accessibilityLabel="Add exercise"
                 accessibilityRole="button"
               >
-                <Text className="text-gray-300 text-sm text-center">No exercise logged</Text>
+                <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
+                  No exercise logged
+                </Text>
               </TouchableOpacity>
             ) : (
               burnEntries
@@ -1771,7 +1796,7 @@ export default function DiaryScreen() {
                 .map((entry, idx) => (
                   <View
                     key={entry.id}
-                    className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100' : ''}`}
+                    className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
                   >
                     <TouchableOpacity
                       className="flex-1 flex-row items-center"
@@ -1781,7 +1806,10 @@ export default function DiaryScreen() {
                       accessibilityRole="button"
                     >
                       <View className="flex-1 mr-3">
-                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                        <Text
+                          className="text-gray-900 dark:text-gray-50 font-medium"
+                          numberOfLines={1}
+                        >
                           {entry.name}
                         </Text>
                         <Text className="text-gray-400 text-xs mt-0.5">
@@ -1791,7 +1819,7 @@ export default function DiaryScreen() {
                       <Text className="text-blue-500 font-semibold text-sm mr-3">
                         {Math.round(entry.caloriesBurned)} kcal
                       </Text>
-                      <Text className="text-gray-300 text-sm mr-3">✎</Text>
+                      <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => handleDeleteBurnEntry(entry.id)}
@@ -1816,7 +1844,7 @@ export default function DiaryScreen() {
           return (
             <View key={mealType} className="mb-4">
               <View className="flex-row items-center justify-between mb-1.5 px-1">
-                <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                   {MEAL_LABELS[mealType]}
                 </Text>
                 <View className="flex-row items-center">
@@ -1859,21 +1887,23 @@ export default function DiaryScreen() {
                 </View>
               </View>
 
-              <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+              <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
                 {mealEntries.length === 0 ? (
                   <View className="px-4 py-3">
                     {recentGroupsForType.length === 0 ? (
-                      <Text className="text-gray-300 text-sm text-center">No entries yet</Text>
+                      <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
+                        No entries yet
+                      </Text>
                     ) : (
                       <>
-                        <Text className="text-gray-300 text-sm text-center mb-3">
+                        <Text className="text-gray-300 dark:text-gray-500 text-sm text-center mb-3">
                           No entries yet
                         </Text>
                         {recentGroupsForType.slice(0, 2).map((group) => (
                           <TouchableOpacity
                             key={`${group.date}|${group.mealType}`}
                             onPress={() => selectGroupToRepeat(group)}
-                            className="flex-row items-center bg-gray-50 rounded-xl px-3 py-2.5 mb-2 border border-gray-100"
+                            className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-100 dark:border-gray-700"
                             activeOpacity={0.6}
                             accessibilityLabel="Repeat this meal"
                           >
@@ -1881,7 +1911,10 @@ export default function DiaryScreen() {
                               <Text className="text-xs text-gray-400 mb-0.5">
                                 {formatDateLabel(group.date, today)}
                               </Text>
-                              <Text className="text-sm text-gray-700" numberOfLines={1}>
+                              <Text
+                                className="text-sm text-gray-700 dark:text-gray-200"
+                                numberOfLines={1}
+                              >
                                 {group.entries.map((e) => e.food.name).join(', ')}
                               </Text>
                             </View>
@@ -1909,7 +1942,7 @@ export default function DiaryScreen() {
                   mealEntries.map((e, idx) => (
                     <View
                       key={e.id}
-                      className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100' : ''}`}
+                      className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
                       <TouchableOpacity
                         className="flex-1 flex-row items-center"
@@ -1919,7 +1952,10 @@ export default function DiaryScreen() {
                         accessibilityRole="button"
                       >
                         <View className="flex-1 mr-3">
-                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
                             {e.food.name}
                           </Text>
                           <Text className="text-gray-400 text-xs mt-0.5">
@@ -1927,7 +1963,7 @@ export default function DiaryScreen() {
                             {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                           </Text>
                         </View>
-                        <Text className="text-gray-700 font-semibold text-sm mr-3">
+                        <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
                           {e.totalCalories} kcal
                         </Text>
                       </TouchableOpacity>
@@ -2001,7 +2037,7 @@ export default function DiaryScreen() {
         onPress={() => setShowQuickAddModal(true)}
         accessibilityLabel="Quick add calories"
         accessibilityRole="button"
-        className="absolute bottom-6 right-24 w-14 h-14 bg-white border-2 border-emerald-500 rounded-full items-center justify-center"
+        className="absolute bottom-6 right-24 w-14 h-14 bg-white dark:bg-gray-800 border-2 border-emerald-500 rounded-full items-center justify-center"
         style={{
           elevation: 6,
           shadowColor: '#000',
@@ -2045,9 +2081,9 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={closeExerciseModal}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-1">
+            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
               {editingBurnEntry ? 'Edit Exercise' : 'Add Exercise'}
             </Text>
             <Text className="text-sm text-gray-400 mb-5">
@@ -2056,7 +2092,9 @@ export default function DiaryScreen() {
                 : 'Log calorie burn without a fitness device'}
             </Text>
 
-            <Text className="text-sm font-medium text-gray-600 mb-2">Preset</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+              Preset
+            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
               {EXERCISE_PRESETS.map((preset) => {
                 const selected = exerciseForm.presetId === preset.id;
@@ -2065,13 +2103,15 @@ export default function DiaryScreen() {
                     key={preset.id}
                     onPress={() => applyExercisePreset(preset)}
                     className={`rounded-xl px-3 py-2 mr-2 border ${
-                      selected ? 'bg-blue-500 border-blue-500' : 'bg-gray-100 border-gray-100'
+                      selected
+                        ? 'bg-blue-500 border-blue-500'
+                        : 'bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
                     accessibilityLabel={`Use ${preset.name} preset`}
                     accessibilityRole="button"
                   >
                     <Text
-                      className={`text-sm font-semibold ${selected ? 'text-white' : 'text-gray-700'}`}
+                      className={`text-sm font-semibold ${selected ? 'text-white' : 'text-gray-700 dark:text-gray-200'}`}
                     >
                       {preset.name}
                     </Text>
@@ -2083,9 +2123,11 @@ export default function DiaryScreen() {
               })}
             </ScrollView>
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Exercise name</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Exercise name
+            </Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
               placeholder="e.g. Evening walk"
               placeholderTextColor="#9ca3af"
               value={exerciseForm.name}
@@ -2099,9 +2141,11 @@ export default function DiaryScreen() {
 
             <View className="flex-row mb-6">
               <View className="flex-1 mr-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">Duration</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Duration
+                </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="30"
                   placeholderTextColor="#9ca3af"
                   value={exerciseForm.durationMinutes}
@@ -2111,9 +2155,11 @@ export default function DiaryScreen() {
                 />
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">Calories burned</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Calories burned
+                </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="150"
                   placeholderTextColor="#9ca3af"
                   value={exerciseForm.calories}
@@ -2139,7 +2185,7 @@ export default function DiaryScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={closeExerciseModal} className="py-3 items-center">
-              <Text className="text-gray-500">Cancel</Text>
+              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>
@@ -2158,14 +2204,21 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setShowQuickAddModal(false)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+          <View
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
+            testID="quick-add-modal-sheet"
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-1">Quick Add</Text>
+            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
+              Quick Add
+            </Text>
             <Text className="text-sm text-gray-400 mb-5">Log calories without a food item</Text>
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Calories (kcal)</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Calories (kcal)
+            </Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 text-2xl font-semibold mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 text-2xl font-semibold mb-4"
               placeholder="e.g. 300"
               placeholderTextColor="#9ca3af"
               value={quickForm.calories}
@@ -2177,10 +2230,12 @@ export default function DiaryScreen() {
               accessibilityLabel="Calories input"
             />
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Label (optional)</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Label (optional)
+            </Text>
             <TextInput
               ref={quickAddLabelRef}
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
               placeholder="e.g. afternoon snack"
               placeholderTextColor="#9ca3af"
               value={quickForm.label}
@@ -2190,7 +2245,9 @@ export default function DiaryScreen() {
               accessibilityLabel="Label input"
             />
 
-            <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+              Meal type
+            </Text>
             <View className="flex-row mb-6">
               {MEAL_TYPES.map((mt, idx) => (
                 <TouchableOpacity
@@ -2198,10 +2255,10 @@ export default function DiaryScreen() {
                   onPress={() => setQuickForm((f) => ({ ...f, mealType: mt }))}
                   accessibilityRole="button"
                   accessibilityLabel={MEAL_LABELS[mt]}
-                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickForm.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickForm.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
-                    className={`text-xs font-semibold${quickForm.mealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    className={`text-xs font-semibold${quickForm.mealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                     numberOfLines={1}
                   >
                     {MEAL_LABELS[mt]}
@@ -2222,7 +2279,7 @@ export default function DiaryScreen() {
               onPress={() => setShowQuickAddModal(false)}
               className="py-3 items-center"
             >
-              <Text className="text-gray-500">Cancel</Text>
+              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>
@@ -2241,9 +2298,9 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setShowAddModal(false)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-5">Add Food</Text>
+            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-5">Add Food</Text>
 
             <TouchableOpacity
               onPress={openFoodSearchModal}
@@ -2255,16 +2312,18 @@ export default function DiaryScreen() {
             </TouchableOpacity>
 
             <View className="flex-row items-center mb-4">
-              <View className="flex-1 h-px bg-gray-100" />
+              <View className="flex-1 h-px bg-gray-100 dark:bg-gray-700" />
               <Text className="text-xs text-gray-400 mx-3 uppercase tracking-widest">
                 Or create new
               </Text>
-              <View className="flex-1 h-px bg-gray-100" />
+              <View className="flex-1 h-px bg-gray-100 dark:bg-gray-700" />
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Food name</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Food name
+            </Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
               placeholder="e.g. Chicken breast"
               placeholderTextColor="#9ca3af"
               value={form.name}
@@ -2276,9 +2335,11 @@ export default function DiaryScreen() {
 
             <View className="flex-row mb-4">
               <View className="flex-1 mr-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">Calories (kcal)</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Calories (kcal)
+                </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="e.g. 350"
                   placeholderTextColor="#9ca3af"
                   value={form.calories}
@@ -2289,11 +2350,11 @@ export default function DiaryScreen() {
                 />
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-sm font-medium text-gray-600 mb-1">
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
                   Quantity ({servingUnitLabel(form.servingUnit)})
                 </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="100"
                   placeholderTextColor="#9ca3af"
                   value={form.servingQuantity}
@@ -2305,7 +2366,9 @@ export default function DiaryScreen() {
               </View>
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 mb-2">Serving unit</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+              Serving unit
+            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
               {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
                 <TouchableOpacity
@@ -2314,14 +2377,16 @@ export default function DiaryScreen() {
                   className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                     form.servingUnit === unit
                       ? ' bg-emerald-500 border-emerald-500'
-                      : ' bg-gray-100 border-gray-100'
+                      : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel={`Serving unit ${label}`}
                 >
                   <Text
                     className={`text-sm font-semibold${
-                      form.servingUnit === unit ? ' text-white' : ' text-gray-700'
+                      form.servingUnit === unit
+                        ? ' text-white'
+                        : ' text-gray-700 dark:text-gray-200'
                     }`}
                   >
                     {label}
@@ -2330,14 +2395,14 @@ export default function DiaryScreen() {
               ))}
             </ScrollView>
 
-            <Text className="text-sm font-medium text-gray-500 mb-2">
+            <Text className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
               Macros per 100g (optional)
             </Text>
             <View className="flex-row mb-4">
               <View className="flex-1 mr-1">
                 <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
                   placeholderTextColor="#9ca3af"
                   value={form.proteinPer100g}
@@ -2350,7 +2415,7 @@ export default function DiaryScreen() {
               <View className="flex-1 mx-1">
                 <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
                   placeholderTextColor="#9ca3af"
                   value={form.carbsPer100g}
@@ -2363,7 +2428,7 @@ export default function DiaryScreen() {
               <View className="flex-1 ml-1">
                 <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-3 py-3 text-gray-900"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
                   placeholderTextColor="#9ca3af"
                   value={form.fatPer100g}
@@ -2375,16 +2440,18 @@ export default function DiaryScreen() {
               </View>
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+              Meal type
+            </Text>
             <View className="flex-row mb-6">
               {MEAL_TYPES.map((mt, idx) => (
                 <TouchableOpacity
                   key={mt}
                   onPress={() => setForm((f) => ({ ...f, mealType: mt }))}
-                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${form.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${form.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
-                    className={`text-xs font-semibold${form.mealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    className={`text-xs font-semibold${form.mealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                     numberOfLines={1}
                   >
                     {MEAL_LABELS[mt]}
@@ -2400,7 +2467,7 @@ export default function DiaryScreen() {
               <Text className="text-white font-bold text-base">Add to diary</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setShowAddModal(false)} className="py-3 items-center">
-              <Text className="text-gray-500">Cancel</Text>
+              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>
@@ -2419,15 +2486,20 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setShowLibraryFoodModal(false)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '88%' }}>
+          <View
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
+            style={{ maxHeight: '88%' }}
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-1">Food Library</Text>
+            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
+              Food Library
+            </Text>
             <Text className="text-sm text-gray-400 mb-4">
               Add a saved food to {formatDateLabel(selectedDate, today).toLowerCase()}
             </Text>
 
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
               placeholder="Search foods"
               placeholderTextColor="#9ca3af"
               value={libraryFoodQuery}
@@ -2447,7 +2519,10 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text className="text-xl font-bold text-gray-900 flex-1" numberOfLines={1}>
+                  <Text
+                    className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-1"
+                    numberOfLines={1}
+                  >
                     {selectedLibraryFood.name}
                   </Text>
                 </View>
@@ -2456,11 +2531,11 @@ export default function DiaryScreen() {
                   {selectedLibraryFood.caloriesPer100g.toFixed(0)} kcal per 100g
                 </Text>
 
-                <Text className="text-sm font-medium text-gray-600 mb-1">
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
                   Quantity ({servingUnitLabel(libraryFoodUnit)})
                 </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"
                   value={libraryFoodQuantity}
                   onChangeText={setLibraryFoodQuantity}
                   keyboardType="numeric"
@@ -2486,14 +2561,16 @@ export default function DiaryScreen() {
                       className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                         libraryFoodUnit === unit
                           ? ' bg-emerald-500 border-emerald-500'
-                          : ' bg-gray-100 border-gray-100'
+                          : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                       }`}
                       accessibilityRole="button"
                       accessibilityLabel={`Library food unit ${label}`}
                     >
                       <Text
                         className={`text-sm font-semibold${
-                          libraryFoodUnit === unit ? ' text-white' : ' text-gray-700'
+                          libraryFoodUnit === unit
+                            ? ' text-white'
+                            : ' text-gray-700 dark:text-gray-200'
                         }`}
                       >
                         {label}
@@ -2502,7 +2579,9 @@ export default function DiaryScreen() {
                   ))}
                 </ScrollView>
 
-                <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+                  Meal type
+                </Text>
                 <View className="flex-row mb-6">
                   {MEAL_TYPES.map((mt, idx) => (
                     <TouchableOpacity
@@ -2510,10 +2589,10 @@ export default function DiaryScreen() {
                       onPress={() => setLibraryFoodMealType(mt)}
                       accessibilityRole="button"
                       accessibilityLabel={MEAL_LABELS[mt]}
-                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${libraryFoodMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${libraryFoodMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text
-                        className={`text-xs font-semibold${libraryFoodMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        className={`text-xs font-semibold${libraryFoodMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                         numberOfLines={1}
                       >
                         {MEAL_LABELS[mt]}
@@ -2534,18 +2613,20 @@ export default function DiaryScreen() {
                   onPress={() => setShowLibraryFoodModal(false)}
                   className="py-3 items-center"
                 >
-                  <Text className="text-gray-500">Cancel</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
                 <TouchableOpacity
                   onPress={openManualFoodModal}
-                  className="border border-gray-200 rounded-xl py-3 items-center mb-4"
+                  className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mb-4"
                   accessibilityLabel="Create new food manually"
                   accessibilityRole="button"
                 >
-                  <Text className="text-gray-700 font-semibold text-base">Create new food</Text>
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base">
+                    Create new food
+                  </Text>
                 </TouchableOpacity>
 
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
@@ -2580,7 +2661,7 @@ export default function DiaryScreen() {
                   {librarySearchSections.map((section) => (
                     <View className="mb-4" key={section.sourceId}>
                       <View className="flex-row items-center justify-between mb-2 px-1">
-                        <Text className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                        <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                           {section.title}
                         </Text>
                         {section.status === 'ready' && (
@@ -2591,13 +2672,13 @@ export default function DiaryScreen() {
                       </View>
 
                       {section.message ? (
-                        <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                           <Text className="text-amber-500 text-sm text-center">
                             {section.message}
                           </Text>
                         </View>
                       ) : section.foods.length === 0 && !librarySearchLoading ? (
-                        <View className="bg-white rounded-2xl border border-gray-100 px-4 py-4">
+                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                           <Text className="text-gray-400 text-sm text-center">
                             {libraryFoodQuery.trim()
                               ? `No ${section.title} results for "${libraryFoodQuery}"`
@@ -2607,27 +2688,30 @@ export default function DiaryScreen() {
                           </Text>
                         </View>
                       ) : section.foods.length > 0 ? (
-                        <View className="bg-white rounded-2xl overflow-hidden border border-gray-100">
+                        <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
                           {section.foods.map((food, idx) => (
                             <TouchableOpacity
                               key={food.id}
                               onPress={() => selectLibraryFood(food)}
                               onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
                               delayLongPress={350}
-                              className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                              className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                               activeOpacity={0.6}
                               accessibilityLabel={`Select ${food.name}`}
                               accessibilityRole="button"
                             >
                               <View className="flex-1 mr-3">
-                                <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                                <Text
+                                  className="text-gray-900 dark:text-gray-50 font-medium"
+                                  numberOfLines={1}
+                                >
                                   {food.name}
                                 </Text>
                                 <Text className="text-xs text-gray-400 mt-0.5">
                                   {foodSearchNutritionSummary(food)}
                                 </Text>
                                 {revealedLibrarySourceFoodId === food.id && (
-                                  <Text className="text-xs text-gray-500 mt-1">
+                                  <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                     Source: {getFoodSourceLabel(food)}
                                   </Text>
                                 )}
@@ -2645,8 +2729,8 @@ export default function DiaryScreen() {
                   ))}
 
                   {showLibrarySearchEmptyState && (
-                    <View className="bg-white rounded-2xl border border-dashed border-gray-200 px-4 py-8 items-center mb-4">
-                      <Text className="text-gray-700 font-semibold text-base text-center">
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
+                      <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
                         No foods found — try a different search
                       </Text>
                     </View>
@@ -2657,7 +2741,7 @@ export default function DiaryScreen() {
                   onPress={() => setShowLibraryFoodModal(false)}
                   className="py-3 items-center mt-2"
                 >
-                  <Text className="text-gray-500">Cancel</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -2678,9 +2762,12 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setEditingEntry(null)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10">
+          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 mb-1" numberOfLines={1}>
+            <Text
+              className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
+              numberOfLines={1}
+            >
               {editFood?.name ?? 'Edit entry'}
             </Text>
             {editFood && (
@@ -2689,9 +2776,9 @@ export default function DiaryScreen() {
               </Text>
             )}
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">Food</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Food</Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-2"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
               placeholder={editFood?.name ?? 'Search foods'}
               placeholderTextColor="#9ca3af"
               value={editFoodQuery}
@@ -2717,11 +2804,11 @@ export default function DiaryScreen() {
                     className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                       selected
                         ? ' bg-emerald-500 border-emerald-500'
-                        : ' bg-gray-100 border-gray-100'
+                        : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
                   >
                     <Text
-                      className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700'}`}
+                      className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'}`}
                       numberOfLines={1}
                     >
                       {food.name}
@@ -2734,7 +2821,9 @@ export default function DiaryScreen() {
               })}
             </ScrollView>
 
-            <Text className="text-sm font-medium text-gray-600 mb-2">Meal type</Text>
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+              Meal type
+            </Text>
             <View className="flex-row mb-4">
               {MEAL_TYPES.map((mt, idx) => (
                 <TouchableOpacity
@@ -2742,10 +2831,10 @@ export default function DiaryScreen() {
                   onPress={() => setEditMealType(mt)}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit meal type ${MEAL_LABELS[mt]}`}
-                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${editMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${editMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
-                    className={`text-xs font-semibold${editMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                    className={`text-xs font-semibold${editMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                     numberOfLines={1}
                   >
                     {MEAL_LABELS[mt]}
@@ -2754,11 +2843,11 @@ export default function DiaryScreen() {
               ))}
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 mb-1">
+            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
               Quantity ({servingUnitLabel(editUnit)})
             </Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-3"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"
               value={editQuantity}
               onChangeText={setEditQuantity}
               keyboardType="numeric"
@@ -2785,14 +2874,14 @@ export default function DiaryScreen() {
                   className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                     editUnit === unit
                       ? ' bg-emerald-500 border-emerald-500'
-                      : ' bg-gray-100 border-gray-100'
+                      : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit quantity unit ${label}`}
                 >
                   <Text
                     className={`text-sm font-semibold${
-                      editUnit === unit ? ' text-white' : ' text-gray-700'
+                      editUnit === unit ? ' text-white' : ' text-gray-700 dark:text-gray-200'
                     }`}
                   >
                     {label}
@@ -2816,7 +2905,7 @@ export default function DiaryScreen() {
               <Text className="text-white font-bold text-base">Save</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setEditingEntry(null)} className="py-3 items-center">
-              <Text className="text-gray-500">Cancel</Text>
+              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>
@@ -2835,12 +2924,17 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setShowEatAgainModal(false)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '85%' }}>
+          <View
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
+            style={{ maxHeight: '85%' }}
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-4" />
 
             {eatAgainStep === 'pick' ? (
               <>
-                <Text className="text-xl font-bold text-gray-900 mb-4">Eat again</Text>
+                <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-4">
+                  Eat again
+                </Text>
 
                 {/* Meal type filter chips */}
                 <ScrollView
@@ -2853,10 +2947,10 @@ export default function DiaryScreen() {
                     <TouchableOpacity
                       key={type}
                       onPress={() => setEatAgainFilterType(type)}
-                      className={`px-4 py-1.5 rounded-full${idx > 0 ? ' ml-2' : ''}${eatAgainFilterType === type ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                      className={`px-4 py-1.5 rounded-full${idx > 0 ? ' ml-2' : ''}${eatAgainFilterType === type ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text
-                        className={`text-sm font-medium${eatAgainFilterType === type ? ' text-white' : ' text-gray-600'}`}
+                        className={`text-sm font-medium${eatAgainFilterType === type ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                       >
                         {type === 'all' ? 'All' : MEAL_LABELS[type]}
                       </Text>
@@ -2874,7 +2968,7 @@ export default function DiaryScreen() {
                       <TouchableOpacity
                         key={`${group.date}|${group.mealType}`}
                         onPress={() => selectGroupToRepeat(group)}
-                        className="bg-gray-50 rounded-2xl px-4 py-3 mb-3 border border-gray-100"
+                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-100 dark:border-gray-700"
                         activeOpacity={0.6}
                       >
                         <View className="flex-row items-center mb-1.5">
@@ -2890,7 +2984,10 @@ export default function DiaryScreen() {
                             {group.totalCalories} kcal
                           </Text>
                         </View>
-                        <Text className="text-sm text-gray-700" numberOfLines={2}>
+                        <Text
+                          className="text-sm text-gray-700 dark:text-gray-200"
+                          numberOfLines={2}
+                        >
                           {group.entries
                             .map((e) => `${e.food.name} (${formatServingAmount(e)})`)
                             .join(' · ')}
@@ -2910,19 +3007,21 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text className="text-xl font-bold text-gray-900">Confirm</Text>
+                  <Text className="text-xl font-bold text-gray-900 dark:text-gray-50">Confirm</Text>
                 </View>
 
-                <Text className="text-sm font-medium text-gray-600 mb-2">Add to meal</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+                  Add to meal
+                </Text>
                 <View className="flex-row mb-4">
                   {MEAL_TYPES.map((mt, idx) => (
                     <TouchableOpacity
                       key={mt}
                       onPress={() => setEatAgainTargetMealType(mt)}
-                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${eatAgainTargetMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${eatAgainTargetMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text
-                        className={`text-xs font-semibold${eatAgainTargetMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        className={`text-xs font-semibold${eatAgainTargetMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                         numberOfLines={1}
                       >
                         {MEAL_LABELS[mt]}
@@ -2935,10 +3034,13 @@ export default function DiaryScreen() {
                   {eatAgainItems.map(({ entry, quantityStr }, idx) => (
                     <View
                       key={entry.id}
-                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
                       <View className="flex-1 mr-3">
-                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                        <Text
+                          className="text-gray-900 dark:text-gray-50 font-medium"
+                          numberOfLines={1}
+                        >
                           {entry.food.name}
                         </Text>
                         <Text className="text-xs text-gray-400 mt-0.5">
@@ -2947,7 +3049,7 @@ export default function DiaryScreen() {
                       </View>
                       <View className="flex-row items-center">
                         <TextInput
-                          className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                          className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                           style={{ width: 72 }}
                           value={quantityStr}
                           onChangeText={(v) =>
@@ -2966,8 +3068,8 @@ export default function DiaryScreen() {
                   ))}
                 </ScrollView>
 
-                <View className="border-t border-gray-100 pt-3 mt-2 mb-4">
-                  <Text className="text-center text-gray-500 text-sm">
+                <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
+                  <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {eatAgainItems.reduce((sum, { entry, quantityStr }) => {
                       const qty = parseFloat(quantityStr);
@@ -2990,7 +3092,7 @@ export default function DiaryScreen() {
                   onPress={() => setShowEatAgainModal(false)}
                   className="py-3 items-center"
                 >
-                  <Text className="text-gray-500">Cancel</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -3010,13 +3112,16 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setShowMealCombosModal(false)}
           />
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-10" style={{ maxHeight: '88%' }}>
+          <View
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
+            style={{ maxHeight: '88%' }}
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-4" />
 
             {mealCombosStep === 'list' && (
               <>
                 <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-xl font-bold text-gray-900">
+                  <Text className="text-xl font-bold text-gray-900 dark:text-gray-50">
                     {templateTargetMealType
                       ? `${MEAL_LABELS[templateTargetMealType]} Templates`
                       : 'Saved Meals'}
@@ -3038,18 +3143,21 @@ export default function DiaryScreen() {
                     {enrichedCombos.map((combo) => (
                       <View
                         key={combo.id}
-                        className="bg-gray-50 rounded-2xl px-4 py-3 mb-3 border border-gray-100"
+                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-100 dark:border-gray-700"
                       >
                         <View className="flex-row items-start justify-between mb-1">
                           <Text
-                            className="text-base font-semibold text-gray-900 flex-1 mr-2"
+                            className="text-base font-semibold text-gray-900 dark:text-gray-50 flex-1 mr-2"
                             numberOfLines={1}
                           >
                             {combo.name}
                           </Text>
                           <Text className="text-sm text-gray-400">{combo.totalCalories} kcal</Text>
                         </View>
-                        <Text className="text-sm text-gray-500 mb-3" numberOfLines={2}>
+                        <Text
+                          className="text-sm text-gray-500 dark:text-gray-400 mb-3"
+                          numberOfLines={2}
+                        >
                           {combo.items.map((i) => i.food.name).join(', ')}
                         </Text>
                         <View className="flex-row">
@@ -3075,9 +3183,11 @@ export default function DiaryScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => openEditCombo(combo)}
-                            className="px-4 bg-gray-100 rounded-xl py-2 items-center mr-2"
+                            className="px-4 bg-gray-100 dark:bg-gray-700 rounded-xl py-2 items-center mr-2"
                           >
-                            <Text className="text-gray-700 font-semibold text-sm">Edit</Text>
+                            <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                              Edit
+                            </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => handleDeleteCombo(combo.id)}
@@ -3096,7 +3206,7 @@ export default function DiaryScreen() {
                   onPress={() => setShowMealCombosModal(false)}
                   className="py-3 items-center mt-2"
                 >
-                  <Text className="text-gray-500">Close</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Close</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -3111,21 +3221,26 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text className="text-xl font-bold text-gray-900" numberOfLines={1}>
+                  <Text
+                    className="text-xl font-bold text-gray-900 dark:text-gray-50"
+                    numberOfLines={1}
+                  >
                     {logCombo.name}
                   </Text>
                 </View>
 
-                <Text className="text-sm font-medium text-gray-600 mb-2">Add to meal</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
+                  Add to meal
+                </Text>
                 <View className="flex-row mb-4">
                   {MEAL_TYPES.map((mt, idx) => (
                     <TouchableOpacity
                       key={mt}
                       onPress={() => setLogComboMealType(mt)}
-                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${logComboMealType === mt ? ' bg-emerald-500' : ' bg-gray-100'}`}
+                      className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${logComboMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text
-                        className={`text-xs font-semibold${logComboMealType === mt ? ' text-white' : ' text-gray-600'}`}
+                        className={`text-xs font-semibold${logComboMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
                         numberOfLines={1}
                       >
                         {MEAL_LABELS[mt]}
@@ -3138,10 +3253,13 @@ export default function DiaryScreen() {
                   {logCombo.items.map((item, idx) => (
                     <View
                       key={item.id}
-                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
                       <View className="flex-1 mr-3">
-                        <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                        <Text
+                          className="text-gray-900 dark:text-gray-50 font-medium"
+                          numberOfLines={1}
+                        >
                           {item.food.name}
                         </Text>
                         <Text className="text-xs text-gray-400 mt-0.5">
@@ -3150,7 +3268,7 @@ export default function DiaryScreen() {
                       </View>
                       <View className="flex-row items-center">
                         <TextInput
-                          className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                          className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                           style={{ width: 72 }}
                           value={logComboQuantities[idx] ?? ''}
                           onChangeText={(v) =>
@@ -3169,8 +3287,8 @@ export default function DiaryScreen() {
                   ))}
                 </ScrollView>
 
-                <View className="border-t border-gray-100 pt-3 mt-2 mb-4">
-                  <Text className="text-center text-gray-500 text-sm">
+                <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
+                  <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {logCombo.items.reduce((sum, item, idx) => {
                       const qty = parseFloat(logComboQuantities[idx] ?? '');
@@ -3193,7 +3311,7 @@ export default function DiaryScreen() {
                   onPress={() => setShowMealCombosModal(false)}
                   className="py-3 items-center"
                 >
-                  <Text className="text-gray-500">Cancel</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -3208,14 +3326,16 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text className="text-xl font-bold text-gray-900">
+                  <Text className="text-xl font-bold text-gray-900 dark:text-gray-50">
                     {editingComboId ? 'Edit Meal' : 'New Meal'}
                   </Text>
                 </View>
 
-                <Text className="text-sm font-medium text-gray-600 mb-1">Meal name</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Meal name
+                </Text>
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
                   placeholder="e.g. My usual breakfast"
                   placeholderTextColor="#9ca3af"
                   value={editComboName}
@@ -3226,7 +3346,9 @@ export default function DiaryScreen() {
                 />
 
                 <View className="flex-row items-center justify-between mb-2">
-                  <Text className="text-sm font-medium text-gray-600">Items</Text>
+                  <Text className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                    Items
+                  </Text>
                   <TouchableOpacity
                     onPress={() => {
                       setPickerQuery('');
@@ -3244,7 +3366,7 @@ export default function DiaryScreen() {
                       setPickerQuery('');
                       setMealCombosStep('picker');
                     }}
-                    className="bg-gray-50 border border-dashed border-gray-200 rounded-xl py-6 items-center mb-4"
+                    className="bg-gray-50 dark:bg-gray-900 border border-dashed border-gray-200 dark:border-gray-700 rounded-xl py-6 items-center mb-4"
                     activeOpacity={0.6}
                   >
                     <Text className="text-gray-400 text-sm">Tap to add food items</Text>
@@ -3259,10 +3381,13 @@ export default function DiaryScreen() {
                     {editComboItems.map((item, idx) => (
                       <View
                         key={item.food.id + idx}
-                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100' : ''}`}
+                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                       >
                         <View className="flex-1 mr-3">
-                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
                             {item.food.name}
                           </Text>
                           <Text className="text-xs text-gray-400">
@@ -3271,7 +3396,7 @@ export default function DiaryScreen() {
                         </View>
                         <View className="flex-row items-center">
                           <TextInput
-                            className="bg-gray-100 rounded-xl px-3 py-2 text-gray-900 text-center"
+                            className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                             style={{ width: 64 }}
                             value={item.quantityStr}
                             onChangeText={(v) =>
@@ -3302,7 +3427,7 @@ export default function DiaryScreen() {
                   disabled={!editComboName.trim() || editComboItems.length === 0}
                   className={`rounded-xl py-4 items-center mb-3 ${
                     !editComboName.trim() || editComboItems.length === 0
-                      ? 'bg-gray-200'
+                      ? 'bg-gray-200 dark:bg-gray-700'
                       : 'bg-emerald-500'
                   }`}
                   accessibilityRole="button"
@@ -3322,7 +3447,7 @@ export default function DiaryScreen() {
                   onPress={() => setShowMealCombosModal(false)}
                   className="py-3 items-center"
                 >
-                  <Text className="text-gray-500">Cancel</Text>
+                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -3337,11 +3462,13 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text className="text-xl font-bold text-gray-900">Add Item</Text>
+                  <Text className="text-xl font-bold text-gray-900 dark:text-gray-50">
+                    Add Item
+                  </Text>
                 </View>
 
                 <TextInput
-                  className="bg-gray-100 rounded-xl px-4 py-3 text-gray-900 mb-4"
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
                   placeholder="Search foods…"
                   placeholderTextColor="#9ca3af"
                   value={pickerQuery}
@@ -3364,12 +3491,15 @@ export default function DiaryScreen() {
                       <TouchableOpacity
                         key={food.id}
                         onPress={() => addFoodToComboEdit(food)}
-                        className="flex-row items-center py-3 border-b border-gray-100"
+                        className="flex-row items-center py-3 border-b border-gray-100 dark:border-gray-700"
                         activeOpacity={0.6}
                         accessibilityLabel={`Add ${food.name}`}
                       >
                         <View className="flex-1">
-                          <Text className="text-gray-900 font-medium" numberOfLines={1}>
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
                             {food.name}
                           </Text>
                           <Text className="text-xs text-gray-400">

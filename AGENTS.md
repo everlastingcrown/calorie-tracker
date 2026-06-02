@@ -93,6 +93,10 @@ When adding tests, create `e2e/<feature>.spec.ts`. Use `page.goto('/')`; the bas
 
 When maintaining tests, update the corresponding specs whenever a screen is renamed, a tab is added or removed, or a major UI flow changes. Playwright tests run on every push and PR to `main` in CI.
 
+## Dark Mode
+
+All new UI must support light and dark themes. The app uses `useResolvedTheme()` for imperative styles and NativeWind `dark:` variants for class-based styling. When adding screens, cards, list rows, inputs, modals, popups, empty states, chart panels, or tab/detail sections, include dark backgrounds, borders, and readable text colors. Verify at least one affected flow after selecting Settings → Theme → Dark, and update Playwright coverage when the changed UI is user-visible.
+
 ### Maestro (Android)
 
 Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com.calorietracker.app`.
