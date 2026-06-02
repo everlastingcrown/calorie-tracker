@@ -40,3 +40,82 @@ export function getWeeklyAverageCalories(dailyTotals: number[]): number {
   const total = dailyTotals.reduce((sum, calories) => sum + calories, 0);
   return Math.round(total / dailyTotals.length);
 }
+
+export type TargetCalculatorSex = 'male' | 'female';
+export type TargetCalculatorActivity =
+  | 'sedentary'
+  | 'light'
+  | 'moderate'
+  | 'active'
+  | 'very_active';
+
+export interface TargetCalculatorInput {
+  weightKg: number;
+  heightCm: number;
+  age: number;
+  sex: TargetCalculatorSex;
+  activity: TargetCalculatorActivity;
+  targetWeightKg: number;
+  rateKgPerWeek: number;
+}
+
+export interface TargetCalculatorResult {
+  bmr: number;
+  tdee: number;
+  dailyAdjustment: number;
+  targetCalories: number;
+  direction: 'lose' | 'gain' | 'maintain';
+}
+
+export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+  very_active: 1.9,
+};
+
+export function poundsToKg(pounds: number): number {
+  return pounds / 2.2046226218;
+}
+
+export function inchesToCm(inches: number): number {
+  return inches * 2.54;
+}
+
+export function calculateBmr({
+  weightKg,
+  heightCm,
+  age,
+  sex,
+}: Pick<TargetCalculatorInput, 'weightKg' | 'heightCm' | 'age' | 'sex'>): number {
+  const sexAdjustment = sex === 'male' ? 5 : -161;
+  return 10 * weightKg + 6.25 * heightCm - 5 * age + sexAdjustment;
+}
+
+export function calculateTargetCalories(input: TargetCalculatorInput): TargetCalculatorResult {
+  const bmr = calculateBmr(input);
+  const tdee = bmr * ACTIVITY_MULTIPLIERS[input.activity];
+  const direction =
+    input.targetWeightKg < input.weightKg
+      ? 'lose'
+      : input.targetWeightKg > input.weightKg
+        ? 'gain'
+        : 'maintain';
+  const dailyRateAdjustment = (input.rateKgPerWeek * 7700) / 7;
+  const dailyAdjustment =
+    direction === 'maintain'
+      ? 0
+      : direction === 'lose'
+        ? -dailyRateAdjustment
+        : dailyRateAdjustment;
+  const targetCalories = Math.max(1, tdee + dailyAdjustment);
+
+  return {
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    dailyAdjustment: Math.round(dailyAdjustment),
+    targetCalories: Math.round(targetCalories),
+    direction,
+  };
+}
