@@ -130,4 +130,30 @@ describe('BurnRepository', () => {
       [mockEntry.id]
     );
   });
+
+  it('stores and clears deleted health burn entry tombstones', () => {
+    repo.markHealthEntryDeleted('health-google-fit-2026-04-08', '2026-04-08T13:00:00.000Z');
+    repo.clearDeletedHealthEntry('health-google-fit-2026-04-08');
+
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('INSERT OR REPLACE INTO deleted_health_burn_entries'),
+      ['health-google-fit-2026-04-08', '2026-04-08T13:00:00.000Z']
+    );
+    expect(mockDb.runSync).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('DELETE FROM deleted_health_burn_entries'),
+      ['health-google-fit-2026-04-08']
+    );
+  });
+
+  it('checks whether a health burn entry was deleted', () => {
+    (mockDb.getFirstSync as jest.Mock).mockReturnValue({ id: 'health-google-fit-2026-04-08' });
+
+    expect(repo.isHealthEntryDeleted('health-google-fit-2026-04-08')).toBe(true);
+    expect(mockDb.getFirstSync).toHaveBeenCalledWith(
+      expect.stringContaining('SELECT id FROM deleted_health_burn_entries'),
+      ['health-google-fit-2026-04-08']
+    );
+  });
 });

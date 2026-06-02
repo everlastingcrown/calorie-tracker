@@ -64,6 +64,18 @@ describe('initialiseSchema', () => {
     );
   });
 
+  it('creates tombstones for deleted automatic health burn entries', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain('CREATE TABLE IF NOT EXISTS deleted_health_burn_entries');
+    expect(createSchemaSql).toContain('deleted_at TEXT NOT NULL');
+  });
+
   it('creates indexes for diary and burn history queries', () => {
     const db = createMockDb({
       userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],

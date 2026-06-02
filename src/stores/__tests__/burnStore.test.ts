@@ -5,11 +5,14 @@ const mockBurnRepository = {
   create: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),
+  clearDeletedHealthEntry: jest.fn(),
   findAll: jest.fn(),
   findDailyCaloriesByDateRange: jest.fn(),
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
   findDateBounds: jest.fn(),
+  isHealthEntryDeleted: jest.fn(),
+  markHealthEntryDeleted: jest.fn(),
 };
 
 function loadBurnModules(platform: 'android' | 'web'): {
@@ -61,6 +64,8 @@ describe('burnStore', () => {
     mockBurnRepository.findByDate.mockReset();
     mockBurnRepository.findByDateRange.mockReset();
     mockBurnRepository.findDateBounds.mockReset();
+    mockBurnRepository.isHealthEntryDeleted.mockReset();
+    mockBurnRepository.isHealthEntryDeleted.mockReturnValue(false);
   });
 
   it('loads and mutates native burn entries through the repository', () => {
@@ -202,6 +207,54 @@ describe('burnStore', () => {
       name: 'Garmin Health Connect calories',
       caloriesBurned: 2200,
     });
+  });
+
+  it('does not recreate a deleted health entry unless the import is forced', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'active_calories', value: 120, date: '2026-04-14', source: 'Google Fit' },
+      ]);
+    useBurnStore.getState().removeEntry('health-google-fit-2026-04-14');
+
+    const automaticImport = useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'active_calories', value: 225, date: '2026-04-14', source: 'Google Fit' },
+      ]);
+
+    expect(automaticImport).toBeNull();
+    expect(useBurnStore.getState().entries).toEqual([]);
+
+    const forcedImport = useBurnStore
+      .getState()
+      .importHealthReadings(
+        '2026-04-14',
+        [{ type: 'active_calories', value: 225, date: '2026-04-14', source: 'Google Fit' }],
+        { force: true }
+      );
+
+    expect(forcedImport).toMatchObject({
+      id: 'health-google-fit-2026-04-14',
+      caloriesBurned: 225,
+    });
+    expect(useBurnStore.getState().entries).toHaveLength(1);
+  });
+
+  it('records deleted native health entries before removing them', () => {
+    const { useBurnStore } = loadBurnModules('android');
+
+    useBurnStore.getState().removeEntry('health-google-fit-2026-04-14');
+
+    expect(mockBurnRepository.markHealthEntryDeleted).toHaveBeenCalledWith(
+      'health-google-fit-2026-04-14',
+      expect.any(String)
+    );
+    expect(mockBurnRepository.delete).toHaveBeenCalledWith('health-google-fit-2026-04-14');
   });
 
   it('updates web burn entries in state and persisted storage', () => {

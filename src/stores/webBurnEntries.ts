@@ -6,8 +6,12 @@ import {
 } from '@/stores/webStorage';
 
 const STORAGE_KEY = 'burn-entries';
+const DELETED_HEALTH_STORAGE_KEY = 'deleted-health-burn-entries';
 
 let webBurnEntries: BurnEntry[] = readWebStorageArray<BurnEntry>(STORAGE_KEY);
+let deletedHealthBurnEntryIds = new Set(
+  readWebStorageArray<{ id: string }>(DELETED_HEALTH_STORAGE_KEY).map((entry) => entry.id)
+);
 
 function entriesForDate(entries: BurnEntry[], date: string): BurnEntry[] {
   return entries
@@ -50,7 +54,29 @@ export function removeWebBurnEntry(id: string): void {
   writeWebStorageArray(STORAGE_KEY, webBurnEntries);
 }
 
+export function markWebHealthBurnEntryDeleted(id: string): void {
+  deletedHealthBurnEntryIds = new Set([...deletedHealthBurnEntryIds, id]);
+  writeWebStorageArray(
+    DELETED_HEALTH_STORAGE_KEY,
+    [...deletedHealthBurnEntryIds].map((deletedId) => ({ id: deletedId }))
+  );
+}
+
+export function clearWebDeletedHealthBurnEntry(id: string): void {
+  deletedHealthBurnEntryIds.delete(id);
+  writeWebStorageArray(
+    DELETED_HEALTH_STORAGE_KEY,
+    [...deletedHealthBurnEntryIds].map((deletedId) => ({ id: deletedId }))
+  );
+}
+
+export function isWebHealthBurnEntryDeleted(id: string): boolean {
+  return deletedHealthBurnEntryIds.has(id);
+}
+
 export function clearWebBurnEntriesForTests(): void {
   webBurnEntries = [];
+  deletedHealthBurnEntryIds = new Set();
   clearWebStorageKeyForTests(STORAGE_KEY);
+  clearWebStorageKeyForTests(DELETED_HEALTH_STORAGE_KEY);
 }
