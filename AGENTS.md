@@ -97,6 +97,8 @@ When maintaining tests, update the corresponding specs whenever a screen is rena
 
 All new UI must support light and dark themes. The app uses `useResolvedTheme()` for imperative styles and NativeWind `dark:` variants for class-based styling. When adding screens, cards, list rows, inputs, modals, popups, empty states, chart panels, or tab/detail sections, include dark backgrounds, borders, and readable text colors. Verify at least one affected flow after selecting Settings → Theme → Dark, and update Playwright coverage when the changed UI is user-visible.
 
+When adding modal popups with inputs, use `ModalKeyboardView` and `modalKeyboardBackdropStyle`; do not add Android `KeyboardAvoidingView` wrappers around modal sheets, as they can shake during keyboard dismissal.
+
 ### Maestro (Android)
 
 Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com.calorietracker.app`.

@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ModalKeyboardView } from '@/components/ModalKeyboardView';
+import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
@@ -818,7 +818,7 @@ export default function SearchScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowFoodForm(false)}
           />
@@ -973,7 +973,7 @@ export default function SearchScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowBarcodeModal(false)}
           />
@@ -1040,7 +1040,7 @@ export default function SearchScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setQuickAddFood(null)}
           />

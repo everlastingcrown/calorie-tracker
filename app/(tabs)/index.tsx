@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledFoodSeed } from '@/data/bundledFoodSeed';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
-import { ModalKeyboardView } from '@/components/ModalKeyboardView';
+import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
@@ -2077,7 +2077,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={closeExerciseModal}
           />
@@ -2200,7 +2200,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowQuickAddModal(false)}
           />
@@ -2294,7 +2294,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowAddModal(false)}
           />
@@ -2482,7 +2482,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowLibraryFoodModal(false)}
           />
@@ -2758,7 +2758,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setEditingEntry(null)}
           />
@@ -2920,7 +2920,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowEatAgainModal(false)}
           />
@@ -3108,7 +3108,7 @@ export default function DiaryScreen() {
       >
         <ModalKeyboardView>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+            style={modalKeyboardBackdropStyle}
             activeOpacity={1}
             onPress={() => setShowMealCombosModal(false)}
           />
