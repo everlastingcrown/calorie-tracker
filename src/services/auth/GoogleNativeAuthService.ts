@@ -50,3 +50,23 @@ export async function signInWithGoogleNative(
 
   return { accessToken: tokens.accessToken };
 }
+
+export async function getExistingGoogleNativeAccessToken(
+  config: GoogleNativeAuthConfig,
+  scopes: string[],
+  platform: typeof Platform.OS = Platform.OS
+): Promise<GoogleNativeAuthToken | null> {
+  if (platform === 'web') return null;
+
+  GoogleSignin.configure({
+    scopes,
+    webClientId: config.webClientId,
+    iosClientId: config.iosClientId,
+  });
+
+  const currentUser = GoogleSignin.getCurrentUser();
+  if (!currentUser) return null;
+
+  const tokens = await GoogleSignin.getTokens();
+  return tokens.accessToken ? { accessToken: tokens.accessToken } : null;
+}

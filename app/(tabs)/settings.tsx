@@ -67,7 +67,7 @@ const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.rea
 const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.calorietracker.app';
 const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
 const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
-const FIT_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const FIT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
 const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracker';
 
@@ -707,7 +707,7 @@ export default function SettingsScreen() {
         setFitAccessToken(token.accessToken);
         setFitSignedIn(true);
         const readings = await new GoogleFitWebService().getCaloriesBurned(token.accessToken, date);
-        const imported = importHealthReadings(date, readings);
+        const imported = importHealthReadings(date, readings, { force: true });
         setFitLastSyncedAt(new Date().toISOString());
         if (!imported) {
           setFitLastError('No Google Fit calorie burn found for today.');
@@ -725,7 +725,7 @@ export default function SettingsScreen() {
   }, [googleOAuthConfig, importHealthReadings, isGoogleOAuthConfigured, promptFitGoogleSignIn]);
 
   const handleFitSync = useCallback(
-    async (providedAccessToken?: string) => {
+    async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
       const date = localDateStr();
       setFitSyncing(true);
       setFitLastError(null);
@@ -739,7 +739,7 @@ export default function SettingsScreen() {
         setFitSignedIn(true);
         const readings = await new GoogleFitWebService().getCaloriesBurned(token, date);
 
-        const imported = importHealthReadings(date, readings);
+        const imported = importHealthReadings(date, readings, { force: options.force ?? true });
         const syncedAt = new Date().toISOString();
         setFitLastSyncedAt(syncedAt);
         if (!imported) {
@@ -757,7 +757,7 @@ export default function SettingsScreen() {
   );
 
   const handleGarminSync = useCallback(
-    async (providedAccessToken?: string) => {
+    async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
       const date = localDateStr();
       setGarminSyncing(true);
       setGarminLastError(null);
@@ -779,7 +779,7 @@ export default function SettingsScreen() {
           }
 
           const readings = await healthService.getCaloriesBurned(date);
-          const imported = importHealthReadings(date, readings);
+          const imported = importHealthReadings(date, readings, { force: options.force ?? true });
           const status = await garminService.markSynced();
           setGarminConnected(true);
           setGarminLastSyncedAt(status.lastSyncedAt);
@@ -809,7 +809,9 @@ export default function SettingsScreen() {
           garminService.getCaloriesBurned(token, date),
           garminService.getActivityBurnEntries(token, date),
         ]);
-        const importedDaily = importHealthReadings(date, readings);
+        const importedDaily = importHealthReadings(date, readings, {
+          force: options.force ?? true,
+        });
         if (!importedDaily) {
           activities.forEach((activity) => {
             removeEntry(activity.id);
@@ -957,7 +959,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     if (!fitSignedIn) return;
     const interval = setInterval(() => {
-      handleFitSync();
+      handleFitSync(undefined, { force: false });
     }, FIT_SYNC_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [fitSignedIn, handleFitSync]);

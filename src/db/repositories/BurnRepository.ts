@@ -131,4 +131,31 @@ export class BurnRepository {
       this.db.runSync('DELETE FROM burn_entries WHERE id = ?', [id]);
     });
   }
+
+  markHealthEntryDeleted(id: string, deletedAt: string): void {
+    withDatabaseErrorHandling('remember deleted health entry', () => {
+      this.db.runSync(
+        `INSERT OR REPLACE INTO deleted_health_burn_entries
+        (id, deleted_at)
+       VALUES (?, ?)`,
+        [id, deletedAt]
+      );
+    });
+  }
+
+  clearDeletedHealthEntry(id: string): void {
+    withDatabaseErrorHandling('clear deleted health entry', () => {
+      this.db.runSync('DELETE FROM deleted_health_burn_entries WHERE id = ?', [id]);
+    });
+  }
+
+  isHealthEntryDeleted(id: string): boolean {
+    return withDatabaseErrorHandling('check deleted health entry', () => {
+      const row = this.db.getFirstSync<{ id: string }>(
+        'SELECT id FROM deleted_health_burn_entries WHERE id = ?',
+        [id]
+      );
+      return Boolean(row);
+    });
+  }
 }

@@ -4,13 +4,20 @@ import { BurnRepository } from '@/db/repositories/BurnRepository';
 import { getDatabase } from '@/db/database';
 import {
   addWebBurnEntry,
+  clearWebDeletedHealthBurnEntry,
   findAllWebBurnEntries,
   findWebBurnEntriesByDate,
   findWebBurnEntriesByDateRange,
+  isWebHealthBurnEntryDeleted,
+  markWebHealthBurnEntryDeleted,
   removeWebBurnEntry,
   updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
 import type { BurnEntry, DailyBurnTotal, HealthReading } from '@/types';
+
+interface ImportHealthReadingsOptions {
+  force?: boolean;
+}
 
 interface BurnState {
   entries: BurnEntry[];
@@ -21,11 +28,17 @@ interface BurnState {
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
   updateEntry: (entry: BurnEntry) => void;
-  importHealthReadings: (date: string, readings: HealthReading[]) => BurnEntry | null;
+  importHealthReadings: (
+    date: string,
+    readings: HealthReading[],
+    options?: ImportHealthReadingsOptions
+  ) => BurnEntry | null;
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
 }
+
+const deletedHealthBurnEntryIds = new Set<string>();
 
 function weekStartDate(endDate: string): string {
   const start = new Date(endDate + 'T00:00:00');
@@ -44,6 +57,39 @@ function isInWeek(date: string, endDate: string): boolean {
 
 function healthBurnId(source: string, date: string): string {
   return `health-${source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`;
+}
+
+function isAutomaticHealthBurnEntryId(id: string): boolean {
+  return id.startsWith('health-') || id.startsWith('garmin-activity-');
+}
+
+function isDeletedHealthBurnEntry(id: string): boolean {
+  if (deletedHealthBurnEntryIds.has(id)) return true;
+  if (Platform.OS === 'web') return isWebHealthBurnEntryDeleted(id);
+  const repo = new BurnRepository(getDatabase());
+  return repo.isHealthEntryDeleted(id);
+}
+
+function markHealthBurnEntryDeleted(id: string): void {
+  if (!isAutomaticHealthBurnEntryId(id)) return;
+  deletedHealthBurnEntryIds.add(id);
+  if (Platform.OS !== 'web') {
+    const repo = new BurnRepository(getDatabase());
+    repo.markHealthEntryDeleted(id, new Date().toISOString());
+  } else {
+    markWebHealthBurnEntryDeleted(id);
+  }
+}
+
+function clearDeletedHealthBurnEntry(id: string): void {
+  if (!isAutomaticHealthBurnEntryId(id)) return;
+  deletedHealthBurnEntryIds.delete(id);
+  if (Platform.OS !== 'web') {
+    const repo = new BurnRepository(getDatabase());
+    repo.clearDeletedHealthEntry(id);
+  } else {
+    clearWebDeletedHealthBurnEntry(id);
+  }
 }
 
 function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntry | null {
@@ -93,6 +139,7 @@ export const useBurnStore = create<BurnState>((set) => ({
     set({ entries: repo.findByDate(date) ?? [], selectedDate: date });
   },
   addEntry: (entry) => {
+    clearDeletedHealthBurnEntry(entry.id);
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.create(entry);
@@ -144,9 +191,14 @@ export const useBurnStore = create<BurnState>((set) => ({
         Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
     }));
   },
-  importHealthReadings: (date, readings) => {
+  importHealthReadings: (date, readings, options = {}) => {
     const entry = buildHealthBurnEntry(date, readings);
     if (!entry) return null;
+    if (options.force) {
+      clearDeletedHealthBurnEntry(entry.id);
+    } else if (isDeletedHealthBurnEntry(entry.id)) {
+      return null;
+    }
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.delete(entry.id);
@@ -189,6 +241,7 @@ export const useBurnStore = create<BurnState>((set) => ({
     return entry;
   },
   removeEntry: (id) => {
+    markHealthBurnEntryDeleted(id);
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.delete(id);

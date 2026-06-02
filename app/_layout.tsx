@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { usePreferencesStore } from '@/stores/preferencesStore';
@@ -25,6 +26,8 @@ export default function RootLayout() {
     }
     loadPreferences();
   }, [loadPreferences]);
+
+  useEffect(() => startHealthAutoSync(), []);
 
   useEffect(() => {
     if (Platform.OS === 'web') {

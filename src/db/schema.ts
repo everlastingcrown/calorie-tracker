@@ -134,6 +134,11 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS deleted_health_burn_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      deleted_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS targets (
       id TEXT PRIMARY KEY NOT NULL,
       calories REAL NOT NULL,
