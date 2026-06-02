@@ -43,6 +43,16 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('Cancel')).toBeVisible();
   });
 
+  test('keeps quick-add actions visible while an input is focused', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+
+    await page.getByRole('textbox', { name: /label input/i }).focus();
+
+    await expect(page.getByRole('button', { name: /add to diary/i })).toBeVisible();
+    await expect(page.getByText('Cancel')).toBeVisible();
+  });
+
   test('golden path: quick-added calories appear in the diary', async ({ page }) => {
     await page.goto('/');
 

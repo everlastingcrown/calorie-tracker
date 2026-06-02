@@ -8,6 +8,10 @@ export function getModalKeyboardBehavior(
     return 'padding';
   }
 
+  if (os === 'android') {
+    return 'height';
+  }
+
   return undefined;
 }
 
