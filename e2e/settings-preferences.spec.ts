@@ -26,6 +26,35 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+    await page.getByRole('button', { name: /show diary details/i }).click();
+    await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.getByTestId('diary-macro-details')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+
+    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await expect(page.getByTestId('quick-add-modal-sheet')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await page.getByText('Cancel').click();
+
+    await page
+      .getByRole('tab', { name: /history/i })
+      .first()
+      .click();
+    await expect(page.getByTestId('history-screen')).toHaveCSS(
+      'background-color',
+      'rgb(17, 24, 39)'
+    );
+    await expect(page.getByTestId('history-trend-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
 
     await page.reload();
     await page

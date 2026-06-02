@@ -47,7 +47,7 @@ export function SuggestionChip({
         hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       >
         <Text
-          className="text-gray-800 font-medium text-sm"
+          className="text-gray-800 dark:text-gray-100 font-medium text-sm"
           numberOfLines={1}
           style={{ maxWidth: 120 }}
         >

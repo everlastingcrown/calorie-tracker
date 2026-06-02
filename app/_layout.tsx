@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { colorScheme } from 'nativewind';
 import { Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
@@ -30,7 +31,9 @@ export default function RootLayout() {
   useEffect(() => startHealthAutoSync(), []);
 
   useEffect(() => {
+    colorScheme.set(themePreference);
     if (Platform.OS === 'web') {
+      document.documentElement.classList.toggle('dark', isDark);
       document.documentElement.dataset.theme = themePreference;
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
       document.body.style.backgroundColor = isDark ? '#111827' : '#f9fafb';

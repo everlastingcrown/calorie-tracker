@@ -3,6 +3,7 @@ import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
@@ -104,7 +105,7 @@ function TrendLineChart({
   return (
     <View
       testID="history-trend-chart"
-      className="mt-4 h-44 rounded border border-gray-100 bg-white"
+      className="mt-4 h-44 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800"
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         setChartSize((current) =>
@@ -151,8 +152,10 @@ function TrendLineChart({
         />
       ))}
       <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
-        <Text className="text-xs text-gray-500">{formatShortDate(data[0]?.date ?? '')}</Text>
-        <Text className="text-xs text-gray-500">
+        <Text className="text-xs text-gray-500 dark:text-gray-400">
+          {formatShortDate(data[0]?.date ?? '')}
+        </Text>
+        <Text className="text-xs text-gray-500 dark:text-gray-400">
           {formatShortDate(data[data.length - 1]?.date ?? '')}
         </Text>
       </View>
@@ -161,6 +164,7 @@ function TrendLineChart({
 }
 
 export default function HistoryScreen() {
+  const { isDark } = useResolvedTheme();
   const today = useMemo(() => localDateStr(), []);
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
@@ -324,12 +328,14 @@ export default function HistoryScreen() {
   }, [historyTotals, today]);
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900" testID="history-screen">
       <ScrollView className="flex-1" contentContainerClassName="p-4 pb-8">
         <View className="mb-5 flex-row items-center justify-between">
           <View>
-            <Text className="text-3xl font-bold text-gray-900">History</Text>
-            <Text className="mt-1 text-sm text-gray-500">Calories over time</Text>
+            <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50">History</Text>
+            <Text className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Calories over time
+            </Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -341,16 +347,16 @@ export default function HistoryScreen() {
           </Pressable>
         </View>
 
-        <View className="mb-4 flex-row rounded border border-gray-200 bg-white p-1">
+        <View className="mb-4 flex-row rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
           {PERIOD_OPTIONS.map((option) => (
             <Pressable
               key={option.value}
               accessibilityRole="button"
-              className={`flex-1 rounded px-3 py-2 ${period === option.value ? 'bg-emerald-600' : 'bg-white'}`}
+              className={`flex-1 rounded px-3 py-2 ${period === option.value ? 'bg-emerald-600' : 'bg-white dark:bg-gray-800'}`}
               onPress={() => setPeriod(option.value)}
             >
               <Text
-                className={`text-center font-semibold ${period === option.value ? 'text-white' : 'text-gray-700'}`}
+                className={`text-center font-semibold ${period === option.value ? 'text-white' : 'text-gray-700 dark:text-gray-200'}`}
               >
                 {option.label}
               </Text>
@@ -358,57 +364,64 @@ export default function HistoryScreen() {
           ))}
         </View>
 
-        <View className="mb-4 rounded border border-gray-200 bg-white p-4">
-          <Text className="text-lg font-semibold text-gray-900">Trend</Text>
+        <View
+          className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          testID="history-trend-card"
+        >
+          <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
           <TrendLineChart data={periodTotals} targetCalories={targetCalories} />
         </View>
 
-        <View className="mb-4 rounded border border-gray-200 bg-white p-4">
+        <View className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
           <View className="mb-4 flex-row items-center justify-between">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Previous weekly nutrition summary"
-              className="rounded border border-gray-200 px-3 py-2"
+              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
               onPress={() => setWeekAnchor(dateOffset(weeklySummaryDates[0], -1))}
             >
-              <Text className="font-semibold text-gray-700">Prev</Text>
+              <Text className="font-semibold text-gray-700 dark:text-gray-200">Prev</Text>
             </Pressable>
             <View className="items-center">
-              <Text className="text-lg font-semibold text-gray-900">Weekly nutrition</Text>
-              <Text className="mt-1 text-xs text-gray-500">
+              <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+                Weekly nutrition
+              </Text>
+              <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {weekRangeLabel(weeklySummaryDates)}
               </Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Next weekly nutrition summary"
-              className="rounded border border-gray-200 px-3 py-2"
+              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
               onPress={() =>
                 setWeekAnchor(dateOffset(weeklySummaryDates[weeklySummaryDates.length - 1], 1))
               }
             >
-              <Text className="font-semibold text-gray-700">Next</Text>
+              <Text className="font-semibold text-gray-700 dark:text-gray-200">Next</Text>
             </Pressable>
           </View>
 
           <View className="mb-4 flex-row gap-3">
-            <View className="flex-1 rounded border border-gray-100 bg-gray-50 p-3">
-              <Text className="text-xs text-gray-500">Average daily calories</Text>
-              <Text className="mt-1 text-2xl font-bold text-gray-900">
+            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
+              <Text className="text-xs text-gray-500 dark:text-gray-400">
+                Average daily calories
+              </Text>
+              <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
                 {weeklyNutritionSummary.averageCalories}
               </Text>
-              <Text className="text-xs text-gray-500">
+              <Text className="text-xs text-gray-500 dark:text-gray-400">
                 {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference)}
               </Text>
             </View>
-            <View className="flex-1 rounded border border-gray-100 bg-gray-50 p-3">
-              <Text className="text-xs text-gray-500">Macro averages</Text>
-              <Text className="mt-1 text-sm font-semibold text-gray-900">
+            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
+              <Text className="text-xs text-gray-500 dark:text-gray-400">Macro averages</Text>
+              <Text className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-50">
                 P {formatMacroGrams(weeklyNutritionSummary.macroAverages.protein)}g · C{' '}
                 {formatMacroGrams(weeklyNutritionSummary.macroAverages.carbs)}g · F{' '}
                 {formatMacroGrams(weeklyNutritionSummary.macroAverages.fat)}g
               </Text>
-              <Text className="mt-1 text-xs text-gray-500">
+              <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {weeklyNutritionSummary.macroPercentages.protein}% protein ·{' '}
                 {weeklyNutritionSummary.macroPercentages.carbs}% carbs ·{' '}
                 {weeklyNutritionSummary.macroPercentages.fat}% fat
@@ -416,7 +429,7 @@ export default function HistoryScreen() {
             </View>
           </View>
 
-          <View className="mb-4 h-36 flex-row items-end gap-2 border-b border-gray-100 pb-2">
+          <View className="mb-4 h-36 flex-row items-end gap-2 border-b border-gray-100 dark:border-gray-700 pb-2">
             {weeklyNutritionSummary.days.map((day) => (
               <View key={day.date} className="flex-1 items-center justify-end">
                 <View
@@ -427,7 +440,7 @@ export default function HistoryScreen() {
                     opacity: day.calories > 0 ? 1 : 0.2,
                   }}
                 />
-                <Text className="mt-1 text-[10px] font-semibold text-gray-500">
+                <Text className="mt-1 text-[10px] font-semibold text-gray-500 dark:text-gray-400">
                   {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
                     weekday: 'short',
                   })}
@@ -437,15 +450,15 @@ export default function HistoryScreen() {
           </View>
 
           <View className="flex-row gap-3">
-            <View className="flex-1 rounded border border-gray-100 bg-white p-3">
-              <Text className="text-xs text-gray-500">Best day</Text>
-              <Text className="mt-1 font-semibold text-gray-900">
+            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
+              <Text className="text-xs text-gray-500 dark:text-gray-400">Best day</Text>
+              <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
                 {formatBestWorstDay(weeklyNutritionSummary.bestDay)}
               </Text>
             </View>
-            <View className="flex-1 rounded border border-gray-100 bg-white p-3">
-              <Text className="text-xs text-gray-500">Worst day</Text>
-              <Text className="mt-1 font-semibold text-gray-900">
+            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
+              <Text className="text-xs text-gray-500 dark:text-gray-400">Worst day</Text>
+              <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
                 {formatBestWorstDay(weeklyNutritionSummary.worstDay)}
               </Text>
             </View>
@@ -453,55 +466,66 @@ export default function HistoryScreen() {
         </View>
 
         <View className="mb-4 flex-row gap-3">
-          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
-            <Text className="text-sm text-gray-500">Daily average</Text>
-            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.averageCalories}</Text>
-            <Text className="text-xs text-gray-500">calories</Text>
+          <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <Text className="text-sm text-gray-500 dark:text-gray-400">Daily average</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
+              {summary.averageCalories}
+            </Text>
+            <Text className="text-xs text-gray-500 dark:text-gray-400">calories</Text>
           </View>
-          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
-            <Text className="text-sm text-gray-500">Target streak</Text>
-            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.streakDays}</Text>
-            <Text className="text-xs text-gray-500">days</Text>
+          <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <Text className="text-sm text-gray-500 dark:text-gray-400">Target streak</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
+              {summary.streakDays}
+            </Text>
+            <Text className="text-xs text-gray-500 dark:text-gray-400">days</Text>
           </View>
         </View>
 
         <View className="mb-4 flex-row gap-3">
-          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
-            <Text className="text-sm text-gray-500">Logged days</Text>
-            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.loggedDays}</Text>
+          <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <Text className="text-sm text-gray-500 dark:text-gray-400">Logged days</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
+              {summary.loggedDays}
+            </Text>
           </View>
-          <View className="flex-1 rounded border border-gray-200 bg-white p-4">
-            <Text className="text-sm text-gray-500">Period total</Text>
-            <Text className="mt-1 text-2xl font-bold text-gray-900">{summary.totalCalories}</Text>
+          <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <Text className="text-sm text-gray-500 dark:text-gray-400">Period total</Text>
+            <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
+              {summary.totalCalories}
+            </Text>
           </View>
         </View>
 
-        <View className="rounded border border-gray-200 bg-white p-4">
+        <View className="rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
           <View className="mb-3 flex-row items-center justify-between">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Previous month"
-              className="rounded border border-gray-200 px-3 py-2"
+              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
               onPress={() => setCalendarAnchor(dateOffset(monthDates[0], -1))}
             >
-              <Text className="font-semibold text-gray-700">Prev</Text>
+              <Text className="font-semibold text-gray-700 dark:text-gray-200">Prev</Text>
             </Pressable>
-            <Text className="text-lg font-semibold text-gray-900">
+            <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
               {monthLabel(calendarAnchor)}
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Next month"
-              className="rounded border border-gray-200 px-3 py-2"
+              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
               onPress={() => setCalendarAnchor(dateOffset(monthDates[monthDates.length - 1], 1))}
             >
-              <Text className="font-semibold text-gray-700">Next</Text>
+              <Text className="font-semibold text-gray-700 dark:text-gray-200">Next</Text>
             </Pressable>
           </View>
 
           <View className="mb-2 flex-row">
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
-              <Text key={`${day}-${index}`} className="flex-1 text-center text-xs text-gray-500">
+              <Text
+                key={`${day}-${index}`}
+                className="flex-1 text-center text-xs text-gray-500 dark:text-gray-400"
+              >
                 {day}
               </Text>
             ))}
@@ -516,19 +540,23 @@ export default function HistoryScreen() {
                 <View key={day.date} className="w-[14.285%] p-1">
                   <View
                     accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} net calories`}
-                    className="aspect-square items-center justify-center rounded border border-gray-100"
+                    className="aspect-square items-center justify-center rounded border border-gray-100 dark:border-gray-700"
                     style={{
                       backgroundColor:
                         day.calories === 0
-                          ? '#f9fafb'
+                          ? isDark
+                            ? '#111827'
+                            : '#f9fafb'
                           : `rgba(16, 185, 129, ${0.18 + intensity * 0.62})`,
                     }}
                   >
-                    <Text className="text-xs font-semibold text-gray-800">
+                    <Text className="text-xs font-semibold text-gray-800 dark:text-gray-100">
                       {Number(day.date.slice(-2))}
                     </Text>
                     {day.calories > 0 ? (
-                      <Text className="mt-0.5 text-[10px] text-gray-700">{day.calories}</Text>
+                      <Text className="mt-0.5 text-[10px] text-gray-700 dark:text-gray-200">
+                        {day.calories}
+                      </Text>
                     ) : null}
                   </View>
                 </View>
