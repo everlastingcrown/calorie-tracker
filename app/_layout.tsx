@@ -18,7 +18,7 @@ if (typeof document === 'undefined') {
 }
 
 export default function RootLayout() {
-  const { isDark, themePreference } = useResolvedTheme();
+  const { isDark, resolvedTheme } = useResolvedTheme();
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
 
   useEffect(() => {
@@ -31,14 +31,14 @@ export default function RootLayout() {
   useEffect(() => startHealthAutoSync(), []);
 
   useEffect(() => {
-    colorScheme.set(themePreference);
+    colorScheme.set(resolvedTheme);
     if (Platform.OS === 'web') {
       document.documentElement.classList.toggle('dark', isDark);
-      document.documentElement.dataset.theme = themePreference;
+      document.documentElement.dataset.theme = resolvedTheme;
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
       document.body.style.backgroundColor = isDark ? '#111827' : '#f9fafb';
     }
-  }, [isDark, themePreference]);
+  }, [isDark, resolvedTheme]);
 
   return (
     <ErrorBoundary>

@@ -93,4 +93,28 @@ test.describe('Settings preferences', () => {
     await expect(page.getByText('clearing test snack')).toHaveCount(0);
     await expect(page.getByText(/No entries yet/).first()).toBeVisible();
   });
+
+  test('uses the device dark theme when System theme is selected', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await page.getByRole('button', { name: /use light theme/i }).click();
+    await page.getByRole('button', { name: /use system theme/i }).click();
+
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+    await page.getByRole('button', { name: /show diary details/i }).click();
+    await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.getByTestId('diary-macro-details')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+  });
 });
