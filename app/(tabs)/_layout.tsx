@@ -1,6 +1,21 @@
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { TabIcon, type TabRouteName } from './tabIcons';
+
+function tabBarIcon(routeName: TabRouteName) {
+  return function Icon({
+    focused,
+    color,
+    size,
+  }: {
+    focused: boolean;
+    color: string;
+    size: number;
+  }) {
+    return <TabIcon routeName={routeName} focused={focused} color={color} size={size} />;
+  };
+}
 
 export default function TabLayout() {
   const { isDark } = useResolvedTheme();
@@ -25,10 +40,19 @@ export default function TabLayout() {
         }),
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Diary' }} />
-      <Tabs.Screen name="search" options={{ href: null }} />
-      <Tabs.Screen name="history" options={{ title: 'History' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      <Tabs.Screen name="index" options={{ title: 'Diary', tabBarIcon: tabBarIcon('index') }} />
+      <Tabs.Screen
+        name="search"
+        options={{ title: 'Search', href: null, tabBarIcon: tabBarIcon('search') }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{ title: 'History', tabBarIcon: tabBarIcon('history') }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{ title: 'Settings', tabBarIcon: tabBarIcon('settings') }}
+      />
     </Tabs>
   );
 }
