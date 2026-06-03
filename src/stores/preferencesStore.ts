@@ -4,10 +4,12 @@ import { getDatabase } from '@/db/database';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 
 export type UnitPreference = 'imperial' | 'metric';
+export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface AppPreferences {
   units: UnitPreference;
+  measurementSystem: MeasurementSystemPreference;
   theme: ThemePreference;
 }
 
@@ -19,12 +21,14 @@ interface PreferencesState {
   preferences: AppPreferences;
   loadPreferences: () => void;
   setUnitsPreference: (units: UnitPreference) => void;
+  setMeasurementSystemPreference: (measurementSystem: MeasurementSystemPreference) => void;
   setThemePreference: (theme: ThemePreference) => void;
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
 const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
+  measurementSystem: 'metric',
   theme: 'system',
 };
 
@@ -36,6 +40,10 @@ function isUnitPreference(value: unknown): value is UnitPreference {
   return value === 'imperial' || value === 'metric';
 }
 
+function isMeasurementSystemPreference(value: unknown): value is MeasurementSystemPreference {
+  return value === 'imperial' || value === 'metric';
+}
+
 function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
 }
@@ -43,6 +51,9 @@ function isThemePreference(value: unknown): value is ThemePreference {
 function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): AppPreferences {
   return {
     units: isUnitPreference(raw?.units) ? raw.units : DEFAULT_PREFERENCES.units,
+    measurementSystem: isMeasurementSystemPreference(raw?.measurementSystem)
+      ? raw.measurementSystem
+      : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(raw?.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
   };
 }
@@ -85,14 +96,21 @@ function readPreferences(): AppPreferences {
   if (shouldUseWebStorage()) return readWebPreferences();
 
   const units = readNativePreference('units');
+  const measurementSystem = readNativePreference('measurementSystem');
   const theme = readNativePreference('theme');
   return {
     units: isUnitPreference(units) ? units : DEFAULT_PREFERENCES.units,
+    measurementSystem: isMeasurementSystemPreference(measurementSystem)
+      ? measurementSystem
+      : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(theme) ? theme : DEFAULT_PREFERENCES.theme,
   };
 }
 
-function writePreference(key: keyof AppPreferences, value: UnitPreference | ThemePreference): void {
+function writePreference(
+  key: keyof AppPreferences,
+  value: UnitPreference | MeasurementSystemPreference | ThemePreference
+): void {
   if (shouldUseWebStorage()) {
     writeWebPreferences({ ...readWebPreferences(), [key]: value });
     return;
@@ -114,6 +132,10 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setUnitsPreference: (units) => {
     writePreference('units', units);
     set({ preferences: { ...get().preferences, units } });
+  },
+  setMeasurementSystemPreference: (measurementSystem) => {
+    writePreference('measurementSystem', measurementSystem);
+    set({ preferences: { ...get().preferences, measurementSystem } });
   },
   setThemePreference: (theme) => {
     writePreference('theme', theme);

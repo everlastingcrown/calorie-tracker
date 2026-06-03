@@ -28,20 +28,23 @@ describe('preferencesStore web persistence', () => {
 
     expect(usePreferencesStore.getState().preferences).toEqual({
       units: 'imperial',
+      measurementSystem: 'metric',
       theme: 'system',
     });
   });
 
-  it('persists unit and theme preferences to web storage', () => {
+  it('persists unit, measurement, and theme preferences to web storage', () => {
     const { usePreferencesStore } = loadPreferencesModule();
 
     usePreferencesStore.getState().setUnitsPreference('metric');
+    usePreferencesStore.getState().setMeasurementSystemPreference('imperial');
     usePreferencesStore.getState().setThemePreference('dark');
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
     ).toEqual({
       units: 'metric',
+      measurementSystem: 'imperial',
       theme: 'dark',
     });
 
@@ -51,6 +54,7 @@ describe('preferencesStore web persistence', () => {
 
     expect(reloaded.usePreferencesStore.getState().preferences).toEqual({
       units: 'metric',
+      measurementSystem: 'imperial',
       theme: 'dark',
     });
   });
