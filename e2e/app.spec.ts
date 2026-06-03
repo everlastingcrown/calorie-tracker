@@ -14,6 +14,22 @@ test.describe('App shell', () => {
     await expect(page.getByRole('tab', { name: /History/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
   });
+
+  test('keeps tab labels accessible when icons are rendered', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('tab', { name: /Diary/i }).first()).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page.getByRole('tab', { name: /History/i }).first()).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
+    await expect(page.getByRole('tab', { name: /Settings/i }).first()).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
+  });
 });
 
 test.describe('Tab navigation', () => {
