@@ -66,7 +66,11 @@ test.describe('Settings preferences', () => {
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('calorie-tracker:app-preferences')
     );
-    expect(JSON.parse(stored ?? '{}')).toEqual({ units: 'metric', theme: 'dark' });
+    expect(JSON.parse(stored ?? '{}')).toEqual({
+      units: 'metric',
+      measurementSystem: 'metric',
+      theme: 'dark',
+    });
   });
 
   test('confirms before clearing diary data', async ({ page }) => {

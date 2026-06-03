@@ -45,6 +45,39 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(page.getByText('Weight (kg)')).toBeVisible();
+    await expect(page.getByText('Height (cm)')).toBeVisible();
+    await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
+    await page.getByRole('textbox', { name: /calculator target weight input/i }).fill('75');
+    await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
+    await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
+    await page.getByRole('button', { name: /calculate target calories/i }).click();
+
+    await expect(page.getByText('Recommended target: 1913 kcal/day')).toBeVisible();
+    await expect(
+      page.getByText(
+        /BMR 1589 kcal\/day .* Maintenance 2463 kcal\/day .* Adjustment -550 kcal\/day/
+      )
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /apply calculated target/i }).click();
+
+    await expect(page.getByText('Current goal: 1913 kcal/day')).toBeVisible();
+  });
+
+  test('supports imperial body measurements when selected', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /use imperial measurement system/i }).click();
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(page.getByText('Weight (lb)')).toBeVisible();
+    await expect(page.getByText('Height (ft)')).toBeVisible();
+    await expect(page.getByText('Height (in)')).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator target weight input/i }).fill('170');
     await page.getByRole('textbox', { name: /calculator height feet input/i }).fill('5');
@@ -54,15 +87,6 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
     await expect(page.getByText('Recommended target: 1968 kcal/day')).toBeVisible();
-    await expect(
-      page.getByText(
-        /BMR 1592 kcal\/day .* Maintenance 2467 kcal\/day .* Adjustment -499 kcal\/day/
-      )
-    ).toBeVisible();
-
-    await page.getByRole('button', { name: /apply calculated target/i }).click();
-
-    await expect(page.getByText('Current goal: 1968 kcal/day')).toBeVisible();
   });
 
   test('includes diary entries across the selected week on web', async ({ page }) => {

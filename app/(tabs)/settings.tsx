@@ -34,6 +34,7 @@ import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import {
   formatEnergy,
+  type MeasurementSystemPreference,
   type ThemePreference,
   type UnitPreference,
   usePreferencesStore,
@@ -74,6 +75,11 @@ const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracke
 const UNIT_OPTIONS: Array<{ value: UnitPreference; label: string }> = [
   { value: 'imperial', label: 'cal' },
   { value: 'metric', label: 'kJ' },
+];
+
+const MEASUREMENT_SYSTEM_OPTIONS: Array<{ value: MeasurementSystemPreference; label: string }> = [
+  { value: 'metric', label: 'Metric' },
+  { value: 'imperial', label: 'Imperial' },
 ];
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -337,8 +343,13 @@ export default function SettingsScreen() {
   );
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const clearAllDiaryEntries = useDiaryStore((state) => state.clearAllEntries);
-  const { preferences, loadPreferences, setUnitsPreference, setThemePreference } =
-    usePreferencesStore();
+  const {
+    preferences,
+    loadPreferences,
+    setUnitsPreference,
+    setMeasurementSystemPreference,
+    setThemePreference,
+  } = usePreferencesStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const addEntry = useBurnStore((state) => state.addEntry);
   const removeEntry = useBurnStore((state) => state.removeEntry);
@@ -362,7 +373,7 @@ export default function SettingsScreen() {
   const proteinInputValue = proteinTargetOverride ?? currentTarget?.proteinG?.toString() ?? '';
   const carbsInputValue = carbsTargetOverride ?? currentTarget?.carbsG?.toString() ?? '';
   const fatInputValue = fatTargetOverride ?? currentTarget?.fatG?.toString() ?? '';
-  const usesMetricBodyUnits = preferences.units === 'metric';
+  const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
 
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState<ReminderTime>({ hour: 20, minute: 0 });
@@ -1295,6 +1306,40 @@ export default function SettingsScreen() {
           <Text className="text-xs mb-3" style={{ color: '#9ca3af' }}>
             Stored locally on this device.
           </Text>
+
+          <Text
+            className="text-sm font-medium mb-2"
+            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+          >
+            Measurement system
+          </Text>
+          <View className="flex-row mb-4">
+            {MEASUREMENT_SYSTEM_OPTIONS.map((option) => {
+              const selected = preferences.measurementSystem === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setMeasurementSystemPreference(option.value)}
+                  className={`flex-1 py-3 items-center border ${
+                    option.value === 'metric' ? 'rounded-l-xl' : 'rounded-r-xl'
+                  }`}
+                  style={{
+                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${option.label} measurement system`}
+                >
+                  <Text
+                    className="font-semibold"
+                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           <Text
             className="text-sm font-medium mb-2"
