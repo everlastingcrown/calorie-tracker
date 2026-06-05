@@ -10,6 +10,7 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  PanResponder,
   Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -276,6 +277,21 @@ export default function DiaryScreen() {
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
+  const diaryDetailsDragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gestureState) =>
+          Math.abs(gestureState.dy) > 8 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onPanResponderRelease: (_event, gestureState) => {
+          if (gestureState.dy > 12) {
+            setShowDiaryDetails(true);
+          } else if (gestureState.dy < -12) {
+            setShowDiaryDetails(false);
+          }
+        },
+      }),
+    []
+  );
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
     label: '',
@@ -1402,14 +1418,23 @@ export default function DiaryScreen() {
 
         <TouchableOpacity
           onPress={() => setShowDiaryDetails((current) => !current)}
-          className="mt-3 flex-row items-center justify-center border border-gray-100 dark:border-gray-700 rounded-full px-3 py-2"
+          className="mt-3 items-center justify-center py-2"
+          activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={showDiaryDetails ? 'Hide diary details' : 'Show diary details'}
+          accessibilityHint={
+            showDiaryDetails
+              ? 'Drag up or tap to collapse diary details'
+              : 'Drag down or tap to expand diary details'
+          }
+          accessibilityState={{ expanded: showDiaryDetails }}
+          testID="diary-details-drag-bar"
+          {...diaryDetailsDragResponder.panHandlers}
         >
-          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-            Details
-          </Text>
-          <Text className="text-gray-400 text-sm ml-2">{showDiaryDetails ? '⌃' : '⌄'}</Text>
+          <View
+            className="h-1.5 w-20 rounded-full"
+            style={{ backgroundColor: isDark ? '#4b5563' : '#d1d5db' }}
+          />
         </TouchableOpacity>
       </View>
 

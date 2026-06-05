@@ -14,7 +14,9 @@ test.describe('Diary information density', () => {
     await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByText('Macros')).toHaveCount(0);
     await expect(page.getByText('Saved Meals')).toHaveCount(0);
+    await expect(page.getByText(/^Details$/)).toHaveCount(0);
 
+    await expect(page.getByTestId('diary-details-drag-bar')).toBeVisible();
     await page.getByRole('button', { name: /show diary details/i }).click();
 
     await expect(page.getByText('Weekly average')).toBeVisible();
