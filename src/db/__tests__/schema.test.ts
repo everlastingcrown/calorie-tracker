@@ -23,6 +23,9 @@ function createMockDb({
       if (sql.includes('PRAGMA table_info(diary_entries)')) {
         return ['serving_quantity', 'serving_unit'].map((name) => ({ name }));
       }
+      if (sql.includes('PRAGMA table_info(burn_entries)')) {
+        return ['source_type', 'synced_at', 'source_name'].map((name) => ({ name }));
+      }
       if (sql.includes('PRAGMA foreign_key_list(meal_combo_items)')) {
         return mealComboForeignKeys;
       }
@@ -74,6 +77,19 @@ describe('initialiseSchema', () => {
     const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
     expect(createSchemaSql).toContain('CREATE TABLE IF NOT EXISTS deleted_health_burn_entries');
     expect(createSchemaSql).toContain('deleted_at TEXT NOT NULL');
+  });
+
+  it('stores source metadata for synced burn entries', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain("source_type TEXT NOT NULL DEFAULT 'manual'");
+    expect(createSchemaSql).toContain('synced_at TEXT');
+    expect(createSchemaSql).toContain('source_name TEXT');
   });
 
   it('creates indexes for diary and burn history queries', () => {

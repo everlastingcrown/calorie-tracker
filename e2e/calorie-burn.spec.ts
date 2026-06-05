@@ -47,4 +47,54 @@ test.describe('Calorie burn manual entry', () => {
     expect(csv).toContain('Date,Consumed Calories,Exercise Calories Burned,Net Calories');
     expect(csv).toContain(',0,175,-175');
   });
+
+  test('shows synced total calories as a TDEE offset with calculation details', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const syncedAt = `${date}T12:00:00.000Z`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'target-1',
+            calories: 2400,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: date,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: `health-google-fit-${date}`,
+            name: 'Google Fit TDEE offset',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 1300,
+            createdAt: syncedAt,
+            sourceType: 'synced_total_calories',
+            syncedAt,
+            sourceName: 'Google Fit',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByText('Google Fit TDEE offset')).toBeVisible();
+    await expect(
+      page.getByText(
+        '1300 synced total calories - 1200 estimated TDEE to sync time = 100 kcal offset.'
+      )
+    ).toBeVisible();
+    await expect(page.getByText('+100 burned')).toBeVisible();
+  });
 });

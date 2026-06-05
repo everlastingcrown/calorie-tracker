@@ -28,6 +28,7 @@ import { useSuggestionStore } from '@/stores/suggestionStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
+import { getBurnDisplayDetails, getDisplayBurnCalories } from '@/utils/tdeeOffset';
 import {
   EXERCISE_PRESETS,
   estimateExerciseCalories,
@@ -177,6 +178,10 @@ function formatMacroLine(totals: MacroTotals): string {
   return MACRO_CONFIG.map(
     (macro) => `${macro.shortLabel} ${formatMacroValue(totals[macro.key])}g`
   ).join(' · ');
+}
+
+function formatSignedCalories(calories: number): string {
+  return calories > 0 ? `+${calories}` : String(calories);
 }
 
 function showDatabaseError(error: unknown, fallback: string): void {
@@ -505,13 +510,17 @@ export default function DiaryScreen() {
     () => enrichedEntries.reduce((sum, e) => sum + e.totalCalories, 0),
     [enrichedEntries]
   );
+  const targetCalories = currentTarget?.calories ?? null;
   const totalBurnCalories = useMemo(
-    () => burnEntries.reduce((sum, entry) => sum + Math.round(entry.caloriesBurned), 0),
-    [burnEntries]
+    () =>
+      burnEntries.reduce(
+        (sum, entry) => sum + Math.round(getDisplayBurnCalories(entry, targetCalories)),
+        0
+      ),
+    [burnEntries, targetCalories]
   );
   const netCalories = totalCalories - totalBurnCalories;
 
-  const targetCalories = currentTarget?.calories ?? null;
   const targetProgress =
     targetCalories !== null ? getCalorieTargetProgress(netCalories, targetCalories) : null;
   const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
@@ -540,13 +549,16 @@ export default function DiaryScreen() {
     const burnMap = new Map<string, number>();
     for (const d of weekDates) burnMap.set(d, 0);
     for (const entry of weeklyBurnEntries) {
-      burnMap.set(entry.date, (burnMap.get(entry.date) ?? 0) + Math.round(entry.caloriesBurned));
+      burnMap.set(
+        entry.date,
+        (burnMap.get(entry.date) ?? 0) + Math.round(getDisplayBurnCalories(entry, targetCalories))
+      );
     }
     return weeklyTotals.map(({ date, calories }) => ({
       date,
       calories: calories - (burnMap.get(date) ?? 0),
     }));
-  }, [weeklyBurnEntries, weeklyTotals, weekDates]);
+  }, [weeklyBurnEntries, weeklyTotals, weekDates, targetCalories]);
 
   const dailyMacroSummary = useMemo(
     () => getMacroSummary(enrichedEntries.map((entry) => entry.macros)),
@@ -822,6 +834,9 @@ export default function DiaryScreen() {
       durationMinutes,
       caloriesBurned: Math.round(caloriesBurned),
       createdAt: editingBurnEntry?.createdAt ?? new Date().toISOString(),
+      sourceType: editingBurnEntry?.sourceType ?? 'manual',
+      syncedAt: editingBurnEntry?.syncedAt ?? null,
+      sourceName: editingBurnEntry?.sourceName ?? null,
     };
 
     try {
@@ -1414,7 +1429,9 @@ export default function DiaryScreen() {
             {totalCalories} intake
           </Text>
           <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">-</Text>
-          <Text className="text-xs text-blue-500">{totalBurnCalories} burned</Text>
+          <Text className="text-xs text-blue-500">
+            {formatSignedCalories(totalBurnCalories)} burned
+          </Text>
           <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">=</Text>
           <Text className="text-xs font-semibold" style={{ color: isDark ? '#f3f4f6' : '#374151' }}>
             {netCalories} net
@@ -1827,8 +1844,10 @@ export default function DiaryScreen() {
             <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
               Exercise
             </Text>
-            {totalBurnCalories > 0 && (
-              <Text className="text-xs text-blue-500 font-medium">{totalBurnCalories} kcal</Text>
+            {totalBurnCalories !== 0 && (
+              <Text className="text-xs text-blue-500 font-medium">
+                {formatSignedCalories(totalBurnCalories)} kcal
+              </Text>
             )}
           </View>
           <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
@@ -1848,42 +1867,55 @@ export default function DiaryScreen() {
               burnEntries
                 .slice()
                 .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                .map((entry, idx) => (
-                  <View
-                    key={entry.id}
-                    className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
-                  >
-                    <TouchableOpacity
-                      className="flex-1 flex-row items-center"
-                      onPress={() => openExerciseModal(entry)}
-                      activeOpacity={0.6}
-                      accessibilityLabel={`Edit ${entry.name} exercise`}
-                      accessibilityRole="button"
+                .map((entry, idx) => {
+                  const burnDetails = getBurnDisplayDetails(entry, targetCalories);
+                  const canEditBurn = !burnDetails.isSyncedTotal;
+
+                  return (
+                    <View
+                      key={entry.id}
+                      className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
-                      <View className="flex-1 mr-3">
-                        <Text
-                          className="text-gray-900 dark:text-gray-50 font-medium"
-                          numberOfLines={1}
-                        >
-                          {entry.name}
+                      <TouchableOpacity
+                        className="flex-1 flex-row items-center"
+                        onPress={() => {
+                          if (canEditBurn) openExerciseModal(entry);
+                        }}
+                        activeOpacity={canEditBurn ? 0.6 : 1}
+                        accessibilityLabel={
+                          canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
+                        }
+                        accessibilityRole="button"
+                      >
+                        <View className="flex-1 mr-3">
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
+                            {entry.name}
+                          </Text>
+                          <Text className="text-gray-400 text-xs mt-0.5">
+                            {burnDetails.isSyncedTotal
+                              ? burnDetails.explanation
+                              : `${entry.durationMinutes} min`}
+                          </Text>
+                        </View>
+                        <Text className="text-blue-500 font-semibold text-sm mr-3">
+                          {formatSignedCalories(Math.round(burnDetails.displayCalories))} kcal
                         </Text>
-                        <Text className="text-gray-400 text-xs mt-0.5">
-                          {entry.durationMinutes} min
-                        </Text>
-                      </View>
-                      <Text className="text-blue-500 font-semibold text-sm mr-3">
-                        {Math.round(entry.caloriesBurned)} kcal
-                      </Text>
-                      <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleDeleteBurnEntry(entry.id)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text className="text-red-400 text-base">✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))
+                        {canEditBurn && (
+                          <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDeleteBurnEntry(entry.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text className="text-red-400 text-base">✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })
             )}
           </View>
         </View>

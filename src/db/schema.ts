@@ -89,6 +89,17 @@ function addServingUnitColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'diary_entries', 'serving_unit', 'serving_unit TEXT');
 }
 
+function addBurnSourceColumns(db: SQLiteDatabase): void {
+  addColumnIfMissing(
+    db,
+    'burn_entries',
+    'source_type',
+    "source_type TEXT NOT NULL DEFAULT 'manual'"
+  );
+  addColumnIfMissing(db, 'burn_entries', 'synced_at', 'synced_at TEXT');
+  addColumnIfMissing(db, 'burn_entries', 'source_name', 'source_name TEXT');
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -131,7 +142,10 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       date TEXT NOT NULL,
       duration_minutes REAL NOT NULL,
       calories_burned REAL NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      source_type TEXT NOT NULL DEFAULT 'manual',
+      synced_at TEXT,
+      source_name TEXT
     );
 
     CREATE TABLE IF NOT EXISTS deleted_health_burn_entries (
@@ -244,4 +258,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   dropLegacyUserProfileCalorieTarget(db);
   migrateMealComboItemsForeignKeys(db);
   addServingUnitColumns(db);
+  addBurnSourceColumns(db);
 }

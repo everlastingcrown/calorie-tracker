@@ -55,7 +55,13 @@ describe('GarminHealthService', () => {
       })
     );
     expect(readings).toEqual([
-      { type: 'total_calories', value: 2050, date: '2026-05-30', source: 'Garmin' },
+      {
+        type: 'total_calories',
+        value: 2050,
+        date: '2026-05-30',
+        source: 'Garmin',
+        endAt: '2026-05-31T00:00:00.000Z',
+      },
     ]);
   });
 
@@ -70,7 +76,13 @@ describe('GarminHealthService', () => {
     await expect(
       new GarminHealthService().getCaloriesBurned('token', '2026-05-30')
     ).resolves.toEqual([
-      { type: 'active_calories', value: 450, date: '2026-05-30', source: 'Garmin' },
+      {
+        type: 'active_calories',
+        value: 450,
+        date: '2026-05-30',
+        source: 'Garmin',
+        endAt: '2026-05-31T00:00:00.000Z',
+      },
     ]);
   });
 

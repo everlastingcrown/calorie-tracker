@@ -175,6 +175,8 @@ describe('burnStore', () => {
       id: 'health-google-fit-2026-04-14',
       name: 'Google Fit calories',
       caloriesBurned: 120,
+      sourceType: 'synced_active_calories',
+      sourceName: 'Google Fit',
     });
     expect(useBurnStore.getState().entries).toHaveLength(1);
 
@@ -204,8 +206,10 @@ describe('burnStore', () => {
 
     expect(imported).toMatchObject({
       id: 'health-garmin-health-connect-2026-04-14',
-      name: 'Garmin Health Connect calories',
+      name: 'Garmin Health Connect TDEE offset',
       caloriesBurned: 2200,
+      sourceType: 'synced_total_calories',
+      sourceName: 'Garmin Health Connect',
     });
   });
 

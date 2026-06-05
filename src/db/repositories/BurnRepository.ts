@@ -9,6 +9,9 @@ interface BurnRow {
   duration_minutes: number;
   calories_burned: number;
   created_at: string;
+  source_type?: BurnEntry['sourceType'];
+  synced_at?: string | null;
+  source_name?: string | null;
 }
 
 interface DailyBurnRow {
@@ -24,6 +27,9 @@ function rowToEntry(row: BurnRow): BurnEntry {
     durationMinutes: row.duration_minutes,
     caloriesBurned: row.calories_burned,
     createdAt: row.created_at,
+    sourceType: row.source_type ?? 'manual',
+    syncedAt: row.synced_at ?? null,
+    sourceName: row.source_name ?? null,
   };
 }
 
@@ -41,8 +47,8 @@ export class BurnRepository {
     withDatabaseErrorHandling('save exercise entry', () => {
       this.db.runSync(
         `INSERT INTO burn_entries
-        (id, name, date, duration_minutes, calories_burned, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+        (id, name, date, duration_minutes, calories_burned, created_at, source_type, synced_at, source_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           entry.id,
           entry.name,
@@ -50,6 +56,9 @@ export class BurnRepository {
           entry.durationMinutes,
           entry.caloriesBurned,
           entry.createdAt,
+          entry.sourceType ?? 'manual',
+          entry.syncedAt ?? null,
+          entry.sourceName ?? null,
         ]
       );
     });
@@ -59,7 +68,7 @@ export class BurnRepository {
     withDatabaseErrorHandling('update exercise entry', () => {
       this.db.runSync(
         `UPDATE burn_entries
-       SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?
+       SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?, source_type = ?, synced_at = ?, source_name = ?
        WHERE id = ?`,
         [
           entry.name,
@@ -67,6 +76,9 @@ export class BurnRepository {
           entry.durationMinutes,
           entry.caloriesBurned,
           entry.createdAt,
+          entry.sourceType ?? 'manual',
+          entry.syncedAt ?? null,
+          entry.sourceName ?? null,
           entry.id,
         ]
       );
