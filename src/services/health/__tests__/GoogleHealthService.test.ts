@@ -61,6 +61,7 @@ describe('GoogleHealthService', () => {
         value: 2045.2,
         date: '2026-04-14',
         source: 'Garmin Health Connect',
+        endAt: '2026-04-15T00:00:00.000Z',
       },
     ]);
     expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
@@ -91,7 +92,13 @@ describe('GoogleHealthService', () => {
       });
 
     await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
-      { type: 'active_calories', value: 345.6, date: '2026-04-14', source: 'Health Connect' },
+      {
+        type: 'active_calories',
+        value: 345.6,
+        date: '2026-04-14',
+        source: 'Health Connect',
+        endAt: '2026-04-15T00:00:00.000Z',
+      },
     ]);
   });
 });

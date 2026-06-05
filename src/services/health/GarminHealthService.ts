@@ -79,9 +79,13 @@ function dayBoundsSeconds(date: string): { start: number; end: number } {
   const start = new Date(`${date}T00:00:00`);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
+  const nowSeconds = Math.floor(Date.now() / 1000);
   return {
     start: Math.floor(start.getTime() / 1000),
-    end: Math.floor(end.getTime() / 1000),
+    end: Math.min(
+      Math.floor(end.getTime() / 1000),
+      Math.max(Math.floor(start.getTime() / 1000), nowSeconds)
+    ),
   };
 }
 
@@ -215,10 +219,26 @@ export class GarminHealthService {
     );
 
     if (hasExplicitTotal && totalCalories > 0) {
-      return [{ type: 'total_calories', value: totalCalories, date, source: 'Garmin' }];
+      return [
+        {
+          type: 'total_calories',
+          value: totalCalories,
+          date,
+          source: 'Garmin',
+          endAt: new Date(dayBoundsSeconds(date).end * 1000).toISOString(),
+        },
+      ];
     }
     if (activeCalories > 0) {
-      return [{ type: 'active_calories', value: activeCalories, date, source: 'Garmin' }];
+      return [
+        {
+          type: 'active_calories',
+          value: activeCalories,
+          date,
+          source: 'Garmin',
+          endAt: new Date(dayBoundsSeconds(date).end * 1000).toISOString(),
+        },
+      ];
     }
     return [];
   }

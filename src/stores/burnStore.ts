@@ -107,13 +107,22 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
   );
   if (caloriesBurned <= 0) return null;
   const source = readingsToImport[0]?.source ?? 'Health';
+  const hasTotalCalories = readingsToImport.some((reading) => reading.type === 'total_calories');
+  const sortedEndTimes = readingsToImport
+    .map((reading) => reading.endAt)
+    .filter((endAt): endAt is string => Boolean(endAt))
+    .sort();
+  const syncedAt = sortedEndTimes[sortedEndTimes.length - 1] ?? new Date().toISOString();
   return {
     id: healthBurnId(source, date),
-    name: `${source} calories`,
+    name: hasTotalCalories ? `${source} TDEE offset` : `${source} calories`,
     date,
     durationMinutes: 0,
     caloriesBurned,
-    createdAt: `${date}T23:59:59.000Z`,
+    createdAt: syncedAt,
+    sourceType: hasTotalCalories ? 'synced_total_calories' : 'synced_active_calories',
+    syncedAt,
+    sourceName: source,
   };
 }
 

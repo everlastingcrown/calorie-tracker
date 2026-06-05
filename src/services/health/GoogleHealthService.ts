@@ -18,7 +18,11 @@ function dateBounds(date: string): { startTime: string; endTime: string } {
   const start = new Date(`${date}T00:00:00`);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
-  return { startTime: start.toISOString(), endTime: end.toISOString() };
+  const now = Date.now();
+  return {
+    startTime: start.toISOString(),
+    endTime: new Date(Math.min(end.getTime(), Math.max(start.getTime(), now))).toISOString(),
+  };
 }
 
 function isPermissionGranted(
@@ -87,10 +91,10 @@ export class GoogleHealthService implements IHealthService {
     const source = sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
 
     if (totalCalories > 0) {
-      return [{ type: 'total_calories', value: totalCalories, date, source }];
+      return [{ type: 'total_calories', value: totalCalories, date, source, endAt: endTime }];
     }
     return activeCalories > 0
-      ? [{ type: 'active_calories', value: activeCalories, date, source }]
+      ? [{ type: 'active_calories', value: activeCalories, date, source, endAt: endTime }]
       : [];
   }
 }

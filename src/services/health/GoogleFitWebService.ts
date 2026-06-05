@@ -27,9 +27,10 @@ function dateBoundsMillis(date: string): { startTimeMillis: number; endTimeMilli
   const start = new Date(`${date}T00:00:00`);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
+  const now = Date.now();
   return {
     startTimeMillis: start.getTime(),
-    endTimeMillis: end.getTime(),
+    endTimeMillis: Math.min(end.getTime(), Math.max(start.getTime(), now)),
   };
 }
 
@@ -84,6 +85,7 @@ export class GoogleFitWebService {
             value: calories,
             date,
             source: 'Google Fit',
+            endAt: new Date(endTimeMillis).toISOString(),
           },
         ]
       : [];

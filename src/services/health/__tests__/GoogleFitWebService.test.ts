@@ -31,7 +31,13 @@ describe('GoogleFitWebService', () => {
       })
     );
     expect(readings).toEqual([
-      { type: 'total_calories', value: 100, date: '2026-04-14', source: 'Google Fit' },
+      {
+        type: 'total_calories',
+        value: 100,
+        date: '2026-04-14',
+        source: 'Google Fit',
+        endAt: '2026-04-15T00:00:00.000Z',
+      },
     ]);
   });
 

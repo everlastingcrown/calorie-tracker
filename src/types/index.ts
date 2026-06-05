@@ -28,6 +28,8 @@ export interface DiaryEntry {
   createdAt: string; // ISO 8601
 }
 
+export type BurnEntrySourceType = 'manual' | 'synced_active_calories' | 'synced_total_calories';
+
 export interface BurnEntry {
   id: string;
   name: string;
@@ -35,6 +37,9 @@ export interface BurnEntry {
   durationMinutes: number;
   caloriesBurned: number;
   createdAt: string; // ISO 8601
+  sourceType?: BurnEntrySourceType;
+  syncedAt?: string | null; // ISO 8601
+  sourceName?: string | null;
 }
 
 export interface DateBounds {
@@ -69,6 +74,7 @@ export interface HealthReading {
   value: number;
   date: string; // YYYY-MM-DD
   source: string;
+  endAt?: string | null; // ISO 8601
 }
 
 export interface MealCombo {

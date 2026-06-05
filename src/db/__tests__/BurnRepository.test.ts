@@ -9,6 +9,9 @@ const mockEntry: BurnEntry = {
   durationMinutes: 30,
   caloriesBurned: 295,
   createdAt: '2026-04-08T12:00:00.000Z',
+  sourceType: 'manual',
+  syncedAt: null,
+  sourceName: null,
 };
 
 const mockDb = {
@@ -37,6 +40,9 @@ describe('BurnRepository', () => {
         mockEntry.durationMinutes,
         mockEntry.caloriesBurned,
         mockEntry.createdAt,
+        mockEntry.sourceType,
+        mockEntry.syncedAt,
+        mockEntry.sourceName,
       ]
     );
   });
@@ -50,6 +56,9 @@ describe('BurnRepository', () => {
       45,
       410,
       mockEntry.createdAt,
+      'manual',
+      null,
+      null,
       mockEntry.id,
     ]);
   });
@@ -63,10 +72,20 @@ describe('BurnRepository', () => {
         duration_minutes: mockEntry.durationMinutes,
         calories_burned: mockEntry.caloriesBurned,
         created_at: mockEntry.createdAt,
+        source_type: 'synced_total_calories',
+        synced_at: '2026-04-08T12:00:00.000Z',
+        source_name: 'Google Fit',
       },
     ]);
 
-    expect(repo.findByDate('2026-04-08')).toEqual([mockEntry]);
+    expect(repo.findByDate('2026-04-08')).toEqual([
+      {
+        ...mockEntry,
+        sourceType: 'synced_total_calories',
+        syncedAt: '2026-04-08T12:00:00.000Z',
+        sourceName: 'Google Fit',
+      },
+    ]);
   });
 
   it('returns all burn entries ordered by date and creation time', () => {
