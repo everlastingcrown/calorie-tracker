@@ -14,11 +14,37 @@ test.describe('Diary information density', () => {
     await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByText('Macros')).toHaveCount(0);
     await expect(page.getByText('Saved Meals')).toHaveCount(0);
+    await expect(page.getByText(/^Details$/)).toHaveCount(0);
 
-    await page.getByRole('button', { name: /show diary details/i }).click();
+    const detailsBar = page.getByTestId('diary-details-drag-bar');
+    await expect(detailsBar).toBeVisible();
+
+    const dragBox = await detailsBar.boundingBox();
+    if (!dragBox) throw new Error('Diary details drag bar was not measurable');
+
+    const dragX = dragBox.x + dragBox.width / 2;
+    const dragY = dragBox.y + dragBox.height / 2;
+    await page.mouse.move(dragX, dragY);
+    await page.mouse.down();
+    await page.mouse.move(dragX, dragY + 56, { steps: 6 });
+    await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toBeVisible();
     await expect(page.getByText('Macros')).toBeVisible();
     await expect(page.getByText('Saved Meals')).toBeVisible();
+
+    const expandedDragBox = await detailsBar.boundingBox();
+    if (!expandedDragBox) throw new Error('Expanded diary details drag bar was not measurable');
+
+    const expandedDragX = expandedDragBox.x + expandedDragBox.width / 2;
+    const expandedDragY = expandedDragBox.y + expandedDragBox.height / 2;
+    await page.mouse.move(expandedDragX, expandedDragY);
+    await page.mouse.down();
+    await page.mouse.move(expandedDragX, expandedDragY - 56, { steps: 6 });
+    await page.mouse.up();
+
+    await expect(page.getByText('Weekly average')).toHaveCount(0);
+    await expect(page.getByText('Macros')).toHaveCount(0);
+    await expect(page.getByText('Saved Meals')).toHaveCount(0);
   });
 });

@@ -10,6 +10,8 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  LayoutAnimation,
+  PanResponder,
   Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -276,6 +278,49 @@ export default function DiaryScreen() {
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
+  const updateDiaryDetailsVisibility = useCallback((nextVisibility: boolean | 'toggle') => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setShowDiaryDetails((current) => (nextVisibility === 'toggle' ? !current : nextVisibility));
+  }, []);
+  const handleDiaryDetailsWebMouseDown = useCallback(
+    (event: { nativeEvent?: { clientY?: number; pageY?: number } }) => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+      const startY = event.nativeEvent?.clientY ?? event.nativeEvent?.pageY;
+      if (typeof startY !== 'number') return;
+
+      const handleMouseUp = (mouseEvent: MouseEvent) => {
+        const deltaY = mouseEvent.clientY - startY;
+        if (deltaY > 12) {
+          updateDiaryDetailsVisibility(true);
+        } else if (deltaY < -12) {
+          updateDiaryDetailsVisibility(false);
+        }
+      };
+
+      document.addEventListener('mouseup', handleMouseUp, { once: true });
+    },
+    [updateDiaryDetailsVisibility]
+  );
+  const diaryDetailsWebMouseHandlers = useMemo<Record<string, unknown>>(
+    () => (Platform.OS === 'web' ? { onMouseDown: handleDiaryDetailsWebMouseDown } : {}),
+    [handleDiaryDetailsWebMouseDown]
+  );
+  const diaryDetailsDragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gestureState) =>
+          Math.abs(gestureState.dy) > 8 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onPanResponderRelease: (_event, gestureState) => {
+          if (gestureState.dy > 12) {
+            updateDiaryDetailsVisibility(true);
+          } else if (gestureState.dy < -12) {
+            updateDiaryDetailsVisibility(false);
+          }
+        },
+      }),
+    [updateDiaryDetailsVisibility]
+  );
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
     label: '',
@@ -1401,15 +1446,25 @@ export default function DiaryScreen() {
         )}
 
         <TouchableOpacity
-          onPress={() => setShowDiaryDetails((current) => !current)}
-          className="mt-3 flex-row items-center justify-center border border-gray-100 dark:border-gray-700 rounded-full px-3 py-2"
+          onPress={() => updateDiaryDetailsVisibility('toggle')}
+          className="mt-3 items-center justify-center py-2"
+          activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={showDiaryDetails ? 'Hide diary details' : 'Show diary details'}
+          accessibilityHint={
+            showDiaryDetails
+              ? 'Drag up or tap to collapse diary details'
+              : 'Drag down or tap to expand diary details'
+          }
+          accessibilityState={{ expanded: showDiaryDetails }}
+          testID="diary-details-drag-bar"
+          {...diaryDetailsDragResponder.panHandlers}
+          {...diaryDetailsWebMouseHandlers}
         >
-          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-            Details
-          </Text>
-          <Text className="text-gray-400 text-sm ml-2">{showDiaryDetails ? '⌃' : '⌄'}</Text>
+          <View
+            className="h-1.5 w-20 rounded-full"
+            style={{ backgroundColor: isDark ? '#4b5563' : '#d1d5db' }}
+          />
         </TouchableOpacity>
       </View>
 
