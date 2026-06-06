@@ -9,10 +9,13 @@ test.describe('App shell', () => {
 
   test('shows primary tab buttons', async ({ page }) => {
     await page.goto('/');
+
+    await expect(page.getByRole('tab')).toHaveCount(3);
     await expect(page.getByRole('tab', { name: /Diary/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Search/i })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: /History/i }).first()).toBeVisible();
     await expect(page.getByRole('tab', { name: /Settings/i }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: /tabIcon/i })).toHaveCount(0);
   });
 
   test('keeps tab labels accessible when icons are rendered', async ({ page }) => {

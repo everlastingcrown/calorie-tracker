@@ -1,4 +1,4 @@
-import { getTabIconName, TAB_ICON_NAMES, type TabRouteName } from './tabIcons';
+import { getTabIconName, TAB_ICON_NAMES, type TabRouteName } from '../tabIcons';
 
 describe('tab icons', () => {
   const expectedIcons: Record<TabRouteName, { active: string; inactive: string }> = {

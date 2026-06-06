@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
-import { TabIcon, type TabRouteName } from './tabIcons';
+import { TabIcon, type TabRouteName } from '@/navigation/tabIcons';
 
 function tabBarIcon(routeName: TabRouteName) {
   return function Icon({
