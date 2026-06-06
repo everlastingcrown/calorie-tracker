@@ -74,6 +74,16 @@ const SERVING_UNITS: ServingUnit[] = [
   'large',
 ];
 
+function validateServingWeights(value: unknown): Food['servingWeightsG'] {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const weights: Partial<Record<ServingUnit, number>> = {};
+  for (const unit of SERVING_UNITS) {
+    const weight = (value as Partial<Record<ServingUnit, unknown>>)[unit];
+    if (isNumber(weight) && weight > 0) weights[unit] = weight;
+  }
+  return Object.keys(weights).length ? weights : null;
+}
+
 function validateFood(item: unknown): Food {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid food record');
   const f = item as Record<string, unknown>;
@@ -104,6 +114,7 @@ function validateFood(item: unknown): Food {
       ? (f.servingUnit as ServingUnit)
       : 'g',
     servingDescription: isNullOrString(f.servingDescription) ? f.servingDescription : null,
+    servingWeightsG: validateServingWeights(f.servingWeightsG),
     barcode: f.barcode,
     source: f.source as Food['source'],
     createdAt: f.createdAt,

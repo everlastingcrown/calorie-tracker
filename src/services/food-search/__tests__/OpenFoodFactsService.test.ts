@@ -6,6 +6,7 @@ const mockProduct = {
   product_name: 'Black Beans',
   brands: 'Sample Brand',
   serving_quantity: 130,
+  serving_size: '0.5 cup (130 g)',
   nutriments: {
     'energy-kcal_100g': 92,
     proteins_100g: 6,
@@ -26,6 +27,9 @@ describe('openFoodFactsProductToFood', () => {
       carbsPer100g: 16,
       fatPer100g: 0.5,
       servingSizeG: 130,
+      servingQuantity: 0.5,
+      servingUnit: 'cup',
+      servingWeightsG: { cup: 260 },
       barcode: '737628064502',
       source: 'openfoodfacts',
     });

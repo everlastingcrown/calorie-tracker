@@ -35,9 +35,23 @@ describe('usdaFoodToFood', () => {
     expect(usdaFoodToFood(mockFood).servingSizeG).toBe(85);
   });
 
-  it('sets servingSizeG to null when unit is not g', () => {
-    const food = { ...mockFood, servingSizeUnit: 'oz' };
+  it('sets servingSizeG to null when the unit cannot be converted to grams', () => {
+    const food = { ...mockFood, servingSizeUnit: 'piece' };
     expect(usdaFoodToFood(food).servingSizeG).toBeNull();
+  });
+
+  it('maps USDA household serving text to source serving weights', () => {
+    const food = usdaFoodToFood({
+      ...mockFood,
+      servingSize: 236,
+      servingSizeUnit: 'ml',
+      householdServingFullText: '1 cup',
+    });
+
+    expect(food.servingSizeG).toBe(236);
+    expect(food.servingQuantity).toBe(1);
+    expect(food.servingUnit).toBe('cup');
+    expect(food.servingWeightsG).toEqual({ cup: 236 });
   });
 
   it('sets servingSizeG to null when servingSize is missing', () => {

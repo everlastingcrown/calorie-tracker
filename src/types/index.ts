@@ -12,6 +12,7 @@ export interface Food {
   servingQuantity?: number | null;
   servingUnit?: ServingUnit;
   servingDescription?: string | null;
+  servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
   barcode: string | null;
   source: FoodSource;
   createdAt: string; // ISO 8601

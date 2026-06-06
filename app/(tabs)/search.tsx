@@ -25,6 +25,7 @@ import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { getFoodSourceLabel } from '@/utils/foodSource';
 import {
   SERVING_UNIT_OPTIONS,
+  availableServingUnitOptions,
   defaultServingInputString,
   defaultServingUnit,
   formatServingAmount,
@@ -557,6 +558,7 @@ export default function SearchScreen() {
       unit: quickAddUnit,
       servingSizeG: quickAddFood.servingSizeG,
       servingUnit: quickAddFood.servingUnit,
+      servingWeightsG: quickAddFood.servingWeightsG,
     });
     const entry: DiaryEntry = {
       id: generateId(),
@@ -589,6 +591,7 @@ export default function SearchScreen() {
               unit: quickAddUnit,
               servingSizeG: quickAddFood.servingSizeG,
               servingUnit: quickAddFood.servingUnit,
+              servingWeightsG: quickAddFood.servingWeightsG,
             })) /
             100
         )
@@ -1075,7 +1078,7 @@ export default function SearchScreen() {
             />
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+              {availableServingUnitOptions(quickAddFood).map(({ unit, label }, idx) => (
                 <TouchableOpacity
                   key={unit}
                   onPress={() => {
@@ -1120,6 +1123,7 @@ export default function SearchScreen() {
                         unit: quickAddUnit,
                         servingSizeG: quickAddFood.servingSizeG,
                         servingUnit: quickAddFood.servingUnit,
+                        servingWeightsG: quickAddFood.servingWeightsG,
                       })
                     : 0,
                 })}

@@ -1,7 +1,18 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { Food } from '@/types';
+import type { Food, ServingUnit } from '@/types';
 import type { FoodUsageStat } from '@/utils/searchRanking';
+
+const SERVING_UNITS: ServingUnit[] = [
+  'g',
+  'cup',
+  'tbsp',
+  'tsp',
+  'fl_oz',
+  'small',
+  'medium',
+  'large',
+];
 
 interface FoodRow {
   id: string;
@@ -14,9 +25,40 @@ interface FoodRow {
   serving_quantity: number | null;
   serving_unit: string | null;
   serving_description: string | null;
+  serving_weights_g: string | null;
   barcode: string | null;
   source: string;
   created_at: string;
+}
+
+function parseServingWeights(value: string | null): Food['servingWeightsG'] {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const weights: Partial<Record<ServingUnit, number>> = {};
+    for (const unit of SERVING_UNITS) {
+      const weight = (parsed as Partial<Record<ServingUnit, unknown>>)[unit];
+      if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) {
+        weights[unit] = weight;
+      }
+    }
+    return Object.keys(weights).length ? weights : null;
+  } catch {
+    return null;
+  }
+}
+
+function stringifyServingWeights(weights: Food['servingWeightsG']): string | null {
+  if (!weights) return null;
+  const validWeights: Partial<Record<ServingUnit, number>> = {};
+  for (const unit of SERVING_UNITS) {
+    const weight = weights[unit];
+    if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) {
+      validWeights[unit] = weight;
+    }
+  }
+  return Object.keys(validWeights).length ? JSON.stringify(validWeights) : null;
 }
 
 function rowToFood(row: FoodRow): Food {
@@ -31,6 +73,7 @@ function rowToFood(row: FoodRow): Food {
     servingQuantity: row.serving_quantity ?? row.serving_size_g,
     servingUnit: (row.serving_unit ?? 'g') as Food['servingUnit'],
     servingDescription: row.serving_description,
+    servingWeightsG: parseServingWeights(row.serving_weights_g),
     barcode: row.barcode,
     source: row.source as Food['source'],
     createdAt: row.created_at,
@@ -46,8 +89,8 @@ export class FoodRepository {
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
          fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
-         barcode, source, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         serving_weights_g, barcode, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
@@ -59,6 +102,7 @@ export class FoodRepository {
           food.servingQuantity ?? food.servingSizeG,
           food.servingUnit ?? 'g',
           food.servingDescription ?? null,
+          stringifyServingWeights(food.servingWeightsG),
           food.barcode,
           food.source,
           food.createdAt,
@@ -96,7 +140,7 @@ export class FoodRepository {
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
            fat_per_100g=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
-           serving_description=?, barcode=?, source=?
+           serving_description=?, serving_weights_g=?, barcode=?, source=?
        WHERE id=?`,
         [
           food.name,
@@ -108,6 +152,7 @@ export class FoodRepository {
           food.servingQuantity ?? food.servingSizeG,
           food.servingUnit ?? 'g',
           food.servingDescription ?? null,
+          stringifyServingWeights(food.servingWeightsG),
           food.barcode,
           food.source,
           food.id,

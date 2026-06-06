@@ -1,6 +1,6 @@
 import type { IFoodSearchService } from './FoodSearchService';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
-import type { Food } from '@/types';
+import type { Food, ServingUnit } from '@/types';
 
 const OPEN_FOOD_FACTS_BASE_URL = 'https://world.openfoodfacts.org';
 const PAGE_SIZE = 12;
@@ -43,6 +43,22 @@ function productName(product: OpenFoodFactsProduct): string {
   return [brand, name].filter(Boolean).join(' - ') || 'Open Food Facts product';
 }
 
+function parseServingUnit(text?: string): { quantity: number; unit: ServingUnit } | null {
+  const normalized = text?.trim().toLowerCase();
+  if (!normalized) return null;
+  const quantity = Number(normalized.match(/^\d+(?:\.\d+)?/)?.[0] ?? 1);
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+
+  if (/\bfl\.?\s*oz\b|\bfluid ounce/.test(normalized)) return { quantity, unit: 'fl_oz' };
+  if (/\btbsp\b|\btablespoon/.test(normalized)) return { quantity, unit: 'tbsp' };
+  if (/\btsp\b|\bteaspoon/.test(normalized)) return { quantity, unit: 'tsp' };
+  if (/\bcup/.test(normalized)) return { quantity, unit: 'cup' };
+  if (/\bsmall\b/.test(normalized)) return { quantity, unit: 'small' };
+  if (/\bmedium\b/.test(normalized)) return { quantity, unit: 'medium' };
+  if (/\blarge\b/.test(normalized)) return { quantity, unit: 'large' };
+  return null;
+}
+
 export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food | null {
   const barcode = product.code?.trim();
   const nutriments = product.nutriments ?? {};
@@ -56,6 +72,11 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     typeof product.serving_quantity === 'number' && product.serving_quantity > 0
       ? product.serving_quantity
       : null;
+  const servingUnit = parseServingUnit(product.serving_size);
+  const servingWeightsG =
+    servingUnit && servingQuantity
+      ? { [servingUnit.unit]: servingQuantity / servingUnit.quantity }
+      : null;
 
   return {
     id: `openfoodfacts-${barcode}`,
@@ -65,9 +86,10 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     carbsPer100g: numberOrZero(nutriments.carbohydrates_100g),
     fatPer100g: numberOrZero(nutriments.fat_100g),
     servingSizeG: servingQuantity,
-    servingQuantity,
-    servingUnit: 'g',
+    servingQuantity: servingUnit?.quantity ?? servingQuantity,
+    servingUnit: servingUnit?.unit ?? 'g',
     servingDescription: product.serving_size?.trim() || null,
+    servingWeightsG,
     barcode,
     source: 'openfoodfacts',
     createdAt: new Date().toISOString(),

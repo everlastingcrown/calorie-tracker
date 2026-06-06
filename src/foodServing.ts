@@ -99,19 +99,39 @@ export function servingQuantityToGrams({
   unit,
   servingSizeG,
   servingUnit,
+  servingWeightsG,
 }: {
   foodName: string;
   quantity: number;
   unit: ServingUnit;
   servingSizeG?: number | null;
   servingUnit?: ServingUnit | null;
+  servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
 }): number {
   if (unit === 'g') return quantity;
+  const sourceUnitGrams = servingWeightsG?.[unit];
+  if (sourceUnitGrams != null && sourceUnitGrams > 0) return quantity * sourceUnitGrams;
   const gramsPerUnit =
     servingUnit === unit && servingSizeG != null && servingSizeG > 0
       ? servingSizeG
       : servingGramsForUnit(foodName, unit);
   return quantity * gramsPerUnit;
+}
+
+export function availableServingUnitOptions(
+  food: Pick<Food, 'source' | 'servingUnit' | 'servingWeightsG'> | null | undefined
+): Array<{ unit: ServingUnit; label: string }> {
+  if (!food || food.source === 'user') return SERVING_UNIT_OPTIONS;
+
+  const availableUnits = new Set<ServingUnit>(['g']);
+  for (const option of SERVING_UNIT_OPTIONS) {
+    const grams = food.servingWeightsG?.[option.unit];
+    if (grams != null && grams > 0) availableUnits.add(option.unit);
+  }
+
+  if (food.servingUnit && food.servingUnit !== 'g') availableUnits.add(food.servingUnit);
+
+  return SERVING_UNIT_OPTIONS.filter((option) => availableUnits.has(option.unit));
 }
 
 export function formatServingQuantity(quantity: number): string {

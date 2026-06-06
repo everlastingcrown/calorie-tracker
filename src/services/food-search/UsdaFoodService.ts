@@ -1,6 +1,6 @@
 import type { IFoodSearchService } from './FoodSearchService';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
-import type { Food } from '@/types';
+import type { Food, ServingUnit } from '@/types';
 
 const USDA_BASE_URL = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -28,6 +28,7 @@ interface UsdaSearchFood {
   description: string;
   servingSize?: number;
   servingSizeUnit?: string;
+  householdServingFullText?: string;
   foodNutrients: UsdaNutrient[];
 }
 
@@ -43,12 +44,40 @@ function toTitleCase(str: string): string {
   return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function servingSizeToGrams(servingSize?: number, servingSizeUnit?: string): number | null {
+  if (typeof servingSize !== 'number' || servingSize <= 0) return null;
+  const unit = servingSizeUnit?.trim().toLowerCase();
+  if (unit === 'g' || unit === 'gram' || unit === 'grams') return servingSize;
+  if (unit === 'ml' || unit === 'milliliter' || unit === 'milliliters') return servingSize;
+  if (unit === 'oz' || unit === 'ounce' || unit === 'ounces') return servingSize * 28.3495;
+  if (unit === 'fl oz' || unit === 'floz' || unit === 'fluid ounce' || unit === 'fluid ounces') {
+    return servingSize * 29.5735;
+  }
+  return null;
+}
+
+function parseHouseholdServingUnit(text?: string): { quantity: number; unit: ServingUnit } | null {
+  const normalized = text?.trim().toLowerCase();
+  if (!normalized) return null;
+  const quantity = Number(normalized.match(/^\d+(?:\.\d+)?/)?.[0] ?? 1);
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+
+  if (/\bfl\.?\s*oz\b|\bfluid ounce/.test(normalized)) return { quantity, unit: 'fl_oz' };
+  if (/\btbsp\b|\btablespoon/.test(normalized)) return { quantity, unit: 'tbsp' };
+  if (/\btsp\b|\bteaspoon/.test(normalized)) return { quantity, unit: 'tsp' };
+  if (/\bcup/.test(normalized)) return { quantity, unit: 'cup' };
+  if (/\bsmall\b/.test(normalized)) return { quantity, unit: 'small' };
+  if (/\bmedium\b/.test(normalized)) return { quantity, unit: 'medium' };
+  if (/\blarge\b/.test(normalized)) return { quantity, unit: 'large' };
+  return null;
+}
+
 export function usdaFoodToFood(food: UsdaSearchFood): Food {
-  const servingSizeG =
-    typeof food.servingSize === 'number' &&
-    food.servingSize > 0 &&
-    food.servingSizeUnit?.toLowerCase() === 'g'
-      ? food.servingSize
+  const servingSizeG = servingSizeToGrams(food.servingSize, food.servingSizeUnit);
+  const householdServing = parseHouseholdServingUnit(food.householdServingFullText);
+  const servingWeightsG =
+    householdServing && servingSizeG
+      ? { [householdServing.unit]: servingSizeG / householdServing.quantity }
       : null;
 
   return {
@@ -59,9 +88,11 @@ export function usdaFoodToFood(food: UsdaSearchFood): Food {
     carbsPer100g: getNutrient(food.foodNutrients, NUTRIENT_CARBS),
     fatPer100g: getNutrient(food.foodNutrients, NUTRIENT_FAT),
     servingSizeG,
-    servingQuantity: servingSizeG,
-    servingUnit: 'g',
-    servingDescription: servingSizeG ? `${servingSizeG} g` : null,
+    servingQuantity: householdServing?.quantity ?? servingSizeG,
+    servingUnit: householdServing?.unit ?? 'g',
+    servingDescription:
+      food.householdServingFullText ?? (servingSizeG ? `${servingSizeG} g` : null),
+    servingWeightsG,
     barcode: null,
     source: 'usda',
     createdAt: new Date().toISOString(),
