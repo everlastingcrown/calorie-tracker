@@ -98,15 +98,19 @@ export function servingQuantityToGrams({
   quantity,
   unit,
   servingSizeG,
+  servingUnit,
 }: {
   foodName: string;
   quantity: number;
   unit: ServingUnit;
   servingSizeG?: number | null;
+  servingUnit?: ServingUnit | null;
 }): number {
   if (unit === 'g') return quantity;
   const gramsPerUnit =
-    servingSizeG != null && servingSizeG > 0 ? servingSizeG : servingGramsForUnit(foodName, unit);
+    servingUnit === unit && servingSizeG != null && servingSizeG > 0
+      ? servingSizeG
+      : servingGramsForUnit(foodName, unit);
   return quantity * gramsPerUnit;
 }
 

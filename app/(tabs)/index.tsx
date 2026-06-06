@@ -997,6 +997,7 @@ export default function DiaryScreen() {
         quantity: servingQuantity,
         unit: libraryFoodUnit,
         servingSizeG: foodToLog.servingSizeG,
+        servingUnit: foodToLog.servingUnit,
       });
 
       const entry: DiaryEntry = {
@@ -1063,6 +1064,7 @@ export default function DiaryScreen() {
       quantity: servingQuantity,
       unit: editUnit,
       servingSizeG: food.servingSizeG,
+      servingUnit: food.servingUnit,
     });
     try {
       updateEntry({
@@ -1091,6 +1093,7 @@ export default function DiaryScreen() {
               quantity: parseFloat(editQuantity),
               unit: editUnit,
               servingSizeG: editFood.servingSizeG,
+              servingUnit: editFood.servingUnit,
             })) /
             100
         )

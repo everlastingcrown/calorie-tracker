@@ -45,8 +45,21 @@ describe('servingQuantityToGrams', () => {
         quantity: 2,
         unit: 'cup',
         servingSizeG: 55,
+        servingUnit: 'cup',
       })
     ).toBe(110);
+  });
+
+  it('does not reuse a stored serving size for a different serving unit', () => {
+    expect(
+      servingQuantityToGrams({
+        foodName: 'Milk',
+        quantity: 2,
+        unit: 'tbsp',
+        servingSizeG: 240,
+        servingUnit: 'cup',
+      })
+    ).toBe(30);
   });
 });
 

@@ -556,6 +556,7 @@ export default function SearchScreen() {
       quantity: servingQuantity,
       unit: quickAddUnit,
       servingSizeG: quickAddFood.servingSizeG,
+      servingUnit: quickAddFood.servingUnit,
     });
     const entry: DiaryEntry = {
       id: generateId(),
@@ -587,6 +588,7 @@ export default function SearchScreen() {
               quantity: parseFloat(quickAddQuantity),
               unit: quickAddUnit,
               servingSizeG: quickAddFood.servingSizeG,
+              servingUnit: quickAddFood.servingUnit,
             })) /
             100
         )
@@ -1117,6 +1119,7 @@ export default function SearchScreen() {
                         quantity: parseFloat(quickAddQuantity),
                         unit: quickAddUnit,
                         servingSizeG: quickAddFood.servingSizeG,
+                        servingUnit: quickAddFood.servingUnit,
                       })
                     : 0,
                 })}
