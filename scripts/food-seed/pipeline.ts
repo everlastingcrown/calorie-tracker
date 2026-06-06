@@ -4,11 +4,12 @@ import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import * as XLSXModule from 'xlsx';
 
-type Provider = 'usda_foundation' | 'usda_sr_legacy' | 'ausnut';
+type Provider = 'usda_foundation' | 'usda_sr_legacy' | 'ausnut' | 'afcd';
 
 export interface FoodSeedBuildArgs {
   usdaDir: string;
   ausnutDir: string;
+  afcdDir?: string;
   outputDir: string;
 }
 
@@ -21,7 +22,7 @@ export interface SeedFood {
   fatPer100g: number;
   servingSizeG: number | null;
   barcode: string | null;
-  source: 'usda' | 'ausnut' | 'openfoodfacts' | 'user' | 'quick_add';
+  source: 'usda' | 'ausnut' | 'afcd' | 'openfoodfacts' | 'user' | 'quick_add';
   createdAt: string;
 }
 
@@ -45,7 +46,7 @@ export interface SeedStagingRecord {
 
 interface ParsedSource {
   sourceId: string;
-  provider: 'usda' | 'ausnut';
+  provider: 'usda' | 'ausnut' | 'afcd';
   releaseDate: string | null;
   license: string;
   inputFiles: string[];
@@ -123,9 +124,10 @@ const AUSNUT_HEADER_MATCHERS = {
     /^food[_\s-]*id$/i,
     /^food[_\s-]*code$/i,
     /^survey[_\s-]*food[_\s-]*id$/i,
+    /^public[_\s-]*food[_\s-]*key$/i,
   ],
   foodName: [/^food$/i, /^food[_\s-]*name$/i, /^food[_\s-]*description$/i],
-  energyKj: [/^energy.*kj/i, /^kj$/i],
+  energyKj: [/^energy.*dietary fibre.*kj/i, /^energy.*kj/i, /^kj$/i],
   protein: [/^protein/i],
   carbs: [/^carbohydrate/i, /^available carbohydrate/i],
   fat: [/^fat[, ]*total/i, /^total fat/i],
@@ -249,9 +251,16 @@ function createStagingRecord(
   };
 }
 
+function seedSourceForProvider(provider: Provider): SeedFood['source'] {
+  if (provider === 'usda_foundation' || provider === 'usda_sr_legacy') return 'usda';
+  return provider;
+}
+
 function buildSeedFood(record: SeedStagingRecord, generatedAt: string): SeedFood {
+  const source = seedSourceForProvider(record.provider);
+
   return {
-    id: `${record.provider.startsWith('usda') ? 'usda' : 'ausnut'}-${record.providerId}`,
+    id: `${source}-${record.providerId}`,
     name: record.name,
     caloriesPer100g: record.caloriesPer100g ?? 0,
     proteinPer100g: record.proteinPer100g ?? 0,
@@ -259,7 +268,7 @@ function buildSeedFood(record: SeedStagingRecord, generatedAt: string): SeedFood
     fatPer100g: record.fatPer100g ?? 0,
     servingSizeG: record.servingSizeG,
     barcode: record.barcode,
-    source: record.provider === 'ausnut' ? 'ausnut' : 'usda',
+    source,
     createdAt: generatedAt,
   };
 }
@@ -463,7 +472,7 @@ async function* streamCsv(filePath: string): AsyncGenerator<Record<string, strin
 function findHeaderKey(row: Record<string, unknown>, matchers: readonly RegExp[]): string {
   const keys = Object.keys(row);
   const matched = keys.find((key) => {
-    const normalized = key.trim().toLowerCase();
+    const normalized = key.trim().toLowerCase().replace(/\s+/g, ' ');
     return matchers.some((matcher) => matcher.test(normalized));
   });
   if (!matched) {
@@ -769,6 +778,94 @@ async function parseAusnutDirectory(ausnutDir: string): Promise<ParsedSource[]> 
   return [parsed];
 }
 
+async function parseAfcdDirectory(afcdDir: string): Promise<ParsedSource[]> {
+  const files = await listWorkbookFiles(afcdDir);
+  const detailsPath = findWorkbook(files, [/food details/i], 'AFCD food details');
+  const nutrientsPath = findWorkbook(
+    files,
+    [/nutrient profiles/i, /nutrient file/i],
+    'AFCD nutrient profiles'
+  );
+
+  const detailsRows = readWorkbookRows(detailsPath);
+  const nutrientRows = readWorkbookRows(nutrientsPath);
+
+  const nutrientsByFood = new Map<
+    string,
+    { calories: number | null; protein: number | null; carbs: number | null; fat: number | null }
+  >();
+  for (const row of nutrientRows) {
+    const providerId = String(valueForHeader(row, AUSNUT_HEADER_MATCHERS.foodId) ?? '').trim();
+    if (!providerId) continue;
+    const caloriesKj = parseNumber(valueForHeader(row, AUSNUT_HEADER_MATCHERS.energyKj));
+    const protein = parseNumber(valueForHeader(row, AUSNUT_HEADER_MATCHERS.protein));
+    const carbs = parseNumber(valueForHeader(row, AUSNUT_HEADER_MATCHERS.carbs));
+    const fat = parseNumber(valueForHeader(row, AUSNUT_HEADER_MATCHERS.fat));
+
+    nutrientsByFood.set(providerId, {
+      calories: caloriesKj != null ? roundNumber(caloriesKj * 0.239005736) : null,
+      protein,
+      carbs,
+      fat,
+    });
+  }
+
+  const parsed: ParsedSource = {
+    sourceId: 'afcd-release-3',
+    provider: 'afcd',
+    releaseDate: '2025-12-23',
+    license: 'CC BY 4.0',
+    inputFiles: [detailsPath, nutrientsPath],
+    stagingRecords: [],
+    rejectedRows: [],
+  };
+
+  for (const row of detailsRows) {
+    const providerId = String(valueForHeader(row, AUSNUT_HEADER_MATCHERS.foodId) ?? '').trim();
+    const rawName = String(valueForHeader(row, AUSNUT_HEADER_MATCHERS.foodName) ?? '').trim();
+    if (!providerId || !rawName) continue;
+
+    const nutrients = nutrientsByFood.get(providerId) ?? {
+      calories: null,
+      protein: null,
+      carbs: null,
+      fat: null,
+    };
+
+    const record = createStagingRecord({
+      provider: 'afcd',
+      providerId,
+      name: normalizeDisplayName(rawName),
+      brandName: null,
+      region: 'au',
+      caloriesPer100g: nutrients.calories,
+      proteinPer100g: nutrients.protein,
+      carbsPer100g: nutrients.carbs,
+      fatPer100g: nutrients.fat,
+      servingSizeG: null,
+      servingDescription: null,
+      barcode: null,
+      sourceUpdatedAt: parsed.releaseDate,
+      warnings: [],
+    });
+
+    const rejectionReason = shouldRejectRecord(record);
+    if (rejectionReason) {
+      parsed.rejectedRows.push({
+        provider: 'afcd',
+        providerId,
+        reason: rejectionReason,
+        name: record.name,
+      });
+      continue;
+    }
+
+    parsed.stagingRecords.push(record);
+  }
+
+  return [parsed];
+}
+
 async function buildManifest(
   sources: ParsedSource[],
   seedFoods: SeedFood[],
@@ -820,6 +917,11 @@ export function parseBuildArgs(args: string[]): FoodSeedBuildArgs {
       index += 1;
       continue;
     }
+    if (arg === '--afcd-dir' && next) {
+      options.afcdDir = next;
+      index += 1;
+      continue;
+    }
     if (arg === '--output-dir' && next) {
       options.outputDir = next;
       index += 1;
@@ -829,7 +931,7 @@ export function parseBuildArgs(args: string[]): FoodSeedBuildArgs {
 
   if (!options.usdaDir || !options.ausnutDir || !options.outputDir) {
     throw new Error(
-      'Usage: npm run build:food-seed -- --usda-dir <path> --ausnut-dir <path> [--output-dir <path>]'
+      'Usage: npm run build:food-seed -- --usda-dir <path> --ausnut-dir <path> [--afcd-dir <path>] [--output-dir <path>]'
     );
   }
 
@@ -841,6 +943,7 @@ export async function buildFoodSeedArtifacts(args: FoodSeedBuildArgs): Promise<B
   const sources = [
     ...(await parseUsdaDirectory(args.usdaDir)),
     ...(await parseAusnutDirectory(args.ausnutDir)),
+    ...(args.afcdDir ? await parseAfcdDirectory(args.afcdDir) : []),
   ];
   const stagingRecords = sources.flatMap((source) => source.stagingRecords);
   const rejectedRows = sources.flatMap((source) => source.rejectedRows);
@@ -895,6 +998,7 @@ export const testExports = {
   dedupeSeedRecords,
   createStagingRecord,
   buildSeedFood,
+  parseAfcdDirectory,
   createManifestFileCollector,
   readManifestFileInfo,
   readWorkbookRows,

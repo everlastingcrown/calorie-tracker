@@ -3,6 +3,7 @@ import type { Food } from '@/types';
 const FOOD_SOURCE_LABELS: Record<Food['source'], string> = {
   user: 'My Foods',
   ausnut: 'Bundled Foods',
+  afcd: 'Bundled Foods',
   usda: 'USDA',
   openfoodfacts: 'Open Food Facts',
   quick_add: 'Quick Add',

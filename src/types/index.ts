@@ -1,4 +1,4 @@
-export type FoodSource = 'user' | 'openfoodfacts' | 'usda' | 'ausnut' | 'quick_add';
+export type FoodSource = 'user' | 'openfoodfacts' | 'usda' | 'ausnut' | 'afcd' | 'quick_add';
 export type ServingUnit = 'g' | 'cup' | 'tbsp' | 'tsp' | 'fl_oz' | 'small' | 'medium' | 'large';
 
 export interface Food {
