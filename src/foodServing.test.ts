@@ -1,4 +1,5 @@
 import {
+  availableServingUnitOptions,
   defaultServingQuantityG,
   defaultServingQuantityString,
   formatServingAmount,
@@ -45,8 +46,50 @@ describe('servingQuantityToGrams', () => {
         quantity: 2,
         unit: 'cup',
         servingSizeG: 55,
+        servingUnit: 'cup',
       })
     ).toBe(110);
+  });
+
+  it('does not reuse a stored serving size for a different serving unit', () => {
+    expect(
+      servingQuantityToGrams({
+        foodName: 'Milk',
+        quantity: 2,
+        unit: 'tbsp',
+        servingSizeG: 240,
+        servingUnit: 'cup',
+      })
+    ).toBe(30);
+  });
+
+  it('uses source-provided serving weights before generic references', () => {
+    expect(
+      servingQuantityToGrams({
+        foodName: 'Test cereal',
+        quantity: 2,
+        unit: 'cup',
+        servingWeightsG: { cup: 42 },
+      })
+    ).toBe(84);
+  });
+});
+
+describe('availableServingUnitOptions', () => {
+  it('allows every unit for user-created foods', () => {
+    expect(
+      availableServingUnitOptions({ source: 'user', servingUnit: 'g' }).map((o) => o.unit)
+    ).toEqual(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']);
+  });
+
+  it('limits source foods to grams and source-provided measurements', () => {
+    expect(
+      availableServingUnitOptions({
+        source: 'usda',
+        servingUnit: 'cup',
+        servingWeightsG: { cup: 236 },
+      }).map((o) => o.unit)
+    ).toEqual(['g', 'cup']);
   });
 });
 

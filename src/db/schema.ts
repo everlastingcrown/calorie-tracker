@@ -85,6 +85,7 @@ function addServingUnitColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'serving_quantity', 'serving_quantity REAL');
   addColumnIfMissing(db, 'foods', 'serving_unit', "serving_unit TEXT NOT NULL DEFAULT 'g'");
   addColumnIfMissing(db, 'foods', 'serving_description', 'serving_description TEXT');
+  addColumnIfMissing(db, 'foods', 'serving_weights_g', 'serving_weights_g TEXT');
   addColumnIfMissing(db, 'diary_entries', 'serving_quantity', 'serving_quantity REAL');
   addColumnIfMissing(db, 'diary_entries', 'serving_unit', 'serving_unit TEXT');
 }
@@ -120,6 +121,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       serving_quantity REAL,
       serving_unit TEXT NOT NULL DEFAULT 'g',
       serving_description TEXT,
+      serving_weights_g TEXT,
       barcode TEXT,
       source TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL

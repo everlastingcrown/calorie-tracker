@@ -61,6 +61,7 @@ import {
 } from '@/eatAgain';
 import {
   SERVING_UNIT_OPTIONS,
+  availableServingUnitOptions,
   defaultServingInputString,
   defaultServingQuantityG,
   defaultServingUnit,
@@ -997,6 +998,8 @@ export default function DiaryScreen() {
         quantity: servingQuantity,
         unit: libraryFoodUnit,
         servingSizeG: foodToLog.servingSizeG,
+        servingUnit: foodToLog.servingUnit,
+        servingWeightsG: foodToLog.servingWeightsG,
       });
 
       const entry: DiaryEntry = {
@@ -1063,6 +1066,8 @@ export default function DiaryScreen() {
       quantity: servingQuantity,
       unit: editUnit,
       servingSizeG: food.servingSizeG,
+      servingUnit: food.servingUnit,
+      servingWeightsG: food.servingWeightsG,
     });
     try {
       updateEntry({
@@ -1091,6 +1096,8 @@ export default function DiaryScreen() {
               quantity: parseFloat(editQuantity),
               unit: editUnit,
               servingSizeG: editFood.servingSizeG,
+              servingUnit: editFood.servingUnit,
+              servingWeightsG: editFood.servingWeightsG,
             })) /
             100
         )
@@ -2632,7 +2639,7 @@ export default function DiaryScreen() {
                 />
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-                  {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+                  {availableServingUnitOptions(selectedLibraryFood).map(({ unit, label }, idx) => (
                     <TouchableOpacity
                       key={unit}
                       onPress={() => {
@@ -2945,7 +2952,7 @@ export default function DiaryScreen() {
             />
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {SERVING_UNIT_OPTIONS.map(({ unit, label }, idx) => (
+              {availableServingUnitOptions(editFood).map(({ unit, label }, idx) => (
                 <TouchableOpacity
                   key={unit}
                   onPress={() => {

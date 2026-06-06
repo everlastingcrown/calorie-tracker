@@ -16,9 +16,11 @@ function createMockDb({
         return userProfileColumns.map((name) => ({ name }));
       }
       if (sql.includes('PRAGMA table_info(foods)')) {
-        return ['serving_quantity', 'serving_unit', 'serving_description'].map((name) => ({
-          name,
-        }));
+        return ['serving_quantity', 'serving_unit', 'serving_description', 'serving_weights_g'].map(
+          (name) => ({
+            name,
+          })
+        );
       }
       if (sql.includes('PRAGMA table_info(diary_entries)')) {
         return ['serving_quantity', 'serving_unit'].map((name) => ({ name }));
