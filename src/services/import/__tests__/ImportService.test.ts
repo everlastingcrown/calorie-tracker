@@ -248,6 +248,19 @@ describe('ImportService', () => {
       expect(result.foodsImported).toBe(1);
     });
 
+    it('accepts AFCD foods as imported seed provenance', () => {
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          foods: [{ ...validV2Backup.foods[0], id: 'afcd-F002258', source: 'afcd' }],
+        })
+      );
+
+      const result = service.importData(raw, 'overwrite');
+
+      expect(result.foodsImported).toBe(1);
+    });
+
     it('throws when a diary entry has an invalid mealType', () => {
       const badBackup = {
         ...validV2Backup,

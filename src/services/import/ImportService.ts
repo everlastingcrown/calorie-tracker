@@ -60,7 +60,7 @@ function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every(isString);
 }
 
-const FOOD_SOURCES = ['user', 'openfoodfacts', 'usda', 'ausnut', 'quick_add'] as const;
+const FOOD_SOURCES = ['user', 'openfoodfacts', 'usda', 'ausnut', 'afcd', 'quick_add'] as const;
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const UNIT_TYPES = ['metric', 'imperial'] as const;
 const SERVING_UNITS: ServingUnit[] = [

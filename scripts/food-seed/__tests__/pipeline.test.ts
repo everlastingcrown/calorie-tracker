@@ -181,10 +181,12 @@ describe('buildFoodSeedArtifacts', () => {
     const rootDir = await makeTempDir('food-seed-');
     const usdaDir = path.join(rootDir, 'usda');
     const ausnutDir = path.join(rootDir, 'ausnut');
+    const afcdDir = path.join(rootDir, 'afcd');
     const outputDir = path.join(rootDir, 'output');
 
     await fs.mkdir(usdaDir, { recursive: true });
     await fs.mkdir(ausnutDir, { recursive: true });
+    await fs.mkdir(afcdDir, { recursive: true });
 
     await fs.writeFile(
       path.join(usdaDir, 'food.csv'),
@@ -261,10 +263,37 @@ describe('buildFoodSeedArtifacts', () => {
       ]
     );
 
-    const summary = await buildFoodSeedArtifacts({ usdaDir, ausnutDir, outputDir });
-    expect(summary.seedCount).toBe(2);
-    expect(summary.sourceCount).toBe(3);
-    expect(summary.rejectedCount).toBe(2);
+    await writeAusnutWorkbook(
+      afcdDir,
+      'AFCD Release 3 - Food Details.xlsx',
+      'Food details',
+      ['Public Food Key', 'Classification', 'Derivation', 'Food Name'],
+      [
+        ['F002258', 31302, 'Borrowed', 'Cardamom seed, dried, ground'],
+        ['F009999', 31302, 'Analysed', 'Incomplete AFCD Food'],
+      ]
+    );
+    await writeAusnutWorkbook(
+      afcdDir,
+      'AFCD Release 3 - Nutrient profiles.xlsx',
+      'All solids & liquids per 100 g',
+      [
+        'Public Food Key',
+        'Classification',
+        'Derivation',
+        'Food Name',
+        'Energy with dietary fibre, equated \r\n(kJ)',
+        'Protein \r\n(g)',
+        'Fat, total \r\n(g)',
+        'Available carbohydrate, without sugar alcohols \r\n(g)',
+      ],
+      [['F002258', 31302, 'Borrowed', 'Cardamom seed, dried, ground', 1236, 10.8, 6.7, 34.4]]
+    );
+
+    const summary = await buildFoodSeedArtifacts({ usdaDir, ausnutDir, afcdDir, outputDir });
+    expect(summary.seedCount).toBe(3);
+    expect(summary.sourceCount).toBe(4);
+    expect(summary.rejectedCount).toBe(3);
     expect(summary.duplicateCount).toBe(1);
 
     const seedFoods = JSON.parse(
@@ -276,22 +305,29 @@ describe('buildFoodSeedArtifacts', () => {
       servingSizeG: number | null;
       source: string;
     }[];
-    expect(seedFoods.map((food) => food.id)).toEqual(['usda-100', 'ausnut-200']);
-    expect(seedFoods[0].name).toBe('Chicken Breast');
-    expect(seedFoods[0].source).toBe('usda');
-    expect(seedFoods[1].caloriesPer100g).toBeCloseTo(119.5, 1);
-    expect(seedFoods[1].servingSizeG).toBe(250);
-    expect(seedFoods[1].source).toBe('ausnut');
+    expect(seedFoods.map((food) => food.id)).toEqual(['afcd-F002258', 'usda-100', 'ausnut-200']);
+    expect(seedFoods[0].source).toBe('afcd');
+    expect(seedFoods[0].caloriesPer100g).toBeCloseTo(295.41, 1);
+    expect(seedFoods[0].name).toBe('Cardamom seed, dried, ground');
+    expect(seedFoods[1].name).toBe('Chicken Breast');
+    expect(seedFoods[1].source).toBe('usda');
+    expect(seedFoods[2].caloriesPer100g).toBeCloseTo(119.5, 1);
+    expect(seedFoods[2].servingSizeG).toBe(250);
+    expect(seedFoods[2].source).toBe('ausnut');
 
     const manifest = JSON.parse(
       await fs.readFile(path.join(outputDir, 'foods.manifest.json'), 'utf8')
     ) as {
       totals: { seedCount: number; rejectedRowCount: number };
-      sources: { files: { sha256: string }[] }[];
+      sources: { provider: string; license: string; files: { sha256: string }[] }[];
     };
-    expect(manifest.totals.seedCount).toBe(2);
-    expect(manifest.totals.rejectedRowCount).toBe(2);
+    expect(manifest.totals.seedCount).toBe(3);
+    expect(manifest.totals.rejectedRowCount).toBe(3);
     expect(manifest.sources[0].files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(manifest.sources.at(-1)).toMatchObject({
+      provider: 'afcd',
+      license: 'CC BY 4.0',
+    });
 
     const qa = JSON.parse(await fs.readFile(path.join(outputDir, 'foods.qa.json'), 'utf8')) as {
       duplicateGroups: { normalizedName: string }[];
@@ -300,7 +336,7 @@ describe('buildFoodSeedArtifacts', () => {
     expect(qa.duplicateGroups).toEqual([
       { normalizedName: 'chicken breast', keptId: '100', droppedIds: ['101'] },
     ]);
-    expect(qa.rejectedRows.map((row) => row.providerId).sort()).toEqual(['102', '201']);
+    expect(qa.rejectedRows.map((row) => row.providerId).sort()).toEqual(['102', '201', 'F009999']);
   });
 });
 
@@ -316,12 +352,15 @@ describe('parseBuildArgs', () => {
         '/tmp/usda',
         '--ausnut-dir',
         '/tmp/ausnut',
+        '--afcd-dir',
+        '/tmp/afcd',
         '--output-dir',
         '/tmp/out',
       ])
     ).toEqual({
       usdaDir: '/tmp/usda',
       ausnutDir: '/tmp/ausnut',
+      afcdDir: '/tmp/afcd',
       outputDir: '/tmp/out',
     });
   });

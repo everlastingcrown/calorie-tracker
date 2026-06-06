@@ -21,15 +21,31 @@ export const AUSNUT_2023_DOWNLOADS = [
   },
 ] as const;
 
+export const AFCD_RELEASE_3_DOWNLOADS = [
+  {
+    url: 'https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Food%20Details.xlsx',
+    fileName: 'food details.xlsx',
+  },
+  {
+    url: 'https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20profiles.xlsx',
+    fileName: 'nutrient profiles.xlsx',
+  },
+] as const;
+
 export interface FoodSeedDownloadPlan {
   rootDir: string;
   usdaDir: string;
   ausnutDir: string;
+  afcdDir: string;
   usdaArchive: {
     url: string;
     filePath: string;
   };
   ausnutFiles: {
+    url: string;
+    filePath: string;
+  }[];
+  afcdFiles: {
     url: string;
     filePath: string;
   }[];
@@ -40,11 +56,13 @@ export function buildFoodSeedDownloadPlan(
 ): FoodSeedDownloadPlan {
   const usdaDir = path.join(rootDir, 'usda');
   const ausnutDir = path.join(rootDir, 'ausnut-2023');
+  const afcdDir = path.join(rootDir, 'afcd-release-3');
 
   return {
     rootDir,
     usdaDir,
     ausnutDir,
+    afcdDir,
     usdaArchive: {
       url: USDA_FOOD_DATA_CENTRAL_URL,
       filePath: path.join(usdaDir, USDA_FOOD_DATA_CENTRAL_ARCHIVE_NAME),
@@ -52,6 +70,10 @@ export function buildFoodSeedDownloadPlan(
     ausnutFiles: AUSNUT_2023_DOWNLOADS.map((download) => ({
       url: download.url,
       filePath: path.join(ausnutDir, download.fileName),
+    })),
+    afcdFiles: AFCD_RELEASE_3_DOWNLOADS.map((download) => ({
+      url: download.url,
+      filePath: path.join(afcdDir, download.fileName),
     })),
   };
 }

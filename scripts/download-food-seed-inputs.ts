@@ -34,6 +34,7 @@ async function main(): Promise<void> {
   await fs.mkdir(plan.rootDir, { recursive: true });
   await fs.mkdir(plan.usdaDir, { recursive: true });
   await fs.mkdir(plan.ausnutDir, { recursive: true });
+  await fs.mkdir(plan.afcdDir, { recursive: true });
 
   process.stdout.write(
     `Downloading USDA FoodData Central archive to ${plan.usdaArchive.filePath}\n`
@@ -44,6 +45,11 @@ async function main(): Promise<void> {
 
   for (const download of plan.ausnutFiles) {
     process.stdout.write(`Downloading AUSNUT workbook to ${download.filePath}\n`);
+    await downloadFile(download.url, download.filePath);
+  }
+
+  for (const download of plan.afcdFiles) {
+    process.stdout.write(`Downloading AFCD workbook to ${download.filePath}\n`);
     await downloadFile(download.url, download.filePath);
   }
 
