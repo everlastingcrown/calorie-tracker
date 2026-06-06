@@ -372,7 +372,10 @@ export default function HistoryScreen() {
           <TrendLineChart data={periodTotals} targetCalories={targetCalories} />
         </View>
 
-        <View className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+        <View
+          className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          testID="weekly-nutrition-card"
+        >
           <View className="mb-4 flex-row items-center justify-between">
             <Pressable
               accessibilityRole="button"
