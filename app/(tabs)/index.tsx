@@ -1845,88 +1845,6 @@ export default function DiaryScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Exercise */}
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-1.5 px-1">
-            <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-              Exercise
-            </Text>
-            {totalBurnCalories !== 0 && (
-              <Text className="text-xs text-blue-500 font-medium">
-                {formatSignedCalories(totalBurnCalories)} kcal
-              </Text>
-            )}
-          </View>
-          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-            {burnEntries.length === 0 ? (
-              <TouchableOpacity
-                onPress={() => openExerciseModal()}
-                className="px-4 py-3"
-                activeOpacity={0.6}
-                accessibilityLabel="Add exercise"
-                accessibilityRole="button"
-              >
-                <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
-                  No exercise logged
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              burnEntries
-                .slice()
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                .map((entry, idx) => {
-                  const burnDetails = getBurnDisplayDetails(entry, targetCalories);
-                  const canEditBurn = !burnDetails.isSyncedTotal;
-
-                  return (
-                    <View
-                      key={entry.id}
-                      className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
-                    >
-                      <TouchableOpacity
-                        className="flex-1 flex-row items-center"
-                        onPress={() => {
-                          if (canEditBurn) openExerciseModal(entry);
-                        }}
-                        activeOpacity={canEditBurn ? 0.6 : 1}
-                        accessibilityLabel={
-                          canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
-                        }
-                        accessibilityRole="button"
-                      >
-                        <View className="flex-1 mr-3">
-                          <Text
-                            className="text-gray-900 dark:text-gray-50 font-medium"
-                            numberOfLines={1}
-                          >
-                            {entry.name}
-                          </Text>
-                          <Text className="text-gray-400 text-xs mt-0.5">
-                            {burnDetails.isSyncedTotal
-                              ? burnDetails.explanation
-                              : `${entry.durationMinutes} min`}
-                          </Text>
-                        </View>
-                        <Text className="text-blue-500 font-semibold text-sm mr-3">
-                          {formatSignedCalories(Math.round(burnDetails.displayCalories))} kcal
-                        </Text>
-                        {canEditBurn && (
-                          <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
-                        )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteBurnEntry(entry.id)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Text className="text-red-400 text-base">✕</Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })
-            )}
-          </View>
-        </View>
-
         {MEAL_TYPES.map((mealType) => {
           const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
           const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
@@ -2107,6 +2025,88 @@ export default function DiaryScreen() {
             </View>
           );
         })}
+
+        {/* Exercise */}
+        <View className="mb-4">
+          <View className="flex-row items-center justify-between mb-1.5 px-1">
+            <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+              Exercise
+            </Text>
+            {totalBurnCalories !== 0 && (
+              <Text className="text-xs text-blue-500 font-medium">
+                {formatSignedCalories(totalBurnCalories)} kcal
+              </Text>
+            )}
+          </View>
+          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+            {burnEntries.length === 0 ? (
+              <TouchableOpacity
+                onPress={() => openExerciseModal()}
+                className="px-4 py-3"
+                activeOpacity={0.6}
+                accessibilityLabel="Add exercise"
+                accessibilityRole="button"
+              >
+                <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
+                  No exercise logged
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              burnEntries
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((entry, idx) => {
+                  const burnDetails = getBurnDisplayDetails(entry, targetCalories);
+                  const canEditBurn = !burnDetails.isSyncedTotal;
+
+                  return (
+                    <View
+                      key={entry.id}
+                      className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
+                    >
+                      <TouchableOpacity
+                        className="flex-1 flex-row items-center"
+                        onPress={() => {
+                          if (canEditBurn) openExerciseModal(entry);
+                        }}
+                        activeOpacity={canEditBurn ? 0.6 : 1}
+                        accessibilityLabel={
+                          canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
+                        }
+                        accessibilityRole="button"
+                      >
+                        <View className="flex-1 mr-3">
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
+                            {entry.name}
+                          </Text>
+                          <Text className="text-gray-400 text-xs mt-0.5">
+                            {burnDetails.isSyncedTotal
+                              ? burnDetails.explanation
+                              : `${entry.durationMinutes} min`}
+                          </Text>
+                        </View>
+                        <Text className="text-blue-500 font-semibold text-sm mr-3">
+                          {formatSignedCalories(Math.round(burnDetails.displayCalories))} kcal
+                        </Text>
+                        {canEditBurn && (
+                          <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDeleteBurnEntry(entry.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text className="text-red-400 text-base">✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })
+            )}
+          </View>
+        </View>
       </ScrollView>
 
       {/* Exercise button */}

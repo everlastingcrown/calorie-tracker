@@ -6,10 +6,27 @@ test.describe('Diary information density', () => {
 
     await expect(page.getByText('Today').first()).toBeVisible();
     await expect(page.getByText('net').first()).toBeVisible();
-    await expect(page.getByText('Exercise').first()).toBeVisible();
     await expect(page.getByText('Breakfast').first()).toBeVisible();
     await expect(page.getByText('Lunch').first()).toBeVisible();
     await expect(page.getByText('Dinner').first()).toBeVisible();
+    await expect(page.getByText('Exercise').first()).toBeAttached();
+
+    for (const meal of ['Breakfast', 'Lunch', 'Dinner']) {
+      const mealHeading = page.getByText(meal).first();
+      const exerciseHeading = page.getByText('Exercise').first();
+      const exerciseElement = await exerciseHeading.elementHandle();
+      if (!exerciseElement) throw new Error('Exercise heading was not measurable');
+
+      await expect
+        .poll(async () =>
+          mealHeading.evaluate(
+            (heading, exercise) =>
+              Boolean(heading.compareDocumentPosition(exercise) & Node.DOCUMENT_POSITION_FOLLOWING),
+            exerciseElement
+          )
+        )
+        .toBe(true);
+    }
 
     await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByText('Macros')).toHaveCount(0);
