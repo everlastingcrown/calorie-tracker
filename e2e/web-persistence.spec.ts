@@ -13,7 +13,7 @@ test.describe('Web persistence', () => {
     await expect(page.getByText('Current goal: 600 kcal/day')).toBeVisible();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('250');
     await page.getByRole('textbox', { name: /label input/i }).fill('reload snack');
     await page.getByRole('button', { name: /add to diary/i }).click();
