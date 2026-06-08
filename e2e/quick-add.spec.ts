@@ -1,15 +1,23 @@
 import { test, expect } from '@playwright/test';
 
+function globalQuickAddButton(page: import('@playwright/test').Page) {
+  return page.getByRole('button', { name: /^quick add calories$/i });
+}
+
+function quickAddModal(page: import('@playwright/test').Page) {
+  return page.getByTestId('quick-add-modal-sheet');
+}
+
 test.describe('Quick Add Calories', () => {
   test('quick-add button is visible on diary screen', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /quick add calories/i })).toBeVisible();
+    await expect(globalQuickAddButton(page)).toBeVisible();
   });
 
   test('opens quick-add modal when button is tapped', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /quick add calories/i }).click();
-    await expect(page.getByText('Quick Add')).toBeVisible();
+    await globalQuickAddButton(page).click();
+    await expect(quickAddModal(page).getByText('Quick Add', { exact: true })).toBeVisible();
     await expect(page.getByText('Log calories without a food item')).toBeVisible();
   });
 
@@ -17,7 +25,7 @@ test.describe('Quick Add Calories', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await globalQuickAddButton(page).click();
     await expect(page.getByRole('textbox', { name: /calories input/i })).toBeVisible();
     await expect(page.getByPlaceholder(/afternoon snack/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /add to diary/i })).toBeVisible();
@@ -25,27 +33,27 @@ test.describe('Quick Add Calories', () => {
 
   test('dismisses modal on cancel', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /quick add calories/i }).click();
-    await expect(page.getByText('Quick Add')).toBeVisible();
+    await globalQuickAddButton(page).click();
+    await expect(quickAddModal(page).getByText('Quick Add', { exact: true })).toBeVisible();
     await page.getByText('Cancel').click();
-    await expect(page.getByText('Quick Add')).not.toBeVisible();
+    await expect(quickAddModal(page)).not.toBeVisible();
   });
 
   test('keeps quick-add modal usable after entering and leaving an input', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await globalQuickAddButton(page).click();
 
     await page.getByRole('textbox', { name: /calories input/i }).fill('225');
     await page.getByText('Meal type').click();
 
-    await expect(page.getByText('Quick Add')).toBeVisible();
+    await expect(quickAddModal(page).getByText('Quick Add', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /add to diary/i })).toBeVisible();
     await expect(page.getByText('Cancel')).toBeVisible();
   });
 
   test('keeps quick-add actions visible while an input is focused', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await globalQuickAddButton(page).click();
 
     await page.getByRole('textbox', { name: /label input/i }).focus();
 
@@ -58,7 +66,7 @@ test.describe('Quick Add Calories', () => {
 
     // Record the current total before adding
     const totalBefore = await page
-      .getByRole('button', { name: /quick add calories/i })
+      .getByRole('button', { name: /^quick add calories$/i })
       .evaluate(() => {
         // just ensure we can read the page
         return 0;
@@ -66,13 +74,15 @@ test.describe('Quick Add Calories', () => {
     void totalBefore;
 
     // Open the quick-add modal
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await globalQuickAddButton(page).click();
     await expect(page.getByRole('textbox', { name: /calories input/i })).toBeVisible();
 
     // Enter 450 calories with a label and select Lunch
     await page.getByRole('textbox', { name: /calories input/i }).fill('450');
     await page.getByRole('textbox', { name: /label input/i }).fill('afternoon snack');
-    await page.getByRole('button', { name: /lunch/i }).click();
+    await quickAddModal(page)
+      .getByRole('button', { name: /^lunch$/i })
+      .click();
 
     // Submit
     await page.getByRole('button', { name: /add to diary/i }).click();
@@ -85,11 +95,26 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('450 kcal').first()).toBeVisible();
   });
 
+  test('meal quick-add button logs calories to that meal section', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /quick add calories to lunch/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('222');
+    await page.getByRole('textbox', { name: /label input/i }).fill('lunch quick calories');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    const lunchSection = page.getByTestId('meal-section-lunch');
+    await expect(lunchSection.getByText('lunch quick calories')).toBeVisible();
+    await expect(
+      lunchSection.getByRole('button', { name: /edit lunch quick calories/i })
+    ).toBeVisible();
+  });
+
   test('quick-added entry does not appear in the food library', async ({ page }) => {
     await page.goto('/');
 
     // Quick-add an entry
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await globalQuickAddButton(page).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
