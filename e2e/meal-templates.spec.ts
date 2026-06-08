@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Meal templates', () => {
   test('saves a diary meal as a template and logs it to another meal slot', async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('button', { name: /skip onboarding/i }).click();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /create new food manually/i }).click();
@@ -12,15 +13,15 @@ test.describe('Meal templates', () => {
     await page.getByText('Add to diary').last().click();
 
     await expect(page.getByText('Template Oats').first()).toBeVisible();
-    await page.getByText('Save', { exact: true }).first().click();
+    await page.getByRole('button', { name: /save breakfast as template/i }).click();
     await page.getByRole('textbox', { name: /meal name input/i }).fill('Regular Breakfast');
     await page.getByText('Save Meal').click();
     await expect(page.getByText('Regular Breakfast').first()).toBeVisible();
     await page.getByText('Close').click();
 
-    await page.getByText('‹').click();
+    await page.getByRole('button', { name: /previous day/i }).click();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
-    await page.getByText('Templates', { exact: true }).first().click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
     await expect(page.getByText('Breakfast Templates')).toBeVisible();
     await page.getByRole('button', { name: /log regular breakfast to breakfast/i }).click();
 
