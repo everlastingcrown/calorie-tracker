@@ -43,7 +43,7 @@ test.describe('Nutrition breakdown', () => {
   test('labels quick-added calories as unknown macro data', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 

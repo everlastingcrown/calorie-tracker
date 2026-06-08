@@ -795,6 +795,11 @@ export default function DiaryScreen() {
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
   }
 
+  function openQuickAddModal(mealType: MealType = 'snack') {
+    setQuickForm((current) => ({ ...current, mealType }));
+    setShowQuickAddModal(true);
+  }
+
   function applyExercisePreset(preset: ExercisePreset) {
     const duration = parseFloat(exerciseForm.durationMinutes);
     const calories = estimateExerciseCalories(preset.caloriesPerHour, duration);
@@ -1994,7 +1999,7 @@ export default function DiaryScreen() {
               suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
 
             return (
-              <View key={mealType} className="mb-4">
+              <View key={mealType} className="mb-4" testID={`meal-section-${mealType}`}>
                 <View className="flex-row items-center justify-between mb-1.5 px-1">
                   <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                     {MEAL_LABELS[mealType]}
@@ -2008,6 +2013,14 @@ export default function DiaryScreen() {
                     {mealCalories > 0 && (
                       <Text className="text-xs text-gray-400 mr-3">{mealCalories} kcal</Text>
                     )}
+                    <TouchableOpacity
+                      onPress={() => openQuickAddModal(mealType)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium mr-3">Quick add</Text>
+                    </TouchableOpacity>
                     {mealEntries.length > 0 && (
                       <TouchableOpacity
                         onPress={() => openSaveMealTemplate(mealType, mealEntries)}
@@ -2271,7 +2284,7 @@ export default function DiaryScreen() {
 
       {/* Quick-add calorie button */}
       <TouchableOpacity
-        onPress={() => setShowQuickAddModal(true)}
+        onPress={() => openQuickAddModal()}
         accessibilityLabel="Quick add calories"
         accessibilityRole="button"
         className="absolute bottom-6 right-24 w-14 h-14 bg-white dark:bg-gray-800 border-2 border-emerald-500 rounded-full items-center justify-center"

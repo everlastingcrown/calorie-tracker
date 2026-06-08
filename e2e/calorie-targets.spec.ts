@@ -18,7 +18,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('0% of 500 kcal')).toBeVisible();
     await expect(page.getByText('500 remaining')).toBeVisible();
 
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('450');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
@@ -28,7 +28,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
 
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('100');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
@@ -100,13 +100,13 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /save daily calorie target/i }).click();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByText('‹').click();
     await expect(page.getByText('Yesterday')).toBeVisible();
-    await page.getByRole('button', { name: /quick add calories/i }).click();
+    await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
