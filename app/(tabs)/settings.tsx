@@ -49,6 +49,7 @@ import {
   type TargetCalculatorResult,
   type TargetCalculatorSex,
 } from '@/utils/calorieTargets';
+import { formatHealthSyncStatus } from '@/utils/healthSyncStatus';
 import {
   GoogleDriveSyncService,
   type GoogleDriveSyncStatus,
@@ -167,10 +168,7 @@ function formatFitStatus(
   lastSyncedAt: string | null,
   lastError: string | null
 ): string {
-  if (lastError) return lastError;
-  if (!signedIn) return 'Not connected.';
-  if (lastSyncedAt) return `Synced ${formatExportDate(lastSyncedAt)}.`;
-  return 'Ready to sync.';
+  return formatHealthSyncStatus(signedIn, lastSyncedAt, lastError);
 }
 
 function formatGarminStatus(
@@ -178,10 +176,7 @@ function formatGarminStatus(
   lastSyncedAt: string | null,
   lastError: string | null
 ): string {
-  if (lastError) return lastError;
-  if (!connected) return 'Not connected.';
-  if (lastSyncedAt) return `Synced ${formatExportDate(lastSyncedAt)}.`;
-  return 'Ready to sync.';
+  return formatHealthSyncStatus(connected, lastSyncedAt, lastError);
 }
 
 function parseOptionalMacroTarget(value: string): number | null | undefined {
