@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 interface TableInfoRow {
   name: string;
@@ -101,6 +101,14 @@ function addBurnSourceColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'burn_entries', 'source_name', 'source_name TEXT');
 }
 
+function addFoodSeedMetadataColumns(db: SQLiteDatabase): void {
+  addColumnIfMissing(db, 'foods', 'country_code', 'country_code TEXT');
+  addColumnIfMissing(db, 'foods', 'brand_name', 'brand_name TEXT');
+  addColumnIfMissing(db, 'foods', 'image_url', 'image_url TEXT');
+  addColumnIfMissing(db, 'foods', 'license', 'license TEXT');
+  addColumnIfMissing(db, 'foods', 'source_updated_at', 'source_updated_at TEXT');
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -124,6 +132,11 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       serving_weights_g TEXT,
       barcode TEXT,
       source TEXT NOT NULL DEFAULT 'user',
+      country_code TEXT,
+      brand_name TEXT,
+      image_url TEXT,
+      license TEXT,
+      source_updated_at TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -261,4 +274,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   migrateMealComboItemsForeignKeys(db);
   addServingUnitColumns(db);
   addBurnSourceColumns(db);
+  addFoodSeedMetadataColumns(db);
 }

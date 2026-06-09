@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { withDatabaseErrorHandling } from './errors';
-import { initialiseSchema } from './schema';
+import { seedBundledFoods } from './seedFoods';
+import { CURRENT_SCHEMA_VERSION, initialiseSchema } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
@@ -10,6 +11,7 @@ export function getDatabase(): SQLite.SQLiteDatabase {
       const database = SQLite.openDatabaseSync('calorie_tracker.db');
       database.execSync('PRAGMA foreign_keys = ON');
       initialiseSchema(database);
+      seedBundledFoods(database, CURRENT_SCHEMA_VERSION);
       return database;
     });
   }

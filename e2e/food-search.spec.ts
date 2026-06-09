@@ -5,6 +5,27 @@ async function openChooseFromLibrary(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: /add food to diary/i }).click();
 }
 
+async function finishOnboardingWithSeedFoods(page: import('@playwright/test').Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: /finish onboarding/i }).click();
+  await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
+}
+
+async function stubEmptyNetworkSearch(page: import('@playwright/test').Page) {
+  await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ foods: [] }),
+    })
+  );
+  await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ products: [] }),
+    })
+  );
+}
+
 test.describe('Diary food database search', () => {
   test('removes the standalone Search tab', async ({ page }) => {
     await page.goto('/');
@@ -22,7 +43,9 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /create new food manually/i })).toBeVisible();
   });
 
-  test('searches bundled foods from add food', async ({ page }) => {
+  test('searches seeded library foods from add food', async ({ page }) => {
+    await stubEmptyNetworkSearch(page);
+    await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('acai bowl');

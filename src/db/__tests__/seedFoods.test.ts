@@ -1,0 +1,102 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { seedBundledFoods } from '../seedFoods';
+
+jest.mock('@/data/foodSeed', () => ({
+  bundledFoodSeed: [
+    {
+      id: 'usda-seed-oatmeal',
+      name: 'Oatmeal, cooked',
+      caloriesPer100g: 71,
+      proteinPer100g: 2.5,
+      carbsPer100g: 12,
+      fatPer100g: 1.5,
+      servingSizeG: 240,
+      servingQuantity: 1,
+      servingUnit: 'cup',
+      servingDescription: '1 cup cooked',
+      servingWeightsG: { cup: 240 },
+      barcode: null,
+      source: 'usda',
+      countryCode: 'US',
+      brandName: null,
+      imageUrl: null,
+      license: 'CC0-1.0',
+      sourceUpdatedAt: '2026-04-01T00:00:00.000Z',
+      createdAt: '2026-05-28T00:00:00.000Z',
+    },
+    {
+      id: 'afcd-seed-apple',
+      name: 'Apple',
+      caloriesPer100g: 52,
+      proteinPer100g: 0.3,
+      carbsPer100g: 13.8,
+      fatPer100g: 0.2,
+      servingSizeG: 182,
+      barcode: null,
+      source: 'afcd',
+      createdAt: '2026-05-28T00:00:00.000Z',
+    },
+  ],
+}));
+
+function createMockDb(seedVersion: string | null = null): SQLiteDatabase {
+  return {
+    getFirstSync: jest.fn(() => (seedVersion ? { value: seedVersion } : null)),
+    runSync: jest.fn(),
+    withTransactionSync: jest.fn((callback: () => void) => callback()),
+  } as unknown as SQLiteDatabase;
+}
+
+describe('seedBundledFoods', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('skips seed insertion when the current schema version has already been seeded', () => {
+    const db = createMockDb('4');
+
+    seedBundledFoods(db, 4);
+
+    expect(db.withTransactionSync).not.toHaveBeenCalled();
+    expect(db.runSync).not.toHaveBeenCalled();
+  });
+
+  it('bulk upserts bundled seed foods and records the seeded schema version', () => {
+    const db = createMockDb();
+
+    seedBundledFoods(db, 4);
+
+    expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenCalledTimes(3);
+    expect(db.runSync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('ON CONFLICT(id) DO UPDATE SET'),
+      [
+        'usda-seed-oatmeal',
+        'Oatmeal, cooked',
+        71,
+        2.5,
+        12,
+        1.5,
+        240,
+        1,
+        'cup',
+        '1 cup cooked',
+        JSON.stringify({ cup: 240 }),
+        null,
+        'usda',
+        'US',
+        null,
+        null,
+        'CC0-1.0',
+        '2026-04-01T00:00:00.000Z',
+        '2026-05-28T00:00:00.000Z',
+      ]
+    );
+    expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_seed_schema_version',
+      '4',
+      expect.any(String),
+    ]);
+  });
+});
