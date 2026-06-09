@@ -15,6 +15,7 @@ import Constants from 'expo-constants';
 import * as AuthSession from 'expo-auth-session';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Google from 'expo-auth-session/providers/google';
+import { router } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
@@ -1533,6 +1534,23 @@ export default function SettingsScreen() {
             accessibilityLabel="Open source repository"
           >
             <Text className="text-white font-semibold text-base">Open source repository</Text>
+          </Pressable>
+        </View>
+
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            About
+          </Text>
+          <Text className="text-xs text-gray-400 mb-3">
+            Review bundled and on-demand food database licenses.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/settings/data-sources')}
+            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="button"
+            accessibilityLabel="Open data sources"
+          >
+            <Text className="text-white font-semibold text-base">Data Sources</Text>
           </Pressable>
         </View>
 
