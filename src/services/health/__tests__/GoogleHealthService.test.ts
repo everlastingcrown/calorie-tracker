@@ -5,6 +5,7 @@ const mockHealthConnect = {
   initialize: jest.fn(),
   requestPermission: jest.fn(),
   aggregateRecord: jest.fn(),
+  readRecords: jest.fn(),
   SdkAvailabilityStatus: {
     SDK_UNAVAILABLE: 1,
     SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2,
@@ -21,6 +22,7 @@ describe('GoogleHealthService', () => {
     jest.clearAllMocks();
     mockHealthConnect.getSdkStatus.mockResolvedValue(3);
     mockHealthConnect.initialize.mockResolvedValue(true);
+    mockHealthConnect.readRecords.mockResolvedValue({ records: [] });
   });
 
   it('requests Health Connect calorie permissions', async () => {
@@ -62,6 +64,7 @@ describe('GoogleHealthService', () => {
         date: '2026-04-14',
         source: 'Garmin Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
+        sourceSyncedAt: null,
       },
     ]);
     expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
@@ -98,7 +101,47 @@ describe('GoogleHealthService', () => {
         date: '2026-04-14',
         source: 'Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
+        sourceSyncedAt: null,
       },
+    ]);
+  });
+
+  it('uses Garmin record metadata for source sync time', async () => {
+    mockHealthConnect.aggregateRecord
+      .mockResolvedValueOnce({
+        ACTIVE_CALORIES_TOTAL: { inKilocalories: 345.6 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      })
+      .mockResolvedValueOnce({
+        ENERGY_TOTAL: { inKilocalories: 2045.2 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      });
+    mockHealthConnect.readRecords.mockResolvedValueOnce({ records: [] }).mockResolvedValueOnce({
+      records: [
+        {
+          endTime: '2026-04-15T00:00:00.000Z',
+          metadata: {
+            dataOrigin: 'com.other.app',
+            lastModifiedTime: '2026-04-14T23:30:00.000Z',
+          },
+        },
+        {
+          endTime: '2026-04-15T00:00:00.000Z',
+          metadata: {
+            dataOrigin: 'com.garmin.android.apps.connectmobile',
+            lastModifiedTime: '2026-04-14T18:15:00.000Z',
+          },
+        },
+      ],
+    });
+
+    await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
+      expect.objectContaining({
+        type: 'total_calories',
+        source: 'Garmin Health Connect',
+        endAt: '2026-04-15T00:00:00.000Z',
+        sourceSyncedAt: '2026-04-14T18:15:00.000Z',
+      }),
     ]);
   });
 });
