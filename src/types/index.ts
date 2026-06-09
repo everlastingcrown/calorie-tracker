@@ -81,6 +81,7 @@ export interface HealthReading {
   date: string; // YYYY-MM-DD
   source: string;
   endAt?: string | null; // ISO 8601
+  sourceSyncedAt?: string | null; // ISO 8601
 }
 
 export interface MealCombo {

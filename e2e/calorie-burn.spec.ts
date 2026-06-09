@@ -55,6 +55,7 @@ test.describe('Calorie burn manual entry', () => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       const syncedAt = `${date}T12:00:00.000Z`;
+      const importedAt = `${date}T23:59:00.000Z`;
 
       window.localStorage.setItem(
         'calorie-tracker:targets',
@@ -78,7 +79,7 @@ test.describe('Calorie burn manual entry', () => {
             date,
             durationMinutes: 0,
             caloriesBurned: 1300,
-            createdAt: syncedAt,
+            createdAt: importedAt,
             sourceType: 'synced_total_calories',
             syncedAt,
             sourceName: 'Google Fit',
