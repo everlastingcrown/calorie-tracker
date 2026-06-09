@@ -1,6 +1,5 @@
 import { openFoodFactsService, usdaFoodService } from './index';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
-import { bundledFoodSeed } from '@/data/bundledFoodSeed';
 import type { IFoodSearchService } from './FoodSearchService';
 import type { Food } from '@/types';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
@@ -102,7 +101,7 @@ function searchResultsSection(foods: Food[]): FoodSearchSection {
 export class UnifiedFoodSearchService {
   constructor(
     private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
-    private bundledFoods: Food[] = bundledFoodSeed
+    private bundledFoods: Food[] = []
   ) {}
 
   getLocalSections({

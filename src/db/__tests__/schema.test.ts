@@ -16,11 +16,19 @@ function createMockDb({
         return userProfileColumns.map((name) => ({ name }));
       }
       if (sql.includes('PRAGMA table_info(foods)')) {
-        return ['serving_quantity', 'serving_unit', 'serving_description', 'serving_weights_g'].map(
-          (name) => ({
-            name,
-          })
-        );
+        return [
+          'serving_quantity',
+          'serving_unit',
+          'serving_description',
+          'serving_weights_g',
+          'country_code',
+          'brand_name',
+          'image_url',
+          'license',
+          'source_updated_at',
+        ].map((name) => ({
+          name,
+        }));
       }
       if (sql.includes('PRAGMA table_info(diary_entries)')) {
         return ['serving_quantity', 'serving_unit'].map((name) => ({ name }));
@@ -92,6 +100,21 @@ describe('initialiseSchema', () => {
     expect(createSchemaSql).toContain("source_type TEXT NOT NULL DEFAULT 'manual'");
     expect(createSchemaSql).toContain('synced_at TEXT');
     expect(createSchemaSql).toContain('source_name TEXT');
+  });
+
+  it('stores provenance metadata for seeded foods', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain('country_code TEXT');
+    expect(createSchemaSql).toContain('brand_name TEXT');
+    expect(createSchemaSql).toContain('image_url TEXT');
+    expect(createSchemaSql).toContain('license TEXT');
+    expect(createSchemaSql).toContain('source_updated_at TEXT');
   });
 
   it('creates indexes for diary and burn history queries', () => {

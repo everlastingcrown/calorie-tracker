@@ -16,7 +16,7 @@ import {
   Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { bundledFoodSeed } from '@/data/bundledFoodSeed';
+import { bundledFoodSeed } from '@/data/foodSeed';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';

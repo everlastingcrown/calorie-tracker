@@ -15,6 +15,11 @@ export interface Food {
   servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
   barcode: string | null;
   source: FoodSource;
+  countryCode?: string | null;
+  brandName?: string | null;
+  imageUrl?: string | null;
+  license?: string | null;
+  sourceUpdatedAt?: string | null; // ISO 8601
   createdAt: string; // ISO 8601
 }
 

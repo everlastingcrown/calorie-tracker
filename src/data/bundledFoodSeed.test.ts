@@ -1,4 +1,4 @@
-import { bundledFoodSeed } from './bundledFoodSeed';
+import { bundledFoodSeed } from './foodSeed';
 
 const commonFoodSeed = bundledFoodSeed.filter((food) => food.id.startsWith('usda-common-'));
 

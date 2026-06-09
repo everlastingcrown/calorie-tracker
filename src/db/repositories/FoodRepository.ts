@@ -28,6 +28,11 @@ interface FoodRow {
   serving_weights_g: string | null;
   barcode: string | null;
   source: string;
+  country_code: string | null;
+  brand_name: string | null;
+  image_url: string | null;
+  license: string | null;
+  source_updated_at: string | null;
   created_at: string;
 }
 
@@ -76,6 +81,11 @@ function rowToFood(row: FoodRow): Food {
     servingWeightsG: parseServingWeights(row.serving_weights_g),
     barcode: row.barcode,
     source: row.source as Food['source'],
+    countryCode: row.country_code ?? null,
+    brandName: row.brand_name ?? null,
+    imageUrl: row.image_url ?? null,
+    license: row.license ?? null,
+    sourceUpdatedAt: row.source_updated_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -89,8 +99,9 @@ export class FoodRepository {
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
          fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
-         serving_weights_g, barcode, source, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         serving_weights_g, barcode, source, country_code, brand_name, image_url, license,
+         source_updated_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
@@ -105,6 +116,11 @@ export class FoodRepository {
           stringifyServingWeights(food.servingWeightsG),
           food.barcode,
           food.source,
+          food.countryCode ?? null,
+          food.brandName ?? null,
+          food.imageUrl ?? null,
+          food.license ?? null,
+          food.sourceUpdatedAt ?? null,
           food.createdAt,
         ]
       );
@@ -140,7 +156,8 @@ export class FoodRepository {
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
            fat_per_100g=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
-           serving_description=?, serving_weights_g=?, barcode=?, source=?
+           serving_description=?, serving_weights_g=?, barcode=?, source=?,
+           country_code=?, brand_name=?, image_url=?, license=?, source_updated_at=?
        WHERE id=?`,
         [
           food.name,
@@ -155,6 +172,11 @@ export class FoodRepository {
           stringifyServingWeights(food.servingWeightsG),
           food.barcode,
           food.source,
+          food.countryCode ?? null,
+          food.brandName ?? null,
+          food.imageUrl ?? null,
+          food.license ?? null,
+          food.sourceUpdatedAt ?? null,
           food.id,
         ]
       );

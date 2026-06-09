@@ -1,14 +1,20 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SQLite from 'expo-sqlite';
 import { getDatabase, _resetDatabaseForTesting } from '../database';
-import { initialiseSchema } from '../schema';
+import { seedBundledFoods } from '../seedFoods';
+import { CURRENT_SCHEMA_VERSION, initialiseSchema } from '../schema';
 
 jest.mock('expo-sqlite', () => ({
   openDatabaseSync: jest.fn(),
 }));
 
 jest.mock('../schema', () => ({
+  CURRENT_SCHEMA_VERSION: 4,
   initialiseSchema: jest.fn(),
+}));
+
+jest.mock('../seedFoods', () => ({
+  seedBundledFoods: jest.fn(),
 }));
 
 describe('getDatabase', () => {
@@ -22,14 +28,18 @@ describe('getDatabase', () => {
     (SQLite.openDatabaseSync as jest.Mock).mockReturnValue(mockDb);
   });
 
-  it('enables foreign key enforcement before initialising schema', () => {
+  it('enables foreign keys, initialises schema, then seeds bundled foods', () => {
     getDatabase();
 
     expect(SQLite.openDatabaseSync).toHaveBeenCalledWith('calorie_tracker.db');
     expect(mockDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
     expect(initialiseSchema).toHaveBeenCalledWith(mockDb);
+    expect(seedBundledFoods).toHaveBeenCalledWith(mockDb, CURRENT_SCHEMA_VERSION);
     expect((mockDb.execSync as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
       (initialiseSchema as jest.Mock).mock.invocationCallOrder[0]
+    );
+    expect((initialiseSchema as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      (seedBundledFoods as jest.Mock).mock.invocationCallOrder[0]
     );
   });
 });
