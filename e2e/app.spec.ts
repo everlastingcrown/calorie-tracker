@@ -58,11 +58,11 @@ test.describe('Tab navigation', () => {
       .first()
       .click();
 
-    const googleFitSection = page.getByText('Google Fit sync');
-    await expect(googleFitSection).not.toBeInViewport();
+    const garminSection = page.getByText('Garmin sync');
+    await expect(garminSection).not.toBeInViewport();
     await page.mouse.move(195, 260);
-    await page.mouse.wheel(0, 900);
-    await expect(googleFitSection).toBeInViewport();
+    await page.mouse.wheel(0, 1800);
+    await expect(garminSection).toBeInViewport();
   });
 
   test('navigates to History tab', async ({ page }) => {
