@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-06-09T00:00:00.000Z",
+  "sources": [
+    {
+      "id": "usda",
+      "name": "USDA FoodData Central",
+      "licenseType": "Public domain",
+      "originalSourceUrl": "https://fdc.nal.usda.gov/download-datasets",
+      "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker/tree/main/assets",
+      "foodCount": 65,
+      "usage": "bundled",
+      "attribution": "Bundled USDA records are derived from FoodData Central, a public domain data source from the U.S. Department of Agriculture."
+    },
+    {
+      "id": "ausnut",
+      "name": "FSANZ AUSNUT 2023",
+      "licenseType": "CC BY 4.0",
+      "originalSourceUrl": "https://www.foodstandards.gov.au/science-data/monitoringnutrients/ausnut",
+      "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker/tree/main/assets",
+      "foodCount": 207,
+      "usage": "bundled",
+      "attribution": "Bundled Australian food records are derived from AUSNUT 2023 data published by Food Standards Australia New Zealand."
+    },
+    {
+      "id": "openfoodfacts",
+      "name": "Open Food Facts",
+      "licenseType": "ODbL 1.0",
+      "originalSourceUrl": "https://world.openfoodfacts.org/",
+      "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker",
+      "foodCount": 0,
+      "usage": "on_demand",
+      "attribution": "Open Food Facts product data is available under ODbL 1.0. The app does not bundle an Open Food Facts-derived database; selected foods are stored locally on the user's device."
+    }
+  ]
+}
