@@ -1,13 +1,31 @@
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
-function loadPreferencesModule() {
+const mockDb = {
+  getFirstSync: jest.fn(),
+  runSync: jest.fn(),
+};
+
+function loadPreferencesModule({
+  platform = 'web',
+  locales = [{ regionCode: 'AU', languageRegionCode: 'AU', languageTag: 'en-AU' }],
+}: {
+  platform?: string;
+  locales?: Array<{
+    regionCode?: string | null;
+    languageRegionCode?: string | null;
+    languageTag?: string;
+  }>;
+} = {}) {
   jest.doMock('@/db/database', () => ({
-    getDatabase: jest.fn(),
+    getDatabase: jest.fn(() => mockDb),
+  }));
+  jest.doMock('expo-localization', () => ({
+    getLocales: jest.fn(() => locales),
   }));
   jest.doMock('react-native', () => {
     return {
       Platform: {
-        OS: 'web',
+        OS: platform,
       },
     };
   });
@@ -17,11 +35,12 @@ function loadPreferencesModule() {
 describe('preferencesStore web persistence', () => {
   beforeEach(() => {
     jest.resetModules();
+    jest.clearAllMocks();
     installMockLocalStorage();
     globalThis.localStorage.clear();
   });
 
-  it('loads default preferences when none are stored', () => {
+  it('detects and stores the country from the device locale when none is stored', () => {
     const { usePreferencesStore } = loadPreferencesModule();
 
     usePreferencesStore.getState().loadPreferences();
@@ -30,8 +49,41 @@ describe('preferencesStore web persistence', () => {
       units: 'imperial',
       measurementSystem: 'metric',
       theme: 'system',
-      countryCode: null,
+      countryCode: 'AU',
     });
+    expect(
+      JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
+    ).toEqual({
+      units: 'imperial',
+      measurementSystem: 'metric',
+      theme: 'system',
+      countryCode: 'AU',
+    });
+  });
+
+  it('falls back to the locale language tag when the region code is unavailable', () => {
+    const { detectCountryCodeFromDeviceLocale } = loadPreferencesModule({
+      locales: [{ regionCode: null, languageRegionCode: null, languageTag: 'en-HK' }],
+    });
+
+    expect(detectCountryCodeFromDeviceLocale()).toBe('HK');
+  });
+
+  it('preserves an explicit empty country preference', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({
+        units: 'imperial',
+        measurementSystem: 'metric',
+        theme: 'system',
+        countryCode: null,
+      })
+    );
+    const { usePreferencesStore } = loadPreferencesModule();
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.countryCode).toBeNull();
   });
 
   it('persists unit, measurement, theme, and country preferences to web storage', () => {
@@ -68,5 +120,23 @@ describe('preferencesStore web persistence', () => {
 
     expect(formatEnergy(2000, 'imperial')).toBe('2000 kcal');
     expect(formatEnergy(2000, 'metric')).toBe('8368 kJ');
+  });
+
+  it('detects and stores the country in native preferences when no country row exists', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockReturnValue(null);
+    const { usePreferencesStore } = loadPreferencesModule({
+      platform: 'ios',
+      locales: [{ regionCode: 'US', languageRegionCode: 'US', languageTag: 'en-US' }],
+    });
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.countryCode).toBe('US');
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'countryCode',
+      'US',
+      expect.any(String),
+    ]);
   });
 });
