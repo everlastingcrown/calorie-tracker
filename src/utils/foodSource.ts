@@ -6,6 +6,7 @@ const FOOD_SOURCE_LABELS: Record<Food['source'], string> = {
   afcd: 'Bundled Foods',
   usda: 'USDA',
   openfoodfacts: 'Open Food Facts',
+  branded_database: 'Branded Foods',
   quick_add: 'Quick Add',
 };
 

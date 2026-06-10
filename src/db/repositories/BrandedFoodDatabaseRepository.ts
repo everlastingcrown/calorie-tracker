@@ -1,0 +1,136 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { withDatabaseErrorHandling } from '@/db/errors';
+import type { Food, InstalledFoodDatabase } from '@/types';
+
+interface InstalledFoodDatabaseRow {
+  id: string;
+  country_code: string;
+  country_name: string;
+  version: string;
+  food_count: number;
+  source: string;
+  license: string | null;
+  sha256: string;
+  size_bytes: number | null;
+  installed_at: string;
+  updated_at: string;
+}
+
+function stringifyServingWeights(weights: Food['servingWeightsG']): string | null {
+  return weights ? JSON.stringify(weights) : null;
+}
+
+function rowToInstalledDatabase(row: InstalledFoodDatabaseRow): InstalledFoodDatabase {
+  return {
+    id: row.id,
+    countryCode: row.country_code,
+    countryName: row.country_name,
+    version: row.version,
+    foodCount: row.food_count,
+    source: row.source,
+    license: row.license,
+    sha256: row.sha256,
+    sizeBytes: row.size_bytes,
+    installedAt: row.installed_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export class BrandedFoodDatabaseRepository {
+  constructor(private db: SQLiteDatabase) {}
+
+  findInstalled(): InstalledFoodDatabase[] {
+    return withDatabaseErrorHandling('load installed food databases', () => {
+      const rows = this.db.getAllSync<InstalledFoodDatabaseRow>(
+        'SELECT * FROM installed_food_databases ORDER BY country_name ASC'
+      );
+      return rows.map(rowToInstalledDatabase);
+    });
+  }
+
+  install(database: InstalledFoodDatabase, foods: Food[]): void {
+    withDatabaseErrorHandling('install branded food database', () => {
+      this.db.withTransactionSync(() => {
+        for (const food of foods) {
+          this.db.runSync(
+            `INSERT INTO foods
+              (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
+               fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
+               serving_weights_g, barcode, source, country_code, brand_name, image_url, license,
+               source_updated_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               name=excluded.name,
+               calories_per_100g=excluded.calories_per_100g,
+               protein_per_100g=excluded.protein_per_100g,
+               carbs_per_100g=excluded.carbs_per_100g,
+               fat_per_100g=excluded.fat_per_100g,
+               serving_size_g=excluded.serving_size_g,
+               serving_quantity=excluded.serving_quantity,
+               serving_unit=excluded.serving_unit,
+               serving_description=excluded.serving_description,
+               serving_weights_g=excluded.serving_weights_g,
+               barcode=excluded.barcode,
+               source=excluded.source,
+               country_code=excluded.country_code,
+               brand_name=excluded.brand_name,
+               image_url=excluded.image_url,
+               license=excluded.license,
+               source_updated_at=excluded.source_updated_at`,
+            [
+              food.id,
+              food.name,
+              food.caloriesPer100g,
+              food.proteinPer100g,
+              food.carbsPer100g,
+              food.fatPer100g,
+              food.servingSizeG,
+              food.servingQuantity ?? food.servingSizeG,
+              food.servingUnit ?? 'g',
+              food.servingDescription ?? null,
+              stringifyServingWeights(food.servingWeightsG),
+              food.barcode,
+              food.source,
+              food.countryCode ?? database.countryCode,
+              food.brandName ?? null,
+              food.imageUrl ?? null,
+              food.license ?? database.license,
+              food.sourceUpdatedAt ?? null,
+              food.createdAt,
+            ]
+          );
+        }
+
+        this.db.runSync(
+          `INSERT INTO installed_food_databases
+            (id, country_code, country_name, version, food_count, source, license, sha256,
+             size_bytes, installed_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             country_code=excluded.country_code,
+             country_name=excluded.country_name,
+             version=excluded.version,
+             food_count=excluded.food_count,
+             source=excluded.source,
+             license=excluded.license,
+             sha256=excluded.sha256,
+             size_bytes=excluded.size_bytes,
+             updated_at=excluded.updated_at`,
+          [
+            database.id,
+            database.countryCode,
+            database.countryName,
+            database.version,
+            database.foodCount,
+            database.source,
+            database.license,
+            database.sha256,
+            database.sizeBytes,
+            database.installedAt,
+            database.updatedAt,
+          ]
+        );
+      });
+    });
+  }
+}

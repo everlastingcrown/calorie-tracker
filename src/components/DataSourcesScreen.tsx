@@ -1,18 +1,47 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import {
+  BrandedFoodDatabaseService,
+  type BrandedFoodDatabaseManifestItem,
+  type BrandedFoodDatabaseProgress,
+} from '@/services/food-database';
+import type { InstalledFoodDatabase } from '@/types';
 
 interface DataSourcesScreenProps {
   attributions?: FoodSourceAttribution[];
+  brandedDatabaseService?: BrandedFoodDatabaseService;
   onBack?: () => void;
 }
 
-export function DataSourcesScreen({
+interface DataSourcesScreenContentProps {
+  attributions: FoodSourceAttribution[];
+  availableDatabases: BrandedFoodDatabaseManifestItem[];
+  databaseError: string | null;
+  installProgress: BrandedFoodDatabaseProgress | null;
+  installedDatabases: InstalledFoodDatabase[];
+  installingDatabaseId: string | null;
+  loadingDatabases: boolean;
+  onBack?: () => void;
+  onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
+  onRetryDatabases: () => void;
+}
+
+export function DataSourcesScreenContent({
   attributions = foodSourceAttributions,
+  availableDatabases,
+  databaseError,
+  installProgress,
+  installedDatabases,
+  installingDatabaseId,
+  loadingDatabases,
   onBack,
-}: DataSourcesScreenProps) {
+  onInstallDatabase,
+  onRetryDatabases,
+}: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
@@ -22,6 +51,7 @@ export function DataSourcesScreen({
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = '#9ca3af';
+  const installedById = new Map(installedDatabases.map((database) => [database.id, database]));
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor }} testID="data-sources-screen">
@@ -51,6 +81,90 @@ export function DataSourcesScreen({
         <Text className="text-sm mb-4" style={{ color: labelColor }}>
           Food search and bundled foods use these source databases and licenses.
         </Text>
+
+        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+          <View className="flex-row items-start justify-between mb-2">
+            <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
+              Branded food databases
+            </Text>
+            <Text className="text-xs font-semibold" style={{ color: mutedColor }}>
+              Optional
+            </Text>
+          </View>
+          {loadingDatabases ? (
+            <Text className="text-sm" style={{ color: labelColor }}>
+              Loading available databases...
+            </Text>
+          ) : (
+            <View>
+              {availableDatabases.length === 0 && !databaseError ? (
+                <Text className="text-sm" style={{ color: labelColor }}>
+                  No branded databases are available right now.
+                </Text>
+              ) : null}
+              {availableDatabases.map((database) => {
+                const installed = installedById.get(database.id);
+                const isInstalling = installingDatabaseId === database.id;
+                let progressLabel = `${database.foodCount.toLocaleString()} foods`;
+                if (installed) {
+                  progressLabel = `Installed ${installed.version} (${installed.foodCount.toLocaleString()} foods)`;
+                }
+                if (isInstalling) {
+                  progressLabel = 'Downloading...';
+                  if (installProgress?.stage === 'validating') progressLabel = 'Validating...';
+                  if (installProgress?.stage === 'installing') progressLabel = 'Installing...';
+                }
+                return (
+                  <View
+                    key={database.id}
+                    className="border-t py-3"
+                    style={{ borderColor: cardStyle.borderColor }}
+                  >
+                    <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                      {database.countryName}
+                    </Text>
+                    <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
+                      {progressLabel}
+                    </Text>
+                    <Pressable
+                      onPress={() => onInstallDatabase(database)}
+                      disabled={isInstalling}
+                      className="rounded-xl px-3 py-2 items-center border"
+                      style={{
+                        borderColor: '#10b981',
+                        backgroundColor: isInstalling ? '#d1d5db' : '#059669',
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Download ${database.countryName} branded food database`}
+                    >
+                      <Text className="text-sm font-semibold text-white">
+                        {installed ? 'Update database' : 'Download database'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+              {databaseError ? (
+                <View className="mt-3">
+                  <Text className="text-sm mb-2" style={{ color: '#dc2626' }}>
+                    {databaseError}
+                  </Text>
+                  <Pressable
+                    onPress={onRetryDatabases}
+                    className="rounded-xl px-3 py-2 self-start border"
+                    style={{ borderColor: cardStyle.borderColor }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry branded food database load"
+                  >
+                    <Text className="text-sm font-semibold" style={{ color: labelColor }}>
+                      Retry
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
 
         {attributions.map((source) => (
           <View key={source.id} className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
@@ -96,5 +210,81 @@ export function DataSourcesScreen({
         ))}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+export function DataSourcesScreen({
+  attributions = foodSourceAttributions,
+  brandedDatabaseService,
+  onBack,
+}: DataSourcesScreenProps) {
+  const service = useMemo(
+    () => brandedDatabaseService ?? new BrandedFoodDatabaseService(),
+    [brandedDatabaseService]
+  );
+  const [availableDatabases, setAvailableDatabases] = useState<BrandedFoodDatabaseManifestItem[]>(
+    []
+  );
+  const [installedDatabases, setInstalledDatabases] = useState<InstalledFoodDatabase[]>([]);
+  const [loadingDatabases, setLoadingDatabases] = useState(true);
+  const [databaseError, setDatabaseError] = useState<string | null>(null);
+  const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
+  const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+
+  const loadBrandedDatabases = useCallback(async () => {
+    setLoadingDatabases(true);
+    setDatabaseError(null);
+    try {
+      const [manifest, installed] = await Promise.all([
+        service.fetchManifest(),
+        Promise.resolve(service.getInstalledDatabases()),
+      ]);
+      setAvailableDatabases(manifest.databases);
+      setInstalledDatabases(installed);
+    } catch (error) {
+      setDatabaseError(error instanceof Error ? error.message : 'Could not load databases.');
+    } finally {
+      setLoadingDatabases(false);
+    }
+  }, [service]);
+
+  useEffect(() => {
+    let isMounted = true;
+    void Promise.resolve().then(() => {
+      if (isMounted) void loadBrandedDatabases();
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [loadBrandedDatabases]);
+
+  const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
+    setInstallingDatabaseId(database.id);
+    setDatabaseError(null);
+    setInstallProgress(null);
+    try {
+      await service.install(database, setInstallProgress);
+      setInstalledDatabases(service.getInstalledDatabases());
+    } catch (error) {
+      setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
+    } finally {
+      setInstallingDatabaseId(null);
+      setInstallProgress(null);
+    }
+  };
+
+  return (
+    <DataSourcesScreenContent
+      attributions={attributions}
+      availableDatabases={availableDatabases}
+      databaseError={databaseError}
+      installedDatabases={installedDatabases}
+      installingDatabaseId={installingDatabaseId}
+      installProgress={installProgress}
+      loadingDatabases={loadingDatabases}
+      onBack={onBack}
+      onInstallDatabase={(database) => void installDatabase(database)}
+      onRetryDatabases={() => void loadBrandedDatabases()}
+    />
   );
 }

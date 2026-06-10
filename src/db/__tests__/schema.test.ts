@@ -117,6 +117,22 @@ describe('initialiseSchema', () => {
     expect(createSchemaSql).toContain('source_updated_at TEXT');
   });
 
+  it('stores installed branded database metadata for update checks', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const installedDatabaseSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('installed_food_databases'));
+    expect(installedDatabaseSql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
+    expect(installedDatabaseSql).toContain('version TEXT NOT NULL');
+    expect(installedDatabaseSql).toContain('food_count INTEGER NOT NULL');
+    expect(installedDatabaseSql).toContain('sha256 TEXT NOT NULL');
+  });
+
   it('creates indexes for diary and burn history queries', () => {
     const db = createMockDb({
       userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
@@ -158,11 +174,11 @@ describe('initialiseSchema', () => {
 
     initialiseSchema(db);
 
-    expect(db.execSync).toHaveBeenCalledWith(
-      expect.stringContaining('meal_combo_items_with_foreign_keys')
-    );
-    expect(db.execSync).toHaveBeenLastCalledWith(
-      expect.stringContaining('CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id')
+    const mealComboMigrationSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('meal_combo_items_with_foreign_keys'));
+    expect(mealComboMigrationSql).toContain(
+      'CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id'
     );
   });
 });

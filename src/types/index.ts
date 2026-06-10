@@ -1,4 +1,11 @@
-export type FoodSource = 'user' | 'openfoodfacts' | 'usda' | 'ausnut' | 'afcd' | 'quick_add';
+export type FoodSource =
+  | 'user'
+  | 'openfoodfacts'
+  | 'usda'
+  | 'ausnut'
+  | 'afcd'
+  | 'branded_database'
+  | 'quick_add';
 export type ServingUnit = 'g' | 'cup' | 'tbsp' | 'tsp' | 'fl_oz' | 'small' | 'medium' | 'large';
 
 export interface Food {
@@ -111,4 +118,18 @@ export interface FoodSuggestion {
   foodId: string;
   coCount: number;
   avgQuantityG: number;
+}
+
+export interface InstalledFoodDatabase {
+  id: string;
+  countryCode: string;
+  countryName: string;
+  version: string;
+  foodCount: number;
+  source: string;
+  license: string | null;
+  sha256: string;
+  sizeBytes: number | null;
+  installedAt: string; // ISO 8601
+  updatedAt: string; // ISO 8601
 }
