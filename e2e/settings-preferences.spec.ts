@@ -14,6 +14,7 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('button', { name: /use kJ units/i }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('button', { name: /use AU food country/i }).click();
     await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
     await expect(page.getByTestId('settings-screen')).toHaveCSS(
       'background-color',
@@ -70,6 +71,7 @@ test.describe('Settings preferences', () => {
       units: 'metric',
       measurementSystem: 'metric',
       theme: 'dark',
+      countryCode: 'AU',
     });
   });
 

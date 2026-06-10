@@ -26,6 +26,7 @@ import { useMealComboStore } from '@/stores/mealComboStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
@@ -281,6 +282,7 @@ export default function DiaryScreen() {
     dismissSuggestion,
     clearSuggestions,
   } = useSuggestionStore();
+  const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
 
   const quickAddLabelRef = useRef<TextInput>(null);
 
@@ -647,8 +649,9 @@ export default function DiaryScreen() {
         query: libraryFoodQuery,
         personalFoods: foods,
         usageStats,
+        userCountryCode: countryCode,
       }),
-    [foods, libraryFoodQuery, usageStats]
+    [countryCode, foods, libraryFoodQuery, usageStats]
   );
   const librarySearchSections = useMemo(
     () =>
@@ -942,7 +945,8 @@ export default function DiaryScreen() {
         searchTerm,
         true,
         libraryLocalSections.flatMap((section) => section.foods),
-        usageStats
+        usageStats,
+        countryCode
       );
       if (runId === librarySearchRun.current) {
         setLibraryNetworkSections(result.sections);

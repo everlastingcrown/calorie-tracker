@@ -35,6 +35,7 @@ import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import {
   formatEnergy,
+  type CountryCodePreference,
   type MeasurementSystemPreference,
   type ThemePreference,
   type UnitPreference,
@@ -88,6 +89,13 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
+];
+
+const FOOD_COUNTRY_OPTIONS: Array<{ value: CountryCodePreference; label: string }> = [
+  { value: null, label: 'None' },
+  { value: 'AU', label: 'AU' },
+  { value: 'HK', label: 'HK' },
+  { value: 'US', label: 'US' },
 ];
 
 const SEX_OPTIONS: Array<{ value: TargetCalculatorSex; label: string }> = [
@@ -345,6 +353,7 @@ export default function SettingsScreen() {
     setUnitsPreference,
     setMeasurementSystemPreference,
     setThemePreference,
+    setCountryCodePreference,
   } = usePreferencesStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const addEntry = useBurnStore((state) => state.addEntry);
@@ -1397,6 +1406,44 @@ export default function SettingsScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Use ${option.label} theme`}
+                >
+                  <Text
+                    className="font-semibold"
+                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text
+            className="text-sm font-medium mb-2 mt-4"
+            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+          >
+            Food country
+          </Text>
+          <View className="flex-row">
+            {FOOD_COUNTRY_OPTIONS.map((option, index) => {
+              const selected = preferences.countryCode === option.value;
+              const rounded =
+                index === 0
+                  ? 'rounded-l-xl'
+                  : index === FOOD_COUNTRY_OPTIONS.length - 1
+                    ? 'rounded-r-xl'
+                    : '';
+              return (
+                <Pressable
+                  key={option.value ?? 'none'}
+                  onPress={() => setCountryCodePreference(option.value)}
+                  className={`flex-1 py-3 items-center border ${rounded}`}
+                  style={{
+                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${option.label} food country`}
                 >
                   <Text
                     className="font-semibold"

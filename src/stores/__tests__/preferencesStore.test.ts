@@ -30,15 +30,17 @@ describe('preferencesStore web persistence', () => {
       units: 'imperial',
       measurementSystem: 'metric',
       theme: 'system',
+      countryCode: null,
     });
   });
 
-  it('persists unit, measurement, and theme preferences to web storage', () => {
+  it('persists unit, measurement, theme, and country preferences to web storage', () => {
     const { usePreferencesStore } = loadPreferencesModule();
 
     usePreferencesStore.getState().setUnitsPreference('metric');
     usePreferencesStore.getState().setMeasurementSystemPreference('imperial');
     usePreferencesStore.getState().setThemePreference('dark');
+    usePreferencesStore.getState().setCountryCodePreference('AU');
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -46,6 +48,7 @@ describe('preferencesStore web persistence', () => {
       units: 'metric',
       measurementSystem: 'imperial',
       theme: 'dark',
+      countryCode: 'AU',
     });
 
     jest.resetModules();
@@ -56,6 +59,7 @@ describe('preferencesStore web persistence', () => {
       units: 'metric',
       measurementSystem: 'imperial',
       theme: 'dark',
+      countryCode: 'AU',
     });
   });
 

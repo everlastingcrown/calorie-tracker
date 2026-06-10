@@ -134,6 +134,96 @@ describe('UnifiedFoodSearchService', () => {
     ]);
   });
 
+  it('prioritises same-country branded foods before other-country branded foods', async () => {
+    const auFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-au-bar',
+      name: 'Protein bar',
+      caloriesPer100g: 210,
+      source: 'branded_database',
+      countryCode: 'AU',
+      barcode: '111',
+    };
+    const usFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-us-bar',
+      name: 'Protein bar',
+      caloriesPer100g: 220,
+      source: 'branded_database',
+      countryCode: 'US',
+      barcode: '222',
+    };
+    const service = new UnifiedFoodSearchService([
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(jest.fn().mockResolvedValue([usFood, auFood])),
+      },
+    ]);
+
+    const result = await service.search({
+      query: 'protein bar',
+      personalFoods: [],
+      usageStats: new Map<string, FoodUsageStat>(),
+      userCountryCode: 'AU',
+    });
+
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
+      'openfoodfacts-au-bar',
+      'openfoodfacts-us-bar',
+    ]);
+  });
+
+  it('keeps countryless foods unboosted while same-country foods move first', async () => {
+    const auFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-au-yoghurt',
+      name: 'Greek yoghurt',
+      caloriesPer100g: 80,
+      source: 'branded_database',
+      countryCode: 'AU',
+      barcode: '111',
+    };
+    const genericFood: Food = {
+      ...apple,
+      id: 'usda-yoghurt',
+      name: 'Greek yoghurt',
+      caloriesPer100g: 90,
+      source: 'usda',
+      countryCode: null,
+      barcode: '222',
+    };
+    const usFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-us-yoghurt',
+      name: 'Greek yoghurt',
+      caloriesPer100g: 100,
+      source: 'branded_database',
+      countryCode: 'US',
+      barcode: '333',
+    };
+    const service = new UnifiedFoodSearchService([
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(jest.fn().mockResolvedValue([usFood, genericFood, auFood])),
+      },
+    ]);
+
+    const result = await service.search({
+      query: 'greek yoghurt',
+      personalFoods: [],
+      usageStats: new Map<string, FoodUsageStat>(),
+      userCountryCode: 'AU',
+    });
+
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
+      'openfoodfacts-au-yoghurt',
+      'openfoodfacts-us-yoghurt',
+      'usda-yoghurt',
+    ]);
+  });
+
   it('uses usage as the tie-breaker for same-quality local matches', () => {
     const now = new Date().toISOString();
     const unused: Food = {

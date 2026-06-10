@@ -6,11 +6,13 @@ import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type CountryCodePreference = 'AU' | 'HK' | 'US' | null;
 
 export interface AppPreferences {
   units: UnitPreference;
   measurementSystem: MeasurementSystemPreference;
   theme: ThemePreference;
+  countryCode: CountryCodePreference;
 }
 
 interface PreferenceRow {
@@ -23,6 +25,7 @@ interface PreferencesState {
   setUnitsPreference: (units: UnitPreference) => void;
   setMeasurementSystemPreference: (measurementSystem: MeasurementSystemPreference) => void;
   setThemePreference: (theme: ThemePreference) => void;
+  setCountryCodePreference: (countryCode: CountryCodePreference) => void;
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
@@ -30,6 +33,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
   measurementSystem: 'metric',
   theme: 'system',
+  countryCode: null,
 };
 
 function shouldUseWebStorage(): boolean {
@@ -48,6 +52,10 @@ function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
 }
 
+function isCountryCodePreference(value: unknown): value is Exclude<CountryCodePreference, null> {
+  return value === 'AU' || value === 'HK' || value === 'US';
+}
+
 function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): AppPreferences {
   return {
     units: isUnitPreference(raw?.units) ? raw.units : DEFAULT_PREFERENCES.units,
@@ -55,6 +63,9 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       ? raw.measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(raw?.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
+    countryCode: isCountryCodePreference(raw?.countryCode)
+      ? raw.countryCode
+      : DEFAULT_PREFERENCES.countryCode,
   };
 }
 
@@ -98,25 +109,29 @@ function readPreferences(): AppPreferences {
   const units = readNativePreference('units');
   const measurementSystem = readNativePreference('measurementSystem');
   const theme = readNativePreference('theme');
+  const countryCode = readNativePreference('countryCode');
   return {
     units: isUnitPreference(units) ? units : DEFAULT_PREFERENCES.units,
     measurementSystem: isMeasurementSystemPreference(measurementSystem)
       ? measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(theme) ? theme : DEFAULT_PREFERENCES.theme,
+    countryCode: isCountryCodePreference(countryCode)
+      ? countryCode
+      : DEFAULT_PREFERENCES.countryCode,
   };
 }
 
 function writePreference(
   key: keyof AppPreferences,
-  value: UnitPreference | MeasurementSystemPreference | ThemePreference
+  value: UnitPreference | MeasurementSystemPreference | ThemePreference | CountryCodePreference
 ): void {
   if (shouldUseWebStorage()) {
     writeWebPreferences({ ...readWebPreferences(), [key]: value });
     return;
   }
 
-  writeNativePreference(key, value);
+  writeNativePreference(key, value ?? '');
 }
 
 export function formatEnergy(kcal: number, units: UnitPreference): string {
@@ -140,5 +155,9 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setThemePreference: (theme) => {
     writePreference('theme', theme);
     set({ preferences: { ...get().preferences, theme } });
+  },
+  setCountryCodePreference: (countryCode) => {
+    writePreference('countryCode', countryCode);
+    set({ preferences: { ...get().preferences, countryCode } });
   },
 }));
