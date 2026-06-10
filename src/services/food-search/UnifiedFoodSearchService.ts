@@ -23,6 +23,7 @@ export interface UnifiedFoodSearchOptions {
   query: string;
   personalFoods: Food[];
   usageStats: Map<string, FoodUsageStat>;
+  userCountryCode?: string | null;
   includeNetworkSources?: boolean;
 }
 
@@ -108,13 +109,16 @@ export class UnifiedFoodSearchService {
     query,
     personalFoods,
     usageStats,
+    userCountryCode,
   }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
     const q = query.trim();
     const personalMatches = q
       ? personalFoods.filter((food) => computeKeywordRelevance(food, q) > 0)
       : personalFoods;
     const seenKeys = new Set<string>();
-    const rankedPersonalFoods = q ? rankFoods(personalMatches, usageStats, q) : personalMatches;
+    const rankedPersonalFoods = q
+      ? rankFoods(personalMatches, usageStats, q, userCountryCode)
+      : personalMatches;
 
     if (!q) {
       return [
@@ -134,14 +138,15 @@ export class UnifiedFoodSearchService {
       seenKeys
     );
 
-    return [searchResultsSection(rankFoods(localFoods, usageStats, q))];
+    return [searchResultsSection(rankFoods(localFoods, usageStats, q, userCountryCode))];
   }
 
   async searchNetworkSections(
     query: string,
     includeNetworkSources = true,
     existingFoods: Food[] = [],
-    usageStats: Map<string, FoodUsageStat> = new Map()
+    usageStats: Map<string, FoodUsageStat> = new Map(),
+    userCountryCode?: string | null
   ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
     const q = query.trim();
     const networkSkipped = !includeNetworkSources || isProbablyOffline();
@@ -196,7 +201,7 @@ export class UnifiedFoodSearchService {
 
     return {
       sections: [
-        searchResultsSection(rankFoods(deduplicatedFoods, usageStats, q)),
+        searchResultsSection(rankFoods(deduplicatedFoods, usageStats, q, userCountryCode)),
         ...unavailableSections,
       ],
       networkSkipped,
@@ -207,14 +212,21 @@ export class UnifiedFoodSearchService {
     query,
     personalFoods,
     usageStats,
+    userCountryCode,
     includeNetworkSources = true,
   }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
-    const localSections = this.getLocalSections({ query, personalFoods, usageStats });
+    const localSections = this.getLocalSections({
+      query,
+      personalFoods,
+      usageStats,
+      userCountryCode,
+    });
     const networkResult = await this.searchNetworkSections(
       query,
       includeNetworkSources,
       localSections.flatMap((section) => section.foods),
-      usageStats
+      usageStats,
+      userCountryCode
     );
     return {
       sections: networkResult.sections.some((section) => section.sourceId === 'search-results')

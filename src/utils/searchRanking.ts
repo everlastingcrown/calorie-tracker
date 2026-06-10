@@ -5,11 +5,28 @@ export interface FoodUsageStat {
   lastUsed: string | null;
 }
 
+const SAME_COUNTRY_SCORE_BONUS = 50;
+
+function normaliseCountryCode(countryCode: string | null | undefined): string | null {
+  const normalised = countryCode?.trim().toUpperCase();
+  return normalised || null;
+}
+
 export function computeFoodScore(stat: FoodUsageStat | undefined): number {
   if (!stat || stat.useCount === 0 || !stat.lastUsed) return 0;
   const daysSince = (Date.now() - new Date(stat.lastUsed).getTime()) / 86_400_000;
   const recencyFactor = 1 / (1 + daysSince / 7);
   return stat.useCount * recencyFactor;
+}
+
+export function computeCountryBoost(
+  food: Pick<Food, 'countryCode'>,
+  userCountryCode?: string | null
+): number {
+  const foodCountryCode = normaliseCountryCode(food.countryCode);
+  const preferredCountryCode = normaliseCountryCode(userCountryCode);
+  if (!foodCountryCode || !preferredCountryCode) return 0;
+  return foodCountryCode === preferredCountryCode ? SAME_COUNTRY_SCORE_BONUS : 0;
 }
 
 function normaliseSearchText(value: string): string {
@@ -52,10 +69,14 @@ export function computeKeywordRelevance(food: Pick<Food, 'name'>, query: string)
 export function rankFoods(
   foods: Food[],
   usageStats: Map<string, FoodUsageStat>,
-  query = ''
+  query = '',
+  userCountryCode?: string | null
 ): Food[] {
   return [...foods].sort((a, b) => {
-    const relevanceDiff = computeKeywordRelevance(b, query) - computeKeywordRelevance(a, query);
+    const relevanceDiff =
+      computeKeywordRelevance(b, query) +
+      computeCountryBoost(b, userCountryCode) -
+      (computeKeywordRelevance(a, query) + computeCountryBoost(a, userCountryCode));
     if (relevanceDiff !== 0) return relevanceDiff;
 
     const usageDiff =

@@ -1,8 +1,13 @@
-import { computeFoodScore, computeKeywordRelevance, rankFoods } from '../searchRanking';
+import {
+  computeCountryBoost,
+  computeFoodScore,
+  computeKeywordRelevance,
+  rankFoods,
+} from '../searchRanking';
 import type { FoodUsageStat } from '../searchRanking';
 import type { Food } from '@/types';
 
-function makeFood(id: string, name: string): Food {
+function makeFood(id: string, name: string, overrides: Partial<Food> = {}): Food {
   return {
     id,
     name,
@@ -14,6 +19,7 @@ function makeFood(id: string, name: string): Food {
     barcode: null,
     source: 'user',
     createdAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
   };
 }
 
@@ -127,6 +133,31 @@ describe('rankFoods', () => {
     const ranked = rankFoods([unused, frequent], stats, 'apple');
 
     expect(ranked.map((food) => food.id)).toEqual(['frequent', 'unused']);
+  });
+
+  it('boosts same-country foods ahead of otherwise equivalent countryless and other-country foods', () => {
+    const local = makeFood('local', 'Protein bar', {
+      source: 'branded_database',
+      countryCode: 'AU',
+    });
+    const generic = makeFood('generic', 'Protein bar', { source: 'usda', countryCode: null });
+    const otherCountry = makeFood('other', 'Protein bar', {
+      source: 'branded_database',
+      countryCode: 'US',
+    });
+
+    const ranked = rankFoods([generic, otherCountry, local], new Map(), 'protein bar', 'au');
+
+    expect(ranked.map((food) => food.id)).toEqual(['local', 'generic', 'other']);
+  });
+});
+
+describe('computeCountryBoost', () => {
+  it('returns 50 only when the food and user country codes match', () => {
+    expect(computeCountryBoost(makeFood('a', 'Apple', { countryCode: 'AU' }), 'au')).toBe(50);
+    expect(computeCountryBoost(makeFood('b', 'Apple', { countryCode: 'US' }), 'AU')).toBe(0);
+    expect(computeCountryBoost(makeFood('c', 'Apple', { countryCode: null }), 'AU')).toBe(0);
+    expect(computeCountryBoost(makeFood('d', 'Apple', { countryCode: 'AU' }), null)).toBe(0);
   });
 });
 

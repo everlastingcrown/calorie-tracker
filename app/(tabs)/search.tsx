@@ -15,6 +15,7 @@ import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/Moda
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
@@ -246,6 +247,7 @@ export default function SearchScreen() {
   } = useFoodStore();
   const { addEntry } = useDiaryStore();
   const { loadSuggestionsForMeal } = useSuggestionStore();
+  const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
 
   const [query, setQuery] = useState('');
   const [showFoodForm, setShowFoodForm] = useState(false);
@@ -274,8 +276,9 @@ export default function SearchScreen() {
         query,
         personalFoods: foods,
         usageStats,
+        userCountryCode: countryCode,
       }),
-    [foods, query, usageStats]
+    [countryCode, foods, query, usageStats]
   );
 
   useEffect(() => {
@@ -322,7 +325,8 @@ export default function SearchScreen() {
         searchTerm,
         true,
         localSearchSections.flatMap((section) => section.foods),
-        usageStats
+        usageStats,
+        countryCode
       );
       if (runId === searchRun.current) {
         setNetworkSearchSections(result.sections);
