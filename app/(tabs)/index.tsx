@@ -41,6 +41,7 @@ import {
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { getFoodSourceLabel } from '@/utils/foodSource';
+import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
 import {
   getEntryMacroTotals,
   getMacroSummary,
@@ -907,12 +908,12 @@ export default function DiaryScreen() {
     ]);
   }
 
-  const openFoodSearchModal = useCallback(() => {
+  const openFoodSearchModal = useCallback((mealType: MealType = 'breakfast') => {
     setShowAddModal(false);
     setSelectedLibraryFood(null);
     setLibraryFoodQuantity(defaultServingInputString({ servingSizeG: null }));
     setLibraryFoodUnit('g');
-    setLibraryFoodMealType('breakfast');
+    setLibraryFoodMealType(mealType);
     setLibraryFoodQuery('');
     setLibraryNetworkSections([]);
     setLibrarySearchLoading(false);
@@ -1977,7 +1978,7 @@ export default function DiaryScreen() {
 
           {!shouldShowOnboarding && !diaryLoading && !diaryLoadError && !hasDiaryEntries && (
             <TouchableOpacity
-              onPress={openFoodSearchModal}
+              onPress={() => openFoodSearchModal()}
               className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4"
               activeOpacity={0.6}
               accessibilityRole="button"
@@ -2000,26 +2001,42 @@ export default function DiaryScreen() {
 
             return (
               <View key={mealType} className="mb-4" testID={`meal-section-${mealType}`}>
-                <View className="flex-row items-center justify-between mb-1.5 px-1">
-                  <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                    {MEAL_LABELS[mealType]}
-                  </Text>
-                  <View className="flex-row items-center">
-                    {mealMacroSummary.knownEntries > 0 && (
-                      <Text className="text-xs text-gray-400 mr-3">
-                        {formatMacroLine(mealMacroSummary.totals)}
-                      </Text>
-                    )}
-                    {mealCalories > 0 && (
-                      <Text className="text-xs text-gray-400 mr-3">{mealCalories} kcal</Text>
-                    )}
+                <View className="mb-1.5 px-1">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                      {MEAL_LABELS[mealType]}
+                    </Text>
+                    <View className="flex-row items-center justify-end flex-1 ml-3">
+                      {mealMacroSummary.knownEntries > 0 && (
+                        <Text className="text-xs text-gray-400 mr-3" numberOfLines={1}>
+                          {formatMacroLine(mealMacroSummary.totals)}
+                        </Text>
+                      )}
+                      {mealCalories > 0 && (
+                        <Text className="text-xs text-gray-400">{mealCalories} kcal</Text>
+                      )}
+                    </View>
+                  </View>
+                  <View className="flex-row flex-wrap justify-end mt-1">
                     <TouchableOpacity
                       onPress={() => openQuickAddModal(mealType)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       accessibilityRole="button"
                       accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
                     >
-                      <Text className="text-xs text-emerald-500 font-medium mr-3">Quick add</Text>
+                      <Text className="text-xs text-emerald-500 font-medium ml-3 mb-1">
+                        Quick add
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => openFoodSearchModal(mealType)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={formatLibraryMealActionLabel(MEAL_LABELS[mealType])}
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium ml-3 mb-1">
+                        Add food
+                      </Text>
                     </TouchableOpacity>
                     {mealEntries.length > 0 && (
                       <TouchableOpacity
@@ -2028,7 +2045,7 @@ export default function DiaryScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Save ${MEAL_LABELS[mealType]} as template`}
                       >
-                        <Text className="text-xs text-emerald-500 font-medium mr-3">Save</Text>
+                        <Text className="text-xs text-emerald-500 font-medium ml-3 mb-1">Save</Text>
                       </TouchableOpacity>
                     )}
                     {enrichedCombos.length > 0 && (
@@ -2038,7 +2055,9 @@ export default function DiaryScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
                       >
-                        <Text className="text-xs text-emerald-500 font-medium mr-3">Templates</Text>
+                        <Text className="text-xs text-emerald-500 font-medium ml-3 mb-1">
+                          Templates
+                        </Text>
                       </TouchableOpacity>
                     )}
                     {recentGroupsForType.length > 0 && (
@@ -2046,7 +2065,9 @@ export default function DiaryScreen() {
                         onPress={() => openEatAgainModal(mealType)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Text className="text-xs text-emerald-500 font-medium">Eat again</Text>
+                        <Text className="text-xs text-emerald-500 font-medium ml-3 mb-1">
+                          Eat again
+                        </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -2301,7 +2322,7 @@ export default function DiaryScreen() {
 
       {/* Floating add button */}
       <TouchableOpacity
-        onPress={openFoodSearchModal}
+        onPress={() => openFoodSearchModal()}
         accessibilityLabel="Add food to diary"
         accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
@@ -2553,7 +2574,7 @@ export default function DiaryScreen() {
             <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-5">Add Food</Text>
 
             <TouchableOpacity
-              onPress={openFoodSearchModal}
+              onPress={() => openFoodSearchModal()}
               className="bg-gray-900 rounded-xl py-4 items-center mb-3"
               accessibilityLabel="Choose from food library"
               accessibilityRole="button"
