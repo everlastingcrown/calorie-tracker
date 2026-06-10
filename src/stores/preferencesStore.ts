@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
 import { getDatabase } from '@/db/database';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
@@ -6,7 +7,7 @@ import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
-export type CountryCodePreference = 'AU' | 'HK' | 'US' | null;
+export type CountryCodePreference = string | null;
 
 export interface AppPreferences {
   units: UnitPreference;
@@ -19,6 +20,11 @@ interface PreferenceRow {
   value: string;
 }
 
+interface NativePreferenceValue {
+  value: string | null;
+  exists: boolean;
+}
+
 interface PreferencesState {
   preferences: AppPreferences;
   loadPreferences: () => void;
@@ -29,6 +35,7 @@ interface PreferencesState {
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
+const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
 const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
   measurementSystem: 'metric',
@@ -52,8 +59,40 @@ function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
 }
 
-function isCountryCodePreference(value: unknown): value is Exclude<CountryCodePreference, null> {
-  return value === 'AU' || value === 'HK' || value === 'US';
+function normalizeCountryCodePreference(
+  value: unknown
+): Exclude<CountryCodePreference, null> | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toUpperCase();
+  return COUNTRY_CODE_PATTERN.test(normalized) ? normalized : null;
+}
+
+function extractAlpha2RegionFromLanguageTag(languageTag: string | null | undefined): string | null {
+  if (!languageTag) return null;
+
+  const [, ...regionCandidates] = languageTag.split('-');
+  for (const part of regionCandidates) {
+    const countryCode = normalizeCountryCodePreference(part);
+    if (countryCode) return countryCode;
+  }
+
+  return null;
+}
+
+export function detectCountryCodeFromDeviceLocale(): Exclude<CountryCodePreference, null> | null {
+  try {
+    for (const locale of getLocales()) {
+      const regionCode =
+        normalizeCountryCodePreference(locale.regionCode) ??
+        normalizeCountryCodePreference(locale.languageRegionCode) ??
+        extractAlpha2RegionFromLanguageTag(locale.languageTag);
+      if (regionCode) return regionCode;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): AppPreferences {
@@ -63,20 +102,36 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       ? raw.measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(raw?.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
-    countryCode: isCountryCodePreference(raw?.countryCode)
-      ? raw.countryCode
-      : DEFAULT_PREFERENCES.countryCode,
+    countryCode: normalizeCountryCodePreference(raw?.countryCode),
   };
 }
 
 function readWebPreferences(): AppPreferences {
   const raw = readWebStorageValue(WEB_STORAGE_KEY);
-  if (!raw) return DEFAULT_PREFERENCES;
+  if (!raw) {
+    const preferences = {
+      ...DEFAULT_PREFERENCES,
+      countryCode: detectCountryCodeFromDeviceLocale(),
+    };
+    writeWebPreferences(preferences);
+    return preferences;
+  }
 
   try {
-    return normalizePreferences(JSON.parse(raw) as Partial<AppPreferences>);
+    const parsed = JSON.parse(raw) as Partial<AppPreferences>;
+    const preferences = normalizePreferences(parsed);
+    if (!Object.prototype.hasOwnProperty.call(parsed, 'countryCode')) {
+      preferences.countryCode = detectCountryCodeFromDeviceLocale();
+      writeWebPreferences(preferences);
+    }
+    return preferences;
   } catch {
-    return DEFAULT_PREFERENCES;
+    const preferences = {
+      ...DEFAULT_PREFERENCES,
+      countryCode: detectCountryCodeFromDeviceLocale(),
+    };
+    writeWebPreferences(preferences);
+    return preferences;
   }
 }
 
@@ -85,11 +140,15 @@ function writeWebPreferences(preferences: AppPreferences): void {
 }
 
 function readNativePreference(key: keyof AppPreferences): string | null {
+  return readNativePreferenceValue(key).value;
+}
+
+function readNativePreferenceValue(key: keyof AppPreferences): NativePreferenceValue {
   const row = getDatabase().getFirstSync<PreferenceRow>(
     'SELECT value FROM app_preferences WHERE key = ?',
     [key]
   );
-  return row?.value ?? null;
+  return { value: row?.value ?? null, exists: row != null };
 }
 
 function writeNativePreference(key: keyof AppPreferences, value: string): void {
@@ -109,16 +168,20 @@ function readPreferences(): AppPreferences {
   const units = readNativePreference('units');
   const measurementSystem = readNativePreference('measurementSystem');
   const theme = readNativePreference('theme');
-  const countryCode = readNativePreference('countryCode');
+  const countryCode = readNativePreferenceValue('countryCode');
+  const detectedCountryCode = countryCode.exists ? null : detectCountryCodeFromDeviceLocale();
+  if (!countryCode.exists && detectedCountryCode) {
+    writeNativePreference('countryCode', detectedCountryCode);
+  }
   return {
     units: isUnitPreference(units) ? units : DEFAULT_PREFERENCES.units,
     measurementSystem: isMeasurementSystemPreference(measurementSystem)
       ? measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(theme) ? theme : DEFAULT_PREFERENCES.theme,
-    countryCode: isCountryCodePreference(countryCode)
-      ? countryCode
-      : DEFAULT_PREFERENCES.countryCode,
+    countryCode: countryCode.exists
+      ? normalizeCountryCodePreference(countryCode.value)
+      : detectedCountryCode,
   };
 }
 
