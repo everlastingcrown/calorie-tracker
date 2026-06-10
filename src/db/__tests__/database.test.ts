@@ -9,7 +9,7 @@ jest.mock('expo-sqlite', () => ({
 }));
 
 jest.mock('../schema', () => ({
-  CURRENT_SCHEMA_VERSION: 4,
+  CURRENT_SCHEMA_VERSION: 5,
   initialiseSchema: jest.fn(),
 }));
 

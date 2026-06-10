@@ -1,0 +1,27 @@
+import type { Food, InstalledFoodDatabase } from '@/types';
+import { readWebStorageArray, writeWebStorageArray } from '@/stores/webStorage';
+
+const DATABASES_STORAGE_KEY = 'installed-food-databases';
+const FOODS_STORAGE_KEY = 'foods';
+
+function sortFoodsByName(foods: Food[]): Food[] {
+  return [...foods].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export class WebBrandedFoodDatabaseRepository {
+  findInstalled(): InstalledFoodDatabase[] {
+    return readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY).sort((a, b) =>
+      a.countryName.localeCompare(b.countryName)
+    );
+  }
+
+  install(database: InstalledFoodDatabase, foods: Food[]): void {
+    const installed = this.findInstalled().filter((item) => item.id !== database.id);
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
+
+    const existingFoods = readWebStorageArray<Food>(FOODS_STORAGE_KEY);
+    const byId = new Map(existingFoods.map((food) => [food.id, food]));
+    for (const food of foods) byId.set(food.id, food);
+    writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
+  }
+}

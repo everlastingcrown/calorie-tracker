@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 interface TableInfoRow {
   name: string;
@@ -107,6 +107,27 @@ function addFoodSeedMetadataColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'image_url', 'image_url TEXT');
   addColumnIfMissing(db, 'foods', 'license', 'license TEXT');
   addColumnIfMissing(db, 'foods', 'source_updated_at', 'source_updated_at TEXT');
+}
+
+function ensureInstalledFoodDatabasesTable(db: SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS installed_food_databases (
+      id TEXT PRIMARY KEY NOT NULL,
+      country_code TEXT NOT NULL,
+      country_name TEXT NOT NULL,
+      version TEXT NOT NULL,
+      food_count INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      license TEXT,
+      sha256 TEXT NOT NULL,
+      size_bytes INTEGER,
+      installed_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_installed_food_databases_country
+      ON installed_food_databases(country_code);
+  `);
 }
 
 export function initialiseSchema(db: SQLiteDatabase): void {
@@ -275,4 +296,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   addServingUnitColumns(db);
   addBurnSourceColumns(db);
   addFoodSeedMetadataColumns(db);
+  ensureInstalledFoodDatabasesTable(db);
 }

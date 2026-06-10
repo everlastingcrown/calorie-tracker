@@ -1,0 +1,124 @@
+import { BrandedFoodDatabaseService } from '../BrandedFoodDatabaseService';
+import { sha256Hex } from '../sha256';
+import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
+
+const databasePayload = JSON.stringify({
+  foods: [
+    {
+      id: 'off-us-1',
+      name: 'Sample Cereal',
+      caloriesPer100g: 380,
+      proteinPer100g: 8,
+      carbsPer100g: 74,
+      fatPer100g: 4,
+      servingSizeG: 40,
+      barcode: '123',
+      createdAt: '2026-06-10T00:00:00.000Z',
+      brandName: 'Sample Brand',
+    },
+  ],
+});
+
+function response(text: string, ok = true): Response {
+  return {
+    ok,
+    text: async () => text,
+    headers: {
+      get: (name: string) => (name.toLowerCase() === 'content-length' ? String(text.length) : null),
+    },
+  } as Response;
+}
+
+function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock } {
+  return {
+    findInstalled: jest.fn(() => []),
+    install: jest.fn(),
+  };
+}
+
+describe('BrandedFoodDatabaseService', () => {
+  it('fetches and validates a branded database manifest', async () => {
+    const fetcher = jest.fn().mockResolvedValue(
+      response(
+        JSON.stringify({
+          schemaVersion: 1,
+          generatedAt: '2026-06-10T00:00:00.000Z',
+          databases: [
+            {
+              id: 'off-us',
+              countryCode: 'US',
+              countryName: 'United States',
+              version: '2026-06',
+              foodCount: 1,
+              url: 'https://example.com/us.json',
+              sha256: sha256Hex(databasePayload),
+            },
+          ],
+        })
+      )
+    );
+    const service = new BrandedFoodDatabaseService({
+      manifestUrl: 'https://example.com/manifest.json',
+      fetcher,
+      repository: storage(),
+    });
+
+    await expect(service.fetchManifest()).resolves.toMatchObject({
+      databases: [{ id: 'off-us', countryCode: 'US' }],
+    });
+  });
+
+  it('validates the download hash before installing foods and metadata', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+    const progress = jest.fn();
+
+    const installed = await service.install(
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      },
+      progress
+    );
+
+    expect(repository.install).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'off-us', foodCount: 1, installedAt: installed.installedAt }),
+      [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
+    );
+    expect(progress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'complete' }));
+  });
+
+  it('rejects downloads with mismatched manifest hashes', async () => {
+    const repository = storage();
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+    });
+
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: '0'.repeat(64),
+        source: 'Open Food Facts',
+      })
+    ).rejects.toThrow('manifest hash');
+    expect(repository.install).not.toHaveBeenCalled();
+  });
+});

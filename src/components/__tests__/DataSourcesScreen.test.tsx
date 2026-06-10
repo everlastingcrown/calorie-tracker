@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { DataSourcesScreen } from '../DataSourcesScreen';
+import { DataSourcesScreenContent } from '../DataSourcesScreen';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 
 jest.mock('@/hooks/useResolvedTheme', () => ({
@@ -23,6 +23,80 @@ const attributions: FoodSourceAttribution[] = [
     derivedLinkLabel: 'Open Open Food Facts derived database',
   },
 ];
+
+describe('DataSourcesScreen', () => {
+  it('renders attribution, available branded databases, and links', async () => {
+    const screen = DataSourcesScreenContent({
+      attributions,
+      availableDatabases: [
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1250,
+          url: 'https://example.com/us.json',
+          sha256: 'a'.repeat(64),
+          sizeBytes: 4096,
+          source: 'Open Food Facts',
+          license: 'ODbL 1.0',
+        },
+      ],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onBack: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const text = collectText(screen).join(' ');
+
+    expect(text).toContain('Data Sources');
+    expect(text).toContain('Branded food databases');
+    expect(text).toContain('United States');
+    expect(text).toContain('1,250 foods');
+    expect(text).toContain('Open Food Facts');
+    expect(text).toContain('ODbL 1.0');
+    expect(text).toContain('0 foods bundled; fetched on demand');
+    expect(findByAccessibilityLabel(screen, 'Back to settings')).toBeTruthy();
+    expect(findByAccessibilityLabel(screen, 'Open Open Food Facts source')).toBeTruthy();
+    expect(
+      findByAccessibilityLabel(screen, 'Download United States branded food database')
+    ).toBeTruthy();
+  });
+
+  it('installs a selected branded database', async () => {
+    const onInstallDatabase = jest.fn();
+    const database = {
+      id: 'off-au',
+      countryCode: 'AU',
+      countryName: 'Australia',
+      version: '2026-06',
+      foodCount: 10,
+      url: 'https://example.com/au.json',
+      sha256: 'b'.repeat(64),
+      source: 'Open Food Facts',
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [database],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onInstallDatabase,
+      onRetryDatabases: jest.fn(),
+    });
+
+    const button = findByAccessibilityLabel(screen, 'Download Australia branded food database');
+    (button?.props as { onPress: () => void }).onPress();
+
+    expect(onInstallDatabase).toHaveBeenCalledWith(database);
+  });
+});
 
 function collectText(node: unknown): string[] {
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
@@ -50,19 +124,3 @@ function findByAccessibilityLabel(node: unknown, label: string): React.ReactElem
   if (props.accessibilityLabel === label) return node;
   return findByAccessibilityLabel(props.children, label);
 }
-
-describe('DataSourcesScreen', () => {
-  it('renders attribution, license, count, and links', () => {
-    const screen = DataSourcesScreen({ attributions, onBack: jest.fn() });
-    const text = collectText(screen).join(' ');
-
-    expect(text).toContain('Data Sources');
-    expect(text).toContain('Open Food Facts');
-    expect(text).toContain('ODbL 1.0');
-    expect(text).toContain('0 foods bundled; fetched on demand');
-    expect(text).toContain('Open Food Facts product data');
-    expect(findByAccessibilityLabel(screen, 'Open Open Food Facts source')).toBeTruthy();
-    expect(findByAccessibilityLabel(screen, 'Open Open Food Facts derived database')).toBeTruthy();
-    expect(findByAccessibilityLabel(screen, 'Back to settings')).toBeTruthy();
-  });
-});

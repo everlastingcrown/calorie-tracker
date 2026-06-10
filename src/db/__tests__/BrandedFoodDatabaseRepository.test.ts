@@ -1,0 +1,107 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { BrandedFoodDatabaseRepository } from '../repositories/BrandedFoodDatabaseRepository';
+import type { Food, InstalledFoodDatabase } from '@/types';
+
+const db = {
+  getAllSync: jest.fn(),
+  runSync: jest.fn(),
+  withTransactionSync: jest.fn((callback: () => void) => callback()),
+} as unknown as SQLiteDatabase;
+
+const database: InstalledFoodDatabase = {
+  id: 'off-us',
+  countryCode: 'US',
+  countryName: 'United States',
+  version: '2026-06',
+  foodCount: 1,
+  source: 'Open Food Facts',
+  license: 'ODbL 1.0',
+  sha256: 'a'.repeat(64),
+  sizeBytes: 1024,
+  installedAt: '2026-06-10T00:00:00.000Z',
+  updatedAt: '2026-06-10T00:00:00.000Z',
+};
+
+const food: Food = {
+  id: 'off-us-1',
+  name: 'Sample Cereal',
+  caloriesPer100g: 380,
+  proteinPer100g: 8,
+  carbsPer100g: 74,
+  fatPer100g: 4,
+  servingSizeG: 40,
+  barcode: '123',
+  source: 'branded_database',
+  countryCode: 'US',
+  brandName: 'Sample Brand',
+  imageUrl: null,
+  license: null,
+  sourceUpdatedAt: null,
+  createdAt: '2026-06-10T00:00:00.000Z',
+};
+
+describe('BrandedFoodDatabaseRepository', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('bulk upserts foods and stores installed database metadata in one transaction', () => {
+    new BrandedFoodDatabaseRepository(db).install(database, [food]);
+
+    expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'), [
+      food.id,
+      food.name,
+      food.caloriesPer100g,
+      food.proteinPer100g,
+      food.carbsPer100g,
+      food.fatPer100g,
+      food.servingSizeG,
+      food.servingSizeG,
+      'g',
+      null,
+      null,
+      food.barcode,
+      food.source,
+      food.countryCode,
+      food.brandName,
+      food.imageUrl,
+      database.license,
+      food.sourceUpdatedAt,
+      food.createdAt,
+    ]);
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('installed_food_databases'), [
+      database.id,
+      database.countryCode,
+      database.countryName,
+      database.version,
+      database.foodCount,
+      database.source,
+      database.license,
+      database.sha256,
+      database.sizeBytes,
+      database.installedAt,
+      database.updatedAt,
+    ]);
+  });
+
+  it('reads installed database metadata', () => {
+    (db.getAllSync as jest.Mock).mockReturnValue([
+      {
+        id: database.id,
+        country_code: database.countryCode,
+        country_name: database.countryName,
+        version: database.version,
+        food_count: database.foodCount,
+        source: database.source,
+        license: database.license,
+        sha256: database.sha256,
+        size_bytes: database.sizeBytes,
+        installed_at: database.installedAt,
+        updated_at: database.updatedAt,
+      },
+    ]);
+
+    expect(new BrandedFoodDatabaseRepository(db).findInstalled()).toEqual([database]);
+  });
+});
