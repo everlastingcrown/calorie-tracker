@@ -226,13 +226,17 @@ describe('ImportService', () => {
   });
 
   describe('validation', () => {
+    function expectImportToThrow(backup: unknown, message: string) {
+      const raw = service.parse(JSON.stringify(backup));
+      expect(() => service.importData(raw, 'overwrite')).toThrow(message);
+    }
+
     it('throws when a food record is missing required fields', () => {
       const badBackup = {
         ...validV2Backup,
         foods: [{ id: 'f1', name: 'Bad Food' }],
       };
-      const raw = service.parse(JSON.stringify(badBackup));
-      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid food record');
+      expectImportToThrow(badBackup, 'Invalid food record');
     });
 
     it('accepts AUSNUT foods as imported seed provenance', () => {
@@ -266,8 +270,7 @@ describe('ImportService', () => {
         ...validV2Backup,
         diaryEntries: [{ ...validV2Backup.diaryEntries[0], mealType: 'brunch' }],
       };
-      const raw = service.parse(JSON.stringify(badBackup));
-      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid diary entry');
+      expectImportToThrow(badBackup, 'Invalid diary entry');
     });
 
     it('throws when a burn entry is missing required fields', () => {
@@ -275,8 +278,7 @@ describe('ImportService', () => {
         ...validV2Backup,
         burnEntries: [{ id: 'burn-1', name: 'Walking' }],
       };
-      const raw = service.parse(JSON.stringify(badBackup));
-      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid burn entry');
+      expectImportToThrow(badBackup, 'Invalid burn entry');
     });
 
     it('throws when a meal combo is missing updatedAt', () => {
@@ -284,8 +286,140 @@ describe('ImportService', () => {
         ...validV2Backup,
         mealCombos: [{ id: 'c1', name: 'Bad Combo', createdAt: '2026-01-01T00:00:00.000Z' }],
       };
-      const raw = service.parse(JSON.stringify(badBackup));
-      expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid meal combo');
+      expectImportToThrow(badBackup, 'Invalid meal combo');
+    });
+
+    it.each([
+      [
+        'negative food calories',
+        {
+          ...validV2Backup,
+          foods: [{ ...validV2Backup.foods[0], caloriesPer100g: -1 }],
+        },
+        'Invalid food record',
+      ],
+      [
+        'negative food macro',
+        {
+          ...validV2Backup,
+          foods: [{ ...validV2Backup.foods[0], proteinPer100g: -1 }],
+        },
+        'Invalid food record',
+      ],
+      [
+        'zero food serving size',
+        {
+          ...validV2Backup,
+          foods: [{ ...validV2Backup.foods[0], servingSizeG: 0 }],
+        },
+        'Invalid food record',
+      ],
+      [
+        'invalid food timestamp',
+        {
+          ...validV2Backup,
+          foods: [{ ...validV2Backup.foods[0], createdAt: '2026-02-30T00:00:00.000Z' }],
+        },
+        'Invalid food record',
+      ],
+      [
+        'zero diary quantity',
+        {
+          ...validV2Backup,
+          diaryEntries: [{ ...validV2Backup.diaryEntries[0], quantityG: 0 }],
+        },
+        'Invalid diary entry',
+      ],
+      [
+        'invalid diary calendar date',
+        {
+          ...validV2Backup,
+          diaryEntries: [{ ...validV2Backup.diaryEntries[0], date: '2026-02-30' }],
+        },
+        'Invalid diary entry',
+      ],
+      [
+        'invalid diary timestamp',
+        {
+          ...validV2Backup,
+          diaryEntries: [{ ...validV2Backup.diaryEntries[0], createdAt: 'not-a-date' }],
+        },
+        'Invalid diary entry',
+      ],
+      [
+        'zero burn duration',
+        {
+          ...validV2Backup,
+          burnEntries: [{ ...validV2Backup.burnEntries[0], durationMinutes: 0 }],
+        },
+        'Invalid burn entry',
+      ],
+      [
+        'negative burn calories',
+        {
+          ...validV2Backup,
+          burnEntries: [{ ...validV2Backup.burnEntries[0], caloriesBurned: -1 }],
+        },
+        'Invalid burn entry',
+      ],
+      [
+        'invalid burn calendar date',
+        {
+          ...validV2Backup,
+          burnEntries: [{ ...validV2Backup.burnEntries[0], date: '2026-13-01' }],
+        },
+        'Invalid burn entry',
+      ],
+      [
+        'zero calorie target',
+        {
+          ...validV2Backup,
+          targets: [{ ...validV2Backup.targets[0], calories: 0 }],
+        },
+        'Invalid target',
+      ],
+      [
+        'zero macro target',
+        {
+          ...validV2Backup,
+          targets: [{ ...validV2Backup.targets[0], proteinG: 0 }],
+        },
+        'Invalid target',
+      ],
+      [
+        'invalid target effective date',
+        {
+          ...validV2Backup,
+          targets: [{ ...validV2Backup.targets[0], effectiveFrom: 'not-a-date' }],
+        },
+        'Invalid target',
+      ],
+      [
+        'invalid user profile timestamp',
+        {
+          ...validV2Backup,
+          userProfile: { ...validV2Backup.userProfile, updatedAt: '2026-02-30T00:00:00.000Z' },
+        },
+        'Invalid user profile',
+      ],
+      [
+        'invalid meal combo timestamp',
+        {
+          ...validV2Backup,
+          mealCombos: [{ ...validV2Backup.mealCombos[0], updatedAt: 'not-a-date' }],
+        },
+        'Invalid meal combo',
+      ],
+      [
+        'zero meal combo item quantity',
+        {
+          ...validV2Backup,
+          mealComboItems: [{ ...validV2Backup.mealComboItems[0], quantityG: 0 }],
+        },
+        'Invalid meal combo item',
+      ],
+    ])('throws for %s', (_name, badBackup, message) => {
+      expectImportToThrow(badBackup, message);
     });
   });
 });
