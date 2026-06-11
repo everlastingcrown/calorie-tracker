@@ -93,6 +93,7 @@ describe('UsdaFoodService', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     fetchSpy.mockRestore();
   });
 
@@ -129,7 +130,7 @@ describe('UsdaFoodService', () => {
 
     await service.search('chicken');
 
-    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('api_key=saved%20user%20key'));
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('api_key=saved%20user%20key');
   });
 
   it('returns empty array when API returns no foods', async () => {
@@ -174,6 +175,24 @@ describe('UsdaFoodService', () => {
     fetchSpy.mockRejectedValueOnce(new Error('Network request failed'));
 
     await expect(service.search('chicken')).rejects.toBeInstanceOf(NetworkSearchError);
+  });
+
+  it('aborts stalled search requests and throws NetworkSearchError', async () => {
+    jest.useFakeTimers();
+    fetchSpy.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        })
+    );
+
+    const promise = service.search('chicken');
+    await Promise.resolve();
+    await Promise.resolve();
+    jest.advanceTimersByTime(10000);
+
+    await expect(promise).rejects.toBeInstanceOf(NetworkSearchError);
+    expect((fetchSpy.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
   });
 
   it('returns cached results on second call with same query', async () => {
