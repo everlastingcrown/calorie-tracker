@@ -32,6 +32,7 @@ function makeChange(overrides: Partial<SyncQueueItem> = {}): SyncQueueItem {
 function makeRepository(overrides: Partial<jest.Mocked<SyncRepository>> = {}) {
   return {
     getDueQueueItems: jest.fn().mockReturnValue([]),
+    recoverStaleInFlightQueueItems: jest.fn(),
     markQueueInFlight: jest.fn(),
     markQueueCompleted: jest.fn(),
     markChangeCompleted: jest.fn(),
@@ -61,6 +62,25 @@ function makeApplier(overrides: Partial<jest.Mocked<RemoteChangeApplier>> = {}) 
 }
 
 describe('SyncEngine', () => {
+  it('recovers stale in-flight queue items before loading due work', async () => {
+    const repository = makeRepository();
+    const provider = makeProvider();
+
+    await new SyncEngine(repository, provider, makeApplier(), {
+      clock: () => fixedNow,
+      inFlightTimeoutMs: 10 * 60_000,
+    }).syncOnce();
+
+    expect(repository.recoverStaleInFlightQueueItems).toHaveBeenCalledWith(
+      'drive',
+      '2026-05-20T09:50:00.000Z',
+      fixedNow.toISOString()
+    );
+    expect(repository.recoverStaleInFlightQueueItems.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.getDueQueueItems.mock.invocationCallOrder[0]
+    );
+  });
+
   it('pushes due queue items and updates the provider cursor', async () => {
     const item = makeChange();
     const repository = makeRepository({
