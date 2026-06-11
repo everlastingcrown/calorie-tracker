@@ -57,6 +57,7 @@ describe('DataSourcesScreen', () => {
     expect(text).toContain('Branded food databases');
     expect(text).toContain('United States');
     expect(text).toContain('1,250 foods');
+    expect(text).toContain('4.0 KB');
     expect(text).toContain('Open Food Facts');
     expect(text).toContain('ODbL 1.0');
     expect(text).toContain('0 foods bundled; fetched on demand');

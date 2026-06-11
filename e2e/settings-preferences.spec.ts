@@ -12,9 +12,15 @@ test.describe('Settings preferences', () => {
     await page.getByRole('button', { name: /save daily calorie target/i }).click();
     await expect(page.getByText('Current goal: 2000 kcal/day')).toBeVisible();
 
+    page.on('dialog', async (dialog) => {
+      await dialog.accept();
+    });
     await page.getByRole('button', { name: /use kJ units/i }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.getByRole('button', { name: /use AU food country/i }).click();
+    await page.getByRole('textbox', { name: /usda api key input/i }).fill('E2E-USDA-KEY');
+    await page.getByRole('button', { name: /save usda api key/i }).click();
+    await expect(page.getByText('A USDA API key is saved on this device.')).toBeVisible();
     await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
     await expect(page.getByTestId('settings-screen')).toHaveCSS(
       'background-color',
@@ -73,6 +79,17 @@ test.describe('Settings preferences', () => {
       theme: 'dark',
       countryCode: 'AU',
     });
+    expect(
+      await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))
+    ).toBe('E2E-USDA-KEY');
+
+    await page.getByRole('button', { name: /clear usda api key/i }).click();
+    await expect(
+      page.getByText('No USDA API key saved. USDA searches use the default demo key.')
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))
+    ).toBeNull();
   });
 
   test('confirms before clearing diary data', async ({ page }) => {

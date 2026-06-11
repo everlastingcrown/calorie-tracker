@@ -65,7 +65,9 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByText('ODbL 1.0', { exact: true })).toBeVisible();
     await expect(page.getByText('0 foods bundled; fetched on demand')).toBeVisible();
     await expect(page.getByRole('link', { name: /open open food facts source/i })).toBeVisible();
-    await expect(page.getByText('Branded food databases')).toBeVisible();
+    await expect(
+      page.getByTestId('data-sources-screen').getByText('Branded food databases')
+    ).toBeVisible();
     await expect(page.getByText('United States')).toBeVisible();
 
     await page
