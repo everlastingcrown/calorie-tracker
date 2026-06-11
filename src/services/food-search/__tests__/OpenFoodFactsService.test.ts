@@ -55,6 +55,7 @@ describe('OpenFoodFactsService', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     fetchSpy.mockRestore();
   });
 
@@ -113,5 +114,21 @@ describe('OpenFoodFactsService', () => {
     fetchSpy.mockRejectedValueOnce(new Error('Network request failed'));
 
     await expect(service.search('beans')).rejects.toBeInstanceOf(NetworkSearchError);
+  });
+
+  it('aborts stalled search requests and throws NetworkSearchError', async () => {
+    jest.useFakeTimers();
+    fetchSpy.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        })
+    );
+
+    const promise = service.search('beans');
+    jest.advanceTimersByTime(10000);
+
+    await expect(promise).rejects.toBeInstanceOf(NetworkSearchError);
+    expect((fetchSpy.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
   });
 });

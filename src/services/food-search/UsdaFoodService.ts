@@ -1,6 +1,7 @@
 import type { IFoodSearchService } from './FoodSearchService';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import { getStoredUsdaApiKey } from './UsdaApiKeyStore';
+import { fetchWithTimeout } from './fetchWithTimeout';
 import type { Food, ServingUnit } from '@/types';
 
 const USDA_BASE_URL = 'https://api.nal.usda.gov/fdc/v1';
@@ -123,7 +124,7 @@ export class UsdaFoodService implements IFoodSearchService {
 
     let response: Response;
     try {
-      response = await fetch(url);
+      response = await fetchWithTimeout(url);
     } catch {
       throw new NetworkSearchError('USDA database');
     }

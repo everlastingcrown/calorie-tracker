@@ -1,5 +1,6 @@
 import type { IFoodSearchService } from './FoodSearchService';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
+import { fetchWithTimeout } from './fetchWithTimeout';
 import type { Food, ServingUnit } from '@/types';
 
 const OPEN_FOOD_FACTS_BASE_URL = 'https://world.openfoodfacts.org';
@@ -152,7 +153,7 @@ export class OpenFoodFactsService implements IFoodSearchService {
   private async fetchJson<T>(url: string): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(url);
+      response = await fetchWithTimeout(url);
     } catch {
       throw new NetworkSearchError('Open Food Facts');
     }
