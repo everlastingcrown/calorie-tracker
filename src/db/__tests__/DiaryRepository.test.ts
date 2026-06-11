@@ -19,6 +19,7 @@ const mockDb = {
   getFirstSync: jest.fn(),
   getAllSync: jest.fn(),
   runSync: jest.fn(),
+  withTransactionSync: jest.fn((callback: () => void) => callback()),
 } as unknown as SQLiteDatabase;
 
 describe('DiaryRepository', () => {
@@ -204,6 +205,24 @@ describe('DiaryRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('DELETE FROM diary_entries'),
         [mockEntry.id]
+      );
+    });
+
+    it('deletes an orphaned quick-add food after deleting its diary entry', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({ food_id: mockEntry.foodId });
+
+      repo.delete(mockEntry.id);
+
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
+      expect(mockDb.runSync).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining('DELETE FROM diary_entries'),
+        [mockEntry.id]
+      );
+      expect(mockDb.runSync).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining("source = 'quick_add'"),
+        [mockEntry.foodId, mockEntry.foodId]
       );
     });
   });

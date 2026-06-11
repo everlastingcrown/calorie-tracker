@@ -1,4 +1,5 @@
 import type { DiaryEntry } from '@/types';
+import { findAllWebFoodsIncludingQuickAdd, removeWebFood } from '@/stores/webFoods';
 import {
   clearWebStorageKeyForTests,
   readWebStorageArray,
@@ -39,8 +40,18 @@ export function addWebDiaryEntry(entry: DiaryEntry): void {
 }
 
 export function removeWebDiaryEntry(id: string): void {
+  const entry = webEntries.find((currentEntry) => currentEntry.id === id);
   webEntries = webEntries.filter((entry) => entry.id !== id);
   writeWebStorageArray(STORAGE_KEY, webEntries);
+
+  if (!entry || webEntries.some((currentEntry) => currentEntry.foodId === entry.foodId)) return;
+
+  const food = findAllWebFoodsIncludingQuickAdd().find(
+    (currentFood) => currentFood.id === entry.foodId
+  );
+  if (food?.source === 'quick_add') {
+    removeWebFood(food.id);
+  }
 }
 
 export function updateWebDiaryEntry(updatedEntry: DiaryEntry): void {

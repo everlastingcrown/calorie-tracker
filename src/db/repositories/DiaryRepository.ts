@@ -148,7 +148,26 @@ export class DiaryRepository {
 
   delete(id: string): void {
     withDatabaseErrorHandling('delete diary entry', () => {
-      this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
+      const entry = this.db.getFirstSync<{ food_id: string }>(
+        'SELECT food_id FROM diary_entries WHERE id = ?',
+        [id]
+      );
+
+      this.db.withTransactionSync(() => {
+        this.db.runSync('DELETE FROM diary_entries WHERE id = ?', [id]);
+
+        if (!entry) return;
+
+        this.db.runSync(
+          `DELETE FROM foods
+           WHERE id = ?
+             AND source = 'quick_add'
+             AND NOT EXISTS (
+               SELECT 1 FROM diary_entries WHERE food_id = ?
+             )`,
+          [entry.food_id, entry.food_id]
+        );
+      });
     });
   }
 

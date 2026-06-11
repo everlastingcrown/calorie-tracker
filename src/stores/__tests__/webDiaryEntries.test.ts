@@ -9,6 +9,8 @@ import {
 } from '../webDiaryEntries';
 import type { DiaryEntry } from '@/types';
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
+import { addWebFood, clearWebFoodsForTests, findAllWebFoodsIncludingQuickAdd } from '../webFoods';
+import type { Food } from '@/types';
 
 function entry(id: string, date: string, createdAt: string): DiaryEntry {
   return {
@@ -21,9 +23,25 @@ function entry(id: string, date: string, createdAt: string): DiaryEntry {
   };
 }
 
+function food(id: string, source: Food['source'] = 'quick_add'): Food {
+  return {
+    id,
+    name: source === 'quick_add' ? 'Quick add' : 'Oats',
+    caloriesPer100g: 100,
+    proteinPer100g: 0,
+    carbsPer100g: 0,
+    fatPer100g: 0,
+    servingSizeG: 100,
+    barcode: null,
+    source,
+    createdAt: '2026-04-14T12:00:00.000Z',
+  };
+}
+
 describe('webDiaryEntries', () => {
   beforeEach(() => {
     clearWebDiaryEntriesForTests();
+    clearWebFoodsForTests();
   });
 
   it('returns entries for the selected week from the full web diary source', () => {
@@ -71,5 +89,49 @@ describe('webDiaryEntries', () => {
 
     expect(reloaded.findWebEntriesByDate('2026-04-14').map((e) => e.id)).toEqual(['persisted']);
     reloaded.clearWebDiaryEntriesForTests();
+  });
+
+  it('removes orphaned quick-add foods when their diary entry is removed', () => {
+    addWebFood(food('quick-food'));
+    addWebDiaryEntry({
+      ...entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'),
+      foodId: 'quick-food',
+    });
+
+    removeWebDiaryEntry('entry-1');
+
+    expect(findAllWebFoodsIncludingQuickAdd()).toEqual([]);
+  });
+
+  it('keeps quick-add foods that are still referenced by another diary entry', () => {
+    addWebFood(food('quick-food'));
+    addWebDiaryEntry({
+      ...entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'),
+      foodId: 'quick-food',
+    });
+    addWebDiaryEntry({
+      ...entry('entry-2', '2026-04-15', '2026-04-15T12:00:00.000Z'),
+      foodId: 'quick-food',
+    });
+
+    removeWebDiaryEntry('entry-1');
+
+    expect(findAllWebFoodsIncludingQuickAdd().map((currentFood) => currentFood.id)).toEqual([
+      'quick-food',
+    ]);
+  });
+
+  it('keeps non-quick-add foods when their diary entry is removed', () => {
+    addWebFood(food('library-food', 'user'));
+    addWebDiaryEntry({
+      ...entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'),
+      foodId: 'library-food',
+    });
+
+    removeWebDiaryEntry('entry-1');
+
+    expect(findAllWebFoodsIncludingQuickAdd().map((currentFood) => currentFood.id)).toEqual([
+      'library-food',
+    ]);
   });
 });
