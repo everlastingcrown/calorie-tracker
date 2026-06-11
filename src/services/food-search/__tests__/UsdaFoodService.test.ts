@@ -1,5 +1,10 @@
 import { RateLimitError, NetworkSearchError } from '../SearchErrors';
+import { getStoredUsdaApiKey } from '../UsdaApiKeyStore';
 import { UsdaFoodService, usdaFoodToFood } from '../UsdaFoodService';
+
+jest.mock('../UsdaApiKeyStore', () => ({
+  getStoredUsdaApiKey: jest.fn(),
+}));
 
 const mockFood = {
   fdcId: 123456,
@@ -84,6 +89,7 @@ describe('UsdaFoodService', () => {
   beforeEach(() => {
     service = new UsdaFoodService();
     fetchSpy = jest.spyOn(global, 'fetch');
+    (getStoredUsdaApiKey as jest.Mock).mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -111,6 +117,19 @@ describe('UsdaFoodService', () => {
     expect(results).toHaveLength(1);
     expect(results[0].id).toBe('usda-123456');
     expect(results[0].name).toBe('Chicken Breast, Cooked');
+  });
+
+  it('uses a stored USDA API key at request time', async () => {
+    (getStoredUsdaApiKey as jest.Mock).mockResolvedValueOnce('saved user key');
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ foods: [] }),
+    } as Response);
+
+    await service.search('chicken');
+
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('api_key=saved%20user%20key'));
   });
 
   it('returns empty array when API returns no foods', async () => {

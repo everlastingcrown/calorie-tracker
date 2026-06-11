@@ -1,14 +1,12 @@
 import type { IFoodSearchService } from './FoodSearchService';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
+import { getStoredUsdaApiKey } from './UsdaApiKeyStore';
 import type { Food, ServingUnit } from '@/types';
 
 const USDA_BASE_URL = 'https://api.nal.usda.gov/fdc/v1';
 
-// Falls back to DEMO_KEY (30 req/hr, 50 req/day). Set EXPO_PUBLIC_USDA_API_KEY for production use.
-const API_KEY =
-  typeof process !== 'undefined' && process.env.EXPO_PUBLIC_USDA_API_KEY
-    ? process.env.EXPO_PUBLIC_USDA_API_KEY
-    : 'DEMO_KEY';
+// Falls back to DEMO_KEY (30 req/hr, 50 req/day) when no user key or env key exists.
+const FALLBACK_API_KEY = 'DEMO_KEY';
 
 const NUTRIENT_ENERGY_KCAL = 1008;
 const NUTRIENT_PROTEIN = 1003;
@@ -102,6 +100,15 @@ export function usdaFoodToFood(food: UsdaSearchFood): Food {
 export class UsdaFoodService implements IFoodSearchService {
   private cache = new Map<string, { results: Food[]; ts: number }>();
 
+  private async getApiKey(): Promise<string> {
+    const storedKey = await getStoredUsdaApiKey();
+    if (storedKey) return storedKey;
+    if (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_USDA_API_KEY) {
+      return process.env.EXPO_PUBLIC_USDA_API_KEY;
+    }
+    return FALLBACK_API_KEY;
+  }
+
   async search(query: string): Promise<Food[]> {
     const q = query.trim();
     if (!q) return [];
@@ -111,7 +118,8 @@ export class UsdaFoodService implements IFoodSearchService {
       return cached.results;
     }
 
-    const url = `${USDA_BASE_URL}/foods/search?query=${encodeURIComponent(q)}&pageSize=${PAGE_SIZE}&api_key=${API_KEY}`;
+    const apiKey = await this.getApiKey();
+    const url = `${USDA_BASE_URL}/foods/search?query=${encodeURIComponent(q)}&pageSize=${PAGE_SIZE}&api_key=${encodeURIComponent(apiKey)}`;
 
     let response: Response;
     try {

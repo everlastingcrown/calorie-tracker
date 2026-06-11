@@ -30,6 +30,15 @@ interface DataSourcesScreenContentProps {
   onRetryDatabases: () => void;
 }
 
+function formatBytes(sizeBytes?: number): string | null {
+  if (!sizeBytes || sizeBytes <= 0) return null;
+  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  const kb = sizeBytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(kb >= 10 ? 0 : 1)} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+}
+
 export function DataSourcesScreenContent({
   attributions = foodSourceAttributions,
   availableDatabases,
@@ -106,6 +115,7 @@ export function DataSourcesScreenContent({
                 const installed = installedById.get(database.id);
                 const isInstalling = installingDatabaseId === database.id;
                 let progressLabel = `${database.foodCount.toLocaleString()} foods`;
+                const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
                 if (installed) {
                   progressLabel = `Installed ${installed.version} (${installed.foodCount.toLocaleString()} foods)`;
                 }
@@ -124,7 +134,9 @@ export function DataSourcesScreenContent({
                       {database.countryName}
                     </Text>
                     <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
-                      {progressLabel}
+                      {sizeLabel && !installed && !isInstalling
+                        ? `${progressLabel} - ${sizeLabel}`
+                        : progressLabel}
                     </Text>
                     <Pressable
                       onPress={() => onInstallDatabase(database)}
