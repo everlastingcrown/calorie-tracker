@@ -7,15 +7,15 @@ import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseReposi
 import { byteLength, sha256Hex } from './sha256';
 
 const DEFAULT_MANIFEST_URL =
-  'https://github.com/everlastingcrown/calorie-tracker/releases/latest/download/branded-food-databases.manifest.json';
-const DEFAULT_MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024;
+  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
+const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
 
 const manifestDatabaseSchema = z.object({
   id: z.string().min(1),
   countryCode: z.string().min(2),
   countryName: z.string().min(1),
   version: z.string().min(1),
-  foodCount: z.number().int().nonnegative(),
+  foodCount: z.number().int().nonnegative().optional(),
   url: z.string().url(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/i),
   sizeBytes: z.number().int().positive().nullable().optional(),
@@ -28,6 +28,19 @@ const manifestSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),
   databases: z.array(manifestDatabaseSchema),
+});
+
+const githubReleaseSchema = z.object({
+  tag_name: z.string().min(1),
+  published_at: z.string().nullable().optional(),
+  assets: z.array(
+    z.object({
+      name: z.string().min(1),
+      size: z.number().int().positive(),
+      digest: z.string().nullable().optional(),
+      browser_download_url: z.string().url(),
+    })
+  ),
 });
 
 const foodSchema = z.object({
@@ -110,6 +123,67 @@ function parseJson<Schema extends z.ZodTypeAny>(
   }
 }
 
+function countryNameForCode(countryCode: string): string {
+  const code = countryCode.toUpperCase();
+  const countryNames: Record<string, string> = {
+    AT: 'Austria',
+    AU: 'Australia',
+    BE: 'Belgium',
+    BR: 'Brazil',
+    CA: 'Canada',
+    CH: 'Switzerland',
+    DE: 'Germany',
+    DK: 'Denmark',
+    EN: 'English',
+    ES: 'Spain',
+    FR: 'France',
+    GB: 'United Kingdom',
+    HK: 'Hong Kong',
+    IE: 'Ireland',
+    IN: 'India',
+    IT: 'Italy',
+    JP: 'Japan',
+    MX: 'Mexico',
+    NL: 'Netherlands',
+    NZ: 'New Zealand',
+    SE: 'Sweden',
+    US: 'United States',
+  };
+  return countryNames[code] ?? code;
+}
+
+function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
+  const release = parseJson(text, githubReleaseSchema, 'Branded food database release');
+  const databases = release.assets
+    .map((asset): BrandedFoodDatabaseManifestItem | null => {
+      const match = /^foods-([a-z]{2})\.branded\.json$/i.exec(asset.name);
+      const sha256 = asset.digest?.replace(/^sha256:/i, '');
+      if (!match || !sha256 || !/^[a-f0-9]{64}$/i.test(sha256)) return null;
+
+      const countryCode = match[1].toUpperCase();
+      return {
+        id: `off-${countryCode.toLowerCase()}`,
+        countryCode,
+        countryName: countryNameForCode(countryCode),
+        version: release.tag_name,
+        url: asset.browser_download_url,
+        sha256,
+        sizeBytes: asset.size,
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+        updatedAt: release.published_at ?? undefined,
+      };
+    })
+    .filter((database): database is BrandedFoodDatabaseManifestItem => database !== null)
+    .sort((a, b) => a.countryName.localeCompare(b.countryName));
+
+  return {
+    schemaVersion: 1,
+    generatedAt: release.published_at ?? new Date(0).toISOString(),
+    databases,
+  };
+}
+
 function normalizeFoods(
   payload: z.output<typeof databasePayloadSchema>,
   item: BrandedFoodDatabaseManifestItem
@@ -145,7 +219,12 @@ export class BrandedFoodDatabaseService {
   async fetchManifest(): Promise<BrandedFoodDatabaseManifest> {
     const response = await this.fetcher(this.manifestUrl);
     if (!response.ok) throw new Error('Could not load branded food database list.');
-    return parseJson(await response.text(), manifestSchema, 'Branded food database manifest');
+    const text = await response.text();
+    try {
+      return parseJson(text, manifestSchema, 'Branded food database manifest');
+    } catch {
+      return manifestFromGithubRelease(text);
+    }
   }
 
   async install(
@@ -184,7 +263,7 @@ export class BrandedFoodDatabaseService {
 
     const payload = parseJson(text, databasePayloadSchema, 'Branded food database');
     const foods = normalizeFoods(payload, item);
-    if (foods.length !== item.foodCount) {
+    if (item.foodCount !== undefined && foods.length !== item.foodCount) {
       throw new Error('Downloaded database food count did not match its manifest.');
     }
 

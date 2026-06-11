@@ -18,29 +18,26 @@ test.describe('Data sources attribution', () => {
         },
       ],
     });
-    await page.route('**/branded-food-databases.manifest.json', async (route) => {
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          schemaVersion: 1,
-          generatedAt: '2026-06-10T00:00:00.000Z',
-          databases: [
-            {
-              id: 'e2e-us',
-              countryCode: 'US',
-              countryName: 'United States',
-              version: '2026-06',
-              foodCount: 1,
-              url: 'https://example.test/e2e-us-branded-foods.json',
-              sha256: createHash('sha256').update(databasePayload).digest('hex'),
-              sizeBytes: Buffer.byteLength(databasePayload),
-              source: 'Open Food Facts',
-              license: 'ODbL 1.0',
-            },
-          ],
-        }),
-      });
-    });
+    await page.route(
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+      async (route) => {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            tag_name: 'food-seed-2026-06-10',
+            published_at: '2026-06-10T00:00:00.000Z',
+            assets: [
+              {
+                name: 'foods-us.branded.json',
+                size: Buffer.byteLength(databasePayload),
+                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                browser_download_url: 'https://example.test/e2e-us-branded-foods.json',
+              },
+            ],
+          }),
+        });
+      }
+    );
     await page.route('https://example.test/e2e-us-branded-foods.json', async (route) => {
       await route.fulfill({
         contentType: 'application/json',
@@ -85,6 +82,6 @@ test.describe('Data sources attribution', () => {
       .getByRole('button', { name: /download united states branded food database/i })
       .click();
 
-    await expect(page.getByText('Installed 2026-06 (1 foods)')).toBeVisible();
+    await expect(page.getByText('Installed food-seed-2026-06-10 (1 foods)')).toBeVisible();
   });
 });

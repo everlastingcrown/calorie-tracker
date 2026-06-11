@@ -68,6 +68,52 @@ describe('BrandedFoodDatabaseService', () => {
     });
   });
 
+  it('derives a branded database manifest from the data release assets', async () => {
+    const fetcher = jest.fn().mockResolvedValue(
+      response(
+        JSON.stringify({
+          tag_name: 'food-seed-2026-04-30',
+          published_at: '2026-06-11T06:30:48Z',
+          assets: [
+            {
+              name: 'foods-us.branded.json',
+              size: 184885495,
+              digest: `sha256:${sha256Hex(databasePayload)}`,
+              browser_download_url:
+                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods-us.branded.json',
+            },
+            {
+              name: 'foods.manifest.json',
+              size: 3184,
+              digest: 'sha256:fd6eec67b1e23713d470dd4534eed248e1c54969ac6ef865706c5a7fe2d93b95',
+              browser_download_url:
+                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods.manifest.json',
+            },
+          ],
+        })
+      )
+    );
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository: storage(),
+    });
+
+    await expect(service.fetchManifest()).resolves.toMatchObject({
+      generatedAt: '2026-06-11T06:30:48Z',
+      databases: [
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: 'food-seed-2026-04-30',
+          sizeBytes: 184885495,
+          source: 'Open Food Facts',
+          license: 'ODbL 1.0',
+        },
+      ],
+    });
+  });
+
   it('validates the download hash before installing foods and metadata', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
@@ -98,6 +144,54 @@ describe('BrandedFoodDatabaseService', () => {
       [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
     );
     expect(progress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'complete' }));
+  });
+
+  it('allows current release assets larger than the old 100 MB cap', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: 'food-seed-2026-04-30',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        sizeBytes: 184885495,
+        source: 'Open Food Facts',
+      })
+    ).resolves.toMatchObject({ id: 'off-us', foodCount: 1 });
+    expect(repository.install).toHaveBeenCalled();
+  });
+
+  it('installs release-derived databases without a manifest food count', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: 'food-seed-2026-04-30',
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        sizeBytes: 184885495,
+        source: 'Open Food Facts',
+      })
+    ).resolves.toMatchObject({ foodCount: 1 });
   });
 
   it('rejects downloads with mismatched manifest hashes', async () => {

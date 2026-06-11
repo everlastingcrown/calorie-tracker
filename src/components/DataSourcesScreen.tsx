@@ -114,7 +114,10 @@ export function DataSourcesScreenContent({
               {availableDatabases.map((database) => {
                 const installed = installedById.get(database.id);
                 const isInstalling = installingDatabaseId === database.id;
-                let progressLabel = `${database.foodCount.toLocaleString()} foods`;
+                let progressLabel =
+                  database.foodCount === undefined
+                    ? 'Food count calculated after download'
+                    : `${database.foodCount.toLocaleString()} foods`;
                 const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
                 if (installed) {
                   progressLabel = `Installed ${installed.version} (${installed.foodCount.toLocaleString()} foods)`;
