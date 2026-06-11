@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -24,6 +24,13 @@ import {
   GarminHealthService,
   type GarminOAuthConfig,
 } from '@/services/health/GarminHealthService';
+import {
+  clearActiveHealthProvider,
+  getActiveHealthProvider,
+  healthSyncProviderLabel,
+  setActiveHealthProvider,
+  type HealthSyncProvider,
+} from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
@@ -191,6 +198,28 @@ function formatGarminStatus(
   lastError: string | null
 ): string {
   return formatHealthSyncStatus(connected, lastSyncedAt, lastError);
+}
+
+function confirmHealthProviderSwitch(
+  activeProvider: HealthSyncProvider | null,
+  nextProvider: HealthSyncProvider
+): Promise<boolean> {
+  if (!activeProvider || activeProvider === nextProvider) return Promise.resolve(true);
+
+  const activeLabel = healthSyncProviderLabel(activeProvider);
+  const nextLabel = healthSyncProviderLabel(nextProvider);
+  const message = `Switch from ${activeLabel} to ${nextLabel}? Only one health sync provider can be active at a time. Existing synced entries stay in your diary, but unsynced provider state may be lost.`;
+
+  if (Platform.OS === 'web' && typeof globalThis.confirm === 'function') {
+    return Promise.resolve(globalThis.confirm(message));
+  }
+
+  return new Promise((resolve) => {
+    Alert.alert('Switch health sync provider?', message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: `Use ${nextLabel}`, style: 'destructive', onPress: () => resolve(true) },
+    ]);
+  });
 }
 
 function parseOptionalMacroTarget(value: string): number | null | undefined {
@@ -409,6 +438,10 @@ export default function SettingsScreen() {
   const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
   const [garminLastError, setGarminLastError] = useState<string | null>(null);
   const [garminSyncing, setGarminSyncing] = useState(false);
+  const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
+    null
+  );
+  const confirmedHealthProviderSwitchRef = useRef<HealthSyncProvider | null>(null);
   const [usdaApiKeyInput, setUsdaApiKeyInput] = useState('');
   const [hasStoredUsdaApiKey, setHasStoredUsdaApiKey] = useState(false);
 
@@ -438,6 +471,7 @@ export default function SettingsScreen() {
       setGarminAccessToken(token?.accessToken ?? null);
       setGarminConnected((connected) => connected || Boolean(token));
     });
+    getActiveHealthProvider().then(setActiveHealthProviderState);
     getStoredUsdaApiKey().then((apiKey) => {
       setHasStoredUsdaApiKey(Boolean(apiKey));
       setUsdaApiKeyInput(apiKey ?? '');
@@ -735,6 +769,48 @@ export default function SettingsScreen() {
     await promptDriveGoogleSignIn();
   }, [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
 
+  const deactivateHealthProvider = useCallback(
+    async (provider: HealthSyncProvider): Promise<void> => {
+      if (provider === 'google_fit') {
+        setFitSignedIn(false);
+        setFitAccessToken(null);
+        setFitLastError(null);
+        return;
+      }
+
+      await garminService.disconnect();
+      setGarminConnected(false);
+      setGarminAccessToken(null);
+      setGarminLastSyncedAt(null);
+      setGarminLastError(null);
+    },
+    [garminService]
+  );
+
+  const activateHealthProvider = useCallback(
+    async (provider: HealthSyncProvider): Promise<void> => {
+      if (activeHealthProvider && activeHealthProvider !== provider) {
+        await deactivateHealthProvider(activeHealthProvider);
+      }
+      await setActiveHealthProvider(provider);
+      setActiveHealthProviderState(provider);
+      confirmedHealthProviderSwitchRef.current = null;
+    },
+    [activeHealthProvider, deactivateHealthProvider]
+  );
+
+  const canSwitchToHealthProvider = useCallback(
+    async (provider: HealthSyncProvider): Promise<boolean> => {
+      if (confirmedHealthProviderSwitchRef.current === provider) return true;
+      const confirmed = await confirmHealthProviderSwitch(activeHealthProvider, provider);
+      if (confirmed && activeHealthProvider && activeHealthProvider !== provider) {
+        confirmedHealthProviderSwitchRef.current = provider;
+      }
+      return confirmed;
+    },
+    [activeHealthProvider]
+  );
+
   const handleFitSignIn = useCallback(async () => {
     if (!isGoogleOAuthConfigured) {
       Alert.alert(
@@ -743,6 +819,8 @@ export default function SettingsScreen() {
       );
       return;
     }
+    if (!(await canSwitchToHealthProvider('google_fit'))) return;
+
     if (Platform.OS !== 'web') {
       const date = localDateStr();
       setFitSyncing(true);
@@ -753,6 +831,7 @@ export default function SettingsScreen() {
 
         setFitAccessToken(token.accessToken);
         setFitSignedIn(true);
+        await activateHealthProvider('google_fit');
         const readings = await new GoogleFitWebService().getCaloriesBurned(token.accessToken, date);
         const imported = importHealthReadings(date, readings, { force: true });
         setFitLastSyncedAt(new Date().toISOString());
@@ -769,10 +848,19 @@ export default function SettingsScreen() {
       return;
     }
     await promptFitGoogleSignIn();
-  }, [googleOAuthConfig, importHealthReadings, isGoogleOAuthConfigured, promptFitGoogleSignIn]);
+  }, [
+    activateHealthProvider,
+    canSwitchToHealthProvider,
+    googleOAuthConfig,
+    importHealthReadings,
+    isGoogleOAuthConfigured,
+    promptFitGoogleSignIn,
+  ]);
 
   const handleFitSync = useCallback(
     async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
+      if (!(await canSwitchToHealthProvider('google_fit'))) return;
+
       const date = localDateStr();
       setFitSyncing(true);
       setFitLastError(null);
@@ -784,6 +872,7 @@ export default function SettingsScreen() {
         }
 
         setFitSignedIn(true);
+        await activateHealthProvider('google_fit');
         const readings = await new GoogleFitWebService().getCaloriesBurned(token, date);
 
         const imported = importHealthReadings(date, readings, { force: options.force ?? true });
@@ -800,11 +889,19 @@ export default function SettingsScreen() {
         setFitSyncing(false);
       }
     },
-    [fitAccessToken, handleFitSignIn, importHealthReadings]
+    [
+      activateHealthProvider,
+      canSwitchToHealthProvider,
+      fitAccessToken,
+      handleFitSignIn,
+      importHealthReadings,
+    ]
   );
 
   const handleGarminSync = useCallback(
     async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
+      if (!(await canSwitchToHealthProvider('garmin'))) return;
+
       const date = localDateStr();
       setGarminSyncing(true);
       setGarminLastError(null);
@@ -828,6 +925,7 @@ export default function SettingsScreen() {
           const readings = await healthService.getCaloriesBurned(date);
           const imported = importHealthReadings(date, readings, { force: options.force ?? true });
           const status = await garminService.markSynced();
+          await activateHealthProvider('garmin');
           setGarminConnected(true);
           setGarminLastSyncedAt(status.lastSyncedAt);
           setGarminLastError(imported ? null : 'No Garmin calorie burn found for today.');
@@ -852,6 +950,7 @@ export default function SettingsScreen() {
 
         setGarminAccessToken(token);
         setGarminConnected(true);
+        await activateHealthProvider('garmin');
         const [readings, activities] = await Promise.all([
           garminService.getCaloriesBurned(token, date),
           garminService.getActivityBurnEntries(token, date),
@@ -879,7 +978,9 @@ export default function SettingsScreen() {
       }
     },
     [
+      activateHealthProvider,
       addEntry,
+      canSwitchToHealthProvider,
       garminAccessToken,
       garminService,
       importHealthReadings,
@@ -919,6 +1020,8 @@ export default function SettingsScreen() {
 
   const handleGarminDisconnect = useCallback(async () => {
     await garminService.disconnect();
+    await clearActiveHealthProvider('garmin');
+    setActiveHealthProviderState((provider) => (provider === 'garmin' ? null : provider));
     setGarminConnected(false);
     setGarminAccessToken(null);
     setGarminLastSyncedAt(null);
@@ -961,12 +1064,14 @@ export default function SettingsScreen() {
       return;
     }
 
-    Promise.resolve().then(() => {
+    Promise.resolve().then(async () => {
+      if (!(await canSwitchToHealthProvider('google_fit'))) return;
       setFitAccessToken(authentication.accessToken);
       setFitSignedIn(true);
+      await activateHealthProvider('google_fit');
       handleFitSync(authentication.accessToken);
     });
-  }, [fitGoogleResponse, handleFitSync]);
+  }, [activateHealthProvider, canSwitchToHealthProvider, fitGoogleResponse, handleFitSync]);
 
   useEffect(() => {
     if (garminResponse?.type !== 'success') return;
@@ -983,10 +1088,12 @@ export default function SettingsScreen() {
       garminRedirectUri,
       garminRequest.codeVerifier
     )
-      .then((token) => garminService.saveToken(token).then(() => token))
-      .then((token) => {
+      .then(async (token) => {
+        if (!(await canSwitchToHealthProvider('garmin'))) return;
+        await garminService.saveToken(token);
         setGarminAccessToken(token.accessToken);
         setGarminConnected(true);
+        await activateHealthProvider('garmin');
         return handleGarminSync(token.accessToken);
       })
       .catch((error) => {
@@ -1001,6 +1108,8 @@ export default function SettingsScreen() {
     garminResponse,
     garminService,
     handleGarminSync,
+    activateHealthProvider,
+    canSwitchToHealthProvider,
   ]);
 
   useEffect(() => {
@@ -1743,12 +1852,22 @@ export default function SettingsScreen() {
           </View>
         )}
 
+        <Text className="text-xs font-semibold text-gray-400 mt-2">
+          Active health sync provider:{' '}
+          {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
+        </Text>
+
         {/* Google Fit sync — Android and web */}
         {(Platform.OS === 'android' || Platform.OS === 'web') && (
           <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Fit sync
             </Text>
+            {activeHealthProvider === 'google_fit' && (
+              <Text className="text-xs font-semibold text-emerald-500 mb-1">
+                Active health sync provider
+              </Text>
+            )}
             <Text className="text-xs text-gray-400 mb-3">
               {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
             </Text>
@@ -1764,7 +1883,9 @@ export default function SettingsScreen() {
                   ? 'Syncing...'
                   : fitSignedIn
                     ? 'Sync Google Fit calories'
-                    : 'Connect Google Fit'}
+                    : activeHealthProvider && activeHealthProvider !== 'google_fit'
+                      ? 'Switch to Google Fit'
+                      : 'Connect Google Fit'}
               </Text>
             </Pressable>
           </View>
@@ -1775,6 +1896,11 @@ export default function SettingsScreen() {
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
             Garmin sync
           </Text>
+          {activeHealthProvider === 'garmin' && (
+            <Text className="text-xs font-semibold text-emerald-500 mb-1">
+              Active health sync provider
+            </Text>
+          )}
           <Text className="text-xs text-gray-400 mb-3">
             {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
           </Text>
@@ -1787,7 +1913,11 @@ export default function SettingsScreen() {
               accessibilityLabel="Connect Garmin"
             >
               <Text className="text-white font-semibold text-base">
-                {garminSyncing ? 'Connecting...' : 'Connect Garmin'}
+                {garminSyncing
+                  ? 'Connecting...'
+                  : activeHealthProvider && activeHealthProvider !== 'garmin'
+                    ? 'Switch to Garmin'
+                    : 'Connect Garmin'}
               </Text>
             </Pressable>
           ) : (

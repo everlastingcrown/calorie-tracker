@@ -17,6 +17,7 @@ jest.mock('expo-constants', () => ({
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(),
 }));
 
 jest.mock('@/services/auth/GoogleNativeAuthService', () => ({
@@ -141,6 +142,60 @@ describe('HealthAutoSyncService', () => {
       'health-auto-sync-status',
       JSON.stringify({ lastAttemptedAt: '2026-06-02T12:00:00.000Z' })
     );
+  });
+
+  it('only syncs the active Google Fit provider when Garmin is also connected', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'active-health-sync-provider') return 'google_fit';
+      return null;
+    });
+    (getExistingGoogleNativeAccessToken as jest.Mock).mockResolvedValue({
+      accessToken: 'fit-token',
+    });
+    garminService.getStatus.mockResolvedValue({
+      connected: true,
+      lastSyncedAt: '2026-06-02T11:00:00.000Z',
+      lastError: null,
+    });
+
+    const result = await new HealthAutoSyncService(
+      googleFitService as never,
+      garminService as never,
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps();
+
+    expect(googleFitService.getCaloriesBurned).toHaveBeenCalledWith('fit-token', '2026-06-02');
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0]).toMatchObject({ provider: 'google_fit', attempted: true });
+  });
+
+  it('only syncs the active Garmin provider when Google Fit has a token', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'active-health-sync-provider') return 'garmin';
+      return null;
+    });
+    (getExistingGoogleNativeAccessToken as jest.Mock).mockResolvedValue({
+      accessToken: 'fit-token',
+    });
+    garminService.getStatus.mockResolvedValue({
+      connected: true,
+      lastSyncedAt: '2026-06-02T11:00:00.000Z',
+      lastError: null,
+    });
+
+    const result = await new HealthAutoSyncService(
+      googleFitService as never,
+      garminService as never,
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps();
+
+    expect(googleFitService.getCaloriesBurned).not.toHaveBeenCalled();
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02');
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0]).toMatchObject({ provider: 'garmin', attempted: true });
   });
 
   it('syncs connected Android Garmin data through Health Connect', async () => {
