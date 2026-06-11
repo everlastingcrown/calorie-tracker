@@ -126,13 +126,15 @@ test.describe('Diary food database search', () => {
     await page.getByRole('textbox', { name: /search food databases/i }).fill('test pear slices');
     const result = page.getByRole('button', { name: /select test pear slices/i });
     await expect(result).toBeVisible();
-    await expect(page.getByText('Source: USDA')).toHaveCount(0);
+    await expect(page.getByText(/Source: USDA FoodData Central/)).toHaveCount(0);
 
     const box = await result.boundingBox();
     if (!box) throw new Error('Search result row was not visible');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await expect(page.getByText('Source: USDA')).toBeVisible();
+    await expect(
+      page.getByText('Source: USDA FoodData Central (CC0 1.0 Universal (public domain))')
+    ).toBeVisible();
     await page.mouse.up();
   });
 

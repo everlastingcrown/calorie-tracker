@@ -23,7 +23,7 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
-import { getFoodSourceLabel } from '@/utils/foodSource';
+import { getFoodSourceDetailLabel } from '@/utils/foodSource';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
@@ -212,7 +212,7 @@ function SourceFoodRow({
         </Text>
         {showSource && (
           <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Source: {getFoodSourceLabel(food)}
+            Source: {getFoodSourceDetailLabel(food)}
           </Text>
         )}
       </View>

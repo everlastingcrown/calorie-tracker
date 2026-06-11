@@ -12,6 +12,8 @@ const attributions: FoodSourceAttribution[] = [
     id: 'openfoodfacts',
     name: 'Open Food Facts',
     licenseType: 'ODbL 1.0',
+    licenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
+    licenseNotes: 'Open Food Facts images are licensed separately.',
     originalSourceUrl: 'https://world.openfoodfacts.org/',
     derivedDatabaseUrl: 'https://github.com/everlastingcrown/calorie-tracker',
     foodCount: 0,
@@ -60,8 +62,10 @@ describe('DataSourcesScreen', () => {
     expect(text).toContain('4.0 KB');
     expect(text).toContain('Open Food Facts');
     expect(text).toContain('ODbL 1.0');
+    expect(text).toContain('Open Food Facts images are licensed separately.');
     expect(text).toContain('0 foods bundled; fetched on demand');
     expect(findByAccessibilityLabel(screen, 'Back to settings')).toBeTruthy();
+    expect(findByAccessibilityLabel(screen, 'Open Open Food Facts license')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts source')).toBeTruthy();
     expect(
       findByAccessibilityLabel(screen, 'Download United States branded food database')
