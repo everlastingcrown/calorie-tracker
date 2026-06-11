@@ -9,6 +9,7 @@ test.describe('Connected health auto sync', () => {
       .click();
 
     await expect(page.getByText('Google Fit sync')).toBeVisible();
+    await expect(page.getByText('Active health sync provider: None')).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Google Fit/i })).toBeEnabled();
     await expect(page.getByText('Garmin sync')).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Garmin/i })).toBeEnabled();

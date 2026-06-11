@@ -5,6 +5,7 @@ import { getExistingGoogleNativeAccessToken } from '@/services/auth/GoogleNative
 import { useBurnStore } from '@/stores/burnStore';
 import { GoogleFitWebService } from './GoogleFitWebService';
 import { GarminHealthService, type GarminOAuthConfig } from './GarminHealthService';
+import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
 import type { HealthReading } from '@/types';
 
@@ -100,10 +101,11 @@ export class HealthAutoSyncService {
     }
 
     const date = localDateStr(now);
-    const results = await Promise.all([
-      this.syncGoogleFit(date, Boolean(options.force)),
-      this.syncGarmin(date, Boolean(options.force)),
-    ]);
+    const activeProvider = await this.resolveActiveProvider();
+    const results =
+      activeProvider === 'garmin'
+        ? [await this.syncGarmin(date, Boolean(options.force))]
+        : [await this.syncGoogleFit(date, Boolean(options.force))];
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
@@ -111,6 +113,21 @@ export class HealthAutoSyncService {
     }
 
     return { skipped: false, results };
+  }
+
+  private async resolveActiveProvider(): Promise<HealthSyncProvider> {
+    const activeProvider = await getActiveHealthProvider();
+    if (activeProvider) return activeProvider;
+
+    const garminStatus = await this.garminService.getStatus();
+    if (garminStatus.connected) return 'garmin';
+
+    if (this.platform !== 'android') {
+      const garminToken = await this.garminService.getStoredToken();
+      if (garminToken) return 'garmin';
+    }
+
+    return 'google_fit';
   }
 
   private async syncGoogleFit(date: string, force: boolean): Promise<SyncProviderResult> {
