@@ -45,15 +45,23 @@ function isString(v: unknown): v is string {
 }
 
 function isNumber(v: unknown): v is number {
-  return typeof v === 'number' && isFinite(v);
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function isNonnegativeNumber(v: unknown): v is number {
+  return isNumber(v) && v >= 0;
+}
+
+function isPositiveNumber(v: unknown): v is number {
+  return isNumber(v) && v > 0;
 }
 
 function isNullOrString(v: unknown): v is string | null {
   return v === null || isString(v);
 }
 
-function isNullOrNumber(v: unknown): v is number | null {
-  return v === null || isNumber(v);
+function isNullOrPositiveNumber(v: unknown): v is number | null {
+  return v === null || isPositiveNumber(v);
 }
 
 function isStringArray(v: unknown): v is string[] {
@@ -81,6 +89,40 @@ const SERVING_UNITS: ServingUnit[] = [
   'medium',
   'large',
 ];
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TIMESTAMP_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/;
+
+function isIsoDate(value: unknown): value is string {
+  if (!isString(value)) return false;
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (!match) return false;
+  const [, year, month, day] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day
+  );
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  if (!isString(value)) return false;
+  const match = ISO_TIMESTAMP_PATTERN.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  return (
+    isIsoDate(`${yearText}-${monthText}-${dayText}`) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    minute >= 0 &&
+    minute <= 59 &&
+    second >= 0 &&
+    second <= 59 &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
 
 function validateServingWeights(value: unknown): Food['servingWeightsG'] {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -98,17 +140,21 @@ function validateFood(item: unknown): Food {
   if (
     !isString(f.id) ||
     !isString(f.name) ||
-    !isNumber(f.caloriesPer100g) ||
-    !isNumber(f.proteinPer100g) ||
-    !isNumber(f.carbsPer100g) ||
-    !isNumber(f.fatPer100g) ||
-    !isNullOrNumber(f.servingSizeG) ||
+    !isNonnegativeNumber(f.caloriesPer100g) ||
+    !isNonnegativeNumber(f.proteinPer100g) ||
+    !isNonnegativeNumber(f.carbsPer100g) ||
+    !isNonnegativeNumber(f.fatPer100g) ||
+    !isNullOrPositiveNumber(f.servingSizeG) ||
     !isNullOrString(f.barcode) ||
     !FOOD_SOURCES.includes(f.source as Food['source']) ||
-    !isString(f.createdAt)
+    !isIsoTimestamp(f.createdAt)
   ) {
     throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
   }
+  if (f.servingQuantity != null && !isPositiveNumber(f.servingQuantity)) {
+    throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+  }
+  const servingQuantity = f.servingQuantity ?? f.servingSizeG;
   return {
     id: f.id,
     name: f.name,
@@ -117,7 +163,7 @@ function validateFood(item: unknown): Food {
     carbsPer100g: f.carbsPer100g,
     fatPer100g: f.fatPer100g,
     servingSizeG: f.servingSizeG,
-    servingQuantity: isNullOrNumber(f.servingQuantity) ? f.servingQuantity : f.servingSizeG,
+    servingQuantity,
     servingUnit: SERVING_UNITS.includes(f.servingUnit as ServingUnit)
       ? (f.servingUnit as ServingUnit)
       : 'g',
@@ -135,11 +181,14 @@ function validateDiaryEntry(item: unknown): DiaryEntry {
   if (
     !isString(e.id) ||
     !isString(e.foodId) ||
-    !isString(e.date) ||
+    !isIsoDate(e.date) ||
     !MEAL_TYPES.includes(e.mealType as DiaryEntry['mealType']) ||
-    !isNumber(e.quantityG) ||
-    !isString(e.createdAt)
+    !isPositiveNumber(e.quantityG) ||
+    !isIsoTimestamp(e.createdAt)
   ) {
+    throw new Error(`Invalid diary entry: ${String(e.id ?? '?')}`);
+  }
+  if (e.servingQuantity != null && !isPositiveNumber(e.servingQuantity)) {
     throw new Error(`Invalid diary entry: ${String(e.id ?? '?')}`);
   }
   return {
@@ -148,7 +197,7 @@ function validateDiaryEntry(item: unknown): DiaryEntry {
     date: e.date,
     mealType: e.mealType as DiaryEntry['mealType'],
     quantityG: e.quantityG,
-    servingQuantity: isNullOrNumber(e.servingQuantity) ? e.servingQuantity : null,
+    servingQuantity: e.servingQuantity ?? null,
     servingUnit: SERVING_UNITS.includes(e.servingUnit as ServingUnit)
       ? (e.servingUnit as ServingUnit)
       : null,
@@ -162,10 +211,10 @@ function validateBurnEntry(item: unknown): BurnEntry {
   if (
     !isString(e.id) ||
     !isString(e.name) ||
-    !isString(e.date) ||
-    !isNumber(e.durationMinutes) ||
-    !isNumber(e.caloriesBurned) ||
-    !isString(e.createdAt)
+    !isIsoDate(e.date) ||
+    !isPositiveNumber(e.durationMinutes) ||
+    !isPositiveNumber(e.caloriesBurned) ||
+    !isIsoTimestamp(e.createdAt)
   ) {
     throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
   }
@@ -184,11 +233,11 @@ function validateTarget(item: unknown): Target {
   const t = item as Record<string, unknown>;
   if (
     !isString(t.id) ||
-    !isNumber(t.calories) ||
-    !isNullOrNumber(t.proteinG) ||
-    !isNullOrNumber(t.carbsG) ||
-    !isNullOrNumber(t.fatG) ||
-    !isString(t.effectiveFrom)
+    !isPositiveNumber(t.calories) ||
+    !isNullOrPositiveNumber(t.proteinG) ||
+    !isNullOrPositiveNumber(t.carbsG) ||
+    !isNullOrPositiveNumber(t.fatG) ||
+    !isIsoDate(t.effectiveFrom)
   ) {
     throw new Error(`Invalid target: ${String(t.id ?? '?')}`);
   }
@@ -209,8 +258,8 @@ function validateUserProfile(item: unknown): UserProfile {
     !isString(p.id) ||
     !UNIT_TYPES.includes(p.preferredUnits as UserProfile['preferredUnits']) ||
     !isStringArray(p.dietaryPreferences) ||
-    !isString(p.createdAt) ||
-    !isString(p.updatedAt)
+    !isIsoTimestamp(p.createdAt) ||
+    !isIsoTimestamp(p.updatedAt)
   ) {
     throw new Error('Invalid user profile record');
   }
@@ -226,7 +275,12 @@ function validateUserProfile(item: unknown): UserProfile {
 function validateMealCombo(item: unknown): MealCombo {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid meal combo');
   const c = item as Record<string, unknown>;
-  if (!isString(c.id) || !isString(c.name) || !isString(c.createdAt) || !isString(c.updatedAt)) {
+  if (
+    !isString(c.id) ||
+    !isString(c.name) ||
+    !isIsoTimestamp(c.createdAt) ||
+    !isIsoTimestamp(c.updatedAt)
+  ) {
     throw new Error(`Invalid meal combo: ${String(c.id ?? '?')}`);
   }
   return { id: c.id, name: c.name, createdAt: c.createdAt, updatedAt: c.updatedAt };
@@ -239,7 +293,7 @@ function validateMealComboItem(item: unknown): MealComboItem {
     !isString(i.id) ||
     !isString(i.comboId) ||
     !isString(i.foodId) ||
-    !isNumber(i.quantityG) ||
+    !isPositiveNumber(i.quantityG) ||
     !isNumber(i.sortOrder)
   ) {
     throw new Error(`Invalid meal combo item: ${String(i.id ?? '?')}`);
