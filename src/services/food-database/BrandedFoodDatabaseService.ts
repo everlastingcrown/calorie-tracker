@@ -52,7 +52,10 @@ const foodSchema = z.object({
   fatPer100g: z.number().nonnegative(),
   servingSizeG: z.number().positive().nullable(),
   servingQuantity: z.number().positive().nullable().optional(),
-  servingUnit: z.enum(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']).optional(),
+  servingUnit: z
+    .enum(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large'])
+    .nullable()
+    .optional(),
   servingDescription: z.string().nullable().optional(),
   servingWeightsG: z
     .record(z.enum(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']), z.number())
@@ -191,6 +194,7 @@ function normalizeFoods(
   const foods = Array.isArray(payload) ? payload : payload.foods;
   return foods.map((food) => ({
     ...food,
+    servingUnit: food.servingUnit ?? undefined,
     source: 'branded_database',
     countryCode: food.countryCode ?? item.countryCode,
     license: food.license ?? item.license ?? null,
