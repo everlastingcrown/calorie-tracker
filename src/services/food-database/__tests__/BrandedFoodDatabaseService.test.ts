@@ -19,6 +19,29 @@ const databasePayload = JSON.stringify({
   ],
 });
 
+const currentReleasePayload = JSON.stringify([
+  {
+    id: 'off-8033267000034',
+    name: 'Condimento Denso',
+    caloriesPer100g: 335,
+    proteinPer100g: 0.68,
+    carbsPer100g: 79.6,
+    fatPer100g: 0,
+    servingSizeG: null,
+    servingQuantity: null,
+    servingUnit: null,
+    servingDescription: null,
+    servingWeightsG: {},
+    barcode: '8033267000034',
+    source: 'openfoodfacts',
+    countryCode: 'en',
+    brandName: null,
+    license: 'ODbL',
+    sourceUpdatedAt: null,
+    createdAt: '2026-06-11T06:08:16.588Z',
+  },
+]);
+
 function response(text: string, ok = true): Response {
   return {
     ok,
@@ -192,6 +215,40 @@ describe('BrandedFoodDatabaseService', () => {
         source: 'Open Food Facts',
       })
     ).resolves.toMatchObject({ foodCount: 1 });
+  });
+
+  it('accepts current release records with null serving units', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(currentReleasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-11T07:00:00.000Z'),
+    });
+
+    await expect(
+      service.install({
+        id: 'off-en',
+        countryCode: 'EN',
+        countryName: 'English',
+        version: 'food-seed-2026-04-30',
+        url: 'https://example.com/en.json',
+        sha256: sha256Hex(currentReleasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      })
+    ).resolves.toMatchObject({ id: 'off-en', foodCount: 1 });
+
+    expect(repository.install).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'off-en', foodCount: 1 }),
+      [
+        expect.objectContaining({
+          id: 'off-8033267000034',
+          source: 'branded_database',
+          servingUnit: undefined,
+        }),
+      ]
+    );
   });
 
   it('rejects downloads with mismatched manifest hashes', async () => {
