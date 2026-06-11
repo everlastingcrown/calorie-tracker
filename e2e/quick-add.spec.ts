@@ -125,4 +125,26 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('No saved foods yet.')).toBeVisible();
     await expect(page.getByRole('button', { name: /select quick add/i })).toHaveCount(0);
   });
+
+  test('deleting a quick-added diary entry removes its stored quick-add food', async ({ page }) => {
+    await page.goto('/');
+
+    await globalQuickAddButton(page).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('360');
+    await page.getByRole('textbox', { name: /label input/i }).fill('temporary quick add');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    await expect(page.getByText('temporary quick add')).toBeVisible();
+    await expect(
+      page.evaluate(() => JSON.parse(window.localStorage.getItem('calorie-tracker:foods') ?? '[]'))
+    ).resolves.toHaveLength(1);
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: /remove temporary quick add diary entry/i }).click();
+
+    await expect(page.getByText('temporary quick add')).toHaveCount(0);
+    await expect(
+      page.evaluate(() => JSON.parse(window.localStorage.getItem('calorie-tracker:foods') ?? '[]'))
+    ).resolves.toEqual([]);
+  });
 });
