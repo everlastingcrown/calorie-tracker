@@ -170,6 +170,22 @@ export class SyncRepository {
     });
   }
 
+  recoverStaleInFlightQueueItems(providerId: string, staleBefore: string, updatedAt: string): void {
+    withDatabaseErrorHandling('recover stale sync queue items', () => {
+      this.db.runSync(
+        `UPDATE sync_queue
+       SET status = 'failed',
+        last_error = 'Sync interrupted before completion',
+        next_attempt_at = ?,
+        updated_at = ?
+       WHERE provider_id = ?
+        AND status = 'in_flight'
+        AND updated_at <= ?`,
+        [updatedAt, updatedAt, providerId, staleBefore]
+      );
+    });
+  }
+
   markQueueInFlight(queueId: string, updatedAt: string): void {
     withDatabaseErrorHandling('update sync queue', () => {
       this.db.runSync(

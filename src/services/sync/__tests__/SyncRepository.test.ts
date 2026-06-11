@@ -105,6 +105,27 @@ describe('SyncRepository', () => {
     ]);
   });
 
+  it('recovers stale in-flight queue rows for retry', () => {
+    const repo = new SyncRepository(mockDb);
+
+    repo.recoverStaleInFlightQueueItems(
+      'google-drive',
+      '2026-05-20T09:55:00.000Z',
+      '2026-05-20T10:00:00.000Z'
+    );
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining("status = 'in_flight'"), [
+      '2026-05-20T10:00:00.000Z',
+      '2026-05-20T10:00:00.000Z',
+      'google-drive',
+      '2026-05-20T09:55:00.000Z',
+    ]);
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      expect.stringContaining("SET status = 'failed'"),
+      expect.any(Array)
+    );
+  });
+
   it('only marks a change synced when every provider queue item is completed', () => {
     const repo = new SyncRepository(mockDb);
 

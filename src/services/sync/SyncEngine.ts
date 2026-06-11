@@ -12,12 +12,14 @@ export interface SyncEngineOptions {
   batchSize?: number;
   maxAttempts?: number;
   retryDelayMs?: number;
+  inFlightTimeoutMs?: number;
   clock?: () => Date;
 }
 
 const DEFAULT_BATCH_SIZE = 25;
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_RETRY_DELAY_MS = 30_000;
+const DEFAULT_IN_FLIGHT_TIMEOUT_MS = 5 * 60_000;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -43,6 +45,7 @@ export class SyncEngine {
   private batchSize: number;
   private maxAttempts: number;
   private retryDelayMs: number;
+  private inFlightTimeoutMs: number;
   private clock: () => Date;
 
   constructor(
@@ -54,6 +57,7 @@ export class SyncEngine {
     this.batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
     this.maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    this.inFlightTimeoutMs = options.inFlightTimeoutMs ?? DEFAULT_IN_FLIGHT_TIMEOUT_MS;
     this.clock = options.clock ?? (() => new Date());
   }
 
@@ -61,6 +65,8 @@ export class SyncEngine {
     const result: SyncResult = { pushed: 0, pulled: 0, conflicts: 0, failed: 0 };
     const now = this.clock();
     const nowIso = now.toISOString();
+    const staleInFlightBefore = addMs(now, -this.inFlightTimeoutMs);
+    this.repository.recoverStaleInFlightQueueItems(this.provider.id, staleInFlightBefore, nowIso);
     const dueItems = this.repository.getDueQueueItems(this.provider.id, nowIso, this.batchSize);
     const pushedChangesByEntity = new Map<string, SyncChange>();
 
