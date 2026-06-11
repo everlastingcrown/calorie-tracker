@@ -11,17 +11,17 @@ describe('food attribution manifest', () => {
       expect.arrayContaining([
         expect.objectContaining({
           name: 'USDA FoodData Central',
-          licenseType: 'Public domain',
+          licenseType: 'CC0 1.0 Universal (public domain)',
           foodCountLabel: '65 foods',
         }),
         expect.objectContaining({
-          name: 'FSANZ AUSNUT 2023',
-          licenseType: 'CC BY 4.0',
+          name: 'Australian Food Composition Database',
+          licenseType: 'Creative Commons Attribution 4.0 Australia (CC BY 4.0)',
           foodCountLabel: '207 foods',
         }),
         expect.objectContaining({
           name: 'Open Food Facts',
-          licenseType: 'ODbL 1.0',
+          licenseType: 'Open Database License (ODbL) 1.0; Database Contents License (DbCL) 1.0',
           foodCountLabel: '0 foods bundled; fetched on demand',
         }),
       ])
@@ -56,6 +56,7 @@ describe('food attribution manifest', () => {
           id: 'off',
           name: 'Open Food Facts',
           licenseType: 'ODbL 1.0',
+          licenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
           originalSourceUrl: 'https://world.openfoodfacts.org/',
           derivedDatabaseUrl: 'https://github.com/example/app',
           foodCount: 0,

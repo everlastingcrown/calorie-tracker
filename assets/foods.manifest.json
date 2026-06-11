@@ -5,32 +5,38 @@
     {
       "id": "usda",
       "name": "USDA FoodData Central",
-      "licenseType": "Public domain",
-      "originalSourceUrl": "https://fdc.nal.usda.gov/download-datasets",
+      "licenseType": "CC0 1.0 Universal (public domain)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenseNotes": "FoodData Central requests that users list FoodData Central as the data source.",
+      "originalSourceUrl": "https://fdc.nal.usda.gov/",
       "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker/tree/main/assets",
       "foodCount": 65,
       "usage": "bundled",
-      "attribution": "Bundled USDA records are derived from FoodData Central, a public domain data source from the U.S. Department of Agriculture."
+      "attribution": "Bundled USDA records are derived from FoodData Central. Attribution: U.S. Department of Agriculture, Agricultural Research Service, Beltsville Human Nutrition Research Center. FoodData Central. Available from https://fdc.nal.usda.gov/."
     },
     {
       "id": "ausnut",
-      "name": "FSANZ AUSNUT 2023",
-      "licenseType": "CC BY 4.0",
-      "originalSourceUrl": "https://www.foodstandards.gov.au/science-data/monitoringnutrients/ausnut",
+      "name": "Australian Food Composition Database",
+      "licenseType": "Creative Commons Attribution 4.0 Australia (CC BY 4.0)",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "licenseNotes": "FSANZ website material is CC BY 4.0 unless expressly noted otherwise, excluding FSANZ logos and third-party material.",
+      "originalSourceUrl": "https://www.foodstandards.gov.au/science-data/monitoringnutrients/afcd",
       "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker/tree/main/assets",
       "foodCount": 207,
       "usage": "bundled",
-      "attribution": "Bundled Australian food records are derived from AUSNUT 2023 data published by Food Standards Australia New Zealand."
+      "attribution": "Bundled Australian food records are derived from Australian Food Composition Database data published by Food Standards Australia New Zealand. Attribution: Food Standards Australia New Zealand."
     },
     {
       "id": "openfoodfacts",
       "name": "Open Food Facts",
-      "licenseType": "ODbL 1.0",
+      "licenseType": "Open Database License (ODbL) 1.0; Database Contents License (DbCL) 1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "licenseNotes": "Open Food Facts product images are licensed separately under Creative Commons Attribution-ShareAlike and may contain third-party rights; this app consumes product data and does not redistribute image binaries.",
       "originalSourceUrl": "https://world.openfoodfacts.org/",
       "derivedDatabaseUrl": "https://github.com/everlastingcrown/calorie-tracker",
       "foodCount": 0,
       "usage": "on_demand",
-      "attribution": "Open Food Facts product data is available under ODbL 1.0. The app does not bundle an Open Food Facts-derived database; selected foods are stored locally on the user's device."
+      "attribution": "Contains information from Open Food Facts, made available under the Open Database License. The app does not bundle an Open Food Facts-derived database; selected foods are stored locally on the user's device."
     }
   ]
 }

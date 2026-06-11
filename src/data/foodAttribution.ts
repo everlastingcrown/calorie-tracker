@@ -6,6 +6,8 @@ export interface FoodSourceManifestEntry {
   id: string;
   name: string;
   licenseType: string;
+  licenseUrl: string;
+  licenseNotes?: string;
   originalSourceUrl: string;
   derivedDatabaseUrl: string;
   foodCount: number;
@@ -37,6 +39,8 @@ function isValidSourceEntry(value: unknown): value is FoodSourceManifestEntry {
     typeof entry.id === 'string' &&
     typeof entry.name === 'string' &&
     typeof entry.licenseType === 'string' &&
+    typeof entry.licenseUrl === 'string' &&
+    (entry.licenseNotes === undefined || typeof entry.licenseNotes === 'string') &&
     typeof entry.originalSourceUrl === 'string' &&
     typeof entry.derivedDatabaseUrl === 'string' &&
     typeof entry.foodCount === 'number' &&

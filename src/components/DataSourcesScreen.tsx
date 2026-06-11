@@ -194,7 +194,23 @@ export function DataSourcesScreenContent({
             <Text className="text-sm mb-3" style={{ color: labelColor }}>
               {source.attribution}
             </Text>
+            {source.licenseNotes ? (
+              <Text className="text-xs mb-3" style={{ color: mutedColor }}>
+                {source.licenseNotes}
+              </Text>
+            ) : null}
             <View className="flex-row flex-wrap">
+              <Pressable
+                onPress={() => Linking.openURL(source.licenseUrl)}
+                className="rounded-xl px-3 py-2 mr-2 mb-2 border"
+                style={{ borderColor: '#10b981' }}
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${source.name} license`}
+              >
+                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
+                  License
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={() => Linking.openURL(source.originalSourceUrl)}
                 className="rounded-xl px-3 py-2 mr-2 mb-2 border"
