@@ -101,6 +101,49 @@ describe('DataSourcesScreen', () => {
 
     expect(onInstallDatabase).toHaveBeenCalledWith(database);
   });
+
+  it('renders download progress for the active branded database', async () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 10,
+          url: 'https://example.com/us.json',
+          sha256: 'c'.repeat(64),
+          source: 'Open Food Facts',
+        },
+      ],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us',
+      installProgress: {
+        stage: 'downloading',
+        receivedBytes: 50,
+        totalBytes: 100,
+      },
+      loadingDatabases: false,
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const text = collectText(screen).join(' ');
+    const progressBar = findByTestID(screen, 'download-progress-off-us');
+    const progressBarProps = progressBar?.props as
+      | { accessibilityRole?: string; accessibilityValue?: unknown }
+      | undefined;
+
+    expect(text).toContain('Downloading... 50%');
+    expect(progressBarProps?.accessibilityRole).toBe('progressbar');
+    expect(progressBarProps?.accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      now: 50,
+      text: 'Downloading... 50%',
+    });
+  });
 });
 
 function collectText(node: unknown): string[] {
@@ -128,4 +171,20 @@ function findByAccessibilityLabel(node: unknown, label: string): React.ReactElem
   const props = node.props as { accessibilityLabel?: string; children?: unknown };
   if (props.accessibilityLabel === label) return node;
   return findByAccessibilityLabel(props.children, label);
+}
+
+function findByTestID(node: unknown, testID: string): React.ReactElement | null {
+  if (!React.isValidElement(node)) {
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const match = findByTestID(child, testID);
+        if (match) return match;
+      }
+    }
+    return null;
+  }
+
+  const props = node.props as { testID?: string; children?: unknown };
+  if (props.testID === testID) return node;
+  return findByTestID(props.children, testID);
 }

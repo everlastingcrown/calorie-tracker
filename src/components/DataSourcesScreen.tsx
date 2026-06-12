@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import type { DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
@@ -37,6 +38,14 @@ function formatBytes(sizeBytes?: number): string | null {
   if (kb < 1024) return `${kb.toFixed(kb >= 10 ? 0 : 1)} KB`;
   const mb = kb / 1024;
   return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+}
+
+function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+  if (!progress?.totalBytes || progress.totalBytes <= 0) return null;
+  return Math.min(
+    100,
+    Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
+  );
 }
 
 export function DataSourcesScreenContent({
@@ -127,6 +136,13 @@ export function DataSourcesScreenContent({
                   if (installProgress?.stage === 'validating') progressLabel = 'Validating...';
                   if (installProgress?.stage === 'installing') progressLabel = 'Installing...';
                 }
+                const percentComplete = isInstalling ? progressPercent(installProgress) : null;
+                const progressBarWidth =
+                  percentComplete === null
+                    ? '25%'
+                    : (`${Math.max(4, percentComplete)}%` as DimensionValue);
+                const progressText =
+                  percentComplete === null ? progressLabel : `${progressLabel} ${percentComplete}%`;
                 return (
                   <View
                     key={database.id}
@@ -139,8 +155,31 @@ export function DataSourcesScreenContent({
                     <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
                       {sizeLabel && !installed && !isInstalling
                         ? `${progressLabel} - ${sizeLabel}`
-                        : progressLabel}
+                        : progressText}
                     </Text>
+                    {isInstalling ? (
+                      <View
+                        className="h-2 rounded-full mb-3 overflow-hidden"
+                        style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                        accessibilityRole="progressbar"
+                        accessibilityLabel={`${database.countryName} download progress`}
+                        accessibilityValue={{
+                          min: 0,
+                          max: 100,
+                          now: percentComplete ?? 0,
+                          text: progressText,
+                        }}
+                        testID={`download-progress-${database.id}`}
+                      >
+                        <View
+                          className="h-2 rounded-full"
+                          style={{
+                            backgroundColor: '#10b981',
+                            width: progressBarWidth,
+                          }}
+                        />
+                      </View>
+                    ) : null}
                     <Pressable
                       onPress={() => onInstallDatabase(database)}
                       disabled={isInstalling}

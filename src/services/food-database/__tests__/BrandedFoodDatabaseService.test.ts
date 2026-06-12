@@ -52,6 +52,34 @@ function response(text: string, ok = true): Response {
   } as Response;
 }
 
+function streamedResponse(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  const encodedChunks = chunks.map((chunk) => encoder.encode(chunk));
+  let index = 0;
+
+  const streamBody = {
+    getReader: () => ({
+      read: async () => {
+        const value = encodedChunks[index];
+        index += 1;
+        return value ? { done: false, value } : { done: true, value: undefined };
+      },
+    }),
+  };
+  const mockedResponse = {
+    ok: true,
+    text: async () => chunks.join(''),
+    headers: {
+      get: (name: string) =>
+        name.toLowerCase() === 'content-length' ? String(chunks.join('').length) : null,
+    },
+  };
+  Object.defineProperty(mockedResponse, 'body', {
+    value: streamBody,
+  });
+  return mockedResponse as Response;
+}
+
 function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock } {
   return {
     findInstalled: jest.fn(() => []),
@@ -167,6 +195,44 @@ describe('BrandedFoodDatabaseService', () => {
       [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
     );
     expect(progress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'complete' }));
+  });
+
+  it('reports streamed download progress before validating', async () => {
+    const repository = storage();
+    const chunks = [databasePayload.slice(0, 20), databasePayload.slice(20)];
+    const fetcher = jest.fn().mockResolvedValue(streamedResponse(chunks));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+    const progress = jest.fn();
+
+    await service.install(
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      },
+      progress
+    );
+
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'downloading',
+      receivedBytes: 20,
+      totalBytes: databasePayload.length,
+    });
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'downloading',
+      receivedBytes: databasePayload.length,
+      totalBytes: databasePayload.length,
+    });
   });
 
   it('allows current release assets larger than the old 100 MB cap', async () => {

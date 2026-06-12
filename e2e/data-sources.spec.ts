@@ -3,6 +3,10 @@ import { createHash } from 'crypto';
 
 test.describe('Data sources attribution', () => {
   test('opens the Settings About data sources screen', async ({ page }) => {
+    let releaseDownload: () => void = () => {};
+    const downloadReady = new Promise<void>((resolve) => {
+      releaseDownload = resolve;
+    });
     const databasePayload = JSON.stringify({
       foods: [
         {
@@ -42,6 +46,7 @@ test.describe('Data sources attribution', () => {
       }
     );
     await page.route('https://example.test/e2e-us-branded-foods.json', async (route) => {
+      await downloadReady;
       await route.fulfill({
         contentType: 'application/json',
         body: databasePayload,
@@ -85,6 +90,10 @@ test.describe('Data sources attribution', () => {
       .getByRole('button', { name: /download united states branded food database/i })
       .click();
 
+    await expect(page.getByText('Downloading... 0%')).toBeVisible();
+    await expect(page.getByTestId('download-progress-off-us')).toBeVisible();
+
+    releaseDownload();
     await expect(page.getByText('Installed food-seed-2026-06-10 (1 foods)')).toBeVisible();
   });
 });

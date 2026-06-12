@@ -201,6 +201,33 @@ function normalizeFoods(
   }));
 }
 
+async function readResponseText(
+  response: Response,
+  onDownloadProgress: (receivedBytes: number) => void
+): Promise<string> {
+  if (!response.body) {
+    return response.text();
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let receivedBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+
+    receivedBytes += value.byteLength;
+    onDownloadProgress(receivedBytes);
+    chunks.push(decoder.decode(value, { stream: true }));
+  }
+
+  chunks.push(decoder.decode());
+  return chunks.join('');
+}
+
 export class BrandedFoodDatabaseService {
   private manifestUrl: string;
   private maxDownloadBytes: number;
@@ -249,7 +276,13 @@ export class BrandedFoodDatabaseService {
       throw new Error('Database is larger than the configured storage limit.');
     }
 
-    const text = await response.text();
+    const text = await readResponseText(response, (receivedBytes) => {
+      onProgress?.({
+        stage: 'downloading',
+        receivedBytes,
+        totalBytes: expectedBytes ?? null,
+      });
+    });
     const receivedBytes = byteLength(text);
     if (receivedBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
