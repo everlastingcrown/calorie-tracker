@@ -1,0 +1,169 @@
+# Food Database Architecture
+
+The app uses a local-first food database with a small bundled base and optional
+downloadable branded databases. The goal is fast offline logging while still
+supporting real packaged foods.
+
+## Three-tier Data Model
+
+### Tier 1: Bundled Generic Foods
+
+`assets/foods.seed.json` is bundled with the app and imported into the local
+`foods` table. It contains curated generic foods from USDA FoodData Central and
+AFCD. These rows support offline first-run search and common food logging.
+
+### Tier 2: Optional Branded Databases
+
+Country-specific branded databases are generated from Open Food Facts and
+published as GitHub Release assets by the data repository. Users install these
+from Settings when they want broader packaged-food coverage for a country.
+
+Installed branded foods are stored in the same local `foods` table with
+`source = 'branded_database'` and metadata such as `country_code`, `brand_name`,
+`license`, and `source_updated_at`.
+
+### Tier 3: User and Runtime Foods
+
+Foods created manually, quick-added calorie entries, barcode lookups, and remote
+search results selected by the user are stored locally. The app does not require
+an account or server-side sync for food logging.
+
+## Pipeline Inputs and Outputs
+
+The production data pipeline lives in a separate `calorie-tracker-data`
+repository.
+
+Inputs are declared in `inputs/manifest.json`:
+
+- USDA FoodData Central bulk downloads for generic foods.
+- Australian Food Composition Database downloads for Australian generic foods.
+- Open Food Facts export data for branded foods.
+
+The pipeline outputs:
+
+- `foods.seed.json` for the app-bundled generic database.
+- `foods-<country>.branded.json` for optional country branded databases.
+- `foods.manifest.json` for source, release, license, hash, and count metadata.
+- `foods.qa.json` for maintainer review.
+
+Generated files are release assets. Large raw inputs and large generated outputs
+are not committed to the app repository.
+
+## Branded Database Download Flow
+
+`BrandedFoodDatabaseService` loads the branded database manifest from:
+
+```text
+https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest
+```
+
+The URL can be overridden with `EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL`.
+
+The service accepts either:
+
+- a first-party manifest with `schemaVersion: 1` and `databases`, or
+- a GitHub release payload containing assets named
+  `foods-<country>.branded.json` with `sha256:` digests.
+
+Install flow:
+
+1. Fetch the manifest or latest GitHub release.
+2. Show available country databases in Settings.
+3. Download the selected country asset.
+4. Enforce the configured max download size.
+5. Verify SHA256 before parsing.
+6. Validate the food payload schema.
+7. Upsert foods into local storage.
+8. Record install metadata in `installed_food_databases`.
+
+Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
+`WebBrandedFoodDatabaseRepository`.
+
+## Country Detection and Search Prioritisation
+
+The app detects an initial country code from the device locale using
+`expo-localization`. Users can override it in Settings.
+
+Search combines:
+
+- personal foods
+- bundled generic foods
+- installed branded foods
+- network sources when enabled and online
+
+Results are ranked by keyword relevance, prior usage, and country match. Foods
+from the user's selected country are boosted above equivalent out-of-country
+branded foods. Foods without a country code are still searchable, but they do
+not receive the country boost.
+
+## Runtime Schema
+
+The app stores all food rows in `foods`:
+
+- `id`
+- `name`
+- `calories_per_100g`
+- `protein_per_100g`
+- `carbs_per_100g`
+- `fat_per_100g`
+- `serving_size_g`
+- `serving_quantity`
+- `serving_unit`
+- `serving_description`
+- `serving_weights_g`
+- `barcode`
+- `source`
+- `country_code`
+- `brand_name`
+- `image_url`
+- `license`
+- `source_updated_at`
+- `created_at`
+
+Installed branded database metadata is stored in
+`installed_food_databases`:
+
+- `id`
+- `country_code`
+- `country_name`
+- `version`
+- `food_count`
+- `source`
+- `license`
+- `sha256`
+- `size_bytes`
+- `installed_at`
+- `updated_at`
+
+## Migration Path
+
+Food database changes are additive to preserve local-first user data:
+
+1. Keep existing user-created and logged foods stable.
+2. Add metadata columns to `foods` only when missing.
+3. Add `installed_food_databases` for downloaded database tracking.
+4. Bulk insert bundled and branded foods with upsert semantics.
+5. Keep diary entries referencing food ids with `ON DELETE RESTRICT`.
+
+The current schema version is managed in `src/db/schema.ts`. Future changes
+should continue using additive migrations unless there is a strong product need
+for a table rebuild.
+
+## Licensing and Attribution
+
+Food source attribution is data, not static copy. `assets/foods.manifest.json`
+drives the Settings attribution screen through `src/data/foodAttribution.ts`.
+
+Requirements:
+
+- Every bundled or downloadable database must declare source name, license type,
+  license URL, original source URL, derived database URL, food count, usage, and
+  attribution text.
+- USDA attribution must be retained even though the source is treated as
+  public-domain/CC0.
+- AFCD attribution must identify Food Standards Australia New Zealand and carry
+  CC BY 4.0 metadata.
+- Open Food Facts branded databases must preserve ODbL/DbCL metadata and expose
+  the derived database release location.
+- Image binaries from Open Food Facts must not be bundled unless their separate
+  licensing and third-party rights are handled explicitly.

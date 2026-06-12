@@ -75,6 +75,10 @@ npm install --include=dev
 
 This avoids lock file drift from sequential installs that CI's stricter `npm ci` will reject.
 
+## Food Database Pipeline
+
+The production food database pipeline is owned by the separate `calorie-tracker-data` repository. Do not add large raw food exports or generated branded database files to this app repository. App-side changes should consume `foods.seed.json`, `foods.manifest.json`, and optional `foods-<country>.branded.json` release assets as documented in `docs/food-database-architecture.md` and `docs/food-seed-pipeline.md`.
+
 ## E2E Testing
 
 ### Playwright (web)
