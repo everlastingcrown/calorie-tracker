@@ -11,21 +11,6 @@ async function finishOnboardingWithSeedFoods(page: import('@playwright/test').Pa
   await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
 }
 
-async function stubEmptyNetworkSearch(page: import('@playwright/test').Page) {
-  await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ foods: [] }),
-    })
-  );
-  await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ products: [] }),
-    })
-  );
-}
-
 test.describe('Diary food database search', () => {
   test('removes the standalone Search tab', async ({ page }) => {
     await page.goto('/');
@@ -44,7 +29,6 @@ test.describe('Diary food database search', () => {
   });
 
   test('searches seeded library foods from add food', async ({ page }) => {
-    await stubEmptyNetworkSearch(page);
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);
 
@@ -52,6 +36,39 @@ test.describe('Diary food database search', () => {
 
     await expect(page.getByText('Search Results')).toBeVisible();
     await expect(page.getByText('Acai bowl', { exact: true })).toBeVisible();
+  });
+
+  test('waits for submit before searching online food databases', async ({ page }) => {
+    let onlineSearchRequests = 0;
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => {
+      onlineSearchRequests += 1;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ foods: [] }),
+      });
+    });
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) => {
+      onlineSearchRequests += 1;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [] }),
+      });
+    });
+
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('test pear slices');
+
+    await expect(page.getByText('Press Search to search online food databases.')).toBeVisible();
+    await expect(page.getByText('Searching food databases…')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    expect(onlineSearchRequests).toBe(0);
+
+    await searchInput.press('Enter');
+
+    await expect(page.getByText('No foods found — try a different search')).toBeVisible();
+    expect(onlineSearchRequests).toBeGreaterThan(0);
   });
 
   test('imports a USDA result and logs it to the diary', async ({ page }) => {
@@ -85,9 +102,10 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('test pear slices');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('test pear slices');
+    await searchInput.press('Enter');
 
-    await expect(page.getByText('Searching food databases…')).toBeVisible();
     await expect(page.getByText('Search Results')).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
@@ -97,7 +115,7 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('68 kcal').first()).toBeVisible();
   });
 
-  test('reveals the result source on long press', async ({ page }) => {
+  test('reveals the result source from the result row', async ({ page }) => {
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
@@ -123,19 +141,17 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('test pear slices');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('test pear slices');
+    await searchInput.press('Enter');
     const result = page.getByRole('button', { name: /select test pear slices/i });
     await expect(result).toBeVisible();
     await expect(page.getByText(/Source: USDA FoodData Central/)).toHaveCount(0);
 
-    const box = await result.boundingBox();
-    if (!box) throw new Error('Search result row was not visible');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
+    await result.focus();
     await expect(
       page.getByText('Source: USDA FoodData Central (CC0 1.0 Universal (public domain))')
     ).toBeVisible();
-    await page.mouse.up();
   });
 
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
@@ -171,7 +187,9 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('apple');
+    await searchInput.press('Enter');
     await expect(page.getByText('Search Results')).toBeVisible();
     await expect(page.locator('[aria-label="Select Apple"]')).toBeVisible();
 
@@ -198,7 +216,9 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('zzzzzz-no-food-191');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('zzzzzz-no-food-191');
+    await searchInput.press('Enter');
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();
   });
