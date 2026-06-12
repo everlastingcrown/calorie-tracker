@@ -12,8 +12,8 @@ const FOOD_SOURCE_LABELS: Record<Food['source'], string> = {
 };
 
 const ATTRIBUTION_SOURCE_ID_BY_FOOD_SOURCE: Partial<Record<Food['source'], string>> = {
-  ausnut: 'ausnut',
-  afcd: 'ausnut',
+  ausnut: 'afcd',
+  afcd: 'afcd',
   usda: 'usda',
   openfoodfacts: 'openfoodfacts',
 };

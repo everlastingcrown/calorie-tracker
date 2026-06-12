@@ -19,7 +19,10 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
-    await expect(page.getByRole('button', { name: /select oatmeal, cooked/i })).toBeVisible();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
+    await expect(
+      page.getByRole('button', { name: /select banana, cavendish, peeled, raw/i })
+    ).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel('First run onboarding')).toHaveCount(0);

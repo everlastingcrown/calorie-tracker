@@ -1,32 +1,26 @@
 import { bundledFoodSeed } from './foodSeed';
 
-const commonFoodSeed = bundledFoodSeed.filter((food) => food.id.startsWith('usda-common-'));
-
 describe('bundledFoodSeed', () => {
-  it('includes at least 50 curated common foods for offline search', () => {
-    expect(commonFoodSeed.length).toBeGreaterThanOrEqual(50);
+  it('includes a generated generic food seed for offline search', () => {
+    expect(bundledFoodSeed.length).toBeGreaterThanOrEqual(1000);
   });
 
-  it('keeps required nutrition and serving fields populated for curated common foods', () => {
-    for (const food of commonFoodSeed) {
+  it('keeps required nutrition fields populated for generated seed foods', () => {
+    for (const food of bundledFoodSeed) {
       expect(food.name).toEqual(expect.any(String));
       expect(food.name.length).toBeGreaterThan(0);
-      expect(food.caloriesPer100g).toBeGreaterThan(0);
+      expect(food.caloriesPer100g).toBeGreaterThanOrEqual(0);
       expect(food.proteinPer100g).toBeGreaterThanOrEqual(0);
       expect(food.carbsPer100g).toBeGreaterThanOrEqual(0);
       expect(food.fatPer100g).toBeGreaterThanOrEqual(0);
-      expect(food.servingSizeG).not.toBeNull();
-      expect(food.servingSizeG).toBeGreaterThan(0);
     }
   });
 
-  it('spans breakfast, lunch, dinner, and snack use cases', () => {
-    const names = new Set(commonFoodSeed.map((food) => food.name));
+  it('spans USDA and Australian reference sources', () => {
+    const sources = new Set(bundledFoodSeed.map((food) => food.source));
 
-    expect(names.has('Oatmeal, cooked')).toBe(true);
-    expect(names.has('Turkey sandwich')).toBe(true);
-    expect(names.has('Salmon, baked')).toBe(true);
-    expect(names.has('Almonds')).toBe(true);
+    expect(sources.has('usda')).toBe(true);
+    expect(sources.has('afcd')).toBe(true);
   });
 
   it('does not duplicate food ids', () => {

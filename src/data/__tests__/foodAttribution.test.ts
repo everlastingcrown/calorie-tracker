@@ -12,12 +12,12 @@ describe('food attribution manifest', () => {
         expect.objectContaining({
           name: 'USDA FoodData Central',
           licenseType: 'CC0 1.0 Universal (public domain)',
-          foodCountLabel: '65 foods',
+          foodCountLabel: '107 foods',
         }),
         expect.objectContaining({
           name: 'Australian Food Composition Database',
           licenseType: 'Creative Commons Attribution 4.0 Australia (CC BY 4.0)',
-          foodCountLabel: '207 foods',
+          foodCountLabel: '1,586 foods',
         }),
         expect.objectContaining({
           name: 'Open Food Facts',
@@ -39,6 +39,40 @@ describe('food attribution manifest', () => {
         sources: [{ id: 'usda', foodCount: -1 }],
       })
     ).toThrow('sources');
+  });
+
+  it('derives attribution metadata from generated food seed manifests', () => {
+    const parsed = parseFoodManifest(
+      {
+        generatedAt: '2026-06-11T06:08:16.588Z',
+        stagingSchemaVersion: 2,
+        sources: [
+          {
+            sourceId: 'usda-foundation',
+            provider: 'usda',
+            releaseDate: '2019-04-01',
+            license: 'public-domain',
+            stagingRecordCount: 135,
+          },
+          {
+            sourceId: 'afcd-release-3',
+            provider: 'afcd',
+            releaseDate: '2025-12-23',
+            license: 'CC BY 4.0',
+            stagingRecordCount: 1588,
+          },
+        ],
+      },
+      [{ source: 'usda' }, { source: 'afcd' }, { source: 'afcd' }]
+    );
+
+    expect(parsed.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'usda', foodCount: 1, usage: 'bundled' }),
+        expect.objectContaining({ id: 'afcd', foodCount: 2, usage: 'bundled' }),
+        expect.objectContaining({ id: 'openfoodfacts', foodCount: 0, usage: 'on_demand' }),
+      ])
+    );
   });
 
   it('formats bundled and on-demand food counts', () => {
