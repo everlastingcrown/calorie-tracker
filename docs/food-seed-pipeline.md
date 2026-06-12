@@ -33,7 +33,7 @@ AUSNUT is intentionally not part of the production pipeline. Earlier research
 considered AUSNUT, but the June 2026 plan selected AFCD for Australian generic
 foods because it has a clearer CC BY 4.0 licensing path.
 
-## Commands
+## Data Repository Commands
 
 Run these in the data repository, not in this app repository:
 
@@ -51,6 +51,27 @@ file into a local ignored cache, and verifies the declared SHA256 hashes.
 The same commands are used by the data repository GitHub Actions workflow. The
 workflow is manually dispatched when maintainers want a new food database
 release.
+
+## App Repository Sync
+
+This app consumes the latest GitHub release from
+`everlastingcrown/calorie-tracker-data`. The release must include:
+
+- `foods.seed.json`
+- `foods.manifest.json`
+
+To refresh this app's local generated seed assets from the latest
+`calorie-tracker-data` release, run:
+
+```sh
+npm run sync:food-seed-assets
+```
+
+The install, dev, start, platform run, test, e2e, and type-check scripts run
+this sync step automatically. Override the release endpoint with
+`FOOD_SEED_RELEASE_URL` or `--release-url` when testing a non-latest release.
+
+The synced files are written to ignored local files under `generated/food-seed/`.
 
 ## Outputs
 
