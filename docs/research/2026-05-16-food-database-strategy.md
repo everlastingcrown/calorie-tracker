@@ -3,6 +3,14 @@
 **Date:** 2026-05-16  
 **Issue:** [FIT-21](https://github.com/everlastingcrown/calorie-tracker/issues/22)
 
+> Superseded: This research captured the May 2026 recommendation before the
+> production food database plan was approved. The current architecture is
+> documented in [Food Database Architecture](../food-database-architecture.md)
+> and [Food Seed Pipeline](../food-seed-pipeline.md). The June 2026 plan selects
+> USDA + AFCD for the bundled generic database, Open Food Facts for optional
+> country-specific branded databases, and excludes AUSNUT from the production
+> pipeline.
+
 ## Recommendation
 
 Use a hybrid model:

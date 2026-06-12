@@ -1,65 +1,105 @@
 # Food Seed Pipeline
 
-This repository includes a maintainer-run build pipeline for compiling a bundled offline food seed from USDA bulk CSV downloads, AUSNUT 2023 workbooks, and Australian Food Composition Database (AFCD) Release 3 workbooks.
+The production food database pipeline lives in the separate
+`calorie-tracker-data` repository. The app consumes its generated release
+assets instead of building large source datasets inside this repository.
+
+See [food database architecture](./food-database-architecture.md) for the
+runtime app model.
 
 ## Inputs
 
-Prepare local directories outside git:
+The data repository keeps an `inputs/manifest.json` file in git. The manifest
+records each source dataset with:
 
-1. A USDA FoodData Central CSV extract containing:
-   - `food.csv`
-   - `food_nutrient.csv`
-   - `food_portion.csv`
-2. An AUSNUT 2023 extract containing the official Excel workbooks:
-   - a file with `Food details` in its name
-   - a file with `Food nutrient profiles` in its name
-   - a file with `Food measures` in its name
-3. An AFCD Release 3 extract containing the official Excel workbooks:
-   - a file with `Food details` in its name
-   - a file with `Nutrient profiles` in its name
+- source id and version
+- official download URL
+- expected SHA256 hash
+- license metadata and attribution text
 
-The USDA input should come from the official FoodData Central bulk CSV download. The AUSNUT and AFCD inputs should come from the official FSANZ data files.
+The raw input files are not committed because USDA, AFCD, and Open Food Facts
+exports are too large for the app repository and awkward for normal git
+operations.
 
-To fetch all inputs into the repo-local ignored `inputs/food-seed/` directory, run:
+Current source roles:
+
+- **USDA FoodData Central**: generic foods for the base bundled database.
+- **Australian Food Composition Database (AFCD)**: Australian generic foods for
+  the base bundled database.
+- **Open Food Facts (OFF)**: branded and packaged foods, split into optional
+  country-specific database assets.
+
+AUSNUT is intentionally not part of the production pipeline. Earlier research
+considered AUSNUT, but the June 2026 plan selected AFCD for Australian generic
+foods because it has a clearer CC BY 4.0 licensing path.
+
+## Commands
+
+Run these in the data repository, not in this app repository:
 
 ```sh
 npm run download:food-seed-inputs
+npm run build:food-seed
 ```
 
-That command downloads the USDA archive into `inputs/food-seed/usda/`, extracts the needed CSVs there, writes the AUSNUT workbooks into `inputs/food-seed/ausnut-2023/`, and writes the AFCD workbooks into `inputs/food-seed/afcd-release-3/` with the filenames the build script expects.
+`download:food-seed-inputs` reads `inputs/manifest.json`, downloads each source
+file into a local ignored cache, and verifies the declared SHA256 hashes.
 
-## Command
+`build:food-seed` parses the cached inputs and writes generated outputs under
+`generated/food-seed`.
 
-```sh
-npm run build:food-seed -- \
-  --usda-dir ./inputs/food-seed/usda \
-  --ausnut-dir ./inputs/food-seed/ausnut-2023 \
-  --afcd-dir ./inputs/food-seed/afcd-release-3 \
-  --output-dir ./generated/food-seed
-```
-
-`--output-dir` is optional. It defaults to `generated/food-seed`.
+The same commands are used by the data repository GitHub Actions workflow. The
+workflow is manually dispatched when maintainers want a new food database
+release.
 
 ## Outputs
 
-The command writes three files:
+The pipeline publishes generated files as GitHub Release assets:
 
-- `foods.seed.json`: flattened app-ready food rows using stable IDs like `usda-<fdc_id>`, `ausnut-<food_id>`, and `afcd-<public_food_key>`
-- `foods.manifest.json`: source releases, licenses, input hashes, counts, and staging schema version
-- `foods.qa.json`: rejected-row reasons and duplicate summaries
+- `foods.seed.json`: base generic database from USDA and AFCD.
+- `foods-<country>.branded.json`: optional Open Food Facts branded database for
+  one country, for example `foods-us.branded.json`.
+- `foods.manifest.json`: source versions, licenses, attribution text, release
+  asset metadata, hashes, counts, and schema version.
+- `foods.qa.json`: rejected-row counts, warnings, duplicate summaries, and size
+  checks.
 
-## Current normalization rules
+The app bundles the small base seed and downloads optional branded databases at
+runtime through the Settings data-sources flow.
 
-- Normalize calories to kcal per 100 g
-- Normalize macros to grams per 100 g
-- Preserve one grams-based serving size when available
-- Normalize display names and dedupe on a collapsed lowercase key
-- Prefer higher-quality duplicates, Foundation Foods over SR Legacy, and records with grams-based servings
-- Reject rows with missing calories or with all three macros missing
+## Normalization Rules
 
-## Notes
+The pipeline emits app-ready `Food` records:
 
-- USDA output is treated as public domain.
-- AUSNUT data is parsed into the same seed format, but bundled redistribution still needs the separate licensing confirmation tracked from the research issue.
-- AFCD Release 3 data is parsed from the official FSANZ Excel workbooks and tagged with the `CC BY 4.0` license in the manifest.
-- Open Food Facts is intentionally excluded from this build pipeline.
+- Normalize energy to kcal per 100 g.
+- Normalize macros to grams per 100 g.
+- Preserve serving quantity, serving unit, serving description, and serving
+  weight conversions when source data provides them.
+- Preserve barcode, brand name, country code, source license, image URL, and
+  source update timestamp when available.
+- Use stable ids scoped by source, for example `usda-<id>`, `afcd-<id>`, and
+  `off-<country>-<barcode-or-id>`.
+- Reject rows missing calories or all macro values.
+- Split OFF branded records by country so users can install only the database
+  relevant to them.
+
+## Size Targets
+
+- Base generic database: under 2 MB compressed.
+- App download increase from bundled food data: under 3 MB.
+- Optional branded database: under 5 MB compressed per country where practical.
+- Individual runtime downloads are capped by the app service at 300 MB as a
+  defensive storage limit.
+
+## Licensing
+
+- USDA FoodData Central records are treated as CC0/public domain, with USDA
+  attribution retained in the manifest.
+- AFCD records are treated as CC BY 4.0 data from Food Standards Australia New
+  Zealand, with attribution retained in the manifest.
+- Open Food Facts database records are ODbL/DbCL. The derived branded database
+  files are published as GitHub Release assets to satisfy share-alike
+  obligations, and the app exposes source/license links in Settings.
+- Open Food Facts images are not bundled by the app. Image URLs may be preserved
+  as metadata, but image binaries have separate CC BY-SA and third-party rights
+  considerations.
