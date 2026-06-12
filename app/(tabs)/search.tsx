@@ -24,6 +24,7 @@ import {
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { getFoodSourceDetailLabel } from '@/utils/foodSource';
+import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
@@ -268,7 +269,6 @@ export default function SearchScreen() {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRun = useRef(0);
   const localSearchSections = useMemo(
     () =>
@@ -297,25 +297,6 @@ export default function SearchScreen() {
       setLibraryLoading(false);
     }
   }
-
-  useEffect(() => {
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
-
-    const trimmed = query.trim();
-    const runId = ++searchRun.current;
-
-    if (!trimmed) {
-      return;
-    }
-
-    debounceTimer.current = setTimeout(() => {
-      searchNetworkFoods(trimmed, runId);
-    }, 400);
-
-    return () => {
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    };
-  }, [localSearchSections, query]);
 
   async function searchNetworkFoods(searchTerm: string, runId = ++searchRun.current) {
     setSearchLoading(true);
@@ -354,8 +335,9 @@ export default function SearchScreen() {
   function handleQueryChange(value: string) {
     setQuery(value);
     setRevealedSourceFoodId(null);
+    ++searchRun.current;
     if (value.trim()) {
-      setSearchLoading(true);
+      setSearchLoading(false);
       setSearchError(null);
       setNetworkSearchSections([]);
     } else {
@@ -363,6 +345,12 @@ export default function SearchScreen() {
       setSearchError(null);
       setNetworkSearchSections([]);
     }
+  }
+
+  function submitFoodSearch() {
+    const submittedQuery = submittedFoodSearchQuery(query);
+    if (!submittedQuery) return;
+    searchNetworkFoods(submittedQuery);
   }
 
   const myFoodsSection = useMemo(
@@ -616,6 +604,7 @@ export default function SearchScreen() {
               onChangeText={handleQueryChange}
               autoCapitalize="none"
               returnKeyType="search"
+              onSubmitEditing={submitFoodSearch}
               clearButtonMode="while-editing"
               accessibilityLabel="Search foods"
             />
@@ -632,6 +621,9 @@ export default function SearchScreen() {
             <Text className="text-white font-semibold text-sm">Barcode</Text>
           </TouchableOpacity>
         </View>
+        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+          Press Search to search online food databases.
+        </Text>
       </View>
 
       <ScrollView

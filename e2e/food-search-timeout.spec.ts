@@ -10,7 +10,9 @@ test.describe('Food search timeout', () => {
     await page.goto('/');
     await page.getByRole('button', { name: /skip onboarding/i }).click();
     await page.getByRole('button', { name: /add your first meal/i }).click();
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('beans');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('beans');
+    await searchInput.press('Enter');
 
     await expect(page.getByText('Searching food databases…')).toBeVisible();
     await page.clock.fastForward(10000);

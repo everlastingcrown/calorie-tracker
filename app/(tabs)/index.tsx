@@ -31,6 +31,7 @@ import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import { getBurnDisplayDetails, getDisplayBurnCalories } from '@/utils/tdeeOffset';
+import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import {
   EXERCISE_PRESETS,
   estimateExerciseCalories,
@@ -374,8 +375,8 @@ export default function DiaryScreen() {
   const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
     null
   );
-  const libraryDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const librarySearchRun = useRef(0);
+  const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
@@ -396,8 +397,8 @@ export default function DiaryScreen() {
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
   const loadedDiaryDate = useRef<string | null>(null);
-  const dayTransitionOpacity = useRef(new Animated.Value(1)).current;
-  const dayTransitionTranslateX = useRef(new Animated.Value(0)).current;
+  const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
+  const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
   const [onboardingTargetInput, setOnboardingTargetInput] = useState('2000');
   const [onboardingImportFoods, setOnboardingImportFoods] = useState(true);
   const [onboardingSaving, setOnboardingSaving] = useState(false);
@@ -469,25 +470,6 @@ export default function DiaryScreen() {
       loadCurrentTarget(selectedDate);
     }, [loadCurrentTarget, selectedDate])
   );
-
-  useEffect(() => {
-    if (libraryDebounceTimer.current) clearTimeout(libraryDebounceTimer.current);
-
-    const trimmed = libraryFoodQuery.trim();
-    const runId = ++librarySearchRun.current;
-
-    if (!showLibraryFoodModal || selectedLibraryFood || !trimmed) {
-      return;
-    }
-
-    libraryDebounceTimer.current = setTimeout(() => {
-      searchLibraryNetworkFoods(trimmed, runId);
-    }, 400);
-
-    return () => {
-      if (libraryDebounceTimer.current) clearTimeout(libraryDebounceTimer.current);
-    };
-  }, [libraryFoodQuery, selectedLibraryFood, showLibraryFoodModal]);
 
   const navigateToDate = useCallback(
     (date: string) => {
@@ -977,8 +959,9 @@ export default function DiaryScreen() {
     setLibraryFoodQuery(value);
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
+    ++librarySearchRun.current;
     if (value.trim()) {
-      setLibrarySearchLoading(true);
+      setLibrarySearchLoading(false);
       setLibrarySearchError(null);
       setLibraryNetworkSections([]);
     } else {
@@ -988,8 +971,30 @@ export default function DiaryScreen() {
     }
   }
 
+  function submitLibraryFoodSearch() {
+    const submittedQuery = submittedFoodSearchQuery(libraryFoodQuery);
+    if (!submittedQuery || selectedLibraryFood || !showLibraryFoodModal) return;
+    searchLibraryNetworkFoods(submittedQuery);
+  }
+
+  function clearLibrarySourceRevealTimer() {
+    if (librarySourceRevealTimer.current) {
+      clearTimeout(librarySourceRevealTimer.current);
+      librarySourceRevealTimer.current = null;
+    }
+  }
+
+  function scheduleLibrarySourceReveal(foodId: string) {
+    clearLibrarySourceRevealTimer();
+    librarySourceRevealTimer.current = setTimeout(() => {
+      setRevealedLibrarySourceFoodId(foodId);
+      librarySourceRevealTimer.current = null;
+    }, 350);
+  }
+
   function selectLibraryFood(food: Food) {
     setLibrarySearchLoading(false);
+    clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
     setSelectedLibraryFood(food);
     setLibraryFoodUnit(defaultServingUnit(food));
@@ -1463,6 +1468,7 @@ export default function DiaryScreen() {
 
   const daySwipeResponder = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- PanResponder keeps internal refs; this factory does not read app refs during render.
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gestureState) => {
           const absDx = Math.abs(gestureState.dx);
@@ -2774,15 +2780,19 @@ export default function DiaryScreen() {
             </Text>
 
             <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
               placeholder="Search foods"
               placeholderTextColor="#9ca3af"
               value={libraryFoodQuery}
               onChangeText={handleLibraryFoodQueryChange}
               autoCapitalize="none"
               returnKeyType="search"
+              onSubmitEditing={submitLibraryFoodSearch}
               accessibilityLabel="Search food databases"
             />
+            <Text className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              Press Search to search online food databases.
+            </Text>
 
             {selectedLibraryFood ? (
               <>
@@ -2968,6 +2978,9 @@ export default function DiaryScreen() {
                             <TouchableOpacity
                               key={food.id}
                               onPress={() => selectLibraryFood(food)}
+                              onPressIn={() => scheduleLibrarySourceReveal(food.id)}
+                              onPressOut={clearLibrarySourceRevealTimer}
+                              onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
                               onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
                               delayLongPress={350}
                               className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
