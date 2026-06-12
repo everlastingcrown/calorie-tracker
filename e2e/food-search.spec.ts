@@ -32,10 +32,10 @@ test.describe('Diary food database search', () => {
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('acai bowl');
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
 
-    await expect(page.getByText('Search Results')).toBeVisible();
-    await expect(page.getByText('Acai bowl', { exact: true })).toBeVisible();
+    await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
+    await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
   });
 
   test('waits for submit before searching online food databases', async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe('Diary food database search', () => {
     await searchInput.fill('test pear slices');
     await searchInput.press('Enter');
 
-    await expect(page.getByText('Search Results')).toBeVisible();
+    await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
@@ -190,7 +190,7 @@ test.describe('Diary food database search', () => {
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('apple');
     await searchInput.press('Enter');
-    await expect(page.getByText('Search Results')).toBeVisible();
+    await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
     await expect(page.locator('[aria-label="Select Apple"]')).toBeVisible();
 
     const resultLabels = await page
