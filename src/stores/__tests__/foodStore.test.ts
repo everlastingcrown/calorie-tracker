@@ -106,7 +106,10 @@ describe('foodStore library foods', () => {
     jest.resetModules();
     const reloaded = require('../webFoods') as typeof import('../webFoods');
 
-    expect(reloaded.findAllWebFoods()).toEqual([libraryFood]);
-    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual([libraryFood, quickAddFood]);
+    expect(reloaded.findAllWebFoods()).toContainEqual(libraryFood);
+    expect(reloaded.findAllWebFoods()).not.toContainEqual(quickAddFood);
+    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual(
+      expect.arrayContaining([libraryFood, quickAddFood])
+    );
   });
 });

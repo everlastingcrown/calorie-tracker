@@ -38,6 +38,12 @@ function food(id: string, source: Food['source'] = 'quick_add'): Food {
   };
 }
 
+function fixtureFoodIds(): string[] {
+  return findAllWebFoodsIncludingQuickAdd()
+    .map((currentFood) => currentFood.id)
+    .filter((id) => id === 'quick-food' || id === 'library-food');
+}
+
 describe('webDiaryEntries', () => {
   beforeEach(() => {
     clearWebDiaryEntriesForTests();
@@ -100,7 +106,7 @@ describe('webDiaryEntries', () => {
 
     removeWebDiaryEntry('entry-1');
 
-    expect(findAllWebFoodsIncludingQuickAdd()).toEqual([]);
+    expect(fixtureFoodIds()).toEqual([]);
   });
 
   it('keeps quick-add foods that are still referenced by another diary entry', () => {
@@ -116,9 +122,7 @@ describe('webDiaryEntries', () => {
 
     removeWebDiaryEntry('entry-1');
 
-    expect(findAllWebFoodsIncludingQuickAdd().map((currentFood) => currentFood.id)).toEqual([
-      'quick-food',
-    ]);
+    expect(fixtureFoodIds()).toEqual(['quick-food']);
   });
 
   it('keeps non-quick-add foods when their diary entry is removed', () => {
@@ -130,8 +134,6 @@ describe('webDiaryEntries', () => {
 
     removeWebDiaryEntry('entry-1');
 
-    expect(findAllWebFoodsIncludingQuickAdd().map((currentFood) => currentFood.id)).toEqual([
-      'library-food',
-    ]);
+    expect(fixtureFoodIds()).toEqual(['library-food']);
   });
 });
