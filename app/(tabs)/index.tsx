@@ -78,6 +78,7 @@ type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 const DAY_SWIPE_MIN_DISTANCE = 64;
 const DAY_SWIPE_MAX_VERTICAL_DRIFT = 48;
 const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
+const FOOD_SEARCH_PAGE_SIZE = 40;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -264,8 +265,16 @@ export default function DiaryScreen() {
     updateEntry,
     loadWeeklyData,
   } = useDiaryStore();
-  const { foods, allFoods, recentFoods, usageStats, loadFoods, addFood, loadFrequentAndRecent } =
-    useFoodStore();
+  const {
+    foods,
+    allFoods,
+    recentFoods,
+    usageStats,
+    loadFoods,
+    searchFoods,
+    addFood,
+    loadFrequentAndRecent,
+  } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
@@ -364,6 +373,7 @@ export default function DiaryScreen() {
   });
   const [editingBurnEntry, setEditingBurnEntry] = useState<BurnEntry | null>(null);
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
+  const [libraryFoodResultLimit, setLibraryFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
   const [libraryFoodUnit, setLibraryFoodUnit] = useState<ServingUnit>('g');
@@ -638,11 +648,12 @@ export default function DiaryScreen() {
 
     return unifiedFoodSearchService.getLocalSections({
       query: libraryFoodQuery,
-      personalFoods: foods,
+      personalFoods: searchFoods(libraryFoodQuery, libraryFoodResultLimit),
       usageStats,
       userCountryCode: countryCode,
+      maxLocalResults: libraryFoodResultLimit,
     });
-  }, [countryCode, foods, libraryFoodQuery, recentFoods, usageStats]);
+  }, [countryCode, libraryFoodQuery, libraryFoodResultLimit, recentFoods, searchFoods, usageStats]);
   const librarySearchSections = useMemo(
     () =>
       libraryNetworkSections.some((section) => section.sourceId === 'search-results')
@@ -964,6 +975,7 @@ export default function DiaryScreen() {
 
   function handleLibraryFoodQueryChange(value: string) {
     setLibraryFoodQuery(value);
+    setLibraryFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
     ++librarySearchRun.current;
@@ -2946,45 +2958,65 @@ export default function DiaryScreen() {
                           </Text>
                         </View>
                       ) : section.foods.length > 0 ? (
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                          {section.foods.map((food, idx) => (
-                            <TouchableOpacity
-                              key={food.id}
-                              onPress={() => selectLibraryFood(food)}
-                              onPressIn={() => scheduleLibrarySourceReveal(food.id)}
-                              onPressOut={clearLibrarySourceRevealTimer}
-                              onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
-                              onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
-                              delayLongPress={350}
-                              className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
-                              activeOpacity={0.6}
-                              accessibilityLabel={`Select ${food.name}`}
-                              accessibilityRole="button"
-                            >
-                              <View className="flex-1 mr-3">
-                                <Text
-                                  className="text-gray-900 dark:text-gray-50 font-medium"
-                                  numberOfLines={1}
-                                >
-                                  {food.name}
-                                </Text>
-                                <Text className="text-xs text-gray-400 mt-0.5">
-                                  {foodSearchNutritionSummary(food)}
-                                </Text>
-                                {revealedLibrarySourceFoodId === food.id && (
-                                  <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    Source: {getFoodSourceDetailLabel(food)}
+                        <>
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                            {section.foods.map((food, idx) => (
+                              <TouchableOpacity
+                                key={food.id}
+                                onPress={() => selectLibraryFood(food)}
+                                onPressIn={() => scheduleLibrarySourceReveal(food.id)}
+                                onPressOut={clearLibrarySourceRevealTimer}
+                                onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
+                                onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
+                                delayLongPress={350}
+                                className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                                activeOpacity={0.6}
+                                accessibilityLabel={`Select ${food.name}`}
+                                accessibilityRole="button"
+                              >
+                                <View className="flex-1 mr-3">
+                                  <Text
+                                    className="text-gray-900 dark:text-gray-50 font-medium"
+                                    numberOfLines={1}
+                                  >
+                                    {food.name}
                                   </Text>
-                                )}
-                              </View>
-                              <Text className="text-emerald-500 text-sm">
-                                {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
-                                  ? 'Add'
-                                  : 'Import'}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
+                                  <Text className="text-xs text-gray-400 mt-0.5">
+                                    {foodSearchNutritionSummary(food)}
+                                  </Text>
+                                  {revealedLibrarySourceFoodId === food.id && (
+                                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                      Source: {getFoodSourceDetailLabel(food)}
+                                    </Text>
+                                  )}
+                                </View>
+                                <Text className="text-emerald-500 text-sm">
+                                  {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
+                                    ? 'Add'
+                                    : 'Import'}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                          {section.sourceId === 'search-results' &&
+                            libraryFoodQuery.trim() &&
+                            section.foods.length >= libraryFoodResultLimit && (
+                              <TouchableOpacity
+                                onPress={() =>
+                                  setLibraryFoodResultLimit(
+                                    (limit) => limit + FOOD_SEARCH_PAGE_SIZE
+                                  )
+                                }
+                                className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                                accessibilityRole="button"
+                                accessibilityLabel="Show more food search results"
+                              >
+                                <Text className="text-gray-700 dark:text-gray-200 font-semibold">
+                                  Show more
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                        </>
                       ) : null}
                     </View>
                   ))}

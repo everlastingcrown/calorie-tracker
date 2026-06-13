@@ -11,7 +11,7 @@ import {
 } from '@/stores/webFoods';
 import { findAllWebEntries } from '@/stores/webDiaryEntries';
 import type { DiaryEntry, Food } from '@/types';
-import type { FoodUsageStat } from '@/utils/searchRanking';
+import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 interface FoodState {
   foods: Food[];
@@ -20,6 +20,7 @@ interface FoodState {
   recentFoods: Food[];
   usageStats: Map<string, FoodUsageStat>;
   loadFoods: () => void;
+  searchFoods: (query: string, limit?: number, offset?: number) => Food[];
   addFood: (food: Food) => void;
   updateFood: (food: Food) => void;
   removeFood: (id: string) => void;
@@ -75,6 +76,18 @@ export const useFoodStore = create<FoodState>((set) => ({
     }
     const repo = new FoodRepository(getDatabase());
     set({ foods: repo.findAll(), allFoods: repo.findAllIncludingQuickAdd() });
+  },
+  searchFoods: (query, limit = 40, offset = 0) => {
+    if (Platform.OS === 'web') {
+      const q = query.trim();
+      const matches = q
+        ? findAllWebFoods().filter((food) => computeKeywordRelevance(food, q) > 0)
+        : findAllWebFoods();
+      const usageStats = getFoodUsageStats(findAllWebEntries());
+      return rankFoods(matches, usageStats, q).slice(offset, offset + limit);
+    }
+    const repo = new FoodRepository(getDatabase());
+    return repo.search(query, limit, offset);
   },
   addFood: (food) => {
     if (Platform.OS !== 'web') {

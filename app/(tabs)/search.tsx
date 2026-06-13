@@ -39,6 +39,7 @@ import type { Food, DiaryEntry, ServingUnit } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
+const FOOD_SEARCH_PAGE_SIZE = 40;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -241,6 +242,7 @@ export default function SearchScreen() {
     addFood,
     updateFood,
     removeFood,
+    searchFoods,
     frequentFoods,
     recentFoods,
     usageStats,
@@ -251,6 +253,7 @@ export default function SearchScreen() {
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
 
   const [query, setQuery] = useState('');
+  const [foodResultLimit, setFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
   const [showFoodForm, setShowFoodForm] = useState(false);
   const [editingFood, setEditingFood] = useState<Food | null>(null);
   const [foodForm, setFoodForm] = useState<FoodForm>(emptyForm);
@@ -274,11 +277,12 @@ export default function SearchScreen() {
     () =>
       unifiedFoodSearchService.getLocalSections({
         query,
-        personalFoods: foods,
+        personalFoods: searchFoods(query, foodResultLimit),
         usageStats,
         userCountryCode: countryCode,
+        maxLocalResults: foodResultLimit,
       }),
-    [countryCode, foods, query, usageStats]
+    [countryCode, foodResultLimit, query, searchFoods, usageStats]
   );
 
   useEffect(() => {
@@ -334,6 +338,7 @@ export default function SearchScreen() {
 
   function handleQueryChange(value: string) {
     setQuery(value);
+    setFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
     setRevealedSourceFoodId(null);
     ++searchRun.current;
     if (value.trim()) {
@@ -704,6 +709,16 @@ export default function SearchScreen() {
                 ))
               )}
             </View>
+            {myFoodsSection.foods.length >= foodResultLimit && (
+              <TouchableOpacity
+                onPress={() => setFoodResultLimit((limit) => limit + FOOD_SEARCH_PAGE_SIZE)}
+                className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                accessibilityRole="button"
+                accessibilityLabel="Show more saved foods"
+              >
+                <Text className="text-gray-700 dark:text-gray-200 font-semibold">Show more</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
@@ -756,19 +771,39 @@ export default function SearchScreen() {
                     </Text>
                   </View>
                 ) : section.foods.length > 0 ? (
-                  <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                    {section.foods.map((food, idx) => (
-                      <SourceFoodRow
-                        key={food.id}
-                        food={food}
-                        isLast={idx === section.foods.length - 1}
-                        alreadySaved={!!findSavedFoodMatch(food, foods)}
-                        showSource={revealedSourceFoodId === food.id}
-                        onRevealSource={(foodToReveal) => setRevealedSourceFoodId(foodToReveal.id)}
-                        onImport={handleImportSourceFood}
-                      />
-                    ))}
-                  </View>
+                  <>
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                      {section.foods.map((food, idx) => (
+                        <SourceFoodRow
+                          key={food.id}
+                          food={food}
+                          isLast={idx === section.foods.length - 1}
+                          alreadySaved={!!findSavedFoodMatch(food, foods)}
+                          showSource={revealedSourceFoodId === food.id}
+                          onRevealSource={(foodToReveal) =>
+                            setRevealedSourceFoodId(foodToReveal.id)
+                          }
+                          onImport={handleImportSourceFood}
+                        />
+                      ))}
+                    </View>
+                    {section.sourceId === 'search-results' &&
+                      query.trim() &&
+                      section.foods.length >= foodResultLimit && (
+                        <TouchableOpacity
+                          onPress={() =>
+                            setFoodResultLimit((limit) => limit + FOOD_SEARCH_PAGE_SIZE)
+                          }
+                          className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                          accessibilityRole="button"
+                          accessibilityLabel="Show more food search results"
+                        >
+                          <Text className="text-gray-700 dark:text-gray-200 font-semibold">
+                            Show more
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                  </>
                 ) : null}
               </View>
             ))}

@@ -11,6 +11,7 @@ const mockFoodRepository = {
   findFrequent: jest.fn(),
   findRecent: jest.fn(),
   getUsageStats: jest.fn(),
+  search: jest.fn(),
   update: jest.fn(),
 };
 
@@ -58,6 +59,7 @@ describe('foodStore library foods', () => {
     mockFoodRepository.findFrequent.mockReturnValue([]);
     mockFoodRepository.findRecent.mockReturnValue([]);
     mockFoodRepository.getUsageStats.mockReturnValue(new Map());
+    mockFoodRepository.search.mockReturnValue([]);
   });
 
   it('does not append quick-add foods to the in-memory food library', () => {
@@ -92,6 +94,17 @@ describe('foodStore library foods', () => {
 
     expect(useFoodStore.getState().foods).toEqual([libraryFood]);
     expect(useFoodStore.getState().allFoods).toEqual([libraryFood, quickAddFood]);
+  });
+
+  it('delegates native food search to the repository with a result window', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('user');
+    mockFoodRepository.search.mockReturnValue([libraryFood]);
+
+    const results = useFoodStore.getState().searchFoods('oats', 20, 40);
+
+    expect(mockFoodRepository.search).toHaveBeenCalledWith('oats', 20, 40);
+    expect(results).toEqual([libraryFood]);
   });
 
   it('persists web foods and reloads them into a fresh store module', () => {

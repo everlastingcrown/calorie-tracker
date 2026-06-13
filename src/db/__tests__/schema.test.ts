@@ -4,15 +4,22 @@ import { initialiseSchema } from '../schema';
 function createMockDb({
   mealComboForeignKeys = [{ table: 'meal_combos' }, { table: 'foods' }],
   appPreferencesValueNotNull = false,
+  foodSearchIndexVersion,
   userProfileColumns,
 }: {
   mealComboForeignKeys?: Array<{ table: string }>;
   appPreferencesValueNotNull?: boolean;
+  foodSearchIndexVersion?: string;
   userProfileColumns: string[];
 }): SQLiteDatabase {
   return {
     execSync: jest.fn(),
-    getFirstSync: jest.fn(),
+    getFirstSync: jest.fn((sql: string) => {
+      if (sql.includes("key = 'foods_fts_schema_version'")) {
+        return foodSearchIndexVersion == null ? null : { value: foodSearchIndexVersion };
+      }
+      return null;
+    }),
     getAllSync: jest.fn((sql: string) => {
       if (sql.includes('PRAGMA table_info(user_profiles)')) {
         return userProfileColumns.map((name) => ({ name }));
@@ -185,6 +192,39 @@ describe('initialiseSchema', () => {
     );
     expect(createSchemaSql).toContain(
       'CREATE INDEX IF NOT EXISTS idx_burn_date_created_at ON burn_entries(date, created_at)'
+    );
+  });
+
+  it('creates and rebuilds the food FTS search index', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const foodSearchIndexSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('foods_fts'));
+    expect(foodSearchIndexSql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
+    expect(foodSearchIndexSql).toContain('CREATE TRIGGER IF NOT EXISTS foods_fts_insert');
+    expect(db.execSync).toHaveBeenCalledWith("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_fts_schema_version',
+      '1',
+      expect.any(String),
+    ]);
+  });
+
+  it('does not rebuild the food FTS search index after the first migration', () => {
+    const db = createMockDb({
+      foodSearchIndexVersion: '1',
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    expect(db.execSync).not.toHaveBeenCalledWith(
+      "INSERT INTO foods_fts(foods_fts) VALUES('rebuild')"
     );
   });
 

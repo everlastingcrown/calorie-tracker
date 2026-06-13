@@ -26,6 +26,7 @@ export interface UnifiedFoodSearchOptions {
   usageStats: Map<string, FoodUsageStat>;
   userCountryCode?: string | null;
   includeNetworkSources?: boolean;
+  maxLocalResults?: number;
 }
 
 export interface UnifiedFoodSearchResult {
@@ -100,6 +101,10 @@ function searchResultsSection(foods: Food[]): FoodSearchSection {
   };
 }
 
+function limitFoods(foods: Food[], limit: number | undefined): Food[] {
+  return typeof limit === 'number' && limit >= 0 ? foods.slice(0, limit) : foods;
+}
+
 export class UnifiedFoodSearchService {
   constructor(
     private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
@@ -111,6 +116,7 @@ export class UnifiedFoodSearchService {
     personalFoods,
     usageStats,
     userCountryCode,
+    maxLocalResults,
   }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
     const q = query.trim();
     const personalMatches = q
@@ -126,7 +132,7 @@ export class UnifiedFoodSearchService {
         {
           sourceId: 'my-foods',
           title: 'My Foods',
-          foods: filterDuplicateFoods(rankedPersonalFoods, seenKeys),
+          foods: limitFoods(filterDuplicateFoods(rankedPersonalFoods, seenKeys), maxLocalResults),
           status: 'ready',
           message: null,
         },
@@ -139,7 +145,11 @@ export class UnifiedFoodSearchService {
       seenKeys
     );
 
-    return [searchResultsSection(rankFoods(localFoods, usageStats, q, userCountryCode))];
+    return [
+      searchResultsSection(
+        limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults)
+      ),
+    ];
   }
 
   async searchNetworkSections(
@@ -215,12 +225,14 @@ export class UnifiedFoodSearchService {
     usageStats,
     userCountryCode,
     includeNetworkSources = true,
+    maxLocalResults,
   }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
     const localSections = this.getLocalSections({
       query,
       personalFoods,
       usageStats,
       userCountryCode,
+      maxLocalResults,
     });
     const networkResult = await this.searchNetworkSections(
       query,
