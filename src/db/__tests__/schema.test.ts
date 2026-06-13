@@ -3,9 +3,11 @@ import { initialiseSchema } from '../schema';
 
 function createMockDb({
   mealComboForeignKeys = [{ table: 'meal_combos' }, { table: 'foods' }],
+  appPreferencesValueNotNull = false,
   userProfileColumns,
 }: {
   mealComboForeignKeys?: Array<{ table: string }>;
+  appPreferencesValueNotNull?: boolean;
   userProfileColumns: string[];
 }): SQLiteDatabase {
   return {
@@ -35,6 +37,13 @@ function createMockDb({
       }
       if (sql.includes('PRAGMA table_info(burn_entries)')) {
         return ['source_type', 'synced_at', 'source_name'].map((name) => ({ name }));
+      }
+      if (sql.includes('PRAGMA table_info(app_preferences)')) {
+        return [
+          { name: 'key', notnull: 1 },
+          { name: 'value', notnull: appPreferencesValueNotNull ? 1 : 0 },
+          { name: 'updated_at', notnull: 1 },
+        ];
       }
       if (sql.includes('PRAGMA foreign_key_list(meal_combo_items)')) {
         return mealComboForeignKeys;
@@ -131,6 +140,33 @@ describe('initialiseSchema', () => {
     expect(installedDatabaseSql).toContain('version TEXT NOT NULL');
     expect(installedDatabaseSql).toContain('food_count INTEGER NOT NULL');
     expect(installedDatabaseSql).toContain('sha256 TEXT NOT NULL');
+  });
+
+  it('creates app preferences with nullable values', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain('value TEXT');
+    expect(createSchemaSql).not.toContain('value TEXT NOT NULL');
+  });
+
+  it('migrates legacy app preferences values to allow null', () => {
+    const db = createMockDb({
+      appPreferencesValueNotNull: true,
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const appPreferencesMigrationSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('app_preferences_with_nullable_value'));
+    expect(appPreferencesMigrationSql).toContain('value TEXT');
+    expect(appPreferencesMigrationSql).toContain('DROP TABLE app_preferences');
   });
 
   it('creates indexes for diary and burn history queries', () => {
