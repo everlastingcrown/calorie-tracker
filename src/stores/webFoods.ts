@@ -1,5 +1,4 @@
 import type { Food } from '@/types';
-import { bundledFoodSeed } from '@/data/foodSeed';
 import {
   clearWebStorageKeyForTests,
   readWebStorageArray,
@@ -16,21 +15,12 @@ function readStoredWebFoods(): Food[] {
   return readWebStorageArray<Food>(STORAGE_KEY);
 }
 
-function withBundledSeedFoods(storedFoods: Food[]): Food[] {
-  const byId = new Map<string, Food>();
-  for (const food of bundledFoodSeed) byId.set(food.id, food);
-  for (const food of storedFoods) byId.set(food.id, food);
-  return [...byId.values()];
-}
-
 export function findAllWebFoods(): Food[] {
-  return sortFoodsByName(
-    withBundledSeedFoods(readStoredWebFoods()).filter((food) => food.source !== 'quick_add')
-  );
+  return sortFoodsByName(readStoredWebFoods().filter((food) => food.source !== 'quick_add'));
 }
 
 export function findAllWebFoodsIncludingQuickAdd(): Food[] {
-  return sortFoodsByName(withBundledSeedFoods(readStoredWebFoods()));
+  return sortFoodsByName(readStoredWebFoods());
 }
 
 export function addWebFood(food: Food): void {

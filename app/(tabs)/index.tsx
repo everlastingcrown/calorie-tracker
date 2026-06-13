@@ -721,6 +721,7 @@ export default function DiaryScreen() {
       addFood(food);
       addEntry(entry);
       loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
+      loadFrequentAndRecent();
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -1042,6 +1043,7 @@ export default function DiaryScreen() {
 
       addEntry(entry);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+      loadFrequentAndRecent();
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -1823,7 +1825,7 @@ export default function DiaryScreen() {
       >
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
           keyboardShouldPersistTaps="handled"
         >
           {shouldShowOnboarding && (
@@ -2138,6 +2140,7 @@ export default function DiaryScreen() {
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityLabel={`Remove ${e.food.name} diary entry`}
                           accessibilityRole="button"
+                          style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
                         >
                           <Text className="text-red-400 text-base">✕</Text>
                         </TouchableOpacity>
