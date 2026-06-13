@@ -11,6 +11,10 @@ interface ForeignKeyListRow {
   table: string;
 }
 
+interface AppPreferenceRow {
+  value: string | null;
+}
+
 function tableHasColumn(db: SQLiteDatabase, table: string, column: string): boolean {
   const columns = db.getAllSync<TableInfoRow>(`PRAGMA table_info(${table})`);
   return columns.some((tableColumn) => tableColumn.name === column);
@@ -153,6 +157,47 @@ function ensureAppPreferencesValueAllowsNull(db: SQLiteDatabase): void {
 
     ALTER TABLE app_preferences_with_nullable_value RENAME TO app_preferences;
   `);
+}
+
+function ensureFoodSearchIndex(db: SQLiteDatabase): void {
+  db.execSync(`
+    CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts USING fts5(
+      name,
+      brand_name,
+      content='foods',
+      content_rowid='rowid',
+      tokenize='unicode61 remove_diacritics 2'
+    );
+
+    CREATE TRIGGER IF NOT EXISTS foods_fts_insert AFTER INSERT ON foods BEGIN
+      INSERT INTO foods_fts(rowid, name, brand_name)
+      VALUES (new.rowid, new.name, new.brand_name);
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS foods_fts_delete AFTER DELETE ON foods BEGIN
+      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name)
+      VALUES ('delete', old.rowid, old.name, old.brand_name);
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS foods_fts_update AFTER UPDATE ON foods BEGIN
+      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name)
+      VALUES ('delete', old.rowid, old.name, old.brand_name);
+      INSERT INTO foods_fts(rowid, name, brand_name)
+      VALUES (new.rowid, new.name, new.brand_name);
+    END;
+  `);
+
+  const foodSearchIndexVersion = db.getFirstSync<AppPreferenceRow>(
+    "SELECT value FROM app_preferences WHERE key = 'foods_fts_schema_version'"
+  );
+  if (foodSearchIndexVersion?.value === '1') return;
+
+  db.execSync("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
+  db.runSync(
+    `INSERT OR REPLACE INTO app_preferences (key, value, updated_at)
+     VALUES (?, ?, ?)`,
+    ['foods_fts_schema_version', '1', new Date().toISOString()]
+  );
 }
 
 export function initialiseSchema(db: SQLiteDatabase): void {
@@ -323,4 +368,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   addFoodSeedMetadataColumns(db);
   ensureInstalledFoodDatabasesTable(db);
   ensureAppPreferencesValueAllowsNull(db);
+  ensureFoodSearchIndex(db);
 }

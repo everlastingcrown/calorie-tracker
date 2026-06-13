@@ -90,6 +90,24 @@ function rowToFood(row: FoodRow): Food {
   };
 }
 
+function escapeFtsToken(token: string): string {
+  return token.replace(/"/g, '""');
+}
+
+function foodSearchExpression(query: string): string | null {
+  const tokens = query
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8);
+
+  if (tokens.length === 0) return null;
+
+  return tokens.map((token) => `"${escapeFtsToken(token)}"*`).join(' AND ');
+}
+
 export class FoodRepository {
   constructor(private db: SQLiteDatabase) {}
 
@@ -146,6 +164,35 @@ export class FoodRepository {
   findAllIncludingQuickAdd(): Food[] {
     return withDatabaseErrorHandling('load foods', () => {
       const rows = this.db.getAllSync<FoodRow>('SELECT * FROM foods ORDER BY name ASC');
+      return rows.map(rowToFood);
+    });
+  }
+
+  search(query: string, limit: number = 40, offset: number = 0): Food[] {
+    return withDatabaseErrorHandling('search foods', () => {
+      const expression = foodSearchExpression(query);
+      if (!expression) {
+        const rows = this.db.getAllSync<FoodRow>(
+          "SELECT * FROM foods WHERE source != 'quick_add' ORDER BY name ASC LIMIT ? OFFSET ?",
+          [limit, offset]
+        );
+        return rows.map(rowToFood);
+      }
+
+      const rows = this.db.getAllSync<FoodRow>(
+        `SELECT f.*
+         FROM foods_fts
+         INNER JOIN foods f ON f.rowid = foods_fts.rowid
+         WHERE foods_fts MATCH ?
+           AND f.source != 'quick_add'
+         ORDER BY
+           CASE WHEN lower(f.name) = lower(?) THEN 0 ELSE 1 END,
+           CASE WHEN lower(f.name) LIKE lower(?) THEN 0 ELSE 1 END,
+           bm25(foods_fts),
+           f.name ASC
+         LIMIT ? OFFSET ?`,
+        [expression, query.trim(), `${query.trim()}%`, limit, offset]
+      );
       return rows.map(rowToFood);
     });
   }

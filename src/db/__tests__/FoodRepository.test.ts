@@ -167,6 +167,56 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('search', () => {
+    it('searches the FTS index with limit and offset', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: mockFood.id,
+          name: mockFood.name,
+          calories_per_100g: mockFood.caloriesPer100g,
+          protein_per_100g: mockFood.proteinPer100g,
+          carbs_per_100g: mockFood.carbsPer100g,
+          fat_per_100g: mockFood.fatPer100g,
+          serving_size_g: mockFood.servingSizeG,
+          serving_quantity: mockFood.servingQuantity,
+          serving_unit: mockFood.servingUnit,
+          serving_description: mockFood.servingDescription,
+          serving_weights_g: JSON.stringify(mockFood.servingWeightsG),
+          barcode: mockFood.barcode,
+          source: mockFood.source,
+          country_code: mockFood.countryCode,
+          brand_name: mockFood.brandName,
+          image_url: mockFood.imageUrl,
+          license: mockFood.license,
+          source_updated_at: mockFood.sourceUpdatedAt,
+          created_at: mockFood.createdAt,
+        },
+      ]);
+
+      const results = repo.search('chicken breast', 20, 40);
+
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('foods_fts'), [
+        '"chicken"* AND "breast"*',
+        'chicken breast',
+        'chicken breast%',
+        20,
+        40,
+      ]);
+      expect(results).toEqual([mockFood]);
+    });
+
+    it('returns a paged alphabetical list for blank searches', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+
+      repo.search('', 10, 20);
+
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining('LIMIT ? OFFSET ?'),
+        [10, 20]
+      );
+    });
+  });
+
   describe('update', () => {
     it('updates a food record by id', () => {
       repo.update(mockFood);
