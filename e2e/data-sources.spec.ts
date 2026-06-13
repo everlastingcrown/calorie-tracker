@@ -95,5 +95,12 @@ test.describe('Data sources attribution', () => {
 
     releaseDownload();
     await expect(page.getByText('Installed food-seed-2026-06-10 (1 foods)')).toBeVisible();
+
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
+
+    await expect(page.getByText('E2E Branded Cereal', { exact: true })).toBeVisible();
   });
 });

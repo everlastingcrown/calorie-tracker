@@ -10,6 +10,7 @@ import {
   type BrandedFoodDatabaseManifestItem,
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
+import { useFoodStore } from '@/stores/foodStore';
 import type { InstalledFoodDatabase } from '@/types';
 
 interface DataSourcesScreenProps {
@@ -46,6 +47,10 @@ function progressPercent(progress: BrandedFoodDatabaseProgress | null): number |
     100,
     Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
   );
+}
+
+export function refreshFoodLibraryAfterDatabaseInstall(): void {
+  useFoodStore.getState().loadFoods();
 }
 
 export function DataSourcesScreenContent({
@@ -334,6 +339,7 @@ export function DataSourcesScreen({
     setInstallProgress(null);
     try {
       await service.install(database, setInstallProgress);
+      refreshFoodLibraryAfterDatabaseInstall();
       setInstalledDatabases(service.getInstalledDatabases());
     } catch (error) {
       setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');

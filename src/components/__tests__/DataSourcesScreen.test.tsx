@@ -1,10 +1,23 @@
 import React from 'react';
 
-import { DataSourcesScreenContent } from '../DataSourcesScreen';
+import {
+  DataSourcesScreenContent,
+  refreshFoodLibraryAfterDatabaseInstall,
+} from '../DataSourcesScreen';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 
 jest.mock('@/hooks/useResolvedTheme', () => ({
   useResolvedTheme: () => ({ isDark: false }),
+}));
+
+const mockLoadFoods = jest.fn();
+
+jest.mock('@/stores/foodStore', () => ({
+  useFoodStore: {
+    getState: () => ({
+      loadFoods: mockLoadFoods,
+    }),
+  },
 }));
 
 const attributions: FoodSourceAttribution[] = [
@@ -27,6 +40,10 @@ const attributions: FoodSourceAttribution[] = [
 ];
 
 describe('DataSourcesScreen', () => {
+  beforeEach(() => {
+    mockLoadFoods.mockClear();
+  });
+
   it('renders attribution, available branded databases, and links', async () => {
     const screen = DataSourcesScreenContent({
       attributions,
@@ -143,6 +160,12 @@ describe('DataSourcesScreen', () => {
       now: 50,
       text: 'Downloading... 50%',
     });
+  });
+
+  it('refreshes the food library after a branded database install', () => {
+    refreshFoodLibraryAfterDatabaseInstall();
+
+    expect(mockLoadFoods).toHaveBeenCalledTimes(1);
   });
 });
 
