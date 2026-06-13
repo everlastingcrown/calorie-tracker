@@ -139,4 +139,34 @@ describe('preferencesStore web persistence', () => {
       expect.any(String),
     ]);
   });
+
+  it('writes a null country preference to native storage as SQL NULL', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'ios' });
+
+    usePreferencesStore.getState().setCountryCodePreference(null);
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'countryCode',
+      null,
+      expect.any(String),
+    ]);
+  });
+
+  it('preserves an explicit native null country preference', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockImplementation((sql: string, [key]: [string]) => {
+      if (key === 'countryCode') return { value: null };
+      return null;
+    });
+    const { usePreferencesStore } = loadPreferencesModule({
+      platform: 'ios',
+      locales: [{ regionCode: 'US', languageRegionCode: 'US', languageTag: 'en-US' }],
+    });
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.countryCode).toBeNull();
+    expect(mockDb.runSync).not.toHaveBeenCalled();
+  });
 });

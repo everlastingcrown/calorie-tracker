@@ -17,7 +17,7 @@ export interface AppPreferences {
 }
 
 interface PreferenceRow {
-  value: string;
+  value: string | null;
 }
 
 interface NativePreferenceValue {
@@ -151,7 +151,7 @@ function readNativePreferenceValue(key: keyof AppPreferences): NativePreferenceV
   return { value: row?.value ?? null, exists: row != null };
 }
 
-function writeNativePreference(key: keyof AppPreferences, value: string): void {
+function writeNativePreference(key: keyof AppPreferences, value: string | null): void {
   getDatabase().runSync(
     `INSERT INTO app_preferences (key, value, updated_at)
      VALUES (?, ?, ?)
@@ -194,7 +194,7 @@ function writePreference(
     return;
   }
 
-  writeNativePreference(key, value ?? '');
+  writeNativePreference(key, value);
 }
 
 export function formatEnergy(kcal: number, units: UnitPreference): string {

@@ -4,6 +4,7 @@ export const CURRENT_SCHEMA_VERSION = 5;
 
 interface TableInfoRow {
   name: string;
+  notnull?: number;
 }
 
 interface ForeignKeyListRow {
@@ -130,6 +131,30 @@ function ensureInstalledFoodDatabasesTable(db: SQLiteDatabase): void {
   `);
 }
 
+function ensureAppPreferencesValueAllowsNull(db: SQLiteDatabase): void {
+  const columns = db.getAllSync<TableInfoRow>('PRAGMA table_info(app_preferences)');
+  const valueColumn = columns.find((column) => column.name === 'value');
+
+  if (!valueColumn || valueColumn.notnull !== 1) return;
+
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS app_preferences_with_nullable_value (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    INSERT INTO app_preferences_with_nullable_value
+      (key, value, updated_at)
+    SELECT key, value, updated_at
+    FROM app_preferences;
+
+    DROP TABLE app_preferences;
+
+    ALTER TABLE app_preferences_with_nullable_value RENAME TO app_preferences;
+  `);
+}
+
 export function initialiseSchema(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -231,7 +256,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS app_preferences (
       key TEXT PRIMARY KEY NOT NULL,
-      value TEXT NOT NULL,
+      value TEXT,
       updated_at TEXT NOT NULL
     );
 
@@ -297,4 +322,5 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   addBurnSourceColumns(db);
   addFoodSeedMetadataColumns(db);
   ensureInstalledFoodDatabasesTable(db);
+  ensureAppPreferencesValueAllowsNull(db);
 }
