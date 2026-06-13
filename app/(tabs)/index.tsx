@@ -13,10 +13,8 @@ import {
   Animated,
   LayoutAnimation,
   PanResponder,
-  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { bundledFoodSeed } from '@/data/foodSeed';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
@@ -266,7 +264,8 @@ export default function DiaryScreen() {
     updateEntry,
     loadWeeklyData,
   } = useDiaryStore();
-  const { foods, allFoods, usageStats, loadFoods, addFood, loadFrequentAndRecent } = useFoodStore();
+  const { foods, allFoods, recentFoods, usageStats, loadFoods, addFood, loadFrequentAndRecent } =
+    useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
@@ -400,7 +399,6 @@ export default function DiaryScreen() {
   const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
   const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
   const [onboardingTargetInput, setOnboardingTargetInput] = useState('2000');
-  const [onboardingImportFoods, setOnboardingImportFoods] = useState(true);
   const [onboardingSaving, setOnboardingSaving] = useState(false);
 
   const [today, setToday] = useState(() => {
@@ -625,16 +623,26 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
-  const libraryLocalSections = useMemo(
-    () =>
-      unifiedFoodSearchService.getLocalSections({
-        query: libraryFoodQuery,
-        personalFoods: foods,
-        usageStats,
-        userCountryCode: countryCode,
-      }),
-    [countryCode, foods, libraryFoodQuery, usageStats]
-  );
+  const libraryLocalSections = useMemo(() => {
+    if (!libraryFoodQuery.trim()) {
+      return [
+        {
+          sourceId: 'my-foods' as const,
+          title: 'Recent Foods',
+          foods: recentFoods,
+          status: 'ready' as const,
+          message: null,
+        },
+      ];
+    }
+
+    return unifiedFoodSearchService.getLocalSections({
+      query: libraryFoodQuery,
+      personalFoods: foods,
+      usageStats,
+      userCountryCode: countryCode,
+    });
+  }, [countryCode, foods, libraryFoodQuery, recentFoods, usageStats]);
   const librarySearchSections = useMemo(
     () =>
       libraryNetworkSections.some((section) => section.sourceId === 'search-results')
@@ -712,8 +720,8 @@ export default function DiaryScreen() {
     try {
       addFood(food);
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
+      loadFrequentAndRecent();
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -772,7 +780,6 @@ export default function DiaryScreen() {
     try {
       addFood(food);
       addEntry(entry);
-      loadWeeklyData(selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save quick add. Please try again.');
       return;
@@ -1035,8 +1042,8 @@ export default function DiaryScreen() {
       };
 
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+      loadFrequentAndRecent();
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -1160,7 +1167,6 @@ export default function DiaryScreen() {
       for (const newEntry of entriesToAdd) {
         addEntry(newEntry);
       }
-      loadWeeklyData(selectedDate);
       clearSuggestions();
     } catch (error) {
       showDatabaseError(error, 'Could not repeat this meal. Please try again.');
@@ -1225,7 +1231,6 @@ export default function DiaryScreen() {
           createdAt: now,
         });
       }
-      loadWeeklyData(selectedDate);
       clearSuggestions();
     } catch (error) {
       showDatabaseError(error, 'Could not log saved meal. Please try again.');
@@ -1256,13 +1261,7 @@ export default function DiaryScreen() {
         return;
       }
     }
-    try {
-      loadWeeklyData(selectedDate);
-      clearSuggestions();
-    } catch (error) {
-      showDatabaseError(error, 'Could not refresh diary. Please try again.');
-      return;
-    }
+    clearSuggestions();
     setShowMealCombosModal(false);
   }
 
@@ -1336,7 +1335,6 @@ export default function DiaryScreen() {
     };
     try {
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(foodId, mealType, selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save suggestion. Please try again.');
@@ -1360,16 +1358,6 @@ export default function DiaryScreen() {
         fatG: null,
         effectiveFrom: today,
       });
-
-      if (onboardingImportFoods) {
-        const existingFoodIds = new Set(allFoods.map((food) => food.id));
-        for (const food of bundledFoodSeed) {
-          if (!existingFoodIds.has(food.id)) {
-            addFood(food);
-            existingFoodIds.add(food.id);
-          }
-        }
-      }
 
       await completeOnboarding();
       loadFoods();
@@ -1837,7 +1825,7 @@ export default function DiaryScreen() {
       >
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
           keyboardShouldPersistTaps="handled"
         >
           {shouldShowOnboarding && (
@@ -1865,22 +1853,6 @@ export default function DiaryScreen() {
                   keyboardType="numeric"
                   className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-lg text-gray-900 dark:text-gray-50"
                   accessibilityLabel="Onboarding daily calorie target input"
-                />
-              </View>
-
-              <View className="mt-4 flex-row items-center justify-between bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-3">
-                <View className="flex-1 pr-3">
-                  <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                    Import seed foods
-                  </Text>
-                  <Text className="text-xs text-gray-400 mt-0.5">
-                    Add common breakfast, lunch, dinner, and snack foods to your library.
-                  </Text>
-                </View>
-                <Switch
-                  value={onboardingImportFoods}
-                  onValueChange={setOnboardingImportFoods}
-                  accessibilityLabel="Import seed foods during onboarding"
                 />
               </View>
 
@@ -2168,6 +2140,7 @@ export default function DiaryScreen() {
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityLabel={`Remove ${e.food.name} diary entry`}
                           accessibilityRole="button"
+                          style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
                         >
                           <Text className="text-red-400 text-base">✕</Text>
                         </TouchableOpacity>
@@ -2968,7 +2941,7 @@ export default function DiaryScreen() {
                             {libraryFoodQuery.trim()
                               ? `No ${section.title} results for "${libraryFoodQuery}"`
                               : section.sourceId === 'my-foods'
-                                ? 'No saved foods yet.'
+                                ? 'No recent foods yet.'
                                 : `No ${section.title} results.`}
                           </Text>
                         </View>

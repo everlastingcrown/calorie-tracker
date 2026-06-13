@@ -122,7 +122,7 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('Food Library')).toBeVisible();
 
     // The food library should be empty — quick-add entries must not pollute it.
-    await expect(page.getByText('No saved foods yet.')).toBeVisible();
+    await expect(page.getByText('No recent foods yet.')).toBeVisible();
     await expect(page.getByRole('button', { name: /select quick add/i })).toHaveCount(0);
   });
 

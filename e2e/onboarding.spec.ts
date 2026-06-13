@@ -1,14 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('First-run onboarding', () => {
-  test('sets an initial target, optionally imports seed foods, and does not repeat', async ({
-    page,
-  }) => {
+  test('sets an initial target, uses bundled seed foods, and does not repeat', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByLabel('First run onboarding')).toBeVisible();
     await expect(page.getByText('Calorie Tracker')).toBeVisible();
     await expect(page.getByText(/Breakfast, Lunch, Dinner, and Snacks/)).toBeVisible();
+    await expect(page.getByLabel(/import seed foods during onboarding/i)).toHaveCount(0);
 
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
@@ -19,6 +18,7 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
+    await expect(page.getByRole('button', { name: /select banana, cavendish/i })).toHaveCount(0);
     await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
     await expect(
       page.getByRole('button', { name: /select banana, cavendish, peeled, raw/i })

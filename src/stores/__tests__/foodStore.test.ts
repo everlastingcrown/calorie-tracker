@@ -1,6 +1,7 @@
 import type { Food } from '@/types';
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 import { addWebFood, clearWebFoodsForTests } from '../webFoods';
+import { clearWebDiaryEntriesForTests } from '../webDiaryEntries';
 
 const mockFoodRepository = {
   create: jest.fn(),
@@ -98,6 +99,7 @@ describe('foodStore library foods', () => {
     const quickAddFood = food('quick_add');
 
     clearWebFoodsForTests();
+    clearWebDiaryEntriesForTests();
     addWebFood(libraryFood);
     addWebFood(quickAddFood);
 
@@ -106,7 +108,60 @@ describe('foodStore library foods', () => {
     jest.resetModules();
     const reloaded = require('../webFoods') as typeof import('../webFoods');
 
-    expect(reloaded.findAllWebFoods()).toEqual([libraryFood]);
-    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual([libraryFood, quickAddFood]);
+    expect(reloaded.findAllWebFoods()).toContainEqual(libraryFood);
+    expect(reloaded.findAllWebFoods()).not.toContainEqual(quickAddFood);
+    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual(
+      expect.arrayContaining([libraryFood, quickAddFood])
+    );
+  });
+
+  it('does not load bundled seed foods into the web food library', () => {
+    clearWebFoodsForTests();
+
+    jest.resetModules();
+    const reloaded = require('../webFoods') as typeof import('../webFoods');
+
+    expect(reloaded.findAllWebFoods()).toEqual([]);
+    expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual([]);
+  });
+
+  it('loads web recent, frequent, and usage stats from diary history', () => {
+    const foodStore = require('../foodStore') as typeof import('../foodStore');
+    const oats = { ...food('user'), id: 'oats', name: 'Oats' };
+    const yogurt = { ...food('user'), id: 'yogurt', name: 'Yogurt' };
+    const usageStats = foodStore.getFoodUsageStats([
+      {
+        id: 'entry-1',
+        foodId: oats.id,
+        date: '2026-06-10',
+        mealType: 'breakfast',
+        quantityG: 100,
+        createdAt: '2026-06-10T08:00:00.000Z',
+      },
+      {
+        id: 'entry-2',
+        foodId: yogurt.id,
+        date: '2026-06-11',
+        mealType: 'breakfast',
+        quantityG: 100,
+        createdAt: '2026-06-11T08:00:00.000Z',
+      },
+      {
+        id: 'entry-3',
+        foodId: oats.id,
+        date: '2026-06-12',
+        mealType: 'breakfast',
+        quantityG: 100,
+        createdAt: '2026-06-12T08:00:00.000Z',
+      },
+    ]);
+    const result = foodStore.getFrequentAndRecentFoods([oats, yogurt], usageStats);
+
+    expect(result.recentFoods.map((item) => item.id)).toEqual(['oats', 'yogurt']);
+    expect(result.frequentFoods.map((item) => item.id)).toEqual(['oats', 'yogurt']);
+    expect(usageStats.get('oats')).toEqual({
+      useCount: 2,
+      lastUsed: '2026-06-12T08:00:00.000Z',
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { openFoodFactsService, usdaFoodService } from './index';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import type { IFoodSearchService } from './FoodSearchService';
+import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
@@ -247,4 +248,7 @@ export class UnifiedFoodSearchService {
   }
 }
 
-export const unifiedFoodSearchService = new UnifiedFoodSearchService();
+export const unifiedFoodSearchService = new UnifiedFoodSearchService(
+  DEFAULT_NETWORK_SOURCES,
+  bundledFoodSeed
+);

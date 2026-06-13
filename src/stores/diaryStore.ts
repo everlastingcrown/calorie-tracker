@@ -20,6 +20,7 @@ interface DiaryState {
   weeklyEntries: DiaryEntry[];
   historyEntries: DiaryEntry[];
   historyNutritionTotals: DailyNutritionTotal[];
+  historyLoaded: boolean;
   loadEntriesForDate: (date: string) => void;
   addEntry: (entry: DiaryEntry) => void;
   removeEntry: (id: string) => void;
@@ -66,12 +67,41 @@ function findEntriesForWeek(endDate: string): DiaryEntry[] {
   return new DiaryRepository(getDatabase()).findByDateRange(startDate, endDate);
 }
 
+function sortDiaryEntries(entries: DiaryEntry[]): DiaryEntry[] {
+  return [...entries].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+  );
+}
+
+function refreshNutritionTotalsForDates(
+  currentTotals: DailyNutritionTotal[],
+  dates: string[]
+): DailyNutritionTotal[] {
+  if (Platform.OS === 'web' || dates.length === 0) return currentTotals;
+
+  const uniqueDates = [...new Set(dates)];
+  const repo = new DiaryRepository(getDatabase());
+  const totalsByDate = new Map(currentTotals.map((total) => [total.date, total]));
+
+  for (const date of uniqueDates) {
+    const [updatedTotal] = repo.findDailyNutritionByDateRange(date, date);
+    if (updatedTotal) {
+      totalsByDate.set(date, updatedTotal);
+    } else {
+      totalsByDate.delete(date);
+    }
+  }
+
+  return [...totalsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export const useDiaryStore = create<DiaryState>((set) => ({
   entries: [],
   selectedDate: localDateStr(),
   weeklyEntries: [],
   historyEntries: [],
   historyNutritionTotals: [],
+  historyLoaded: false,
   loadEntriesForDate: (date) => {
     if (Platform.OS === 'web') {
       set({ entries: findWebEntriesByDate(date), selectedDate: date });
@@ -96,12 +126,16 @@ export const useDiaryStore = create<DiaryState>((set) => ({
             ? [...state.entries, entry]
             : state.entries,
       weeklyEntries:
-        Platform.OS !== 'web' || isInWeek(entry.date, state.selectedDate)
+        Platform.OS === 'web'
           ? findEntriesForWeek(state.selectedDate)
-          : state.weeklyEntries,
+          : isInWeek(entry.date, state.selectedDate)
+            ? sortDiaryEntries([...state.weeklyEntries, entry])
+            : state.weeklyEntries,
       historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
       historyNutritionTotals:
-        Platform.OS === 'web' ? state.historyNutritionTotals : findAllNutritionTotals(),
+        Platform.OS !== 'web' && state.historyLoaded
+          ? refreshNutritionTotalsForDates(state.historyNutritionTotals, [entry.date])
+          : state.historyNutritionTotals,
     }));
   },
   removeEntry: (id) => {
@@ -120,7 +154,9 @@ export const useDiaryStore = create<DiaryState>((set) => ({
       weeklyEntries: findEntriesForWeek(state.selectedDate),
       historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
       historyNutritionTotals:
-        Platform.OS === 'web' ? state.historyNutritionTotals : findAllNutritionTotals(),
+        Platform.OS !== 'web' && state.historyLoaded
+          ? findAllNutritionTotals()
+          : state.historyNutritionTotals,
     }));
   },
   updateEntry: (entry) => {
@@ -139,7 +175,9 @@ export const useDiaryStore = create<DiaryState>((set) => ({
       weeklyEntries: findEntriesForWeek(state.selectedDate),
       historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
       historyNutritionTotals:
-        Platform.OS === 'web' ? state.historyNutritionTotals : findAllNutritionTotals(),
+        Platform.OS !== 'web' && state.historyLoaded
+          ? findAllNutritionTotals()
+          : state.historyNutritionTotals,
     }));
   },
   clearAllEntries: () => {
@@ -149,16 +187,26 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     } else {
       clearWebDiaryEntries();
     }
-    set({ entries: [], weeklyEntries: [], historyEntries: [], historyNutritionTotals: [] });
+    set({
+      entries: [],
+      weeklyEntries: [],
+      historyEntries: [],
+      historyNutritionTotals: [],
+      historyLoaded: false,
+    });
   },
   loadWeeklyData: (endDate) => {
     set({ weeklyEntries: findEntriesForWeek(endDate) });
   },
   loadHistoryData: () => {
     if (Platform.OS === 'web') {
-      set({ historyEntries: findAllWebEntries() });
+      set({ historyEntries: findAllWebEntries(), historyLoaded: true });
       return;
     }
-    set({ historyNutritionTotals: findAllNutritionTotals(), historyEntries: [] });
+    set({
+      historyNutritionTotals: findAllNutritionTotals(),
+      historyEntries: [],
+      historyLoaded: true,
+    });
   },
 }));
