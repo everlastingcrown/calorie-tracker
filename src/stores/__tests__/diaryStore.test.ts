@@ -80,6 +80,11 @@ describe('diaryStore history data', () => {
     useDiaryStore.getState().loadHistoryData();
     useDiaryStore.getState().addEntry(originalEntry);
     expect(useDiaryStore.getState().historyNutritionTotals).toEqual([originalTotal]);
+    expect(mockDiaryRepository.findDailyNutritionByDateRange).toHaveBeenNthCalledWith(
+      2,
+      '2026-04-14',
+      '2026-04-14'
+    );
 
     useDiaryStore.getState().updateEntry(updatedEntry);
     expect(useDiaryStore.getState().historyNutritionTotals).toEqual([updatedTotal]);
@@ -91,21 +96,30 @@ describe('diaryStore history data', () => {
     expect(mockDiaryRepository.findAll).not.toHaveBeenCalled();
   });
 
+  it('does not refresh native history totals when history has not been loaded', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const originalEntry = entry('entry-1');
+
+    useDiaryStore.getState().addEntry(originalEntry);
+
+    expect(useDiaryStore.getState().historyNutritionTotals).toEqual([]);
+    expect(mockDiaryRepository.findDateBounds).not.toHaveBeenCalled();
+    expect(mockDiaryRepository.findDailyNutritionByDateRange).not.toHaveBeenCalled();
+  });
+
   it('refreshes native weekly entries from the repository after diary mutations', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
     const updatedEntry = entry('entry-1', '2026-04-14', 250, 'dinner');
 
     mockDiaryRepository.findAll.mockReturnValue([]);
-    mockDiaryRepository.findByDateRange
-      .mockReturnValueOnce([originalEntry])
-      .mockReturnValueOnce([updatedEntry])
-      .mockReturnValueOnce([]);
+    mockDiaryRepository.findByDateRange.mockReturnValueOnce([updatedEntry]).mockReturnValueOnce([]);
 
     useDiaryStore.setState({ selectedDate: '2026-04-14' });
 
     useDiaryStore.getState().addEntry(originalEntry);
     expect(useDiaryStore.getState().weeklyEntries).toEqual([originalEntry]);
+    expect(mockDiaryRepository.findByDateRange).not.toHaveBeenCalled();
 
     useDiaryStore.getState().updateEntry(updatedEntry);
     expect(useDiaryStore.getState().weeklyEntries).toEqual([updatedEntry]);
@@ -119,11 +133,6 @@ describe('diaryStore history data', () => {
     );
     expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
       2,
-      '2026-04-08',
-      '2026-04-14'
-    );
-    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
-      3,
       '2026-04-08',
       '2026-04-14'
     );

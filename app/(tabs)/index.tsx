@@ -712,7 +712,6 @@ export default function DiaryScreen() {
     try {
       addFood(food);
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
@@ -772,7 +771,6 @@ export default function DiaryScreen() {
     try {
       addFood(food);
       addEntry(entry);
-      loadWeeklyData(selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save quick add. Please try again.');
       return;
@@ -1035,7 +1033,6 @@ export default function DiaryScreen() {
       };
 
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
@@ -1160,7 +1157,6 @@ export default function DiaryScreen() {
       for (const newEntry of entriesToAdd) {
         addEntry(newEntry);
       }
-      loadWeeklyData(selectedDate);
       clearSuggestions();
     } catch (error) {
       showDatabaseError(error, 'Could not repeat this meal. Please try again.');
@@ -1225,7 +1221,6 @@ export default function DiaryScreen() {
           createdAt: now,
         });
       }
-      loadWeeklyData(selectedDate);
       clearSuggestions();
     } catch (error) {
       showDatabaseError(error, 'Could not log saved meal. Please try again.');
@@ -1256,13 +1251,7 @@ export default function DiaryScreen() {
         return;
       }
     }
-    try {
-      loadWeeklyData(selectedDate);
-      clearSuggestions();
-    } catch (error) {
-      showDatabaseError(error, 'Could not refresh diary. Please try again.');
-      return;
-    }
+    clearSuggestions();
     setShowMealCombosModal(false);
   }
 
@@ -1336,7 +1325,6 @@ export default function DiaryScreen() {
     };
     try {
       addEntry(entry);
-      loadWeeklyData(selectedDate);
       loadSuggestionsForMeal(foodId, mealType, selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save suggestion. Please try again.');
