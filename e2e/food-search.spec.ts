@@ -38,6 +38,30 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
   });
 
+  test('keeps more food results visible in a compact add food search viewport', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 520 });
+    await finishOnboardingWithSeedFoods(page);
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
+
+    await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /select apples, fuji, with skin/i })
+    ).toBeInViewport();
+    await expect(
+      page.getByRole('button', { name: /select apples, gala, with skin/i })
+    ).toBeInViewport();
+    await expect(
+      page.getByRole('button', { name: /select apples, granny smith, with skin/i })
+    ).toBeInViewport();
+    await expect(
+      page.getByRole('button', { name: /select apples, honeycrisp, with skin/i })
+    ).toBeInViewport();
+  });
+
   test('waits for submit before searching online food databases', async ({ page }) => {
     let onlineSearchRequests = 0;
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => {

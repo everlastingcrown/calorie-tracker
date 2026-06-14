@@ -2775,19 +2775,43 @@ export default function DiaryScreen() {
             onPress={() => setShowLibraryFoodModal(false)}
           />
           <View
-            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
-            style={{ maxHeight: '88%' }}
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-4 pt-3 pb-5"
+            style={{ maxHeight: '96%' }}
           >
-            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
-              Food Library
-            </Text>
-            <Text className="text-sm text-gray-400 mb-4">
-              Add a saved food to {formatDateLabel(selectedDate, today).toLowerCase()}
-            </Text>
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-3" />
+            <View className="flex-row items-center mb-3">
+              <View className="flex-1 mr-3">
+                <Text className="text-lg font-bold text-gray-900 dark:text-gray-50">
+                  Food Library
+                </Text>
+                <Text className="text-xs text-gray-400" numberOfLines={1}>
+                  Add to {formatDateLabel(selectedDate, today).toLowerCase()}
+                </Text>
+              </View>
+              {!selectedLibraryFood && (
+                <TouchableOpacity
+                  onPress={openManualFoodModal}
+                  className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                  accessibilityLabel="Create new food manually"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                    New
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => setShowLibraryFoodModal(false)}
+                className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 items-center justify-center"
+                accessibilityLabel="Close food library"
+                accessibilityRole="button"
+              >
+                <Text className="text-gray-500 dark:text-gray-300 text-lg">{'✕'}</Text>
+              </TouchableOpacity>
+            </View>
 
             <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
+              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-2.5 text-gray-900 dark:text-gray-50 mb-1"
               placeholder="Search foods"
               placeholderTextColor="#9ca3af"
               value={libraryFoodQuery}
@@ -2797,11 +2821,11 @@ export default function DiaryScreen() {
               onSubmitEditing={submitLibraryFoodSearch}
               accessibilityLabel="Search food databases"
             />
-            <Text className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2">
               Press Search to search online food databases.
             </Text>
             {countryCode && (
-              <View className="flex-row bg-gray-100 dark:bg-gray-700 rounded-xl p-1 mb-4">
+              <View className="flex-row bg-gray-100 dark:bg-gray-700 rounded-xl p-1 mb-2">
                 <TouchableOpacity
                   onPress={() => handleLibraryCountryFilterChange(false)}
                   className={`flex-1 rounded-lg py-2 items-center${!libraryCountryFilterEnabled ? ' bg-white dark:bg-gray-800' : ''}`}
@@ -2937,19 +2961,13 @@ export default function DiaryScreen() {
                 </TouchableOpacity>
               </>
             ) : (
-              <>
-                <TouchableOpacity
-                  onPress={openManualFoodModal}
-                  className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mb-4"
-                  accessibilityLabel="Create new food manually"
-                  accessibilityRole="button"
+              <View className="flex-1 min-h-0">
+                <ScrollView
+                  className="flex-1"
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
                 >
-                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base">
-                    Create new food
-                  </Text>
-                </TouchableOpacity>
-
-                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   {librarySearchError && (
                     <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
                       <Text className="text-amber-700 text-sm font-semibold mb-2">
@@ -3079,14 +3097,7 @@ export default function DiaryScreen() {
                     </View>
                   )}
                 </ScrollView>
-
-                <TouchableOpacity
-                  onPress={() => setShowLibraryFoodModal(false)}
-                  className="py-3 items-center mt-2"
-                >
-                  <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
-                </TouchableOpacity>
-              </>
+              </View>
             )}
           </View>
         </ModalKeyboardView>
