@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
@@ -11,6 +11,7 @@ import {
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
 import { useFoodStore } from '@/stores/foodStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
 
 interface DataSourcesScreenProps {
@@ -27,9 +28,12 @@ interface DataSourcesScreenContentProps {
   installedDatabases: InstalledFoodDatabase[];
   installingDatabaseId: string | null;
   loadingDatabases: boolean;
+  showAllDatabases?: boolean;
+  userCountryCode?: string | null;
   onBack?: () => void;
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRetryDatabases: () => void;
+  onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
 }
 
 function formatBytes(sizeBytes?: number): string | null {
@@ -49,6 +53,26 @@ function progressPercent(progress: BrandedFoodDatabaseProgress | null): number |
   );
 }
 
+function normaliseCountryCode(countryCode: string | null | undefined): string | null {
+  const normalised = countryCode?.trim().toUpperCase();
+  return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
+}
+
+export function orderSuggestedBrandedDatabases(
+  databases: BrandedFoodDatabaseManifestItem[],
+  userCountryCode: string | null | undefined
+): BrandedFoodDatabaseManifestItem[] {
+  const countryCode = normaliseCountryCode(userCountryCode);
+  if (!countryCode) return databases;
+
+  return [...databases].sort((a, b) => {
+    const aMatches = normaliseCountryCode(a.countryCode) === countryCode;
+    const bMatches = normaliseCountryCode(b.countryCode) === countryCode;
+    if (aMatches === bMatches) return 0;
+    return aMatches ? -1 : 1;
+  });
+}
+
 export function refreshFoodLibraryAfterDatabaseInstall(): void {
   useFoodStore.getState().loadFoods();
 }
@@ -61,9 +85,12 @@ export function DataSourcesScreenContent({
   installedDatabases,
   installingDatabaseId,
   loadingDatabases,
+  showAllDatabases = false,
+  userCountryCode,
   onBack,
   onInstallDatabase,
   onRetryDatabases,
+  onShowAllDatabasesChange,
 }: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
@@ -75,6 +102,21 @@ export function DataSourcesScreenContent({
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = '#9ca3af';
   const installedById = new Map(installedDatabases.map((database) => [database.id, database]));
+  const normalisedUserCountryCode = normaliseCountryCode(userCountryCode);
+  const suggestedDatabase = normalisedUserCountryCode
+    ? availableDatabases.find(
+        (database) => normaliseCountryCode(database.countryCode) === normalisedUserCountryCode
+      )
+    : undefined;
+  const canFilterDatabases = Boolean(suggestedDatabase);
+  const orderedDatabases = orderSuggestedBrandedDatabases(
+    availableDatabases,
+    normalisedUserCountryCode
+  );
+  const visibleDatabases =
+    canFilterDatabases && !showAllDatabases && suggestedDatabase
+      ? [suggestedDatabase]
+      : orderedDatabases;
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor }} testID="data-sources-screen">
@@ -125,9 +167,37 @@ export function DataSourcesScreenContent({
                   No branded databases are available right now.
                 </Text>
               ) : null}
-              {availableDatabases.map((database) => {
+              {canFilterDatabases ? (
+                <View
+                  className="border-t py-3 flex-row items-center justify-between"
+                  style={{ borderColor: cardStyle.borderColor }}
+                >
+                  <View className="flex-1 pr-3">
+                    <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                      Suggested for {normalisedUserCountryCode}
+                    </Text>
+                    <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+                      Showing {suggestedDatabase?.countryName} first
+                    </Text>
+                  </View>
+                  <View className="items-end">
+                    <Text className="text-xs mb-1" style={{ color: mutedColor }}>
+                      Show all databases
+                    </Text>
+                    <Switch
+                      value={showAllDatabases}
+                      onValueChange={onShowAllDatabasesChange}
+                      accessibilityRole="switch"
+                      accessibilityLabel="Show all branded databases"
+                    />
+                  </View>
+                </View>
+              ) : null}
+              {visibleDatabases.map((database) => {
                 const installed = installedById.get(database.id);
                 const isInstalling = installingDatabaseId === database.id;
+                const isSuggested =
+                  normaliseCountryCode(database.countryCode) === normalisedUserCountryCode;
                 let progressLabel =
                   database.foodCount === undefined
                     ? 'Food count calculated after download'
@@ -152,11 +222,30 @@ export function DataSourcesScreenContent({
                   <View
                     key={database.id}
                     className="border-t py-3"
-                    style={{ borderColor: cardStyle.borderColor }}
+                    style={{
+                      borderColor: isSuggested ? '#10b981' : cardStyle.borderColor,
+                      backgroundColor: isSuggested
+                        ? isDark
+                          ? '#064e3b'
+                          : '#ecfdf5'
+                        : 'transparent',
+                      paddingHorizontal: isSuggested ? 12 : 0,
+                      borderRadius: isSuggested ? 8 : 0,
+                    }}
                   >
-                    <Text className="text-sm font-semibold" style={{ color: titleColor }}>
-                      {database.countryName}
-                    </Text>
+                    <View className="flex-row items-start justify-between">
+                      <Text
+                        className="text-sm font-semibold flex-1 pr-3"
+                        style={{ color: titleColor }}
+                      >
+                        {database.countryName}
+                      </Text>
+                      {isSuggested ? (
+                        <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                          Suggested
+                        </Text>
+                      ) : null}
+                    </View>
                     <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
                       {sizeLabel && !installed && !isInstalling
                         ? `${progressLabel} - ${sizeLabel}`
@@ -297,6 +386,7 @@ export function DataSourcesScreen({
     () => brandedDatabaseService ?? new BrandedFoodDatabaseService(),
     [brandedDatabaseService]
   );
+  const userCountryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const [availableDatabases, setAvailableDatabases] = useState<BrandedFoodDatabaseManifestItem[]>(
     []
   );
@@ -305,6 +395,7 @@ export function DataSourcesScreen({
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+  const [showAllDatabases, setShowAllDatabases] = useState(false);
 
   const loadBrandedDatabases = useCallback(async () => {
     setLoadingDatabases(true);
@@ -358,9 +449,12 @@ export function DataSourcesScreen({
       installingDatabaseId={installingDatabaseId}
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
+      showAllDatabases={showAllDatabases}
+      userCountryCode={userCountryCode}
       onBack={onBack}
       onInstallDatabase={(database) => void installDatabase(database)}
       onRetryDatabases={() => void loadBrandedDatabases()}
+      onShowAllDatabasesChange={setShowAllDatabases}
     />
   );
 }
