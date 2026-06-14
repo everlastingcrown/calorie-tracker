@@ -150,11 +150,26 @@ describe('rankFoods', () => {
 
     expect(ranked.map((food) => food.id)).toEqual(['local', 'generic', 'other']);
   });
+
+  it('keeps stronger keyword matches ahead of boosted same-country prefix matches', () => {
+    const exactOtherCountry = makeFood('exact', 'Apple', {
+      source: 'usda',
+      countryCode: 'US',
+    });
+    const localPrefix = makeFood('local-prefix', 'Apple slices', {
+      source: 'afcd',
+      countryCode: 'AU',
+    });
+
+    const ranked = rankFoods([localPrefix, exactOtherCountry], new Map(), 'apple', 'AU');
+
+    expect(ranked.map((food) => food.id)).toEqual(['exact', 'local-prefix']);
+  });
 });
 
 describe('computeCountryBoost', () => {
   it('returns a strong boost only when the food and user country codes match', () => {
-    expect(computeCountryBoost(makeFood('a', 'Apple', { countryCode: 'AU' }), 'au')).toBe(125);
+    expect(computeCountryBoost(makeFood('a', 'Apple', { countryCode: 'AU' }), 'au')).toBe(50);
     expect(computeCountryBoost(makeFood('b', 'Apple', { countryCode: 'US' }), 'AU')).toBe(0);
     expect(computeCountryBoost(makeFood('c', 'Apple', { countryCode: null }), 'AU')).toBe(0);
     expect(computeCountryBoost(makeFood('d', 'Apple', { countryCode: 'AU' }), null)).toBe(0);

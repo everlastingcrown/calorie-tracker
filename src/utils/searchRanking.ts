@@ -5,7 +5,7 @@ export interface FoodUsageStat {
   lastUsed: string | null;
 }
 
-const SAME_COUNTRY_SCORE_BONUS = 125;
+const SAME_COUNTRY_SCORE_BONUS = 50;
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
