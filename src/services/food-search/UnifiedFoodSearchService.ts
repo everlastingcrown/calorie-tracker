@@ -138,6 +138,7 @@ export class UnifiedFoodSearchService {
     usageStats,
     userCountryCode,
     countryFilterCode,
+    maxLocalResults,
   }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
     const q = query.trim();
     const personalMatches = q
@@ -262,6 +263,7 @@ export class UnifiedFoodSearchService {
       usageStats,
       userCountryCode,
       countryFilterCode,
+      maxLocalResults,
     });
     const networkResult = await this.searchNetworkSections(
       query,
