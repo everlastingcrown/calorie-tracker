@@ -34,7 +34,8 @@ test.describe('Serving units', () => {
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /select serving unit milk/i }).click();
-    await page.getByRole('button', { name: /library food unit tbsp/i }).click();
+    await page.getByRole('button', { name: /library food unit tbsp/i }).focus();
+    await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: /library food quantity/i }).fill('2');
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
