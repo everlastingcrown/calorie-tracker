@@ -23,6 +23,16 @@ describe('bundledFoodSeed', () => {
     expect(sources.has('afcd')).toBe(true);
   });
 
+  it('adds country codes for generated seed foods based on their reference source', () => {
+    const usdaFood = bundledFoodSeed.find((food) => food.source === 'usda');
+    const australianFood = bundledFoodSeed.find(
+      (food) => food.source === 'afcd' || food.source === 'ausnut'
+    );
+
+    expect(usdaFood?.countryCode).toBe('US');
+    expect(australianFood?.countryCode).toBe('AU');
+  });
+
   it('does not duplicate food ids', () => {
     const ids = bundledFoodSeed.map((food) => food.id);
     expect(new Set(ids).size).toBe(ids.length);

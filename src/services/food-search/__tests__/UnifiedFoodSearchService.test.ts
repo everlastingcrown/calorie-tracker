@@ -310,6 +310,34 @@ describe('UnifiedFoodSearchService', () => {
     ]);
   });
 
+  it('prioritises bundled seed foods for the selected country', () => {
+    const usSeedFood: Food = {
+      ...apple,
+      id: 'usda-seed-oats',
+      name: 'Rolled oats',
+      source: 'usda',
+      countryCode: 'US',
+    };
+    const auSeedFood: Food = {
+      ...apple,
+      id: 'afcd-seed-oats',
+      name: 'Rolled oats',
+      caloriesPer100g: 379,
+      source: 'afcd',
+      countryCode: 'AU',
+    };
+    const service = new UnifiedFoodSearchService([], [usSeedFood, auSeedFood]);
+
+    const sections = service.getLocalSections({
+      query: 'rolled oats',
+      personalFoods: [],
+      usageStats: new Map<string, FoodUsageStat>(),
+      userCountryCode: 'AU',
+    });
+
+    expect(sections[0].foods.map((food) => food.id)).toEqual(['afcd-seed-oats', 'usda-seed-oats']);
+  });
+
   it('uses usage as the tie-breaker for same-quality local matches', () => {
     const now = new Date().toISOString();
     const unused: Food = {
