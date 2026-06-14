@@ -48,4 +48,25 @@ describe('onboardingStore', () => {
 
     expect(reloaded.getState().completed).toBe(true);
   });
+
+  it('persists skipped branded database suggestions on web storage', async () => {
+    const useOnboardingStore = loadOnboardingStore('web');
+
+    await useOnboardingStore.getState().skipBrandedDatabaseSuggestion();
+
+    const reloaded = loadOnboardingStore('web');
+    await reloaded.getState().loadOnboardingStatus();
+
+    expect(reloaded.getState().brandedDatabaseSuggestionSkipped).toBe(true);
+    expect(reloaded.getState().brandedDatabaseSuggestionDismissedForSession).toBe(false);
+  });
+
+  it('dismisses branded database suggestions for the current session only', () => {
+    const useOnboardingStore = loadOnboardingStore('web');
+
+    useOnboardingStore.getState().remindBrandedDatabaseSuggestionLater();
+
+    expect(useOnboardingStore.getState().brandedDatabaseSuggestionSkipped).toBe(false);
+    expect(useOnboardingStore.getState().brandedDatabaseSuggestionDismissedForSession).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   View,
   Text,
@@ -281,9 +281,13 @@ export default function DiaryScreen() {
   const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const {
     completed: onboardingCompleted,
+    brandedDatabaseSuggestionSkipped,
+    brandedDatabaseSuggestionDismissedForSession,
     hydrated: onboardingHydrated,
     loadOnboardingStatus,
     completeOnboarding,
+    skipBrandedDatabaseSuggestion,
+    remindBrandedDatabaseSuggestionLater,
   } = useOnboardingStore();
   const {
     activeMealType: suggestionMealType,
@@ -589,6 +593,12 @@ export default function DiaryScreen() {
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
   const hasDiaryEntries = enrichedEntries.length > 0;
   const shouldShowOnboarding = onboardingHydrated && !onboardingCompleted && !hasAnyTarget;
+  const shouldShowBrandedDatabaseSuggestion =
+    onboardingHydrated &&
+    onboardingCompleted &&
+    Boolean(countryCode) &&
+    !brandedDatabaseSuggestionSkipped &&
+    !brandedDatabaseSuggestionDismissedForSession;
 
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
@@ -1413,6 +1423,23 @@ export default function DiaryScreen() {
     }
   }
 
+  async function handleOpenBrandedDatabaseSuggestion() {
+    try {
+      await skipBrandedDatabaseSuggestion();
+      router.push('/settings/data-sources');
+    } catch {
+      Alert.alert('Setup not saved', 'Please try again.');
+    }
+  }
+
+  async function handleSkipBrandedDatabaseSuggestion() {
+    try {
+      await skipBrandedDatabaseSuggestion();
+    } catch {
+      Alert.alert('Setup not saved', 'Please try again.');
+    }
+  }
+
   const canGoForward = selectedDate < today;
   const isDiarySwipeBlocked =
     showAddModal ||
@@ -1917,6 +1944,52 @@ export default function DiaryScreen() {
                   <Text className="text-white font-semibold">
                     {onboardingSaving ? 'Saving...' : 'Start tracking'}
                   </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {shouldShowBrandedDatabaseSuggestion && (
+            <View
+              className="bg-white dark:bg-gray-800 rounded-lg border border-emerald-100 dark:border-emerald-900 px-4 py-4 mb-4"
+              accessibilityLabel="Country branded database suggestion"
+            >
+              <Text className="text-xs font-semibold text-emerald-600 uppercase tracking-widest">
+                Food database
+              </Text>
+              <Text className="text-lg font-bold text-gray-900 dark:text-gray-50 mt-1">
+                Add {countryCode} branded foods
+              </Text>
+              <Text className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+                Download the branded food database for your country so packaged foods are easier to
+                find.
+              </Text>
+              <TouchableOpacity
+                onPress={() => void handleOpenBrandedDatabaseSuggestion()}
+                className="bg-emerald-500 rounded-lg px-4 py-3 items-center mt-4"
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${countryCode} branded food database`}
+              >
+                <Text className="text-white font-semibold">Download database</Text>
+              </TouchableOpacity>
+              <View className="mt-3 flex-row">
+                <TouchableOpacity
+                  onPress={remindBrandedDatabaseSuggestionLater}
+                  className="flex-1 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 items-center mr-2"
+                  accessibilityRole="button"
+                  accessibilityLabel="Remind me later about branded food database"
+                >
+                  <Text className="text-gray-600 dark:text-gray-300 font-semibold">
+                    Remind me later
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => void handleSkipBrandedDatabaseSuggestion()}
+                  className="flex-1 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 items-center ml-2"
+                  accessibilityRole="button"
+                  accessibilityLabel="Skip branded food database"
+                >
+                  <Text className="text-gray-600 dark:text-gray-300 font-semibold">Skip</Text>
                 </TouchableOpacity>
               </View>
             </View>
