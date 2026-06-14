@@ -200,6 +200,78 @@ test.describe('Diary food database search', () => {
     expect(resultLabels[0]).toBe('Select Apple');
   });
 
+  test('filters food database results by the selected food country', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'system',
+          countryCode: 'AU',
+        })
+      );
+    });
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          foods: [
+            {
+              fdcId: 12345,
+              description: 'COUNTRYLESS TEST CEREAL',
+              servingSize: 100,
+              servingSizeUnit: 'g',
+              foodNutrients: [{ nutrientId: 1008, value: 57 }],
+            },
+          ],
+        }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          products: [
+            {
+              code: '111',
+              product_name: 'AU Test Cereal',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              countries_tags: ['en:australia'],
+              nutriments: { 'energy-kcal_100g': 90 },
+            },
+            {
+              code: '222',
+              product_name: 'US Test Cereal',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              countries_tags: ['en:united-states'],
+              nutriments: { 'energy-kcal_100g': 100 },
+            },
+          ],
+        }),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    await expect(
+      page.getByRole('button', { name: /show foods from all countries/i })
+    ).toBeVisible();
+    await page.getByRole('button', { name: /show AU foods only/i }).click();
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('test cereal');
+    await searchInput.press('Enter');
+
+    await expect(page.getByRole('button', { name: /select AU Test Cereal/i })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /select Countryless Test Cereal/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /select US Test Cereal/i })).toHaveCount(0);
+  });
+
   test('shows an empty state when all databases return no results', async ({ page }) => {
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
       route.fulfill({

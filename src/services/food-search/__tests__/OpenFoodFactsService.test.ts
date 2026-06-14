@@ -7,6 +7,7 @@ const mockProduct = {
   brands: 'Sample Brand',
   serving_quantity: 130,
   serving_size: '0.5 cup (130 g)',
+  countries_tags: ['en:australia'],
   nutriments: {
     'energy-kcal_100g': 92,
     proteins_100g: 6,
@@ -32,6 +33,7 @@ describe('openFoodFactsProductToFood', () => {
       servingWeightsG: { cup: 260 },
       barcode: '737628064502',
       source: 'openfoodfacts',
+      countryCode: 'AU',
     });
   });
 

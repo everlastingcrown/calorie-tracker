@@ -25,6 +25,7 @@ export interface UnifiedFoodSearchOptions {
   personalFoods: Food[];
   usageStats: Map<string, FoodUsageStat>;
   userCountryCode?: string | null;
+  countryFilterCode?: string | null;
   includeNetworkSources?: boolean;
   maxLocalResults?: number;
 }
@@ -91,6 +92,26 @@ function filterDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
   return uniqueFoods;
 }
 
+function normaliseCountryCode(countryCode: string | null | undefined): string | null {
+  const normalised = countryCode?.trim().toUpperCase();
+  return normalised || null;
+}
+
+export function foodMatchesCountryFilter(
+  food: Pick<Food, 'countryCode'>,
+  countryFilterCode?: string | null
+): boolean {
+  const filterCode = normaliseCountryCode(countryFilterCode);
+  if (!filterCode) return true;
+
+  const foodCountryCode = normaliseCountryCode(food.countryCode);
+  return foodCountryCode === null || foodCountryCode === filterCode;
+}
+
+function filterFoodsByCountry(foods: Food[], countryFilterCode?: string | null): Food[] {
+  return foods.filter((food) => foodMatchesCountryFilter(food, countryFilterCode));
+}
+
 function searchResultsSection(foods: Food[]): FoodSearchSection {
   return {
     sourceId: 'search-results',
@@ -116,16 +137,18 @@ export class UnifiedFoodSearchService {
     personalFoods,
     usageStats,
     userCountryCode,
+    countryFilterCode,
     maxLocalResults,
   }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
     const q = query.trim();
     const personalMatches = q
       ? personalFoods.filter((food) => computeKeywordRelevance(food, q) > 0)
       : personalFoods;
+    const filteredPersonalMatches = filterFoodsByCountry(personalMatches, countryFilterCode);
     const seenKeys = new Set<string>();
     const rankedPersonalFoods = q
-      ? rankFoods(personalMatches, usageStats, q, userCountryCode)
-      : personalMatches;
+      ? rankFoods(filteredPersonalMatches, usageStats, q, userCountryCode)
+      : filteredPersonalMatches;
 
     if (!q) {
       return [
@@ -139,7 +162,10 @@ export class UnifiedFoodSearchService {
       ];
     }
 
-    const bundledMatches = this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0);
+    const bundledMatches = filterFoodsByCountry(
+      this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0),
+      countryFilterCode
+    );
     const localFoods = filterDuplicateFoods(
       [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)],
       seenKeys
@@ -157,7 +183,8 @@ export class UnifiedFoodSearchService {
     includeNetworkSources = true,
     existingFoods: Food[] = [],
     usageStats: Map<string, FoodUsageStat> = new Map(),
-    userCountryCode?: string | null
+    userCountryCode?: string | null,
+    countryFilterCode?: string | null
   ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
     const q = query.trim();
     const networkSkipped = !includeNetworkSources || isProbablyOffline();
@@ -203,9 +230,11 @@ export class UnifiedFoodSearchService {
 
     const seenKeys = new Set<string>();
     const deduplicatedFoods = [
-      ...filterDuplicateFoods(existingFoods, seenKeys),
+      ...filterDuplicateFoods(filterFoodsByCountry(existingFoods, countryFilterCode), seenKeys),
       ...rawSections.flatMap((section) =>
-        section.status === 'ready' ? filterDuplicateFoods(section.foods, seenKeys) : []
+        section.status === 'ready'
+          ? filterDuplicateFoods(filterFoodsByCountry(section.foods, countryFilterCode), seenKeys)
+          : []
       ),
     ];
     const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
@@ -224,6 +253,7 @@ export class UnifiedFoodSearchService {
     personalFoods,
     usageStats,
     userCountryCode,
+    countryFilterCode,
     includeNetworkSources = true,
     maxLocalResults,
   }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
@@ -232,6 +262,7 @@ export class UnifiedFoodSearchService {
       personalFoods,
       usageStats,
       userCountryCode,
+      countryFilterCode,
       maxLocalResults,
     });
     const networkResult = await this.searchNetworkSections(
@@ -239,7 +270,8 @@ export class UnifiedFoodSearchService {
       includeNetworkSources,
       localSections.flatMap((section) => section.foods),
       usageStats,
-      userCountryCode
+      userCountryCode,
+      countryFilterCode
     );
     return {
       sections: networkResult.sections.some((section) => section.sourceId === 'search-results')
