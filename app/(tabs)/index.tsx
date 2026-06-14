@@ -43,6 +43,7 @@ import {
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
+import { libraryFoodModalSheetStyle } from '@/utils/libraryFoodModalLayout';
 import {
   getEntryMacroTotals,
   getMacroSummary,
@@ -2776,7 +2777,7 @@ export default function DiaryScreen() {
           />
           <View
             className="bg-white dark:bg-gray-800 rounded-t-3xl px-4 pt-3 pb-5"
-            style={{ maxHeight: '96%' }}
+            style={libraryFoodModalSheetStyle(selectedLibraryFood !== null)}
           >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-3" />
             <View className="flex-row items-center mb-3">
