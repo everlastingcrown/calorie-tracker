@@ -267,12 +267,14 @@ export default function SearchScreen() {
   const [libraryLoadError, setLibraryLoadError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [countryFilterEnabled, setCountryFilterEnabled] = useState(false);
   const [revealedSourceFoodId, setRevealedSourceFoodId] = useState<string | null>(null);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const searchRun = useRef(0);
+  const activeCountryFilterCode = countryFilterEnabled ? countryCode : null;
   const localSearchSections = useMemo(
     () =>
       unifiedFoodSearchService.getLocalSections({
@@ -280,9 +282,9 @@ export default function SearchScreen() {
         personalFoods: searchFoods(query, foodResultLimit),
         usageStats,
         userCountryCode: countryCode,
-        maxLocalResults: foodResultLimit,
+        countryFilterCode: activeCountryFilterCode,
       }),
-    [countryCode, foodResultLimit, query, searchFoods, usageStats]
+    [activeCountryFilterCode, countryCode, foods, query, usageStats]
   );
 
   useEffect(() => {
@@ -311,7 +313,8 @@ export default function SearchScreen() {
         true,
         localSearchSections.flatMap((section) => section.foods),
         usageStats,
-        countryCode
+        countryCode,
+        activeCountryFilterCode
       );
       if (runId === searchRun.current) {
         setNetworkSearchSections(result.sections);
@@ -334,6 +337,13 @@ export default function SearchScreen() {
         setSearchLoading(false);
       }
     }
+  }
+
+  function handleCountryFilterChange(enabled: boolean) {
+    setCountryFilterEnabled(enabled);
+    setRevealedSourceFoodId(null);
+    setNetworkSearchSections([]);
+    ++searchRun.current;
   }
 
   function handleQueryChange(value: string) {
@@ -629,6 +639,34 @@ export default function SearchScreen() {
         <Text className="text-xs text-gray-500 dark:text-gray-400 mt-2">
           Press Search to search online food databases.
         </Text>
+        {countryCode && (
+          <View className="flex-row mt-3 bg-gray-100 dark:bg-gray-700 rounded-xl p-1">
+            <TouchableOpacity
+              onPress={() => handleCountryFilterChange(false)}
+              className={`flex-1 rounded-lg py-2 items-center${!countryFilterEnabled ? ' bg-white dark:bg-gray-800' : ''}`}
+              accessibilityRole="button"
+              accessibilityLabel="Show foods from all countries"
+            >
+              <Text
+                className={`text-xs font-semibold${countryFilterEnabled ? ' text-gray-500 dark:text-gray-300' : ' text-gray-900 dark:text-gray-50'}`}
+              >
+                All countries
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleCountryFilterChange(true)}
+              className={`flex-1 rounded-lg py-2 items-center${countryFilterEnabled ? ' bg-white dark:bg-gray-800' : ''}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${countryCode} foods only`}
+            >
+              <Text
+                className={`text-xs font-semibold${countryFilterEnabled ? ' text-gray-900 dark:text-gray-50' : ' text-gray-500 dark:text-gray-300'}`}
+              >
+                {countryCode} only
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <ScrollView

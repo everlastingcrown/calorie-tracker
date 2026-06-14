@@ -36,6 +36,7 @@ import {
   type ExercisePreset,
 } from '@/utils/exerciseBurn';
 import {
+  foodMatchesCountryFilter,
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
@@ -381,6 +382,7 @@ export default function DiaryScreen() {
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
   const [librarySearchError, setLibrarySearchError] = useState<string | null>(null);
+  const [libraryCountryFilterEnabled, setLibraryCountryFilterEnabled] = useState(false);
   const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
     null
   );
@@ -633,13 +635,16 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
+  const activeLibraryCountryFilterCode = libraryCountryFilterEnabled ? countryCode : null;
   const libraryLocalSections = useMemo(() => {
     if (!libraryFoodQuery.trim()) {
       return [
         {
           sourceId: 'my-foods' as const,
           title: 'Recent Foods',
-          foods: recentFoods,
+          foods: recentFoods.filter((food) =>
+            foodMatchesCountryFilter(food, activeLibraryCountryFilterCode)
+          ),
           status: 'ready' as const,
           message: null,
         },
@@ -651,9 +656,16 @@ export default function DiaryScreen() {
       personalFoods: searchFoods(libraryFoodQuery, libraryFoodResultLimit),
       usageStats,
       userCountryCode: countryCode,
-      maxLocalResults: libraryFoodResultLimit,
+      countryFilterCode: activeLibraryCountryFilterCode,
     });
-  }, [countryCode, libraryFoodQuery, libraryFoodResultLimit, recentFoods, searchFoods, usageStats]);
+  }, [
+    activeLibraryCountryFilterCode,
+    countryCode,
+    foods,
+    libraryFoodQuery,
+    recentFoods,
+    usageStats,
+  ]);
   const librarySearchSections = useMemo(
     () =>
       libraryNetworkSections.some((section) => section.sourceId === 'search-results')
@@ -921,6 +933,7 @@ export default function DiaryScreen() {
     setLibraryNetworkSections([]);
     setLibrarySearchLoading(false);
     setLibrarySearchError(null);
+    setLibraryCountryFilterEnabled(false);
     setRevealedLibrarySourceFoodId(null);
     setShowLibraryFoodModal(true);
   }, []);
@@ -946,7 +959,8 @@ export default function DiaryScreen() {
         true,
         libraryLocalSections.flatMap((section) => section.foods),
         usageStats,
-        countryCode
+        countryCode,
+        activeLibraryCountryFilterCode
       );
       if (runId === librarySearchRun.current) {
         setLibraryNetworkSections(result.sections);
@@ -971,6 +985,14 @@ export default function DiaryScreen() {
         setLibrarySearchLoading(false);
       }
     }
+  }
+
+  function handleLibraryCountryFilterChange(enabled: boolean) {
+    setLibraryCountryFilterEnabled(enabled);
+    setSelectedLibraryFood(null);
+    setRevealedLibrarySourceFoodId(null);
+    setLibraryNetworkSections([]);
+    ++librarySearchRun.current;
   }
 
   function handleLibraryFoodQueryChange(value: string) {
@@ -2778,6 +2800,34 @@ export default function DiaryScreen() {
             <Text className="text-xs text-gray-500 dark:text-gray-400 mb-4">
               Press Search to search online food databases.
             </Text>
+            {countryCode && (
+              <View className="flex-row bg-gray-100 dark:bg-gray-700 rounded-xl p-1 mb-4">
+                <TouchableOpacity
+                  onPress={() => handleLibraryCountryFilterChange(false)}
+                  className={`flex-1 rounded-lg py-2 items-center${!libraryCountryFilterEnabled ? ' bg-white dark:bg-gray-800' : ''}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Show foods from all countries"
+                >
+                  <Text
+                    className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-500 dark:text-gray-300' : ' text-gray-900 dark:text-gray-50'}`}
+                  >
+                    All countries
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => handleLibraryCountryFilterChange(true)}
+                  className={`flex-1 rounded-lg py-2 items-center${libraryCountryFilterEnabled ? ' bg-white dark:bg-gray-800' : ''}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${countryCode} foods only`}
+                >
+                  <Text
+                    className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-900 dark:text-gray-50' : ' text-gray-500 dark:text-gray-300'}`}
+                  >
+                    {countryCode} only
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             {selectedLibraryFood ? (
               <>

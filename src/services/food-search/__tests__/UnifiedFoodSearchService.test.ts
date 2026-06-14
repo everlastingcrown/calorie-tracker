@@ -224,6 +224,92 @@ describe('UnifiedFoodSearchService', () => {
     ]);
   });
 
+  it('filters search results to same-country and countryless foods when a country filter is active', async () => {
+    const auFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-au-cereal',
+      name: 'Breakfast cereal',
+      source: 'openfoodfacts',
+      countryCode: 'AU',
+      barcode: '111',
+    };
+    const genericFood: Food = {
+      ...apple,
+      id: 'usda-cereal',
+      name: 'Breakfast cereal',
+      caloriesPer100g: 99,
+      source: 'usda',
+      countryCode: null,
+      barcode: '222',
+    };
+    const usFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-us-cereal',
+      name: 'Breakfast cereal',
+      source: 'openfoodfacts',
+      countryCode: 'US',
+      barcode: '333',
+    };
+    const service = new UnifiedFoodSearchService([
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(jest.fn().mockResolvedValue([usFood, genericFood, auFood])),
+      },
+    ]);
+
+    const result = await service.search({
+      query: 'breakfast cereal',
+      personalFoods: [],
+      usageStats: new Map<string, FoodUsageStat>(),
+      userCountryCode: 'AU',
+      countryFilterCode: 'AU',
+    });
+
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
+      'openfoodfacts-au-cereal',
+      'usda-cereal',
+    ]);
+  });
+
+  it('filters local personal and bundled foods by country when a country filter is active', () => {
+    const auFood: Food = {
+      ...apple,
+      id: 'local-au-apple',
+      name: 'Apple yoghurt',
+      countryCode: 'AU',
+    };
+    const usFood: Food = {
+      ...apple,
+      id: 'local-us-apple',
+      name: 'Apple yoghurt',
+      countryCode: 'US',
+    };
+    const bundledGeneric: Food = {
+      ...apple,
+      id: 'usda-seed-apple-yoghurt',
+      name: 'Apple yoghurt',
+      caloriesPer100g: 99,
+      source: 'usda',
+      countryCode: null,
+      barcode: '444',
+    };
+    const service = new UnifiedFoodSearchService([], [bundledGeneric]);
+
+    const sections = service.getLocalSections({
+      query: 'apple yoghurt',
+      personalFoods: [usFood, auFood],
+      usageStats: new Map<string, FoodUsageStat>(),
+      userCountryCode: 'AU',
+      countryFilterCode: 'AU',
+    });
+
+    expect(sections[0].foods.map((food) => food.id)).toEqual([
+      'local-au-apple',
+      'usda-seed-apple-yoghurt',
+    ]);
+  });
+
   it('uses usage as the tie-breaker for same-quality local matches', () => {
     const now = new Date().toISOString();
     const unused: Food = {

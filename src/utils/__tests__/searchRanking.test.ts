@@ -153,8 +153,8 @@ describe('rankFoods', () => {
 });
 
 describe('computeCountryBoost', () => {
-  it('returns 50 only when the food and user country codes match', () => {
-    expect(computeCountryBoost(makeFood('a', 'Apple', { countryCode: 'AU' }), 'au')).toBe(50);
+  it('returns a strong boost only when the food and user country codes match', () => {
+    expect(computeCountryBoost(makeFood('a', 'Apple', { countryCode: 'AU' }), 'au')).toBe(125);
     expect(computeCountryBoost(makeFood('b', 'Apple', { countryCode: 'US' }), 'AU')).toBe(0);
     expect(computeCountryBoost(makeFood('c', 'Apple', { countryCode: null }), 'AU')).toBe(0);
     expect(computeCountryBoost(makeFood('d', 'Apple', { countryCode: 'AU' }), null)).toBe(0);

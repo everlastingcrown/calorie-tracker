@@ -21,6 +21,8 @@ interface OpenFoodFactsProduct {
   brands?: string;
   serving_quantity?: number;
   serving_size?: string;
+  countries?: string;
+  countries_tags?: string[];
   nutriments?: OpenFoodFactsNutriments;
 }
 
@@ -60,6 +62,34 @@ function parseServingUnit(text?: string): { quantity: number; unit: ServingUnit 
   return null;
 }
 
+function countryCodeFromOpenFoodFactsCountry(value: string): string | null {
+  const normalized = value.trim().toLowerCase().replace(/^en:/, '').replace(/[_-]+/g, ' ');
+
+  const countryCodesByName: Record<string, string> = {
+    australia: 'AU',
+    'hong kong': 'HK',
+    'united states': 'US',
+    'united states of america': 'US',
+    usa: 'US',
+  };
+
+  return countryCodesByName[normalized] ?? null;
+}
+
+function productCountryCode(product: OpenFoodFactsProduct): string | null {
+  for (const tag of product.countries_tags ?? []) {
+    const countryCode = countryCodeFromOpenFoodFactsCountry(tag);
+    if (countryCode) return countryCode;
+  }
+
+  for (const country of product.countries?.split(',') ?? []) {
+    const countryCode = countryCodeFromOpenFoodFactsCountry(country);
+    if (countryCode) return countryCode;
+  }
+
+  return null;
+}
+
 export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food | null {
   const barcode = product.code?.trim();
   const nutriments = product.nutriments ?? {};
@@ -93,6 +123,7 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     servingWeightsG,
     barcode,
     source: 'openfoodfacts',
+    countryCode: productCountryCode(product),
     createdAt: new Date().toISOString(),
   };
 }
@@ -109,6 +140,8 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'brands',
       'serving_quantity',
       'serving_size',
+      'countries',
+      'countries_tags',
       'nutriments',
     ].join(',');
     const params = new URLSearchParams({
@@ -140,6 +173,8 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'brands',
       'serving_quantity',
       'serving_size',
+      'countries',
+      'countries_tags',
       'nutriments',
     ].join(',');
     const response = await this.fetchJson<OpenFoodFactsProductResponse>(
