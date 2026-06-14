@@ -25,6 +25,17 @@ test.describe('Data sources attribution', () => {
         },
       ],
     });
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'system',
+          countryCode: 'US',
+        })
+      );
+    });
     await page.route(
       'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
       async (route) => {
@@ -39,6 +50,12 @@ test.describe('Data sources attribution', () => {
                 size: Buffer.byteLength(databasePayload),
                 digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
                 browser_download_url: 'https://example.test/e2e-us-branded-foods.json',
+              },
+              {
+                name: 'foods-au.branded.json',
+                size: Buffer.byteLength(databasePayload),
+                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                browser_download_url: 'https://example.test/e2e-au-branded-foods.json',
               },
             ],
           }),
@@ -84,7 +101,13 @@ test.describe('Data sources attribution', () => {
     await expect(
       page.getByTestId('data-sources-screen').getByText('Branded food databases')
     ).toBeVisible();
-    await expect(page.getByText('United States')).toBeVisible();
+    await expect(page.getByText('Suggested for US')).toBeVisible();
+    await expect(page.getByText('Suggested', { exact: true })).toBeVisible();
+    await expect(page.getByText('United States', { exact: true })).toBeVisible();
+    await expect(page.getByText('Australia', { exact: true })).toBeHidden();
+
+    await page.getByLabel(/show all branded databases/i).click();
+    await expect(page.getByText('Australia', { exact: true })).toBeVisible();
 
     await page
       .getByRole('button', { name: /download united states branded food database/i })

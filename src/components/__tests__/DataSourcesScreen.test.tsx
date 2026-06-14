@@ -2,9 +2,11 @@ import React from 'react';
 
 import {
   DataSourcesScreenContent,
+  orderSuggestedBrandedDatabases,
   refreshFoodLibraryAfterDatabaseInstall,
 } from '../DataSourcesScreen';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
+import type { BrandedFoodDatabaseManifestItem } from '@/services/food-database';
 
 jest.mock('@/hooks/useResolvedTheme', () => ({
   useResolvedTheme: () => ({ isDark: false }),
@@ -39,6 +41,33 @@ const attributions: FoodSourceAttribution[] = [
   },
 ];
 
+const brandedDatabases: BrandedFoodDatabaseManifestItem[] = [
+  {
+    id: 'off-us',
+    countryCode: 'US',
+    countryName: 'United States',
+    version: '2026-06',
+    foodCount: 1250,
+    url: 'https://example.com/us.json',
+    sha256: 'a'.repeat(64),
+    sizeBytes: 4096,
+    source: 'Open Food Facts',
+    license: 'ODbL 1.0',
+  },
+  {
+    id: 'off-au',
+    countryCode: 'AU',
+    countryName: 'Australia',
+    version: '2026-06',
+    foodCount: 900,
+    url: 'https://example.com/au.json',
+    sha256: 'b'.repeat(64),
+    sizeBytes: 2048,
+    source: 'Open Food Facts',
+    license: 'ODbL 1.0',
+  },
+];
+
 describe('DataSourcesScreen', () => {
   beforeEach(() => {
     mockLoadFoods.mockClear();
@@ -70,7 +99,7 @@ describe('DataSourcesScreen', () => {
       onInstallDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
-    const text = collectText(screen).join(' ');
+    const text = normaliseText(collectText(screen).join(' '));
 
     expect(text).toContain('Data Sources');
     expect(text).toContain('Branded food databases');
@@ -87,6 +116,78 @@ describe('DataSourcesScreen', () => {
     expect(
       findByAccessibilityLabel(screen, 'Download United States branded food database')
     ).toBeTruthy();
+  });
+
+  it('orders the branded database matching the user country first', () => {
+    expect(
+      orderSuggestedBrandedDatabases(brandedDatabases, 'au').map((database) => database.id)
+    ).toEqual(['off-au', 'off-us']);
+  });
+
+  it('shows only the suggested country database by default when the user country matches', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      showAllDatabases: false,
+      userCountryCode: 'AU',
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onShowAllDatabasesChange: jest.fn(),
+    });
+    const text = normaliseText(collectText(screen).join(' '));
+
+    expect(text).toContain('Suggested for AU');
+    expect(text).toContain('Showing Australia first');
+    expect(text).toContain('Australia');
+    expect(text).toContain('Suggested');
+    expect(text).not.toContain('United States');
+    expect(findByAccessibilityLabel(screen, 'Show all branded databases')).toBeTruthy();
+  });
+
+  it('shows all databases with the suggested country first when the toggle is enabled', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      showAllDatabases: true,
+      userCountryCode: 'AU',
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onShowAllDatabasesChange: jest.fn(),
+    });
+    const text = normaliseText(collectText(screen).join(' '));
+
+    expect(text.indexOf('Australia')).toBeLessThan(text.indexOf('United States'));
+    expect(text).toContain('United States');
+  });
+
+  it('shows all branded databases as before when no user country is set', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      userCountryCode: null,
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const text = collectText(screen).join(' ');
+
+    expect(text).toContain('United States');
+    expect(text).toContain('Australia');
+    expect(text).not.toContain('Suggested for');
   });
 
   it('installs a selected branded database', async () => {
@@ -178,6 +279,10 @@ function collectText(node: unknown): string[] {
 
   const props = node.props as { children?: unknown };
   return collectText(props.children);
+}
+
+function normaliseText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 function findByAccessibilityLabel(node: unknown, label: string): React.ReactElement | null {
