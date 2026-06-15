@@ -27,7 +27,7 @@ test.describe('Data sources attribution', () => {
     });
     await page.addInitScript(() => {
       window.localStorage.setItem(
-        'app-preferences',
+        'calorie-tracker:app-preferences',
         JSON.stringify({
           units: 'imperial',
           measurementSystem: 'metric',
@@ -103,11 +103,12 @@ test.describe('Data sources attribution', () => {
     ).toBeVisible();
     await expect(page.getByText('Suggested for US')).toBeVisible();
     await expect(page.getByText('Suggested', { exact: true })).toBeVisible();
-    await expect(page.getByText('United States', { exact: true })).toBeVisible();
-    await expect(page.getByText('Australia', { exact: true })).toBeHidden();
+    const dataSourcesScreen = page.getByTestId('data-sources-screen');
+    await expect(dataSourcesScreen.getByText('United States', { exact: true })).toBeVisible();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true })).toBeHidden();
 
     await page.getByLabel(/show all branded databases/i).click();
-    await expect(page.getByText('Australia', { exact: true })).toBeVisible();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true })).toBeVisible();
 
     await page
       .getByRole('button', { name: /download united states branded food database/i })
