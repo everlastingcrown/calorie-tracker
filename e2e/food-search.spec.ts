@@ -178,6 +178,49 @@ test.describe('Diary food database search', () => {
     ).toBeVisible();
   });
 
+  test('reveals an Open Food Facts contribution link from the result row', async ({ page }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ foods: [] }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          products: [
+            {
+              code: '737628064502',
+              product_name: 'OFF Test Cereal',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              nutriments: { 'energy-kcal_100g': 90 },
+            },
+          ],
+        }),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('off test cereal');
+    await searchInput.press('Enter');
+    const result = page.getByRole('button', { name: /select OFF Test Cereal/i });
+    await expect(result).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /open off test cereal on open food facts/i })
+    ).toHaveCount(0);
+
+    await result.focus();
+
+    const sourceLink = page.getByRole('link', {
+      name: /open off test cereal on open food facts/i,
+    });
+    await expect(sourceLink).toBeVisible();
+  });
+
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
       route.fulfill({

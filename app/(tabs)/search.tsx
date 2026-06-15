@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
+import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
@@ -23,7 +24,6 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
-import { getFoodSourceDetailLabel } from '@/utils/foodSource';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import {
   SERVING_UNIT_OPTIONS,
@@ -212,11 +212,7 @@ function SourceFoodRow({
           {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
-        {showSource && (
-          <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Source: {getFoodSourceDetailLabel(food)}
-          </Text>
-        )}
+        <FoodSourceReveal food={food} visible={showSource} />
       </View>
       <TouchableOpacity
         onPress={() => onImport(food)}

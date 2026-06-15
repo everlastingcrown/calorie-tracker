@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
+import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
@@ -41,7 +42,6 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
-import { getFoodSourceDetailLabel } from '@/utils/foodSource';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
 import {
   getEntryMacroTotals,
@@ -3052,11 +3052,10 @@ export default function DiaryScreen() {
                                   <Text className="text-xs text-gray-400 mt-0.5">
                                     {foodSearchNutritionSummary(food)}
                                   </Text>
-                                  {revealedLibrarySourceFoodId === food.id && (
-                                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                      Source: {getFoodSourceDetailLabel(food)}
-                                    </Text>
-                                  )}
+                                  <FoodSourceReveal
+                                    food={food}
+                                    visible={revealedLibrarySourceFoodId === food.id}
+                                  />
                                 </View>
                                 <Text className="text-emerald-500 text-sm">
                                   {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
