@@ -1,4 +1,8 @@
-import { getFoodSourceDetailLabel, getFoodSourceLabel } from '../foodSource';
+import {
+  getFoodSourceDetailLabel,
+  getFoodSourceLabel,
+  getOpenFoodFactsProductUrl,
+} from '../foodSource';
 import type { Food } from '@/types';
 
 function food(
@@ -22,5 +26,21 @@ describe('getFoodSourceLabel', () => {
       'USDA FoodData Central (CC0 1.0 Universal (public domain))'
     );
     expect(getFoodSourceDetailLabel(food('openfoodfacts', 'ODbL'))).toBe('Open Food Facts (ODbL)');
+  });
+});
+
+describe('getOpenFoodFactsProductUrl', () => {
+  it('builds product URLs for Open Food Facts-backed foods with barcodes', () => {
+    expect(getOpenFoodFactsProductUrl({ source: 'openfoodfacts', barcode: ' 737628064502 ' })).toBe(
+      'https://world.openfoodfacts.org/product/737628064502'
+    );
+    expect(getOpenFoodFactsProductUrl({ source: 'branded_database', barcode: '123' })).toBe(
+      'https://world.openfoodfacts.org/product/123'
+    );
+  });
+
+  it('does not build product URLs for non-Open Food Facts foods or missing barcodes', () => {
+    expect(getOpenFoodFactsProductUrl({ source: 'usda', barcode: '123' })).toBeNull();
+    expect(getOpenFoodFactsProductUrl({ source: 'openfoodfacts', barcode: null })).toBeNull();
   });
 });

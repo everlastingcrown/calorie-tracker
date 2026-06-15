@@ -32,3 +32,11 @@ export function getFoodSourceDetailLabel(food: Pick<Food, 'source' | 'license'>)
 
   return license ? `${sourceLabel} (${license})` : sourceLabel;
 }
+
+export function getOpenFoodFactsProductUrl(food: Pick<Food, 'source' | 'barcode'>): string | null {
+  const barcode = food.barcode?.trim();
+  if (!barcode) return null;
+  if (food.source !== 'openfoodfacts' && food.source !== 'branded_database') return null;
+
+  return `https://world.openfoodfacts.org/product/${encodeURIComponent(barcode)}`;
+}
