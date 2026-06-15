@@ -22,15 +22,23 @@ export function getFoodSourceLabel(food: Pick<Food, 'source'>): string {
   return FOOD_SOURCE_LABELS[food.source];
 }
 
-export function getFoodSourceDetailLabel(food: Pick<Food, 'source' | 'license'>): string {
+function formatCountryCode(countryCode: string | null | undefined): string | null {
+  const normalised = countryCode?.trim().toUpperCase();
+  return normalised || null;
+}
+
+export function getFoodSourceDetailLabel(
+  food: Pick<Food, 'source' | 'license' | 'countryCode'>
+): string {
   const sourceLabel = getFoodSourceLabel(food);
   const sourceAttributionId = ATTRIBUTION_SOURCE_ID_BY_FOOD_SOURCE[food.source];
   const sourceLicense = sourceAttributionId
     ? foodSourceAttributions.find((source) => source.id === sourceAttributionId)?.licenseType
     : null;
   const license = food.license || sourceLicense;
+  const details = [formatCountryCode(food.countryCode), license].filter(Boolean);
 
-  return license ? `${sourceLabel} (${license})` : sourceLabel;
+  return details.length > 0 ? `${sourceLabel} (${details.join(', ')})` : sourceLabel;
 }
 
 export function getOpenFoodFactsProductUrl(food: Pick<Food, 'source' | 'barcode'>): string | null {

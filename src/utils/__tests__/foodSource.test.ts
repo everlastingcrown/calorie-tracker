@@ -7,9 +7,10 @@ import type { Food } from '@/types';
 
 function food(
   source: Food['source'],
-  license: string | null = null
-): Pick<Food, 'source' | 'license'> {
-  return { source, license };
+  license: string | null = null,
+  countryCode: string | null = null
+): Pick<Food, 'source' | 'license' | 'countryCode'> {
+  return { source, license, countryCode };
 }
 
 describe('getFoodSourceLabel', () => {
@@ -26,6 +27,15 @@ describe('getFoodSourceLabel', () => {
       'USDA FoodData Central (CC0 1.0 Universal (public domain))'
     );
     expect(getFoodSourceDetailLabel(food('openfoodfacts', 'ODbL'))).toBe('Open Food Facts (ODbL)');
+  });
+
+  it('includes country codes when revealing item sources', () => {
+    expect(getFoodSourceDetailLabel(food('branded_database', null, 'au'))).toBe(
+      'Branded Foods (AU)'
+    );
+    expect(getFoodSourceDetailLabel(food('afcd', 'CC BY 4.0', 'AU'))).toBe(
+      'Australian Food Composition Database (AU, CC BY 4.0)'
+    );
   });
 });
 
