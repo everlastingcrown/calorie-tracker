@@ -4,6 +4,7 @@ import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodData
 import { getDatabase } from '@/db/database';
 import type { Food, InstalledFoodDatabase } from '@/types';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
+import { countryNameForCode } from './supportedCountries';
 import { byteLength, sha256Hex } from './sha256';
 
 const DEFAULT_MANIFEST_URL =
@@ -124,35 +125,6 @@ function parseJson<Schema extends z.ZodTypeAny>(
   } catch (error) {
     throw new Error(`${label} is invalid.`);
   }
-}
-
-function countryNameForCode(countryCode: string): string {
-  const code = countryCode.toUpperCase();
-  const countryNames: Record<string, string> = {
-    AT: 'Austria',
-    AU: 'Australia',
-    BE: 'Belgium',
-    BR: 'Brazil',
-    CA: 'Canada',
-    CH: 'Switzerland',
-    DE: 'Germany',
-    DK: 'Denmark',
-    EN: 'English',
-    ES: 'Spain',
-    FR: 'France',
-    GB: 'United Kingdom',
-    HK: 'Hong Kong',
-    IE: 'Ireland',
-    IN: 'India',
-    IT: 'Italy',
-    JP: 'Japan',
-    MX: 'Mexico',
-    NL: 'Netherlands',
-    NZ: 'New Zealand',
-    SE: 'Sweden',
-    US: 'United States',
-  };
-  return countryNames[code] ?? code;
 }
 
 function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {

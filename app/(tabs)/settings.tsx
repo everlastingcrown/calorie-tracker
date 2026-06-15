@@ -41,6 +41,7 @@ import {
   getStoredUsdaApiKey,
   setStoredUsdaApiKey,
 } from '@/services/food-search/UsdaApiKeyStore';
+import { SUPPORTED_BRANDED_FOOD_COUNTRIES } from '@/services/food-database/supportedCountries';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
@@ -105,9 +106,10 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
 
 const FOOD_COUNTRY_OPTIONS: Array<{ value: CountryCodePreference; label: string }> = [
   { value: null, label: 'None' },
-  { value: 'AU', label: 'AU' },
-  { value: 'HK', label: 'HK' },
-  { value: 'US', label: 'US' },
+  ...SUPPORTED_BRANDED_FOOD_COUNTRIES.map((country) => ({
+    value: country.code,
+    label: country.name,
+  })),
 ];
 
 const SEX_OPTIONS: Array<{ value: TargetCalculatorSex; label: string }> = [
@@ -1564,29 +1566,28 @@ export default function SettingsScreen() {
           >
             Food country
           </Text>
-          <View className="flex-row">
+          <View
+            className="rounded-xl border overflow-hidden"
+            style={{ borderColor: cardStyle.borderColor }}
+          >
             {FOOD_COUNTRY_OPTIONS.map((option, index) => {
               const selected = preferences.countryCode === option.value;
-              const rounded =
-                index === 0
-                  ? 'rounded-l-xl'
-                  : index === FOOD_COUNTRY_OPTIONS.length - 1
-                    ? 'rounded-r-xl'
-                    : '';
+              const isLast = index === FOOD_COUNTRY_OPTIONS.length - 1;
               return (
                 <Pressable
                   key={option.value ?? 'none'}
                   onPress={() => setCountryCodePreference(option.value)}
-                  className={`flex-1 py-3 items-center border ${rounded}`}
+                  className="px-4 py-3 border-b"
                   style={{
                     backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                    borderBottomWidth: isLast ? 0 : 1,
+                    borderColor: cardStyle.borderColor,
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Use ${option.label} food country`}
                 >
                   <Text
-                    className="font-semibold text-center"
+                    className="font-semibold"
                     style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
                   >
                     {option.label}

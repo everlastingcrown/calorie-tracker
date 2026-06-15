@@ -17,7 +17,7 @@ test.describe('Settings preferences', () => {
     });
     await page.getByRole('button', { name: /use kJ units/i }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
-    await page.getByRole('button', { name: /use AU food country/i }).click();
+    await page.getByRole('button', { name: /use Australia food country/i }).click();
     await page.getByRole('textbox', { name: /usda api key input/i }).fill('E2E-USDA-KEY');
     await page.getByRole('button', { name: /save usda api key/i }).click();
     await expect(page.getByText('A USDA API key is saved on this device.')).toBeVisible();
@@ -90,6 +90,24 @@ test.describe('Settings preferences', () => {
     expect(
       await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))
     ).toBeNull();
+  });
+
+  test('shows all supported food countries by name', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await page.getByRole('button', { name: /use Japan food country/i }).click();
+
+    const stored = await page.evaluate(() =>
+      window.localStorage.getItem('calorie-tracker:app-preferences')
+    );
+    expect(JSON.parse(stored ?? '{}').countryCode).toBe('JP');
+    await expect(
+      page.getByRole('button', { name: /use United Kingdom food country/i })
+    ).toBeVisible();
   });
 
   test('confirms before clearing diary data', async ({ page }) => {
