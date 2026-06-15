@@ -38,6 +38,31 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
   });
 
+  test('keeps seeded search results visible after submit', async ({ page }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ foods: [] }),
+      })
+    );
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [] }),
+      })
+    );
+    await finishOnboardingWithSeedFoods(page);
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('banana cavendish');
+    await searchInput.press('Enter');
+
+    await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
+    await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
+    await expect(page.getByText('No foods found — try a different search')).toHaveCount(0);
+  });
+
   test('keeps more food results visible in a compact add food search viewport', async ({
     page,
   }) => {
