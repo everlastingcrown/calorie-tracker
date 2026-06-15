@@ -35,7 +35,14 @@ test.describe('Diary food database search', () => {
     await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
 
     await expect(page.getByText('Search Results', { exact: true })).toBeVisible();
-    await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
+    const bananaResult = page.getByRole('button', {
+      name: /select banana, cavendish, peeled, raw/i,
+    });
+    await expect(bananaResult).toBeVisible();
+    await bananaResult.focus();
+    await expect(
+      page.getByText('Source: Australian Food Composition Database (AU, CC BY 4.0)')
+    ).toBeVisible();
   });
 
   test('keeps seeded search results visible after submit', async ({ page }) => {
