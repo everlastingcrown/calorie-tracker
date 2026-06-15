@@ -4,6 +4,12 @@ on:
   workflow_run:
     workflows: ['Build Android APK']
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: 'Build Android APK workflow run ID to download the APK artifact from. Defaults to the latest successful main run.'
+        required: false
+        type: string
 
 jobs:
   inspect-upstream-build:
@@ -11,18 +17,103 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.inspect.outputs.should_run }}
+      upstream_run_id: ${{ steps.inspect.outputs.upstream_run_id }}
+      checkout_ref: ${{ steps.inspect.outputs.checkout_ref }}
     permissions:
       actions: read
       contents: read
     steps:
-      - name: Check upstream build job conclusion
+      - name: Resolve Android build run
         id: inspect
         uses: actions/github-script@v7
         with:
           script: |
             const { owner, repo } = context.repo;
-            const runId = context.payload.workflow_run.id;
-            const jobs = await github.paginate(
+            const workflowId = 'build-android-debug.yml';
+            let runId;
+            let checkoutRef;
+            let jobs;
+
+            async function getBuildJob(candidateRunId) {
+              const candidateJobs = await github.paginate(
+                github.rest.actions.listJobsForWorkflowRun,
+                { owner, repo, run_id: candidateRunId, per_page: 100 },
+              );
+
+              return candidateJobs.find((job) => job.name === 'Build Release APK');
+            }
+
+            if (context.eventName === 'workflow_run') {
+              if (context.payload.workflow_run.conclusion !== 'success') {
+                core.info(`Upstream workflow conclusion: ${context.payload.workflow_run.conclusion}`);
+                core.setOutput('should_run', 'false');
+                return;
+              }
+
+              runId = context.payload.workflow_run.id;
+              checkoutRef = context.payload.workflow_run.head_sha;
+            } else {
+              const requestedRunId = core.getInput('run-id');
+
+              if (requestedRunId) {
+                runId = Number(requestedRunId);
+
+                if (!Number.isInteger(runId)) {
+                  core.setFailed(`Invalid run-id input: ${requestedRunId}`);
+                  return;
+                }
+              } else {
+                const runs = await github.paginate(
+                  github.rest.actions.listWorkflowRuns,
+                  {
+                    owner,
+                    repo,
+                    workflow_id: workflowId,
+                    branch: 'main',
+                    status: 'success',
+                    per_page: 20,
+                  },
+                );
+                let latestSuccessfulRun;
+
+                for (const candidateRun of runs) {
+                  const buildJob = await getBuildJob(candidateRun.id);
+
+                  if (buildJob?.conclusion === 'success') {
+                    latestSuccessfulRun = candidateRun;
+                    jobs = [buildJob];
+                    break;
+                  }
+                }
+
+                if (!latestSuccessfulRun) {
+                  core.setFailed('Could not find a successful "Build Release APK" job in recent "Build Android APK" workflow runs on main.');
+                  return;
+                }
+
+                runId = latestSuccessfulRun.id;
+              }
+
+              const run = await github.rest.actions.getWorkflowRun({
+                owner,
+                repo,
+                run_id: runId,
+              });
+
+              if (run.data.name !== 'Build Android APK') {
+                core.setFailed(`Run ${runId} is "${run.data.name}", not "Build Android APK".`);
+                return;
+              }
+
+              if (run.data.conclusion !== 'success') {
+                core.setFailed(`Build Android APK run ${runId} concluded with ${run.data.conclusion}.`);
+                return;
+              }
+
+              checkoutRef = run.data.head_sha;
+            }
+
+            jobs ??= await github.paginate(
               github.rest.actions.listJobsForWorkflowRun,
               { owner, repo, run_id: runId, per_page: 100 },
             );
@@ -34,21 +125,33 @@ jobs:
             }
 
             core.info(`Upstream build job conclusion: ${buildJob.conclusion}`);
-            core.setOutput('should_run', buildJob.conclusion === 'success' ? 'true' : 'false');
+            if (buildJob.conclusion !== 'success') {
+              if (context.eventName === 'workflow_dispatch') {
+                core.setFailed(`Build Release APK job for run ${runId} concluded with ${buildJob.conclusion}.`);
+                return;
+              }
+
+              core.setOutput('should_run', 'false');
+              return;
+            }
+
+            core.setOutput('should_run', 'true');
+            core.setOutput('upstream_run_id', String(runId));
+            core.setOutput('checkout_ref', checkoutRef);
 
   maestro:
     name: Maestro Android E2E
     needs: inspect-upstream-build
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: ${{ github.event.workflow_run.conclusion == 'success' && needs.inspect-upstream-build.outputs.should_run == 'true' }}
+    if: ${{ needs.inspect-upstream-build.outputs.should_run == 'true' }}
     permissions:
       actions: read
       contents: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.inspect-upstream-build.outputs.checkout_ref }}
 
       - name: Enable KVM
         run: |
@@ -60,7 +163,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: android-apk
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ needs.inspect-upstream-build.outputs.upstream_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
 
