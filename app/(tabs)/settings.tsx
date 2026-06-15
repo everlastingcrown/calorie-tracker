@@ -1568,33 +1568,35 @@ export default function SettingsScreen() {
           </Text>
           <View
             className="rounded-xl border overflow-hidden"
-            style={{ borderColor: cardStyle.borderColor }}
+            style={{ borderColor: cardStyle.borderColor, maxHeight: 280 }}
           >
-            {FOOD_COUNTRY_OPTIONS.map((option, index) => {
-              const selected = preferences.countryCode === option.value;
-              const isLast = index === FOOD_COUNTRY_OPTIONS.length - 1;
-              return (
-                <Pressable
-                  key={option.value ?? 'none'}
-                  onPress={() => setCountryCodePreference(option.value)}
-                  className="px-4 py-3 border-b"
-                  style={{
-                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                    borderBottomWidth: isLast ? 0 : 1,
-                    borderColor: cardStyle.borderColor,
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${option.label} food country`}
-                >
-                  <Text
-                    className="font-semibold"
-                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+            <ScrollView nestedScrollEnabled>
+              {FOOD_COUNTRY_OPTIONS.map((option, index) => {
+                const selected = preferences.countryCode === option.value;
+                const isLast = index === FOOD_COUNTRY_OPTIONS.length - 1;
+                return (
+                  <Pressable
+                    key={option.value ?? 'none'}
+                    onPress={() => setCountryCodePreference(option.value)}
+                    className="px-4 py-3 border-b"
+                    style={{
+                      backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                      borderBottomWidth: isLast ? 0 : 1,
+                      borderColor: cardStyle.borderColor,
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${option.label} food country`}
                   >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      className="font-semibold"
+                      style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
         </View>
 
