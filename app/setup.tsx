@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import {
+  BrandedFoodDatabaseService,
+  type BrandedFoodDatabaseManifestItem,
+  type BrandedFoodDatabaseProgress,
+} from '@/services/food-database';
+import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
@@ -17,13 +23,57 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function normaliseCountryCode(countryCode: string | null | undefined): string | null {
+  const normalised = countryCode?.trim().toUpperCase();
+  return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
+}
+
+export function findSuggestedBrandedDatabase(
+  databases: BrandedFoodDatabaseManifestItem[],
+  countryCode: string | null | undefined
+): BrandedFoodDatabaseManifestItem | null {
+  const normalisedCountryCode = normaliseCountryCode(countryCode);
+  if (!normalisedCountryCode) return null;
+  return (
+    databases.find(
+      (database) => normaliseCountryCode(database.countryCode) === normalisedCountryCode
+    ) ?? null
+  );
+}
+
+export function formatSetupDatabaseSize(sizeBytes?: number | null): string | null {
+  if (!sizeBytes || sizeBytes <= 0) return null;
+  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  const kb = sizeBytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(kb >= 10 ? 0 : 1)} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+}
+
+function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+  if (!progress?.totalBytes || progress.totalBytes <= 0) return null;
+  return Math.min(
+    100,
+    Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
+  );
+}
+
 export default function SetupScreen() {
   const { isDark } = useResolvedTheme();
+  const brandedDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
   const completeOnboarding = useOnboardingStore((state) => state.completeOnboarding);
   const saveTarget = useTargetsStore((state) => state.saveTarget);
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const [targetInput, setTargetInput] = useState('2000');
   const [saving, setSaving] = useState(false);
+  const [suggestedDatabase, setSuggestedDatabase] =
+    useState<BrandedFoodDatabaseManifestItem | null>(null);
+  const [databaseStatus, setDatabaseStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'unavailable' | 'skipped' | 'installed' | 'error'
+  >('idle');
+  const [databaseError, setDatabaseError] = useState<string | null>(null);
+  const [installingDatabase, setInstallingDatabase] = useState(false);
+  const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
 
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
@@ -33,6 +83,72 @@ export default function SetupScreen() {
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
+  const suggestedDatabaseSize = formatSetupDatabaseSize(suggestedDatabase?.sizeBytes);
+  const suggestedDatabaseFoodCount =
+    suggestedDatabase?.foodCount === undefined
+      ? 'packaged foods'
+      : `${suggestedDatabase.foodCount.toLocaleString()} packaged foods`;
+  const installPercent = installingDatabase ? progressPercent(installProgress) : null;
+  let installProgressLabel = 'Downloading...';
+  if (installProgress?.stage === 'validating') installProgressLabel = 'Validating...';
+  if (installProgress?.stage === 'installing') installProgressLabel = 'Installing...';
+  if (installPercent !== null) installProgressLabel = `${installProgressLabel} ${installPercent}%`;
+
+  useEffect(() => {
+    let isMounted = true;
+    const normalisedCountryCode = normaliseCountryCode(countryCode);
+
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+
+      if (!normalisedCountryCode) {
+        setDatabaseStatus('unavailable');
+        setSuggestedDatabase(null);
+        return;
+      }
+
+      setDatabaseStatus('loading');
+      setDatabaseError(null);
+      void brandedDatabaseService
+        .fetchManifest()
+        .then((manifest) => {
+          if (!isMounted) return;
+          const database = findSuggestedBrandedDatabase(manifest.databases, normalisedCountryCode);
+          setSuggestedDatabase(database);
+          setDatabaseStatus(database ? 'ready' : 'unavailable');
+        })
+        .catch((error) => {
+          if (!isMounted) return;
+          setDatabaseError(
+            error instanceof Error ? error.message : 'Could not load branded food database.'
+          );
+          setDatabaseStatus('error');
+        });
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [brandedDatabaseService, countryCode]);
+
+  async function downloadSuggestedDatabase() {
+    if (!suggestedDatabase) return;
+
+    setInstallingDatabase(true);
+    setDatabaseError(null);
+    setInstallProgress(null);
+    try {
+      await brandedDatabaseService.install(suggestedDatabase, setInstallProgress);
+      useFoodStore.getState().loadFoods();
+      setDatabaseStatus('installed');
+    } catch (error) {
+      setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
+      setDatabaseStatus('error');
+    } finally {
+      setInstallingDatabase(false);
+      setInstallProgress(null);
+    }
+  }
 
   async function finishSetup() {
     const calories = parseInt(targetInput, 10);
@@ -101,13 +217,98 @@ export default function SetupScreen() {
         <View className="mt-4 rounded-lg border px-4 py-4" style={cardStyle}>
           <Text className="text-xs font-semibold text-emerald-600 uppercase">Step 2</Text>
           <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
-            Add branded foods when you need them
+            Add branded foods for packaged items
           </Text>
-          <Text className="text-sm mt-2" style={{ color: labelColor }}>
-            The bundled foods work offline. Optional branded databases can be downloaded later from
-            Data Sources for faster packaged-food lookup
-            {countryCode ? `, including suggestions for ${countryCode}` : ''}.
-          </Text>
+          {databaseStatus === 'loading' ? (
+            <Text className="text-sm mt-2" style={{ color: labelColor }}>
+              Checking for the recommended branded database...
+            </Text>
+          ) : null}
+          {suggestedDatabase && (databaseStatus === 'ready' || installingDatabase) ? (
+            <View>
+              <Text className="text-sm mt-2" style={{ color: labelColor }}>
+                Download the {suggestedDatabase.countryName} branded database now for faster
+                packaged-food lookup. It adds {suggestedDatabaseFoodCount}
+                {suggestedDatabaseSize ? ` and is ${suggestedDatabaseSize}` : ''}.
+              </Text>
+              {installingDatabase ? (
+                <View className="mt-4">
+                  <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
+                    {installProgressLabel}
+                  </Text>
+                  <View
+                    className="h-2 rounded-full overflow-hidden"
+                    style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                    accessibilityRole="progressbar"
+                    accessibilityLabel={`${suggestedDatabase.countryName} onboarding database download progress`}
+                    accessibilityValue={{
+                      min: 0,
+                      max: 100,
+                      now: installPercent ?? 0,
+                      text: installProgressLabel,
+                    }}
+                    testID={`onboarding-download-progress-${suggestedDatabase.id}`}
+                  >
+                    <View
+                      className="h-2 rounded-full"
+                      style={{
+                        backgroundColor: '#10b981',
+                        width: `${Math.max(4, installPercent ?? 25)}%`,
+                      }}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View className="mt-4 flex-row">
+                  <Pressable
+                    onPress={() => void downloadSuggestedDatabase()}
+                    className="rounded-lg px-4 py-3 items-center flex-1 mr-2"
+                    style={{ backgroundColor: '#059669' }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Download ${suggestedDatabase.countryName} branded food database now`}
+                  >
+                    <Text className="text-white font-semibold text-sm">Download now</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setDatabaseStatus('skipped')}
+                    className="rounded-lg border px-4 py-3 items-center flex-1 ml-2"
+                    style={{ borderColor: cardStyle.borderColor }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Skip branded database download"
+                  >
+                    <Text className="font-semibold text-sm" style={{ color: labelColor }}>
+                      Skip for now
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ) : null}
+          {databaseStatus === 'installed' ? (
+            <Text className="text-sm mt-2" style={{ color: labelColor }}>
+              {suggestedDatabase?.countryName} branded foods are installed and ready for offline
+              search.
+            </Text>
+          ) : null}
+          {databaseStatus === 'skipped' || databaseStatus === 'unavailable' ? (
+            <Text className="text-sm mt-2" style={{ color: labelColor }}>
+              The bundled foods work offline. You can download branded databases later from
+              Settings, under Food Database.
+            </Text>
+          ) : null}
+          {databaseStatus === 'error' ? (
+            <View>
+              <Text className="text-sm mt-2" style={{ color: labelColor }}>
+                The bundled foods work offline. You can retry branded database downloads later from
+                Settings, under Food Database.
+              </Text>
+              {databaseError ? (
+                <Text className="text-xs mt-2" style={{ color: '#dc2626' }}>
+                  {databaseError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
         <View className="mt-4 rounded-lg border px-4 py-4" style={cardStyle}>

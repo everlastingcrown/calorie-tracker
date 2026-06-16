@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createHash } from 'crypto';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -13,7 +14,7 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page).toHaveURL(/\/setup$/);
     await expect(page.getByText(/Choose your daily target/)).toBeVisible();
-    await expect(page.getByText(/Add branded foods when you need them/)).toBeVisible();
+    await expect(page.getByText(/Add branded foods for packaged items/)).toBeVisible();
 
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
@@ -43,5 +44,91 @@ test.describe('First-run onboarding', () => {
 
     await expect(page.getByLabel('First run onboarding')).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('suggests and installs the recommended branded database during setup', async ({ page }) => {
+    let releaseDownload: () => void = () => {};
+    const downloadReady = new Promise<void>((resolve) => {
+      releaseDownload = resolve;
+    });
+    const databasePayload = JSON.stringify({
+      foods: [
+        {
+          id: 'setup-branded-food',
+          name: 'Setup Branded Cereal',
+          caloriesPer100g: 380,
+          proteinPer100g: 8,
+          carbsPer100g: 74,
+          fatPer100g: 4,
+          servingSizeG: 40,
+          servingUnit: null,
+          servingWeightsG: {},
+          barcode: '000000000002',
+          source: 'openfoodfacts',
+          createdAt: '2026-06-10T00:00:00.000Z',
+        },
+      ],
+    });
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'system',
+          countryCode: 'US',
+        })
+      );
+    });
+    await page.route(
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+      async (route) => {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            tag_name: 'food-seed-2026-06-10',
+            published_at: '2026-06-10T00:00:00.000Z',
+            assets: [
+              {
+                name: 'foods-us.branded.json',
+                size: Buffer.byteLength(databasePayload),
+                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                browser_download_url: 'https://example.test/setup-us-branded-foods.json',
+              },
+            ],
+          }),
+        });
+      }
+    );
+    await page.route('https://example.test/setup-us-branded-foods.json', async (route) => {
+      await downloadReady;
+      await route.fulfill({
+        contentType: 'application/json',
+        body: databasePayload,
+      });
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByLabel('First run onboarding')).toBeVisible();
+    await expect(page.getByText(/Download the United States branded database now/)).toBeVisible();
+    await expect(page.getByText(/It adds packaged foods/)).toBeVisible();
+    await expect(page.getByText(/and is \d+ B/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /skip branded database download/i })
+    ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /download united states branded food database now/i })
+      .click();
+
+    await expect(page.getByText('Downloading... 0%')).toBeVisible();
+    await expect(page.getByTestId('onboarding-download-progress-off-us')).toBeVisible();
+
+    releaseDownload();
+    await expect(
+      page.getByText('United States branded foods are installed and ready for offline search.')
+    ).toBeVisible();
   });
 });
