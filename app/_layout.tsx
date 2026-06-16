@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { colorScheme } from 'nativewind';
-import { Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import '../global.css';
 
@@ -19,14 +20,21 @@ if (typeof document === 'undefined') {
 
 export default function RootLayout() {
   const { isDark, resolvedTheme } = useResolvedTheme();
+  const pathname = usePathname();
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
+  const {
+    completed: onboardingCompleted,
+    hydrated: onboardingHydrated,
+    loadOnboardingStatus,
+  } = useOnboardingStore();
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
       createAndroidNotificationChannel();
     }
     loadPreferences();
-  }, [loadPreferences]);
+    loadOnboardingStatus();
+  }, [loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
 
@@ -40,9 +48,38 @@ export default function RootLayout() {
     }
   }, [isDark, resolvedTheme]);
 
+  const setupPath = pathname === '/setup';
+  const backgroundColor = isDark ? '#111827' : '#f9fafb';
+
+  if (!onboardingHydrated) {
+    return (
+      <ErrorBoundary>
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor,
+          }}
+        >
+          <ActivityIndicator size="small" color="#10b981" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+        </View>
+      </ErrorBoundary>
+    );
+  }
+
+  if (!onboardingCompleted && !setupPath) {
+    return <Redirect href="/setup" />;
+  }
+
+  if (onboardingCompleted && setupPath) {
+    return <Redirect href="/(tabs)" />;
+  }
+
   return (
     <ErrorBoundary>
-      <View style={{ flex: 1, backgroundColor: isDark ? '#111827' : '#f9fafb' }}>
+      <View style={{ flex: 1, backgroundColor }}>
         <Stack screenOptions={{ headerShown: false }} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
       </View>

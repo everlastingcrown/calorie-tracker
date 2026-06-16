@@ -17,7 +17,6 @@ async function swipe(page: Page, target: Locator, direction: 'left' | 'right') {
 test.describe('Diary swipe navigation', () => {
   test('switches adjacent days with horizontal swipes and stops at today', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /skip onboarding/i }).click();
 
     const swipeArea = page.getByTestId('diary-day-swipe-area');
     const dateLabel = page.getByTestId('diary-date-label');

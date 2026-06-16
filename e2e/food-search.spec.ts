@@ -7,7 +7,6 @@ async function openChooseFromLibrary(page: import('@playwright/test').Page) {
 
 async function finishOnboardingWithSeedFoods(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: /finish onboarding/i }).click();
   await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
 }
 
