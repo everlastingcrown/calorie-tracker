@@ -25,6 +25,7 @@ import {
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
+import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
@@ -187,6 +188,7 @@ function SourceFoodRow({
   onRevealSource,
   onImport,
 }: SourceFoodRowProps) {
+  const displayBrand = brandedFoodDisplayBrand(food);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -208,6 +210,11 @@ function SourceFoodRow({
         <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
           {food.name}
         </Text>
+        {displayBrand && (
+          <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
+            {displayBrand}
+          </Text>
+        )}
         <Text className="text-gray-400 text-xs mt-0.5">
           {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
