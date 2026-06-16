@@ -70,6 +70,54 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('No foods found — try a different search')).toHaveCount(0);
   });
 
+  test('shows brand names for branded food search results only', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'branded-cereal',
+            name: 'Test Cereal',
+            caloriesPer100g: 100,
+            proteinPer100g: 3,
+            carbsPer100g: 21,
+            fatPer100g: 1,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'branded_database',
+            countryCode: 'US',
+            brandName: 'Acme Foods',
+            createdAt,
+          },
+          {
+            id: 'generic-cereal',
+            name: 'Generic Test Cereal',
+            caloriesPer100g: 95,
+            proteinPer100g: 3,
+            carbsPer100g: 19,
+            fatPer100g: 1,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            brandName: 'Hidden Generic Brand',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('test cereal');
+
+    await expect(page.getByRole('button', { name: /select test cereal/i })).toBeVisible();
+    await expect(page.getByText('Acme Foods', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /select generic test cereal/i })).toBeVisible();
+    await expect(page.getByText('Hidden Generic Brand')).toHaveCount(0);
+  });
+
   test('keeps more food results visible in a compact add food search viewport', async ({
     page,
   }) => {

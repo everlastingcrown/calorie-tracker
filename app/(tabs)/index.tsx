@@ -31,6 +31,7 @@ import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
 import { getBurnDisplayDetails, getDisplayBurnCalories } from '@/utils/tdeeOffset';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
+import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
   EXERCISE_PRESETS,
   estimateExerciseCalories,
@@ -1055,6 +1056,41 @@ export default function DiaryScreen() {
       setRevealedLibrarySourceFoodId(foodId);
       librarySourceRevealTimer.current = null;
     }, 350);
+  }
+
+  function renderLibraryFoodSearchRow(food: Food, idx: number) {
+    const displayBrand = brandedFoodDisplayBrand(food);
+    return (
+      <TouchableOpacity
+        key={food.id}
+        onPress={() => selectLibraryFood(food)}
+        onPressIn={() => scheduleLibrarySourceReveal(food.id)}
+        onPressOut={clearLibrarySourceRevealTimer}
+        onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
+        onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
+        delayLongPress={350}
+        className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+        activeOpacity={0.6}
+        accessibilityLabel={`Select ${food.name}`}
+        accessibilityRole="button"
+      >
+        <View className="flex-1 mr-3">
+          <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
+            {food.name}
+          </Text>
+          {displayBrand && (
+            <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
+              {displayBrand}
+            </Text>
+          )}
+          <Text className="text-xs text-gray-400 mt-0.5">{foodSearchNutritionSummary(food)}</Text>
+          <FoodSourceReveal food={food} visible={revealedLibrarySourceFoodId === food.id} />
+        </View>
+        <Text className="text-emerald-500 text-sm">
+          {foodMap.has(food.id) || findSavedFoodMatch(food, foods) ? 'Add' : 'Import'}
+        </Text>
+      </TouchableOpacity>
+    );
   }
 
   function selectLibraryFood(food: Food) {
@@ -3063,42 +3099,7 @@ export default function DiaryScreen() {
                       ) : section.foods.length > 0 ? (
                         <>
                           <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                            {section.foods.map((food, idx) => (
-                              <TouchableOpacity
-                                key={food.id}
-                                onPress={() => selectLibraryFood(food)}
-                                onPressIn={() => scheduleLibrarySourceReveal(food.id)}
-                                onPressOut={clearLibrarySourceRevealTimer}
-                                onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
-                                onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
-                                delayLongPress={350}
-                                className={`flex-row items-center px-4 py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
-                                activeOpacity={0.6}
-                                accessibilityLabel={`Select ${food.name}`}
-                                accessibilityRole="button"
-                              >
-                                <View className="flex-1 mr-3">
-                                  <Text
-                                    className="text-gray-900 dark:text-gray-50 font-medium"
-                                    numberOfLines={1}
-                                  >
-                                    {food.name}
-                                  </Text>
-                                  <Text className="text-xs text-gray-400 mt-0.5">
-                                    {foodSearchNutritionSummary(food)}
-                                  </Text>
-                                  <FoodSourceReveal
-                                    food={food}
-                                    visible={revealedLibrarySourceFoodId === food.id}
-                                  />
-                                </View>
-                                <Text className="text-emerald-500 text-sm">
-                                  {foodMap.has(food.id) || findSavedFoodMatch(food, foods)
-                                    ? 'Add'
-                                    : 'Import'}
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
+                            {section.foods.map(renderLibraryFoodSearchRow)}
                           </View>
                           {section.sourceId === 'search-results' &&
                             libraryFoodQuery.trim() &&
