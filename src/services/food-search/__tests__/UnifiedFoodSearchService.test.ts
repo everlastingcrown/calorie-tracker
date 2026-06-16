@@ -410,6 +410,25 @@ describe('UnifiedFoodSearchService', () => {
     ]);
   });
 
+  it('does not scan bundled foods when database-backed local results fill the requested page', () => {
+    const bundledApple = {
+      ...apple,
+      id: 'usda-seed-applesauce',
+      name: 'Applesauce',
+      source: 'usda' as const,
+    };
+    const service = new UnifiedFoodSearchService([], [bundledApple]);
+
+    const sections = service.getLocalSections({
+      query: 'app',
+      personalFoods: [apple],
+      usageStats: new Map<string, FoodUsageStat>(),
+      maxLocalResults: 1,
+    });
+
+    expect(sections[0].foods).toEqual([apple]);
+  });
+
   it('deduplicates bundled foods already present in personal foods', () => {
     const bundledApple = {
       ...apple,

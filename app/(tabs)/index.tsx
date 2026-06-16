@@ -81,6 +81,7 @@ const DAY_SWIPE_MIN_DISTANCE = 64;
 const DAY_SWIPE_MAX_VERTICAL_DRIFT = 48;
 const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
 const FOOD_SEARCH_PAGE_SIZE = 40;
+const FOOD_SEARCH_DEBOUNCE_MS = 180;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -375,6 +376,7 @@ export default function DiaryScreen() {
   });
   const [editingBurnEntry, setEditingBurnEntry] = useState<BurnEntry | null>(null);
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
+  const [debouncedLibraryFoodQuery, setDebouncedLibraryFoodQuery] = useState('');
   const [libraryFoodResultLimit, setLibraryFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
@@ -637,8 +639,17 @@ export default function DiaryScreen() {
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
   const activeLibraryCountryFilterCode = libraryCountryFilterEnabled ? countryCode : null;
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedLibraryFoodQuery(libraryFoodQuery),
+      FOOD_SEARCH_DEBOUNCE_MS
+    );
+    return () => clearTimeout(timer);
+  }, [libraryFoodQuery]);
+
   const libraryLocalSections = useMemo(() => {
-    if (!libraryFoodQuery.trim()) {
+    const localQuery = debouncedLibraryFoodQuery;
+    if (!localQuery.trim()) {
       return [
         {
           sourceId: 'my-foods' as const,
@@ -653,18 +664,21 @@ export default function DiaryScreen() {
     }
 
     return unifiedFoodSearchService.getLocalSections({
-      query: libraryFoodQuery,
-      personalFoods: searchFoods(libraryFoodQuery, libraryFoodResultLimit),
+      query: localQuery,
+      personalFoods: searchFoods(localQuery, libraryFoodResultLimit),
       usageStats,
       userCountryCode: countryCode,
       countryFilterCode: activeLibraryCountryFilterCode,
+      maxLocalResults: libraryFoodResultLimit,
     });
   }, [
     activeLibraryCountryFilterCode,
+    debouncedLibraryFoodQuery,
     countryCode,
     foods,
-    libraryFoodQuery,
+    libraryFoodResultLimit,
     recentFoods,
+    searchFoods,
     usageStats,
   ]);
   const librarySearchSections = useMemo(
@@ -931,6 +945,7 @@ export default function DiaryScreen() {
     setLibraryFoodUnit('g');
     setLibraryFoodMealType(mealType);
     setLibraryFoodQuery('');
+    setDebouncedLibraryFoodQuery('');
     setLibraryNetworkSections([]);
     setLibrarySearchLoading(false);
     setLibrarySearchError(null);
@@ -954,11 +969,19 @@ export default function DiaryScreen() {
   async function searchLibraryNetworkFoods(searchTerm: string, runId = ++librarySearchRun.current) {
     setLibrarySearchLoading(true);
     setLibrarySearchError(null);
+    const existingLocalSections = unifiedFoodSearchService.getLocalSections({
+      query: searchTerm,
+      personalFoods: searchFoods(searchTerm, libraryFoodResultLimit),
+      usageStats,
+      userCountryCode: countryCode,
+      countryFilterCode: activeLibraryCountryFilterCode,
+      maxLocalResults: libraryFoodResultLimit,
+    });
     try {
       const result = await unifiedFoodSearchService.searchNetworkSections(
         searchTerm,
         true,
-        libraryLocalSections.flatMap((section) => section.foods),
+        existingLocalSections.flatMap((section) => section.foods),
         usageStats,
         countryCode,
         activeLibraryCountryFilterCode
@@ -2823,8 +2846,19 @@ export default function DiaryScreen() {
               accessibilityLabel="Search food databases"
             />
             <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-              Press Search to search online food databases.
+              Local foods appear as you type. Use Search online for food databases.
             </Text>
+            {libraryFoodQuery.trim().length > 0 && (
+              <TouchableOpacity
+                onPress={submitLibraryFoodSearch}
+                disabled={librarySearchLoading}
+                className={`rounded-xl px-4 py-2.5 items-center mb-2${librarySearchLoading ? ' bg-gray-300 dark:bg-gray-700' : ' bg-emerald-500'}`}
+                accessibilityRole="button"
+                accessibilityLabel="Search online food databases"
+              >
+                <Text className="text-white font-semibold">Search online</Text>
+              </TouchableOpacity>
+            )}
             {countryCode && (
               <View className="flex-row bg-gray-100 dark:bg-gray-700 rounded-xl p-1 mb-2">
                 <TouchableOpacity

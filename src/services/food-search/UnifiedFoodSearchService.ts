@@ -145,27 +145,35 @@ export class UnifiedFoodSearchService {
       ? personalFoods.filter((food) => computeKeywordRelevance(food, q) > 0)
       : personalFoods;
     const filteredPersonalMatches = filterFoodsByCountry(personalMatches, countryFilterCode);
-    const seenKeys = new Set<string>();
     const rankedPersonalFoods = q
       ? rankFoods(filteredPersonalMatches, usageStats, q, userCountryCode)
       : filteredPersonalMatches;
+    const personalResults = limitFoods(
+      filterDuplicateFoods(rankedPersonalFoods, new Set<string>()),
+      maxLocalResults
+    );
 
     if (!q) {
       return [
         {
           sourceId: 'my-foods',
           title: 'My Foods',
-          foods: limitFoods(filterDuplicateFoods(rankedPersonalFoods, seenKeys), maxLocalResults),
+          foods: personalResults,
           status: 'ready',
           message: null,
         },
       ];
     }
 
+    if (typeof maxLocalResults === 'number' && personalResults.length >= maxLocalResults) {
+      return [searchResultsSection(personalResults)];
+    }
+
     const bundledMatches = filterFoodsByCountry(
       this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0),
       countryFilterCode
     );
+    const seenKeys = new Set<string>();
     const localFoods = filterDuplicateFoods(
       [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)],
       seenKeys

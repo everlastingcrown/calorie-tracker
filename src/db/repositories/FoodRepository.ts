@@ -188,6 +188,13 @@ export class FoodRepository {
          ORDER BY
            CASE WHEN lower(f.name) = lower(?) THEN 0 ELSE 1 END,
            CASE WHEN lower(f.name) LIKE lower(?) THEN 0 ELSE 1 END,
+           CASE f.source
+             WHEN 'user' THEN 0
+             WHEN 'ausnut' THEN 1
+             WHEN 'afcd' THEN 1
+             WHEN 'usda' THEN 1
+             ELSE 2
+           END,
            bm25(foods_fts),
            f.name ASC
          LIMIT ? OFFSET ?`,

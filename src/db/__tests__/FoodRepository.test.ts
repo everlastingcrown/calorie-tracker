@@ -202,6 +202,10 @@ describe('FoodRepository', () => {
         20,
         40,
       ]);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining("WHEN 'user' THEN 0"),
+        expect.any(Array)
+      );
       expect(results).toEqual([mockFood]);
     });
 
