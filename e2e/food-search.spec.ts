@@ -94,7 +94,7 @@ test.describe('Diary food database search', () => {
     ).toBeInViewport();
   });
 
-  test('waits for submit before searching online food databases', async ({ page }) => {
+  test('waits for explicit action before searching online food databases', async ({ page }) => {
     let onlineSearchRequests = 0;
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => {
       onlineSearchRequests += 1;
@@ -116,12 +116,13 @@ test.describe('Diary food database search', () => {
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
 
-    await expect(page.getByText('Press Search to search online food databases.')).toBeVisible();
+    await expect(page.getByText('Use Search online for food databases.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
     await expect(page.getByText('Searching food databases…')).toHaveCount(0);
     await page.waitForTimeout(600);
     expect(onlineSearchRequests).toBe(0);
 
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();
     expect(onlineSearchRequests).toBeGreaterThan(0);
