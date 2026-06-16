@@ -22,6 +22,15 @@ module.exports = defineConfig({
   quiet: !isCI, // Reduces tokens for agents
   use: {
     baseURL,
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: baseURL,
+          localStorage: [{ name: 'calorie-tracker:onboarding-completed', value: '1' }],
+        },
+      ],
+    },
     trace: 'on-first-retry',
   },
   projects: [

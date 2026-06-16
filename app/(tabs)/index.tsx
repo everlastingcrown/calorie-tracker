@@ -22,7 +22,6 @@ import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
-import { useOnboardingStore } from '@/stores/onboardingStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
@@ -281,13 +280,7 @@ export default function DiaryScreen() {
   } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
-  const { currentTarget, hasAnyTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
-  const {
-    completed: onboardingCompleted,
-    hydrated: onboardingHydrated,
-    loadOnboardingStatus,
-    completeOnboarding,
-  } = useOnboardingStore();
+  const { currentTarget, loadCurrentTarget } = useTargetsStore();
   const {
     activeMealType: suggestionMealType,
     suggestions,
@@ -414,9 +407,6 @@ export default function DiaryScreen() {
   const loadedDiaryDate = useRef<string | null>(null);
   const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
   const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
-  const [onboardingTargetInput, setOnboardingTargetInput] = useState('2000');
-  const [onboardingSaving, setOnboardingSaving] = useState(false);
-
   const [today, setToday] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -474,10 +464,6 @@ export default function DiaryScreen() {
       loadDiaryScreenData(selectedDate);
     }
   }, [loadDiaryScreenData, selectedDate]);
-
-  useEffect(() => {
-    loadOnboardingStatus();
-  }, [loadOnboardingStatus]);
 
   useFocusEffect(
     useCallback(() => {
@@ -592,8 +578,6 @@ export default function DiaryScreen() {
   );
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
   const hasDiaryEntries = enrichedEntries.length > 0;
-  const shouldShowOnboarding = onboardingHydrated && !onboardingCompleted && !hasAnyTarget;
-
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
       const entries = group.entries.map((entry) => ({
@@ -1435,44 +1419,6 @@ export default function DiaryScreen() {
     }
   }
 
-  async function handleFinishOnboarding() {
-    const calories = parseInt(onboardingTargetInput, 10);
-    if (isNaN(calories) || calories <= 0) {
-      Alert.alert('Invalid value', 'Please enter a daily calorie target greater than 0.');
-      return;
-    }
-
-    setOnboardingSaving(true);
-    try {
-      saveTarget({
-        id: generateId(),
-        calories,
-        proteinG: null,
-        carbsG: null,
-        fatG: null,
-        effectiveFrom: today,
-      });
-
-      await completeOnboarding();
-      loadFoods();
-    } catch (error) {
-      showDatabaseError(error, 'Could not finish setup. Please try again.');
-    } finally {
-      setOnboardingSaving(false);
-    }
-  }
-
-  async function handleSkipOnboarding() {
-    setOnboardingSaving(true);
-    try {
-      await completeOnboarding();
-    } catch {
-      Alert.alert('Setup not saved', 'Please try again.');
-    } finally {
-      setOnboardingSaving(false);
-    }
-  }
-
   const canGoForward = selectedDate < today;
   const isDiarySwipeBlocked =
     showAddModal ||
@@ -1922,66 +1868,6 @@ export default function DiaryScreen() {
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
           keyboardShouldPersistTaps="handled"
         >
-          {shouldShowOnboarding && (
-            <View
-              className="bg-white dark:bg-gray-800 rounded-2xl border border-emerald-100 px-4 py-5 mb-4"
-              accessibilityLabel="First run onboarding"
-            >
-              <Text className="text-xs font-semibold text-emerald-600 uppercase tracking-widest">
-                Welcome
-              </Text>
-              <Text className="text-2xl font-bold text-gray-900 dark:text-gray-50 mt-1">
-                Calorie Tracker
-              </Text>
-              <Text className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-                Track calorie intake and burn locally, without an account.
-              </Text>
-
-              <View className="mt-5">
-                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
-                  Daily calorie target
-                </Text>
-                <TextInput
-                  value={onboardingTargetInput}
-                  onChangeText={setOnboardingTargetInput}
-                  keyboardType="numeric"
-                  className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-lg text-gray-900 dark:text-gray-50"
-                  accessibilityLabel="Onboarding daily calorie target input"
-                />
-              </View>
-
-              <View className="mt-4 bg-emerald-50 rounded-xl px-3 py-3">
-                <Text className="text-sm font-semibold text-emerald-800">Diary layout</Text>
-                <Text className="text-xs text-emerald-700 mt-1">
-                  Meals are grouped into Breakfast, Lunch, Dinner, and Snacks.
-                </Text>
-              </View>
-
-              <View className="mt-5 flex-row">
-                <TouchableOpacity
-                  onPress={handleSkipOnboarding}
-                  disabled={onboardingSaving}
-                  className="flex-1 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 items-center mr-2"
-                  accessibilityRole="button"
-                  accessibilityLabel="Skip onboarding"
-                >
-                  <Text className="text-gray-600 dark:text-gray-300 font-semibold">Skip</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleFinishOnboarding}
-                  disabled={onboardingSaving}
-                  className="flex-1 bg-emerald-500 rounded-xl px-4 py-3 items-center ml-2"
-                  accessibilityRole="button"
-                  accessibilityLabel="Finish onboarding"
-                >
-                  <Text className="text-white font-semibold">
-                    {onboardingSaving ? 'Saving...' : 'Start tracking'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
           {diaryLoading && (
             <View className="py-4 items-center">
               <ActivityIndicator size="small" color="#10b981" />
@@ -2052,7 +1938,7 @@ export default function DiaryScreen() {
             </View>
           )}
 
-          {!shouldShowOnboarding && !diaryLoading && !diaryLoadError && !hasDiaryEntries && (
+          {!diaryLoading && !diaryLoadError && !hasDiaryEntries && (
             <TouchableOpacity
               onPress={() => openFoodSearchModal()}
               className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4"

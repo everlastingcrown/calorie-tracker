@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 test.describe('Meal templates', () => {
   test('saves a diary meal as a template and logs it to another meal slot', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /skip onboarding/i }).click();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /create new food manually/i }).click();
