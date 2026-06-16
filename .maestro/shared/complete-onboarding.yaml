@@ -1,0 +1,12 @@
+- clearState
+- launchApp
+- assertVisible: 'Calorie Tracker'
+- scrollUntilVisible:
+    element:
+      text: 'Start tracking'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    text: 'Start tracking'
+    retryTapIfNoChange: true
+- assertVisible: 'Diary'

@@ -1,6 +1,6 @@
 appId: com.calorietracker.app
 ---
-- launchApp
+- runFlow: ../shared/complete-onboarding.yaml
 - assertVisible: 'Diary'
 - tapOn: 'History'
 - assertVisible: 'History'
