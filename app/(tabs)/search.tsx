@@ -20,6 +20,7 @@ import { usePreferencesStore } from '@/stores/preferencesStore';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
+  isSearchResultSection,
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
@@ -384,7 +385,7 @@ export default function SearchScreen() {
   );
   const networkSections = useMemo(
     () =>
-      networkSearchSections.some((section) => section.sourceId === 'search-results')
+      networkSearchSections.some(isSearchResultSection)
         ? networkSearchSections
         : [
             ...localSearchSections.filter((section) => section.sourceId !== 'my-foods'),
@@ -398,6 +399,12 @@ export default function SearchScreen() {
   const resultCount =
     (hasSearchQuery ? 0 : myFoodsSection.foods.length) +
     networkSections.reduce((sum, section) => sum + section.foods.length, 0);
+  const searchResultSections = networkSections.filter(isSearchResultSection);
+  const searchResultCount = searchResultSections.reduce(
+    (sum, section) => sum + section.foods.length,
+    0
+  );
+  const lastSearchResultSectionId = searchResultSections[searchResultSections.length - 1]?.sourceId;
   const showSearchEmptyState = hasSearchQuery && !searchLoading && resultCount === 0;
 
   function openAddForm() {
@@ -828,9 +835,9 @@ export default function SearchScreen() {
                         />
                       ))}
                     </View>
-                    {section.sourceId === 'search-results' &&
+                    {section.sourceId === lastSearchResultSectionId &&
                       query.trim() &&
-                      section.foods.length >= foodResultLimit && (
+                      searchResultCount >= foodResultLimit && (
                         <TouchableOpacity
                           onPress={() =>
                             setFoodResultLimit((limit) => limit + FOOD_SEARCH_PAGE_SIZE)

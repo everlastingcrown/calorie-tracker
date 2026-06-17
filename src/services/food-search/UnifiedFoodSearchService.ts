@@ -7,6 +7,8 @@ import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/
 
 export type FoodSearchSourceId =
   | 'search-results'
+  | 'generic-foods'
+  | 'branded-foods'
   | 'my-foods'
   | 'bundled-foods'
   | 'usda'
@@ -36,7 +38,10 @@ export interface UnifiedFoodSearchResult {
 }
 
 type NetworkSource = {
-  sourceId: Exclude<FoodSearchSourceId, 'search-results' | 'my-foods' | 'bundled-foods'>;
+  sourceId: Exclude<
+    FoodSearchSourceId,
+    'search-results' | 'generic-foods' | 'branded-foods' | 'my-foods' | 'bundled-foods'
+  >;
   title: string;
   service: IFoodSearchService;
 };
@@ -122,6 +127,47 @@ function searchResultsSection(foods: Food[]): FoodSearchSection {
   };
 }
 
+function isBrandedFood(food: Food): boolean {
+  return food.source === 'branded_database' || food.source === 'openfoodfacts';
+}
+
+function splitSearchResultSections(foods: Food[]): FoodSearchSection[] {
+  const genericFoods = foods.filter((food) => !isBrandedFood(food));
+  const brandedFoods = foods.filter(isBrandedFood);
+  const sections: FoodSearchSection[] = [];
+
+  if (genericFoods.length > 0) {
+    sections.push({
+      sourceId: 'generic-foods',
+      title: 'Generic foods',
+      foods: genericFoods,
+      status: 'ready',
+      message: null,
+    });
+  }
+
+  if (brandedFoods.length > 0) {
+    sections.push({
+      sourceId: 'branded-foods',
+      title: 'Branded foods',
+      foods: brandedFoods,
+      status: 'ready',
+      message: null,
+    });
+  }
+
+  if (sections.length > 0) return sections;
+  return [searchResultsSection([])];
+}
+
+export function isSearchResultSection(section: Pick<FoodSearchSection, 'sourceId'>): boolean {
+  return (
+    section.sourceId === 'search-results' ||
+    section.sourceId === 'generic-foods' ||
+    section.sourceId === 'branded-foods'
+  );
+}
+
 function limitFoods(foods: Food[], limit: number | undefined): Food[] {
   return typeof limit === 'number' && limit >= 0 ? foods.slice(0, limit) : foods;
 }
@@ -166,7 +212,7 @@ export class UnifiedFoodSearchService {
     }
 
     if (typeof maxLocalResults === 'number' && personalResults.length >= maxLocalResults) {
-      return [searchResultsSection(personalResults)];
+      return splitSearchResultSections(personalResults);
     }
 
     const bundledMatches = filterFoodsByCountry(
@@ -179,11 +225,9 @@ export class UnifiedFoodSearchService {
       seenKeys
     );
 
-    return [
-      searchResultsSection(
-        limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults)
-      ),
-    ];
+    return splitSearchResultSections(
+      limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults)
+    );
   }
 
   async searchNetworkSections(
@@ -249,7 +293,7 @@ export class UnifiedFoodSearchService {
 
     return {
       sections: [
-        searchResultsSection(rankFoods(deduplicatedFoods, usageStats, q, userCountryCode)),
+        ...splitSearchResultSections(rankFoods(deduplicatedFoods, usageStats, q, userCountryCode)),
         ...unavailableSections,
       ],
       networkSkipped,
@@ -282,7 +326,7 @@ export class UnifiedFoodSearchService {
       countryFilterCode
     );
     return {
-      sections: networkResult.sections.some((section) => section.sourceId === 'search-results')
+      sections: networkResult.sections.some(isSearchResultSection)
         ? networkResult.sections
         : [...localSections, ...networkResult.sections],
       networkSkipped: networkResult.networkSkipped,

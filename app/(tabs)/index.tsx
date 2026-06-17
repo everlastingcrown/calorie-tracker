@@ -38,6 +38,7 @@ import {
 } from '@/utils/exerciseBurn';
 import {
   foodMatchesCountryFilter,
+  isSearchResultSection,
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
@@ -687,7 +688,7 @@ export default function DiaryScreen() {
   ]);
   const librarySearchSections = useMemo(
     () =>
-      libraryNetworkSections.some((section) => section.sourceId === 'search-results')
+      libraryNetworkSections.some(isSearchResultSection)
         ? libraryNetworkSections
         : [...libraryLocalSections, ...libraryNetworkSections],
     [libraryLocalSections, libraryNetworkSections]
@@ -696,6 +697,16 @@ export default function DiaryScreen() {
     () => librarySearchSections.reduce((sum, section) => sum + section.foods.length, 0),
     [librarySearchSections]
   );
+  const librarySearchResultSections = useMemo(
+    () => librarySearchSections.filter(isSearchResultSection),
+    [librarySearchSections]
+  );
+  const librarySearchResultCount = useMemo(
+    () => librarySearchResultSections.reduce((sum, section) => sum + section.foods.length, 0),
+    [librarySearchResultSections]
+  );
+  const lastLibrarySearchResultSectionId =
+    librarySearchResultSections[librarySearchResultSections.length - 1]?.sourceId;
   const showLibrarySearchEmptyState =
     libraryFoodQuery.trim().length > 0 && !librarySearchLoading && libraryResultCount === 0;
 
@@ -3075,9 +3086,9 @@ export default function DiaryScreen() {
                           <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
                             {section.foods.map(renderLibraryFoodSearchRow)}
                           </View>
-                          {section.sourceId === 'search-results' &&
+                          {section.sourceId === lastLibrarySearchResultSectionId &&
                             libraryFoodQuery.trim() &&
-                            section.foods.length >= libraryFoodResultLimit && (
+                            librarySearchResultCount >= libraryFoodResultLimit && (
                               <TouchableOpacity
                                 onPress={() =>
                                   setLibraryFoodResultLimit(
