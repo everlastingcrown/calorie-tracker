@@ -44,11 +44,11 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections.map((section) => section.sourceId)).toEqual(['search-results']);
+    expect(result.sections.map((section) => section.sourceId)).toEqual(['generic-foods']);
     expect(result.sections[0].foods).toEqual([apple]);
   });
 
-  it('returns sections for personal, bundled, USDA, and Open Food Facts sources', async () => {
+  it('splits generic and branded foods while preserving ranking inside each section', async () => {
     const bundledBanana: Food = {
       ...apple,
       id: 'ausnut-banana',
@@ -93,8 +93,12 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(result.sections.map((section) => section.sourceId)).toEqual(['search-results']);
-    expect(result.sections[0].foods).toEqual([apple, bundledBanana, offBeans, usdaPear]);
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'generic-foods',
+      'branded-foods',
+    ]);
+    expect(result.sections[0].foods).toEqual([apple, bundledBanana, usdaPear]);
+    expect(result.sections[1].foods).toEqual([offBeans]);
   });
 
   it('orders local and network results together by keyword relevance', async () => {
@@ -217,10 +221,14 @@ describe('UnifiedFoodSearchService', () => {
       userCountryCode: 'AU',
     });
 
-    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'generic-foods',
+      'branded-foods',
+    ]);
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual(['usda-yoghurt']);
+    expect(result.sections[1].foods.map((food) => food.id)).toEqual([
       'openfoodfacts-au-yoghurt',
       'openfoodfacts-us-yoghurt',
-      'usda-yoghurt',
     ]);
   });
 
@@ -266,10 +274,12 @@ describe('UnifiedFoodSearchService', () => {
       countryFilterCode: 'AU',
     });
 
-    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
-      'openfoodfacts-au-cereal',
-      'usda-cereal',
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'generic-foods',
+      'branded-foods',
     ]);
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual(['usda-cereal']);
+    expect(result.sections[1].foods.map((food) => food.id)).toEqual(['openfoodfacts-au-cereal']);
   });
 
   it('filters local personal and bundled foods by country when a country filter is active', () => {
@@ -397,7 +407,7 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections.map((section) => section.sourceId)).toEqual(['search-results']);
+    expect(sections.map((section) => section.sourceId)).toEqual(['generic-foods']);
     expect(sections[0].foods).toEqual([
       apple,
       {
