@@ -108,6 +108,12 @@ export interface BrandedFoodDatabaseStorage {
   install: (database: InstalledFoodDatabase, foods: Food[]) => void;
 }
 
+interface DownloadTextResult {
+  text: string;
+  receivedBytes: number;
+  expectedBytes: number | null;
+}
+
 function getManifestUrl(): string {
   if (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL) {
     return process.env.EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL;
@@ -122,7 +128,7 @@ function parseJson<Schema extends z.ZodTypeAny>(
 ): z.output<Schema> {
   try {
     return schema.parse(JSON.parse(text));
-  } catch (error) {
+  } catch {
     throw new Error(`${label} is invalid.`);
   }
 }
@@ -175,10 +181,14 @@ function normalizeFoods(
 
 async function readResponseText(
   response: Response,
-  onDownloadProgress: (receivedBytes: number) => void
-): Promise<string> {
+  expectedBytes: number | null,
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+): Promise<DownloadTextResult> {
   if (!response.body) {
-    return response.text();
+    const text = await response.text();
+    const receivedBytes = byteLength(text);
+    onDownloadProgress(receivedBytes, expectedBytes);
+    return { text, receivedBytes, expectedBytes };
   }
 
   const reader = response.body.getReader();
@@ -192,12 +202,74 @@ async function readResponseText(
     if (!value) continue;
 
     receivedBytes += value.byteLength;
-    onDownloadProgress(receivedBytes);
+    onDownloadProgress(receivedBytes, expectedBytes);
     chunks.push(decoder.decode(value, { stream: true }));
   }
 
   chunks.push(decoder.decode());
-  return chunks.join('');
+  const text = chunks.join('');
+  return { text, receivedBytes: byteLength(text), expectedBytes };
+}
+
+async function downloadTextWithFetch(
+  fetcher: typeof fetch,
+  url: string,
+  manifestSizeBytes: number | null,
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+): Promise<DownloadTextResult> {
+  const response = await fetcher(url);
+  if (!response.ok) throw new Error('download failed');
+
+  const contentLength = Number(response.headers.get('content-length'));
+  const expectedBytes =
+    Number.isFinite(contentLength) && contentLength > 0 ? contentLength : manifestSizeBytes;
+
+  return readResponseText(response, expectedBytes ?? null, onDownloadProgress);
+}
+
+function downloadTextWithXmlHttpRequest(
+  url: string,
+  manifestSizeBytes: number | null,
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+): Promise<DownloadTextResult> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let lastLoadedBytes = 0;
+    let lastTotalBytes: number | null = manifestSizeBytes;
+
+    xhr.open('GET', url);
+    xhr.responseType = 'text';
+    xhr.onprogress = (event) => {
+      lastLoadedBytes = event.loaded;
+      lastTotalBytes = event.lengthComputable && event.total > 0 ? event.total : manifestSizeBytes;
+      onDownloadProgress(lastLoadedBytes, lastTotalBytes);
+    };
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error('download failed'));
+        return;
+      }
+
+      const contentLength = Number(xhr.getResponseHeader('content-length'));
+      const expectedBytes =
+        Number.isFinite(contentLength) && contentLength > 0 ? contentLength : lastTotalBytes;
+      const text =
+        typeof xhr.responseText === 'string'
+          ? xhr.responseText
+          : typeof xhr.response === 'string'
+            ? xhr.response
+            : '';
+      const receivedBytes = byteLength(text);
+      if (receivedBytes !== lastLoadedBytes) {
+        onDownloadProgress(receivedBytes, expectedBytes ?? null);
+      }
+      resolve({ text, receivedBytes, expectedBytes: expectedBytes ?? null });
+    };
+    xhr.onerror = () => reject(new Error('download failed'));
+    xhr.ontimeout = () => reject(new Error('download failed'));
+    xhr.onabort = () => reject(new Error('download failed'));
+    xhr.send();
+  });
 }
 
 export class BrandedFoodDatabaseService {
@@ -205,6 +277,7 @@ export class BrandedFoodDatabaseService {
   private maxDownloadBytes: number;
   private repository?: BrandedFoodDatabaseStorage;
   private fetcher: typeof fetch;
+  private usesDefaultFetcher: boolean;
   private clock: () => Date;
 
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
@@ -212,6 +285,7 @@ export class BrandedFoodDatabaseService {
     this.maxDownloadBytes = options.maxDownloadBytes ?? DEFAULT_MAX_DOWNLOAD_BYTES;
     this.repository = options.repository;
     this.fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
+    this.usesDefaultFetcher = !options.fetcher;
     this.clock = options.clock ?? (() => new Date());
   }
 
@@ -239,23 +313,35 @@ export class BrandedFoodDatabaseService {
     }
 
     onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
-    const response = await this.fetcher(item.url);
-    if (!response.ok) throw new Error(`Could not download ${item.countryName} database.`);
-    const contentLength = Number(response.headers.get('content-length'));
-    const expectedBytes =
-      Number.isFinite(contentLength) && contentLength > 0 ? contentLength : item.sizeBytes;
+    let download: DownloadTextResult;
+    try {
+      download =
+        this.usesDefaultFetcher && Platform.OS !== 'web' && typeof XMLHttpRequest !== 'undefined'
+          ? await downloadTextWithXmlHttpRequest(
+              item.url,
+              item.sizeBytes ?? null,
+              (receivedBytes, totalBytes) => {
+                onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+              }
+            )
+          : await downloadTextWithFetch(
+              this.fetcher,
+              item.url,
+              item.sizeBytes ?? null,
+              (receivedBytes, totalBytes) => {
+                onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+              }
+            );
+    } catch {
+      throw new Error(`Could not download ${item.countryName} database.`);
+    }
+
+    const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
     if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
     }
 
-    const text = await readResponseText(response, (receivedBytes) => {
-      onProgress?.({
-        stage: 'downloading',
-        receivedBytes,
-        totalBytes: expectedBytes ?? null,
-      });
-    });
-    const receivedBytes = byteLength(text);
+    const { text, receivedBytes } = download;
     if (receivedBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
     }

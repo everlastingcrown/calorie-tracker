@@ -3,10 +3,6 @@ import { createHash } from 'crypto';
 
 test.describe('Data sources attribution', () => {
   test('opens the Settings About data sources screen', async ({ page }) => {
-    let releaseDownload: () => void = () => {};
-    const downloadReady = new Promise<void>((resolve) => {
-      releaseDownload = resolve;
-    });
     const databasePayload = JSON.stringify({
       foods: [
         {
@@ -25,6 +21,11 @@ test.describe('Data sources attribution', () => {
         },
       ],
     });
+    const firstDownloadChunk = databasePayload.slice(0, Math.floor(databasePayload.length / 2));
+    const secondDownloadChunk = databasePayload.slice(firstDownloadChunk.length);
+    const firstDownloadPercent = Math.round(
+      (Buffer.byteLength(firstDownloadChunk) / Buffer.byteLength(databasePayload)) * 100
+    );
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'calorie-tracker:app-preferences',
@@ -36,6 +37,48 @@ test.describe('Data sources attribution', () => {
         })
       );
     });
+    await page.addInitScript(
+      ({ bodyChunks, downloadUrl }) => {
+        const originalFetch = window.fetch.bind(window);
+
+        window.fetch = async (input, init) => {
+          const requestUrl =
+            typeof input === 'string'
+              ? input
+              : input instanceof Request
+                ? input.url
+                : String(input);
+
+          if (requestUrl !== downloadUrl) {
+            return originalFetch(input, init);
+          }
+
+          const encoder = new TextEncoder();
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(encoder.encode(bodyChunks[0]));
+                setTimeout(() => {
+                  controller.enqueue(encoder.encode(bodyChunks[1]));
+                  controller.close();
+                }, 500);
+              },
+            }),
+            {
+              status: 200,
+              headers: {
+                'content-length': String(bodyChunks.join('').length),
+                'content-type': 'application/json',
+              },
+            }
+          );
+        };
+      },
+      {
+        bodyChunks: [firstDownloadChunk, secondDownloadChunk],
+        downloadUrl: 'https://example.test/e2e-us-branded-foods.json',
+      }
+    );
     await page.route(
       'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
       async (route) => {
@@ -62,13 +105,6 @@ test.describe('Data sources attribution', () => {
         });
       }
     );
-    await page.route('https://example.test/e2e-us-branded-foods.json', async (route) => {
-      await downloadReady;
-      await route.fulfill({
-        contentType: 'application/json',
-        body: databasePayload,
-      });
-    });
 
     await page.goto('/');
     await page
@@ -114,10 +150,9 @@ test.describe('Data sources attribution', () => {
       .getByRole('button', { name: /download united states branded food database/i })
       .click();
 
-    await expect(page.getByText('Downloading... 0%')).toBeVisible();
     await expect(page.getByTestId('download-progress-off-us')).toBeVisible();
+    await expect(page.getByText(`Downloading... ${firstDownloadPercent}%`)).toBeVisible();
 
-    releaseDownload();
     await expect(page.getByText('Installed food-seed-2026-06-10 (1 foods)')).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
