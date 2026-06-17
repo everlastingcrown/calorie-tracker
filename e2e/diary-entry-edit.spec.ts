@@ -23,12 +23,12 @@ test.describe('Diary entry editing', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: /remove undo delete toast diary entry/i }).click();
 
-    await expect(page.getByText(/removed undo delete toast/i)).toBeVisible();
+    await expect(page.getByText(/entry removed/i)).toBeVisible();
     await expect(
       page.getByRole('button', { name: /edit undo delete toast diary entry/i })
     ).toHaveCount(0);
 
-    await page.getByRole('button', { name: /undo removing undo delete toast/i }).click();
+    await page.getByRole('button', { name: /undo removing diary entry/i }).click();
 
     await expect(
       page.getByRole('button', { name: /edit undo delete toast diary entry/i })

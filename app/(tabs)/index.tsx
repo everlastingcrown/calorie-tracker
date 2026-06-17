@@ -2341,12 +2341,12 @@ export default function DiaryScreen() {
           accessibilityLiveRegion="polite"
         >
           <Text className="flex-1 text-white dark:text-gray-900 font-medium" numberOfLines={1}>
-            Removed {deletedDiaryEntryUndo.food.name}
+            Entry removed
           </Text>
           <TouchableOpacity
             onPress={handleUndoDeleteEntry}
             className="ml-3 px-3 py-1.5 rounded-xl bg-emerald-500"
-            accessibilityLabel={`Undo removing ${deletedDiaryEntryUndo.food.name}`}
+            accessibilityLabel="Undo removing diary entry"
             accessibilityRole="button"
           >
             <Text className="text-white font-bold text-sm">Undo</Text>
