@@ -15,6 +15,27 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
+  test('restores a deleted diary entry with undo', async ({ page }) => {
+    await page.goto('/');
+
+    await addCustomFoodToDiary(page, 'Undo Delete Toast', '125', '100');
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: /remove undo delete toast diary entry/i }).click();
+
+    await expect(page.getByText(/entry removed/i)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /edit undo delete toast diary entry/i })
+    ).toHaveCount(0);
+
+    await page.getByRole('button', { name: /undo removing diary entry/i }).click();
+
+    await expect(
+      page.getByRole('button', { name: /edit undo delete toast diary entry/i })
+    ).toBeVisible();
+    await expect(page.getByText('125 kcal').first()).toBeVisible();
+  });
+
   test('updates the diary entry food, meal type, and quantity', async ({ page }) => {
     await page.goto('/');
 
