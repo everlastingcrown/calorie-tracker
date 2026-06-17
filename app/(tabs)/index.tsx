@@ -82,6 +82,7 @@ const DAY_SWIPE_MAX_VERTICAL_DRIFT = 48;
 const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
+const DELETE_UNDO_MS = 6000;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -200,6 +201,11 @@ function showDatabaseError(error: unknown, fallback: string): void {
 
 type EnrichedEntry = EatAgainEnrichedEntry;
 type EnrichedEntryWithMacros = EnrichedEntry & { macros: MacroTotals | null };
+
+interface DeletedDiaryEntryUndo {
+  entry: DiaryEntry;
+  food: Food;
+}
 
 interface RecentMealGroup extends BaseRecentMealGroup {
   entries: EnrichedEntryWithMacros[];
@@ -347,6 +353,9 @@ export default function DiaryScreen() {
   });
   const openedQuickAddLink = useRef(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
+  const [deletedDiaryEntryUndo, setDeletedDiaryEntryUndo] = useState<DeletedDiaryEntryUndo | null>(
+    null
+  );
   const [editQuantity, setEditQuantity] = useState('');
   const [editUnit, setEditUnit] = useState<ServingUnit>('g');
   const [editMealType, setEditMealType] = useState<MealType>('breakfast');
@@ -385,6 +394,7 @@ export default function DiaryScreen() {
   );
   const librarySearchRun = useRef(0);
   const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deletedDiaryEntryUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
@@ -425,6 +435,15 @@ export default function DiaryScreen() {
     }, msUntilMidnight);
     return () => clearTimeout(t);
   }, [today]);
+
+  useEffect(
+    () => () => {
+      if (deletedDiaryEntryUndoTimer.current) {
+        clearTimeout(deletedDiaryEntryUndoTimer.current);
+      }
+    },
+    []
+  );
 
   const loadDiaryScreenData = useCallback(
     (date: string) => {
@@ -1130,11 +1149,54 @@ export default function DiaryScreen() {
     setSelectedLibraryFood(null);
   }
 
-  function handleDeleteEntry(id: string) {
+  function clearDeletedDiaryEntryUndoTimer() {
+    if (deletedDiaryEntryUndoTimer.current) {
+      clearTimeout(deletedDiaryEntryUndoTimer.current);
+      deletedDiaryEntryUndoTimer.current = null;
+    }
+  }
+
+  function showDeletedDiaryEntryUndo(entry: DiaryEntry, food: Food) {
+    clearDeletedDiaryEntryUndoTimer();
+    setDeletedDiaryEntryUndo({ entry, food });
+    deletedDiaryEntryUndoTimer.current = setTimeout(() => {
+      setDeletedDiaryEntryUndo(null);
+      deletedDiaryEntryUndoTimer.current = null;
+    }, DELETE_UNDO_MS);
+  }
+
+  function handleUndoDeleteEntry() {
+    if (!deletedDiaryEntryUndo) return;
+
+    const { entry, food } = deletedDiaryEntryUndo;
+    try {
+      const foodStillLoaded = useFoodStore
+        .getState()
+        .allFoods.some((currentFood) => currentFood.id === food.id);
+      if (!foodStillLoaded) {
+        addFood(food);
+      }
+      addEntry(entry);
+      loadWeeklyData(selectedDate);
+      loadFoods();
+      loadFrequentAndRecent();
+    } catch (error) {
+      showDatabaseError(error, 'Could not restore entry. Please try again.');
+      return;
+    }
+
+    clearDeletedDiaryEntryUndoTimer();
+    setDeletedDiaryEntryUndo(null);
+  }
+
+  function handleDeleteEntry(entry: EnrichedEntryWithMacros) {
     const doDelete = () => {
       try {
-        removeEntry(id);
+        removeEntry(entry.id);
         loadWeeklyData(selectedDate);
+        loadFoods();
+        loadFrequentAndRecent();
+        showDeletedDiaryEntryUndo(entry, entry.food);
       } catch (error) {
         showDatabaseError(error, 'Could not delete entry. Please try again.');
       }
@@ -2116,7 +2178,7 @@ export default function DiaryScreen() {
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={() => handleDeleteEntry(e.id)}
+                          onPress={() => handleDeleteEntry(e)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityLabel={`Remove ${e.food.name} diary entry`}
                           accessibilityRole="button"
@@ -2265,6 +2327,32 @@ export default function DiaryScreen() {
       >
         <Text className="text-white text-xl font-bold">↯</Text>
       </TouchableOpacity>
+
+      {deletedDiaryEntryUndo && (
+        <View
+          className="absolute left-4 right-4 bottom-24 bg-gray-900 dark:bg-gray-100 rounded-2xl px-4 py-3 flex-row items-center"
+          style={{
+            elevation: 8,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.24,
+            shadowRadius: 6,
+          }}
+          accessibilityLiveRegion="polite"
+        >
+          <Text className="flex-1 text-white dark:text-gray-900 font-medium" numberOfLines={1}>
+            Removed {deletedDiaryEntryUndo.food.name}
+          </Text>
+          <TouchableOpacity
+            onPress={handleUndoDeleteEntry}
+            className="ml-3 px-3 py-1.5 rounded-xl bg-emerald-500"
+            accessibilityLabel={`Undo removing ${deletedDiaryEntryUndo.food.name}`}
+            accessibilityRole="button"
+          >
+            <Text className="text-white font-bold text-sm">Undo</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Quick-add calorie button */}
       <TouchableOpacity
