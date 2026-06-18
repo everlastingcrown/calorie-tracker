@@ -191,4 +191,22 @@ describe('computeKeywordRelevance', () => {
       computeKeywordRelevance(makeFood('a', 'Greek yoghurt with berries'), 'greek berries')
     ).toBeGreaterThan(0);
   });
+
+  it('matches minor typos in name tokens', () => {
+    expect(computeKeywordRelevance(makeFood('a', 'Greek yoghurt'), 'grek yogrt')).toBeGreaterThan(
+      0
+    );
+  });
+
+  it('matches brand, barcode, and serving description attributes', () => {
+    const food = makeFood('a', 'Breakfast cereal', {
+      brandName: 'Acme Pantry',
+      barcode: '012345678905',
+      servingDescription: '1 cup',
+    });
+
+    expect(computeKeywordRelevance(food, 'acme')).toBeGreaterThan(0);
+    expect(computeKeywordRelevance(food, '012345678905')).toBeGreaterThan(0);
+    expect(computeKeywordRelevance(food, 'cup')).toBeGreaterThan(0);
+  });
 });

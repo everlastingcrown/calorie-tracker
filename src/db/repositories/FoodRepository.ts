@@ -94,6 +94,14 @@ function escapeFtsToken(token: string): string {
   return token.replace(/"/g, '""');
 }
 
+function ftsTokenExpression(token: string): string {
+  const exactPrefix = `"${escapeFtsToken(token)}"*`;
+  if (token.length < 4) return exactPrefix;
+
+  const fuzzyPrefix = `"${escapeFtsToken(token.slice(0, 3))}"*`;
+  return `(${exactPrefix} OR ${fuzzyPrefix})`;
+}
+
 function foodSearchExpression(query: string): string | null {
   const tokens = query
     .toLowerCase()
@@ -105,7 +113,7 @@ function foodSearchExpression(query: string): string | null {
 
   if (tokens.length === 0) return null;
 
-  return tokens.map((token) => `"${escapeFtsToken(token)}"*`).join(' AND ');
+  return tokens.map(ftsTokenExpression).join(' AND ');
 }
 
 export class FoodRepository {

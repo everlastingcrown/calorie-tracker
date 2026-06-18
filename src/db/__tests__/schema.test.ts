@@ -204,20 +204,21 @@ describe('initialiseSchema', () => {
 
     const foodSearchIndexSql = (db.execSync as jest.Mock).mock.calls
       .map(([sql]) => sql as string)
-      .find((sql) => sql.includes('foods_fts'));
+      .find((sql) => sql.includes('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts'));
     expect(foodSearchIndexSql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
+    expect(foodSearchIndexSql).toContain('serving_description');
     expect(foodSearchIndexSql).toContain('CREATE TRIGGER IF NOT EXISTS foods_fts_insert');
     expect(db.execSync).toHaveBeenCalledWith("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
     expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'foods_fts_schema_version',
-      '1',
+      '2',
       expect.any(String),
     ]);
   });
 
-  it('does not rebuild the food FTS search index after the first migration', () => {
+  it('does not rebuild the food FTS search index after the current migration', () => {
     const db = createMockDb({
-      foodSearchIndexVersion: '1',
+      foodSearchIndexVersion: '2',
       userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
     });
 
@@ -226,6 +227,21 @@ describe('initialiseSchema', () => {
     expect(db.execSync).not.toHaveBeenCalledWith(
       "INSERT INTO foods_fts(foods_fts) VALUES('rebuild')"
     );
+  });
+
+  it('rebuilds a legacy food FTS search index after the indexed columns change', () => {
+    const db = createMockDb({
+      foodSearchIndexVersion: '1',
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const dropIndexSql = (db.execSync as jest.Mock).mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('DROP TABLE IF EXISTS foods_fts'));
+    expect(dropIndexSql).toContain('DROP TRIGGER IF EXISTS foods_fts_insert');
+    expect(db.execSync).toHaveBeenCalledWith("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
   });
 
   it('migrates legacy user profile rows away from calorie_target', () => {

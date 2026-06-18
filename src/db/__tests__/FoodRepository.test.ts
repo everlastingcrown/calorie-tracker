@@ -196,7 +196,7 @@ describe('FoodRepository', () => {
       const results = repo.search('chicken breast', 20, 40);
 
       expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('foods_fts'), [
-        '"chicken"* AND "breast"*',
+        '("chicken"* OR "chi"*) AND ("breast"* OR "bre"*)',
         'chicken breast',
         'chicken breast%',
         20,

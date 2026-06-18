@@ -160,43 +160,55 @@ function ensureAppPreferencesValueAllowsNull(db: SQLiteDatabase): void {
 }
 
 function ensureFoodSearchIndex(db: SQLiteDatabase): void {
+  const foodSearchIndexVersion = db.getFirstSync<AppPreferenceRow>(
+    "SELECT value FROM app_preferences WHERE key = 'foods_fts_schema_version'"
+  );
+  const needsIndexRebuild = foodSearchIndexVersion?.value !== '2';
+
+  if (needsIndexRebuild) {
+    db.execSync(`
+      DROP TRIGGER IF EXISTS foods_fts_insert;
+      DROP TRIGGER IF EXISTS foods_fts_delete;
+      DROP TRIGGER IF EXISTS foods_fts_update;
+      DROP TABLE IF EXISTS foods_fts;
+    `);
+  }
+
   db.execSync(`
     CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts USING fts5(
       name,
       brand_name,
+      serving_description,
       content='foods',
       content_rowid='rowid',
       tokenize='unicode61 remove_diacritics 2'
     );
 
     CREATE TRIGGER IF NOT EXISTS foods_fts_insert AFTER INSERT ON foods BEGIN
-      INSERT INTO foods_fts(rowid, name, brand_name)
-      VALUES (new.rowid, new.name, new.brand_name);
+      INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
+      VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
     END;
 
     CREATE TRIGGER IF NOT EXISTS foods_fts_delete AFTER DELETE ON foods BEGIN
-      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name)
-      VALUES ('delete', old.rowid, old.name, old.brand_name);
+      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
+      VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
     END;
 
     CREATE TRIGGER IF NOT EXISTS foods_fts_update AFTER UPDATE ON foods BEGIN
-      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name)
-      VALUES ('delete', old.rowid, old.name, old.brand_name);
-      INSERT INTO foods_fts(rowid, name, brand_name)
-      VALUES (new.rowid, new.name, new.brand_name);
+      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
+      VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
+      INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
+      VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
     END;
   `);
 
-  const foodSearchIndexVersion = db.getFirstSync<AppPreferenceRow>(
-    "SELECT value FROM app_preferences WHERE key = 'foods_fts_schema_version'"
-  );
-  if (foodSearchIndexVersion?.value === '1') return;
+  if (!needsIndexRebuild) return;
 
   db.execSync("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
   db.runSync(
     `INSERT OR REPLACE INTO app_preferences (key, value, updated_at)
      VALUES (?, ?, ?)`,
-    ['foods_fts_schema_version', '1', new Date().toISOString()]
+    ['foods_fts_schema_version', '2', new Date().toISOString()]
   );
 }
 
