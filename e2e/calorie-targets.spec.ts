@@ -33,7 +33,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await expect(page.getByText('Over target')).toBeVisible();
-    await expect(page.getByText('50 over')).toBeVisible();
+    await expect(page.getByText('50 over').first()).toBeVisible();
     await expect(page.getByText('110% of 500 kcal')).toBeVisible();
   });
 
