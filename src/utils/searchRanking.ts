@@ -7,6 +7,11 @@ export interface FoodUsageStat {
 
 const SAME_COUNTRY_SCORE_BONUS = 50;
 
+type SearchableFood = Pick<
+  Food,
+  'name' | 'brandName' | 'barcode' | 'servingDescription' | 'servingUnit'
+>;
+
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
   return normalised || null;
@@ -40,24 +45,82 @@ function searchTokens(value: string): string[] {
   return normaliseSearchText(value).split(' ').filter(Boolean);
 }
 
-export function computeKeywordRelevance(food: Pick<Food, 'name'>, query: string): number {
+function editDistanceWithin(a: string, b: string, maxDistance: number): boolean {
+  if (Math.abs(a.length - b.length) > maxDistance) return false;
+
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  const current = new Array<number>(b.length + 1);
+
+  for (let i = 1; i <= a.length; i += 1) {
+    current[0] = i;
+    let rowMinimum = current[0];
+
+    for (let j = 1; j <= b.length; j += 1) {
+      const substitutionCost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + substitutionCost
+      );
+      rowMinimum = Math.min(rowMinimum, current[j]);
+    }
+
+    if (rowMinimum > maxDistance) return false;
+
+    for (let j = 0; j <= b.length; j += 1) {
+      previous[j] = current[j];
+    }
+  }
+
+  return previous[b.length] <= maxDistance;
+}
+
+function fuzzyTokenMatchScore(fieldToken: string, queryToken: string): number {
+  if (fieldToken === queryToken) return 30;
+  if (fieldToken.startsWith(queryToken)) return 20;
+  if (fieldToken.includes(queryToken)) return 10;
+
+  if (queryToken.length < 4 || fieldToken.length < 4) return 0;
+  const maxDistance = queryToken.length >= 5 && fieldToken.length >= 5 ? 2 : 1;
+  return editDistanceWithin(fieldToken, queryToken, maxDistance) ? 8 : 0;
+}
+
+function fieldTokenScore(fieldValue: string | null | undefined, queryToken: string): number {
+  const fieldTokens = searchTokens(fieldValue ?? '');
+  if (fieldTokens.length === 0) return 0;
+  return Math.max(...fieldTokens.map((fieldToken) => fuzzyTokenMatchScore(fieldToken, queryToken)));
+}
+
+export function computeKeywordRelevance(food: SearchableFood, query: string): number {
   const name = normaliseSearchText(food.name);
+  const brandName = normaliseSearchText(food.brandName ?? '');
+  const barcode = normaliseSearchText(food.barcode ?? '');
+  const servingDescription = normaliseSearchText(
+    [food.servingDescription, food.servingUnit].filter(Boolean).join(' ')
+  );
   const normalizedQuery = normaliseSearchText(query);
   if (!name || !normalizedQuery) return 0;
 
   if (name === normalizedQuery) return 300;
   if (name.startsWith(normalizedQuery)) return 200;
   if (name.includes(normalizedQuery)) return 100;
+  if (barcode && barcode === normalizedQuery) return 220;
+  if (barcode && barcode.startsWith(normalizedQuery)) return 180;
+  if (brandName && brandName === normalizedQuery) return 160;
+  if (brandName && brandName.startsWith(normalizedQuery)) return 120;
+  if (brandName && brandName.includes(normalizedQuery)) return 80;
+  if (servingDescription && servingDescription.includes(normalizedQuery)) return 60;
 
   const queryTokens = searchTokens(normalizedQuery);
-  const nameTokens = searchTokens(name);
-  if (queryTokens.length === 0 || nameTokens.length === 0) return 0;
+  if (queryTokens.length === 0) return 0;
 
   const tokenScores: number[] = queryTokens.map((queryToken) => {
-    if (nameTokens.some((nameToken) => nameToken === queryToken)) return 30;
-    if (nameTokens.some((nameToken) => nameToken.startsWith(queryToken))) return 20;
-    if (nameTokens.some((nameToken) => nameToken.includes(queryToken))) return 10;
-    return 0;
+    return Math.max(
+      fieldTokenScore(name, queryToken),
+      fieldTokenScore(brandName, queryToken) * 0.75,
+      fieldTokenScore(barcode, queryToken) * 0.75,
+      fieldTokenScore(servingDescription, queryToken) * 0.5
+    );
   });
   const matchedScores = tokenScores.filter((score) => score > 0);
 
