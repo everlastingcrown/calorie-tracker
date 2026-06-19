@@ -1,4 +1,7 @@
 import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food } from '@/types';
+import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
+
+export { dateOffset } from '@/utils/date';
 
 export interface DailyCalorieTotal {
   date: string;
@@ -41,20 +44,6 @@ export interface WeeklyNutritionSummary {
   worstDay: WeeklyNutritionDay | null;
 }
 
-function toDate(date: string): Date {
-  return new Date(`${date}T00:00:00`);
-}
-
-function formatDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-export function dateOffset(date: string, days: number): string {
-  const d = toDate(date);
-  d.setDate(d.getDate() + days);
-  return formatDate(d);
-}
-
 export function getDateRange(endDate: string, days: number): string[] {
   const dates: string[] = [];
   for (let i = Math.max(1, days) - 1; i >= 0; i--) {
@@ -64,19 +53,19 @@ export function getDateRange(endDate: string, days: number): string[] {
 }
 
 export function getWeekDateRange(anchorDate: string): string[] {
-  const anchor = toDate(anchorDate);
+  const anchor = parseLocalDate(anchorDate);
   const day = anchor.getDay();
   anchor.setDate(anchor.getDate() - day);
-  return getDateRange(dateOffset(formatDate(anchor), 6), 7);
+  return getDateRange(dateOffset(formatLocalDate(anchor), 6), 7);
 }
 
 export function getMonthDateRange(anchorDate: string): string[] {
-  const anchor = toDate(anchorDate);
+  const anchor = parseLocalDate(anchorDate);
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
   const dates: string[] = [];
   for (const d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
-    dates.push(formatDate(d));
+    dates.push(formatLocalDate(d));
   }
   return dates;
 }

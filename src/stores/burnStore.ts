@@ -13,6 +13,7 @@ import {
   removeWebBurnEntry,
   updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
+import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
 import type { BurnEntry, DailyBurnTotal, HealthReading } from '@/types';
 
 interface ImportHealthReadingsOptions {
@@ -39,21 +40,6 @@ interface BurnState {
 }
 
 const deletedHealthBurnEntryIds = new Set<string>();
-
-function weekStartDate(endDate: string): string {
-  const start = new Date(endDate + 'T00:00:00');
-  start.setDate(start.getDate() - 6);
-  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
-}
-
-function localDateStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function isInWeek(date: string, endDate: string): boolean {
-  return date >= weekStartDate(endDate) && date <= endDate;
-}
 
 function healthBurnId(source: string, date: string): string {
   return `health-${source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`;
@@ -135,7 +121,7 @@ function findAllCalorieTotals(): DailyBurnTotal[] {
 
 export const useBurnStore = create<BurnState>((set) => ({
   entries: [],
-  selectedDate: localDateStr(),
+  selectedDate: localDateString(),
   weeklyEntries: [],
   historyEntries: [],
   historyCalorieTotals: [],

@@ -12,6 +12,7 @@ import {
   updateWebDiaryEntry,
 } from '@/stores/webDiaryEntries';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
+import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
 import type { DailyNutritionTotal, DiaryEntry } from '@/types';
 
 interface DiaryState {
@@ -28,21 +29,6 @@ interface DiaryState {
   clearAllEntries: () => void;
   loadWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
-}
-
-function localDateStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function weekStartDate(endDate: string): string {
-  const start = new Date(endDate + 'T00:00:00');
-  start.setDate(start.getDate() - 6);
-  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
-}
-
-function isInWeek(date: string, endDate: string): boolean {
-  return date >= weekStartDate(endDate) && date <= endDate;
 }
 
 function findAllEntries(): DiaryEntry[] {
@@ -97,7 +83,7 @@ function refreshNutritionTotalsForDates(
 
 export const useDiaryStore = create<DiaryState>((set) => ({
   entries: [],
-  selectedDate: localDateStr(),
+  selectedDate: localDateString(),
   weeklyEntries: [],
   historyEntries: [],
   historyNutritionTotals: [],

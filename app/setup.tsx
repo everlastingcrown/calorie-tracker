@@ -12,12 +12,8 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { localDateString } from '@/utils/date';
 import type { Target } from '@/types';
-
-function localDateStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -165,7 +161,7 @@ export default function SetupScreen() {
         proteinG: null,
         carbsG: null,
         fatG: null,
-        effectiveFrom: localDateStr(),
+        effectiveFrom: localDateString(),
       };
       saveTarget(target);
       await completeOnboarding();

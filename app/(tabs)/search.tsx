@@ -27,6 +27,7 @@ import {
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
+import { localDateString } from '@/utils/date';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
@@ -52,11 +53,6 @@ const MEAL_LABELS: Record<MealType, string> = {
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function todayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function showDatabaseError(error: unknown, fallback: string): void {
@@ -580,7 +576,7 @@ export default function SearchScreen() {
     const entry: DiaryEntry = {
       id: generateId(),
       foodId: quickAddFood.id,
-      date: todayStr(),
+      date: localDateString(),
       mealType: quickAddMealType,
       quantityG,
       servingQuantity,

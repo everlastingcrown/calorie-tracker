@@ -45,6 +45,7 @@ import {
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
 import { libraryFoodModalSheetStyle } from '@/utils/libraryFoodModalLayout';
+import { dateOffset, localDateString } from '@/utils/date';
 import {
   getEntryMacroTotals,
   getMacroSummary,
@@ -152,12 +153,6 @@ const MACRO_CONFIG: {
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function dateOffset(dateStr: string, days: number): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function formatDateLabel(date: string, today: string): string {
@@ -422,10 +417,7 @@ export default function DiaryScreen() {
   const loadedDiaryDate = useRef<string | null>(null);
   const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
   const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
-  const [today, setToday] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  });
+  const [today, setToday] = useState(() => localDateString());
 
   // Auto-update today at midnight
   useEffect(() => {
@@ -433,10 +425,7 @@ export default function DiaryScreen() {
     const msUntilMidnight =
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
     const t = setTimeout(() => {
-      const d = new Date();
-      setToday(
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      );
+      setToday(localDateString());
     }, msUntilMidnight);
     return () => clearTimeout(t);
   }, [today]);

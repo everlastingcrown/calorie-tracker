@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { getExistingGoogleNativeAccessToken } from '@/services/auth/GoogleNativeAuthService';
 import { useBurnStore } from '@/stores/burnStore';
+import { localDateString } from '@/utils/date';
 import { GoogleFitWebService } from './GoogleFitWebService';
 import { GarminHealthService, type GarminOAuthConfig } from './GarminHealthService';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
@@ -36,10 +37,6 @@ export interface HealthAutoSyncResult {
 
 export interface HealthAutoSyncOptions {
   force?: boolean;
-}
-
-function localDateStr(now = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 function getGoogleOAuthConfig(): GoogleOAuthConfig {
@@ -100,7 +97,7 @@ export class HealthAutoSyncService {
       return { skipped: true, results: [] };
     }
 
-    const date = localDateStr(now);
+    const date = localDateString(now);
     const activeProvider = await this.resolveActiveProvider();
     const results =
       activeProvider === 'garmin'
