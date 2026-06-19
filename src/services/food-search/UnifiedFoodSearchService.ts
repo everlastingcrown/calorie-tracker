@@ -1,4 +1,4 @@
-import { openFoodFactsService, usdaFoodService } from './index';
+import { openFoodFactsService } from './index';
 import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import type { IFoodSearchService } from './FoodSearchService';
 import { bundledFoodSeed } from '@/data/foodSeed';
@@ -11,7 +11,6 @@ export type FoodSearchSourceId =
   | 'branded-foods'
   | 'my-foods'
   | 'bundled-foods'
-  | 'usda'
   | 'openfoodfacts';
 
 export interface FoodSearchSection {
@@ -47,7 +46,6 @@ type NetworkSource = {
 };
 
 const DEFAULT_NETWORK_SOURCES: NetworkSource[] = [
-  { sourceId: 'usda', title: 'USDA Database', service: usdaFoodService },
   { sourceId: 'openfoodfacts', title: 'Open Food Facts', service: openFoodFactsService },
 ];
 

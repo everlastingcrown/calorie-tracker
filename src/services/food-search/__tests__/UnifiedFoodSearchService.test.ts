@@ -7,9 +7,6 @@ import type { FoodUsageStat } from '@/utils/searchRanking';
 
 jest.mock('../index', () => ({
   openFoodFactsService: {
-    findByBarcode: jest.fn(),
-  },
-  usdaFoodService: {
     search: jest.fn(),
     findByBarcode: jest.fn(),
   },
@@ -47,9 +44,15 @@ describe('UnifiedFoodSearchService', () => {
   });
 
   it('always includes personal foods first', async () => {
-    const usdaSearch = jest.fn().mockResolvedValue([remoteApple]);
+    const openFoodFactsSearch = jest.fn().mockResolvedValue([remoteApple]);
     const service = new UnifiedFoodSearchService(
-      [{ sourceId: 'usda', title: 'USDA Database', service: source(usdaSearch) }],
+      [
+        {
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
+          service: source(openFoodFactsSearch),
+        },
+      ],
       []
     );
 
@@ -89,8 +92,8 @@ describe('UnifiedFoodSearchService', () => {
     const service = new UnifiedFoodSearchService(
       [
         {
-          sourceId: 'usda',
-          title: 'USDA Database',
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
           service: source(jest.fn().mockResolvedValue([usdaPear])),
         },
         {
@@ -130,8 +133,8 @@ describe('UnifiedFoodSearchService', () => {
     const service = new UnifiedFoodSearchService(
       [
         {
-          sourceId: 'usda',
-          title: 'USDA Database',
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
           service: source(jest.fn().mockResolvedValue([networkExact])),
         },
       ],
@@ -387,9 +390,13 @@ describe('UnifiedFoodSearchService', () => {
   });
 
   it('skips network sources for empty queries', async () => {
-    const usdaSearch = jest.fn();
+    const openFoodFactsSearch = jest.fn();
     const service = new UnifiedFoodSearchService([
-      { sourceId: 'usda', title: 'USDA Database', service: source(usdaSearch) },
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(openFoodFactsSearch),
+      },
     ]);
 
     const result = await service.search({
@@ -399,7 +406,17 @@ describe('UnifiedFoodSearchService', () => {
     });
 
     expect(result.sections).toHaveLength(1);
-    expect(usdaSearch).not.toHaveBeenCalled();
+    expect(openFoodFactsSearch).not.toHaveBeenCalled();
+  });
+
+  it('uses only Open Food Facts as the default online search provider', async () => {
+    (openFoodFactsService.search as jest.Mock).mockResolvedValue([]);
+    const service = new UnifiedFoodSearchService();
+
+    const result = await service.searchNetworkSections('apple');
+
+    expect(result.sections.map((section) => section.sourceId)).not.toContain('usda');
+    expect(openFoodFactsService.search).toHaveBeenCalledWith('apple');
   });
 
   it('builds local sections synchronously with bundled seed results', () => {
@@ -476,9 +493,9 @@ describe('UnifiedFoodSearchService', () => {
     const service = new UnifiedFoodSearchService(
       [
         {
-          sourceId: 'usda',
-          title: 'USDA Database',
-          service: source(jest.fn().mockRejectedValue(new RateLimitError('USDA database'))),
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
+          service: source(jest.fn().mockRejectedValue(new RateLimitError('Open Food Facts'))),
         },
       ],
       []
@@ -491,10 +508,10 @@ describe('UnifiedFoodSearchService', () => {
     });
 
     expect(result.sections[1]).toMatchObject({
-      sourceId: 'usda',
+      sourceId: 'openfoodfacts',
       foods: [],
       status: 'unavailable',
-      message: 'USDA Database rate limit reached. Please wait a moment before searching again.',
+      message: 'Open Food Facts rate limit reached. Please wait a moment before searching again.',
     });
   });
 
@@ -525,8 +542,8 @@ describe('UnifiedFoodSearchService', () => {
     };
     const service = new UnifiedFoodSearchService([
       {
-        sourceId: 'usda',
-        title: 'USDA Database',
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
         service: source(jest.fn().mockResolvedValue([orange])),
       },
       {

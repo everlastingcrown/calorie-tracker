@@ -45,12 +45,6 @@ test.describe('Diary food database search', () => {
   });
 
   test('keeps seeded search results visible after submit', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ foods: [] }),
-      })
-    );
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
@@ -111,7 +105,7 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('test cereal');
 
-    await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
+    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /select test cereal/i })).toBeVisible();
     await expect(page.getByText('Acme Foods', { exact: true })).toBeVisible();
@@ -144,16 +138,17 @@ test.describe('Diary food database search', () => {
   });
 
   test('waits for explicit action before searching online food databases', async ({ page }) => {
-    let onlineSearchRequests = 0;
+    let usdaSearchRequests = 0;
+    let openFoodFactsSearchRequests = 0;
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => {
-      onlineSearchRequests += 1;
+      usdaSearchRequests += 1;
       return route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({ foods: [] }),
       });
     });
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) => {
-      onlineSearchRequests += 1;
+      openFoodFactsSearchRequests += 1;
       return route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({ products: [] }),
@@ -169,40 +164,37 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
     await expect(page.getByText('Searching food databases…')).toHaveCount(0);
     await page.waitForTimeout(600);
-    expect(onlineSearchRequests).toBe(0);
+    expect(usdaSearchRequests).toBe(0);
+    expect(openFoodFactsSearchRequests).toBe(0);
 
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();
-    expect(onlineSearchRequests).toBeGreaterThan(0);
+    expect(usdaSearchRequests).toBe(0);
+    expect(openFoodFactsSearchRequests).toBeGreaterThan(0);
   });
 
-  test('imports a USDA result and logs it to the diary', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          foods: [
-            {
-              fdcId: 12345,
-              description: 'TEST PEAR SLICES',
-              servingSize: 120,
-              servingSizeUnit: 'g',
-              foodNutrients: [
-                { nutrientId: 1008, value: 57 },
-                { nutrientId: 1003, value: 0.4 },
-                { nutrientId: 1005, value: 15 },
-                { nutrientId: 1004, value: 0.1 },
-              ],
-            },
-          ],
-        }),
-      })
-    );
+  test('imports an Open Food Facts result and logs it to the diary', async ({ page }) => {
+    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => route.abort());
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
+        body: JSON.stringify({
+          products: [
+            {
+              code: '12345',
+              product_name: 'Test Pear Slices',
+              serving_quantity: 120,
+              serving_size: '120 g',
+              nutriments: {
+                'energy-kcal_100g': 57,
+                proteins_100g: 0.4,
+                carbohydrates_100g: 15,
+                fat_100g: 0.1,
+              },
+            },
+          ],
+        }),
       })
     );
 
@@ -212,7 +204,7 @@ test.describe('Diary food database search', () => {
     await searchInput.fill('test pear slices');
     await searchInput.press('Enter');
 
-    await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
+    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
@@ -221,52 +213,7 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('68 kcal').first()).toBeVisible();
   });
 
-  test('reveals the result source from the result row', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          foods: [
-            {
-              fdcId: 12345,
-              description: 'TEST PEAR SLICES',
-              servingSize: 120,
-              servingSizeUnit: 'g',
-              foodNutrients: [{ nutrientId: 1008, value: 57 }],
-            },
-          ],
-        }),
-      })
-    );
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
-      })
-    );
-
-    await openChooseFromLibrary(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('test pear slices');
-    await searchInput.press('Enter');
-    const result = page.getByRole('button', { name: /select test pear slices/i });
-    await expect(result).toBeVisible();
-    await expect(page.getByText(/Source: USDA FoodData Central/)).toHaveCount(0);
-
-    await result.focus();
-    await expect(
-      page.getByText('Source: USDA FoodData Central (CC0 1.0 Universal (public domain))')
-    ).toBeVisible();
-  });
-
   test('reveals an Open Food Facts contribution link from the result row', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ foods: [] }),
-      })
-    );
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
@@ -304,49 +251,43 @@ test.describe('Diary food database search', () => {
   });
 
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          foods: [
-            {
-              fdcId: 12345,
-              description: 'APPLE SLICES',
-              servingSize: 120,
-              servingSizeUnit: 'g',
-              foodNutrients: [{ nutrientId: 1008, value: 57 }],
-            },
-            {
-              fdcId: 67890,
-              description: 'APPLE',
-              servingSize: 100,
-              servingSizeUnit: 'g',
-              foodNutrients: [{ nutrientId: 1008, value: 52 }],
-            },
-          ],
-        }),
-      })
-    );
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
+        body: JSON.stringify({
+          products: [
+            {
+              code: '12345',
+              product_name: 'Ranktest Apple slices',
+              serving_quantity: 120,
+              serving_size: '120 g',
+              nutriments: { 'energy-kcal_100g': 57 },
+            },
+            {
+              code: '67890',
+              product_name: 'Ranktest Apple',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              nutriments: { 'energy-kcal_100g': 52 },
+            },
+          ],
+        }),
       })
     );
 
     await openChooseFromLibrary(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('apple');
+    await searchInput.fill('ranktest apple');
     await searchInput.press('Enter');
-    await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
-    await expect(page.locator('[aria-label="Select Apple"]')).toBeVisible();
+    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
+    await expect(page.locator('[aria-label="Select Ranktest Apple"]')).toBeVisible();
 
     const resultLabels = await page
       .locator('[aria-label^="Select "]')
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
 
-    expect(resultLabels[0]).toBe('Select Apple');
+    expect(resultLabels[0]).toBe('Select Ranktest Apple');
   });
 
   test('filters food database results by the selected food country', async ({ page }) => {
@@ -361,27 +302,18 @@ test.describe('Diary food database search', () => {
         })
       );
     });
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          foods: [
-            {
-              fdcId: 12345,
-              description: 'COUNTRYLESS TEST CEREAL',
-              servingSize: 100,
-              servingSizeUnit: 'g',
-              foodNutrients: [{ nutrientId: 1008, value: 57 }],
-            },
-          ],
-        }),
-      })
-    );
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
           products: [
+            {
+              code: '000',
+              product_name: 'Countryless Test Cereal',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              nutriments: { 'energy-kcal_100g': 57 },
+            },
             {
               code: '111',
               product_name: 'AU Test Cereal',
@@ -422,12 +354,6 @@ test.describe('Diary food database search', () => {
   });
 
   test('shows an empty state when all databases return no results', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ foods: [] }),
-      })
-    );
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
