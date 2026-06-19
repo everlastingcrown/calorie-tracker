@@ -21,6 +21,7 @@ export interface Food {
   servingDescription?: string | null;
   servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
   barcode: string | null;
+  barcodes?: string[] | null;
   source: FoodSource;
   countryCode?: string | null;
   brandName?: string | null;

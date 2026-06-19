@@ -1,8 +1,19 @@
 import { UnifiedFoodSearchService } from '../UnifiedFoodSearchService';
+import { openFoodFactsService } from '../index';
 import { RateLimitError } from '../SearchErrors';
 import type { IFoodSearchService } from '../FoodSearchService';
 import type { Food } from '@/types';
 import type { FoodUsageStat } from '@/utils/searchRanking';
+
+jest.mock('../index', () => ({
+  openFoodFactsService: {
+    findByBarcode: jest.fn(),
+  },
+  usdaFoodService: {
+    search: jest.fn(),
+    findByBarcode: jest.fn(),
+  },
+}));
 
 const apple: Food = {
   id: 'local-apple',
@@ -31,6 +42,10 @@ function source(search: jest.Mock): IFoodSearchService {
 }
 
 describe('UnifiedFoodSearchService', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('always includes personal foods first', async () => {
     const usdaSearch = jest.fn().mockResolvedValue([remoteApple]);
     const service = new UnifiedFoodSearchService(
@@ -525,5 +540,56 @@ describe('UnifiedFoodSearchService', () => {
 
     expect(result.sections[0].foods).toEqual([localBarcodeFood, orange]);
     expect(result.sections).toHaveLength(1);
+  });
+
+  it('finds personal foods by any barcode in their barcode array', async () => {
+    const localFood: Food = {
+      ...apple,
+      id: 'local-milk',
+      name: 'Milk',
+      barcode: '0001112223334',
+      barcodes: ['0001112223334', '0001112223335'],
+    };
+    const service = new UnifiedFoodSearchService();
+
+    await expect(service.findByBarcode('0001112223335', [localFood])).resolves.toBe(localFood);
+    expect(openFoodFactsService.findByBarcode).not.toHaveBeenCalled();
+  });
+
+  it('finds bundled seed foods by secondary barcodes before remote lookup', async () => {
+    const seedFood: Food = {
+      ...apple,
+      id: 'off-seed-cereal',
+      name: 'Seed Cereal',
+      source: 'branded_database',
+      barcode: '9300000000010',
+      barcodes: ['9300000000010', '9300000000011'],
+    };
+    const service = new UnifiedFoodSearchService([], [seedFood]);
+
+    await expect(service.findByBarcode('9300000000011', [])).resolves.toBe(seedFood);
+    expect(openFoodFactsService.findByBarcode).not.toHaveBeenCalled();
+  });
+
+  it('falls back to primary barcode and then remote barcode lookup', async () => {
+    const remoteFood: Food = {
+      ...apple,
+      id: 'openfoodfacts-123',
+      source: 'openfoodfacts',
+      barcode: '123',
+    };
+    (openFoodFactsService.findByBarcode as jest.Mock).mockResolvedValue(remoteFood);
+    const seedFood: Food = {
+      ...apple,
+      id: 'off-seed-primary',
+      source: 'branded_database',
+      barcode: '9300000000020',
+      barcodes: [],
+    };
+    const service = new UnifiedFoodSearchService([], [seedFood]);
+
+    await expect(service.findByBarcode('9300000000020', [])).resolves.toBe(seedFood);
+    await expect(service.findByBarcode('123', [])).resolves.toBe(remoteFood);
+    expect(openFoodFactsService.findByBarcode).toHaveBeenCalledWith('123');
   });
 });
