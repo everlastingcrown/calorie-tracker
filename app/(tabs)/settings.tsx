@@ -65,6 +65,7 @@ import {
   type TargetCalculatorSex,
 } from '@/utils/calorieTargets';
 import { formatHealthSyncStatus } from '@/utils/healthSyncStatus';
+import { localDateString } from '@/utils/date';
 import {
   GoogleDriveSyncService,
   type GoogleDriveSyncStatus,
@@ -158,11 +159,6 @@ function getGarminOAuthConfig(): GarminOAuthConfig {
     dailyEndpoint: config.dailyEndpoint || undefined,
     scopes: config.scopes?.length ? config.scopes : DEFAULT_GARMIN_SCOPES,
   };
-}
-
-function localDateStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function generateId(): string {
@@ -449,7 +445,7 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     loadPreferences();
-    loadCurrentTarget(localDateStr());
+    loadCurrentTarget(localDateString());
     if (Platform.OS !== 'web') {
       getDailyReminderTime().then((time) => {
         if (time) {
@@ -519,7 +515,7 @@ export default function SettingsScreen() {
       proteinG,
       carbsG,
       fatG,
-      effectiveFrom: localDateStr(),
+      effectiveFrom: localDateString(),
     };
     saveTarget(target);
     setTargetOverride(null);
@@ -581,7 +577,7 @@ export default function SettingsScreen() {
       proteinG,
       carbsG,
       fatG,
-      effectiveFrom: localDateStr(),
+      effectiveFrom: localDateString(),
     });
     setTargetOverride(null);
     setProteinTargetOverride(null);
@@ -824,7 +820,7 @@ export default function SettingsScreen() {
     if (!(await canSwitchToHealthProvider('google_fit'))) return;
 
     if (Platform.OS !== 'web') {
-      const date = localDateStr();
+      const date = localDateString();
       setFitSyncing(true);
       setFitLastError(null);
       try {
@@ -863,7 +859,7 @@ export default function SettingsScreen() {
     async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
       if (!(await canSwitchToHealthProvider('google_fit'))) return;
 
-      const date = localDateStr();
+      const date = localDateString();
       setFitSyncing(true);
       setFitLastError(null);
       try {
@@ -904,7 +900,7 @@ export default function SettingsScreen() {
     async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
       if (!(await canSwitchToHealthProvider('garmin'))) return;
 
-      const date = localDateStr();
+      const date = localDateString();
       setGarminSyncing(true);
       setGarminLastError(null);
       try {

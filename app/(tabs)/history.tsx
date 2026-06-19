@@ -12,7 +12,6 @@ import {
   buildHistoryCsv,
   calculateDailyTotals,
   calculateDailyTotalsFromAggregates,
-  dateOffset,
   getDateRange,
   getHistoryDateRange,
   getHistoryDateRangeFromDates,
@@ -25,6 +24,7 @@ import {
   type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
 import { getTrendChartPoints, getTrendChartSegments } from '@/utils/trendChart';
+import { dateOffset, localDateString } from '@/utils/date';
 
 type TrendPeriod = 'week' | 'month';
 
@@ -32,11 +32,6 @@ const PERIOD_OPTIONS: { value: TrendPeriod; label: string; days: number }[] = [
   { value: 'week', label: 'Week', days: 7 },
   { value: 'month', label: 'Month', days: 30 },
 ];
-
-function localDateStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function formatShortDate(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
@@ -165,7 +160,7 @@ function TrendLineChart({
 
 export default function HistoryScreen() {
   const { isDark } = useResolvedTheme();
-  const today = useMemo(() => localDateStr(), []);
+  const today = useMemo(() => localDateString(), []);
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const [weekAnchor, setWeekAnchor] = useState(today);
