@@ -117,6 +117,30 @@ function filterFoodsByCountry(foods: Food[], countryFilterCode?: string | null):
   return foods.filter((food) => foodMatchesCountryFilter(food, countryFilterCode));
 }
 
+function normaliseBarcode(barcode: string): string {
+  return barcode.replace(/\D/g, '');
+}
+
+function foodBarcodes(food: Pick<Food, 'barcode' | 'barcodes'>): string[] {
+  const codes = new Set<string>();
+
+  for (const barcode of food.barcodes ?? []) {
+    const code = normaliseBarcode(barcode);
+    if (code) codes.add(code);
+  }
+
+  if (food.barcode) {
+    const code = normaliseBarcode(food.barcode);
+    if (code) codes.add(code);
+  }
+
+  return [...codes];
+}
+
+function foodMatchesBarcode(food: Pick<Food, 'barcode' | 'barcodes'>, barcode: string): boolean {
+  return foodBarcodes(food).includes(barcode);
+}
+
 function searchResultsSection(foods: Food[]): FoodSearchSection {
   return {
     sourceId: 'search-results',
@@ -334,11 +358,14 @@ export class UnifiedFoodSearchService {
   }
 
   async findByBarcode(barcode: string, personalFoods: Food[]): Promise<Food | null> {
-    const code = barcode.replace(/\D/g, '');
+    const code = normaliseBarcode(barcode);
     if (!code) return null;
 
-    const localMatch = personalFoods.find((food) => food.barcode === code);
+    const localMatch = personalFoods.find((food) => foodMatchesBarcode(food, code));
     if (localMatch) return localMatch;
+
+    const bundledMatch = this.bundledFoods.find((food) => foodMatchesBarcode(food, code));
+    if (bundledMatch) return bundledMatch;
 
     return openFoodFactsService.findByBarcode(code);
   }
