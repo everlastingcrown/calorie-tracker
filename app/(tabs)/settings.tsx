@@ -36,11 +36,6 @@ import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
-import {
-  clearStoredUsdaApiKey,
-  getStoredUsdaApiKey,
-  setStoredUsdaApiKey,
-} from '@/services/food-search/UsdaApiKeyStore';
 import { SUPPORTED_BRANDED_FOOD_COUNTRIES } from '@/services/food-database/supportedCountries';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -440,9 +435,6 @@ export default function SettingsScreen() {
     null
   );
   const confirmedHealthProviderSwitchRef = useRef<HealthSyncProvider | null>(null);
-  const [usdaApiKeyInput, setUsdaApiKeyInput] = useState('');
-  const [hasStoredUsdaApiKey, setHasStoredUsdaApiKey] = useState(false);
-
   useEffect(() => {
     loadPreferences();
     loadCurrentTarget(localDateString());
@@ -470,31 +462,7 @@ export default function SettingsScreen() {
       setGarminConnected((connected) => connected || Boolean(token));
     });
     getActiveHealthProvider().then(setActiveHealthProviderState);
-    getStoredUsdaApiKey().then((apiKey) => {
-      setHasStoredUsdaApiKey(Boolean(apiKey));
-      setUsdaApiKeyInput(apiKey ?? '');
-    });
   }, [garminService, loadCurrentTarget, loadPreferences]);
-
-  async function handleSaveUsdaApiKey() {
-    await setStoredUsdaApiKey(usdaApiKeyInput);
-    const storedKey = await getStoredUsdaApiKey();
-    setHasStoredUsdaApiKey(Boolean(storedKey));
-    setUsdaApiKeyInput(storedKey ?? '');
-    Alert.alert(
-      storedKey ? 'USDA API key saved' : 'USDA API key cleared',
-      storedKey
-        ? 'USDA searches will use your saved API key.'
-        : 'USDA searches will use the default demo key.'
-    );
-  }
-
-  async function handleClearUsdaApiKey() {
-    await clearStoredUsdaApiKey();
-    setHasStoredUsdaApiKey(false);
-    setUsdaApiKeyInput('');
-    Alert.alert('USDA API key cleared', 'USDA searches will use the default demo key.');
-  }
 
   function handleSaveTarget() {
     const calories = parseInt(inputValue, 10);
@@ -1601,45 +1569,7 @@ export default function SettingsScreen() {
             Food Database
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            Manage search keys, country ranking, and downloadable branded food databases.
-          </Text>
-          <Text className="text-sm font-medium mb-2" style={labelStyle}>
-            USDA API key
-          </Text>
-          <TextInput
-            className="rounded-xl px-4 py-3 mb-3"
-            style={inputStyle}
-            value={usdaApiKeyInput}
-            onChangeText={setUsdaApiKeyInput}
-            placeholder={hasStoredUsdaApiKey ? 'Saved USDA API key' : 'Optional USDA API key'}
-            placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            accessibilityLabel="USDA API key input"
-          />
-          <View className="flex-row mb-3">
-            <Pressable
-              onPress={handleSaveUsdaApiKey}
-              className="bg-emerald-600 rounded-xl py-3 px-4 items-center flex-1 mr-2"
-              accessibilityRole="button"
-              accessibilityLabel="Save USDA API key"
-            >
-              <Text className="text-white font-semibold text-sm">Save key</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleClearUsdaApiKey}
-              className="bg-gray-700 rounded-xl py-3 px-4 items-center flex-1 ml-2"
-              accessibilityRole="button"
-              accessibilityLabel="Clear USDA API key"
-            >
-              <Text className="text-white font-semibold text-sm">Clear key</Text>
-            </Pressable>
-          </View>
-          <Text className="text-xs text-gray-400 mb-3">
-            {hasStoredUsdaApiKey
-              ? 'A USDA API key is saved on this device.'
-              : 'No USDA API key saved. USDA searches use the default demo key.'}
+            Manage country ranking and downloadable branded food databases.
           </Text>
           <Pressable
             onPress={() => router.push('/settings/data-sources')}
