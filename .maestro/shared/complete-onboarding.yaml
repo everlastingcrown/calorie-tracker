@@ -1,3 +1,5 @@
+appId: com.calorietracker.app
+---
 - clearState
 - launchApp
 - assertVisible: 'Calorie Tracker'
