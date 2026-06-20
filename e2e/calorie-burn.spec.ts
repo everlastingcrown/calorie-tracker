@@ -15,9 +15,9 @@ test.describe('Calorie burn manual entry', () => {
 
     await expect(page.getByText('Walking').first()).toBeVisible();
     await expect(page.getByText('210 kcal').first()).toBeVisible();
-    await expect(page.getByText('0 intake')).toBeVisible();
-    await expect(page.getByText('210 burned')).toBeVisible();
-    await expect(page.getByText('-210 net')).toBeVisible();
+    await expect(page.getByText('0 kcal intake')).toBeVisible();
+    await expect(page.getByText('210 kcal burned')).toBeVisible();
+    await expect(page.getByText('-210 kcal net')).toBeVisible();
 
     await page.getByRole('button', { name: /Edit Walking exercise/i }).click();
     await page.getByLabel(/Exercise name input/i).fill('Evening walk');
@@ -27,8 +27,8 @@ test.describe('Calorie burn manual entry', () => {
 
     await expect(page.getByText('Evening walk').first()).toBeVisible();
     await expect(page.getByText('175 kcal').first()).toBeVisible();
-    await expect(page.getByText('175 burned')).toBeVisible();
-    await expect(page.getByText('-175 net')).toBeVisible();
+    await expect(page.getByText('175 kcal burned')).toBeVisible();
+    await expect(page.getByText('-175 kcal net')).toBeVisible();
 
     await page
       .getByRole('tab', { name: /history/i })
@@ -93,9 +93,9 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('Google Fit TDEE offset')).toBeVisible();
     await expect(
       page.getByText(
-        '1300 synced total calories - 1200 estimated TDEE to sync time = 100 kcal offset.'
+        '1300 kcal synced total - 1200 kcal estimated TDEE to sync time = 100 kcal offset.'
       )
     ).toBeVisible();
-    await expect(page.getByText('+100 burned')).toBeVisible();
+    await expect(page.getByText('+100 kcal burned')).toBeVisible();
   });
 });

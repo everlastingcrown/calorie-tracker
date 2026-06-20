@@ -38,7 +38,15 @@ describe('tdeeOffset', () => {
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1300 synced total calories - 1200 estimated TDEE to sync time = 100 kcal offset.'
+      '1300 kcal synced total - 1200 kcal estimated TDEE to sync time = 100 kcal offset.'
+    );
+  });
+
+  it('formats synced total explanations in the selected energy unit', () => {
+    const details = getBurnDisplayDetails(syncedTotalBurn(), 2400, 'metric');
+
+    expect(details.explanation).toBe(
+      '5439 kJ synced total - 5021 kJ estimated TDEE to sync time = 418 kJ offset.'
     );
   });
 

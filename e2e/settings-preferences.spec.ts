@@ -46,7 +46,12 @@ test.describe('Settings preferences', () => {
       'background-color',
       'rgb(31, 41, 55)'
     );
-    await page.getByText('Cancel').click();
+    await expect(page.getByText('Energy (kJ)')).toBeVisible();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('4184');
+    await page.getByRole('textbox', { name: /label input/i }).fill('metric unit snack');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+    await expect(page.getByText('metric unit snack')).toBeVisible();
+    await expect(page.getByText('4184 kJ').first()).toBeVisible();
 
     await page
       .getByRole('tab', { name: /history/i })

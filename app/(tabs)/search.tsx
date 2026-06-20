@@ -18,7 +18,7 @@ import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
-import { usePreferencesStore } from '@/stores/preferencesStore';
+import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
@@ -61,6 +61,22 @@ function showDatabaseError(error: unknown, fallback: string): void {
   Alert.alert('Database problem', formatDatabaseErrorMessage(error, fallback));
 }
 
+function energyUnitLabel(units: UnitPreference): string {
+  return units === 'metric' ? 'kJ' : 'kcal';
+}
+
+function formatEnergyValue(kcal: number, units: UnitPreference): string {
+  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
+}
+
+function preferredEnergyInputToKcal(value: number, units: UnitPreference): number {
+  return units === 'metric' ? value / 4.184 : value;
+}
+
+function formatEnergyPer100g(kcal: number, units: UnitPreference): string {
+  return `${formatEnergy(kcal, units)}/100g`;
+}
+
 interface FoodForm {
   name: string;
   caloriesPer100g: string;
@@ -90,6 +106,7 @@ interface FoodRowProps {
 }
 
 function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
+  const units = usePreferencesStore((state) => state.preferences.units);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -107,7 +124,7 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
           {food.name}
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
-          {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
+          {formatEnergyPer100g(food.caloriesPer100g, units)} · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
       </View>
@@ -187,6 +204,7 @@ function SourceFoodRow({
   onRevealSource,
   onImport,
 }: SourceFoodRowProps) {
+  const units = usePreferencesStore((state) => state.preferences.units);
   const displayBrand = brandedFoodDisplayBrand(food);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
@@ -215,7 +233,7 @@ function SourceFoodRow({
           </Text>
         )}
         <Text className="text-gray-400 text-xs mt-0.5">
-          {food.caloriesPer100g.toFixed(0)} kcal/100g · {servingDescription(food)}
+          {formatEnergyPer100g(food.caloriesPer100g, units)} · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
         <FoodSourceReveal food={food} visible={showSource} />
@@ -254,6 +272,7 @@ export default function SearchScreen() {
   const { addEntry } = useDiaryStore();
   const { loadSuggestionsForMeal } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
+  const units = usePreferencesStore((state) => state.preferences.units);
 
   const [query, setQuery] = useState('');
   const [foodResultLimit, setFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
@@ -416,7 +435,7 @@ export default function SearchScreen() {
     setEditingFood(food);
     setFoodForm({
       name: food.name,
-      caloriesPer100g: String(food.caloriesPer100g),
+      caloriesPer100g: formatEnergyValue(food.caloriesPer100g, units),
       proteinPer100g: food.proteinPer100g > 0 ? String(food.proteinPer100g) : '',
       carbsPer100g: food.carbsPer100g > 0 ? String(food.carbsPer100g) : '',
       fatPer100g: food.fatPer100g > 0 ? String(food.fatPer100g) : '',
@@ -428,11 +447,12 @@ export default function SearchScreen() {
 
   function handleSaveFood() {
     const name = foodForm.name.trim();
-    const caloriesPer100g = parseFloat(foodForm.caloriesPer100g);
-    if (!name || isNaN(caloriesPer100g) || caloriesPer100g < 0) {
-      Alert.alert('Invalid input', 'Name and calories are required.');
+    const enteredEnergyPer100g = parseFloat(foodForm.caloriesPer100g);
+    if (!name || isNaN(enteredEnergyPer100g) || enteredEnergyPer100g < 0) {
+      Alert.alert('Invalid input', 'Name and energy are required.');
       return;
     }
+    const caloriesPer100g = preferredEnergyInputToKcal(enteredEnergyPer100g, units);
     const proteinPer100g = parseFloat(foodForm.proteinPer100g) || 0;
     const carbsPer100g = parseFloat(foodForm.carbsPer100g) || 0;
     const fatPer100g = parseFloat(foodForm.fatPer100g) || 0;
@@ -929,7 +949,7 @@ export default function SearchScreen() {
             <View className="flex-row mb-4">
               <View className="flex-1 mr-2">
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  Calories / 100g *
+                  Energy ({energyUnitLabel(units)}) / 100g *
                 </Text>
                 <TextInput
                   className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
@@ -939,7 +959,7 @@ export default function SearchScreen() {
                   onChangeText={(v) => setFoodForm((f) => ({ ...f, caloriesPer100g: v }))}
                   keyboardType="numeric"
                   returnKeyType="next"
-                  accessibilityLabel="Calories per 100g"
+                  accessibilityLabel="Energy per 100g"
                 />
               </View>
               <View className="flex-1 ml-2">
@@ -1138,7 +1158,7 @@ export default function SearchScreen() {
             </Text>
             {quickAddFood && (
               <Text className="text-gray-400 text-sm mb-5">
-                {quickAddFood.caloriesPer100g.toFixed(0)} kcal per 100g
+                {formatEnergy(quickAddFood.caloriesPer100g, units)} per 100g
               </Text>
             )}
 
@@ -1191,7 +1211,7 @@ export default function SearchScreen() {
 
             {quickAddCalories !== null && (
               <Text className="text-gray-400 text-sm text-center mb-4">
-                = {quickAddCalories} kcal (
+                = {formatEnergy(quickAddCalories, units)} (
                 {formatServingAmount({
                   servingQuantity: parseFloat(quickAddQuantity),
                   servingUnit: quickAddUnit,
