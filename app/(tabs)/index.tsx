@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
+import { ClearableSearchInput } from '@/components/ClearableSearchInput';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -2958,8 +2959,9 @@ export default function DiaryScreen() {
               </TouchableOpacity>
             </View>
 
-            <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-2.5 text-gray-900 dark:text-gray-50 mb-1"
+            <ClearableSearchInput
+              containerClassName="relative mb-1"
+              inputClassName="bg-gray-100 dark:bg-gray-700 rounded-xl pl-4 pr-11 py-2.5 text-gray-900 dark:text-gray-50"
               placeholder="Search foods"
               placeholderTextColor="#9ca3af"
               value={libraryFoodQuery}
@@ -2968,6 +2970,8 @@ export default function DiaryScreen() {
               returnKeyType="search"
               onSubmitEditing={submitLibraryFoodSearch}
               accessibilityLabel="Search food databases"
+              clearAccessibilityLabel="Clear food search"
+              clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
             />
             <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2">
               Local foods appear as you type. Use Search online for food databases.

@@ -44,6 +44,24 @@ test.describe('Diary food database search', () => {
     ).toBeVisible();
   });
 
+  test('clears the add food search box', async ({ page }) => {
+    await finishOnboardingWithSeedFoods(page);
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('banana cavendish');
+    await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /clear food search/i }).click();
+
+    await expect(searchInput).toHaveValue('');
+    await expect(page.getByRole('button', { name: /clear food search/i })).toHaveCount(0);
+    await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /search online food databases/i })).toHaveCount(
+      0
+    );
+  });
+
   test('keeps seeded search results visible after submit', async ({ page }) => {
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({

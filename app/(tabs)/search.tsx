@@ -11,8 +11,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ClearableSearchInput } from '@/components/ClearableSearchInput';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
+import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
@@ -236,6 +238,7 @@ function SourceFoodRow({
 }
 
 export default function SearchScreen() {
+  const { isDark } = useResolvedTheme();
   const {
     foods,
     loadFoods,
@@ -616,20 +619,21 @@ export default function SearchScreen() {
       <View className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 pt-3 pb-3">
         <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-3">Food Library</Text>
         <View className="flex-row items-center">
-          <View className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2.5">
-            <TextInput
-              className="text-gray-900 dark:text-gray-50"
-              placeholder="Search foods..."
-              placeholderTextColor="#9ca3af"
-              value={query}
-              onChangeText={handleQueryChange}
-              autoCapitalize="none"
-              returnKeyType="search"
-              onSubmitEditing={submitFoodSearch}
-              clearButtonMode="while-editing"
-              accessibilityLabel="Search foods"
-            />
-          </View>
+          <ClearableSearchInput
+            containerClassName="relative flex-1 bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2.5"
+            inputClassName="pr-8 text-gray-900 dark:text-gray-50"
+            placeholder="Search foods..."
+            placeholderTextColor="#9ca3af"
+            value={query}
+            onChangeText={handleQueryChange}
+            autoCapitalize="none"
+            returnKeyType="search"
+            onSubmitEditing={submitFoodSearch}
+            clearButtonMode="while-editing"
+            accessibilityLabel="Search foods"
+            clearAccessibilityLabel="Clear food search"
+            clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
+          />
           <TouchableOpacity
             onPress={() => {
               setBarcodeError(null);
