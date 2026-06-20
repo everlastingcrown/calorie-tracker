@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
 import { getDatabase } from '@/db/database';
 import type { Food, InstalledFoodDatabase } from '@/types';
@@ -272,6 +273,50 @@ function downloadTextWithXmlHttpRequest(
   });
 }
 
+async function downloadTextWithFileSystem(
+  url: string,
+  manifestSizeBytes: number | null,
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+): Promise<DownloadTextResult> {
+  if (!FileSystem.cacheDirectory) throw new Error('download failed');
+
+  const fileUri = `${FileSystem.cacheDirectory}branded-food-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2)}.json`;
+  let expectedBytes = manifestSizeBytes;
+
+  try {
+    const download = FileSystem.createDownloadResumable(
+      url,
+      fileUri,
+      {},
+      ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
+        expectedBytes =
+          totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : manifestSizeBytes;
+        onDownloadProgress(totalBytesWritten, expectedBytes);
+      }
+    );
+    const result = await download.downloadAsync();
+    if (!result || result.status < 200 || result.status >= 300) {
+      throw new Error('download failed');
+    }
+
+    const contentLength = Number(
+      result.headers['content-length'] ?? result.headers['Content-Length']
+    );
+    if (Number.isFinite(contentLength) && contentLength > 0) {
+      expectedBytes = contentLength;
+    }
+
+    const text = await FileSystem.readAsStringAsync(result.uri);
+    const receivedBytes = byteLength(text);
+    onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
+    return { text, receivedBytes, expectedBytes: expectedBytes ?? null };
+  } finally {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+  }
+}
+
 export class BrandedFoodDatabaseService {
   private manifestUrl: string;
   private maxDownloadBytes: number;
@@ -316,22 +361,35 @@ export class BrandedFoodDatabaseService {
     let download: DownloadTextResult;
     try {
       download =
-        this.usesDefaultFetcher && Platform.OS !== 'web' && typeof XMLHttpRequest !== 'undefined'
-          ? await downloadTextWithXmlHttpRequest(
+        this.usesDefaultFetcher &&
+        Platform.OS !== 'web' &&
+        FileSystem.cacheDirectory &&
+        typeof FileSystem.createDownloadResumable === 'function'
+          ? await downloadTextWithFileSystem(
               item.url,
               item.sizeBytes ?? null,
               (receivedBytes, totalBytes) => {
                 onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
               }
             )
-          : await downloadTextWithFetch(
-              this.fetcher,
-              item.url,
-              item.sizeBytes ?? null,
-              (receivedBytes, totalBytes) => {
-                onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-              }
-            );
+          : this.usesDefaultFetcher &&
+              Platform.OS !== 'web' &&
+              typeof XMLHttpRequest !== 'undefined'
+            ? await downloadTextWithXmlHttpRequest(
+                item.url,
+                item.sizeBytes ?? null,
+                (receivedBytes, totalBytes) => {
+                  onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+                }
+              )
+            : await downloadTextWithFetch(
+                this.fetcher,
+                item.url,
+                item.sizeBytes ?? null,
+                (receivedBytes, totalBytes) => {
+                  onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+                }
+              );
     } catch {
       throw new Error(`Could not download ${item.countryName} database.`);
     }

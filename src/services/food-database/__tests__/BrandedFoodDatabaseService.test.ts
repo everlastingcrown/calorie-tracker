@@ -1,6 +1,15 @@
+import { Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseService } from '../BrandedFoodDatabaseService';
 import { sha256Hex } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
+
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: null,
+  createDownloadResumable: jest.fn(),
+  readAsStringAsync: jest.fn(),
+  deleteAsync: jest.fn(async () => undefined),
+}));
 
 const databasePayload = JSON.stringify({
   foods: [
@@ -88,6 +97,22 @@ function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock } {
 }
 
 describe('BrandedFoodDatabaseService', () => {
+  const originalPlatformOS = Platform.OS;
+
+  function setPlatformOS(os: typeof Platform.OS): void {
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      get: () => os,
+    });
+  }
+
+  beforeEach(() => {
+    setPlatformOS(originalPlatformOS);
+    jest.mocked(FileSystem.createDownloadResumable).mockReset();
+    jest.mocked(FileSystem.readAsStringAsync).mockReset();
+    jest.mocked(FileSystem.deleteAsync).mockResolvedValue(undefined);
+  });
+
   it('fetches and validates a branded database manifest', async () => {
     const fetcher = jest.fn().mockResolvedValue(
       response(
@@ -236,6 +261,7 @@ describe('BrandedFoodDatabaseService', () => {
   });
 
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
+    setPlatformOS('ios');
     const repository = storage();
     const originalXmlHttpRequest = global.XMLHttpRequest;
     const progress = jest.fn();
@@ -310,6 +336,89 @@ describe('BrandedFoodDatabaseService', () => {
       totalBytes: databasePayload.length,
     });
     expect(repository.install).toHaveBeenCalled();
+  });
+
+  it('reports Android file-system download progress before validating', async () => {
+    jest.resetModules();
+    const createDownloadResumable = jest.fn();
+    const readAsStringAsync = jest.fn();
+    const deleteAsync = jest.fn(async () => undefined);
+    jest.doMock('react-native', () => ({
+      Platform: { OS: 'android' },
+    }));
+    jest.doMock('expo-file-system/legacy', () => ({
+      cacheDirectory: 'file:///cache/',
+      createDownloadResumable,
+      readAsStringAsync,
+      deleteAsync,
+    }));
+    jest.doMock('@/db/repositories/BrandedFoodDatabaseRepository', () => ({
+      BrandedFoodDatabaseRepository: jest.fn(),
+    }));
+    jest.doMock('@/db/database', () => ({
+      getDatabase: jest.fn(),
+    }));
+    const { BrandedFoodDatabaseService: AndroidBrandedFoodDatabaseService } =
+      require('../BrandedFoodDatabaseService') as typeof import('../BrandedFoodDatabaseService');
+    const repository = storage();
+    const progress = jest.fn();
+    createDownloadResumable.mockImplementation((_url, fileUri, _options, callback) => {
+      return {
+        downloadAsync: async () => {
+          callback?.({
+            totalBytesWritten: 20,
+            totalBytesExpectedToWrite: databasePayload.length,
+          });
+          callback?.({
+            totalBytesWritten: databasePayload.length,
+            totalBytesExpectedToWrite: databasePayload.length,
+          });
+          return {
+            uri: fileUri,
+            status: 200,
+            headers: { 'content-length': String(databasePayload.length) },
+            md5: null,
+          };
+        },
+      };
+    });
+    readAsStringAsync.mockResolvedValue(databasePayload);
+    const service = new AndroidBrandedFoodDatabaseService({
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+
+    await service.install(
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      },
+      progress
+    );
+
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'downloading',
+      receivedBytes: 20,
+      totalBytes: databasePayload.length,
+    });
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'downloading',
+      receivedBytes: databasePayload.length,
+      totalBytes: databasePayload.length,
+    });
+    expect(deleteAsync).toHaveBeenCalledWith(expect.stringContaining('branded-food-'), {
+      idempotent: true,
+    });
+    expect(repository.install).toHaveBeenCalled();
+    jest.dontMock('react-native');
+    jest.dontMock('expo-file-system/legacy');
   });
 
   it('allows current release assets larger than the old 100 MB cap', async () => {
