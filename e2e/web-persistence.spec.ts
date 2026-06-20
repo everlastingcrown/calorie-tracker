@@ -22,7 +22,7 @@ test.describe('Web persistence', () => {
     await page.reload();
 
     await expect(page.getByText('reload snack')).toBeVisible();
-    await expect(page.getByText('350 remaining')).toBeVisible();
+    await expect(page.getByText('350 kcal remaining')).toBeVisible();
     await page
       .getByRole('tab', { name: /settings/i })
       .first()

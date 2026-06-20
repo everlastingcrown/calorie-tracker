@@ -16,14 +16,14 @@ test.describe('Calorie targets', () => {
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByText('0% of 500 kcal')).toBeVisible();
-    await expect(page.getByText('500 remaining')).toBeVisible();
+    await expect(page.getByText('500 kcal remaining')).toBeVisible();
 
     await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('450');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await expect(page.getByText('Approaching')).toBeVisible();
-    await expect(page.getByText('50 remaining')).toBeVisible();
+    await expect(page.getByText('50 kcal remaining')).toBeVisible();
     await expect(page.getByText('90% of 500 kcal')).toBeVisible();
     await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
@@ -33,7 +33,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await expect(page.getByText('Over target')).toBeVisible();
-    await expect(page.getByText('50 over').first()).toBeVisible();
+    await expect(page.getByText('50 kcal over').first()).toBeVisible();
     await expect(page.getByText('110% of 500 kcal')).toBeVisible();
   });
 
