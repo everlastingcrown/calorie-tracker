@@ -1,9 +1,11 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 
 interface SuggestionChipProps {
   foodName: string;
   quantityG: number;
   calories: number;
+  units?: UnitPreference;
   onAdd: () => void;
   onDismiss: () => void;
 }
@@ -35,6 +37,7 @@ export function SuggestionChip({
   foodName,
   quantityG,
   calories,
+  units = 'imperial',
   onAdd,
   onDismiss,
 }: SuggestionChipProps) {
@@ -54,7 +57,7 @@ export function SuggestionChip({
           {foodName}
         </Text>
         <Text className="text-xs text-emerald-600 mt-0.5">
-          {quantityG}g · {calories} kcal
+          {quantityG}g · {formatEnergy(calories, units)}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity

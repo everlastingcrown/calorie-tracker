@@ -1,4 +1,5 @@
 import type { BurnEntry } from '@/types';
+import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 
 export interface BurnDisplayDetails {
   displayCalories: number;
@@ -45,7 +46,8 @@ export function interpolateTdeeToSyncTime(
 
 export function getBurnDisplayDetails(
   entry: BurnEntry,
-  dailyTdee: number | null
+  dailyTdee: number | null,
+  units: UnitPreference = 'imperial'
 ): BurnDisplayDetails {
   const rawCalories = Math.round(entry.caloriesBurned);
   const isSyncedTotal = entry.sourceType === 'synced_total_calories';
@@ -85,7 +87,10 @@ export function getBurnDisplayDetails(
     interpolatedTdee: interpolated.calories,
     syncRatio: interpolated.ratio,
     syncedAt,
-    explanation: `${rawCalories} synced total calories - ${interpolated.calories} estimated TDEE to sync time = ${displayCalories} kcal offset.`,
+    explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
+      interpolated.calories,
+      units
+    )} estimated TDEE to sync time = ${formatEnergy(displayCalories, units)} offset.`,
   };
 }
 

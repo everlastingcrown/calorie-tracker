@@ -227,9 +227,9 @@ function parsePositiveNumber(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function formatSignedCalories(value: number): string {
-  if (value === 0) return '0 kcal/day';
-  return `${value > 0 ? '+' : '-'}${Math.abs(value)} kcal/day`;
+function formatSignedEnergy(value: number, units: UnitPreference): string {
+  if (value === 0) return `${formatEnergy(0, units)}/day`;
+  return `${value > 0 ? '+' : '-'}${formatEnergy(Math.abs(value), units)}/day`;
 }
 
 async function readLastExportDate(): Promise<string | null> {
@@ -1386,11 +1386,14 @@ export default function SettingsScreen() {
               {calculatorResult && (
                 <View className="mt-3 rounded-xl px-3 py-3" style={inputStyle}>
                   <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                    Recommended target: {calculatorResult.targetCalories} kcal/day
+                    Recommended target:{' '}
+                    {formatEnergy(calculatorResult.targetCalories, preferences.units)}
+                    /day
                   </Text>
                   <Text className="text-xs text-gray-400">
-                    BMR {calculatorResult.bmr} kcal/day · Maintenance {calculatorResult.tdee}{' '}
-                    kcal/day · Adjustment {formatSignedCalories(calculatorResult.dailyAdjustment)}
+                    BMR {formatEnergy(calculatorResult.bmr, preferences.units)}/day · Maintenance{' '}
+                    {formatEnergy(calculatorResult.tdee, preferences.units)}/day · Adjustment{' '}
+                    {formatSignedEnergy(calculatorResult.dailyAdjustment, preferences.units)}
                   </Text>
                   <Pressable
                     onPress={handleApplyCalculatedTarget}

@@ -8,6 +8,7 @@ import { useDiaryStore } from '@/stores/diaryStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
 import {
   buildHistoryCsv,
   calculateDailyTotals,
@@ -58,16 +59,20 @@ function formatMacroGrams(value: number): string {
   return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
 }
 
-function formatTargetDifference(difference: number | null): string {
+function formatEnergyValue(kcal: number, units: UnitPreference): string {
+  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
+}
+
+function formatTargetDifference(difference: number | null, units: UnitPreference): string {
   if (difference === null) return 'No target set';
   if (difference === 0) return 'On target';
   const direction = difference > 0 ? 'over' : 'under';
-  return `${Math.abs(difference)} kcal ${direction} target`;
+  return `${formatEnergy(Math.abs(difference), units)} ${direction} target`;
 }
 
-function formatBestWorstDay(day: WeeklyNutritionDay | null): string {
+function formatBestWorstDay(day: WeeklyNutritionDay | null, units: UnitPreference): string {
   if (!day) return 'No logged days';
-  return `${formatShortDate(day.date)} · ${day.calories} kcal`;
+  return `${formatShortDate(day.date)} · ${formatEnergy(day.calories, units)}`;
 }
 
 function downloadWebCsv(csv: string, filename: string): void {
@@ -83,9 +88,11 @@ function downloadWebCsv(csv: string, filename: string): void {
 function TrendLineChart({
   data,
   targetCalories,
+  units,
 }: {
   data: DailyCalorieTotal[];
   targetCalories: number | null;
+  units: UnitPreference;
 }) {
   const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
   const { minCalories, maxCalories, points } = useMemo(
@@ -136,7 +143,10 @@ function TrendLineChart({
       {points.map((point) => (
         <View
           key={point.date}
-          accessibilityLabel={`${formatShortDate(point.date)} ${point.calories} calories`}
+          accessibilityLabel={`${formatShortDate(point.date)} ${formatEnergy(
+            point.calories,
+            units
+          )}`}
           className="absolute h-3 w-3 rounded-full border-2 border-white bg-emerald-600"
           style={{
             left: `${point.xPercent}%`,
@@ -172,6 +182,7 @@ export default function HistoryScreen() {
   } = useBurnStore();
   const { allFoods, loadFoods } = useFoodStore();
   const { currentTarget, loadCurrentTarget } = useTargetsStore();
+  const units = usePreferencesStore((state) => state.preferences.units);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -364,7 +375,7 @@ export default function HistoryScreen() {
           testID="history-trend-card"
         >
           <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
-          <TrendLineChart data={periodTotals} targetCalories={targetCalories} />
+          <TrendLineChart data={periodTotals} targetCalories={targetCalories} units={units} />
         </View>
 
         <View
@@ -406,10 +417,10 @@ export default function HistoryScreen() {
                 Average daily calories
               </Text>
               <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
-                {weeklyNutritionSummary.averageCalories}
+                {formatEnergyValue(weeklyNutritionSummary.averageCalories, units)}
               </Text>
               <Text className="text-xs text-gray-500 dark:text-gray-400">
-                {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference)}
+                {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference, units)}
               </Text>
             </View>
             <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
@@ -431,7 +442,10 @@ export default function HistoryScreen() {
             {weeklyNutritionSummary.days.map((day) => (
               <View key={day.date} className="flex-1 items-center justify-end">
                 <View
-                  accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} calories`}
+                  accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
+                    day.calories,
+                    units
+                  )}`}
                   className="w-full rounded-t bg-emerald-500"
                   style={{
                     height: `${Math.max(3, (day.calories / maxWeeklyCalories) * 100)}%`,
@@ -451,13 +465,13 @@ export default function HistoryScreen() {
             <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
               <Text className="text-xs text-gray-500 dark:text-gray-400">Best day</Text>
               <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                {formatBestWorstDay(weeklyNutritionSummary.bestDay)}
+                {formatBestWorstDay(weeklyNutritionSummary.bestDay, units)}
               </Text>
             </View>
             <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
               <Text className="text-xs text-gray-500 dark:text-gray-400">Worst day</Text>
               <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                {formatBestWorstDay(weeklyNutritionSummary.worstDay)}
+                {formatBestWorstDay(weeklyNutritionSummary.worstDay, units)}
               </Text>
             </View>
           </View>
@@ -467,9 +481,11 @@ export default function HistoryScreen() {
           <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
             <Text className="text-sm text-gray-500 dark:text-gray-400">Daily average</Text>
             <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
-              {summary.averageCalories}
+              {formatEnergyValue(summary.averageCalories, units)}
             </Text>
-            <Text className="text-xs text-gray-500 dark:text-gray-400">calories</Text>
+            <Text className="text-xs text-gray-500 dark:text-gray-400">
+              {units === 'metric' ? 'kJ' : 'kcal'}
+            </Text>
           </View>
           <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
             <Text className="text-sm text-gray-500 dark:text-gray-400">Target streak</Text>
@@ -490,7 +506,7 @@ export default function HistoryScreen() {
           <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
             <Text className="text-sm text-gray-500 dark:text-gray-400">Period total</Text>
             <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
-              {summary.totalCalories}
+              {formatEnergy(summary.totalCalories, units)}
             </Text>
           </View>
         </View>
@@ -537,7 +553,10 @@ export default function HistoryScreen() {
               return (
                 <View key={day.date} className="w-[14.285%] p-1">
                   <View
-                    accessibilityLabel={`${formatShortDate(day.date)} ${day.calories} net calories`}
+                    accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
+                      day.calories,
+                      units
+                    )} net`}
                     className="aspect-square items-center justify-center rounded border border-gray-100 dark:border-gray-700"
                     style={{
                       backgroundColor:
@@ -553,7 +572,7 @@ export default function HistoryScreen() {
                     </Text>
                     {day.calories > 0 ? (
                       <Text className="mt-0.5 text-[10px] text-gray-700 dark:text-gray-200">
-                        {day.calories}
+                        {formatEnergyValue(day.calories, units)}
                       </Text>
                     ) : null}
                   </View>

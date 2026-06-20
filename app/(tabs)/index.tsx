@@ -25,7 +25,7 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
-import { usePreferencesStore } from '@/stores/preferencesStore';
+import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
@@ -164,7 +164,30 @@ function formatDateLabel(date: string, today: string): string {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function foodSearchNutritionSummary(food: Food): string {
+function energyUnitLabel(units: UnitPreference): string {
+  return units === 'metric' ? 'kJ' : 'kcal';
+}
+
+function formatEnergyInputValue(kcal: number, units: UnitPreference): string {
+  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
+}
+
+function preferredEnergyInputToKcal(value: number, units: UnitPreference): number {
+  return units === 'metric' ? value / 4.184 : value;
+}
+
+function formatSignedEnergy(kcal: number, units: UnitPreference): string {
+  const formatted = formatEnergy(Math.abs(kcal), units);
+  if (kcal > 0) return `+${formatted}`;
+  if (kcal < 0) return `-${formatted}`;
+  return formatted;
+}
+
+function formatEnergyPer100g(kcal: number, units: UnitPreference): string {
+  return `${formatEnergy(kcal, units)} / 100g`;
+}
+
+function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -173,7 +196,7 @@ function foodSearchNutritionSummary(food: Food): string {
     .filter(Boolean)
     .join(' · ');
 
-  return `${food.caloriesPer100g.toFixed(0)} kcal / 100g · ${servingDescription(food)}${
+  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${servingDescription(food)}${
     macros ? ` · ${macros}` : ''
   }`;
 }
@@ -186,10 +209,6 @@ function formatMacroLine(totals: MacroTotals): string {
   return MACRO_CONFIG.map(
     (macro) => `${macro.shortLabel} ${formatMacroValue(totals[macro.key])}g`
   ).join(' · ');
-}
-
-function formatSignedCalories(calories: number): string {
-  return calories > 0 ? `+${calories}` : String(calories);
 }
 
 function formatProgressPercent(value: number, target: number): number {
@@ -296,6 +315,7 @@ export default function DiaryScreen() {
     clearSuggestions,
   } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
+  const units = usePreferencesStore((state) => state.preferences.units);
 
   const quickAddLabelRef = useRef<TextInput>(null);
 
@@ -719,13 +739,13 @@ export default function DiaryScreen() {
 
   function handleAddEntry() {
     const name = form.name.trim();
-    const calories = parseFloat(form.calories);
+    const enteredEnergy = parseFloat(form.calories);
     const servingQuantity = parseFloat(form.servingQuantity);
 
     if (
       !name ||
-      isNaN(calories) ||
-      calories <= 0 ||
+      isNaN(enteredEnergy) ||
+      enteredEnergy <= 0 ||
       isNaN(servingQuantity) ||
       servingQuantity <= 0
     ) {
@@ -738,6 +758,7 @@ export default function DiaryScreen() {
       quantity: servingQuantity,
       unit: form.servingUnit,
     });
+    const calories = preferredEnergyInputToKcal(enteredEnergy, units);
     const caloriesPer100g = (calories / quantityG) * 100;
     const proteinPer100g = parseFloat(form.proteinPer100g) || 0;
     const carbsPer100g = parseFloat(form.carbsPer100g) || 0;
@@ -795,9 +816,9 @@ export default function DiaryScreen() {
   }
 
   function handleQuickAdd() {
-    const calories = parseFloat(quickForm.calories);
-    if (isNaN(calories) || calories <= 0) {
-      Alert.alert('Invalid input', 'Please enter a valid calorie amount.');
+    const enteredEnergy = parseFloat(quickForm.calories);
+    if (isNaN(enteredEnergy) || enteredEnergy <= 0) {
+      Alert.alert('Invalid input', 'Please enter a valid energy amount.');
       return;
     }
 
@@ -808,7 +829,7 @@ export default function DiaryScreen() {
     const food: Food = {
       id: foodId,
       name: label,
-      caloriesPer100g: calories,
+      caloriesPer100g: preferredEnergyInputToKcal(enteredEnergy, units),
       proteinPer100g: 0,
       carbsPer100g: 0,
       fatPer100g: 0,
@@ -855,7 +876,7 @@ export default function DiaryScreen() {
       ...current,
       name: preset.name,
       presetId: preset.id,
-      calories: calories > 0 ? String(calories) : current.calories,
+      calories: calories > 0 ? formatEnergyInputValue(calories, units) : current.calories,
     }));
   }
 
@@ -866,7 +887,7 @@ export default function DiaryScreen() {
       ...current,
       durationMinutes,
       calories: preset
-        ? String(estimateExerciseCalories(preset.caloriesPerHour, duration) || '')
+        ? formatEnergyInputValue(estimateExerciseCalories(preset.caloriesPerHour, duration), units)
         : current.calories,
     }));
   }
@@ -874,18 +895,20 @@ export default function DiaryScreen() {
   function handleAddExercise() {
     const name = exerciseForm.name.trim();
     const durationMinutes = parseFloat(exerciseForm.durationMinutes);
-    const caloriesBurned = parseFloat(exerciseForm.calories);
+    const enteredEnergy = parseFloat(exerciseForm.calories);
 
     if (
       !name ||
       isNaN(durationMinutes) ||
       durationMinutes <= 0 ||
-      isNaN(caloriesBurned) ||
-      caloriesBurned <= 0
+      isNaN(enteredEnergy) ||
+      enteredEnergy <= 0
     ) {
       Alert.alert('Invalid input', 'Please enter an exercise, duration, and calories burned.');
       return;
     }
+
+    const caloriesBurned = preferredEnergyInputToKcal(enteredEnergy, units);
 
     const entry: BurnEntry = {
       id: editingBurnEntry?.id ?? generateId(),
@@ -922,7 +945,7 @@ export default function DiaryScreen() {
         ? {
             name: entry.name,
             durationMinutes: entry.durationMinutes.toString(),
-            calories: Math.round(entry.caloriesBurned).toString(),
+            calories: formatEnergyInputValue(entry.caloriesBurned, units),
             presetId: null,
           }
         : { name: '', durationMinutes: '30', calories: '', presetId: null }
@@ -1099,7 +1122,9 @@ export default function DiaryScreen() {
               {displayBrand}
             </Text>
           )}
-          <Text className="text-xs text-gray-400 mt-0.5">{foodSearchNutritionSummary(food)}</Text>
+          <Text className="text-xs text-gray-400 mt-0.5">
+            {foodSearchNutritionSummary(food, units)}
+          </Text>
           <FoodSourceReveal food={food} visible={revealedLibrarySourceFoodId === food.id} />
         </View>
         <Text className="text-emerald-500 text-sm">
@@ -1668,29 +1693,29 @@ export default function DiaryScreen() {
 
         <View className="flex-row items-baseline">
           <Text className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}>
-            {netCalories}
+            {formatEnergyInputValue(netCalories, units)}
           </Text>
-          <Text className="text-base text-gray-400 ml-1">kcal</Text>
+          <Text className="text-base text-gray-400 ml-1">{energyUnitLabel(units)}</Text>
           <Text className="text-sm text-gray-400 ml-2">net</Text>
           {targetProgress !== null && targetStyle !== null && (
             <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
               {targetProgress.remaining >= 0
-                ? `${targetProgress.remaining} remaining`
-                : `${Math.abs(targetProgress.remaining)} over`}
+                ? `${formatEnergy(targetProgress.remaining, units)} remaining`
+                : `${formatEnergy(Math.abs(targetProgress.remaining), units)} over`}
             </Text>
           )}
         </View>
         <View className="flex-row items-center mt-1">
           <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
-            {totalCalories} intake
+            {formatEnergy(totalCalories, units)} intake
           </Text>
           <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">-</Text>
           <Text className="text-xs text-blue-500">
-            {formatSignedCalories(totalBurnCalories)} burned
+            {formatSignedEnergy(totalBurnCalories, units)} burned
           </Text>
           <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">=</Text>
           <Text className="text-xs font-semibold" style={{ color: isDark ? '#f3f4f6' : '#374151' }}>
-            {netCalories} net
+            {formatEnergy(netCalories, units)} net
           </Text>
         </View>
 
@@ -1712,7 +1737,7 @@ export default function DiaryScreen() {
                 </Text>
               </View>
               <Text className="text-xs text-gray-400">
-                {targetProgress.percent}% of {targetCalories} kcal
+                {targetProgress.percent}% of {formatEnergy(targetCalories, units)}
               </Text>
             </View>
           </View>
@@ -1775,7 +1800,7 @@ export default function DiaryScreen() {
                 </Text>
               ) : (
                 <Text className="text-xs text-gray-500 dark:text-gray-400">
-                  {weeklyAverage} kcal/day ·{' '}
+                  {formatEnergy(weeklyAverage, units)}/day ·{' '}
                   <Text
                     className={
                       weeklyTargetDelta !== null && weeklyTargetDelta > 0
@@ -1784,8 +1809,8 @@ export default function DiaryScreen() {
                     }
                   >
                     {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                      ? `${weeklyTargetDelta} over`
-                      : `${Math.abs(weeklyTargetDelta ?? 0)} under`}
+                      ? `${formatEnergy(weeklyTargetDelta, units)} over`
+                      : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
                   </Text>
                 </Text>
               )}
@@ -1964,12 +1989,15 @@ export default function DiaryScreen() {
                   Daily nutrition
                 </Text>
                 <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50 mt-1">
-                  {totalCalories}
-                  <Text className="text-base font-semibold text-gray-400"> kcal</Text>
+                  {formatEnergyInputValue(totalCalories, units)}
+                  <Text className="text-base font-semibold text-gray-400">
+                    {' '}
+                    {energyUnitLabel(units)}
+                  </Text>
                 </Text>
                 <Text className="text-xs text-gray-400 mt-0.5">
                   {targetCalories !== null
-                    ? `${targetCalories} kcal target`
+                    ? `${formatEnergy(targetCalories, units)} target`
                     : 'Set a target in Settings'}
                 </Text>
               </View>
@@ -1977,8 +2005,8 @@ export default function DiaryScreen() {
                 <View className={`border rounded-full px-2.5 py-1 ${nutritionCardStyle.badge}`}>
                   <Text className={`text-xs font-semibold ${nutritionCardStyle.mutedText}`}>
                     {nutritionCardProgress.remaining >= 0
-                      ? `${nutritionCardProgress.remaining} left`
-                      : `${Math.abs(nutritionCardProgress.remaining)} over`}
+                      ? `${formatEnergy(nutritionCardProgress.remaining, units)} left`
+                      : `${formatEnergy(Math.abs(nutritionCardProgress.remaining), units)} over`}
                   </Text>
                 </View>
               ) : (
@@ -2094,7 +2122,7 @@ export default function DiaryScreen() {
                           {combo.name}
                         </Text>
                         <Text className="text-gray-400 text-xs mt-0.5">
-                          {combo.totalCalories} kcal · {combo.items.length} item
+                          {formatEnergy(combo.totalCalories, units)} · {combo.items.length} item
                           {combo.items.length !== 1 ? 's' : ''}
                         </Text>
                         <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
@@ -2152,7 +2180,9 @@ export default function DiaryScreen() {
                         </Text>
                       )}
                       {mealCalories > 0 && (
-                        <Text className="text-xs text-gray-400">{mealCalories} kcal</Text>
+                        <Text className="text-xs text-gray-400">
+                          {formatEnergy(mealCalories, units)}
+                        </Text>
                       )}
                     </View>
                   </View>
@@ -2244,7 +2274,7 @@ export default function DiaryScreen() {
                                 </Text>
                               </View>
                               <Text className="text-xs text-gray-400 mr-2">
-                                {group.totalCalories} kcal
+                                {formatEnergy(group.totalCalories, units)}
                               </Text>
                               <Text className="text-emerald-500 text-sm">↺</Text>
                             </TouchableOpacity>
@@ -2289,7 +2319,7 @@ export default function DiaryScreen() {
                             </Text>
                           </View>
                           <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
-                            {e.totalCalories} kcal
+                            {formatEnergy(e.totalCalories, units)}
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -2324,6 +2354,7 @@ export default function DiaryScreen() {
                             foodName={food.name}
                             quantityG={suggestion.avgQuantityG}
                             calories={previewCal}
+                            units={units}
                             onAdd={() =>
                               handleAddSuggestion(
                                 suggestion.foodId,
@@ -2350,7 +2381,7 @@ export default function DiaryScreen() {
               </Text>
               {totalBurnCalories !== 0 && (
                 <Text className="text-xs text-blue-500 font-medium">
-                  {formatSignedCalories(totalBurnCalories)} kcal
+                  {formatSignedEnergy(totalBurnCalories, units)}
                 </Text>
               )}
             </View>
@@ -2372,7 +2403,7 @@ export default function DiaryScreen() {
                   .slice()
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
                   .map((entry, idx) => {
-                    const burnDetails = getBurnDisplayDetails(entry, targetCalories);
+                    const burnDetails = getBurnDisplayDetails(entry, targetCalories, units);
                     const canEditBurn = !burnDetails.isSyncedTotal;
 
                     return (
@@ -2405,7 +2436,7 @@ export default function DiaryScreen() {
                             </Text>
                           </View>
                           <Text className="text-blue-500 font-semibold text-sm mr-3">
-                            {formatSignedCalories(Math.round(burnDetails.displayCalories))} kcal
+                            {formatSignedEnergy(Math.round(burnDetails.displayCalories), units)}
                           </Text>
                           {canEditBurn && (
                             <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
@@ -2553,7 +2584,7 @@ export default function DiaryScreen() {
                       {preset.name}
                     </Text>
                     <Text className={`text-xs ${selected ? 'text-blue-100' : 'text-gray-400'}`}>
-                      {preset.caloriesPerHour} kcal/hr
+                      {formatEnergy(preset.caloriesPerHour, units)}/hr
                     </Text>
                   </TouchableOpacity>
                 );
@@ -2652,7 +2683,7 @@ export default function DiaryScreen() {
             <Text className="text-sm text-gray-400 mb-5">Log calories without a food item</Text>
 
             <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-              Calories (kcal)
+              Energy ({energyUnitLabel(units)})
             </Text>
             <TextInput
               className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 text-2xl font-semibold mb-4"
@@ -2773,7 +2804,7 @@ export default function DiaryScreen() {
             <View className="flex-row mb-4">
               <View className="flex-1 mr-2">
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  Calories (kcal)
+                  Energy ({energyUnitLabel(units)})
                 </Text>
                 <TextInput
                   className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50"
@@ -3035,7 +3066,7 @@ export default function DiaryScreen() {
                 </View>
 
                 <Text className="text-gray-400 text-sm mb-5">
-                  {selectedLibraryFood.caloriesPer100g.toFixed(0)} kcal per 100g
+                  {formatEnergy(selectedLibraryFood.caloriesPer100g, units)} per 100g
                 </Text>
 
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
@@ -3253,7 +3284,7 @@ export default function DiaryScreen() {
             </Text>
             {editFood && (
               <Text className="text-gray-400 text-sm mb-5">
-                {editFood.caloriesPer100g.toFixed(0)} kcal per 100g
+                {formatEnergy(editFood.caloriesPer100g, units)} per 100g
               </Text>
             )}
 
@@ -3295,7 +3326,7 @@ export default function DiaryScreen() {
                       {food.name}
                     </Text>
                     <Text className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-400'}`}>
-                      {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                      {formatEnergyPer100g(food.caloriesPer100g, units)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -3373,7 +3404,7 @@ export default function DiaryScreen() {
 
             {editPreviewCalories !== null && (
               <Text className="text-gray-400 text-sm text-center mb-5">
-                = {editPreviewCalories} kcal
+                = {formatEnergy(editPreviewCalories, units)}
               </Text>
             )}
 
@@ -3462,7 +3493,7 @@ export default function DiaryScreen() {
                             </Text>
                           </View>
                           <Text className="text-xs text-gray-400 ml-auto">
-                            {group.totalCalories} kcal
+                            {formatEnergy(group.totalCalories, units)}
                           </Text>
                         </View>
                         <Text
@@ -3525,7 +3556,7 @@ export default function DiaryScreen() {
                           {entry.food.name}
                         </Text>
                         <Text className="text-xs text-gray-400 mt-0.5">
-                          {entry.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                          {formatEnergyPer100g(entry.food.caloriesPer100g, units)}
                         </Text>
                       </View>
                       <View className="flex-row items-center">
@@ -3552,14 +3583,16 @@ export default function DiaryScreen() {
                 <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
-                    {eatAgainItems.reduce((sum, { entry, quantityStr }) => {
-                      const qty = parseFloat(quantityStr);
-                      return (
-                        sum +
-                        (isNaN(qty) ? 0 : Math.round((entry.food.caloriesPer100g * qty) / 100))
-                      );
-                    }, 0)}{' '}
-                    kcal
+                    {formatEnergy(
+                      eatAgainItems.reduce((sum, { entry, quantityStr }) => {
+                        const qty = parseFloat(quantityStr);
+                        return (
+                          sum +
+                          (isNaN(qty) ? 0 : Math.round((entry.food.caloriesPer100g * qty) / 100))
+                        );
+                      }, 0),
+                      units
+                    )}
                   </Text>
                 </View>
 
@@ -3633,7 +3666,9 @@ export default function DiaryScreen() {
                           >
                             {combo.name}
                           </Text>
-                          <Text className="text-sm text-gray-400">{combo.totalCalories} kcal</Text>
+                          <Text className="text-sm text-gray-400">
+                            {formatEnergy(combo.totalCalories, units)}
+                          </Text>
                         </View>
                         <Text
                           className="text-sm text-gray-500 dark:text-gray-400 mb-3"
@@ -3744,7 +3779,7 @@ export default function DiaryScreen() {
                           {item.food.name}
                         </Text>
                         <Text className="text-xs text-gray-400 mt-0.5">
-                          {item.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                          {formatEnergyPer100g(item.food.caloriesPer100g, units)}
                         </Text>
                       </View>
                       <View className="flex-row items-center">
@@ -3771,13 +3806,16 @@ export default function DiaryScreen() {
                 <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
-                    {logCombo.items.reduce((sum, item, idx) => {
-                      const qty = parseFloat(logComboQuantities[idx] ?? '');
-                      return (
-                        sum + (isNaN(qty) ? 0 : Math.round((item.food.caloriesPer100g * qty) / 100))
-                      );
-                    }, 0)}{' '}
-                    kcal
+                    {formatEnergy(
+                      logCombo.items.reduce((sum, item, idx) => {
+                        const qty = parseFloat(logComboQuantities[idx] ?? '');
+                        return (
+                          sum +
+                          (isNaN(qty) ? 0 : Math.round((item.food.caloriesPer100g * qty) / 100))
+                        );
+                      }, 0),
+                      units
+                    )}
                   </Text>
                 </View>
 
@@ -3872,7 +3910,7 @@ export default function DiaryScreen() {
                             {item.food.name}
                           </Text>
                           <Text className="text-xs text-gray-400">
-                            {item.food.caloriesPer100g.toFixed(0)} kcal / 100g
+                            {formatEnergyPer100g(item.food.caloriesPer100g, units)}
                           </Text>
                         </View>
                         <View className="flex-row items-center">
@@ -3984,7 +4022,7 @@ export default function DiaryScreen() {
                             {food.name}
                           </Text>
                           <Text className="text-xs text-gray-400">
-                            {food.caloriesPer100g.toFixed(0)} kcal / 100g
+                            {formatEnergyPer100g(food.caloriesPer100g, units)}
                           </Text>
                         </View>
                         <Text className="text-emerald-500 text-lg ml-2">+</Text>
