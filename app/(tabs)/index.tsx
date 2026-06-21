@@ -25,7 +25,16 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
-import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
+import {
+  energyUnitLabel,
+  formatEnergy,
+  formatEnergyInputValue,
+  formatEnergyPer100g,
+  formatSignedEnergy,
+  preferredEnergyInputToKcal,
+  usePreferencesStore,
+  type UnitPreference,
+} from '@/stores/preferencesStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
@@ -162,29 +171,6 @@ function formatDateLabel(date: string, today: string): string {
   if (date === yesterday) return 'Yesterday';
   const d = new Date(date + 'T00:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-function energyUnitLabel(units: UnitPreference): string {
-  return units === 'metric' ? 'kJ' : 'kcal';
-}
-
-function formatEnergyInputValue(kcal: number, units: UnitPreference): string {
-  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
-}
-
-function preferredEnergyInputToKcal(value: number, units: UnitPreference): number {
-  return units === 'metric' ? value / 4.184 : value;
-}
-
-function formatSignedEnergy(kcal: number, units: UnitPreference): string {
-  const formatted = formatEnergy(Math.abs(kcal), units);
-  if (kcal > 0) return `+${formatted}`;
-  if (kcal < 0) return `-${formatted}`;
-  return formatted;
-}
-
-function formatEnergyPer100g(kcal: number, units: UnitPreference): string {
-  return `${formatEnergy(kcal, units)} / 100g`;
 }
 
 function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {

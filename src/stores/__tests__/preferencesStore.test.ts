@@ -116,10 +116,30 @@ describe('preferencesStore web persistence', () => {
   });
 
   it('formats energy in the selected unit', () => {
-    const { formatEnergy } = loadPreferencesModule();
+    const {
+      energyUnitLabel,
+      formatEnergy,
+      formatEnergyInputValue,
+      formatEnergyPer100g,
+      formatEnergyValue,
+      formatSignedEnergy,
+      preferredEnergyInputToKcal,
+    } = loadPreferencesModule();
 
     expect(formatEnergy(2000, 'imperial')).toBe('2000 kcal');
     expect(formatEnergy(2000, 'metric')).toBe('8368 kJ');
+    expect(energyUnitLabel('imperial')).toBe('kcal');
+    expect(energyUnitLabel('metric')).toBe('kJ');
+    expect(formatEnergyValue(123.4, 'imperial')).toBe('123');
+    expect(formatEnergyValue(123.4, 'metric')).toBe('516');
+    expect(formatEnergyInputValue(123.4, 'metric')).toBe('516');
+    expect(preferredEnergyInputToKcal(418.4, 'metric')).toBeCloseTo(100);
+    expect(preferredEnergyInputToKcal(100, 'imperial')).toBe(100);
+    expect(formatSignedEnergy(50, 'imperial')).toBe('+50 kcal');
+    expect(formatSignedEnergy(-50, 'imperial')).toBe('-50 kcal');
+    expect(formatSignedEnergy(0, 'imperial')).toBe('0 kcal');
+    expect(formatEnergyPer100g(100, 'imperial')).toBe('100 kcal / 100g');
+    expect(formatEnergyPer100g(100, 'imperial', '/100g')).toBe('100 kcal/100g');
   });
 
   it('detects and stores the country in native preferences when no country row exists', () => {
