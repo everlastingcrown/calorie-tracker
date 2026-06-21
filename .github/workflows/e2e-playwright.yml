@@ -24,6 +24,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run Playwright tests
         run: npm run test:e2e

@@ -138,6 +138,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-java@v4
         with:
