@@ -202,6 +202,37 @@ export function formatEnergy(kcal: number, units: UnitPreference): string {
   return `${Math.round(kcal)} kcal`;
 }
 
+export function energyUnitLabel(units: UnitPreference): string {
+  return units === 'metric' ? 'kJ' : 'kcal';
+}
+
+export function formatEnergyValue(kcal: number, units: UnitPreference): string {
+  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
+}
+
+export function formatEnergyInputValue(kcal: number, units: UnitPreference): string {
+  return formatEnergyValue(kcal, units);
+}
+
+export function preferredEnergyInputToKcal(value: number, units: UnitPreference): number {
+  return units === 'metric' ? value / 4.184 : value;
+}
+
+export function formatSignedEnergy(kcal: number, units: UnitPreference): string {
+  const formatted = formatEnergy(Math.abs(kcal), units);
+  if (kcal > 0) return `+${formatted}`;
+  if (kcal < 0) return `-${formatted}`;
+  return formatted;
+}
+
+export function formatEnergyPer100g(
+  kcal: number,
+  units: UnitPreference,
+  suffix = ' / 100g'
+): string {
+  return `${formatEnergy(kcal, units)}${suffix}`;
+}
+
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   preferences: DEFAULT_PREFERENCES,
   loadPreferences: () => {

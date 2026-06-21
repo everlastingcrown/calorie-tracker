@@ -8,7 +8,13 @@ import { useDiaryStore } from '@/stores/diaryStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useTargetsStore } from '@/stores/targetsStore';
-import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
+import {
+  energyUnitLabel,
+  formatEnergy,
+  formatEnergyValue,
+  usePreferencesStore,
+  type UnitPreference,
+} from '@/stores/preferencesStore';
 import {
   buildHistoryCsv,
   calculateDailyTotals,
@@ -57,10 +63,6 @@ function weekRangeLabel(dates: string[]): string {
 
 function formatMacroGrams(value: number): string {
   return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
-}
-
-function formatEnergyValue(kcal: number, units: UnitPreference): string {
-  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
 }
 
 function formatTargetDifference(difference: number | null, units: UnitPreference): string {
@@ -484,7 +486,7 @@ export default function HistoryScreen() {
               {formatEnergyValue(summary.averageCalories, units)}
             </Text>
             <Text className="text-xs text-gray-500 dark:text-gray-400">
-              {units === 'metric' ? 'kJ' : 'kcal'}
+              {energyUnitLabel(units)}
             </Text>
           </View>
           <View className="flex-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">

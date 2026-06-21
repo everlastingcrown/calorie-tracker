@@ -18,7 +18,15 @@ import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
-import { formatEnergy, usePreferencesStore, type UnitPreference } from '@/stores/preferencesStore';
+import {
+  energyUnitLabel,
+  formatEnergy,
+  formatEnergyPer100g,
+  formatEnergyValue,
+  preferredEnergyInputToKcal,
+  usePreferencesStore,
+  type UnitPreference,
+} from '@/stores/preferencesStore';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
@@ -59,22 +67,6 @@ function generateId(): string {
 
 function showDatabaseError(error: unknown, fallback: string): void {
   Alert.alert('Database problem', formatDatabaseErrorMessage(error, fallback));
-}
-
-function energyUnitLabel(units: UnitPreference): string {
-  return units === 'metric' ? 'kJ' : 'kcal';
-}
-
-function formatEnergyValue(kcal: number, units: UnitPreference): string {
-  return String(Math.round(units === 'metric' ? kcal * 4.184 : kcal));
-}
-
-function preferredEnergyInputToKcal(value: number, units: UnitPreference): number {
-  return units === 'metric' ? value / 4.184 : value;
-}
-
-function formatEnergyPer100g(kcal: number, units: UnitPreference): string {
-  return `${formatEnergy(kcal, units)}/100g`;
 }
 
 interface FoodForm {
@@ -124,7 +116,7 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
           {food.name}
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
-          {formatEnergyPer100g(food.caloriesPer100g, units)} · {servingDescription(food)}
+          {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
       </View>
@@ -233,7 +225,7 @@ function SourceFoodRow({
           </Text>
         )}
         <Text className="text-gray-400 text-xs mt-0.5">
-          {formatEnergyPer100g(food.caloriesPer100g, units)} · {servingDescription(food)}
+          {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
         <FoodSourceReveal food={food} visible={showSource} />
