@@ -13,6 +13,7 @@ import {
   removeWebBurnEntry,
   updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
+import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
 import type { BurnEntry, DailyBurnTotal, HealthReading } from '@/types';
 
@@ -138,6 +139,7 @@ export const useBurnStore = create<BurnState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.create(entry);
+      refreshAndroidCalorieWidget();
     } else {
       addWebBurnEntry(entry);
     }
@@ -162,6 +164,7 @@ export const useBurnStore = create<BurnState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.update(entry);
+      refreshAndroidCalorieWidget();
     } else {
       updateWebBurnEntry(entry);
     }
@@ -198,6 +201,7 @@ export const useBurnStore = create<BurnState>((set) => ({
       const repo = new BurnRepository(getDatabase());
       repo.delete(entry.id);
       repo.create(entry);
+      refreshAndroidCalorieWidget();
     } else {
       removeWebBurnEntry(entry.id);
       addWebBurnEntry(entry);
@@ -240,6 +244,7 @@ export const useBurnStore = create<BurnState>((set) => ({
     if (Platform.OS !== 'web') {
       const repo = new BurnRepository(getDatabase());
       repo.delete(id);
+      refreshAndroidCalorieWidget();
     } else {
       removeWebBurnEntry(id);
     }

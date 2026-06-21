@@ -211,10 +211,6 @@ function formatMacroLine(totals: MacroTotals): string {
   ).join(' · ');
 }
 
-function formatProgressPercent(value: number, target: number): number {
-  return Math.round((Math.max(0, value) / Math.max(1, target)) * 100);
-}
-
 function showDatabaseError(error: unknown, fallback: string): void {
   Alert.alert('Database problem', formatDatabaseErrorMessage(error, fallback));
 }
@@ -551,15 +547,6 @@ export default function DiaryScreen() {
     targetCalories !== null ? getCalorieTargetProgress(netCalories, targetCalories) : null;
   const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
   const progress = targetProgress ? Math.min(targetProgress.ratio, 1) : 0;
-  const nutritionCardProgress =
-    targetCalories !== null ? getCalorieTargetProgress(totalCalories, targetCalories) : null;
-  const nutritionCardStyle = nutritionCardProgress
-    ? TARGET_STATUS_STYLES[nutritionCardProgress.status]
-    : null;
-  const nutritionCardProgressWidth = nutritionCardProgress
-    ? Math.min(nutritionCardProgress.ratio * 100, 100)
-    : 0;
-
   // 7 days ending on selectedDate
   const weekDates = useMemo(() => {
     const dates: string[] = [];
@@ -1974,111 +1961,6 @@ export default function DiaryScreen() {
               <Text className="text-gray-400 text-sm mt-2">Loading diary…</Text>
             </View>
           )}
-
-          <TouchableOpacity
-            onPress={() => updateDiaryDetailsVisibility(true)}
-            className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4 mb-4"
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Open daily diary nutrition summary"
-            testID="home-nutrition-summary-card"
-          >
-            <View className="flex-row items-start justify-between mb-3">
-              <View className="flex-1 pr-3">
-                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                  Daily nutrition
-                </Text>
-                <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50 mt-1">
-                  {formatEnergyInputValue(totalCalories, units)}
-                  <Text className="text-base font-semibold text-gray-400">
-                    {' '}
-                    {energyUnitLabel(units)}
-                  </Text>
-                </Text>
-                <Text className="text-xs text-gray-400 mt-0.5">
-                  {targetCalories !== null
-                    ? `${formatEnergy(targetCalories, units)} target`
-                    : 'Set a target in Settings'}
-                </Text>
-              </View>
-              {nutritionCardProgress !== null && nutritionCardStyle !== null ? (
-                <View className={`border rounded-full px-2.5 py-1 ${nutritionCardStyle.badge}`}>
-                  <Text className={`text-xs font-semibold ${nutritionCardStyle.mutedText}`}>
-                    {nutritionCardProgress.remaining >= 0
-                      ? `${formatEnergy(nutritionCardProgress.remaining, units)} left`
-                      : `${formatEnergy(Math.abs(nutritionCardProgress.remaining), units)} over`}
-                  </Text>
-                </View>
-              ) : (
-                <View className="border border-gray-100 dark:border-gray-700 rounded-full px-2.5 py-1">
-                  <Text className="text-xs font-semibold text-gray-400">No target</Text>
-                </View>
-              )}
-            </View>
-
-            <View className="mb-4">
-              <View
-                className="h-2.5 rounded-full overflow-hidden"
-                style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
-              >
-                {nutritionCardProgress !== null && nutritionCardStyle !== null && (
-                  <View
-                    className={`h-full rounded-full ${nutritionCardStyle.bar}`}
-                    style={{ width: `${nutritionCardProgressWidth}%` }}
-                  />
-                )}
-              </View>
-              <View className="flex-row items-center justify-between mt-1.5">
-                <Text className="text-xs text-gray-400">
-                  {nutritionCardProgress !== null
-                    ? `${nutritionCardProgress.percent}% consumed`
-                    : 'Add a daily target to track calories'}
-                </Text>
-                <Text className="text-xs text-gray-400">Tap for diary details</Text>
-              </View>
-            </View>
-
-            <View className="gap-3">
-              {MACRO_CONFIG.map((macro) => {
-                const target = currentTarget?.[macro.targetKey] ?? null;
-                const consumed = dailyMacroSummary.totals[macro.key];
-                const percent =
-                  target !== null
-                    ? formatProgressPercent(consumed, target)
-                    : dailyMacroSummary.percentages[macro.key];
-                const barWidth = Math.min(percent, 100);
-
-                return (
-                  <View key={macro.key}>
-                    <View className="flex-row items-center justify-between mb-1">
-                      <View className="flex-row items-center">
-                        <View
-                          className="w-2.5 h-2.5 rounded-full mr-2"
-                          style={{ backgroundColor: macro.color }}
-                        />
-                        <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                          {macro.label}
-                        </Text>
-                      </View>
-                      <Text className="text-xs text-gray-400">
-                        {formatMacroValue(consumed)}g
-                        {target !== null ? ` / ${formatMacroValue(target)}g` : ` - ${percent}%`}
-                      </Text>
-                    </View>
-                    <View
-                      className="h-2 rounded-full overflow-hidden"
-                      style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
-                    >
-                      <View
-                        className={`h-full rounded-full ${macro.bg}`}
-                        style={{ width: `${barWidth}%` }}
-                      />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </TouchableOpacity>
 
           {showDiaryDetails && (
             <View className="mb-4">
