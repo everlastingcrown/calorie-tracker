@@ -1,16 +1,5 @@
 import { create } from 'zustand';
-import { Platform } from 'react-native';
-import { DiaryRepository } from '@/db/repositories/DiaryRepository';
-import { getDatabase } from '@/db/database';
-import {
-  addWebDiaryEntry,
-  findAllWebEntries,
-  findWebEntriesByDate,
-  findWebEntriesByDateRange,
-  clearWebDiaryEntries,
-  removeWebDiaryEntry,
-  updateWebDiaryEntry,
-} from '@/stores/webDiaryEntries';
+import { createDiaryEntryStorage } from '@/stores/storageRepositories';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
 import type { DailyNutritionTotal, DiaryEntry } from '@/types';
@@ -31,26 +20,22 @@ interface DiaryState {
   loadHistoryData: () => void;
 }
 
+const diaryEntryStorage = createDiaryEntryStorage();
+
 function findAllEntries(): DiaryEntry[] {
-  if (Platform.OS === 'web') {
-    return findAllWebEntries();
-  }
-  return new DiaryRepository(getDatabase()).findAll();
+  return diaryEntryStorage.findAll();
 }
 
 function findAllNutritionTotals(): DailyNutritionTotal[] {
-  const repo = new DiaryRepository(getDatabase());
-  const bounds = repo.findDateBounds();
+  if (!diaryEntryStorage.providesNutritionTotals) return [];
+  const bounds = diaryEntryStorage.findDateBounds();
   if (!bounds) return [];
-  return repo.findDailyNutritionByDateRange(bounds.startDate, bounds.endDate);
+  return diaryEntryStorage.findDailyNutritionByDateRange(bounds.startDate, bounds.endDate);
 }
 
 function findEntriesForWeek(endDate: string): DiaryEntry[] {
   const startDate = weekStartDate(endDate);
-  if (Platform.OS === 'web') {
-    return findWebEntriesByDateRange(startDate, endDate);
-  }
-  return new DiaryRepository(getDatabase()).findByDateRange(startDate, endDate);
+  return diaryEntryStorage.findByDateRange(startDate, endDate);
 }
 
 function sortDiaryEntries(entries: DiaryEntry[]): DiaryEntry[] {
@@ -63,14 +48,13 @@ function refreshNutritionTotalsForDates(
   currentTotals: DailyNutritionTotal[],
   dates: string[]
 ): DailyNutritionTotal[] {
-  if (Platform.OS === 'web' || dates.length === 0) return currentTotals;
+  if (!diaryEntryStorage.providesNutritionTotals || dates.length === 0) return currentTotals;
 
   const uniqueDates = [...new Set(dates)];
-  const repo = new DiaryRepository(getDatabase());
   const totalsByDate = new Map(currentTotals.map((total) => [total.date, total]));
 
   for (const date of uniqueDates) {
-    const [updatedTotal] = repo.findDailyNutritionByDateRange(date, date);
+    const [updatedTotal] = diaryEntryStorage.findDailyNutritionByDateRange(date, date);
     if (updatedTotal) {
       totalsByDate.set(date, updatedTotal);
     } else {
@@ -89,90 +73,68 @@ export const useDiaryStore = create<DiaryState>((set) => ({
   historyNutritionTotals: [],
   historyLoaded: false,
   loadEntriesForDate: (date) => {
-    if (Platform.OS === 'web') {
-      set({ entries: findWebEntriesByDate(date), selectedDate: date });
-      return;
-    }
-    const repo = new DiaryRepository(getDatabase());
-    set({ entries: repo.findByDate(date), selectedDate: date });
+    set({ entries: diaryEntryStorage.findByDate(date), selectedDate: date });
   },
   addEntry: (entry) => {
-    if (Platform.OS !== 'web') {
-      const repo = new DiaryRepository(getDatabase());
-      repo.create(entry);
-      refreshAndroidCalorieWidget();
-    } else {
-      addWebDiaryEntry(entry);
-    }
+    diaryEntryStorage.create(entry);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebEntriesByDate(state.selectedDate)
-          : entry.date === state.selectedDate
-            ? [...state.entries, entry]
-            : state.entries,
-      weeklyEntries:
-        Platform.OS === 'web'
-          ? findEntriesForWeek(state.selectedDate)
-          : isInWeek(entry.date, state.selectedDate)
-            ? sortDiaryEntries([...state.weeklyEntries, entry])
-            : state.weeklyEntries,
-      historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
-      historyNutritionTotals:
-        Platform.OS !== 'web' && state.historyLoaded
-          ? refreshNutritionTotalsForDates(state.historyNutritionTotals, [entry.date])
-          : state.historyNutritionTotals,
+      entries: diaryEntryStorage.storesHistoryEntriesInState
+        ? diaryEntryStorage.findByDate(state.selectedDate)
+        : entry.date === state.selectedDate
+          ? [...state.entries, entry]
+          : state.entries,
+      weeklyEntries: diaryEntryStorage.storesHistoryEntriesInState
+        ? findEntriesForWeek(state.selectedDate)
+        : isInWeek(entry.date, state.selectedDate)
+          ? sortDiaryEntries([...state.weeklyEntries, entry])
+          : state.weeklyEntries,
+      historyEntries:
+        diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
+          ? findAllEntries()
+          : state.historyEntries,
+      historyNutritionTotals: state.historyLoaded
+        ? refreshNutritionTotalsForDates(state.historyNutritionTotals, [entry.date])
+        : state.historyNutritionTotals,
     }));
   },
   removeEntry: (id) => {
-    if (Platform.OS !== 'web') {
-      const repo = new DiaryRepository(getDatabase());
-      repo.delete(id);
-      refreshAndroidCalorieWidget();
-    } else {
-      removeWebDiaryEntry(id);
-    }
+    diaryEntryStorage.delete(id);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebEntriesByDate(state.selectedDate)
-          : state.entries.filter((e) => e.id !== id),
+      entries: diaryEntryStorage.storesHistoryEntriesInState
+        ? diaryEntryStorage.findByDate(state.selectedDate)
+        : state.entries.filter((e) => e.id !== id),
       weeklyEntries: findEntriesForWeek(state.selectedDate),
-      historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
-      historyNutritionTotals:
-        Platform.OS !== 'web' && state.historyLoaded
-          ? findAllNutritionTotals()
-          : state.historyNutritionTotals,
+      historyEntries:
+        diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
+          ? findAllEntries()
+          : state.historyEntries,
+      historyNutritionTotals: state.historyLoaded
+        ? findAllNutritionTotals()
+        : state.historyNutritionTotals,
     }));
   },
   updateEntry: (entry) => {
-    if (Platform.OS !== 'web') {
-      const repo = new DiaryRepository(getDatabase());
-      repo.update(entry);
-      refreshAndroidCalorieWidget();
-    } else {
-      updateWebDiaryEntry(entry);
-    }
+    diaryEntryStorage.update(entry);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebEntriesByDate(state.selectedDate)
-          : state.entries.map((e) => (e.id === entry.id ? entry : e)),
+      entries: diaryEntryStorage.storesHistoryEntriesInState
+        ? diaryEntryStorage.findByDate(state.selectedDate)
+        : state.entries.map((e) => (e.id === entry.id ? entry : e)),
       weeklyEntries: findEntriesForWeek(state.selectedDate),
-      historyEntries: Platform.OS === 'web' ? findAllEntries() : state.historyEntries,
-      historyNutritionTotals:
-        Platform.OS !== 'web' && state.historyLoaded
-          ? findAllNutritionTotals()
-          : state.historyNutritionTotals,
+      historyEntries:
+        diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
+          ? findAllEntries()
+          : state.historyEntries,
+      historyNutritionTotals: state.historyLoaded
+        ? findAllNutritionTotals()
+        : state.historyNutritionTotals,
     }));
   },
   clearAllEntries: () => {
-    if (Platform.OS !== 'web') {
-      new DiaryRepository(getDatabase()).deleteAll();
-      refreshAndroidCalorieWidget();
-    } else {
-      clearWebDiaryEntries();
-    }
+    diaryEntryStorage.deleteAll();
+    refreshAndroidCalorieWidget();
     set({
       entries: [],
       weeklyEntries: [],
@@ -185,13 +147,9 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     set({ weeklyEntries: findEntriesForWeek(endDate) });
   },
   loadHistoryData: () => {
-    if (Platform.OS === 'web') {
-      set({ historyEntries: findAllWebEntries(), historyLoaded: true });
-      return;
-    }
     set({
       historyNutritionTotals: findAllNutritionTotals(),
-      historyEntries: [],
+      historyEntries: diaryEntryStorage.storesHistoryEntriesInState ? findAllEntries() : [],
       historyLoaded: true,
     });
   },
