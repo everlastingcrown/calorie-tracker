@@ -38,6 +38,9 @@ function loadBurnModules(platform: 'android' | 'web'): {
   jest.doMock('@/db/repositories/BurnRepository', () => ({
     BurnRepository: jest.fn(() => mockBurnRepository),
   }));
+  jest.doMock('@/services/widget/CalorieWidget', () => ({
+    refreshAndroidCalorieWidget: jest.fn(),
+  }));
   return {
     BurnRepository: jest.requireMock('@/db/repositories/BurnRepository').BurnRepository,
     useBurnStore: require('../burnStore').useBurnStore,
@@ -70,6 +73,7 @@ describe('burnStore', () => {
 
   it('loads and mutates native burn entries through the repository', () => {
     const { BurnRepository, useBurnStore } = loadBurnModules('android');
+    const { refreshAndroidCalorieWidget } = jest.requireMock('@/services/widget/CalorieWidget');
     const burn = entry('burn-1');
     mockBurnRepository.findByDate.mockReturnValue([burn]);
 
@@ -94,6 +98,7 @@ describe('burnStore', () => {
     });
     expect(mockBurnRepository.delete).toHaveBeenCalledWith('burn-1');
     expect(BurnRepository).toHaveBeenCalled();
+    expect(refreshAndroidCalorieWidget).toHaveBeenCalledTimes(3);
   });
 
   it('stores web burn entries by date and week', () => {

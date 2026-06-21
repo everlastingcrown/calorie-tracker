@@ -11,7 +11,7 @@
     android:id="@+id/widget_title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:text="Today"
+    android:text="Daily progress"
     android:textColor="#6B7280"
     android:textSize="13sp"
     android:textStyle="bold" />
@@ -35,6 +35,16 @@
     android:textColor="#6B7280"
     android:textSize="12sp" />
 
+  <TextView
+    android:id="@+id/widget_status"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:text="0 kcal remaining"
+    android:textColor="#10B981"
+    android:textSize="12sp"
+    android:textStyle="bold" />
+
   <ProgressBar
     android:id="@+id/widget_progress"
     style="@android:style/Widget.Material.ProgressBar.Horizontal"
@@ -45,6 +55,16 @@
     android:progress="0"
     android:progressTint="#10B981"
     android:progressBackgroundTint="#E5E7EB" />
+
+  <TextView
+    android:id="@+id/widget_macros"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:text="P 0g  C 0g  F 0g"
+    android:textColor="#374151"
+    android:textSize="12sp"
+    android:textStyle="bold" />
 
   <Button
     android:id="@+id/widget_add_button"

@@ -31,6 +31,7 @@ test.describe('Diary information density', () => {
     await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByText('Macros')).toHaveCount(0);
     await expect(page.getByText('Saved Meals')).toHaveCount(0);
+    await expect(page.getByTestId('home-nutrition-summary-card')).toHaveCount(0);
     await expect(page.getByText(/^Details$/)).toHaveCount(0);
 
     const detailsBar = page.getByTestId('diary-details-drag-bar');
