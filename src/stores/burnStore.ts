@@ -1,18 +1,5 @@
 import { create } from 'zustand';
-import { Platform } from 'react-native';
-import { BurnRepository } from '@/db/repositories/BurnRepository';
-import { getDatabase } from '@/db/database';
-import {
-  addWebBurnEntry,
-  clearWebDeletedHealthBurnEntry,
-  findAllWebBurnEntries,
-  findWebBurnEntriesByDate,
-  findWebBurnEntriesByDateRange,
-  isWebHealthBurnEntryDeleted,
-  markWebHealthBurnEntryDeleted,
-  removeWebBurnEntry,
-  updateWebBurnEntry,
-} from '@/stores/webBurnEntries';
+import { createBurnEntryStorage } from '@/stores/storageRepositories';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
 import type { BurnEntry, DailyBurnTotal, HealthReading } from '@/types';
@@ -41,6 +28,7 @@ interface BurnState {
 }
 
 const deletedHealthBurnEntryIds = new Set<string>();
+const burnEntryStorage = createBurnEntryStorage();
 
 function healthBurnId(source: string, date: string): string {
   return `health-${source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`;
@@ -52,31 +40,19 @@ function isAutomaticHealthBurnEntryId(id: string): boolean {
 
 function isDeletedHealthBurnEntry(id: string): boolean {
   if (deletedHealthBurnEntryIds.has(id)) return true;
-  if (Platform.OS === 'web') return isWebHealthBurnEntryDeleted(id);
-  const repo = new BurnRepository(getDatabase());
-  return repo.isHealthEntryDeleted(id);
+  return burnEntryStorage.isHealthEntryDeleted(id);
 }
 
 function markHealthBurnEntryDeleted(id: string): void {
   if (!isAutomaticHealthBurnEntryId(id)) return;
   deletedHealthBurnEntryIds.add(id);
-  if (Platform.OS !== 'web') {
-    const repo = new BurnRepository(getDatabase());
-    repo.markHealthEntryDeleted(id, new Date().toISOString());
-  } else {
-    markWebHealthBurnEntryDeleted(id);
-  }
+  burnEntryStorage.markHealthEntryDeleted(id, new Date().toISOString());
 }
 
 function clearDeletedHealthBurnEntry(id: string): void {
   if (!isAutomaticHealthBurnEntryId(id)) return;
   deletedHealthBurnEntryIds.delete(id);
-  if (Platform.OS !== 'web') {
-    const repo = new BurnRepository(getDatabase());
-    repo.clearDeletedHealthEntry(id);
-  } else {
-    clearWebDeletedHealthBurnEntry(id);
-  }
+  burnEntryStorage.clearDeletedHealthEntry(id);
 }
 
 function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntry | null {
@@ -114,10 +90,10 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
 }
 
 function findAllCalorieTotals(): DailyBurnTotal[] {
-  const repo = new BurnRepository(getDatabase());
-  const bounds = repo.findDateBounds();
+  if (!burnEntryStorage.providesCalorieTotals) return [];
+  const bounds = burnEntryStorage.findDateBounds();
   if (!bounds) return [];
-  return repo.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
+  return burnEntryStorage.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
 }
 
 export const useBurnStore = create<BurnState>((set) => ({
@@ -127,66 +103,50 @@ export const useBurnStore = create<BurnState>((set) => ({
   historyEntries: [],
   historyCalorieTotals: [],
   loadEntriesForDate: (date) => {
-    if (Platform.OS === 'web') {
-      set({ entries: findWebBurnEntriesByDate(date), selectedDate: date });
-      return;
-    }
-    const repo = new BurnRepository(getDatabase());
-    set({ entries: repo.findByDate(date) ?? [], selectedDate: date });
+    set({ entries: burnEntryStorage.findByDate(date) ?? [], selectedDate: date });
   },
   addEntry: (entry) => {
     clearDeletedHealthBurnEntry(entry.id);
-    if (Platform.OS !== 'web') {
-      const repo = new BurnRepository(getDatabase());
-      repo.create(entry);
-      refreshAndroidCalorieWidget();
-    } else {
-      addWebBurnEntry(entry);
-    }
+    burnEntryStorage.create(entry);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDate(state.selectedDate)
-          : entry.date === state.selectedDate
-            ? [...(state.entries ?? []), entry]
-            : (state.entries ?? []),
+      entries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDate(state.selectedDate)
+        : entry.date === state.selectedDate
+          ? [...(state.entries ?? []), entry]
+          : (state.entries ?? []),
       weeklyEntries:
-        Platform.OS === 'web' && isInWeek(entry.date, state.selectedDate)
-          ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+        burnEntryStorage.storesHistoryEntriesInState && isInWeek(entry.date, state.selectedDate)
+          ? burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
           : (state.weeklyEntries ?? []),
-      historyEntries:
-        Platform.OS === 'web' ? findAllWebBurnEntries() : [...(state.historyEntries ?? []), entry],
-      historyCalorieTotals:
-        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : [...(state.historyEntries ?? []), entry],
+      historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+        ? findAllCalorieTotals()
+        : state.historyCalorieTotals,
     }));
   },
   updateEntry: (entry) => {
-    if (Platform.OS !== 'web') {
-      const repo = new BurnRepository(getDatabase());
-      repo.update(entry);
-      refreshAndroidCalorieWidget();
-    } else {
-      updateWebBurnEntry(entry);
-    }
+    burnEntryStorage.update(entry);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDate(state.selectedDate)
-          : (state.entries ?? []).map((existing) => (existing.id === entry.id ? entry : existing)),
-      weeklyEntries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
-          : (state.weeklyEntries ?? []).map((existing) =>
-              existing.id === entry.id ? entry : existing
-            ),
-      historyEntries:
-        Platform.OS === 'web'
-          ? findAllWebBurnEntries()
-          : (state.historyEntries ?? []).map((existing) =>
-              existing.id === entry.id ? entry : existing
-            ),
-      historyCalorieTotals:
-        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
+      entries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDate(state.selectedDate)
+        : (state.entries ?? []).map((existing) => (existing.id === entry.id ? entry : existing)),
+      weeklyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+        : (state.weeklyEntries ?? []).map((existing) =>
+            existing.id === entry.id ? entry : existing
+          ),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : (state.historyEntries ?? []).map((existing) =>
+            existing.id === entry.id ? entry : existing
+          ),
+      historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+        ? findAllCalorieTotals()
+        : state.historyCalorieTotals,
     }));
   },
   importHealthReadings: (date, readings, options = {}) => {
@@ -197,27 +157,23 @@ export const useBurnStore = create<BurnState>((set) => ({
     } else if (isDeletedHealthBurnEntry(entry.id)) {
       return null;
     }
-    if (Platform.OS !== 'web') {
-      const repo = new BurnRepository(getDatabase());
-      repo.delete(entry.id);
-      repo.create(entry);
-      refreshAndroidCalorieWidget();
-    } else {
-      removeWebBurnEntry(entry.id);
-      addWebBurnEntry(entry);
-    }
+    burnEntryStorage.delete(entry.id);
+    burnEntryStorage.create(entry);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDate(state.selectedDate)
-          : entry.date === state.selectedDate
-            ? [...(state.entries ?? []).filter((existing) => existing.id !== entry.id), entry]
-            : (state.entries ?? []),
+      entries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDate(state.selectedDate)
+        : entry.date === state.selectedDate
+          ? [...(state.entries ?? []).filter((existing) => existing.id !== entry.id), entry]
+          : (state.entries ?? []),
       weeklyEntries:
         isInWeek(entry.date, state.selectedDate) ||
         state.weeklyEntries.some((e) => e.id === entry.id)
-          ? Platform.OS === 'web'
-            ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+          ? burnEntryStorage.storesHistoryEntriesInState
+            ? burnEntryStorage.findByDateRange(
+                weekStartDate(state.selectedDate),
+                state.selectedDate
+              )
             : [
                 ...(state.weeklyEntries ?? []).filter((existing) => existing.id !== entry.id),
                 entry,
@@ -225,60 +181,47 @@ export const useBurnStore = create<BurnState>((set) => ({
                 (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
               )
           : (state.weeklyEntries ?? []),
-      historyEntries:
-        Platform.OS === 'web'
-          ? findAllWebBurnEntries()
-          : [
-              ...(state.historyEntries ?? []).filter((existing) => existing.id !== entry.id),
-              entry,
-            ].sort(
-              (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
-            ),
-      historyCalorieTotals:
-        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : [
+            ...(state.historyEntries ?? []).filter((existing) => existing.id !== entry.id),
+            entry,
+          ].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)),
+      historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+        ? findAllCalorieTotals()
+        : state.historyCalorieTotals,
     }));
     return entry;
   },
   removeEntry: (id) => {
     markHealthBurnEntryDeleted(id);
-    if (Platform.OS !== 'web') {
-      const repo = new BurnRepository(getDatabase());
-      repo.delete(id);
-      refreshAndroidCalorieWidget();
-    } else {
-      removeWebBurnEntry(id);
-    }
+    burnEntryStorage.delete(id);
+    refreshAndroidCalorieWidget();
     set((state) => ({
-      entries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDate(state.selectedDate)
-          : (state.entries ?? []).filter((entry) => entry.id !== id),
-      weeklyEntries:
-        Platform.OS === 'web'
-          ? findWebBurnEntriesByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
-          : (state.weeklyEntries ?? []),
-      historyEntries:
-        Platform.OS === 'web'
-          ? findAllWebBurnEntries()
-          : (state.historyEntries ?? []).filter((entry) => entry.id !== id),
-      historyCalorieTotals:
-        Platform.OS === 'web' ? state.historyCalorieTotals : findAllCalorieTotals(),
+      entries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDate(state.selectedDate)
+        : (state.entries ?? []).filter((entry) => entry.id !== id),
+      weeklyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+        : (state.weeklyEntries ?? []),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : (state.historyEntries ?? []).filter((entry) => entry.id !== id),
+      historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+        ? findAllCalorieTotals()
+        : state.historyCalorieTotals,
     }));
   },
   loadWeeklyData: (endDate) => {
     const startDate = weekStartDate(endDate);
-    if (Platform.OS === 'web') {
-      set({ weeklyEntries: findWebBurnEntriesByDateRange(startDate, endDate) });
-      return;
-    }
-    const repo = new BurnRepository(getDatabase());
-    set({ weeklyEntries: repo.findByDateRange(startDate, endDate) ?? [] });
+    set({ weeklyEntries: burnEntryStorage.findByDateRange(startDate, endDate) ?? [] });
   },
   loadHistoryData: () => {
-    if (Platform.OS === 'web') {
-      set({ historyEntries: findAllWebBurnEntries() });
-      return;
-    }
-    set({ historyCalorieTotals: findAllCalorieTotals(), historyEntries: [] });
+    set({
+      historyCalorieTotals: findAllCalorieTotals(),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : [],
+    });
   },
 }));

@@ -1,9 +1,6 @@
 import { create } from 'zustand';
-import { Platform } from 'react-native';
-import { TargetsRepository } from '@/db/repositories/TargetsRepository';
-import { getDatabase } from '@/db/database';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
-import { findCurrentWebTarget, hasAnyWebTarget, saveWebTarget } from '@/stores/webTargets';
+import { createTargetStorage } from '@/stores/storageRepositories';
 import type { Target } from '@/types';
 
 interface TargetsState {
@@ -14,18 +11,14 @@ interface TargetsState {
   saveTarget: (target: Target) => void;
 }
 
+const targetStorage = createTargetStorage();
+
 function findCurrentTarget(date: string): Target | null {
-  if (Platform.OS === 'web') {
-    return findCurrentWebTarget(date);
-  }
-  return new TargetsRepository(getDatabase()).findCurrent(date);
+  return targetStorage.findCurrent(date);
 }
 
 function targetExists(): boolean {
-  if (Platform.OS === 'web') {
-    return hasAnyWebTarget();
-  }
-  return new TargetsRepository(getDatabase()).findAll().length > 0;
+  return targetStorage.hasAny();
 }
 
 export const useTargetsStore = create<TargetsState>((set, get) => ({
@@ -40,13 +33,8 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
     });
   },
   saveTarget: (target) => {
-    if (Platform.OS !== 'web') {
-      const repo = new TargetsRepository(getDatabase());
-      repo.save(target);
-      refreshAndroidCalorieWidget();
-    } else {
-      saveWebTarget(target);
-    }
+    targetStorage.save(target);
+    refreshAndroidCalorieWidget();
     const currentTargetDate = get().currentTargetDate ?? target.effectiveFrom;
     set({
       currentTarget: findCurrentTarget(currentTargetDate),
