@@ -227,7 +227,7 @@ function parsePositiveNumber(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function formatSignedEnergy(value: number, units: UnitPreference): string {
+function formatSignedDailyEnergy(value: number, units: UnitPreference): string {
   if (value === 0) return `${formatEnergy(0, units)}/day`;
   return `${value > 0 ? '+' : '-'}${formatEnergy(Math.abs(value), units)}/day`;
 }
@@ -1393,7 +1393,7 @@ export default function SettingsScreen() {
                   <Text className="text-xs text-gray-400">
                     BMR {formatEnergy(calculatorResult.bmr, preferences.units)}/day · Maintenance{' '}
                     {formatEnergy(calculatorResult.tdee, preferences.units)}/day · Adjustment{' '}
-                    {formatSignedEnergy(calculatorResult.dailyAdjustment, preferences.units)}
+                    {formatSignedDailyEnergy(calculatorResult.dailyAdjustment, preferences.units)}
                   </Text>
                   <Pressable
                     onPress={handleApplyCalculatedTarget}
