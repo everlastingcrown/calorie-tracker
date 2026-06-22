@@ -192,6 +192,33 @@ test.describe('Diary food database search', () => {
     expect(openFoodFactsSearchRequests).toBeGreaterThan(0);
   });
 
+  test('shows rate limit guidance with retry for online food database searches', async ({
+    page,
+  }) => {
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({}),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('rate limited cereal');
+    await searchInput.press('Enter');
+
+    await expect(page.getByText('Food search needs a retry')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Open Food Facts rate limit reached. Please wait a moment before searching again.'
+      )
+    ).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /retry food database search/i })).toBeVisible();
+    await expect(page.getByText('No foods found — try a different search')).toHaveCount(0);
+  });
+
   test('imports an Open Food Facts result and logs it to the diary', async ({ page }) => {
     await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => route.abort());
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
