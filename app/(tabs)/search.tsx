@@ -30,6 +30,7 @@ import {
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { RateLimitError } from '@/services/food-search';
 import {
+  getFoodSearchRetryMessage,
   isSearchResultSection,
   unifiedFoodSearchService,
   type FoodSearchSection,
@@ -332,14 +333,7 @@ export default function SearchScreen() {
       );
       if (runId === searchRun.current) {
         setNetworkSearchSections(result.sections);
-        const unavailableSection = result.sections.find(
-          (section) => section.status === 'unavailable'
-        );
-        setSearchError(
-          unavailableSection
-            ? 'Some food databases could not load. Check your connection and retry.'
-            : null
-        );
+        setSearchError(getFoodSearchRetryMessage(result.sections));
       }
     } catch {
       if (runId === searchRun.current) {
@@ -415,7 +409,8 @@ export default function SearchScreen() {
     0
   );
   const lastSearchResultSectionId = searchResultSections[searchResultSections.length - 1]?.sourceId;
-  const showSearchEmptyState = hasSearchQuery && !searchLoading && resultCount === 0;
+  const showSearchEmptyState =
+    hasSearchQuery && !searchLoading && !searchError && resultCount === 0;
 
   function openAddForm() {
     setEditingFood(null);

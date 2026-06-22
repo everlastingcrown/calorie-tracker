@@ -63,6 +63,16 @@ function messageForError(error: unknown, title: string): string {
   return `${title} is unavailable right now.`;
 }
 
+export function getFoodSearchRetryMessage(sections: FoodSearchSection[]): string | null {
+  const unavailableSection = sections.find((section) => section.status === 'unavailable');
+  if (!unavailableSection) return null;
+
+  return (
+    unavailableSection.message ??
+    'Some food databases could not load. Check your connection and retry.'
+  );
+}
+
 function normaliseName(name: string): string {
   return name
     .toLowerCase()

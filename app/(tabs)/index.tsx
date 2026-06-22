@@ -48,6 +48,7 @@ import {
 } from '@/utils/exerciseBurn';
 import {
   foodMatchesCountryFilter,
+  getFoodSearchRetryMessage,
   isSearchResultSection,
   unifiedFoodSearchService,
   type FoodSearchSection,
@@ -703,7 +704,10 @@ export default function DiaryScreen() {
   const lastLibrarySearchResultSectionId =
     librarySearchResultSections[librarySearchResultSections.length - 1]?.sourceId;
   const showLibrarySearchEmptyState =
-    libraryFoodQuery.trim().length > 0 && !librarySearchLoading && libraryResultCount === 0;
+    libraryFoodQuery.trim().length > 0 &&
+    !librarySearchLoading &&
+    !librarySearchError &&
+    libraryResultCount === 0;
 
   const filteredPickerFoods = useMemo(
     () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
@@ -1001,14 +1005,7 @@ export default function DiaryScreen() {
       );
       if (runId === librarySearchRun.current) {
         setLibraryNetworkSections(result.sections);
-        const unavailableSection = result.sections.find(
-          (section) => section.status === 'unavailable'
-        );
-        setLibrarySearchError(
-          unavailableSection
-            ? 'Some food databases could not load. Check your connection and retry.'
-            : null
-        );
+        setLibrarySearchError(getFoodSearchRetryMessage(result.sections));
       }
     } catch {
       if (runId === librarySearchRun.current) {

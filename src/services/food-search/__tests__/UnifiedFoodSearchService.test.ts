@@ -1,4 +1,4 @@
-import { UnifiedFoodSearchService } from '../UnifiedFoodSearchService';
+import { getFoodSearchRetryMessage, UnifiedFoodSearchService } from '../UnifiedFoodSearchService';
 import { openFoodFactsService } from '../index';
 import { RateLimitError } from '../SearchErrors';
 import type { IFoodSearchService } from '../FoodSearchService';
@@ -513,6 +513,26 @@ describe('UnifiedFoodSearchService', () => {
       status: 'unavailable',
       message: 'Open Food Facts rate limit reached. Please wait a moment before searching again.',
     });
+    expect(getFoodSearchRetryMessage(result.sections)).toBe(
+      'Open Food Facts rate limit reached. Please wait a moment before searching again.'
+    );
+  });
+
+  it('does not return a retry message when online database search succeeds', async () => {
+    const service = new UnifiedFoodSearchService(
+      [
+        {
+          sourceId: 'openfoodfacts',
+          title: 'Open Food Facts',
+          service: source(jest.fn().mockResolvedValue([remoteApple])),
+        },
+      ],
+      []
+    );
+
+    const result = await service.searchNetworkSections('apple');
+
+    expect(getFoodSearchRetryMessage(result.sections)).toBeNull();
   });
 
   it('deduplicates network results against existing foods and earlier providers', async () => {
