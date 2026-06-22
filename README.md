@@ -105,13 +105,113 @@ eas build --platform android --profile preview
 
 If Google sign-in opens but returns an OAuth error, check that the Google Cloud client ID matches the platform, package name or bundle ID, and signing SHA-1 for the build being tested. Android and iOS Drive/Fit sign-in use the native Google Sign-In SDK, so they do not rely on an Expo AuthSession redirect after consent. Web still uses Expo AuthSession and must keep the matching web redirect URI registered in Google Cloud.
 
-## Building the Android APK
+## Release
 
-There are two ways to build: locally on your machine, or in the cloud via Expo Application Services (EAS).
+Android releases use Expo Application Services (EAS) for signed preview APKs and production AABs. The GitHub Actions Android workflow is the CI guardrail that proves the native Android project still builds from a clean checkout.
 
-### Local build (no EAS account required)
+### Android release checklist
 
-#### Preparing for the build
+1. Confirm the release scope and update the changelog or release notes.
+2. Bump the app version in [`app.json`](app.json):
+   - `expo.version` for the user-visible version.
+   - `expo.android.versionCode` for the Play Store build number. This must increase for every production upload.
+3. Install dependencies with dev dependencies included:
+
+   ```sh
+   npm install --include=dev
+   ```
+
+4. Run the local verification checks:
+
+   ```sh
+   npm run type-check
+   npm test
+   ```
+
+5. Verify the Android CI workflow on `main` is green before cutting the release:
+
+   ```sh
+   gh run list --branch main --workflow build-android-debug.yml --limit 5
+   ```
+
+6. Build and install a signed preview APK for smoke testing.
+7. Build the production AAB and submit it to the Play Store internal testing track.
+8. Record the EAS build URLs and Play Console release notes in the GitHub release or issue thread.
+
+### Android CI build
+
+The Android CI workflow is [`build-android-debug.yml`](.github/workflows/build-android-debug.yml). It runs on a nightly schedule and by manual dispatch. Scheduled runs skip when no Android-relevant files changed since the previous scheduled build.
+
+The workflow performs a clean Expo prebuild and Gradle release APK build:
+
+```sh
+npx expo prebuild --platform android --clean
+cd android && ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64,arm64-v8a
+```
+
+It uploads the generated APK as the `android-apk` workflow artifact. Use `gh run list` before release and inspect the latest failed run with:
+
+```sh
+gh run view <run-id> --log-failed
+```
+
+### EAS build profiles
+
+Build profiles are defined in [`eas.json`](eas.json):
+
+| Profile       | Output    | Use case                        |
+| ------------- | --------- | ------------------------------- |
+| `development` | Debug APK | Dev builds with Expo dev client |
+| `preview`     | APK       | Internal testers / sideloading  |
+| `production`  | AAB       | Play Store submission           |
+
+Validate the resolved Expo config before building:
+
+```sh
+npx expo config --type public
+```
+
+Then create the Android builds:
+
+```sh
+# Signed preview APK for internal smoke testing
+eas build --platform android --profile preview
+
+# Production Android App Bundle for Play Store upload
+eas build --platform android --profile production
+```
+
+Install the preview APK on a device or emulator and smoke test the core flows before submitting the production AAB:
+
+```sh
+adb install <path-to-preview-apk>
+```
+
+### Android signing
+
+EAS manages Android signing credentials for cloud builds. Check the configured credentials before a release:
+
+```sh
+eas credentials -p android
+```
+
+For Google OAuth-backed features, the Android OAuth client must match the package name `com.calorietracker.app` and the SHA-1 fingerprint for the certificate that signs the build being tested. Copy the EAS signing certificate SHA-1 into the Google Cloud Android OAuth client used for preview and production builds.
+
+### Submit to the Play Store
+
+Create a Google Play service account key and save it as `google-services-account.json` in the project root. This file is gitignored and must not be committed.
+
+Submit the latest production build to the internal testing track configured in [`eas.json`](eas.json):
+
+```sh
+eas submit --platform android --profile production
+```
+
+After submission, verify the Play Console internal testing release, publish it to testers, and record the build number, EAS build URL, and Play Console release URL in the release notes.
+
+### Local Android builds
+
+Local Android builds are useful for development and emergency release debugging, but cloud EAS builds are the standard release path.
 
 Requires the Android SDK and Java 17+ to be installed locally.
 
@@ -165,7 +265,7 @@ Install NDK (project specific)
 sdkmanager --install "ndk;27.1.12297006"
 ```
 
-#### Running Expo dev (preferred)
+### Running Expo dev locally
 
 Install Windows USB bridge (if not installed):
 
@@ -179,7 +279,7 @@ Run `lsusb` to verify it is connected, then run `adb devices` to verify it is in
 
 Once installed, execute `npm run android` to deploy a development build of the app. The build process will be a one-time action.
 
-#### Running the build
+### Running local EAS builds
 
 ```sh
 # Preview APK (sideloadable, no dev client)
@@ -194,42 +294,6 @@ The APK will be output to the project root. Install it on a device with:
 ```sh
 adb install <path-to-apk>
 ```
-
-### EAS cloud build
-
-Builds run on Expo's infrastructure — no local Android SDK needed.
-
-```sh
-# One-time login
-eas login
-
-# Preview APK (internal testing / sideloading)
-eas build --platform android --profile preview
-
-# Debug APK with Expo dev client
-eas build --platform android --profile development
-
-# Production AAB (for Play Store submission)
-eas build --platform android --profile production
-```
-
-Build profiles are defined in [`eas.json`](eas.json):
-
-| Profile       | Output    | Use case                        |
-| ------------- | --------- | ------------------------------- |
-| `development` | Debug APK | Dev builds with Expo dev client |
-| `preview`     | APK       | Internal testers / sideloading  |
-| `production`  | AAB       | Play Store submission           |
-
-### Submitting to the Play Store
-
-Create a Google Play service account key and save it as `google-services-account.json` in the project root (this file is gitignored). Then run:
-
-```sh
-eas submit --platform android --profile production
-```
-
-This submits the latest production build to the Play Store internal testing track as configured in `eas.json`.
 
 ## E2E Testing
 
