@@ -258,6 +258,44 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('68 kcal').first()).toBeVisible();
   });
 
+  test('searches product database by barcode from food search', async ({ page }) => {
+    await page.route(
+      'https://world.openfoodfacts.org/api/v2/product/737628064502.json?*',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            status: 1,
+            code: '737628064502',
+            product: {
+              code: '737628064502',
+              product_name: 'Barcode Test Cereal',
+              serving_quantity: 50,
+              serving_size: '50 g',
+              nutriments: {
+                'energy-kcal_100g': 120,
+                proteins_100g: 4,
+                carbohydrates_100g: 20,
+                fat_100g: 2,
+              },
+            },
+          }),
+        })
+    );
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+    await expect(page.getByText('Scan barcode')).toBeVisible();
+    await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
+
+    await page.getByRole('textbox', { name: /manual barcode number/i }).fill('737628064502');
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
+
+    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /select barcode test cereal/i })).toBeVisible();
+  });
+
   test('reveals an Open Food Facts contribution link from the result row', async ({ page }) => {
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
