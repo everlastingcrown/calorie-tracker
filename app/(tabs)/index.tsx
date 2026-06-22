@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   View,
@@ -96,6 +97,17 @@ const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const DELETE_UNDO_MS = 6000;
+const BARCODE_SCANNER_TYPES = [
+  'ean13',
+  'ean8',
+  'upc_a',
+  'upc_e',
+  'code128',
+  'code39',
+  'code93',
+  'itf14',
+  'codabar',
+] as const;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -257,6 +269,7 @@ interface ExerciseForm {
 
 export default function DiaryScreen() {
   const { isDark } = useResolvedTheme();
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
     entries: burnEntries,
@@ -392,6 +405,11 @@ export default function DiaryScreen() {
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
   const [librarySearchError, setLibrarySearchError] = useState<string | null>(null);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [manualBarcodeInput, setManualBarcodeInput] = useState('');
+  const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false);
+  const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
+  const [barcodeScanned, setBarcodeScanned] = useState(false);
   const [libraryCountryFilterEnabled, setLibraryCountryFilterEnabled] = useState(false);
   const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
     null
@@ -1050,6 +1068,97 @@ export default function DiaryScreen() {
     const submittedQuery = submittedFoodSearchQuery(libraryFoodQuery);
     if (!submittedQuery || selectedLibraryFood || !showLibraryFoodModal) return;
     searchLibraryNetworkFoods(submittedQuery);
+  }
+
+  async function openBarcodeScanner() {
+    setManualBarcodeInput('');
+    setBarcodeScannerError(null);
+    setBarcodeScanned(false);
+
+    if (Platform.OS === 'web') {
+      setBarcodeScannerError(
+        'Camera barcode scanning is not supported on web. Enter the barcode number instead.'
+      );
+      setShowBarcodeScanner(true);
+      return;
+    }
+
+    try {
+      const permission = cameraPermission?.granted
+        ? cameraPermission
+        : await requestCameraPermission();
+      if (!permission.granted) {
+        setBarcodeScannerError(
+          'Camera permission is needed to scan barcodes. Enter the barcode number instead.'
+        );
+      }
+    } catch {
+      setBarcodeScannerError(
+        'Camera is unavailable on this device. Enter the barcode number instead.'
+      );
+    }
+
+    setShowBarcodeScanner(true);
+  }
+
+  function closeBarcodeScanner() {
+    setShowBarcodeScanner(false);
+    setBarcodeLookupLoading(false);
+    setBarcodeScanned(false);
+  }
+
+  function showBarcodeLookupResult(food: Food, barcode: string) {
+    const isBranded = food.source === 'branded_database' || food.source === 'openfoodfacts';
+    setSelectedLibraryFood(null);
+    setLibraryFoodQuery(barcode);
+    setDebouncedLibraryFoodQuery(barcode);
+    setLibraryFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
+    setLibrarySearchError(null);
+    setLibrarySearchLoading(false);
+    setLibraryNetworkSections([
+      {
+        sourceId: isBranded ? 'branded-foods' : 'generic-foods',
+        title: isBranded ? 'Branded foods' : 'Generic foods',
+        foods: [food],
+        status: 'ready',
+        message: null,
+      },
+    ]);
+    setShowBarcodeScanner(false);
+  }
+
+  async function lookupBarcode(barcode: string) {
+    const code = barcode.replace(/\D/g, '');
+    if (!code) {
+      setBarcodeScannerError('Enter a barcode number.');
+      setBarcodeScanned(false);
+      return;
+    }
+
+    setBarcodeLookupLoading(true);
+    setBarcodeScannerError(null);
+    try {
+      const result = await unifiedFoodSearchService.findByBarcode(code, foods);
+      if (!result) {
+        setBarcodeScannerError('No food found for that barcode.');
+        setBarcodeScanned(false);
+        return;
+      }
+
+      showBarcodeLookupResult(result, code);
+      setManualBarcodeInput('');
+    } catch {
+      setBarcodeScannerError('Barcode lookup is unavailable. Check your connection and try again.');
+      setBarcodeScanned(false);
+    } finally {
+      setBarcodeLookupLoading(false);
+    }
+  }
+
+  function handleBarcodeScanned(result: BarcodeScanningResult) {
+    if (barcodeScanned || barcodeLookupLoading) return;
+    setBarcodeScanned(true);
+    void lookupBarcode(result.data);
   }
 
   function clearLibrarySourceRevealTimer() {
@@ -2834,16 +2943,28 @@ export default function DiaryScreen() {
                 </Text>
               </View>
               {!selectedLibraryFood && (
-                <TouchableOpacity
-                  onPress={openManualFoodModal}
-                  className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
-                  accessibilityLabel="Create new food manually"
-                  accessibilityRole="button"
-                >
-                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
-                    New
-                  </Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    onPress={openBarcodeScanner}
+                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                    accessibilityLabel="Scan product barcode"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                      Scan
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={openManualFoodModal}
+                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                    accessibilityLabel="Create new food manually"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                      New
+                    </Text>
+                  </TouchableOpacity>
+                </>
               )}
               <TouchableOpacity
                 onPress={() => setShowLibraryFoodModal(false)}
@@ -3124,6 +3245,92 @@ export default function DiaryScreen() {
             )}
           </View>
         </ModalKeyboardView>
+      </Modal>
+
+      {/* Barcode scanner modal */}
+      <Modal
+        visible={showBarcodeScanner}
+        animationType="slide"
+        onRequestClose={closeBarcodeScanner}
+      >
+        <SafeAreaView className="flex-1 bg-gray-950">
+          <View className="flex-row items-center px-4 py-3 border-b border-gray-800">
+            <View className="flex-1 mr-3">
+              <Text className="text-white text-lg font-bold">Scan barcode</Text>
+              <Text className="text-gray-400 text-xs">Find packaged foods by product code</Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeBarcodeScanner}
+              className="w-9 h-9 rounded-full bg-gray-800 items-center justify-center"
+              accessibilityLabel="Close barcode scanner"
+              accessibilityRole="button"
+            >
+              <Text className="text-gray-200 text-lg">{'✕'}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View className="flex-1 px-4 py-5">
+            {Platform.OS !== 'web' && cameraPermission?.granted && !barcodeScannerError ? (
+              <View className="rounded-2xl overflow-hidden bg-black border border-gray-800 mb-4">
+                <CameraView
+                  style={{ height: 340 }}
+                  facing="back"
+                  active={showBarcodeScanner}
+                  barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
+                  onBarcodeScanned={handleBarcodeScanned}
+                  onMountError={() => {
+                    setBarcodeScannerError(
+                      'Camera is unavailable on this device. Enter the barcode number instead.'
+                    );
+                  }}
+                />
+              </View>
+            ) : (
+              <View className="rounded-2xl bg-gray-900 border border-gray-800 px-4 py-8 items-center mb-4">
+                <Text className="text-gray-300 text-sm text-center">
+                  {barcodeScannerError ??
+                    'Camera permission is needed to scan barcodes. Enter the barcode number instead.'}
+                </Text>
+              </View>
+            )}
+
+            {barcodeLookupLoading && (
+              <View className="py-3 items-center">
+                <ActivityIndicator size="small" color="#10b981" />
+                <Text className="text-gray-400 text-sm mt-2">Searching product barcode…</Text>
+              </View>
+            )}
+
+            <Text className="text-sm font-medium text-gray-300 mb-1">Barcode number</Text>
+            <TextInput
+              className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white mb-3"
+              placeholder="e.g. 737628064502"
+              placeholderTextColor="#6b7280"
+              value={manualBarcodeInput}
+              onChangeText={(value) => {
+                setManualBarcodeInput(value);
+                setBarcodeScannerError(null);
+                setBarcodeScanned(false);
+              }}
+              keyboardType="numeric"
+              returnKeyType="search"
+              onSubmitEditing={() => lookupBarcode(manualBarcodeInput)}
+              accessibilityLabel="Manual barcode number"
+            />
+
+            <TouchableOpacity
+              onPress={() => lookupBarcode(manualBarcodeInput)}
+              disabled={barcodeLookupLoading}
+              className={`rounded-xl py-4 items-center ${
+                barcodeLookupLoading ? 'bg-gray-800' : 'bg-emerald-500'
+              }`}
+              accessibilityRole="button"
+              accessibilityLabel="Search scanned barcode"
+            >
+              <Text className="text-white font-bold text-base">Search barcode</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
       </Modal>
 
       {/* Edit entry modal */}
