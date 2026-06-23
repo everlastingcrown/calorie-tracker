@@ -1919,26 +1919,25 @@ export default function DiaryScreen() {
               <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Weekly average
               </Text>
-              {targetCalories === null ? (
-                <Text className="text-xs text-gray-300 dark:text-gray-500">
-                  Set a target in Settings
-                </Text>
-              ) : (
-                <Text className="text-xs text-gray-500 dark:text-gray-400">
-                  {formatEnergy(weeklyAverage, units)}/day ·{' '}
-                  <Text
-                    className={
-                      weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                        ? 'text-red-500'
-                        : 'text-emerald-600'
-                    }
-                  >
-                    {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                      ? `${formatEnergy(weeklyTargetDelta, units)} over`
-                      : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
-                  </Text>
-                </Text>
-              )}
+              <Text className="text-xs text-gray-500 dark:text-gray-400">
+                {formatEnergy(weeklyAverage, units)}/day
+                {targetCalories !== null && (
+                  <>
+                    {' · '}
+                    <Text
+                      className={
+                        weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                          ? 'text-red-500'
+                          : 'text-emerald-600'
+                      }
+                    >
+                      {weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                        ? `${formatEnergy(weeklyTargetDelta, units)} over`
+                        : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
+                    </Text>
+                  </>
+                )}
+              </Text>
             </View>
             <View className="flex-row">
               {weeklyNetTotals.map(({ date, calories }) => {
