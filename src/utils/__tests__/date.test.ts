@@ -2,6 +2,7 @@ import {
   dateOffset,
   formatLocalDate,
   isInWeek,
+  isValidLocalDateString,
   localDateString,
   parseLocalDate,
   weekStartDate,
@@ -20,6 +21,13 @@ describe('date utilities', () => {
     expect(date.getMonth()).toBe(3);
     expect(date.getDate()).toBe(8);
     expect(date.getHours()).toBe(0);
+  });
+
+  it('validates strict local date strings', () => {
+    expect(isValidLocalDateString('2026-06-23')).toBe(true);
+    expect(isValidLocalDateString('2026-6-23')).toBe(false);
+    expect(isValidLocalDateString('2026-02-30')).toBe(false);
+    expect(isValidLocalDateString('not-a-date')).toBe(false);
   });
 
   it('offsets local dates across month and year boundaries', () => {

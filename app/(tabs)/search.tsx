@@ -38,7 +38,6 @@ import {
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
-import { localDateString } from '@/utils/date';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
@@ -262,7 +261,7 @@ export default function SearchScreen() {
     usageStats,
     loadFrequentAndRecent,
   } = useFoodStore();
-  const { addEntry } = useDiaryStore();
+  const { addEntry, selectedDate } = useDiaryStore();
   const { loadSuggestionsForMeal } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
@@ -586,7 +585,7 @@ export default function SearchScreen() {
     const entry: DiaryEntry = {
       id: generateId(),
       foodId: quickAddFood.id,
-      date: localDateString(),
+      date: selectedDate,
       mealType: quickAddMealType,
       quantityG,
       servingQuantity,

@@ -1,5 +1,19 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
+function formatDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function dateOffset(days: number): Date {
+  const next = new Date();
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function diaryDateLabel(date: Date): string {
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 async function swipe(page: Page, target: Locator, direction: 'left' | 'right') {
   const box = await target.boundingBox();
   if (!box) throw new Error('Diary swipe area was not measurable');
@@ -15,11 +29,12 @@ async function swipe(page: Page, target: Locator, direction: 'left' | 'right') {
 }
 
 test.describe('Diary swipe navigation', () => {
-  test('switches adjacent days with horizontal swipes and stops at today', async ({ page }) => {
+  test('switches adjacent days with horizontal swipes, including future days', async ({ page }) => {
     await page.goto('/');
 
     const swipeArea = page.getByTestId('diary-day-swipe-area');
     const dateLabel = page.getByTestId('diary-date-label');
+    const tomorrowLabel = diaryDateLabel(dateOffset(1));
 
     await expect(dateLabel).toHaveText('Today');
 
@@ -30,6 +45,25 @@ test.describe('Diary swipe navigation', () => {
     await expect(dateLabel).toHaveText('Today');
 
     await swipe(page, swipeArea, 'left');
-    await expect(dateLabel).toHaveText('Today');
+    await expect(dateLabel).toHaveText(tomorrowLabel);
+  });
+
+  test('jumps to a picked date and keeps it after tab navigation', async ({ page }) => {
+    await page.goto('/');
+
+    const pickedDate = dateOffset(3);
+    const pickedDateString = formatDate(pickedDate);
+    const pickedDateLabel = diaryDateLabel(pickedDate);
+
+    await page.getByRole('button', { name: /open diary date picker/i }).click();
+    await page.getByTestId('diary-date-input').fill(pickedDateString);
+    await page.getByRole('button', { name: /apply diary date/i }).click();
+
+    await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel);
+
+    await page.getByRole('tab', { name: /settings/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).click();
+
+    await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel);
   });
 });
