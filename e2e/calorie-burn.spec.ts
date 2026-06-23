@@ -97,5 +97,13 @@ test.describe('Calorie burn manual entry', () => {
       )
     ).toBeVisible();
     await expect(page.getByText('+100 kcal burned')).toBeVisible();
+
+    await page.getByRole('button', { name: /Google Fit TDEE offset details/i }).click();
+
+    await expect(page.getByText('TDEE offset calculation')).toBeVisible();
+    await expect(page.getByText('Source sync time', { exact: true })).toBeVisible();
+    await expect(page.getByText('Daily target', { exact: true })).toBeVisible();
+    await expect(page.getByText('Estimated TDEE to sync', { exact: true })).toBeVisible();
+    await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
 });

@@ -40,6 +40,16 @@ describe('tdeeOffset', () => {
     expect(details.explanation).toBe(
       '1300 kcal synced total - 1200 kcal estimated TDEE to sync time = 100 kcal offset.'
     );
+    expect(details.breakdown).toEqual([
+      { label: 'Source', value: 'Google Fit' },
+      { label: 'Synced total burn', value: '1300 kcal' },
+      { label: 'Daily target', value: '2400 kcal' },
+      { label: 'Calculation date', value: '2026-04-14' },
+      { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
+      { label: 'Day elapsed at sync', value: '50%' },
+      { label: 'Estimated TDEE to sync', value: '1200 kcal' },
+      { label: 'Displayed offset', value: '100 kcal' },
+    ]);
   });
 
   it('formats synced total explanations in the selected energy unit', () => {

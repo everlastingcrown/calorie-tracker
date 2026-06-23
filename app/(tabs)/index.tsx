@@ -39,7 +39,12 @@ import {
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
-import { getBurnDisplayDetails, getDisplayBurnCalories } from '@/utils/tdeeOffset';
+import {
+  getBurnDisplayDetails,
+  getDisplayBurnCalories,
+  type BurnDisplayDetails,
+} from '@/utils/tdeeOffset';
+import { formatHealthSyncDateTime } from '@/utils/healthSyncStatus';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
@@ -184,6 +189,19 @@ function formatDateLabel(date: string, today: string): string {
   if (date === yesterday) return 'Yesterday';
   const d = new Date(date + 'T00:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function formatIsoDateTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return formatHealthSyncDateTime(value);
+}
+
+function formatBurnBreakdown(details: BurnDisplayDetails): Array<{ label: string; value: string }> {
+  return details.breakdown.map((item) => ({
+    ...item,
+    value: item.label.toLowerCase().includes('time') ? formatIsoDateTime(item.value) : item.value,
+  }));
 }
 
 function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
@@ -395,6 +413,10 @@ export default function DiaryScreen() {
     presetId: null,
   });
   const [editingBurnEntry, setEditingBurnEntry] = useState<BurnEntry | null>(null);
+  const [selectedBurnDetails, setSelectedBurnDetails] = useState<{
+    entry: BurnEntry;
+    details: BurnDisplayDetails;
+  } | null>(null);
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
   const [debouncedLibraryFoodQuery, setDebouncedLibraryFoodQuery] = useState('');
   const [libraryFoodResultLimit, setLibraryFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
@@ -1606,6 +1628,7 @@ export default function DiaryScreen() {
     showQuickAddModal ||
     showEatAgainModal ||
     showMealCombosModal ||
+    selectedBurnDetails !== null ||
     editingEntry !== null ||
     editingBurnEntry !== null;
 
@@ -2388,8 +2411,15 @@ export default function DiaryScreen() {
                         <TouchableOpacity
                           className="flex-1 flex-row items-center"
                           onPress={() => {
-                            if (canEditBurn) openExerciseModal(entry);
+                            if (canEditBurn) {
+                              openExerciseModal(entry);
+                            } else {
+                              setSelectedBurnDetails({ entry, details: burnDetails });
+                            }
                           }}
+                          onLongPress={() =>
+                            setSelectedBurnDetails({ entry, details: burnDetails })
+                          }
                           activeOpacity={canEditBurn ? 0.6 : 1}
                           accessibilityLabel={
                             canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
@@ -2628,6 +2658,59 @@ export default function DiaryScreen() {
             </TouchableOpacity>
             <TouchableOpacity onPress={closeExerciseModal} className="py-3 items-center">
               <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </ModalKeyboardView>
+      </Modal>
+
+      <Modal
+        visible={selectedBurnDetails !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSelectedBurnDetails(null)}
+      >
+        <ModalKeyboardView>
+          <TouchableOpacity
+            style={modalKeyboardBackdropStyle}
+            activeOpacity={1}
+            onPress={() => setSelectedBurnDetails(null)}
+          />
+          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
+            <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
+              {selectedBurnDetails?.entry.name ?? 'Exercise details'}
+            </Text>
+            <Text className="text-sm text-gray-400 mb-5">
+              {selectedBurnDetails?.details.isSyncedTotal
+                ? 'TDEE offset calculation'
+                : 'Exercise entry'}
+            </Text>
+            {selectedBurnDetails &&
+              formatBurnBreakdown(selectedBurnDetails.details).map((item) => (
+                <View
+                  key={item.label}
+                  className="flex-row justify-between py-3 border-b border-gray-100 dark:border-gray-700"
+                >
+                  <Text className="text-sm text-gray-500 dark:text-gray-400 mr-4">
+                    {item.label}
+                  </Text>
+                  <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50 text-right flex-1">
+                    {item.value}
+                  </Text>
+                </View>
+              ))}
+            {selectedBurnDetails?.details.explanation && (
+              <Text className="text-sm text-gray-500 dark:text-gray-400 mt-4">
+                {selectedBurnDetails.details.explanation}
+              </Text>
+            )}
+            <TouchableOpacity
+              onPress={() => setSelectedBurnDetails(null)}
+              className="bg-blue-500 rounded-xl py-4 items-center mt-6"
+              accessibilityLabel="Close exercise details"
+              accessibilityRole="button"
+            >
+              <Text className="text-white font-bold text-base">Done</Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>

@@ -8,7 +8,10 @@ export interface BurnDisplayDetails {
   interpolatedTdee: number | null;
   syncRatio: number | null;
   syncedAt: string | null;
+  calculationDate: string;
+  sourceName: string | null;
   explanation: string | null;
+  breakdown: Array<{ label: string; value: string }>;
 }
 
 function dateStart(date: string): Date {
@@ -60,7 +63,15 @@ export function getBurnDisplayDetails(
       interpolatedTdee: null,
       syncRatio: null,
       syncedAt: entry.syncedAt ?? null,
+      calculationDate: entry.date,
+      sourceName: entry.sourceName ?? null,
       explanation: null,
+      breakdown: [
+        { label: 'Entry date', value: entry.date },
+        { label: 'Calories burned', value: formatEnergy(rawCalories, units) },
+        { label: 'Duration', value: `${entry.durationMinutes} min` },
+        { label: 'Source', value: entry.sourceName ?? 'Manual' },
+      ],
     };
   }
 
@@ -73,7 +84,16 @@ export function getBurnDisplayDetails(
       interpolatedTdee: null,
       syncRatio: null,
       syncedAt,
+      calculationDate: entry.date,
+      sourceName: entry.sourceName ?? null,
       explanation: 'Set a daily target to compare synced total burn against estimated TDEE.',
+      breakdown: [
+        { label: 'Source', value: entry.sourceName ?? 'Health sync' },
+        { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
+        { label: 'Calculation date', value: entry.date },
+        { label: 'Source sync time', value: syncedAt },
+        { label: 'Daily target', value: 'Not set' },
+      ],
     };
   }
 
@@ -87,10 +107,22 @@ export function getBurnDisplayDetails(
     interpolatedTdee: interpolated.calories,
     syncRatio: interpolated.ratio,
     syncedAt,
+    calculationDate: entry.date,
+    sourceName: entry.sourceName ?? null,
     explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
       interpolated.calories,
       units
     )} estimated TDEE to sync time = ${formatEnergy(displayCalories, units)} offset.`,
+    breakdown: [
+      { label: 'Source', value: entry.sourceName ?? 'Health sync' },
+      { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
+      { label: 'Daily target', value: formatEnergy(dailyTdee, units) },
+      { label: 'Calculation date', value: entry.date },
+      { label: 'Source sync time', value: syncedAt },
+      { label: 'Day elapsed at sync', value: `${Math.round(interpolated.ratio * 100)}%` },
+      { label: 'Estimated TDEE to sync', value: formatEnergy(interpolated.calories, units) },
+      { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
+    ],
   };
 }
 
