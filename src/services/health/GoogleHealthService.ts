@@ -1,4 +1,5 @@
 import type { IHealthService } from './HealthService';
+import type { HealthCaloriesOptions } from './HealthService';
 import type { HealthReading } from '@/types';
 
 const CALORIE_PERMISSIONS = [
@@ -49,6 +50,18 @@ function sourceFromOrigins(...originGroups: Array<string[] | undefined>): string
     : 'Health Connect';
 }
 
+function garminOriginsFromRecords(...recordGroups: CalorieRecord[][]): string[] {
+  return Array.from(
+    new Set(
+      recordGroups
+        .flat()
+        .map((record) => record.metadata?.dataOrigin)
+        .filter((origin): origin is string => Boolean(origin))
+        .filter((origin) => origin.toLowerCase().includes('garmin'))
+    )
+  );
+}
+
 function sourceSyncTimeFromRecords(records: CalorieRecord[], source: string): string | null {
   const normalizedSource = source.toLowerCase();
   const matchingRecords = records.filter((record) => {
@@ -89,7 +102,10 @@ export class GoogleHealthService implements IHealthService {
     );
   }
 
-  async getCaloriesBurned(date: string): Promise<HealthReading[]> {
+  async getCaloriesBurned(
+    date: string,
+    options: HealthCaloriesOptions = {}
+  ): Promise<HealthReading[]> {
     if (!(await this.isAvailable())) return [];
     const { aggregateRecord, readRecords } = await this.loadHealthConnect();
     const { startTime, endTime } = dateBounds(date);
@@ -98,15 +114,7 @@ export class GoogleHealthService implements IHealthService {
       startTime,
       endTime,
     };
-    const [activeAggregate, totalAggregate, activeRecords, totalRecords] = await Promise.all([
-      aggregateRecord({
-        recordType: 'ActiveCaloriesBurned',
-        timeRangeFilter,
-      }),
-      aggregateRecord({
-        recordType: 'TotalCaloriesBurned',
-        timeRangeFilter,
-      }),
+    const [activeRecords, totalRecords] = await Promise.all([
       readRecords('ActiveCaloriesBurned' satisfies HealthConnectRecordType, {
         timeRangeFilter,
         pageSize: 500,
@@ -116,9 +124,35 @@ export class GoogleHealthService implements IHealthService {
         pageSize: 500,
       }),
     ]);
+
+    const dataOriginFilter =
+      options.preferredSource === 'garmin'
+        ? garminOriginsFromRecords(activeRecords.records, totalRecords.records)
+        : undefined;
+
+    if (options.preferredSource === 'garmin' && !dataOriginFilter?.length) {
+      return [];
+    }
+
+    const aggregateOptions = dataOriginFilter
+      ? { timeRangeFilter, dataOriginFilter }
+      : { timeRangeFilter };
+    const [activeAggregate, totalAggregate] = await Promise.all([
+      aggregateRecord({
+        recordType: 'ActiveCaloriesBurned',
+        ...aggregateOptions,
+      }),
+      aggregateRecord({
+        recordType: 'TotalCaloriesBurned',
+        ...aggregateOptions,
+      }),
+    ]);
     const activeCalories = activeAggregate.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
     const totalCalories = totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0;
-    const source = sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
+    const source =
+      options.preferredSource === 'garmin'
+        ? 'Garmin Health Connect'
+        : sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
     const sourceSyncedAt = sourceSyncTimeFromRecords(
       totalCalories > 0 ? totalRecords.records : activeRecords.records,
       source
