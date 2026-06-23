@@ -1,4 +1,4 @@
-const SEARCH_RESULT_SHEET_STYLE = { height: '96%', maxHeight: '96%' } as const;
+const SEARCH_RESULT_SHEET_STYLE = { height: '100%', maxHeight: '100%' } as const;
 const DETAIL_SHEET_STYLE = { maxHeight: '96%' } as const;
 
 export function libraryFoodModalSheetStyle(hasSelectedFood: boolean) {

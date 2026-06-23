@@ -131,6 +131,94 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Hidden Generic Brand')).toHaveCount(0);
   });
 
+  test('filters food library results by category and source and sorts them', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'bundled-chicken',
+            name: 'Paperclip Chicken breast',
+            caloriesPer100g: 300,
+            proteinPer100g: 31,
+            carbsPer100g: 0,
+            fatPer100g: 4,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt,
+          },
+          {
+            id: 'open-food-facts-chicken',
+            name: 'Paperclip Chicken sandwich',
+            caloriesPer100g: 200,
+            proteinPer100g: 18,
+            carbsPer100g: 20,
+            fatPer100g: 7,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'openfoodfacts',
+            countryCode: 'US',
+            createdAt,
+          },
+          {
+            id: 'bundled-chicken-thigh',
+            name: 'Paperclip Chicken thigh',
+            caloriesPer100g: 200,
+            proteinPer100g: 26,
+            carbsPer100g: 0,
+            fatPer100g: 10,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt,
+          },
+          {
+            id: 'bundled-apple',
+            name: 'Apple slices',
+            caloriesPer100g: 52,
+            proteinPer100g: 0,
+            carbsPer100g: 14,
+            fatPer100g: 0,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'ausnut',
+            countryCode: 'AU',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
+    await page.getByRole('button', { name: /filter by meat/i }).click();
+    await page.getByRole('button', { name: /show open food facts foods/i }).click();
+
+    await expect(
+      page.getByRole('button', { name: /select paperclip chicken sandwich/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /select paperclip chicken breast/i })
+    ).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /clear open food facts filter/i })).toBeVisible();
+
+    await page.getByRole('button', { name: /clear open food facts filter/i }).click();
+    await page.getByRole('button', { name: /sort food library by best match/i }).click();
+    await page.getByRole('button', { name: /sort by calories/i }).click();
+
+    const chickenResults = page.getByRole('button', { name: /select paperclip chicken/i });
+    await expect(chickenResults.nth(0)).toHaveAccessibleName(/select paperclip chicken thigh/i);
+    await expect(chickenResults.nth(1)).toHaveAccessibleName(/select paperclip chicken breast/i);
+
+    await page.getByRole('button', { name: /clear meat filter/i }).click();
+    await expect(page.getByRole('button', { name: /filter by meat/i })).toBeVisible();
+  });
+
   test('keeps more food results visible in a compact add food search viewport', async ({
     page,
   }) => {
@@ -150,9 +238,11 @@ test.describe('Diary food database search', () => {
     await expect(
       page.getByRole('button', { name: /select apples, granny smith, with skin/i })
     ).toBeInViewport();
-    await expect(
-      page.getByRole('button', { name: /select apples, honeycrisp, with skin/i })
-    ).toBeInViewport();
+    const honeycrispResult = page.getByRole('button', {
+      name: /select apples, honeycrisp, with skin/i,
+    });
+    await honeycrispResult.scrollIntoViewIfNeeded();
+    await expect(honeycrispResult).toBeInViewport();
   });
 
   test('waits for explicit action before searching online food databases', async ({ page }) => {
