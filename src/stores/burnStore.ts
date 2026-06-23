@@ -34,6 +34,25 @@ function healthBurnId(source: string, date: string): string {
   return `health-${source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${date}`;
 }
 
+function validIsoDateTime(value: string | null | undefined): string | null {
+  if (!value || Number.isNaN(new Date(value).getTime())) return null;
+  return value;
+}
+
+function syncDateFromReadings(
+  date: string,
+  readings: HealthReading[],
+  hasTotalCalories: boolean
+): string {
+  if (!hasTotalCalories) return date;
+  const sortedSyncTimes = readings
+    .map((reading) => validIsoDateTime(reading.sourceSyncedAt))
+    .filter((syncedAt): syncedAt is string => syncedAt !== null)
+    .sort();
+  const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1];
+  return syncedAt ? localDateString(new Date(syncedAt)) : date;
+}
+
 function isAutomaticHealthBurnEntryId(id: string): boolean {
   return id.startsWith('health-') || id.startsWith('garmin-activity-');
 }
@@ -69,17 +88,18 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
     readingsToImport.reduce((sum, reading) => sum + reading.value, 0)
   );
   if (caloriesBurned <= 0) return null;
-  const source = readingsToImport[0]?.source ?? 'Health';
   const hasTotalCalories = readingsToImport.some((reading) => reading.type === 'total_calories');
+  const source = readingsToImport[0]?.source ?? 'Health';
+  const entryDate = syncDateFromReadings(date, readingsToImport, hasTotalCalories);
   const sortedSyncTimes = readingsToImport
-    .map((reading) => reading.sourceSyncedAt ?? reading.endAt)
-    .filter((syncedAt): syncedAt is string => Boolean(syncedAt))
+    .map((reading) => validIsoDateTime(reading.sourceSyncedAt) ?? validIsoDateTime(reading.endAt))
+    .filter((syncedAt): syncedAt is string => syncedAt !== null)
     .sort();
   const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1] ?? new Date().toISOString();
   return {
-    id: healthBurnId(source, date),
+    id: healthBurnId(source, entryDate),
     name: hasTotalCalories ? `${source} TDEE offset` : `${source} calories`,
-    date,
+    date: entryDate,
     durationMinutes: 0,
     caloriesBurned,
     createdAt: syncedAt,

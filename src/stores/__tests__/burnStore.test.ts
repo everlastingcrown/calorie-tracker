@@ -240,6 +240,31 @@ describe('burnStore', () => {
     });
   });
 
+  it('aligns synced total calorie entries to the source sync date', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-15');
+
+    const imported = useBurnStore.getState().importHealthReadings('2026-04-15', [
+      {
+        type: 'total_calories',
+        value: 2200,
+        date: '2026-04-15',
+        source: 'Garmin Health Connect',
+        endAt: '2026-04-15T23:59:59.000Z',
+        sourceSyncedAt: '2026-04-14T18:15:00.000Z',
+      },
+    ]);
+
+    expect(imported).toMatchObject({
+      id: 'health-garmin-health-connect-2026-04-14',
+      date: '2026-04-14',
+      syncedAt: '2026-04-14T18:15:00.000Z',
+      createdAt: '2026-04-14T18:15:00.000Z',
+    });
+    expect(useBurnStore.getState().entries).toEqual([]);
+  });
+
   it('does not recreate a deleted health entry unless the import is forced', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();
