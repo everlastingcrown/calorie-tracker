@@ -888,7 +888,9 @@ export default function SettingsScreen() {
             return;
           }
 
-          const readings = await healthService.getCaloriesBurned(date);
+          const readings = await healthService.getCaloriesBurned(date, {
+            preferredSource: 'garmin',
+          });
           const imported = importHealthReadings(date, readings, { force: options.force ?? true });
           const status = await garminService.markSynced();
           await activateHealthProvider('garmin');

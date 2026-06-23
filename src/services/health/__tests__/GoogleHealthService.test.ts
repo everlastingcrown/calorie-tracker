@@ -144,4 +144,102 @@ describe('GoogleHealthService', () => {
       }),
     ]);
   });
+
+  it('filters Health Connect aggregates to Garmin origins when Garmin sync is requested', async () => {
+    mockHealthConnect.readRecords
+      .mockResolvedValueOnce({
+        records: [
+          {
+            endTime: '2026-04-15T00:00:00.000Z',
+            metadata: {
+              dataOrigin: 'com.other.app',
+              lastModifiedTime: '2026-04-14T16:00:00.000Z',
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        records: [
+          {
+            endTime: '2026-04-15T00:00:00.000Z',
+            metadata: {
+              dataOrigin: 'com.other.app',
+              lastModifiedTime: '2026-04-14T16:00:00.000Z',
+            },
+          },
+          {
+            endTime: '2026-04-15T00:00:00.000Z',
+            metadata: {
+              dataOrigin: 'com.garmin.android.apps.connectmobile',
+              lastModifiedTime: '2026-04-14T22:10:00.000Z',
+            },
+          },
+        ],
+      });
+    mockHealthConnect.aggregateRecord
+      .mockResolvedValueOnce({
+        ACTIVE_CALORIES_TOTAL: { inKilocalories: 620 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      })
+      .mockResolvedValueOnce({
+        ENERGY_TOTAL: { inKilocalories: 2182 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      });
+
+    await expect(
+      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+    ).resolves.toEqual([
+      {
+        type: 'total_calories',
+        value: 2182,
+        date: '2026-04-14',
+        source: 'Garmin Health Connect',
+        endAt: '2026-04-15T00:00:00.000Z',
+        sourceSyncedAt: '2026-04-14T22:10:00.000Z',
+      },
+    ]);
+    expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        recordType: 'ActiveCaloriesBurned',
+        dataOriginFilter: ['com.garmin.android.apps.connectmobile'],
+      })
+    );
+    expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        recordType: 'TotalCaloriesBurned',
+        dataOriginFilter: ['com.garmin.android.apps.connectmobile'],
+      })
+    );
+  });
+
+  it('does not import non-Garmin Health Connect calories for Garmin sync', async () => {
+    mockHealthConnect.readRecords
+      .mockResolvedValueOnce({
+        records: [
+          {
+            metadata: {
+              dataOrigin: 'com.other.app',
+              lastModifiedTime: '2026-04-14T16:00:00.000Z',
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        records: [
+          {
+            metadata: {
+              dataOrigin: 'com.other.app',
+              lastModifiedTime: '2026-04-14T16:00:00.000Z',
+            },
+          },
+        ],
+      });
+
+    await expect(
+      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+    ).resolves.toEqual([]);
+    expect(mockHealthConnect.aggregateRecord).not.toHaveBeenCalled();
+  });
 });
