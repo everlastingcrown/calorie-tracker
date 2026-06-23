@@ -89,7 +89,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Recommended target: 1968 kcal/day')).toBeVisible();
   });
 
-  test('includes diary entries across the selected week on web', async ({ page }) => {
+  test('updates weekly diary details for the selected date on web', async ({ page }) => {
     await page.goto('/');
 
     await page
@@ -104,15 +104,18 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    await page.getByText('‹').click();
+    await page.getByRole('button', { name: /previous day/i }).click();
     await expect(page.getByText('Yesterday')).toBeVisible();
     await page.getByRole('button', { name: /^quick add calories$/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    await page.getByText('Yesterday').click();
     await page.getByRole('button', { name: /show diary details/i }).click();
 
+    await expect(page.getByText(/100 kcal\/day/)).toBeVisible();
+
+    await page.getByRole('button', { name: /next day/i }).click();
+    await expect(page.getByTestId('diary-date-label')).toHaveText('Today');
     await expect(page.getByText(/200 kcal\/day/)).toBeVisible();
   });
 

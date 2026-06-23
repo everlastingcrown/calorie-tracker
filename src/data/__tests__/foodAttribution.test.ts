@@ -12,12 +12,12 @@ describe('food attribution manifest', () => {
         expect.objectContaining({
           name: 'USDA FoodData Central',
           licenseType: 'CC0 1.0 Universal (public domain)',
-          foodCountLabel: '107 foods',
+          foodCountLabel: '106 foods',
         }),
         expect.objectContaining({
           name: 'Australian Food Composition Database',
           licenseType: 'Creative Commons Attribution 4.0 Australia (CC BY 4.0)',
-          foodCountLabel: '1,585 foods',
+          foodCountLabel: '1,586 foods',
         }),
         expect.objectContaining({
           name: 'Open Food Facts',

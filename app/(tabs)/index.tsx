@@ -62,7 +62,7 @@ import {
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
 import { libraryFoodModalSheetStyle } from '@/utils/libraryFoodModalLayout';
-import { dateOffset, localDateString } from '@/utils/date';
+import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   getEntryMacroTotals,
   getMacroSummary,
@@ -337,6 +337,9 @@ export default function DiaryScreen() {
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [showDatePickerModal, setShowDatePickerModal] = useState(false);
+  const [datePickerValue, setDatePickerValue] = useState(selectedDate);
+  const [datePickerError, setDatePickerError] = useState<string | null>(null);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const updateDiaryDetailsVisibility = useCallback((nextVisibility: boolean | 'toggle') => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -1620,12 +1623,12 @@ export default function DiaryScreen() {
     }
   }
 
-  const canGoForward = selectedDate < today;
   const isDiarySwipeBlocked =
     showAddModal ||
     showExerciseModal ||
     showLibraryFoodModal ||
     showQuickAddModal ||
+    showDatePickerModal ||
     showEatAgainModal ||
     showMealCombosModal ||
     selectedBurnDetails !== null ||
@@ -1657,13 +1660,11 @@ export default function DiaryScreen() {
 
   const navigateToAdjacentDate = useCallback(
     (offset: -1 | 1) => {
-      if (offset > 0 && !canGoForward) return;
-
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       animateDayTransition(offset);
       navigateToDate(dateOffset(selectedDate, offset));
     },
-    [animateDayTransition, canGoForward, navigateToDate, selectedDate]
+    [animateDayTransition, navigateToDate, selectedDate]
   );
 
   const navigateBackToToday = useCallback(() => {
@@ -1673,6 +1674,27 @@ export default function DiaryScreen() {
     animateDayTransition(selectedDate < today ? 1 : -1);
     navigateToDate(today);
   }, [animateDayTransition, navigateToDate, selectedDate, today]);
+
+  const openDatePicker = useCallback(() => {
+    setDatePickerValue(selectedDate);
+    setDatePickerError(null);
+    setShowDatePickerModal(true);
+  }, [selectedDate]);
+
+  const submitDatePicker = useCallback(() => {
+    const nextDate = datePickerValue.trim();
+    if (!isValidLocalDateString(nextDate)) {
+      setDatePickerError('Use YYYY-MM-DD.');
+      return;
+    }
+
+    setShowDatePickerModal(false);
+    if (nextDate === selectedDate) return;
+
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    animateDayTransition(nextDate > selectedDate ? 1 : -1);
+    navigateToDate(nextDate);
+  }, [animateDayTransition, datePickerValue, navigateToDate, selectedDate]);
 
   const handleDaySwipe = useCallback(
     (dx: number, dy: number) => {
@@ -1740,6 +1762,10 @@ export default function DiaryScreen() {
     () => (Platform.OS === 'web' ? { onMouseDown: handleDaySwipeWebMouseDown } : {}),
     [handleDaySwipeWebMouseDown]
   );
+  const datePickerInputProps = useMemo<Record<string, unknown>>(
+    () => (Platform.OS === 'web' ? { type: 'date' } : {}),
+    []
+  );
 
   return (
     <SafeAreaView
@@ -1766,10 +1792,10 @@ export default function DiaryScreen() {
             <Text className="text-2xl text-gray-400">‹</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={navigateBackToToday}
-            activeOpacity={selectedDate !== today ? 0.6 : 1}
+            onPress={openDatePicker}
+            activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel="Selected diary date"
+            accessibilityLabel="Open diary date picker"
           >
             <Text
               className="text-base font-semibold"
@@ -1781,15 +1807,12 @@ export default function DiaryScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => navigateToAdjacentDate(1)}
-            disabled={!canGoForward}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             className="w-8 h-8 items-center justify-center"
             accessibilityRole="button"
             accessibilityLabel="Next day"
           >
-            <Text className={`text-2xl ${canGoForward ? 'text-gray-400' : 'text-gray-200'}`}>
-              ›
-            </Text>
+            <Text className="text-2xl text-gray-400">›</Text>
           </TouchableOpacity>
         </View>
 
@@ -1896,36 +1919,32 @@ export default function DiaryScreen() {
               <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Weekly average
               </Text>
-              {targetCalories === null ? (
-                <Text className="text-xs text-gray-300 dark:text-gray-500">
-                  Set a target in Settings
-                </Text>
-              ) : (
-                <Text className="text-xs text-gray-500 dark:text-gray-400">
-                  {formatEnergy(weeklyAverage, units)}/day ·{' '}
-                  <Text
-                    className={
-                      weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                        ? 'text-red-500'
-                        : 'text-emerald-600'
-                    }
-                  >
-                    {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                      ? `${formatEnergy(weeklyTargetDelta, units)} over`
-                      : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
-                  </Text>
-                </Text>
-              )}
+              <Text className="text-xs text-gray-500 dark:text-gray-400">
+                {formatEnergy(weeklyAverage, units)}/day
+                {targetCalories !== null && (
+                  <>
+                    {' · '}
+                    <Text
+                      className={
+                        weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                          ? 'text-red-500'
+                          : 'text-emerald-600'
+                      }
+                    >
+                      {weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                        ? `${formatEnergy(weeklyTargetDelta, units)} over`
+                        : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
+                    </Text>
+                  </>
+                )}
+              </Text>
             </View>
             <View className="flex-row">
               {weeklyNetTotals.map(({ date, calories }) => {
                 const isSelected = date === selectedDate;
-                const isFuture = date > today;
-                const barHeight = isFuture
-                  ? 0
-                  : Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
+                const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
                 const dailyTargetProgress =
-                  targetCalories !== null && !isFuture
+                  targetCalories !== null
                     ? getCalorieTargetProgress(calories, targetCalories)
                     : null;
                 const dailyBarClass =
@@ -1941,8 +1960,8 @@ export default function DiaryScreen() {
                   <TouchableOpacity
                     key={date}
                     className="flex-1 items-center"
-                    onPress={() => !isFuture && navigateToDate(date)}
-                    activeOpacity={isFuture ? 1 : 0.6}
+                    onPress={() => navigateToDate(date)}
+                    activeOpacity={0.6}
                   >
                     <Text
                       className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
@@ -1964,7 +1983,7 @@ export default function DiaryScreen() {
                       className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300 dark:text-gray-500'}`}
                       numberOfLines={1}
                     >
-                      {isFuture ? '' : calories > 0 ? `${calories}` : '–'}
+                      {calories > 0 ? `${calories}` : '–'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -2539,6 +2558,80 @@ export default function DiaryScreen() {
           +
         </Text>
       </TouchableOpacity>
+
+      {/* Date picker modal */}
+      <Modal
+        visible={showDatePickerModal}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowDatePickerModal(false)}
+      >
+        <ModalKeyboardView>
+          <View className="flex-1 justify-end" style={modalKeyboardBackdropStyle}>
+            <View className="bg-white dark:bg-gray-800 rounded-t-3xl p-5">
+              <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
+                Choose date
+              </Text>
+              <Text className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                Log meals for any past or future day.
+              </Text>
+
+              <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                Diary date
+              </Text>
+              <TextInput
+                className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
+                value={datePickerValue}
+                onChangeText={(value) => {
+                  setDatePickerValue(value);
+                  setDatePickerError(null);
+                }}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#9ca3af"
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+                returnKeyType="done"
+                accessibilityLabel="Diary date"
+                testID="diary-date-input"
+                {...datePickerInputProps}
+              />
+              {datePickerError && (
+                <Text className="text-red-500 text-sm mb-2">{datePickerError}</Text>
+              )}
+
+              <View className="flex-row items-center mt-2">
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowDatePickerModal(false);
+                    navigateBackToToday();
+                  }}
+                  className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-xl py-3 items-center mr-2"
+                  accessibilityRole="button"
+                  accessibilityLabel="Jump to today"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold">Today</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={submitDatePicker}
+                  className="flex-1 bg-emerald-500 rounded-xl py-3 items-center ml-2"
+                  accessibilityRole="button"
+                  accessibilityLabel="Apply diary date"
+                >
+                  <Text className="text-white font-bold">Apply</Text>
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowDatePickerModal(false)}
+                className="py-3 items-center mt-2"
+                accessibilityRole="button"
+                accessibilityLabel="Cancel date picker"
+              >
+                <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ModalKeyboardView>
+      </Modal>
 
       {/* Add Exercise modal */}
       <Modal

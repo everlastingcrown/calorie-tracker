@@ -6,6 +6,12 @@ export function localDateString(date = new Date()): string {
   return formatLocalDate(date);
 }
 
+export function isValidLocalDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = parseLocalDate(value);
+  return !Number.isNaN(parsed.getTime()) && formatLocalDate(parsed) === value;
+}
+
 export function parseLocalDate(date: string): Date {
   return new Date(`${date}T00:00:00`);
 }
