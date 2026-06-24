@@ -56,28 +56,27 @@ jobs:
                 repo,
                 workflow_id: workflowId,
                 branch: 'main',
-                event: 'schedule',
                 per_page: 100,
               },
             );
 
-            const previousScheduledRun = workflowRuns.find(
+            const previousRun = workflowRuns.find(
               (run) => run.id !== currentRunId,
             );
 
-            if (!previousScheduledRun) {
+            if (!previousRun) {
               core.setOutput('should_run', 'true');
-              core.info('No previous scheduled run found; running the Android build conservatively.');
+              core.info('No previous run found; running the Android build conservatively.');
               return;
             }
 
             core.info(
-              `Comparing current HEAD ${currentSha} against previous scheduled run ${previousScheduledRun.id} at ${previousScheduledRun.head_sha}.`,
+              `Comparing current HEAD ${currentSha} against previous run ${previousRun.id} at ${previousRun.head_sha}.`,
             );
 
-            if (previousScheduledRun.head_sha === currentSha) {
+            if (previousRun.head_sha === currentSha) {
               core.setOutput('should_run', 'false');
-              core.info('No commits landed on main since the previous scheduled run; skipping Android build.');
+              core.info('No commits landed on main since the previous run; skipping Android build.');
               return;
             }
 
@@ -85,7 +84,7 @@ jobs:
               const comparison = await github.rest.repos.compareCommitsWithBasehead({
                 owner,
                 repo,
-                basehead: `${previousScheduledRun.head_sha}...${currentSha}`,
+                basehead: `${previousRun.head_sha}...${currentSha}`,
               });
 
               const changedFiles = comparison.data.files ?? [];
@@ -93,7 +92,7 @@ jobs:
                 .map((file) => file.filename)
                 .filter((path) => relevantPathMatchers.some((matches) => matches(path)));
 
-              core.info(`Changed files since previous scheduled run: ${changedFiles.length}`);
+              core.info(`Changed files since previous run: ${changedFiles.length}`);
               core.info(`Relevant Android/Maestro files changed: ${relevantFiles.length}`);
 
               if (relevantFiles.length === 0) {
@@ -104,7 +103,7 @@ jobs:
 
               core.info(`Relevant files: ${relevantFiles.join(', ')}`);
               core.setOutput('should_run', 'true');
-              core.info('Relevant changes landed on main since the previous scheduled run; continue with the Android build.');
+              core.info('Relevant changes landed on main since the previous run; continue with the Android build.');
             } catch (error) {
               core.warning(`Falling back to running the Android build because commit comparison failed: ${error.message}`);
               core.setOutput('should_run', 'true');
