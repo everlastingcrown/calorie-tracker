@@ -69,7 +69,13 @@ import {
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
-import { libraryFoodModalSheetStyle } from '@/utils/libraryFoodModalLayout';
+import {
+  libraryFoodActiveFilterStripContentStyle,
+  libraryFoodActiveFilterStripStyle,
+  libraryFoodFilterStripContentStyle,
+  libraryFoodFilterStripStyle,
+  libraryFoodModalSheetStyle,
+} from '@/utils/libraryFoodModalLayout';
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   getEntryMacroTotals,
@@ -3309,7 +3315,14 @@ export default function DiaryScreen() {
                 </TouchableOpacity>
               )}
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-1">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="mb-1"
+              style={libraryFoodFilterStripStyle()}
+              contentContainerStyle={libraryFoodFilterStripContentStyle()}
+              testID="food-library-filter-strip"
+            >
               {FOOD_LIBRARY_CATEGORIES.map((category, idx) => {
                 const selected = libraryFoodCategoryFilter === category;
                 return (
@@ -3388,7 +3401,14 @@ export default function DiaryScreen() {
               </View>
             )}
             {libraryActiveFilterChips.length > 0 && (
-              <View className="flex-row flex-wrap mb-2">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                className="mb-2"
+                style={libraryFoodActiveFilterStripStyle()}
+                contentContainerStyle={libraryFoodActiveFilterStripContentStyle()}
+                testID="food-library-active-filter-strip"
+              >
                 {libraryActiveFilterChips.map((chip) => (
                   <TouchableOpacity
                     key={chip.id}
@@ -3415,7 +3435,7 @@ export default function DiaryScreen() {
                     Clear all
                   </Text>
                 </TouchableOpacity>
-              </View>
+              </ScrollView>
             )}
             {countryCode && (
               <View className="flex-row bg-gray-100 dark:bg-gray-700 rounded-xl p-1 mb-2">

@@ -228,6 +228,9 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
 
+    const filterStripBox = await page.getByTestId('food-library-filter-strip').boundingBox();
+    expect(filterStripBox?.height).toBeLessThanOrEqual(36);
+
     await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('button', { name: /select apples, fuji, with skin/i })
@@ -243,6 +246,56 @@ test.describe('Diary food database search', () => {
     });
     await honeycrispResult.scrollIntoViewIfNeeded();
     await expect(honeycrispResult).toBeInViewport();
+  });
+
+  test('keeps active food library filter labels from taking over the modal', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 520 });
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'open-food-facts-chicken',
+            name: 'Paperclip Chicken sandwich',
+            caloriesPer100g: 200,
+            proteinPer100g: 18,
+            carbsPer100g: 20,
+            fatPer100g: 7,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'openfoodfacts',
+            countryCode: 'US',
+            createdAt,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'system',
+          countryCode: 'US',
+        })
+      );
+    });
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
+    await page.getByRole('button', { name: /filter by meat/i }).click();
+    await page.getByRole('button', { name: /show open food facts foods/i }).click();
+    await page.getByRole('button', { name: /show US foods only/i }).click();
+    await page.getByRole('button', { name: /sort food library by best match/i }).click();
+    await page.getByRole('button', { name: /sort by name/i }).click();
+
+    const activeFilterStripBox = await page
+      .getByTestId('food-library-active-filter-strip')
+      .boundingBox();
+    expect(activeFilterStripBox?.height).toBeLessThanOrEqual(40);
+    await expect(
+      page.getByRole('button', { name: /select paperclip chicken sandwich/i })
+    ).toBeInViewport();
   });
 
   test('waits for explicit action before searching online food databases', async ({ page }) => {
