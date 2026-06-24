@@ -3,6 +3,7 @@ import {
   defaultServingQuantityG,
   defaultServingQuantityString,
   formatServingAmount,
+  servingCalories,
   servingDescription,
   servingQuantityToGrams,
 } from './foodServing';
@@ -113,5 +114,21 @@ describe('serving display helpers', () => {
         servingSizeG: 45,
       })
     ).toBe('1 bar (45 g)');
+  });
+
+  it('calculates serving calories from source-provided units', () => {
+    expect(
+      servingCalories(
+        {
+          name: 'Test cereal',
+          caloriesPer100g: 400,
+          servingSizeG: 50,
+          servingUnit: 'cup',
+          servingWeightsG: { cup: 50 },
+        },
+        2,
+        'cup'
+      )
+    ).toBe(400);
   });
 });
