@@ -103,6 +103,7 @@ import {
   defaultServingQuantityG,
   defaultServingUnit,
   formatServingAmount,
+  servingCalories,
   servingDescription,
   servingQuantityToGrams,
   servingUnitLabel,
@@ -851,6 +852,10 @@ export default function DiaryScreen() {
   );
   const showLibraryOnlineSearchButton =
     libraryFoodQuery.trim().length > 0 && libraryFoodSourceFilter !== 'bundled';
+  const libraryFoodPreviewCalories =
+    selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
+      ? servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
+      : null;
 
   const filteredPickerFoods = useMemo(
     () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
@@ -1535,18 +1540,7 @@ export default function DiaryScreen() {
   const editFood = editFoodId ? foodMap.get(editFoodId) : undefined;
   const editPreviewCalories =
     editFood && editQuantity && !isNaN(parseFloat(editQuantity))
-      ? Math.round(
-          (editFood.caloriesPer100g *
-            servingQuantityToGrams({
-              foodName: editFood.name,
-              quantity: parseFloat(editQuantity),
-              unit: editUnit,
-              servingSizeG: editFood.servingSizeG,
-              servingUnit: editFood.servingUnit,
-              servingWeightsG: editFood.servingWeightsG,
-            })) /
-            100
-        )
+      ? servingCalories(editFood, parseFloat(editQuantity), editUnit)
       : null;
   const filteredEditFoods = useMemo(() => {
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
@@ -3558,6 +3552,12 @@ export default function DiaryScreen() {
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
+
+                {libraryFoodPreviewCalories !== null && (
+                  <Text className="text-gray-400 text-sm text-center mb-5">
+                    = {formatEnergy(libraryFoodPreviewCalories, units)}
+                  </Text>
+                )}
 
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
                   Meal type

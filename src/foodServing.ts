@@ -118,6 +118,22 @@ export function servingQuantityToGrams({
   return quantity * gramsPerUnit;
 }
 
+export function servingCalories(
+  food: Pick<Food, 'name' | 'caloriesPer100g' | 'servingSizeG' | 'servingUnit' | 'servingWeightsG'>,
+  quantity: number,
+  unit: ServingUnit
+): number {
+  const quantityG = servingQuantityToGrams({
+    foodName: food.name,
+    quantity,
+    unit,
+    servingSizeG: food.servingSizeG,
+    servingUnit: food.servingUnit,
+    servingWeightsG: food.servingWeightsG,
+  });
+  return Math.round((food.caloriesPer100g * quantityG) / 100);
+}
+
 export function availableServingUnitOptions(
   food: Pick<Food, 'source' | 'servingUnit' | 'servingWeightsG'> | null | undefined
 ): Array<{ unit: ServingUnit; label: string }> {
