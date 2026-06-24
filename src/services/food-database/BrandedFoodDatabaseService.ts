@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
 import { getDatabase } from '@/db/database';
-import type { Food, InstalledFoodDatabase } from '@/types';
+import type { Food, InstalledFoodDatabase, ServingUnit } from '@/types';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { byteLength, sha256Hex } from './sha256';
@@ -11,6 +11,7 @@ import { byteLength, sha256Hex } from './sha256';
 const DEFAULT_MANIFEST_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
+const SERVING_UNITS = ['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large'] as const;
 
 const manifestDatabaseSchema = z.object({
   id: z.string().min(1),
@@ -54,15 +55,9 @@ const foodSchema = z.object({
   fatPer100g: z.number().nonnegative(),
   servingSizeG: z.number().positive().nullable(),
   servingQuantity: z.number().positive().nullable().optional(),
-  servingUnit: z
-    .enum(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large'])
-    .nullable()
-    .optional(),
+  servingUnit: z.string().min(1).nullable().optional(),
   servingDescription: z.string().nullable().optional(),
-  servingWeightsG: z
-    .record(z.enum(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']), z.number())
-    .nullable()
-    .optional(),
+  servingWeightsG: z.record(z.string().min(1), z.number()).nullable().optional(),
   barcode: z.string().nullable(),
   source: z
     .enum(['user', 'openfoodfacts', 'usda', 'ausnut', 'afcd', 'branded_database', 'quick_add'])
@@ -171,13 +166,38 @@ function normalizeFoods(
   item: BrandedFoodDatabaseManifestItem
 ): Food[] {
   const foods = Array.isArray(payload) ? payload : payload.foods;
-  return foods.map((food) => ({
-    ...food,
-    servingUnit: food.servingUnit ?? undefined,
-    source: 'branded_database',
-    countryCode: food.countryCode ?? item.countryCode,
-    license: food.license ?? item.license ?? null,
-  }));
+  return foods.map((food) => {
+    const servingUnit = normalizeServingUnit(food.servingUnit);
+    return {
+      ...food,
+      servingQuantity: servingUnit ? food.servingQuantity : undefined,
+      servingUnit,
+      servingWeightsG: normalizeServingWeights(food.servingWeightsG),
+      source: 'branded_database',
+      countryCode: food.countryCode ?? item.countryCode,
+      license: food.license ?? item.license ?? null,
+    };
+  });
+}
+
+function normalizeServingUnit(unit: string | null | undefined): ServingUnit | undefined {
+  if (!unit) return undefined;
+  return SERVING_UNITS.includes(unit as ServingUnit) ? (unit as ServingUnit) : undefined;
+}
+
+function normalizeServingWeights(
+  weights: Record<string, number> | null | undefined
+): Food['servingWeightsG'] {
+  if (weights == null) return weights;
+
+  const normalized: Partial<Record<ServingUnit, number>> = {};
+  for (const unit of SERVING_UNITS) {
+    const weight = weights[unit];
+    if (typeof weight === 'number' && Number.isFinite(weight)) {
+      normalized[unit] = weight;
+    }
+  }
+  return normalized;
 }
 
 async function readResponseText(

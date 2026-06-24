@@ -51,6 +51,31 @@ const currentReleasePayload = JSON.stringify([
   },
 ]);
 
+const currentAuReleasePayload = JSON.stringify([
+  {
+    id: 'off-9316417008654',
+    name: '-196 double peach',
+    caloriesPer100g: 33.8,
+    proteinPer100g: 0,
+    carbsPer100g: 0,
+    fatPer100g: 0,
+    servingSizeG: 330,
+    servingQuantity: 1,
+    servingUnit: 'can',
+    servingDescription: '1 can (330 ml)',
+    servingWeightsG: {
+      can: 330,
+    },
+    barcode: '9316417008654',
+    source: 'openfoodfacts',
+    countryCode: 'au',
+    brandName: 'Suntory',
+    license: 'ODbL',
+    sourceUpdatedAt: null,
+    createdAt: '2026-06-23T02:04:04.940Z',
+  },
+]);
+
 function response(text: string, ok = true): Response {
   return {
     ok,
@@ -498,6 +523,43 @@ describe('BrandedFoodDatabaseService', () => {
           id: 'off-8033267000034',
           source: 'branded_database',
           servingUnit: undefined,
+        }),
+      ]
+    );
+  });
+
+  it('accepts AU release records with source-specific serving units', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(currentAuReleasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-23T03:30:00.000Z'),
+    });
+
+    await expect(
+      service.install({
+        id: 'off-au',
+        countryCode: 'AU',
+        countryName: 'Australia',
+        version: 'food-seed-2026-06-17',
+        url: 'https://example.com/au.json',
+        sha256: sha256Hex(currentAuReleasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      })
+    ).resolves.toMatchObject({ id: 'off-au', foodCount: 1 });
+
+    expect(repository.install).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'off-au', foodCount: 1 }),
+      [
+        expect.objectContaining({
+          id: 'off-9316417008654',
+          source: 'branded_database',
+          servingQuantity: undefined,
+          servingUnit: undefined,
+          servingDescription: '1 can (330 ml)',
+          servingWeightsG: {},
         }),
       ]
     );
