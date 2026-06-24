@@ -3323,13 +3323,36 @@ export default function DiaryScreen() {
               contentContainerStyle={libraryFoodFilterStripContentStyle()}
               testID="food-library-filter-strip"
             >
-              {FOOD_LIBRARY_CATEGORIES.map((category, idx) => {
+              {(['all'] as const).map((sourceFilter) => {
+                const selected = libraryFoodSourceFilter === sourceFilter;
+                return (
+                  <TouchableOpacity
+                    key={sourceFilter}
+                    onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
+                    className={`rounded-full px-3 py-1 border${
+                      selected
+                        ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
+                        : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                    }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
+                  >
+                    <Text
+                      className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
+                      numberOfLines={1}
+                    >
+                      {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              {FOOD_LIBRARY_CATEGORIES.map((category) => {
                 const selected = libraryFoodCategoryFilter === category;
                 return (
                   <TouchableOpacity
                     key={category}
                     onPress={() => handleLibraryCategoryFilterChange(category)}
-                    className={`rounded-full px-3 py-1 border${idx > 0 ? ' ml-2' : ''}${
+                    className={`rounded-full px-3 py-1 border ml-2${
                       selected
                         ? ' bg-emerald-500 border-emerald-500'
                         : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
@@ -3347,7 +3370,7 @@ export default function DiaryScreen() {
                   </TouchableOpacity>
                 );
               })}
-              {(['all', 'bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
+              {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
                 const selected = libraryFoodSourceFilter === sourceFilter;
                 return (
                   <TouchableOpacity

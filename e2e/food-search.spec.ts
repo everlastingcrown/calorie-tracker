@@ -195,6 +195,13 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
+    const allFilterBox = await page.getByRole('button', { name: /show all foods/i }).boundingBox();
+    const meatFilterBox = await page.getByRole('button', { name: /filter by meat/i }).boundingBox();
+    if (!allFilterBox || !meatFilterBox) {
+      throw new Error('Expected food library filter buttons to be visible');
+    }
+    expect(allFilterBox.x).toBeLessThan(meatFilterBox.x);
+
     await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
     await page.getByRole('button', { name: /filter by meat/i }).click();
     await page.getByRole('button', { name: /show open food facts foods/i }).click();
