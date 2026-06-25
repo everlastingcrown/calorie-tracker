@@ -1446,6 +1446,7 @@ export default function DiaryScreen() {
       return;
     }
 
+    let loggedEntry: DiaryEntry;
     try {
       const savedFood =
         foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
@@ -1472,14 +1473,19 @@ export default function DiaryScreen() {
       };
 
       addEntry(entry);
-      loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
-      loadFrequentAndRecent();
+      loggedEntry = entry;
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
     }
+
     setShowLibraryFoodModal(false);
-    setSelectedLibraryFood(null);
+    try {
+      loadSuggestionsForMeal(loggedEntry.foodId, loggedEntry.mealType, selectedDate);
+      loadFrequentAndRecent();
+    } catch {
+      // Suggestions are non-critical; the diary entry has already been saved.
+    }
   }
 
   function clearDeletedDiaryEntryUndoTimer() {
