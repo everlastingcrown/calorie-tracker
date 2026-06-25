@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
-import { BrandedFoodDatabaseService } from '../BrandedFoodDatabaseService';
+import {
+  BrandedFoodDatabaseService,
+  BrandedFoodDatabaseInstallCancelledError,
+} from '../BrandedFoodDatabaseService';
 import { sha256Hex } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
 
@@ -320,6 +323,40 @@ describe('BrandedFoodDatabaseService', () => {
       completedItems: 1,
       totalItems: 1,
     });
+  });
+
+  it('cancels extraction without installing foods', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+    const abortController = new AbortController();
+
+    await expect(
+      service.install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+          license: 'ODbL 1.0',
+        },
+        (progress) => {
+          if (progress.stage === 'extracting') {
+            abortController.abort();
+          }
+        },
+        { signal: abortController.signal }
+      )
+    ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+    expect(repository.install).not.toHaveBeenCalled();
   });
 
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {

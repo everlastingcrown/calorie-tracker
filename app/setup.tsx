@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import {
   BrandedFoodDatabaseService,
+  isBrandedFoodDatabaseInstallCancelledError,
   type BrandedFoodDatabaseManifestItem,
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
@@ -92,6 +93,7 @@ export default function SetupScreen() {
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [installingDatabase, setInstallingDatabase] = useState(false);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+  const installAbortController = useRef<AbortController | null>(null);
 
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
@@ -150,20 +152,35 @@ export default function SetupScreen() {
   async function downloadSuggestedDatabase() {
     if (!suggestedDatabase) return;
 
+    const abortController = new AbortController();
+    installAbortController.current = abortController;
     setInstallingDatabase(true);
     setDatabaseError(null);
     setInstallProgress(null);
     try {
-      await brandedDatabaseService.install(suggestedDatabase, setInstallProgress);
+      await brandedDatabaseService.install(suggestedDatabase, setInstallProgress, {
+        signal: abortController.signal,
+      });
       useFoodStore.getState().loadFoods();
       setDatabaseStatus('installed');
     } catch (error) {
+      if (isBrandedFoodDatabaseInstallCancelledError(error)) {
+        setDatabaseStatus('ready');
+        return;
+      }
       setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
       setDatabaseStatus('error');
     } finally {
+      if (installAbortController.current === abortController) {
+        installAbortController.current = null;
+      }
       setInstallingDatabase(false);
       setInstallProgress(null);
     }
+  }
+
+  function cancelDatabaseInstall() {
+    installAbortController.current?.abort();
   }
 
   async function finishSetup() {
@@ -302,6 +319,17 @@ export default function SetupScreen() {
                       }}
                     />
                   </View>
+                  <Pressable
+                    onPress={cancelDatabaseInstall}
+                    className="mt-4 rounded-lg border px-4 py-3 items-center"
+                    style={{ borderColor: cardStyle.borderColor }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel onboarding branded database install"
+                  >
+                    <Text className="font-semibold text-sm" style={{ color: labelColor }}>
+                      Cancel
+                    </Text>
+                  </Pressable>
                 </View>
               ) : (
                 <View className="mt-4 flex-row">
@@ -368,9 +396,9 @@ export default function SetupScreen() {
 
         <Pressable
           onPress={() => void finishSetup()}
-          disabled={saving}
+          disabled={saving || installingDatabase}
           className="mt-7 rounded-lg px-4 py-4 items-center"
-          style={{ backgroundColor: saving ? '#9ca3af' : '#059669' }}
+          style={{ backgroundColor: saving || installingDatabase ? '#9ca3af' : '#059669' }}
           accessibilityRole="button"
           accessibilityLabel="Finish onboarding"
         >
