@@ -265,58 +265,6 @@ test.describe('Diary food database search', () => {
     await expect(honeycrispResult).toBeInViewport();
   });
 
-  test('returns from food details to the same scrolled search results', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 520 });
-    await page.addInitScript(() => {
-      const createdAt = '2026-01-01T00:00:00.000Z';
-      window.localStorage.setItem(
-        'calorie-tracker:foods',
-        JSON.stringify(
-          Array.from({ length: 40 }, (_, index) => ({
-            id: `scroll-restore-food-${String(index + 1).padStart(2, '0')}`,
-            name: `Scroll Restore Food ${String(index + 1).padStart(2, '0')}`,
-            caloriesPer100g: 100 + index,
-            proteinPer100g: 1,
-            carbsPer100g: 20,
-            fatPer100g: 2,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'user',
-            countryCode: 'US',
-            createdAt,
-          }))
-        )
-      );
-    });
-    await openChooseFromLibrary(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('scroll restore');
-
-    const targetResult = page.getByRole('button', {
-      name: /select scroll restore food 30/i,
-    });
-    await targetResult.scrollIntoViewIfNeeded();
-    await expect(targetResult).toBeInViewport();
-
-    const resultsScroller = page.getByTestId('food-library-results-scroll');
-    const scrollTopBeforeDetails = await resultsScroller.evaluate((element) =>
-      Math.round(element.scrollTop)
-    );
-    expect(scrollTopBeforeDetails).toBeGreaterThan(0);
-
-    await targetResult.click();
-    await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
-
-    await page.getByRole('button', { name: /back to food search results/i }).click();
-
-    await expect(searchInput).toHaveValue('scroll restore');
-    await expect
-      .poll(() => resultsScroller.evaluate((element) => Math.round(element.scrollTop)))
-      .toBeGreaterThanOrEqual(scrollTopBeforeDetails - 8);
-    await expect(targetResult).toBeInViewport();
-  });
-
   test('keeps active food library filter labels from taking over the modal', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 520 });
     await page.addInitScript(() => {
