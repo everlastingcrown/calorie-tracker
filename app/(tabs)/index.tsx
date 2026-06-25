@@ -479,6 +479,7 @@ export default function DiaryScreen() {
   const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const librarySearchScrollViewRef = useRef<ScrollView>(null);
   const librarySearchScrollOffsetY = useRef(0);
+  const librarySearchRestoreOffsetY = useRef(0);
   const deletedDiaryEntryUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
@@ -871,7 +872,7 @@ export default function DiaryScreen() {
     const restoreFrame = requestAnimationFrame(() => {
       layoutFrame = requestAnimationFrame(() => {
         librarySearchScrollViewRef.current?.scrollTo({
-          y: librarySearchScrollOffsetY.current,
+          y: librarySearchRestoreOffsetY.current,
           animated: false,
         });
       });
@@ -1147,6 +1148,7 @@ export default function DiaryScreen() {
     setShowLibraryFilters(false);
     setRevealedLibrarySourceFoodId(null);
     librarySearchScrollOffsetY.current = 0;
+    librarySearchRestoreOffsetY.current = 0;
     librarySearchScrollViewRef.current?.scrollTo({ y: 0, animated: false });
     setShowLibraryFoodModal(true);
   }, []);
@@ -1430,6 +1432,7 @@ export default function DiaryScreen() {
     setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
+    librarySearchRestoreOffsetY.current = librarySearchScrollOffsetY.current;
     setSelectedLibraryFood(food);
     setLibraryFoodUnit(defaultServingUnit(food));
     setLibraryFoodQuantity(defaultServingInputString(food));
@@ -3543,8 +3546,12 @@ export default function DiaryScreen() {
             )}
 
             <View className="flex-1 min-h-0">
-              {selectedLibraryFood && (
-                <View className="flex-1 min-h-0 bg-white dark:bg-gray-800">
+              {selectedLibraryFood ? (
+                <ScrollView
+                  className="flex-1 min-h-0 bg-white dark:bg-gray-800"
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
                   <View className="flex-row items-center mb-4">
                     <TouchableOpacity
                       onPress={returnToLibraryFoodSearchResults}
@@ -3659,125 +3666,118 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                   </TouchableOpacity>
+                </ScrollView>
+              ) : (
+                <View className="flex-1 min-h-0">
+                  <ScrollView
+                    ref={librarySearchScrollViewRef}
+                    className="flex-1"
+                    showsVerticalScrollIndicator={false}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    onScroll={(event) => {
+                      librarySearchScrollOffsetY.current = event.nativeEvent.contentOffset.y;
+                    }}
+                    scrollEventThrottle={16}
+                    testID="food-library-results-scroll"
+                  >
+                    {librarySearchError && (
+                      <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
+                        <Text className="text-amber-700 text-sm font-semibold mb-2">
+                          Food search needs a retry
+                        </Text>
+                        <View className="flex-row items-center">
+                          <Text className="text-amber-700 text-sm flex-1 mr-3">
+                            {librarySearchError}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => searchLibraryNetworkFoods(libraryFoodQuery.trim())}
+                            className="bg-amber-500 rounded-xl px-3 py-2"
+                            accessibilityRole="button"
+                            accessibilityLabel="Retry food database search"
+                          >
+                            <Text className="text-white text-sm font-semibold">Retry</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+                    {librarySearchLoading && (
+                      <View className="py-4 items-center">
+                        <ActivityIndicator size="small" color="#10b981" />
+                        <Text className="text-gray-400 text-sm mt-2">
+                          Searching food databases…
+                        </Text>
+                      </View>
+                    )}
+
+                    {filteredLibrarySearchSections.map((section) => (
+                      <View className="mb-4" key={section.sourceId}>
+                        <View className="flex-row items-center justify-between mb-2 px-1">
+                          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                            {section.title}
+                          </Text>
+                          {section.status === 'ready' && (
+                            <Text className="text-xs text-gray-400">
+                              {section.foods.length} items
+                            </Text>
+                          )}
+                        </View>
+
+                        {section.message ? (
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                            <Text className="text-amber-500 text-sm text-center">
+                              {section.message}
+                            </Text>
+                          </View>
+                        ) : section.foods.length === 0 && !librarySearchLoading ? (
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                            <Text className="text-gray-400 text-sm text-center">
+                              {libraryFoodQuery.trim()
+                                ? `No ${section.title} results for "${libraryFoodQuery}"`
+                                : section.sourceId === 'my-foods'
+                                  ? 'No recent foods yet.'
+                                  : `No ${section.title} results.`}
+                            </Text>
+                          </View>
+                        ) : section.foods.length > 0 ? (
+                          <>
+                            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                              {section.foods.map(renderLibraryFoodSearchRow)}
+                            </View>
+                            {section.sourceId === lastLibrarySearchResultSectionId &&
+                              libraryFoodQuery.trim() &&
+                              librarySearchResultCount >= libraryFoodResultLimit && (
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    setLibraryFoodResultLimit(
+                                      (limit) => limit + FOOD_SEARCH_PAGE_SIZE
+                                    )
+                                  }
+                                  className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Show more food search results"
+                                >
+                                  <Text className="text-gray-700 dark:text-gray-200 font-semibold">
+                                    Show more
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                          </>
+                        ) : null}
+                      </View>
+                    ))}
+
+                    {showLibrarySearchEmptyState && (
+                      <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
+                        <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
+                          No foods found — try a different search
+                        </Text>
+                      </View>
+                    )}
+                  </ScrollView>
                 </View>
               )}
-              <View
-                className="flex-1 min-h-0"
-                style={
-                  selectedLibraryFood
-                    ? { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 }
-                    : { opacity: 1 }
-                }
-                pointerEvents={selectedLibraryFood ? 'none' : 'auto'}
-                accessibilityElementsHidden={selectedLibraryFood !== null}
-                importantForAccessibility={selectedLibraryFood ? 'no-hide-descendants' : 'auto'}
-              >
-                <ScrollView
-                  ref={librarySearchScrollViewRef}
-                  className="flex-1"
-                  showsVerticalScrollIndicator={false}
-                  nestedScrollEnabled
-                  keyboardShouldPersistTaps="handled"
-                  onScroll={(event) => {
-                    librarySearchScrollOffsetY.current = event.nativeEvent.contentOffset.y;
-                  }}
-                  scrollEventThrottle={16}
-                  testID="food-library-results-scroll"
-                >
-                  {librarySearchError && (
-                    <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
-                      <Text className="text-amber-700 text-sm font-semibold mb-2">
-                        Food search needs a retry
-                      </Text>
-                      <View className="flex-row items-center">
-                        <Text className="text-amber-700 text-sm flex-1 mr-3">
-                          {librarySearchError}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => searchLibraryNetworkFoods(libraryFoodQuery.trim())}
-                          className="bg-amber-500 rounded-xl px-3 py-2"
-                          accessibilityRole="button"
-                          accessibilityLabel="Retry food database search"
-                        >
-                          <Text className="text-white text-sm font-semibold">Retry</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-
-                  {librarySearchLoading && (
-                    <View className="py-4 items-center">
-                      <ActivityIndicator size="small" color="#10b981" />
-                      <Text className="text-gray-400 text-sm mt-2">Searching food databases…</Text>
-                    </View>
-                  )}
-
-                  {filteredLibrarySearchSections.map((section) => (
-                    <View className="mb-4" key={section.sourceId}>
-                      <View className="flex-row items-center justify-between mb-2 px-1">
-                        <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                          {section.title}
-                        </Text>
-                        {section.status === 'ready' && (
-                          <Text className="text-xs text-gray-400">
-                            {section.foods.length} items
-                          </Text>
-                        )}
-                      </View>
-
-                      {section.message ? (
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                          <Text className="text-amber-500 text-sm text-center">
-                            {section.message}
-                          </Text>
-                        </View>
-                      ) : section.foods.length === 0 && !librarySearchLoading ? (
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                          <Text className="text-gray-400 text-sm text-center">
-                            {libraryFoodQuery.trim()
-                              ? `No ${section.title} results for "${libraryFoodQuery}"`
-                              : section.sourceId === 'my-foods'
-                                ? 'No recent foods yet.'
-                                : `No ${section.title} results.`}
-                          </Text>
-                        </View>
-                      ) : section.foods.length > 0 ? (
-                        <>
-                          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                            {section.foods.map(renderLibraryFoodSearchRow)}
-                          </View>
-                          {section.sourceId === lastLibrarySearchResultSectionId &&
-                            libraryFoodQuery.trim() &&
-                            librarySearchResultCount >= libraryFoodResultLimit && (
-                              <TouchableOpacity
-                                onPress={() =>
-                                  setLibraryFoodResultLimit(
-                                    (limit) => limit + FOOD_SEARCH_PAGE_SIZE
-                                  )
-                                }
-                                className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
-                                accessibilityRole="button"
-                                accessibilityLabel="Show more food search results"
-                              >
-                                <Text className="text-gray-700 dark:text-gray-200 font-semibold">
-                                  Show more
-                                </Text>
-                              </TouchableOpacity>
-                            )}
-                        </>
-                      ) : null}
-                    </View>
-                  ))}
-
-                  {showLibrarySearchEmptyState && (
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
-                      <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
-                        No foods found — try a different search
-                      </Text>
-                    </View>
-                  )}
-                </ScrollView>
-              </View>
             </View>
           </View>
         </ModalKeyboardView>
