@@ -82,8 +82,11 @@ function normaliseName(name: string): string {
 
 function foodDeduplicationKeys(food: Food): string[] {
   const keys: string[] = [];
-  const barcode = food.barcode?.trim();
-  if (barcode) keys.push(`barcode:${barcode}`);
+  const barcodes = new Set([food.barcode, ...(food.barcodes ?? [])]);
+  for (const barcode of barcodes) {
+    const code = barcode?.trim();
+    if (code) keys.push(`barcode:${code}`);
+  }
 
   const name = normaliseName(food.name);
   if (name) keys.push(`name-calories:${name}:${Math.round(food.caloriesPer100g)}`);

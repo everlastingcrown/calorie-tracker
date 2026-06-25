@@ -489,6 +489,33 @@ describe('UnifiedFoodSearchService', () => {
     expect(sections).toHaveLength(1);
   });
 
+  it('deduplicates foods that share a secondary barcode', () => {
+    const localFood = {
+      ...apple,
+      id: 'local-brand-apple',
+      name: 'Brand Apple',
+      barcode: '111',
+    };
+    const bundledFood = {
+      ...apple,
+      id: 'branded-seed-apple',
+      name: 'Seed Apple',
+      barcode: '222',
+      barcodes: ['111', '222'],
+      source: 'branded_database' as const,
+    };
+    const service = new UnifiedFoodSearchService([], [bundledFood]);
+
+    const sections = service.getLocalSections({
+      query: 'apple',
+      personalFoods: [localFood],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(sections[0].foods).toEqual([localFood]);
+    expect(sections).toHaveLength(1);
+  });
+
   it('keeps a source section with a message when a provider is rate-limited', async () => {
     const service = new UnifiedFoodSearchService(
       [
