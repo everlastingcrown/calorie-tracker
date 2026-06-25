@@ -344,6 +344,8 @@ export default function DiaryScreen() {
     searchFoods,
     addFood,
     loadFrequentAndRecent,
+    removeFoodFromState,
+    refreshUsageForFood,
   } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
@@ -1472,9 +1474,7 @@ export default function DiaryScreen() {
         addFood(food);
       }
       addEntry(entry);
-      loadWeeklyData(selectedDate);
-      loadFoods();
-      loadFrequentAndRecent();
+      refreshUsageForFood(entry.foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not restore entry. Please try again.');
       return;
@@ -1488,9 +1488,10 @@ export default function DiaryScreen() {
     const doDelete = () => {
       try {
         removeEntry(entry.id);
-        loadWeeklyData(selectedDate);
-        loadFoods();
-        loadFrequentAndRecent();
+        if (entry.food.source === 'quick_add') {
+          removeFoodFromState(entry.foodId);
+        }
+        refreshUsageForFood(entry.foodId);
         showDeletedDiaryEntryUndo(entry, entry.food);
       } catch (error) {
         showDatabaseError(error, 'Could not delete entry. Please try again.');

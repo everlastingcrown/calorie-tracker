@@ -188,6 +188,9 @@ describe('initialiseSchema', () => {
       'CREATE INDEX IF NOT EXISTS idx_diary_date_created_at ON diary_entries(date, created_at)'
     );
     expect(createSchemaSql).toContain(
+      'CREATE INDEX IF NOT EXISTS idx_diary_food_id_created_at ON diary_entries(food_id, created_at)'
+    );
+    expect(createSchemaSql).toContain(
       'CREATE INDEX IF NOT EXISTS idx_diary_meal_type_date ON diary_entries(meal_type, date)'
     );
     expect(createSchemaSql).toContain(

@@ -10,6 +10,7 @@ const mockFoodRepository = {
   findAllIncludingQuickAdd: jest.fn(),
   findFrequent: jest.fn(),
   findRecent: jest.fn(),
+  getUsageStat: jest.fn(),
   getUsageStats: jest.fn(),
   search: jest.fn(),
   update: jest.fn(),
@@ -58,6 +59,7 @@ describe('foodStore library foods', () => {
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
     mockFoodRepository.findRecent.mockReturnValue([]);
+    mockFoodRepository.getUsageStat.mockReturnValue(null);
     mockFoodRepository.getUsageStats.mockReturnValue(new Map());
     mockFoodRepository.search.mockReturnValue([]);
   });
@@ -105,6 +107,69 @@ describe('foodStore library foods', () => {
 
     expect(mockFoodRepository.search).toHaveBeenCalledWith('oats', 20, 40);
     expect(results).toEqual([libraryFood]);
+  });
+
+  it('removes a cached food without deleting storage', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('user');
+    useFoodStore.setState({
+      foods: [libraryFood],
+      allFoods: [libraryFood],
+      frequentFoods: [libraryFood],
+      recentFoods: [libraryFood],
+    });
+
+    useFoodStore.getState().removeFoodFromState(libraryFood.id);
+
+    expect(mockFoodRepository.delete).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().allFoods).toEqual([]);
+    expect(useFoodStore.getState().frequentFoods).toEqual([]);
+    expect(useFoodStore.getState().recentFoods).toEqual([]);
+  });
+
+  it('refreshes one food usage stat without reloading all foods', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('user');
+    const quickAddFood = food('quick_add');
+    mockFoodRepository.getUsageStat.mockReturnValue({
+      useCount: 2,
+      lastUsed: '2026-06-12T08:00:00.000Z',
+    });
+    useFoodStore.setState({
+      foods: [libraryFood],
+      allFoods: [libraryFood, quickAddFood],
+      usageStats: new Map(),
+    });
+
+    useFoodStore.getState().refreshUsageForFood(libraryFood.id);
+
+    expect(mockFoodRepository.getUsageStat).toHaveBeenCalledWith(libraryFood.id);
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
+    expect(mockFoodRepository.getUsageStats).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().usageStats.get(libraryFood.id)).toEqual({
+      useCount: 2,
+      lastUsed: '2026-06-12T08:00:00.000Z',
+    });
+    expect(useFoodStore.getState().recentFoods).toEqual([libraryFood]);
+  });
+
+  it('clears one food usage stat when no diary entries remain', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('user');
+    useFoodStore.setState({
+      foods: [libraryFood],
+      allFoods: [libraryFood],
+      recentFoods: [libraryFood],
+      frequentFoods: [libraryFood],
+      usageStats: new Map([[libraryFood.id, { useCount: 1, lastUsed: libraryFood.createdAt }]]),
+    });
+
+    useFoodStore.getState().refreshUsageForFood(libraryFood.id);
+
+    expect(useFoodStore.getState().usageStats.has(libraryFood.id)).toBe(false);
+    expect(useFoodStore.getState().recentFoods).toEqual([]);
+    expect(useFoodStore.getState().frequentFoods).toEqual([]);
   });
 
   it('persists web foods and reloads them into a fresh store module', () => {

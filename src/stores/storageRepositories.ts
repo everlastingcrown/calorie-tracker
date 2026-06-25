@@ -93,6 +93,7 @@ export interface FoodStorage {
   findFrequent(limit?: number): Food[];
   findRecent(limit?: number): Food[];
   getUsageStats(): Map<string, FoodUsageStat>;
+  getUsageStat(foodId: string): FoodUsageStat | null;
 }
 
 export interface TargetStorage {
@@ -391,6 +392,10 @@ class WebFoodStorage implements FoodStorage {
   getUsageStats(): Map<string, FoodUsageStat> {
     return getFoodUsageStats(findAllWebEntries());
   }
+
+  getUsageStat(foodId: string): FoodUsageStat | null {
+    return this.getUsageStats().get(foodId) ?? null;
+  }
 }
 
 class NativeFoodStorage implements FoodStorage {
@@ -432,6 +437,10 @@ class NativeFoodStorage implements FoodStorage {
 
   getUsageStats(): Map<string, FoodUsageStat> {
     return this.repository().getUsageStats();
+  }
+
+  getUsageStat(foodId: string): FoodUsageStat | null {
+    return this.repository().getUsageStat(foodId);
   }
 }
 

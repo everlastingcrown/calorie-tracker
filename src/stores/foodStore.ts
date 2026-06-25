@@ -14,6 +14,8 @@ interface FoodState {
   addFood: (food: Food) => void;
   updateFood: (food: Food) => void;
   removeFood: (id: string) => void;
+  removeFoodFromState: (id: string) => void;
+  refreshUsageForFood: (foodId: string) => void;
   loadFrequentAndRecent: () => void;
 }
 
@@ -29,6 +31,13 @@ export function getFrequentAndRecentFoods(
 }
 
 const foodStorage = createFoodStorage();
+
+function listsForUsage(foods: Food[], usageStats: Map<string, FoodUsageStat>) {
+  return getFrequentAndRecentFoods(
+    foods.filter((food) => food.source !== 'quick_add'),
+    usageStats
+  );
+}
 
 export const useFoodStore = create<FoodState>((set) => ({
   foods: [],
@@ -66,6 +75,27 @@ export const useFoodStore = create<FoodState>((set) => ({
       frequentFoods: state.frequentFoods.filter((f) => f.id !== id),
       recentFoods: state.recentFoods.filter((f) => f.id !== id),
     }));
+  },
+  removeFoodFromState: (id) => {
+    set((state) => ({
+      foods: state.foods.filter((f) => f.id !== id),
+      allFoods: state.allFoods.filter((f) => f.id !== id),
+      frequentFoods: state.frequentFoods.filter((f) => f.id !== id),
+      recentFoods: state.recentFoods.filter((f) => f.id !== id),
+    }));
+  },
+  refreshUsageForFood: (foodId) => {
+    const nextStat = foodStorage.getUsageStat(foodId);
+    set((state) => {
+      const usageStats = new Map(state.usageStats);
+      if (nextStat) {
+        usageStats.set(foodId, nextStat);
+      } else {
+        usageStats.delete(foodId);
+      }
+      const { frequentFoods, recentFoods } = listsForUsage(state.allFoods, usageStats);
+      return { usageStats, frequentFoods, recentFoods };
+    });
   },
   loadFrequentAndRecent: () => {
     const usageStats = foodStorage.getUsageStats();
