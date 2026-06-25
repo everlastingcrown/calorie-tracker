@@ -195,6 +195,10 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters');
+    await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
+    await page.getByRole('button', { name: /show food library filters/i }).click();
+
     const allFilterBox = await page.getByRole('button', { name: /show all foods/i }).boundingBox();
     const meatFilterBox = await page.getByRole('button', { name: /filter by meat/i }).boundingBox();
     if (!allFilterBox || !meatFilterBox) {
@@ -212,6 +216,7 @@ test.describe('Diary food database search', () => {
     await expect(
       page.getByRole('button', { name: /select paperclip chicken breast/i })
     ).toHaveCount(0);
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters (2)');
     await expect(page.getByRole('button', { name: /clear open food facts filter/i })).toBeVisible();
 
     await page.getByRole('button', { name: /clear open food facts filter/i }).click();
@@ -224,6 +229,11 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('button', { name: /clear meat filter/i }).click();
     await expect(page.getByRole('button', { name: /filter by meat/i })).toBeVisible();
+
+    await page.getByRole('button', { name: /close food library/i }).click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters');
+    await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
   });
 
   test('keeps more food results visible in a compact add food search viewport', async ({
@@ -235,8 +245,8 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
 
-    const filterStripBox = await page.getByTestId('food-library-filter-strip').boundingBox();
-    expect(filterStripBox?.height).toBeLessThanOrEqual(36);
+    await expect(page.getByTestId('food-library-filter-toggle')).toBeVisible();
+    await expect(page.getByTestId('food-library-filter-strip')).toHaveCount(0);
 
     await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
     await expect(
@@ -290,6 +300,7 @@ test.describe('Diary food database search', () => {
     await openChooseFromLibrary(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
+    await page.getByRole('button', { name: /show food library filters/i }).click();
     await page.getByRole('button', { name: /filter by meat/i }).click();
     await page.getByRole('button', { name: /show open food facts foods/i }).click();
     await page.getByRole('button', { name: /show US foods only/i }).click();
