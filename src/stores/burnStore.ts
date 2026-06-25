@@ -14,7 +14,10 @@ interface BurnState {
   weeklyEntries: BurnEntry[];
   historyEntries: BurnEntry[];
   historyCalorieTotals: DailyBurnTotal[];
+  entryCache: Record<string, BurnEntry[]>;
+  weeklyEntryCache: Record<string, BurnEntry[]>;
   loadEntriesForDate: (date: string) => void;
+  prefetchEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
   updateEntry: (entry: BurnEntry) => void;
   importHealthReadings: (
@@ -24,6 +27,7 @@ interface BurnState {
   ) => BurnEntry | null;
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
+  prefetchWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
 }
 
@@ -116,20 +120,34 @@ function findAllCalorieTotals(): DailyBurnTotal[] {
   return burnEntryStorage.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
 }
 
-export const useBurnStore = create<BurnState>((set) => ({
+export const useBurnStore = create<BurnState>((set, get) => ({
   entries: [],
   selectedDate: localDateString(),
   weeklyEntries: [],
   historyEntries: [],
   historyCalorieTotals: [],
+  entryCache: {},
+  weeklyEntryCache: {},
   loadEntriesForDate: (date) => {
-    set({ entries: burnEntryStorage.findByDate(date) ?? [], selectedDate: date });
+    const cachedEntries = get().entryCache[date];
+    set({ entries: cachedEntries ?? burnEntryStorage.findByDate(date) ?? [], selectedDate: date });
+  },
+  prefetchEntriesForDate: (date) => {
+    if (get().entryCache[date]) return;
+    set((state) => ({
+      entryCache: {
+        ...state.entryCache,
+        [date]: burnEntryStorage.findByDate(date) ?? [],
+      },
+    }));
   },
   addEntry: (entry) => {
     clearDeletedHealthBurnEntry(entry.id);
     burnEntryStorage.create(entry);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findByDate(state.selectedDate)
         : entry.date === state.selectedDate
@@ -151,6 +169,8 @@ export const useBurnStore = create<BurnState>((set) => ({
     burnEntryStorage.update(entry);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findByDate(state.selectedDate)
         : (state.entries ?? []).map((existing) => (existing.id === entry.id ? entry : existing)),
@@ -181,6 +201,8 @@ export const useBurnStore = create<BurnState>((set) => ({
     burnEntryStorage.create(entry);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findByDate(state.selectedDate)
         : entry.date === state.selectedDate
@@ -218,6 +240,8 @@ export const useBurnStore = create<BurnState>((set) => ({
     burnEntryStorage.delete(id);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findByDate(state.selectedDate)
         : (state.entries ?? []).filter((entry) => entry.id !== id),
@@ -233,8 +257,23 @@ export const useBurnStore = create<BurnState>((set) => ({
     }));
   },
   loadWeeklyData: (endDate) => {
+    const cachedEntries = get().weeklyEntryCache[endDate];
+    if (cachedEntries) {
+      set({ weeklyEntries: cachedEntries });
+      return;
+    }
     const startDate = weekStartDate(endDate);
     set({ weeklyEntries: burnEntryStorage.findByDateRange(startDate, endDate) ?? [] });
+  },
+  prefetchWeeklyData: (endDate) => {
+    if (get().weeklyEntryCache[endDate]) return;
+    const startDate = weekStartDate(endDate);
+    set((state) => ({
+      weeklyEntryCache: {
+        ...state.weeklyEntryCache,
+        [endDate]: burnEntryStorage.findByDateRange(startDate, endDate) ?? [],
+      },
+    }));
   },
   loadHistoryData: () => {
     set({

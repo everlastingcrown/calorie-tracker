@@ -11,12 +11,16 @@ interface DiaryState {
   historyEntries: DiaryEntry[];
   historyNutritionTotals: DailyNutritionTotal[];
   historyLoaded: boolean;
+  entryCache: Record<string, DiaryEntry[]>;
+  weeklyEntryCache: Record<string, DiaryEntry[]>;
   loadEntriesForDate: (date: string) => void;
+  prefetchEntriesForDate: (date: string) => void;
   addEntry: (entry: DiaryEntry) => void;
   removeEntry: (id: string) => void;
   updateEntry: (entry: DiaryEntry) => void;
   clearAllEntries: () => void;
   loadWeeklyData: (endDate: string) => void;
+  prefetchWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
 }
 
@@ -65,20 +69,34 @@ function refreshNutritionTotalsForDates(
   return [...totalsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export const useDiaryStore = create<DiaryState>((set) => ({
+export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
   selectedDate: localDateString(),
   weeklyEntries: [],
   historyEntries: [],
   historyNutritionTotals: [],
   historyLoaded: false,
+  entryCache: {},
+  weeklyEntryCache: {},
   loadEntriesForDate: (date) => {
-    set({ entries: diaryEntryStorage.findByDate(date), selectedDate: date });
+    const cachedEntries = get().entryCache[date];
+    set({ entries: cachedEntries ?? diaryEntryStorage.findByDate(date), selectedDate: date });
+  },
+  prefetchEntriesForDate: (date) => {
+    if (get().entryCache[date]) return;
+    set((state) => ({
+      entryCache: {
+        ...state.entryCache,
+        [date]: diaryEntryStorage.findByDate(date),
+      },
+    }));
   },
   addEntry: (entry) => {
     diaryEntryStorage.create(entry);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: diaryEntryStorage.storesHistoryEntriesInState
         ? diaryEntryStorage.findByDate(state.selectedDate)
         : entry.date === state.selectedDate
@@ -102,6 +120,8 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     diaryEntryStorage.delete(id);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: diaryEntryStorage.storesHistoryEntriesInState
         ? diaryEntryStorage.findByDate(state.selectedDate)
         : state.entries.filter((e) => e.id !== id),
@@ -119,6 +139,8 @@ export const useDiaryStore = create<DiaryState>((set) => ({
     diaryEntryStorage.update(entry);
     refreshAndroidCalorieWidget();
     set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
       entries: diaryEntryStorage.storesHistoryEntriesInState
         ? diaryEntryStorage.findByDate(state.selectedDate)
         : state.entries.map((e) => (e.id === entry.id ? entry : e)),
@@ -141,10 +163,22 @@ export const useDiaryStore = create<DiaryState>((set) => ({
       historyEntries: [],
       historyNutritionTotals: [],
       historyLoaded: false,
+      entryCache: {},
+      weeklyEntryCache: {},
     });
   },
   loadWeeklyData: (endDate) => {
-    set({ weeklyEntries: findEntriesForWeek(endDate) });
+    const cachedEntries = get().weeklyEntryCache[endDate];
+    set({ weeklyEntries: cachedEntries ?? findEntriesForWeek(endDate) });
+  },
+  prefetchWeeklyData: (endDate) => {
+    if (get().weeklyEntryCache[endDate]) return;
+    set((state) => ({
+      weeklyEntryCache: {
+        ...state.weeklyEntryCache,
+        [endDate]: findEntriesForWeek(endDate),
+      },
+    }));
   },
   loadHistoryData: () => {
     set({

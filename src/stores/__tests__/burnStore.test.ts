@@ -101,6 +101,32 @@ describe('burnStore', () => {
     expect(refreshAndroidCalorieWidget).toHaveBeenCalledTimes(3);
   });
 
+  it('prefetches burn entries without changing the selected burn date', () => {
+    const { useBurnStore } = loadBurnModules('android');
+    const prefetchedEntry = entry('burn-2', '2026-04-15');
+    mockBurnRepository.findByDate.mockReturnValue([prefetchedEntry]);
+
+    useBurnStore.setState({
+      entries: [],
+      selectedDate: '2026-04-14',
+      entryCache: {},
+      weeklyEntryCache: {},
+    });
+
+    useBurnStore.getState().prefetchEntriesForDate('2026-04-15');
+
+    expect(useBurnStore.getState().selectedDate).toBe('2026-04-14');
+    expect(useBurnStore.getState().entries).toEqual([]);
+    expect(mockBurnRepository.findByDate).toHaveBeenCalledWith('2026-04-15');
+
+    mockBurnRepository.findByDate.mockClear();
+    useBurnStore.getState().loadEntriesForDate('2026-04-15');
+
+    expect(useBurnStore.getState().selectedDate).toBe('2026-04-15');
+    expect(useBurnStore.getState().entries).toEqual([prefetchedEntry]);
+    expect(mockBurnRepository.findByDate).not.toHaveBeenCalled();
+  });
+
   it('stores web burn entries by date and week', () => {
     jest.resetModules();
     const {

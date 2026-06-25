@@ -12,6 +12,7 @@ import {
   Platform,
   ActivityIndicator,
   Animated,
+  Dimensions,
   LayoutAnimation,
   PanResponder,
 } from 'react-native';
@@ -115,6 +116,9 @@ type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 const DAY_SWIPE_MIN_DISTANCE = 64;
 const DAY_SWIPE_MAX_VERTICAL_DRIFT = 48;
 const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
+const DAY_SWIPE_SETTLE_MS = 120;
+const DAY_SWIPE_ENTER_MS = 110;
+const DAY_SWIPE_ENTER_DISTANCE = 32;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const DELETE_UNDO_MS = 6000;
@@ -320,20 +324,24 @@ export default function DiaryScreen() {
     entries: burnEntries,
     weeklyEntries: weeklyBurnEntries,
     loadEntriesForDate: loadBurnEntriesForDate,
+    prefetchEntriesForDate: prefetchBurnEntriesForDate,
     addEntry: addBurnEntry,
     updateEntry: updateBurnEntry,
     removeEntry: removeBurnEntry,
     loadWeeklyData: loadWeeklyBurnData,
+    prefetchWeeklyData: prefetchWeeklyBurnData,
   } = useBurnStore();
   const {
     entries,
     selectedDate,
     weeklyEntries,
     loadEntriesForDate,
+    prefetchEntriesForDate,
     addEntry,
     removeEntry,
     updateEntry,
     loadWeeklyData,
+    prefetchWeeklyData,
   } = useDiaryStore();
   const {
     foods,
@@ -349,7 +357,7 @@ export default function DiaryScreen() {
   } = useFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
-  const { currentTarget, loadCurrentTarget } = useTargetsStore();
+  const { currentTarget, loadCurrentTarget, prefetchCurrentTarget } = useTargetsStore();
   const {
     activeMealType: suggestionMealType,
     suggestions,
@@ -500,6 +508,7 @@ export default function DiaryScreen() {
   const loadedDiaryDate = useRef<string | null>(null);
   const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
   const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
+  const daySwipeInProgress = useRef(false);
   const [today, setToday] = useState(() => localDateString());
 
   // Auto-update today at midnight
@@ -523,9 +532,10 @@ export default function DiaryScreen() {
   );
 
   const loadDiaryScreenData = useCallback(
-    (date: string) => {
+    (date: string, options: { showLoading?: boolean } = {}) => {
       loadedDiaryDate.current = date;
-      setDiaryLoading(true);
+      const showLoading = options.showLoading ?? true;
+      if (showLoading) setDiaryLoading(true);
       setDiaryLoadError(null);
       try {
         loadEntriesForDate(date);
@@ -539,7 +549,7 @@ export default function DiaryScreen() {
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
       } finally {
-        setDiaryLoading(false);
+        if (showLoading) setDiaryLoading(false);
       }
     },
     [
@@ -568,12 +578,34 @@ export default function DiaryScreen() {
   );
 
   const navigateToDate = useCallback(
-    (date: string) => {
-      loadDiaryScreenData(date);
+    (date: string, options: { showLoading?: boolean } = {}) => {
+      loadDiaryScreenData(date, options);
       clearSuggestions();
     },
     [clearSuggestions, loadDiaryScreenData]
   );
+
+  const prefetchDiaryScreenData = useCallback(
+    (date: string) => {
+      prefetchEntriesForDate(date);
+      prefetchBurnEntriesForDate(date);
+      prefetchWeeklyData(date);
+      prefetchWeeklyBurnData(date);
+      prefetchCurrentTarget(date);
+    },
+    [
+      prefetchBurnEntriesForDate,
+      prefetchCurrentTarget,
+      prefetchEntriesForDate,
+      prefetchWeeklyBurnData,
+      prefetchWeeklyData,
+    ]
+  );
+
+  useEffect(() => {
+    prefetchDiaryScreenData(dateOffset(selectedDate, -1));
+    prefetchDiaryScreenData(dateOffset(selectedDate, 1));
+  }, [prefetchDiaryScreenData, selectedDate]);
 
   const foodMap = useMemo(() => {
     const map = new Map<string, Food>();
@@ -1778,7 +1810,7 @@ export default function DiaryScreen() {
     editingEntry !== null ||
     editingBurnEntry !== null;
 
-  const animateDayTransition = useCallback(
+  const animateProgrammaticDayTransition = useCallback(
     (offset: -1 | 1) => {
       dayTransitionOpacity.stopAnimation();
       dayTransitionTranslateX.stopAnimation();
@@ -1801,22 +1833,87 @@ export default function DiaryScreen() {
     [dayTransitionOpacity, dayTransitionTranslateX]
   );
 
+  const resetDayDragAnimation = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(dayTransitionOpacity, {
+        toValue: 1,
+        duration: DAY_SWIPE_ENTER_MS,
+        useNativeDriver: true,
+      }),
+      Animated.timing(dayTransitionTranslateX, {
+        toValue: 0,
+        duration: DAY_SWIPE_ENTER_MS,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      daySwipeInProgress.current = false;
+    });
+  }, [dayTransitionOpacity, dayTransitionTranslateX]);
+
+  const completeDaySwipeTransition = useCallback(
+    (offset: -1 | 1) => {
+      if (daySwipeInProgress.current) return;
+      daySwipeInProgress.current = true;
+
+      const exitDistance = Math.min(360, Math.max(180, Dimensions.get('window').width * 0.55));
+      const exitX = offset > 0 ? -exitDistance : exitDistance;
+      const enterX = offset > 0 ? DAY_SWIPE_ENTER_DISTANCE : -DAY_SWIPE_ENTER_DISTANCE;
+      const nextDate = dateOffset(selectedDate, offset);
+
+      prefetchDiaryScreenData(nextDate);
+      Animated.timing(dayTransitionTranslateX, {
+        toValue: exitX,
+        duration: DAY_SWIPE_SETTLE_MS,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished) {
+          daySwipeInProgress.current = false;
+          return;
+        }
+
+        navigateToDate(nextDate, { showLoading: false });
+        dayTransitionTranslateX.setValue(enterX);
+        dayTransitionOpacity.setValue(0.92);
+
+        Animated.parallel([
+          Animated.timing(dayTransitionOpacity, {
+            toValue: 1,
+            duration: DAY_SWIPE_ENTER_MS,
+            useNativeDriver: true,
+          }),
+          Animated.timing(dayTransitionTranslateX, {
+            toValue: 0,
+            duration: DAY_SWIPE_ENTER_MS,
+            useNativeDriver: true,
+          }),
+        ]).start(() => {
+          daySwipeInProgress.current = false;
+        });
+      });
+    },
+    [
+      dayTransitionOpacity,
+      dayTransitionTranslateX,
+      navigateToDate,
+      prefetchDiaryScreenData,
+      selectedDate,
+    ]
+  );
+
   const navigateToAdjacentDate = useCallback(
     (offset: -1 | 1) => {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      animateDayTransition(offset);
-      navigateToDate(dateOffset(selectedDate, offset));
+      completeDaySwipeTransition(offset);
     },
-    [animateDayTransition, navigateToDate, selectedDate]
+    [completeDaySwipeTransition]
   );
 
   const navigateBackToToday = useCallback(() => {
     if (selectedDate === today) return;
 
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    animateDayTransition(selectedDate < today ? 1 : -1);
+    animateProgrammaticDayTransition(selectedDate < today ? 1 : -1);
     navigateToDate(today);
-  }, [animateDayTransition, navigateToDate, selectedDate, today]);
+  }, [animateProgrammaticDayTransition, navigateToDate, selectedDate, today]);
 
   const openDatePicker = useCallback(() => {
     setDatePickerValue(selectedDate);
@@ -1835,30 +1932,33 @@ export default function DiaryScreen() {
     if (nextDate === selectedDate) return;
 
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    animateDayTransition(nextDate > selectedDate ? 1 : -1);
+    animateProgrammaticDayTransition(nextDate > selectedDate ? 1 : -1);
     navigateToDate(nextDate);
-  }, [animateDayTransition, datePickerValue, navigateToDate, selectedDate]);
+  }, [animateProgrammaticDayTransition, datePickerValue, navigateToDate, selectedDate]);
 
   const handleDaySwipe = useCallback(
     (dx: number, dy: number) => {
       const absDx = Math.abs(dx);
       const absDy = Math.abs(dy);
+      if (daySwipeInProgress.current) return;
+
       if (
         isDiarySwipeBlocked ||
         absDx < DAY_SWIPE_MIN_DISTANCE ||
         absDy > DAY_SWIPE_MAX_VERTICAL_DRIFT ||
         absDx < absDy * DAY_SWIPE_HORIZONTAL_RATIO
       ) {
+        resetDayDragAnimation();
         return;
       }
 
       if (dx < 0) {
-        navigateToAdjacentDate(1);
+        completeDaySwipeTransition(1);
       } else {
-        navigateToAdjacentDate(-1);
+        completeDaySwipeTransition(-1);
       }
     },
-    [isDiarySwipeBlocked, navigateToAdjacentDate]
+    [completeDaySwipeTransition, isDiarySwipeBlocked, resetDayDragAnimation]
   );
 
   const daySwipeResponder = useMemo(
@@ -1870,16 +1970,32 @@ export default function DiaryScreen() {
           const absDy = Math.abs(gestureState.dy);
           return (
             !isDiarySwipeBlocked &&
+            !daySwipeInProgress.current &&
             absDx > 24 &&
             absDy <= DAY_SWIPE_MAX_VERTICAL_DRIFT &&
             absDx >= absDy * DAY_SWIPE_HORIZONTAL_RATIO
           );
         },
+        onPanResponderGrant: () => {
+          dayTransitionTranslateX.stopAnimation();
+          dayTransitionOpacity.stopAnimation();
+          dayTransitionOpacity.setValue(1);
+        },
+        onPanResponderMove: (_event, gestureState) => {
+          dayTransitionTranslateX.setValue(gestureState.dx);
+        },
         onPanResponderRelease: (_event, gestureState) => {
           handleDaySwipe(gestureState.dx, gestureState.dy);
         },
+        onPanResponderTerminate: resetDayDragAnimation,
       }),
-    [handleDaySwipe, isDiarySwipeBlocked]
+    [
+      dayTransitionOpacity,
+      dayTransitionTranslateX,
+      handleDaySwipe,
+      isDiarySwipeBlocked,
+      resetDayDragAnimation,
+    ]
   );
 
   const handleDaySwipeWebMouseDown = useCallback(
@@ -1892,13 +2008,23 @@ export default function DiaryScreen() {
       const startY = event.nativeEvent?.clientY ?? event.nativeEvent?.pageY;
       if (typeof startX !== 'number' || typeof startY !== 'number') return;
 
+      dayTransitionTranslateX.stopAnimation();
+      dayTransitionOpacity.stopAnimation();
+      dayTransitionOpacity.setValue(1);
+
+      const handleMouseMove = (mouseEvent: MouseEvent) => {
+        dayTransitionTranslateX.setValue(mouseEvent.clientX - startX);
+      };
+
       const handleMouseUp = (mouseEvent: MouseEvent) => {
+        document.removeEventListener('mousemove', handleMouseMove);
         handleDaySwipe(mouseEvent.clientX - startX, mouseEvent.clientY - startY);
       };
 
+      document.addEventListener('mousemove', handleMouseMove);
       document.addEventListener('mouseup', handleMouseUp, { once: true });
     },
-    [handleDaySwipe, isDiarySwipeBlocked]
+    [dayTransitionOpacity, dayTransitionTranslateX, handleDaySwipe, isDiarySwipeBlocked]
   );
 
   const daySwipeWebMouseHandlers = useMemo<Record<string, unknown>>(

@@ -29,6 +29,32 @@ async function swipe(page: Page, target: Locator, direction: 'left' | 'right') {
 }
 
 test.describe('Diary swipe navigation', () => {
+  test('moves the diary page with the pointer before changing days', async ({ page }) => {
+    await page.goto('/');
+
+    const swipeArea = page.getByTestId('diary-day-swipe-area');
+    const dateLabel = page.getByTestId('diary-date-label');
+    const box = await swipeArea.boundingBox();
+    if (!box) throw new Error('Diary swipe area was not measurable');
+
+    const startX = box.x + box.width * 0.78;
+    const midX = box.x + box.width * 0.5;
+    const y = box.y + Math.min(box.height * 0.35, 180);
+
+    await expect(dateLabel).toHaveText('Today');
+    await page.mouse.move(startX, y);
+    await page.mouse.down();
+    await page.mouse.move(midX, y, { steps: 4 });
+
+    await expect
+      .poll(async () => swipeArea.evaluate((element) => window.getComputedStyle(element).transform))
+      .not.toBe('none');
+    await expect(dateLabel).toHaveText('Today');
+
+    await page.mouse.up();
+    await expect(dateLabel).toHaveText(diaryDateLabel(dateOffset(1)));
+  });
+
   test('switches adjacent days with horizontal swipes, including future days', async ({ page }) => {
     await page.goto('/');
 

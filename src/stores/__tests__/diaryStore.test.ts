@@ -107,6 +107,32 @@ describe('diaryStore history data', () => {
     expect(mockDiaryRepository.findDailyNutritionByDateRange).not.toHaveBeenCalled();
   });
 
+  it('prefetches a day without changing the selected diary date', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const prefetchedEntry = entry('entry-2', '2026-04-15');
+    mockDiaryRepository.findByDate.mockReturnValue([prefetchedEntry]);
+
+    useDiaryStore.setState({
+      entries: [],
+      selectedDate: '2026-04-14',
+      entryCache: {},
+      weeklyEntryCache: {},
+    });
+
+    useDiaryStore.getState().prefetchEntriesForDate('2026-04-15');
+
+    expect(useDiaryStore.getState().selectedDate).toBe('2026-04-14');
+    expect(useDiaryStore.getState().entries).toEqual([]);
+    expect(mockDiaryRepository.findByDate).toHaveBeenCalledWith('2026-04-15');
+
+    mockDiaryRepository.findByDate.mockClear();
+    useDiaryStore.getState().loadEntriesForDate('2026-04-15');
+
+    expect(useDiaryStore.getState().selectedDate).toBe('2026-04-15');
+    expect(useDiaryStore.getState().entries).toEqual([prefetchedEntry]);
+    expect(mockDiaryRepository.findByDate).not.toHaveBeenCalled();
+  });
+
   it('refreshes native weekly entries from the repository after diary mutations', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
