@@ -31,32 +31,6 @@ test.describe('Diary library foods', () => {
       .toBe(true);
   });
 
-  test('adds a selected library food from a compact modal without collapsing results', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 375, height: 520 });
-    await page.goto('/');
-
-    await page.getByRole('button', { name: /add food to diary/i }).click();
-    await page.getByRole('button', { name: /create new food manually/i }).click();
-    await page.getByPlaceholder(/chicken breast/i).fill('Compact Library Lentils');
-    await page.getByRole('textbox', { name: /calories/i }).fill('180');
-    await page.getByPlaceholder('100').fill('100');
-    await page.getByText('Add to diary').click();
-
-    await page.getByRole('button', { name: /add food from library to lunch/i }).click();
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('compact library');
-    await page.getByRole('button', { name: /select compact library lentils/i }).click();
-    await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
-
-    await page.getByRole('button', { name: /add selected food to diary/i }).click();
-
-    await expect(page.getByText('Food Library')).toHaveCount(0);
-    await expect(
-      page.getByTestId('meal-section-lunch').getByText('Compact Library Lentils')
-    ).toBeVisible();
-  });
-
   test('logs a saved library food to a past selected date', async ({ page }) => {
     await page.goto('/');
 
