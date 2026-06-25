@@ -72,7 +72,12 @@ describe('targetsStore web persistence', () => {
     mockTargetRows.length = 0;
     installMockLocalStorage();
     globalThis.localStorage.clear();
-    useTargetsStore.setState({ currentTarget: null, currentTargetDate: null, hasAnyTarget: false });
+    useTargetsStore.setState({
+      currentTarget: null,
+      currentTargetDate: null,
+      hasAnyTarget: false,
+      targetCache: {},
+    });
   });
 
   it('loads the current persisted web target after the store module is reloaded', () => {
@@ -105,5 +110,25 @@ describe('targetsStore web persistence', () => {
 
     expect(useTargetsStore.getState().currentTarget).toBeNull();
     expect(useTargetsStore.getState().hasAnyTarget).toBe(true);
+  });
+
+  it('prefetches a target without changing the current target date', () => {
+    mockTargetRows.push(target('current', '2026-04-14', 2200));
+    useTargetsStore.setState({
+      currentTarget: null,
+      currentTargetDate: '2026-04-10',
+      hasAnyTarget: true,
+      targetCache: {},
+    });
+
+    useTargetsStore.getState().prefetchCurrentTarget('2026-04-20');
+
+    expect(useTargetsStore.getState().currentTarget).toBeNull();
+    expect(useTargetsStore.getState().currentTargetDate).toBe('2026-04-10');
+
+    useTargetsStore.getState().loadCurrentTarget('2026-04-20');
+
+    expect(useTargetsStore.getState().currentTarget).toEqual(target('current', '2026-04-14', 2200));
+    expect(useTargetsStore.getState().currentTargetDate).toBe('2026-04-20');
   });
 });
