@@ -46,11 +46,33 @@ function formatBytes(sizeBytes?: number): string | null {
 }
 
 function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+  if (progress?.totalItems !== undefined && progress.totalItems > 0) {
+    return Math.min(
+      100,
+      Math.max(0, Math.round(((progress.completedItems ?? 0) / progress.totalItems) * 100))
+    );
+  }
   if (!progress?.totalBytes || progress.totalBytes <= 0) return null;
   return Math.min(
     100,
     Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
   );
+}
+
+function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
+  if (progress?.stage === 'extracting') {
+    const percent = progressPercent(progress);
+    const count =
+      progress.totalItems !== undefined
+        ? ` ${Math.min(progress.completedItems ?? 0, progress.totalItems).toLocaleString()} of ${progress.totalItems.toLocaleString()} foods`
+        : '';
+    return `Extracting${count}${percent === null ? '' : ` (${percent}%)`}`;
+  }
+  if (progress?.stage === 'validating') return 'Validating download...';
+  if (progress?.stage === 'installing') return 'Installing foods...';
+  if (progress?.stage === 'complete') return 'Complete';
+  const percent = progressPercent(progress);
+  return `Downloading...${percent === null ? '' : ` ${percent}%`}`;
 }
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
@@ -207,17 +229,15 @@ export function DataSourcesScreenContent({
                   progressLabel = `Installed ${installed.version} (${installed.foodCount.toLocaleString()} foods)`;
                 }
                 if (isInstalling) {
-                  progressLabel = 'Downloading...';
-                  if (installProgress?.stage === 'validating') progressLabel = 'Validating...';
-                  if (installProgress?.stage === 'installing') progressLabel = 'Installing...';
+                  progressLabel = formatInstallProgressLabel(installProgress);
                 }
                 const percentComplete = isInstalling ? progressPercent(installProgress) : null;
+                const isExtracting = isInstalling && installProgress?.stage === 'extracting';
                 const progressBarWidth =
                   percentComplete === null
                     ? '25%'
                     : (`${Math.max(4, percentComplete)}%` as DimensionValue);
-                const progressText =
-                  percentComplete === null ? progressLabel : `${progressLabel} ${percentComplete}%`;
+                const progressText = progressLabel;
                 return (
                   <View
                     key={database.id}
@@ -252,26 +272,60 @@ export function DataSourcesScreenContent({
                         : progressText}
                     </Text>
                     {isInstalling ? (
-                      <View
-                        className="h-2 rounded-full mb-3 overflow-hidden"
-                        style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                        accessibilityRole="progressbar"
-                        accessibilityLabel={`${database.countryName} download progress`}
-                        accessibilityValue={{
-                          min: 0,
-                          max: 100,
-                          now: percentComplete ?? 0,
-                          text: progressText,
-                        }}
-                        testID={`download-progress-${database.id}`}
-                      >
+                      <View className="mb-3">
+                        {isExtracting ? (
+                          <View className="mb-3">
+                            <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+                              Download complete
+                            </Text>
+                            <View
+                              className="h-2 rounded-full overflow-hidden"
+                              style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                              accessibilityRole="progressbar"
+                              accessibilityLabel={`${database.countryName} download progress`}
+                              accessibilityValue={{
+                                min: 0,
+                                max: 100,
+                                now: 100,
+                                text: 'Download complete',
+                              }}
+                              testID={`download-progress-${database.id}`}
+                            >
+                              <View
+                                className="h-2 rounded-full"
+                                style={{
+                                  backgroundColor: '#10b981',
+                                  width: '100%',
+                                }}
+                              />
+                            </View>
+                          </View>
+                        ) : null}
                         <View
-                          className="h-2 rounded-full"
-                          style={{
-                            backgroundColor: '#10b981',
-                            width: progressBarWidth,
+                          className="h-2 rounded-full overflow-hidden"
+                          style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                          accessibilityRole="progressbar"
+                          accessibilityLabel={`${database.countryName} ${
+                            isExtracting ? 'extraction' : 'download'
+                          } progress`}
+                          accessibilityValue={{
+                            min: 0,
+                            max: 100,
+                            now: percentComplete ?? 0,
+                            text: progressText,
                           }}
-                        />
+                          testID={`${isExtracting ? 'extraction' : 'download'}-progress-${
+                            database.id
+                          }`}
+                        >
+                          <View
+                            className="h-2 rounded-full"
+                            style={{
+                              backgroundColor: '#10b981',
+                              width: progressBarWidth,
+                            }}
+                          />
+                        </View>
                       </View>
                     ) : null}
                     <Pressable

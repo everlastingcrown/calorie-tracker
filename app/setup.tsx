@@ -47,11 +47,33 @@ export function formatSetupDatabaseSize(sizeBytes?: number | null): string | nul
 }
 
 function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+  if (progress?.totalItems !== undefined && progress.totalItems > 0) {
+    return Math.min(
+      100,
+      Math.max(0, Math.round(((progress.completedItems ?? 0) / progress.totalItems) * 100))
+    );
+  }
   if (!progress?.totalBytes || progress.totalBytes <= 0) return null;
   return Math.min(
     100,
     Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
   );
+}
+
+function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
+  if (progress?.stage === 'extracting') {
+    const percent = progressPercent(progress);
+    const count =
+      progress.totalItems !== undefined
+        ? ` ${Math.min(progress.completedItems ?? 0, progress.totalItems).toLocaleString()} of ${progress.totalItems.toLocaleString()} foods`
+        : '';
+    return `Extracting${count}${percent === null ? '' : ` (${percent}%)`}`;
+  }
+  if (progress?.stage === 'validating') return 'Validating download...';
+  if (progress?.stage === 'installing') return 'Installing foods...';
+  if (progress?.stage === 'complete') return 'Complete';
+  const percent = progressPercent(progress);
+  return `Downloading...${percent === null ? '' : ` ${percent}%`}`;
 }
 
 export default function SetupScreen() {
@@ -85,10 +107,8 @@ export default function SetupScreen() {
       ? 'packaged foods'
       : `${suggestedDatabase.foodCount.toLocaleString()} packaged foods`;
   const installPercent = installingDatabase ? progressPercent(installProgress) : null;
-  let installProgressLabel = 'Downloading...';
-  if (installProgress?.stage === 'validating') installProgressLabel = 'Validating...';
-  if (installProgress?.stage === 'installing') installProgressLabel = 'Installing...';
-  if (installPercent !== null) installProgressLabel = `${installProgressLabel} ${installPercent}%`;
+  const installProgressLabel = formatInstallProgressLabel(installProgress);
+  const isExtracting = installProgress?.stage === 'extracting';
 
   useEffect(() => {
     let isMounted = true;
@@ -229,6 +249,31 @@ export default function SetupScreen() {
               </Text>
               {installingDatabase ? (
                 <View className="mt-4">
+                  {isExtracting ? (
+                    <View className="mb-3">
+                      <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
+                        Download complete
+                      </Text>
+                      <View
+                        className="h-2 rounded-full overflow-hidden"
+                        style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                        accessibilityRole="progressbar"
+                        accessibilityLabel={`${suggestedDatabase.countryName} onboarding database download progress`}
+                        accessibilityValue={{
+                          min: 0,
+                          max: 100,
+                          now: 100,
+                          text: 'Download complete',
+                        }}
+                        testID={`onboarding-download-progress-${suggestedDatabase.id}`}
+                      >
+                        <View
+                          className="h-2 rounded-full"
+                          style={{ backgroundColor: '#10b981', width: '100%' }}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
                   <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
                     {installProgressLabel}
                   </Text>
@@ -236,14 +281,18 @@ export default function SetupScreen() {
                     className="h-2 rounded-full overflow-hidden"
                     style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
                     accessibilityRole="progressbar"
-                    accessibilityLabel={`${suggestedDatabase.countryName} onboarding database download progress`}
+                    accessibilityLabel={`${suggestedDatabase.countryName} onboarding database ${
+                      isExtracting ? 'extraction' : 'download'
+                    } progress`}
                     accessibilityValue={{
                       min: 0,
                       max: 100,
                       now: installPercent ?? 0,
                       text: installProgressLabel,
                     }}
-                    testID={`onboarding-download-progress-${suggestedDatabase.id}`}
+                    testID={`onboarding-${isExtracting ? 'extraction' : 'download'}-progress-${
+                      suggestedDatabase.id
+                    }`}
                   >
                     <View
                       className="h-2 rounded-full"

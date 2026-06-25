@@ -263,6 +263,52 @@ describe('DataSourcesScreen', () => {
     });
   });
 
+  it('renders separate extraction progress after download completes', async () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 10,
+          url: 'https://example.com/us.json',
+          sha256: 'c'.repeat(64),
+          source: 'Open Food Facts',
+        },
+      ],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us',
+      installProgress: {
+        stage: 'extracting',
+        completedItems: 5,
+        totalItems: 10,
+      },
+      loadingDatabases: false,
+      onInstallDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const text = collectText(screen).join(' ');
+    const downloadProgressBar = findByTestID(screen, 'download-progress-off-us');
+    const extractionProgressBar = findByTestID(screen, 'extraction-progress-off-us');
+    const extractionProgressBarProps = extractionProgressBar?.props as
+      | { accessibilityRole?: string; accessibilityValue?: unknown }
+      | undefined;
+
+    expect(text).toContain('Download complete');
+    expect(text).toContain('Extracting 5 of 10 foods (50%)');
+    expect(downloadProgressBar).toBeTruthy();
+    expect(extractionProgressBarProps?.accessibilityRole).toBe('progressbar');
+    expect(extractionProgressBarProps?.accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      now: 50,
+      text: 'Extracting 5 of 10 foods (50%)',
+    });
+  });
+
   it('refreshes the food library after a branded database install', () => {
     refreshFoodLibraryAfterDatabaseInstall();
 
