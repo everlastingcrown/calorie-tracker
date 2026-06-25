@@ -292,6 +292,19 @@ export class FoodRepository {
     });
   }
 
+  getUsageStat(foodId: string): FoodUsageStat | null {
+    return withDatabaseErrorHandling('load food usage stat', () => {
+      const row = this.db.getFirstSync<{ use_count: number; last_used: string | null }>(
+        `SELECT COUNT(id) as use_count, MAX(created_at) as last_used
+       FROM diary_entries
+       WHERE food_id = ?`,
+        [foodId]
+      );
+      if (!row?.use_count) return null;
+      return { useCount: row.use_count, lastUsed: row.last_used ?? null };
+    });
+  }
+
   delete(id: string): void {
     withDatabaseErrorHandling('delete food', () => {
       this.db.runSync('DELETE FROM foods WHERE id = ?', [id]);

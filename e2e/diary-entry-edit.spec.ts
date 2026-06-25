@@ -26,13 +26,13 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByText(/entry removed/i)).toBeVisible();
     await expect(
       page.getByRole('button', { name: /edit undo delete toast diary entry/i })
-    ).toHaveCount(0);
+    ).toHaveCount(0, { timeout: 500 });
 
     await page.getByRole('button', { name: /undo removing diary entry/i }).click();
 
     await expect(
       page.getByRole('button', { name: /edit undo delete toast diary entry/i })
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 500 });
     await expect(page.getByText('125 kcal').first()).toBeVisible();
   });
 

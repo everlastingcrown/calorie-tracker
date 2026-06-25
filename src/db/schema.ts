@@ -282,6 +282,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE INDEX IF NOT EXISTS idx_diary_date ON diary_entries(date);
     CREATE INDEX IF NOT EXISTS idx_diary_date_created_at ON diary_entries(date, created_at);
+    CREATE INDEX IF NOT EXISTS idx_diary_food_id_created_at ON diary_entries(food_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_diary_meal_type_date ON diary_entries(meal_type, date);
     CREATE INDEX IF NOT EXISTS idx_burn_date ON burn_entries(date);
     CREATE INDEX IF NOT EXISTS idx_burn_date_created_at ON burn_entries(date, created_at);

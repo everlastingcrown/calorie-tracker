@@ -356,6 +356,30 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('getUsageStat', () => {
+    it('returns one food usage stat', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        use_count: 2,
+        last_used: '2026-05-10T12:00:00.000Z',
+      });
+
+      expect(repo.getUsageStat('food-1')).toEqual({
+        useCount: 2,
+        lastUsed: '2026-05-10T12:00:00.000Z',
+      });
+      expect(mockDb.getFirstSync).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE food_id = ?'),
+        ['food-1']
+      );
+    });
+
+    it('returns null when the food has no diary entries', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({ use_count: 0, last_used: null });
+
+      expect(repo.getUsageStat('food-1')).toBeNull();
+    });
+  });
+
   describe('delete', () => {
     it('deletes a food record by id', () => {
       repo.delete(mockFood.id);
