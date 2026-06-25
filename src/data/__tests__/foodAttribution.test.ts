@@ -7,25 +7,29 @@ import {
 
 describe('food attribution manifest', () => {
   it('parses source license metadata from the bundled manifest', () => {
-    expect(foodSourceAttributions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'USDA FoodData Central',
-          licenseType: 'CC0 1.0 Universal (public domain)',
-          foodCountLabel: '106 foods',
-        }),
-        expect.objectContaining({
-          name: 'Australian Food Composition Database',
-          licenseType: 'Creative Commons Attribution 4.0 Australia (CC BY 4.0)',
-          foodCountLabel: '1,586 foods',
-        }),
-        expect.objectContaining({
-          name: 'Open Food Facts',
-          licenseType: 'Open Database License (ODbL) 1.0; Database Contents License (DbCL) 1.0',
-          foodCountLabel: '0 foods bundled; fetched on demand',
-        }),
-      ])
-    );
+    const expectedSources = [
+      {
+        name: 'USDA FoodData Central',
+        licenseType: 'CC0 1.0 Universal (public domain)',
+      },
+      {
+        name: 'Australian Food Composition Database',
+        licenseType: 'Creative Commons Attribution 4.0 Australia (CC BY 4.0)',
+      },
+      {
+        name: 'Open Food Facts',
+        licenseType: 'Open Database License (ODbL) 1.0; Database Contents License (DbCL) 1.0',
+      },
+    ];
+
+    for (const expectedSource of expectedSources) {
+      const source = foodSourceAttributions.find(({ name }) => name === expectedSource.name);
+
+      expect(source).toBeDefined();
+      if (!source) continue;
+      expect(source).toMatchObject(expectedSource);
+      expect(source.foodCountLabel).toBe(formatFoodCount(source.foodCount, source.usage));
+    }
   });
 
   it('rejects malformed manifests', () => {

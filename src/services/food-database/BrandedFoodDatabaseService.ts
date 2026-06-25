@@ -82,6 +82,7 @@ export type BrandedFoodDatabaseProgressStage =
   | 'manifest'
   | 'downloading'
   | 'validating'
+  | 'extracting'
   | 'installing'
   | 'complete';
 
@@ -89,6 +90,8 @@ export interface BrandedFoodDatabaseProgress {
   stage: BrandedFoodDatabaseProgressStage;
   receivedBytes?: number;
   totalBytes?: number | null;
+  completedItems?: number;
+  totalItems?: number;
 }
 
 export interface BrandedFoodDatabaseServiceOptions {
@@ -161,23 +164,55 @@ function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
   };
 }
 
-function normalizeFoods(
-  payload: z.output<typeof databasePayloadSchema>,
+function extractFoods(
+  payload: z.output<typeof databasePayloadSchema>
+): z.output<typeof foodSchema>[] {
+  return Array.isArray(payload) ? payload : payload.foods;
+}
+
+function waitForNextFrame(): Promise<void> {
+  if (typeof requestAnimationFrame === 'function') {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function normalizeFoods(
+  rawFoods: z.output<typeof foodSchema>[],
+  item: BrandedFoodDatabaseManifestItem,
+  onProgress?: (completedItems: number, totalItems: number) => void
+): Promise<Food[]> {
+  const totalItems = rawFoods.length;
+  const foods: Food[] = [];
+  onProgress?.(0, totalItems);
+  await waitForNextFrame();
+
+  for (let index = 0; index < rawFoods.length; index += 500) {
+    const chunk = rawFoods.slice(index, index + 500);
+    foods.push(...chunk.map((food) => normalizeFood(food, item)));
+    onProgress?.(foods.length, totalItems);
+    if (index + 500 < rawFoods.length) {
+      await waitForNextFrame();
+    }
+  }
+
+  return foods;
+}
+
+function normalizeFood(
+  food: z.output<typeof foodSchema>,
   item: BrandedFoodDatabaseManifestItem
-): Food[] {
-  const foods = Array.isArray(payload) ? payload : payload.foods;
-  return foods.map((food) => {
-    const servingUnit = normalizeServingUnit(food.servingUnit);
-    return {
-      ...food,
-      servingQuantity: servingUnit ? food.servingQuantity : undefined,
-      servingUnit,
-      servingWeightsG: normalizeServingWeights(food.servingWeightsG),
-      source: 'branded_database',
-      countryCode: food.countryCode ?? item.countryCode,
-      license: food.license ?? item.license ?? null,
-    };
-  });
+): Food {
+  const servingUnit = normalizeServingUnit(food.servingUnit);
+  return {
+    ...food,
+    servingQuantity: servingUnit ? food.servingQuantity : undefined,
+    servingUnit,
+    servingWeightsG: normalizeServingWeights(food.servingWeightsG),
+    source: 'branded_database',
+    countryCode: food.countryCode ?? item.countryCode,
+    license: food.license ?? item.license ?? null,
+  };
 }
 
 function normalizeServingUnit(unit: string | null | undefined): ServingUnit | undefined {
@@ -435,10 +470,13 @@ export class BrandedFoodDatabaseService {
     }
 
     const payload = parseJson(text, databasePayloadSchema, 'Branded food database');
-    const foods = normalizeFoods(payload, item);
-    if (item.foodCount !== undefined && foods.length !== item.foodCount) {
+    const rawFoods = extractFoods(payload);
+    if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
       throw new Error('Downloaded database food count did not match its manifest.');
     }
+    const foods = await normalizeFoods(rawFoods, item, (completedItems, totalItems) => {
+      onProgress?.({ stage: 'extracting', completedItems, totalItems });
+    });
 
     onProgress?.({ stage: 'installing', receivedBytes, totalBytes: receivedBytes });
     const now = this.clock().toISOString();

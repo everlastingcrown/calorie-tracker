@@ -285,6 +285,43 @@ describe('BrandedFoodDatabaseService', () => {
     });
   });
 
+  it('reports extraction progress with food counts after validating', async () => {
+    const repository = storage();
+    const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+    const progress = jest.fn();
+
+    await service.install(
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      },
+      progress
+    );
+
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'extracting',
+      completedItems: 0,
+      totalItems: 1,
+    });
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'extracting',
+      completedItems: 1,
+      totalItems: 1,
+    });
+  });
+
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
     setPlatformOS('ios');
     const repository = storage();

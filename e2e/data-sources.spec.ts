@@ -3,23 +3,22 @@ import { createHash } from 'crypto';
 
 test.describe('Data sources attribution', () => {
   test('opens the Settings About data sources screen', async ({ page }) => {
+    const foods = Array.from({ length: 6001 }, (_, index) => ({
+      id: index === 0 ? 'e2e-branded-food' : `e2e-branded-food-${index}`,
+      name: index === 0 ? 'E2E Branded Cereal' : `E2E Branded Food ${index}`,
+      caloriesPer100g: 380,
+      proteinPer100g: 8,
+      carbsPer100g: 74,
+      fatPer100g: 4,
+      servingSizeG: 40,
+      servingUnit: null,
+      servingWeightsG: {},
+      barcode: `000000${String(index).padStart(6, '0')}`,
+      source: 'openfoodfacts',
+      createdAt: '2026-06-10T00:00:00.000Z',
+    }));
     const databasePayload = JSON.stringify({
-      foods: [
-        {
-          id: 'e2e-branded-food',
-          name: 'E2E Branded Cereal',
-          caloriesPer100g: 380,
-          proteinPer100g: 8,
-          carbsPer100g: 74,
-          fatPer100g: 4,
-          servingSizeG: 40,
-          servingUnit: null,
-          servingWeightsG: {},
-          barcode: '000000000001',
-          source: 'openfoodfacts',
-          createdAt: '2026-06-10T00:00:00.000Z',
-        },
-      ],
+      foods,
     });
     const firstDownloadChunk = databasePayload.slice(0, Math.floor(databasePayload.length / 2));
     const secondDownloadChunk = databasePayload.slice(firstDownloadChunk.length);
@@ -27,6 +26,8 @@ test.describe('Data sources attribution', () => {
       (Buffer.byteLength(firstDownloadChunk) / Buffer.byteLength(databasePayload)) * 100
     );
     await page.addInitScript(() => {
+      window.requestAnimationFrame = (callback) =>
+        window.setTimeout(() => callback(performance.now()), 50);
       window.localStorage.setItem(
         'calorie-tracker:app-preferences',
         JSON.stringify({
@@ -152,8 +153,11 @@ test.describe('Data sources attribution', () => {
 
     await expect(page.getByTestId('download-progress-off-us')).toBeVisible();
     await expect(page.getByText(`Downloading... ${firstDownloadPercent}%`)).toBeVisible();
+    await expect(page.getByText('Download complete')).toBeVisible();
+    await expect(page.getByTestId('extraction-progress-off-us')).toBeVisible();
+    await expect(page.getByText(/Extracting .* of 6,001 foods/)).toBeVisible();
 
-    await expect(page.getByText('Installed food-seed-2026-06-10 (1 foods)')).toBeVisible();
+    await expect(page.getByText('Installed food-seed-2026-06-10 (6,001 foods)')).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('tab', { name: /diary/i }).first().click();
