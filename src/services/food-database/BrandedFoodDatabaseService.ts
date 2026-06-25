@@ -102,6 +102,10 @@ export interface BrandedFoodDatabaseServiceOptions {
   clock?: () => Date;
 }
 
+export interface BrandedFoodDatabaseInstallOptions {
+  signal?: AbortSignal;
+}
+
 export interface BrandedFoodDatabaseStorage {
   findInstalled: () => InstalledFoodDatabase[];
   install: (database: InstalledFoodDatabase, foods: Food[]) => void;
@@ -111,6 +115,17 @@ interface DownloadTextResult {
   text: string;
   receivedBytes: number;
   expectedBytes: number | null;
+}
+
+export class BrandedFoodDatabaseInstallCancelledError extends Error {
+  constructor() {
+    super('Database install cancelled.');
+    this.name = 'BrandedFoodDatabaseInstallCancelledError';
+  }
+}
+
+export function isBrandedFoodDatabaseInstallCancelledError(error: unknown): boolean {
+  return error instanceof BrandedFoodDatabaseInstallCancelledError;
 }
 
 function getManifestUrl(): string {
@@ -129,6 +144,12 @@ function parseJson<Schema extends z.ZodTypeAny>(
     return schema.parse(JSON.parse(text));
   } catch {
     throw new Error(`${label} is invalid.`);
+  }
+}
+
+function throwIfInstallCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new BrandedFoodDatabaseInstallCancelledError();
   }
 }
 
@@ -180,19 +201,24 @@ function waitForNextFrame(): Promise<void> {
 async function normalizeFoods(
   rawFoods: z.output<typeof foodSchema>[],
   item: BrandedFoodDatabaseManifestItem,
-  onProgress?: (completedItems: number, totalItems: number) => void
+  onProgress?: (completedItems: number, totalItems: number) => void,
+  signal?: AbortSignal
 ): Promise<Food[]> {
   const totalItems = rawFoods.length;
   const foods: Food[] = [];
+  throwIfInstallCancelled(signal);
   onProgress?.(0, totalItems);
   await waitForNextFrame();
+  throwIfInstallCancelled(signal);
 
   for (let index = 0; index < rawFoods.length; index += 500) {
+    throwIfInstallCancelled(signal);
     const chunk = rawFoods.slice(index, index + 500);
     foods.push(...chunk.map((food) => normalizeFood(food, item)));
     onProgress?.(foods.length, totalItems);
     if (index + 500 < rawFoods.length) {
       await waitForNextFrame();
+      throwIfInstallCancelled(signal);
     }
   }
 
@@ -238,10 +264,13 @@ function normalizeServingWeights(
 async function readResponseText(
   response: Response,
   expectedBytes: number | null,
-  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal?: AbortSignal
 ): Promise<DownloadTextResult> {
   if (!response.body) {
+    throwIfInstallCancelled(signal);
     const text = await response.text();
+    throwIfInstallCancelled(signal);
     const receivedBytes = byteLength(text);
     onDownloadProgress(receivedBytes, expectedBytes);
     return { text, receivedBytes, expectedBytes };
@@ -253,6 +282,7 @@ async function readResponseText(
   let receivedBytes = 0;
 
   while (true) {
+    throwIfInstallCancelled(signal);
     const { done, value } = await reader.read();
     if (done) break;
     if (!value) continue;
@@ -263,6 +293,7 @@ async function readResponseText(
   }
 
   chunks.push(decoder.decode());
+  throwIfInstallCancelled(signal);
   const text = chunks.join('');
   return { text, receivedBytes: byteLength(text), expectedBytes };
 }
@@ -271,36 +302,50 @@ async function downloadTextWithFetch(
   fetcher: typeof fetch,
   url: string,
   manifestSizeBytes: number | null,
-  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal?: AbortSignal
 ): Promise<DownloadTextResult> {
-  const response = await fetcher(url);
+  throwIfInstallCancelled(signal);
+  const response = await fetcher(url, { signal });
   if (!response.ok) throw new Error('download failed');
 
   const contentLength = Number(response.headers.get('content-length'));
   const expectedBytes =
     Number.isFinite(contentLength) && contentLength > 0 ? contentLength : manifestSizeBytes;
 
-  return readResponseText(response, expectedBytes ?? null, onDownloadProgress);
+  return readResponseText(response, expectedBytes ?? null, onDownloadProgress, signal);
 }
 
 function downloadTextWithXmlHttpRequest(
   url: string,
   manifestSizeBytes: number | null,
-  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal?: AbortSignal
 ): Promise<DownloadTextResult> {
   return new Promise((resolve, reject) => {
+    throwIfInstallCancelled(signal);
     const xhr = new XMLHttpRequest();
     let lastLoadedBytes = 0;
     let lastTotalBytes: number | null = manifestSizeBytes;
+    const cancel = () => {
+      xhr.abort();
+      reject(new BrandedFoodDatabaseInstallCancelledError());
+    };
 
     xhr.open('GET', url);
     xhr.responseType = 'text';
+    signal?.addEventListener('abort', cancel, { once: true });
     xhr.onprogress = (event) => {
       lastLoadedBytes = event.loaded;
       lastTotalBytes = event.lengthComputable && event.total > 0 ? event.total : manifestSizeBytes;
       onDownloadProgress(lastLoadedBytes, lastTotalBytes);
     };
     xhr.onload = () => {
+      signal?.removeEventListener('abort', cancel);
+      if (signal?.aborted) {
+        reject(new BrandedFoodDatabaseInstallCancelledError());
+        return;
+      }
       if (xhr.status < 200 || xhr.status >= 300) {
         reject(new Error('download failed'));
         return;
@@ -321,9 +366,22 @@ function downloadTextWithXmlHttpRequest(
       }
       resolve({ text, receivedBytes, expectedBytes: expectedBytes ?? null });
     };
-    xhr.onerror = () => reject(new Error('download failed'));
-    xhr.ontimeout = () => reject(new Error('download failed'));
-    xhr.onabort = () => reject(new Error('download failed'));
+    xhr.onerror = () => {
+      signal?.removeEventListener('abort', cancel);
+      reject(new Error('download failed'));
+    };
+    xhr.ontimeout = () => {
+      signal?.removeEventListener('abort', cancel);
+      reject(new Error('download failed'));
+    };
+    xhr.onabort = () => {
+      signal?.removeEventListener('abort', cancel);
+      reject(
+        signal?.aborted
+          ? new BrandedFoodDatabaseInstallCancelledError()
+          : new Error('download failed')
+      );
+    };
     xhr.send();
   });
 }
@@ -331,9 +389,11 @@ function downloadTextWithXmlHttpRequest(
 async function downloadTextWithFileSystem(
   url: string,
   manifestSizeBytes: number | null,
-  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void
+  onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal?: AbortSignal
 ): Promise<DownloadTextResult> {
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
+  throwIfInstallCancelled(signal);
 
   const fileUri = `${FileSystem.cacheDirectory}branded-food-${Date.now()}-${Math.random()
     .toString(36)
@@ -351,7 +411,13 @@ async function downloadTextWithFileSystem(
         onDownloadProgress(totalBytesWritten, expectedBytes);
       }
     );
+    const cancel = () => {
+      void download.cancelAsync?.().catch(() => undefined);
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
     const result = await download.downloadAsync();
+    signal?.removeEventListener('abort', cancel);
+    throwIfInstallCancelled(signal);
     if (!result || result.status < 200 || result.status >= 300) {
       throw new Error('download failed');
     }
@@ -364,9 +430,13 @@ async function downloadTextWithFileSystem(
     }
 
     const text = await FileSystem.readAsStringAsync(result.uri);
+    throwIfInstallCancelled(signal);
     const receivedBytes = byteLength(text);
     onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
     return { text, receivedBytes, expectedBytes: expectedBytes ?? null };
+  } catch (error) {
+    throwIfInstallCancelled(signal);
+    throw error;
   } finally {
     await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
   }
@@ -406,8 +476,11 @@ export class BrandedFoodDatabaseService {
 
   async install(
     item: BrandedFoodDatabaseManifestItem,
-    onProgress?: (progress: BrandedFoodDatabaseProgress) => void
+    onProgress?: (progress: BrandedFoodDatabaseProgress) => void,
+    options: BrandedFoodDatabaseInstallOptions = {}
   ): Promise<InstalledFoodDatabase> {
+    const { signal } = options;
+    throwIfInstallCancelled(signal);
     if (item.sizeBytes && item.sizeBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
     }
@@ -425,7 +498,8 @@ export class BrandedFoodDatabaseService {
               item.sizeBytes ?? null,
               (receivedBytes, totalBytes) => {
                 onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-              }
+              },
+              signal
             )
           : this.usesDefaultFetcher &&
               Platform.OS !== 'web' &&
@@ -435,7 +509,8 @@ export class BrandedFoodDatabaseService {
                 item.sizeBytes ?? null,
                 (receivedBytes, totalBytes) => {
                   onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-                }
+                },
+                signal
               )
             : await downloadTextWithFetch(
                 this.fetcher,
@@ -443,12 +518,17 @@ export class BrandedFoodDatabaseService {
                 item.sizeBytes ?? null,
                 (receivedBytes, totalBytes) => {
                   onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-                }
+                },
+                signal
               );
-    } catch {
+    } catch (error) {
+      if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) {
+        throw new BrandedFoodDatabaseInstallCancelledError();
+      }
       throw new Error(`Could not download ${item.countryName} database.`);
     }
 
+    throwIfInstallCancelled(signal);
     const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
     if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
@@ -464,6 +544,7 @@ export class BrandedFoodDatabaseService {
       totalBytes: expectedBytes ?? receivedBytes,
     });
 
+    throwIfInstallCancelled(signal);
     const actualHash = sha256Hex(text);
     if (actualHash.toLowerCase() !== item.sha256.toLowerCase()) {
       throw new Error('Downloaded database did not match its manifest hash.');
@@ -474,10 +555,16 @@ export class BrandedFoodDatabaseService {
     if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
       throw new Error('Downloaded database food count did not match its manifest.');
     }
-    const foods = await normalizeFoods(rawFoods, item, (completedItems, totalItems) => {
-      onProgress?.({ stage: 'extracting', completedItems, totalItems });
-    });
+    const foods = await normalizeFoods(
+      rawFoods,
+      item,
+      (completedItems, totalItems) => {
+        onProgress?.({ stage: 'extracting', completedItems, totalItems });
+      },
+      signal
+    );
 
+    throwIfInstallCancelled(signal);
     onProgress?.({ stage: 'installing', receivedBytes, totalBytes: receivedBytes });
     const now = this.clock().toISOString();
     const installed: InstalledFoodDatabase = {

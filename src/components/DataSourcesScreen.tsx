@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import {
   BrandedFoodDatabaseService,
+  isBrandedFoodDatabaseInstallCancelledError,
   type BrandedFoodDatabaseManifestItem,
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
@@ -31,6 +32,7 @@ interface DataSourcesScreenContentProps {
   showAllDatabases?: boolean;
   userCountryCode?: string | null;
   onBack?: () => void;
+  onCancelInstall: () => void;
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRetryDatabases: () => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
@@ -110,6 +112,7 @@ export function DataSourcesScreenContent({
   showAllDatabases = false,
   userCountryCode,
   onBack,
+  onCancelInstall,
   onInstallDatabase,
   onRetryDatabases,
   onShowAllDatabasesChange,
@@ -328,10 +331,23 @@ export function DataSourcesScreenContent({
                         </View>
                       </View>
                     ) : null}
+                    {isInstalling ? (
+                      <Pressable
+                        onPress={onCancelInstall}
+                        className="rounded-xl px-3 py-2 items-center border"
+                        style={{ borderColor: cardStyle.borderColor }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cancel ${database.countryName} branded food database install`}
+                      >
+                        <Text className="text-sm font-semibold" style={{ color: labelColor }}>
+                          Cancel
+                        </Text>
+                      </Pressable>
+                    ) : null}
                     <Pressable
                       onPress={() => onInstallDatabase(database)}
                       disabled={isInstalling}
-                      className="rounded-xl px-3 py-2 items-center border"
+                      className={`${isInstalling ? 'mt-2' : ''} rounded-xl px-3 py-2 items-center border`}
                       style={{
                         borderColor: '#10b981',
                         backgroundColor: isInstalling ? '#d1d5db' : '#059669',
@@ -450,6 +466,7 @@ export function DataSourcesScreen({
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const [showAllDatabases, setShowAllDatabases] = useState(false);
+  const installAbortController = useRef<AbortController | null>(null);
 
   const loadBrandedDatabases = useCallback(async () => {
     setLoadingDatabases(true);
@@ -479,19 +496,31 @@ export function DataSourcesScreen({
   }, [loadBrandedDatabases]);
 
   const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
+    const abortController = new AbortController();
+    installAbortController.current = abortController;
     setInstallingDatabaseId(database.id);
     setDatabaseError(null);
     setInstallProgress(null);
     try {
-      await service.install(database, setInstallProgress);
+      await service.install(database, setInstallProgress, { signal: abortController.signal });
       refreshFoodLibraryAfterDatabaseInstall();
       setInstalledDatabases(service.getInstalledDatabases());
     } catch (error) {
+      if (isBrandedFoodDatabaseInstallCancelledError(error)) {
+        return;
+      }
       setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
     } finally {
+      if (installAbortController.current === abortController) {
+        installAbortController.current = null;
+      }
       setInstallingDatabaseId(null);
       setInstallProgress(null);
     }
+  };
+
+  const cancelInstallDatabase = () => {
+    installAbortController.current?.abort();
   };
 
   return (
@@ -506,6 +535,7 @@ export function DataSourcesScreen({
       showAllDatabases={showAllDatabases}
       userCountryCode={userCountryCode}
       onBack={onBack}
+      onCancelInstall={cancelInstallDatabase}
       onInstallDatabase={(database) => void installDatabase(database)}
       onRetryDatabases={() => void loadBrandedDatabases()}
       onShowAllDatabasesChange={setShowAllDatabases}

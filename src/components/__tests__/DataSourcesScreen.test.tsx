@@ -95,6 +95,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       onBack: jest.fn(),
       onInstallDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
@@ -133,6 +134,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       showAllDatabases: false,
       userCountryCode: 'AU',
       onInstallDatabase: jest.fn(),
@@ -158,6 +160,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       showAllDatabases: true,
       userCountryCode: 'AU',
       onInstallDatabase: jest.fn(),
@@ -179,6 +182,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       userCountryCode: null,
       onInstallDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
@@ -210,6 +214,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       onInstallDatabase,
       onRetryDatabases: jest.fn(),
     });
@@ -221,6 +226,7 @@ describe('DataSourcesScreen', () => {
   });
 
   it('renders download progress for the active branded database', async () => {
+    const onCancelInstall = jest.fn();
     const screen = DataSourcesScreenContent({
       attributions: [],
       availableDatabases: [
@@ -244,16 +250,24 @@ describe('DataSourcesScreen', () => {
         totalBytes: 100,
       },
       loadingDatabases: false,
+      onCancelInstall,
       onInstallDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
     const progressBar = findByTestID(screen, 'download-progress-off-us');
+    const cancelButton = findByAccessibilityLabel(
+      screen,
+      'Cancel United States branded food database install'
+    );
     const progressBarProps = progressBar?.props as
       | { accessibilityRole?: string; accessibilityValue?: unknown }
       | undefined;
 
     expect(text).toContain('Downloading... 50%');
+    expect(cancelButton).toBeTruthy();
+    (cancelButton?.props as { onPress: () => void }).onPress();
+    expect(onCancelInstall).toHaveBeenCalledTimes(1);
     expect(progressBarProps?.accessibilityRole).toBe('progressbar');
     expect(progressBarProps?.accessibilityValue).toEqual({
       min: 0,
@@ -287,6 +301,7 @@ describe('DataSourcesScreen', () => {
         totalItems: 10,
       },
       loadingDatabases: false,
+      onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
