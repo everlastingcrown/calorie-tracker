@@ -48,9 +48,14 @@ test.describe('First-run onboarding', () => {
 
   test('suggests and installs the recommended branded database during setup', async ({ page }) => {
     let releaseDownload: () => void = () => {};
+    let releaseCancelledDownload: () => void = () => {};
     const downloadReady = new Promise<void>((resolve) => {
       releaseDownload = resolve;
     });
+    const cancelledDownloadReady = new Promise<void>((resolve) => {
+      releaseCancelledDownload = resolve;
+    });
+    let downloadRequests = 0;
     const databasePayload = JSON.stringify({
       foods: [
         {
@@ -102,11 +107,14 @@ test.describe('First-run onboarding', () => {
       }
     );
     await page.route('https://example.test/setup-us-branded-foods.json', async (route) => {
-      await downloadReady;
-      await route.fulfill({
-        contentType: 'application/json',
-        body: databasePayload,
-      });
+      downloadRequests += 1;
+      await (downloadRequests === 1 ? cancelledDownloadReady : downloadReady);
+      await route
+        .fulfill({
+          contentType: 'application/json',
+          body: databasePayload,
+        })
+        .catch(() => undefined);
     });
 
     await page.goto('/');
@@ -125,6 +133,19 @@ test.describe('First-run onboarding', () => {
 
     await expect(page.getByText('Downloading... 0%')).toBeVisible();
     await expect(page.getByTestId('onboarding-download-progress-off-us')).toBeVisible();
+    await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /cancel onboarding branded database install/i })
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /cancel onboarding branded database install/i }).click();
+    releaseCancelledDownload();
+    await expect(page.getByText('Downloading... 0%')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeEnabled();
+
+    await page
+      .getByRole('button', { name: /download united states branded food database now/i })
+      .click();
 
     releaseDownload();
     await expect(
