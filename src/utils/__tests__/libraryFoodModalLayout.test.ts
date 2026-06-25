@@ -3,6 +3,7 @@ import {
   libraryFoodActiveFilterStripStyle,
   libraryFoodFilterStripContentStyle,
   libraryFoodFilterStripStyle,
+  libraryFoodFilterToggleLabel,
   libraryFoodModalSheetStyle,
 } from '../libraryFoodModalLayout';
 
@@ -40,5 +41,10 @@ describe('libraryFoodModalSheetStyle', () => {
       flexDirection: 'row',
       paddingRight: 4,
     });
+  });
+
+  it('adds the active filter count to the collapsed filter toggle label', () => {
+    expect(libraryFoodFilterToggleLabel(0)).toBe('Filters');
+    expect(libraryFoodFilterToggleLabel(2)).toBe('Filters (2)');
   });
 });

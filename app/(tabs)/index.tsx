@@ -74,6 +74,7 @@ import {
   libraryFoodActiveFilterStripStyle,
   libraryFoodFilterStripContentStyle,
   libraryFoodFilterStripStyle,
+  libraryFoodFilterToggleLabel,
   libraryFoodModalSheetStyle,
 } from '@/utils/libraryFoodModalLayout';
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
@@ -362,6 +363,7 @@ export default function DiaryScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
+  const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [datePickerValue, setDatePickerValue] = useState(selectedDate);
@@ -850,6 +852,8 @@ export default function DiaryScreen() {
       libraryFoodSourceFilter,
     ]
   );
+  const libraryActiveFilterCount = libraryActiveFilterChips.length;
+  const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
   const showLibraryOnlineSearchButton =
     libraryFoodQuery.trim().length > 0 && libraryFoodSourceFilter !== 'bundled';
   const libraryFoodPreviewCalories =
@@ -1119,6 +1123,7 @@ export default function DiaryScreen() {
     setLibraryFoodSourceFilter('all');
     setLibraryFoodSort('best');
     setShowLibrarySortMenu(false);
+    setShowLibraryFilters(false);
     setRevealedLibrarySourceFoodId(null);
     setShowLibraryFoodModal(true);
   }, []);
@@ -1204,6 +1209,13 @@ export default function DiaryScreen() {
     setLibraryFoodSort('best');
     setLibraryCountryFilterEnabled(false);
     setShowLibrarySortMenu(false);
+  }
+
+  function toggleLibraryFilters() {
+    if (showLibraryFilters) {
+      setShowLibrarySortMenu(false);
+    }
+    setShowLibraryFilters((visible) => !visible);
   }
 
   function handleLibraryFoodQueryChange(value: string) {
@@ -3309,95 +3321,108 @@ export default function DiaryScreen() {
                 </TouchableOpacity>
               )}
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="mb-1"
-              style={libraryFoodFilterStripStyle()}
-              contentContainerStyle={libraryFoodFilterStripContentStyle()}
-              testID="food-library-filter-strip"
+            <TouchableOpacity
+              onPress={toggleLibraryFilters}
+              className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+              accessibilityRole="button"
+              accessibilityLabel={`${showLibraryFilters ? 'Hide' : 'Show'} food library filters`}
+              testID="food-library-filter-toggle"
             >
-              {(['all'] as const).map((sourceFilter) => {
-                const selected = libraryFoodSourceFilter === sourceFilter;
-                return (
-                  <TouchableOpacity
-                    key={sourceFilter}
-                    onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                    className={`rounded-full px-3 py-1 border${
-                      selected
-                        ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                        : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                      numberOfLines={1}
-                    >
-                      {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              {FOOD_LIBRARY_CATEGORIES.map((category) => {
-                const selected = libraryFoodCategoryFilter === category;
-                return (
-                  <TouchableOpacity
-                    key={category}
-                    onPress={() => handleLibraryCategoryFilterChange(category)}
-                    className={`rounded-full px-3 py-1 border ml-2${
-                      selected
-                        ? ' bg-emerald-500 border-emerald-500'
-                        : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${selected ? 'Clear' : 'Filter by'} ${category}`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold${
-                        selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'
-                      }`}
-                    >
-                      {category}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
-                const selected = libraryFoodSourceFilter === sourceFilter;
-                return (
-                  <TouchableOpacity
-                    key={sourceFilter}
-                    onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                    className={`rounded-full px-3 py-1 border ml-2${
-                      selected
-                        ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                        : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                      numberOfLines={1}
-                    >
-                      {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                onPress={() => setShowLibrarySortMenu((visible) => !visible)}
-                className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2"
-                accessibilityRole="button"
-                accessibilityLabel={`Sort food library by ${FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}`}
+              <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                {libraryFilterToggleLabel}
+              </Text>
+            </TouchableOpacity>
+            {showLibraryFilters && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                className="mb-1"
+                style={libraryFoodFilterStripStyle()}
+                contentContainerStyle={libraryFoodFilterStripContentStyle()}
+                testID="food-library-filter-strip"
               >
-                <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
-                  Sort: {FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
+                {(['all'] as const).map((sourceFilter) => {
+                  const selected = libraryFoodSourceFilter === sourceFilter;
+                  return (
+                    <TouchableOpacity
+                      key={sourceFilter}
+                      onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
+                      className={`rounded-full px-3 py-1 border${
+                        selected
+                          ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
+                          : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
+                        numberOfLines={1}
+                      >
+                        {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                {FOOD_LIBRARY_CATEGORIES.map((category) => {
+                  const selected = libraryFoodCategoryFilter === category;
+                  return (
+                    <TouchableOpacity
+                      key={category}
+                      onPress={() => handleLibraryCategoryFilterChange(category)}
+                      className={`rounded-full px-3 py-1 border ml-2${
+                        selected
+                          ? ' bg-emerald-500 border-emerald-500'
+                          : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${selected ? 'Clear' : 'Filter by'} ${category}`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${
+                          selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'
+                        }`}
+                      >
+                        {category}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
+                  const selected = libraryFoodSourceFilter === sourceFilter;
+                  return (
+                    <TouchableOpacity
+                      key={sourceFilter}
+                      onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
+                      className={`rounded-full px-3 py-1 border ml-2${
+                        selected
+                          ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
+                          : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
+                        numberOfLines={1}
+                      >
+                        {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  onPress={() => setShowLibrarySortMenu((visible) => !visible)}
+                  className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sort food library by ${FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}`}
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                    Sort: {FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}
+                  </Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
             {showLibrarySortMenu && (
               <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
                 {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (

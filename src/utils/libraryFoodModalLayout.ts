@@ -32,3 +32,7 @@ export function libraryFoodActiveFilterStripStyle() {
 export function libraryFoodActiveFilterStripContentStyle() {
   return ACTIVE_FILTER_STRIP_CONTENT_STYLE;
 }
+
+export function libraryFoodFilterToggleLabel(activeFilterCount: number) {
+  return `Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`;
+}
