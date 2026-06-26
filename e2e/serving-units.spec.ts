@@ -43,4 +43,50 @@ test.describe('Serving units', () => {
     await expect(page.getByText('270 kcal intake')).toBeVisible();
     await expect(page.getByText(/2 tbsp/).first()).toBeVisible();
   });
+
+  test('logs a branded food by serving count or grams', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'branded-protein-bar',
+            name: 'Paperclip Protein Bar',
+            caloriesPer100g: 400,
+            proteinPer100g: 20,
+            carbsPer100g: 40,
+            fatPer100g: 12,
+            servingSizeG: 45,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 bar (45 g)',
+            servingWeightsG: { serving: 45 },
+            barcode: null,
+            source: 'branded_database',
+            countryCode: 'US',
+            brandName: 'Paperclip Foods',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('protein bar');
+    await page.getByRole('button', { name: /select paperclip protein bar/i }).click();
+
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 bar \(45 g\)/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /library food unit g/i })).toBeVisible();
+
+    await page.getByRole('textbox', { name: /library food quantity/i }).fill('2');
+    await expect(page.getByText('= 360 kcal')).toBeVisible();
+
+    await page.getByRole('button', { name: /library food unit g/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('45');
+    await expect(page.getByText('= 180 kcal')).toBeVisible();
+  });
 });

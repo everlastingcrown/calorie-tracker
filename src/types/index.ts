@@ -6,7 +6,16 @@ export type FoodSource =
   | 'afcd'
   | 'branded_database'
   | 'quick_add';
-export type ServingUnit = 'g' | 'cup' | 'tbsp' | 'tsp' | 'fl_oz' | 'small' | 'medium' | 'large';
+export type ServingUnit =
+  | 'g'
+  | 'serving'
+  | 'cup'
+  | 'tbsp'
+  | 'tsp'
+  | 'fl_oz'
+  | 'small'
+  | 'medium'
+  | 'large';
 
 export interface Food {
   id: string;
