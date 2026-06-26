@@ -27,6 +27,21 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /create new food manually/i })).toBeVisible();
   });
 
+  test('keeps manual food modal controls reachable on compact screens', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /create new food manually/i }).click();
+
+    await expect(page.getByText('Add Food', { exact: true })).toBeVisible();
+
+    const addToDiaryButton = page.getByRole('button', { name: /add to diary/i }).last();
+    await addToDiaryButton.scrollIntoViewIfNeeded();
+    await expect(addToDiaryButton).toBeVisible();
+    await expect(page.getByText('Cancel').last()).toBeVisible();
+  });
+
   test('searches seeded library foods from add food', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);

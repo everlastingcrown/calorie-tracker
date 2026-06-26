@@ -9,6 +9,7 @@ import {
   type KeyboardAvoidingViewProps,
   type KeyboardEvent,
 } from 'react-native';
+import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
 export function getModalKeyboardBehavior(
   os: typeof Platform.OS
@@ -32,6 +33,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     width: '100%',
   },
+  sheet: {
+    maxHeight: '100%',
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.3)',
@@ -39,6 +43,7 @@ const styles = StyleSheet.create({
 });
 
 export const modalKeyboardBackdropStyle = styles.backdrop;
+export const modalKeyboardSheetStyle = styles.sheet;
 
 const ANDROID_KEYBOARD_HIDE_SETTLE_MS = 120;
 
@@ -53,7 +58,15 @@ export function getAndroidModalKeyboardHeight(event: KeyboardEvent): number {
   return Math.max(0, screenHeight - event.endCoordinates.height);
 }
 
-function AndroidModalKeyboardView({ children }: PropsWithChildren) {
+export function getModalKeyboardContainerStyle(insets: EdgeInsets) {
+  return [styles.container, insets.top > 0 ? { paddingTop: insets.top } : null];
+}
+
+type AndroidModalKeyboardViewProps = PropsWithChildren<{
+  insets: EdgeInsets;
+}>;
+
+function AndroidModalKeyboardView({ children, insets }: AndroidModalKeyboardViewProps) {
   const [keyboardHeight, setKeyboardHeight] = useState<number | null>(null);
 
   useEffect(() => {
@@ -83,19 +96,29 @@ function AndroidModalKeyboardView({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <View style={[styles.container, keyboardHeight === null ? null : { height: keyboardHeight }]}>
+    <View
+      style={[
+        getModalKeyboardContainerStyle(insets),
+        keyboardHeight === null ? null : { height: keyboardHeight },
+      ]}
+    >
       {children}
     </View>
   );
 }
 
 export function ModalKeyboardView({ children }: PropsWithChildren) {
+  const insets = useSafeAreaInsets();
+
   if (Platform.OS === 'android') {
-    return <AndroidModalKeyboardView>{children}</AndroidModalKeyboardView>;
+    return <AndroidModalKeyboardView insets={insets}>{children}</AndroidModalKeyboardView>;
   }
 
   return (
-    <KeyboardAvoidingView behavior={modalKeyboardBehavior} style={styles.container}>
+    <KeyboardAvoidingView
+      behavior={modalKeyboardBehavior}
+      style={getModalKeyboardContainerStyle(insets)}
+    >
       {children}
     </KeyboardAvoidingView>
   );

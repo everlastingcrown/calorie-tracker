@@ -12,7 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClearableSearchInput } from '@/components/ClearableSearchInput';
-import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
+import {
+  ModalKeyboardView,
+  modalKeyboardBackdropStyle,
+  modalKeyboardSheetStyle,
+} from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
@@ -912,7 +916,12 @@ export default function SearchScreen() {
             activeOpacity={1}
             onPress={() => setShowFoodForm(false)}
           />
-          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
+          <ScrollView
+            className="bg-white dark:bg-gray-800 rounded-t-3xl"
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
+            keyboardShouldPersistTaps="handled"
+            style={modalKeyboardSheetStyle}
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
             <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-5">
               {editingFood ? 'Edit Food' : 'New Food Item'}
@@ -1042,15 +1051,22 @@ export default function SearchScreen() {
             <TouchableOpacity
               onPress={handleSaveFood}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              accessibilityLabel={editingFood ? 'Save food changes' : 'Add food to library'}
+              accessibilityRole="button"
             >
               <Text className="text-white font-bold text-base">
                 {editingFood ? 'Save Changes' : 'Add to Library'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowFoodForm(false)} className="py-3 items-center">
+            <TouchableOpacity
+              onPress={() => setShowFoodForm(false)}
+              className="py-3 items-center"
+              accessibilityLabel="Cancel food form"
+              accessibilityRole="button"
+            >
               <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         </ModalKeyboardView>
       </Modal>
 
