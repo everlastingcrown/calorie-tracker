@@ -5,6 +5,7 @@ import type { FoodUsageStat } from '@/utils/searchRanking';
 
 const SERVING_UNITS: ServingUnit[] = [
   'g',
+  'serving',
   'cup',
   'tbsp',
   'tsp',

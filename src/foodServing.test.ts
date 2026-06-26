@@ -80,7 +80,7 @@ describe('availableServingUnitOptions', () => {
   it('allows every unit for user-created foods', () => {
     expect(
       availableServingUnitOptions({ source: 'user', servingUnit: 'g' }).map((o) => o.unit)
-    ).toEqual(['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']);
+    ).toEqual(['g', 'serving', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large']);
   });
 
   it('limits source foods to grams and source-provided measurements', () => {
@@ -90,7 +90,21 @@ describe('availableServingUnitOptions', () => {
         servingUnit: 'cup',
         servingWeightsG: { cup: 236 },
       }).map((o) => o.unit)
-    ).toEqual(['g', 'cup']);
+    ).toEqual(['cup', 'g']);
+  });
+
+  it('labels generic source servings with the branded serving description', () => {
+    expect(
+      availableServingUnitOptions({
+        source: 'branded_database',
+        servingUnit: 'serving',
+        servingDescription: '1 bar (45 g)',
+        servingWeightsG: { serving: 45 },
+      })
+    ).toEqual([
+      { unit: 'serving', label: '1 bar (45 g)' },
+      { unit: 'g', label: 'g' },
+    ]);
   });
 });
 

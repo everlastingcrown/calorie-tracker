@@ -5,6 +5,7 @@ export const DEFAULT_SERVING_UNIT: ServingUnit = 'g';
 
 export const SERVING_UNIT_OPTIONS: Array<{ unit: ServingUnit; label: string }> = [
   { unit: 'g', label: 'g' },
+  { unit: 'serving', label: 'serving' },
   { unit: 'cup', label: 'cup' },
   { unit: 'tbsp', label: 'tbsp' },
   { unit: 'tsp', label: 'tsp' },
@@ -51,6 +52,14 @@ export function defaultServingQuantityString(food: Pick<Food, 'servingSizeG'>): 
 
 export function servingUnitLabel(unit: ServingUnit | null | undefined): string {
   return SERVING_UNIT_OPTIONS.find((option) => option.unit === unit)?.label ?? 'g';
+}
+
+export function servingUnitDisplayLabel(
+  food: Pick<Food, 'servingDescription'> | null | undefined,
+  unit: ServingUnit | null | undefined
+): string {
+  if (unit === 'serving') return food?.servingDescription?.trim() || 'serving';
+  return servingUnitLabel(unit);
 }
 
 export function defaultServingUnit(
@@ -135,7 +144,10 @@ export function servingCalories(
 }
 
 export function availableServingUnitOptions(
-  food: Pick<Food, 'source' | 'servingUnit' | 'servingWeightsG'> | null | undefined
+  food:
+    | Pick<Food, 'source' | 'servingUnit' | 'servingDescription' | 'servingWeightsG'>
+    | null
+    | undefined
 ): Array<{ unit: ServingUnit; label: string }> {
   if (!food || food.source === 'user') return SERVING_UNIT_OPTIONS;
 
@@ -147,7 +159,21 @@ export function availableServingUnitOptions(
 
   if (food.servingUnit && food.servingUnit !== 'g') availableUnits.add(food.servingUnit);
 
-  return SERVING_UNIT_OPTIONS.filter((option) => availableUnits.has(option.unit));
+  const options = SERVING_UNIT_OPTIONS.filter((option) => availableUnits.has(option.unit)).map(
+    (option) => ({
+      ...option,
+      label: servingUnitDisplayLabel(food, option.unit),
+    })
+  );
+  if (!food.servingUnit || food.servingUnit === 'g') return options;
+
+  return options.sort((a, b) => {
+    if (a.unit === food.servingUnit) return -1;
+    if (b.unit === food.servingUnit) return 1;
+    if (a.unit === 'g') return -1;
+    if (b.unit === 'g') return 1;
+    return 0;
+  });
 }
 
 export function formatServingQuantity(quantity: number): string {

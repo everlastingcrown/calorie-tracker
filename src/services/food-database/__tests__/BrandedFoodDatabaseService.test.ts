@@ -630,10 +630,10 @@ describe('BrandedFoodDatabaseService', () => {
         expect.objectContaining({
           id: 'off-9316417008654',
           source: 'branded_database',
-          servingQuantity: undefined,
-          servingUnit: undefined,
+          servingQuantity: 1,
+          servingUnit: 'serving',
           servingDescription: '1 can (330 ml)',
-          servingWeightsG: {},
+          servingWeightsG: { serving: 330 },
         }),
       ]
     );

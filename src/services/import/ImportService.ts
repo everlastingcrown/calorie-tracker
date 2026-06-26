@@ -81,6 +81,7 @@ const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const UNIT_TYPES = ['metric', 'imperial'] as const;
 const SERVING_UNITS: ServingUnit[] = [
   'g',
+  'serving',
   'cup',
   'tbsp',
   'tsp',

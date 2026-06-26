@@ -50,6 +50,7 @@ import {
   formatServingAmount,
   servingDescription,
   servingQuantityToGrams,
+  servingUnitDisplayLabel,
   servingUnitLabel,
 } from '@/foodServing';
 import type { Food, DiaryEntry, ServingUnit } from '@/types';
@@ -1173,7 +1174,7 @@ export default function SearchScreen() {
             )}
 
             <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-              Quantity ({servingUnitLabel(quickAddUnit)})
+              Quantity ({servingUnitDisplayLabel(quickAddFood, quickAddUnit)})
             </Text>
             <TextInput
               className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"

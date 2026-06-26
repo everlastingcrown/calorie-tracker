@@ -104,10 +104,16 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
       ? product.serving_quantity
       : null;
   const servingUnit = parseServingUnit(product.serving_size);
+  const hasSourceServing = !!product.serving_size?.trim() && servingQuantity != null;
+  const normalizedServingUnit = servingUnit?.unit ?? (hasSourceServing ? 'serving' : 'g');
+  const normalizedServingQuantity =
+    servingUnit?.quantity ?? (hasSourceServing ? 1 : servingQuantity);
   const servingWeightsG =
     servingUnit && servingQuantity
       ? { [servingUnit.unit]: servingQuantity / servingUnit.quantity }
-      : null;
+      : hasSourceServing
+        ? { serving: servingQuantity }
+        : null;
 
   return {
     id: `openfoodfacts-${barcode}`,
@@ -117,8 +123,8 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     carbsPer100g: numberOrZero(nutriments.carbohydrates_100g),
     fatPer100g: numberOrZero(nutriments.fat_100g),
     servingSizeG: servingQuantity,
-    servingQuantity: servingUnit?.quantity ?? servingQuantity,
-    servingUnit: servingUnit?.unit ?? 'g',
+    servingQuantity: normalizedServingQuantity,
+    servingUnit: normalizedServingUnit,
     servingDescription: product.serving_size?.trim() || null,
     servingWeightsG,
     barcode,

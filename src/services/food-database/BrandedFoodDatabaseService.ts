@@ -11,7 +11,17 @@ import { byteLength, sha256Hex } from './sha256';
 const DEFAULT_MANIFEST_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
-const SERVING_UNITS = ['g', 'cup', 'tbsp', 'tsp', 'fl_oz', 'small', 'medium', 'large'] as const;
+const SERVING_UNITS = [
+  'g',
+  'serving',
+  'cup',
+  'tbsp',
+  'tsp',
+  'fl_oz',
+  'small',
+  'medium',
+  'large',
+] as const;
 
 const manifestDatabaseSchema = z.object({
   id: z.string().min(1),
@@ -229,12 +239,23 @@ function normalizeFood(
   food: z.output<typeof foodSchema>,
   item: BrandedFoodDatabaseManifestItem
 ): Food {
-  const servingUnit = normalizeServingUnit(food.servingUnit);
+  const sourceServingUnit = normalizeServingUnit(food.servingUnit);
+  const hasSourceServing = !!food.servingDescription?.trim() && food.servingSizeG != null;
+  const servingUnit = sourceServingUnit ?? (hasSourceServing ? 'serving' : undefined);
+  const servingQuantity = sourceServingUnit
+    ? food.servingQuantity
+    : hasSourceServing
+      ? 1
+      : undefined;
+  const servingWeightsG = normalizeServingWeights(food.servingWeightsG) ?? {};
+  if (servingUnit === 'serving' && food.servingSizeG != null && !servingWeightsG.serving) {
+    servingWeightsG.serving = food.servingSizeG;
+  }
   return {
     ...food,
-    servingQuantity: servingUnit ? food.servingQuantity : undefined,
+    servingQuantity,
     servingUnit,
-    servingWeightsG: normalizeServingWeights(food.servingWeightsG),
+    servingWeightsG,
     source: 'branded_database',
     countryCode: food.countryCode ?? item.countryCode,
     license: food.license ?? item.license ?? null,

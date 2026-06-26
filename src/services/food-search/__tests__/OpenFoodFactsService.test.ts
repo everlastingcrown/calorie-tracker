@@ -45,6 +45,22 @@ describe('openFoodFactsProductToFood', () => {
       })
     ).toBeNull();
   });
+
+  it('keeps unknown branded serving names as a countable serving option', () => {
+    const food = openFoodFactsProductToFood({
+      ...mockProduct,
+      serving_quantity: 45,
+      serving_size: '1 bar (45 g)',
+    });
+
+    expect(food).toMatchObject({
+      servingSizeG: 45,
+      servingQuantity: 1,
+      servingUnit: 'serving',
+      servingDescription: '1 bar (45 g)',
+      servingWeightsG: { serving: 45 },
+    });
+  });
 });
 
 describe('OpenFoodFactsService', () => {

@@ -428,6 +428,9 @@ test.describe('Diary food database search', () => {
 
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+    await expect(page.getByRole('button', { name: /library food unit 120 g/i })).toBeVisible();
+    await page.getByRole('button', { name: /library food unit g/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
