@@ -43,20 +43,6 @@ function validIsoDateTime(value: string | null | undefined): string | null {
   return value;
 }
 
-function syncDateFromReadings(
-  date: string,
-  readings: HealthReading[],
-  hasTotalCalories: boolean
-): string {
-  if (!hasTotalCalories) return date;
-  const sortedSyncTimes = readings
-    .map((reading) => validIsoDateTime(reading.sourceSyncedAt))
-    .filter((syncedAt): syncedAt is string => syncedAt !== null)
-    .sort();
-  const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1];
-  return syncedAt ? localDateString(new Date(syncedAt)) : date;
-}
-
 function isAutomaticHealthBurnEntryId(id: string): boolean {
   return id.startsWith('health-') || id.startsWith('garmin-activity-');
 }
@@ -94,16 +80,15 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
   if (caloriesBurned <= 0) return null;
   const hasTotalCalories = readingsToImport.some((reading) => reading.type === 'total_calories');
   const source = readingsToImport[0]?.source ?? 'Health';
-  const entryDate = syncDateFromReadings(date, readingsToImport, hasTotalCalories);
   const sortedSyncTimes = readingsToImport
     .map((reading) => validIsoDateTime(reading.sourceSyncedAt) ?? validIsoDateTime(reading.endAt))
     .filter((syncedAt): syncedAt is string => syncedAt !== null)
     .sort();
   const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1] ?? new Date().toISOString();
   return {
-    id: healthBurnId(source, entryDate),
+    id: healthBurnId(source, date),
     name: hasTotalCalories ? `${source} TDEE offset` : `${source} calories`,
-    date: entryDate,
+    date,
     durationMinutes: 0,
     caloriesBurned,
     createdAt: syncedAt,

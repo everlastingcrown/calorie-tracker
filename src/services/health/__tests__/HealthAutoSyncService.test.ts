@@ -193,7 +193,9 @@ describe('HealthAutoSyncService', () => {
     ).syncConnectedHealthApps();
 
     expect(googleFitService.getCaloriesBurned).not.toHaveBeenCalled();
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02');
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+      preferredSource: 'garmin',
+    });
     expect(result.results).toHaveLength(1);
     expect(result.results[0]).toMatchObject({ provider: 'garmin', attempted: true });
   });
@@ -212,7 +214,9 @@ describe('HealthAutoSyncService', () => {
       'android'
     ).syncConnectedHealthApps();
 
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02');
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+      preferredSource: 'garmin',
+    });
     expect(garminService.markSynced).toHaveBeenCalled();
   });
 

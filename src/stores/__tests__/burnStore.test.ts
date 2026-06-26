@@ -266,7 +266,7 @@ describe('burnStore', () => {
     });
   });
 
-  it('aligns synced total calorie entries to the source sync date', () => {
+  it('keeps synced total calorie entries on the imported Health Connect date', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();
     useBurnStore.getState().loadEntriesForDate('2026-04-15');
@@ -283,12 +283,17 @@ describe('burnStore', () => {
     ]);
 
     expect(imported).toMatchObject({
-      id: 'health-garmin-health-connect-2026-04-14',
-      date: '2026-04-14',
+      id: 'health-garmin-health-connect-2026-04-15',
+      date: '2026-04-15',
       syncedAt: '2026-04-14T18:15:00.000Z',
       createdAt: '2026-04-14T18:15:00.000Z',
     });
-    expect(useBurnStore.getState().entries).toEqual([]);
+    expect(useBurnStore.getState().entries).toMatchObject([
+      {
+        id: 'health-garmin-health-connect-2026-04-15',
+        caloriesBurned: 2200,
+      },
+    ]);
   });
 
   it('does not recreate a deleted health entry unless the import is forced', () => {
