@@ -77,7 +77,7 @@ test.describe('Diary food database search', () => {
     );
   });
 
-  test('keeps seeded search results visible after submit', async ({ page }) => {
+  test('keeps seeded search results visible after pressing Enter', async ({ page }) => {
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({
         contentType: 'application/json',
@@ -353,13 +353,14 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
+    await searchInput.press('Enter');
+    await page.waitForTimeout(600);
+    expect(usdaSearchRequests).toBe(0);
+    expect(openFoodFactsSearchRequests).toBe(0);
 
     await expect(page.getByText('Use Search online for food databases.')).toBeVisible();
     await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
     await expect(page.getByText('Searching food databases…')).toHaveCount(0);
-    await page.waitForTimeout(600);
-    expect(usdaSearchRequests).toBe(0);
-    expect(openFoodFactsSearchRequests).toBe(0);
 
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
@@ -383,7 +384,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('rate limited cereal');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('Food search needs a retry')).toBeVisible();
     await expect(
@@ -423,7 +424,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /select test pear slices/i }).click();
@@ -494,7 +495,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('off test cereal');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
     const result = page.getByRole('button', { name: /select OFF Test Cereal/i });
     await expect(result).toBeVisible();
     await expect(
@@ -538,7 +539,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('ranktest apple');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await expect(page.locator('[aria-label="Select Ranktest Apple"]')).toBeVisible();
 
@@ -603,7 +604,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test cereal');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByRole('button', { name: /select AU Test Cereal/i })).toBeVisible();
     await expect(
@@ -624,7 +625,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('zzzzzz-no-food-191');
-    await searchInput.press('Enter');
+    await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();
   });
