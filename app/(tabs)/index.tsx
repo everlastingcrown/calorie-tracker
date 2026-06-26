@@ -3442,8 +3442,7 @@ export default function DiaryScreen() {
               value={libraryFoodQuery}
               onChangeText={handleLibraryFoodQueryChange}
               autoCapitalize="none"
-              returnKeyType="search"
-              onSubmitEditing={submitLibraryFoodSearch}
+              returnKeyType="done"
               accessibilityLabel="Search food databases"
               clearAccessibilityLabel="Clear food search"
               clearIconColor={isDark ? '#d1d5db' : '#6b7280'}

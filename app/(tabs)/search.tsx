@@ -637,13 +637,21 @@ export default function SearchScreen() {
             value={query}
             onChangeText={handleQueryChange}
             autoCapitalize="none"
-            returnKeyType="search"
-            onSubmitEditing={submitFoodSearch}
+            returnKeyType="done"
             clearButtonMode="while-editing"
             accessibilityLabel="Search foods"
             clearAccessibilityLabel="Clear food search"
             clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
           />
+          <TouchableOpacity
+            onPress={submitFoodSearch}
+            disabled={searchLoading || !query.trim()}
+            className={`ml-2 rounded-xl px-3 py-2.5${searchLoading || !query.trim() ? ' bg-gray-300 dark:bg-gray-700' : ' bg-emerald-500'}`}
+            accessibilityRole="button"
+            accessibilityLabel="Search online food databases"
+          >
+            <Text className="text-white font-semibold text-sm">Search online</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
               setBarcodeError(null);
@@ -657,7 +665,7 @@ export default function SearchScreen() {
           </TouchableOpacity>
         </View>
         <Text className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-          Press Search to search online food databases.
+          Local foods appear as you type. Use Search online for food databases.
         </Text>
         {countryCode && (
           <View className="flex-row mt-3 bg-gray-100 dark:bg-gray-700 rounded-xl p-1">
