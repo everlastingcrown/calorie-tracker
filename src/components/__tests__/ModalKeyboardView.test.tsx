@@ -1,10 +1,11 @@
 import { Dimensions, StyleSheet } from 'react-native';
 
 import {
-  ModalKeyboardView,
   getAndroidModalKeyboardHeight,
+  getModalKeyboardContainerStyle,
   getModalKeyboardBehavior,
   modalKeyboardBackdropStyle,
+  modalKeyboardSheetStyle,
 } from '../ModalKeyboardView';
 
 describe('getModalKeyboardBehavior', () => {
@@ -25,12 +26,26 @@ describe('getModalKeyboardBehavior', () => {
   });
 
   it('bottom-aligns modal sheets inside the height-adjusted container', () => {
-    const modal = ModalKeyboardView({ children: null });
-
-    expect(StyleSheet.flatten(modal.props.style)).toMatchObject({
+    expect(
+      StyleSheet.flatten(getModalKeyboardContainerStyle({ top: 0, bottom: 0, left: 0, right: 0 }))
+    ).toMatchObject({
       height: '100%',
       justifyContent: 'flex-end',
       width: '100%',
+    });
+  });
+
+  it('reserves the top safe area so modal sheets do not sit under the status bar', () => {
+    expect(
+      StyleSheet.flatten(getModalKeyboardContainerStyle({ top: 32, bottom: 0, left: 0, right: 0 }))
+    ).toMatchObject({
+      paddingTop: 32,
+    });
+  });
+
+  it('bounds scrollable modal sheets to the keyboard-adjusted container', () => {
+    expect(StyleSheet.flatten(modalKeyboardSheetStyle)).toMatchObject({
+      maxHeight: '100%',
     });
   });
 
