@@ -166,7 +166,9 @@ export class HealthAutoSyncService {
           return { provider: 'garmin', attempted: false, imported: false, error: null };
         }
 
-        const readings = await this.nativeHealthService.getCaloriesBurned(date);
+        const readings = await this.nativeHealthService.getCaloriesBurned(date, {
+          preferredSource: 'garmin',
+        });
         const imported = await importReadings(date, readings, force);
         await this.garminService.markSynced();
         return { provider: 'garmin', attempted: true, imported, error: null };
