@@ -1534,11 +1534,12 @@ export default function DiaryScreen() {
         showDatabaseError(error, 'Could not delete entry. Please try again.');
       }
     };
+    const confirmationMessage = `Remove "${entry.food.name}" from your diary?`;
     if (Platform.OS === 'web') {
-      if (window.confirm('Remove this food from your diary?')) doDelete();
+      if (window.confirm(confirmationMessage)) doDelete();
       return;
     }
-    Alert.alert('Delete entry', 'Remove this food from your diary?', [
+    Alert.alert('Delete diary entry', confirmationMessage, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);

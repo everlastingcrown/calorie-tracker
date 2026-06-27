@@ -15,6 +15,20 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
+  test('keeps a diary entry when delete confirmation is cancelled', async ({ page }) => {
+    await page.goto('/');
+
+    await addCustomFoodToDiary(page, 'Cancel Delete Toast', '125', '100');
+
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.getByRole('button', { name: /remove cancel delete toast diary entry/i }).click();
+
+    await expect(
+      page.getByRole('button', { name: /edit cancel delete toast diary entry/i })
+    ).toBeVisible();
+    await expect(page.getByText(/entry removed/i)).toHaveCount(0);
+  });
+
   test('restores a deleted diary entry with undo', async ({ page }) => {
     await page.goto('/');
 
