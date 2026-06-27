@@ -1,0 +1,34 @@
+import fs from 'fs';
+import path from 'path';
+
+function readProjectFile(relativePath: string): string {
+  return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8');
+}
+
+function extractFoodSchemaColumns(schemaSql: string): Set<string> {
+  const match = schemaSql.match(/CREATE TABLE IF NOT EXISTS foods \(([\s\S]*?)\n\s*\);/);
+  if (!match) throw new Error('foods schema not found');
+
+  return new Set(
+    match[1]
+      .split('\n')
+      .map((line) => line.trim().match(/^([a-z_]+)\s/)?.[1])
+      .filter((column): column is string => Boolean(column))
+  );
+}
+
+describe('CalorieWidget native SQL', () => {
+  it('reads food columns that exist in the app SQLite schema', () => {
+    const schemaSql = readProjectFile('src/db/schema.ts');
+    const providerSql = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+    const foodColumns = extractFoodSchemaColumns(schemaSql);
+    const queriedFoodColumns = [...providerSql.matchAll(/\bf\.([a-z_]+)\b/g)].map(
+      ([, column]) => column
+    );
+
+    expect(queriedFoodColumns.length).toBeGreaterThan(0);
+    expect(queriedFoodColumns.filter((column) => !foodColumns.has(column))).toEqual([]);
+  });
+});

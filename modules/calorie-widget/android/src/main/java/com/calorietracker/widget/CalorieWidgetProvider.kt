@@ -93,9 +93,9 @@ class CalorieWidgetProvider : AppWidgetProvider() {
             """
               SELECT
                 COALESCE(SUM(f.calories_per_100g * d.quantity_g / 100.0), 0),
-                COALESCE(SUM(f.protein_g_per_100g * d.quantity_g / 100.0), 0),
-                COALESCE(SUM(f.carbs_g_per_100g * d.quantity_g / 100.0), 0),
-                COALESCE(SUM(f.fat_g_per_100g * d.quantity_g / 100.0), 0)
+                COALESCE(SUM(f.protein_per_100g * d.quantity_g / 100.0), 0),
+                COALESCE(SUM(f.carbs_per_100g * d.quantity_g / 100.0), 0),
+                COALESCE(SUM(f.fat_per_100g * d.quantity_g / 100.0), 0)
               FROM diary_entries d
               INNER JOIN foods f ON f.id = d.food_id
               WHERE d.date = ?
