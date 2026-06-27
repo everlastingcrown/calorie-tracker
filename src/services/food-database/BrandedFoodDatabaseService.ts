@@ -119,6 +119,7 @@ export interface BrandedFoodDatabaseInstallOptions {
 export interface BrandedFoodDatabaseStorage {
   findInstalled: () => InstalledFoodDatabase[];
   install: (database: InstalledFoodDatabase, foods: Food[]) => void;
+  remove: (database: InstalledFoodDatabase) => void;
 }
 
 interface DownloadTextResult {
@@ -482,6 +483,10 @@ export class BrandedFoodDatabaseService {
 
   getInstalledDatabases(): InstalledFoodDatabase[] {
     return this.getRepository().findInstalled();
+  }
+
+  remove(database: InstalledFoodDatabase): void {
+    this.getRepository().remove(database);
   }
 
   async fetchManifest(): Promise<BrandedFoodDatabaseManifest> {

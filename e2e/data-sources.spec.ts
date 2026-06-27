@@ -165,5 +165,25 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 
     await expect(page.getByText('E2E Branded Cereal', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /close food library/i }).click();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /open data sources/i }).click();
+    await page.getByRole('button', { name: /remove united states branded food database/i }).click();
+
+    await expect(page.getByText('Installed food-seed-2026-06-10 (6,001 foods)')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /download united states branded food database/i })
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
+
+    await expect(page.getByText('E2E Branded Cereal', { exact: true })).toHaveCount(0);
   });
 });

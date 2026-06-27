@@ -117,10 +117,11 @@ function streamedResponse(chunks: string[]): Response {
   return mockedResponse as Response;
 }
 
-function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock } {
+function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock; remove: jest.Mock } {
   return {
     findInstalled: jest.fn(() => []),
     install: jest.fn(),
+    remove: jest.fn(),
   };
 }
 
@@ -248,6 +249,31 @@ describe('BrandedFoodDatabaseService', () => {
       [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
     );
     expect(progress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'complete' }));
+  });
+
+  it('removes an installed database through storage', () => {
+    const repository = storage();
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn(),
+      repository,
+    });
+    const installed = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 1,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 1024,
+      installedAt: '2026-06-10T00:00:00.000Z',
+      updatedAt: '2026-06-10T00:00:00.000Z',
+    };
+
+    service.remove(installed);
+
+    expect(repository.remove).toHaveBeenCalledWith(installed);
   });
 
   it('reports streamed download progress before validating', async () => {

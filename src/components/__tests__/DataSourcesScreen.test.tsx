@@ -98,6 +98,7 @@ describe('DataSourcesScreen', () => {
       onCancelInstall: jest.fn(),
       onBack: jest.fn(),
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
     const text = normaliseText(collectText(screen).join(' '));
@@ -138,6 +139,7 @@ describe('DataSourcesScreen', () => {
       showAllDatabases: false,
       userCountryCode: 'AU',
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
       onShowAllDatabasesChange: jest.fn(),
     });
@@ -164,6 +166,7 @@ describe('DataSourcesScreen', () => {
       showAllDatabases: true,
       userCountryCode: 'AU',
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
       onShowAllDatabasesChange: jest.fn(),
     });
@@ -185,6 +188,7 @@ describe('DataSourcesScreen', () => {
       onCancelInstall: jest.fn(),
       userCountryCode: null,
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
@@ -216,6 +220,7 @@ describe('DataSourcesScreen', () => {
       loadingDatabases: false,
       onCancelInstall: jest.fn(),
       onInstallDatabase,
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
 
@@ -252,6 +257,7 @@ describe('DataSourcesScreen', () => {
       loadingDatabases: false,
       onCancelInstall,
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
@@ -303,6 +309,7 @@ describe('DataSourcesScreen', () => {
       loadingDatabases: false,
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
@@ -328,6 +335,42 @@ describe('DataSourcesScreen', () => {
     refreshFoodLibraryAfterDatabaseInstall();
 
     expect(mockLoadFoods).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes a selected installed branded database', () => {
+    const onRemoveDatabase = jest.fn();
+    const installedDatabase = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 1250,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 4096,
+      installedAt: '2026-06-10T00:00:00.000Z',
+      updatedAt: '2026-06-10T00:00:00.000Z',
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [installedDatabase],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase,
+      onRetryDatabases: jest.fn(),
+    });
+
+    const button = findByAccessibilityLabel(screen, 'Remove United States branded food database');
+    (button?.props as { onPress: () => void }).onPress();
+
+    expect(collectText(screen).join(' ')).toContain('Remove database');
+    expect(onRemoveDatabase).toHaveBeenCalledWith(installedDatabase);
   });
 });
 

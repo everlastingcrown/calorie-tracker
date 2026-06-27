@@ -34,6 +34,7 @@ interface DataSourcesScreenContentProps {
   onBack?: () => void;
   onCancelInstall: () => void;
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
+  onRemoveDatabase: (database: InstalledFoodDatabase) => void;
   onRetryDatabases: () => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
 }
@@ -114,6 +115,7 @@ export function DataSourcesScreenContent({
   onBack,
   onCancelInstall,
   onInstallDatabase,
+  onRemoveDatabase,
   onRetryDatabases,
   onShowAllDatabasesChange,
 }: DataSourcesScreenContentProps) {
@@ -344,21 +346,44 @@ export function DataSourcesScreenContent({
                         </Text>
                       </Pressable>
                     ) : null}
-                    <Pressable
-                      onPress={() => onInstallDatabase(database)}
-                      disabled={isInstalling}
-                      className={`${isInstalling ? 'mt-2' : ''} rounded-xl px-3 py-2 items-center border`}
-                      style={{
-                        borderColor: '#10b981',
-                        backgroundColor: isInstalling ? '#d1d5db' : '#059669',
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Download ${database.countryName} branded food database`}
-                    >
-                      <Text className="text-sm font-semibold text-white">
-                        {installed ? 'Update database' : 'Download database'}
-                      </Text>
-                    </Pressable>
+                    <View className={`${isInstalling ? 'mt-2' : ''} flex-row`}>
+                      <Pressable
+                        onPress={() => onInstallDatabase(database)}
+                        disabled={isInstalling}
+                        className="rounded-xl px-3 py-2 items-center border flex-1"
+                        style={{
+                          borderColor: '#10b981',
+                          backgroundColor: isInstalling ? '#d1d5db' : '#059669',
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Download ${database.countryName} branded food database`}
+                      >
+                        <Text className="text-sm font-semibold text-white">
+                          {installed ? 'Update database' : 'Download database'}
+                        </Text>
+                      </Pressable>
+                      {installed ? (
+                        <Pressable
+                          onPress={() => onRemoveDatabase(installed)}
+                          disabled={isInstalling}
+                          className="rounded-xl px-3 py-2 items-center border ml-2 flex-1"
+                          style={{
+                            borderColor: '#dc2626',
+                            backgroundColor: isInstalling
+                              ? isDark
+                                ? '#374151'
+                                : '#f3f4f6'
+                              : 'transparent',
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${database.countryName} branded food database`}
+                        >
+                          <Text className="text-sm font-semibold" style={{ color: '#dc2626' }}>
+                            Remove database
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
                   </View>
                 );
               })}
@@ -523,6 +548,17 @@ export function DataSourcesScreen({
     installAbortController.current?.abort();
   };
 
+  const removeDatabase = (database: InstalledFoodDatabase) => {
+    setDatabaseError(null);
+    try {
+      service.remove(database);
+      refreshFoodLibraryAfterDatabaseInstall();
+      setInstalledDatabases(service.getInstalledDatabases());
+    } catch (error) {
+      setDatabaseError(error instanceof Error ? error.message : 'Could not remove database.');
+    }
+  };
+
   return (
     <DataSourcesScreenContent
       attributions={attributions}
@@ -537,6 +573,7 @@ export function DataSourcesScreen({
       onBack={onBack}
       onCancelInstall={cancelInstallDatabase}
       onInstallDatabase={(database) => void installDatabase(database)}
+      onRemoveDatabase={removeDatabase}
       onRetryDatabases={() => void loadBrandedDatabases()}
       onShowAllDatabasesChange={setShowAllDatabases}
     />

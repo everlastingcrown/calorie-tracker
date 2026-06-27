@@ -24,4 +24,20 @@ export class WebBrandedFoodDatabaseRepository {
     for (const food of foods) byId.set(food.id, food);
     writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
   }
+
+  remove(database: InstalledFoodDatabase): void {
+    writeWebStorageArray(
+      DATABASES_STORAGE_KEY,
+      this.findInstalled().filter((item) => item.id !== database.id)
+    );
+
+    const countryCode = database.countryCode.toUpperCase();
+    writeWebStorageArray(
+      FOODS_STORAGE_KEY,
+      readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
+        (food) =>
+          food.source !== 'branded_database' || food.countryCode?.toUpperCase() !== countryCode
+      )
+    );
+  }
 }
