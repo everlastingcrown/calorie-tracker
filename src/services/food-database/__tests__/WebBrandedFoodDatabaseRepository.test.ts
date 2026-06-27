@@ -127,4 +127,24 @@ describe('WebBrandedFoodDatabaseRepository', () => {
       'us-food',
     ]);
   });
+
+  it('removes installed metadata and branded foods for that country only', () => {
+    const repository = new WebBrandedFoodDatabaseRepository();
+    const unitedStates = database('off-us', 'United States');
+    const australia = database('off-au', 'Australia');
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [unitedStates, australia]);
+    writeWebStorageArray(FOODS_STORAGE_KEY, [
+      food('us-branded', 'US Branded Food', { countryCode: 'us' }),
+      food('au-branded', 'AU Branded Food', { countryCode: 'AU' }),
+      food('user-food', 'User Food', { source: 'user', countryCode: 'US' }),
+    ]);
+
+    repository.remove(unitedStates);
+
+    expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([australia]);
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
+      'au-branded',
+      'user-food',
+    ]);
+  });
 });

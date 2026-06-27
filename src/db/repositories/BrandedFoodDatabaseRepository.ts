@@ -133,4 +133,18 @@ export class BrandedFoodDatabaseRepository {
       });
     });
   }
+
+  remove(database: InstalledFoodDatabase): void {
+    withDatabaseErrorHandling('remove branded food database', () => {
+      this.db.withTransactionSync(() => {
+        this.db.runSync(
+          `DELETE FROM foods
+           WHERE source = 'branded_database'
+             AND UPPER(country_code) = UPPER(?)`,
+          [database.countryCode]
+        );
+        this.db.runSync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
+      });
+    });
+  }
 }

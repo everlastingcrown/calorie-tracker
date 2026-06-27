@@ -104,4 +104,16 @@ describe('BrandedFoodDatabaseRepository', () => {
 
     expect(new BrandedFoodDatabaseRepository(db).findInstalled()).toEqual([database]);
   });
+
+  it('removes branded foods for the installed country and clears metadata in one transaction', () => {
+    new BrandedFoodDatabaseRepository(db).remove(database);
+
+    expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'), [
+      database.countryCode,
+    ]);
+    expect(db.runSync).toHaveBeenCalledWith('DELETE FROM installed_food_databases WHERE id = ?', [
+      database.id,
+    ]);
+  });
 });
