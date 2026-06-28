@@ -43,6 +43,10 @@ describe('UnifiedFoodSearchService', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('always includes personal foods first', async () => {
     const openFoodFactsSearch = jest.fn().mockResolvedValue([remoteApple]);
     const service = new UnifiedFoodSearchService(
@@ -119,7 +123,7 @@ describe('UnifiedFoodSearchService', () => {
     expect(result.sections[1].foods).toEqual([offBeans]);
   });
 
-  it('orders local and network results together by keyword relevance', async () => {
+  it('puts recent matches in their own first section ahead of other results', async () => {
     const localPrefix: Food = {
       ...apple,
       id: 'local-apple-slices',
@@ -149,11 +153,50 @@ describe('UnifiedFoodSearchService', () => {
       ]),
     });
 
-    expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].foods.map((food) => food.id)).toEqual([
-      'usda-apple',
-      'local-apple-slices',
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'recent-foods',
+      'generic-foods',
     ]);
+    expect(result.sections[0]).toMatchObject({
+      sourceId: 'recent-foods',
+      title: 'Recently used',
+    });
+    expect(result.sections[0].foods.map((food) => food.id)).toEqual(['local-apple-slices']);
+    expect(result.sections[1].foods.map((food) => food.id)).toEqual(['usda-apple']);
+  });
+
+  it('limits the recent section to foods used in the last 7 days ordered by most recent use', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-06-28T12:00:00.000Z').getTime());
+    const mostRecent: Food = {
+      ...apple,
+      id: 'recent-today',
+      name: 'Apple today',
+    };
+    const olderRecent: Food = {
+      ...apple,
+      id: 'recent-yesterday',
+      name: 'Apple yesterday',
+    };
+    const stale: Food = {
+      ...apple,
+      id: 'stale-apple',
+      name: 'Apple stale',
+    };
+    const service = new UnifiedFoodSearchService([], []);
+
+    const sections = service.getLocalSections({
+      query: 'apple',
+      personalFoods: [stale, olderRecent, mostRecent],
+      usageStats: new Map([
+        ['stale-apple', { useCount: 10, lastUsed: '2026-06-19T12:00:00.000Z' }],
+        ['recent-yesterday', { useCount: 1, lastUsed: '2026-06-27T12:00:00.000Z' }],
+        ['recent-today', { useCount: 1, lastUsed: '2026-06-28T08:00:00.000Z' }],
+      ]),
+    });
+
+    expect(sections.map((section) => section.sourceId)).toEqual(['recent-foods', 'generic-foods']);
+    expect(sections[0].foods.map((food) => food.id)).toEqual(['recent-today', 'recent-yesterday']);
+    expect(sections[1].foods.map((food) => food.id)).toEqual(['stale-apple']);
   });
 
   it('prioritises same-country branded foods before other-country branded foods', async () => {
@@ -386,7 +429,9 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map([['frequent', { useCount: 3, lastUsed: now }]]),
     });
 
-    expect(sections[0].foods.map((food) => food.id)).toEqual(['frequent', 'unused']);
+    expect(sections.map((section) => section.sourceId)).toEqual(['recent-foods', 'generic-foods']);
+    expect(sections[0].foods.map((food) => food.id)).toEqual(['frequent']);
+    expect(sections[1].foods.map((food) => food.id)).toEqual(['unused']);
   });
 
   it('skips network sources for empty queries', async () => {

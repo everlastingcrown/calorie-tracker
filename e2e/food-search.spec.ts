@@ -59,6 +59,73 @@ test.describe('Diary food database search', () => {
     ).toBeVisible();
   });
 
+  test('shows recent matching foods before other search result categories', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'recent-oats',
+            name: 'Paperclip Oats Recent',
+            caloriesPer100g: 180,
+            proteinPer100g: 6,
+            carbsPer100g: 31,
+            fatPer100g: 3,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            countryCode: 'US',
+            createdAt,
+          },
+          {
+            id: 'generic-oats',
+            name: 'Paperclip Oats Generic',
+            caloriesPer100g: 170,
+            proteinPer100g: 5,
+            carbsPer100g: 30,
+            fatPer100g: 2,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'entry-recent-oats',
+            foodId: 'recent-oats',
+            date: '2026-06-28',
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-28T08:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip oats');
+
+    const recentHeading = page.getByText('Recently used', { exact: true });
+    const genericHeading = page.getByText('Generic foods', { exact: true });
+    await expect(recentHeading).toBeVisible();
+    await expect(genericHeading).toBeVisible();
+    await expect(page.getByRole('button', { name: /select paperclip oats recent/i })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /select paperclip oats generic/i })
+    ).toBeVisible();
+
+    const recentBox = await recentHeading.boundingBox();
+    const genericBox = await genericHeading.boundingBox();
+    expect(recentBox?.y).toBeLessThan(genericBox?.y ?? 0);
+  });
+
   test('clears the add food search box', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);
