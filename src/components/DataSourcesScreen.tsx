@@ -409,64 +409,76 @@ export function DataSourcesScreenContent({
           )}
         </View>
 
-        {attributions.map((source) => (
-          <View key={source.id} className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-            <View className="flex-row items-start justify-between mb-2">
-              <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
-                {source.name}
-              </Text>
-              <Text className="text-xs font-semibold" style={{ color: mutedColor }}>
+        <View className="rounded-2xl px-4 py-4 border" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={{ color: titleColor }}>
+            Database licenses
+          </Text>
+          <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+            Source attribution, usage, and license links for food data.
+          </Text>
+          {attributions.map((source, index) => (
+            <View
+              key={source.id}
+              className={`${index === 0 ? '' : 'border-t'} py-3`}
+              style={{ borderColor: cardStyle.borderColor }}
+            >
+              <View className="flex-row items-start justify-between mb-1">
+                <Text className="text-sm font-semibold flex-1 pr-3" style={{ color: titleColor }}>
+                  {source.name}
+                </Text>
+                <Text className="text-xs text-right" style={{ color: mutedColor }}>
+                  {source.foodCountLabel}
+                </Text>
+              </View>
+              <Text
+                className="text-xs font-semibold mb-1"
+                style={{ color: isDark ? '#6ee7b7' : '#047857' }}
+              >
                 {source.licenseType}
               </Text>
-            </View>
-            <Text className="text-xs mb-3" style={{ color: mutedColor }}>
-              {source.foodCountLabel}
-            </Text>
-            <Text className="text-sm mb-3" style={{ color: labelColor }}>
-              {source.attribution}
-            </Text>
-            {source.licenseNotes ? (
-              <Text className="text-xs mb-3" style={{ color: mutedColor }}>
-                {source.licenseNotes}
+              <Text className="text-xs mb-2" style={{ color: labelColor }}>
+                {source.attribution}
               </Text>
-            ) : null}
-            <View className="flex-row flex-wrap">
-              <Pressable
-                onPress={() => Linking.openURL(source.licenseUrl)}
-                className="rounded-xl px-3 py-2 mr-2 mb-2 border"
-                style={{ borderColor: '#10b981' }}
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${source.name} license`}
-              >
-                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
-                  License
+              {source.licenseNotes ? (
+                <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+                  {source.licenseNotes}
                 </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => Linking.openURL(source.originalSourceUrl)}
-                className="rounded-xl px-3 py-2 mr-2 mb-2 border"
-                style={{ borderColor: '#10b981' }}
-                accessibilityRole="link"
-                accessibilityLabel={source.sourceLinkLabel}
-              >
-                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
-                  Original source
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => Linking.openURL(source.derivedDatabaseUrl)}
-                className="rounded-xl px-3 py-2 mb-2 border"
-                style={{ borderColor: cardStyle.borderColor }}
-                accessibilityRole="link"
-                accessibilityLabel={source.derivedLinkLabel}
-              >
-                <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                  Derived database
-                </Text>
-              </Pressable>
+              ) : null}
+              <View className="flex-row flex-wrap">
+                <Pressable
+                  onPress={() => Linking.openURL(source.licenseUrl)}
+                  className="py-1 pr-4 mb-1"
+                  accessibilityRole="link"
+                  accessibilityLabel={`Open ${source.name} license`}
+                >
+                  <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                    License
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => Linking.openURL(source.originalSourceUrl)}
+                  className="py-1 pr-4 mb-1"
+                  accessibilityRole="link"
+                  accessibilityLabel={source.sourceLinkLabel}
+                >
+                  <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                    Original source
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => Linking.openURL(source.derivedDatabaseUrl)}
+                  className="py-1 mb-1"
+                  accessibilityRole="link"
+                  accessibilityLabel={source.derivedLinkLabel}
+                >
+                  <Text className="text-xs font-semibold" style={{ color: labelColor }}>
+                    Derived database
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

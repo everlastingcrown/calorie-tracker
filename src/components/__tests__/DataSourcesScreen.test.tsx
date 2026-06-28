@@ -105,6 +105,7 @@ describe('DataSourcesScreen', () => {
 
     expect(text).toContain('Data Sources');
     expect(text).toContain('Branded food databases');
+    expect(text).toContain('Database licenses');
     expect(text).toContain('United States');
     expect(text).toContain('1,250 foods');
     expect(text).toContain('4.0 KB');

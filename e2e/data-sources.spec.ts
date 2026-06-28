@@ -116,6 +116,7 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /open data sources/i }).click();
 
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await expect(page.getByText('Database licenses')).toBeVisible();
     await expect(page.getByText('USDA FoodData Central')).toBeVisible();
     await expect(
       page.getByText('CC0 1.0 Universal (public domain)', { exact: true })
