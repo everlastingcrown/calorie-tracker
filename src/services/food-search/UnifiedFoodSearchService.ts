@@ -7,6 +7,7 @@ import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/
 
 export type FoodSearchSourceId =
   | 'search-results'
+  | 'recent-foods'
   | 'generic-foods'
   | 'branded-foods'
   | 'my-foods'
@@ -39,7 +40,12 @@ export interface UnifiedFoodSearchResult {
 type NetworkSource = {
   sourceId: Exclude<
     FoodSearchSourceId,
-    'search-results' | 'generic-foods' | 'branded-foods' | 'my-foods' | 'bundled-foods'
+    | 'search-results'
+    | 'recent-foods'
+    | 'generic-foods'
+    | 'branded-foods'
+    | 'my-foods'
+    | 'bundled-foods'
   >;
   title: string;
   service: IFoodSearchService;
@@ -48,6 +54,7 @@ type NetworkSource = {
 const DEFAULT_NETWORK_SOURCES: NetworkSource[] = [
   { sourceId: 'openfoodfacts', title: 'Open Food Facts', service: openFoodFactsService },
 ];
+const RECENT_USAGE_WINDOW_MS = 7 * 86_400_000;
 
 function isProbablyOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -166,10 +173,45 @@ function isBrandedFood(food: Food): boolean {
   return food.source === 'branded_database' || food.source === 'openfoodfacts';
 }
 
-function splitSearchResultSections(foods: Food[]): FoodSearchSection[] {
-  const genericFoods = foods.filter((food) => !isBrandedFood(food));
-  const brandedFoods = foods.filter(isBrandedFood);
+function recentUsageTime(
+  food: Food,
+  usageStats: Map<string, FoodUsageStat>,
+  now = Date.now()
+): number | null {
+  const lastUsed = usageStats.get(food.id)?.lastUsed;
+  if (!lastUsed) return null;
+
+  const lastUsedTime = new Date(lastUsed).getTime();
+  if (!Number.isFinite(lastUsedTime)) return null;
+  return now - lastUsedTime <= RECENT_USAGE_WINDOW_MS ? lastUsedTime : null;
+}
+
+function splitSearchResultSections(
+  foods: Food[],
+  usageStats: Map<string, FoodUsageStat> = new Map()
+): FoodSearchSection[] {
+  const now = Date.now();
+  const recentFoods = foods
+    .filter((food) => recentUsageTime(food, usageStats, now) !== null)
+    .sort((a, b) => {
+      const recentDiff =
+        (recentUsageTime(b, usageStats, now) ?? 0) - (recentUsageTime(a, usageStats, now) ?? 0);
+      return recentDiff !== 0 ? recentDiff : a.name.localeCompare(b.name);
+    });
+  const otherFoods = foods.filter((food) => recentUsageTime(food, usageStats, now) === null);
+  const genericFoods = otherFoods.filter((food) => !isBrandedFood(food));
+  const brandedFoods = otherFoods.filter(isBrandedFood);
   const sections: FoodSearchSection[] = [];
+
+  if (recentFoods.length > 0) {
+    sections.push({
+      sourceId: 'recent-foods',
+      title: 'Recently used',
+      foods: recentFoods,
+      status: 'ready',
+      message: null,
+    });
+  }
 
   if (genericFoods.length > 0) {
     sections.push({
@@ -198,6 +240,7 @@ function splitSearchResultSections(foods: Food[]): FoodSearchSection[] {
 export function isSearchResultSection(section: Pick<FoodSearchSection, 'sourceId'>): boolean {
   return (
     section.sourceId === 'search-results' ||
+    section.sourceId === 'recent-foods' ||
     section.sourceId === 'generic-foods' ||
     section.sourceId === 'branded-foods'
   );
@@ -247,7 +290,7 @@ export class UnifiedFoodSearchService {
     }
 
     if (typeof maxLocalResults === 'number' && personalResults.length >= maxLocalResults) {
-      return splitSearchResultSections(personalResults);
+      return splitSearchResultSections(personalResults, usageStats);
     }
 
     const bundledMatches = filterFoodsByCountry(
@@ -261,7 +304,8 @@ export class UnifiedFoodSearchService {
     );
 
     return splitSearchResultSections(
-      limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults)
+      limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults),
+      usageStats
     );
   }
 
@@ -328,7 +372,10 @@ export class UnifiedFoodSearchService {
 
     return {
       sections: [
-        ...splitSearchResultSections(rankFoods(deduplicatedFoods, usageStats, q, userCountryCode)),
+        ...splitSearchResultSections(
+          rankFoods(deduplicatedFoods, usageStats, q, userCountryCode),
+          usageStats
+        ),
         ...unavailableSections,
       ],
       networkSkipped,
