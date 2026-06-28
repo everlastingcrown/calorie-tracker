@@ -11,6 +11,8 @@ test.describe('Food search timeout', () => {
     await page.getByRole('button', { name: /add your first meal/i }).click();
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('beans');
+    await page.getByRole('button', { name: /show food search options/i }).click();
+    await expect(page.getByText('Local results appear first.')).toBeVisible();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('Searching food databases…')).toBeVisible();
