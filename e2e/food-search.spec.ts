@@ -210,9 +210,9 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters');
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options');
     await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
-    await page.getByRole('button', { name: /show food library filters/i }).click();
+    await page.getByRole('button', { name: /show food search options/i }).click();
 
     const allFilterBox = await page.getByRole('button', { name: /show all foods/i }).boundingBox();
     const meatFilterBox = await page.getByRole('button', { name: /filter by meat/i }).boundingBox();
@@ -231,7 +231,7 @@ test.describe('Diary food database search', () => {
     await expect(
       page.getByRole('button', { name: /select paperclip chicken breast/i })
     ).toHaveCount(0);
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters (2)');
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options (2)');
     await expect(page.getByRole('button', { name: /clear open food facts filter/i })).toBeVisible();
 
     await page.getByRole('button', { name: /clear open food facts filter/i }).click();
@@ -247,7 +247,7 @@ test.describe('Diary food database search', () => {
 
     await page.getByRole('button', { name: /close food library/i }).click();
     await page.getByRole('button', { name: /add food to diary/i }).click();
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Filters');
+    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options');
     await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
   });
 
@@ -315,7 +315,7 @@ test.describe('Diary food database search', () => {
     await openChooseFromLibrary(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
-    await page.getByRole('button', { name: /show food library filters/i }).click();
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /filter by meat/i }).click();
     await page.getByRole('button', { name: /show open food facts foods/i }).click();
     await page.getByRole('button', { name: /show US foods only/i }).click();
@@ -358,10 +358,14 @@ test.describe('Diary food database search', () => {
     expect(usdaSearchRequests).toBe(0);
     expect(openFoodFactsSearchRequests).toBe(0);
 
-    await expect(page.getByText('Use Search online for food databases.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /search online food databases/i })).toHaveCount(
+      0
+    );
     await expect(page.getByText('Searching food databases…')).toHaveCount(0);
 
+    await page.getByRole('button', { name: /show food search options/i }).click();
+    await expect(page.getByText('Local results appear first.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();
@@ -384,6 +388,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('rate limited cereal');
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('Food search needs a retry')).toBeVisible();
@@ -424,6 +429,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
@@ -498,6 +504,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('off test cereal');
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
     const result = page.getByRole('button', { name: /select OFF Test Cereal/i });
     await expect(result).toBeVisible();
@@ -542,6 +549,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('ranktest apple');
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
     await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
     await expect(page.locator('[aria-label="Select Ranktest Apple"]')).toBeVisible();
@@ -600,6 +608,10 @@ test.describe('Diary food database search', () => {
 
     await openChooseFromLibrary(page);
 
+    await expect(page.getByRole('button', { name: /show foods from all countries/i })).toHaveCount(
+      0
+    );
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await expect(
       page.getByRole('button', { name: /show foods from all countries/i })
     ).toBeVisible();
@@ -628,6 +640,7 @@ test.describe('Diary food database search', () => {
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('zzzzzz-no-food-191');
+    await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found — try a different search')).toBeVisible();

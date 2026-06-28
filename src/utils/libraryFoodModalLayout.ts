@@ -34,5 +34,5 @@ export function libraryFoodActiveFilterStripContentStyle() {
 }
 
 export function libraryFoodFilterToggleLabel(activeFilterCount: number) {
-  return `Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`;
+  return `Options${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`;
 }

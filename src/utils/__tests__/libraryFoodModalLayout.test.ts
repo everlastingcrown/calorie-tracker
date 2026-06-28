@@ -43,8 +43,8 @@ describe('libraryFoodModalSheetStyle', () => {
     });
   });
 
-  it('adds the active filter count to the collapsed filter toggle label', () => {
-    expect(libraryFoodFilterToggleLabel(0)).toBe('Filters');
-    expect(libraryFoodFilterToggleLabel(2)).toBe('Filters (2)');
+  it('adds the active option count to the collapsed filter toggle label', () => {
+    expect(libraryFoodFilterToggleLabel(0)).toBe('Options');
+    expect(libraryFoodFilterToggleLabel(2)).toBe('Options (2)');
   });
 });
