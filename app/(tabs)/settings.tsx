@@ -1098,6 +1098,7 @@ export default function SettingsScreen() {
     backgroundColor: isDark ? '#111827' : '#f3f4f6',
     color: isDark ? '#f9fafb' : '#111827',
   };
+  const sectionTitleStyle = { color: isDark ? '#9ca3af' : '#6b7280' };
 
   return (
     <SafeAreaView
@@ -1105,12 +1106,17 @@ export default function SettingsScreen() {
       style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}
       testID="settings-screen"
     >
-      <ScrollView className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
-        <Text className="text-2xl font-bold mb-6" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
+      <ScrollView className="flex-1" contentContainerClassName="px-5 pt-6 pb-8">
+        <Text className="text-2xl font-bold mb-1" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
           Settings
         </Text>
+        <Text className="text-sm mb-5" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+          Keep daily targets, display preferences, data, and sync connections in one place.
+        </Text>
 
-        {/* Daily calorie target */}
+        <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
+          Goals
+        </Text>
         <View
           className="rounded-2xl px-4 py-4 mb-4 border"
           style={cardStyle}
@@ -1411,16 +1417,18 @@ export default function SettingsScreen() {
           )}
         </View>
 
-        {/* App preferences */}
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          Display and food data
+        </Text>
         <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
           <Text
             className="text-base font-semibold mb-1"
             style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
           >
-            App preferences
+            Units and appearance
           </Text>
           <Text className="text-xs mb-3" style={{ color: '#9ca3af' }}>
-            Stored locally on this device.
+            Most-used display choices, stored locally on this device.
           </Text>
 
           <Text
@@ -1571,74 +1579,82 @@ export default function SettingsScreen() {
 
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Food Database
+            Food database
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            Manage country ranking and downloadable branded food databases.
+            Review food source licenses and manage downloadable branded food databases.
           </Text>
           <Pressable
             onPress={() => router.push('/settings/data-sources')}
             className="bg-gray-900 rounded-xl py-3 px-5 items-center"
             accessibilityRole="button"
-            accessibilityLabel="Manage food databases"
+            accessibilityLabel="Open data sources and databases"
           >
-            <Text className="text-white font-semibold text-base">Manage databases</Text>
+            <Text className="text-white font-semibold text-base">Data sources and databases</Text>
           </Pressable>
         </View>
 
-        {/* Meal reminders — Android/iOS only */}
         {Platform.OS !== 'web' && (
-          <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-base font-semibold" style={cardTitleStyle}>
-                Daily meal reminder
-              </Text>
-              <Switch
-                value={reminderEnabled}
-                onValueChange={handleToggleReminder}
-                trackColor={{ false: '#e5e7eb', true: '#10b981' }}
-                thumbColor="#ffffff"
-              />
-            </View>
-            <Text className="text-xs text-gray-400 mb-3">Get a daily nudge to log your meals.</Text>
-
-            {reminderEnabled && (
-              <View className="flex-row items-center mt-1">
-                <Text className="text-sm mr-3" style={labelStyle}>
-                  Time
+          <>
+            <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+              Logging
+            </Text>
+            <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+              <View className="flex-row items-center justify-between mb-1">
+                <Text className="text-base font-semibold" style={cardTitleStyle}>
+                  Daily meal reminder
                 </Text>
-                <TextInput
-                  className="rounded-xl px-3 py-2 w-14 text-center"
-                  style={inputStyle}
-                  value={reminderHourInput}
-                  onChangeText={setReminderHourInput}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  returnKeyType="next"
+                <Switch
+                  value={reminderEnabled}
+                  onValueChange={handleToggleReminder}
+                  trackColor={{ false: '#e5e7eb', true: '#10b981' }}
+                  thumbColor="#ffffff"
                 />
-                <Text className="text-gray-400 mx-1 text-lg font-bold">:</Text>
-                <TextInput
-                  className="rounded-xl px-3 py-2 w-14 text-center"
-                  style={inputStyle}
-                  value={reminderMinuteInput}
-                  onChangeText={setReminderMinuteInput}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSaveReminderTime}
-                />
-                <Pressable
-                  onPress={handleSaveReminderTime}
-                  className="bg-emerald-500 rounded-xl px-4 py-2 ml-3"
-                >
-                  <Text className="text-white font-semibold text-sm">Set</Text>
-                </Pressable>
               </View>
-            )}
-          </View>
+              <Text className="text-xs text-gray-400 mb-3">
+                Get a daily nudge to log your meals.
+              </Text>
+
+              {reminderEnabled && (
+                <View className="flex-row items-center mt-1">
+                  <Text className="text-sm mr-3" style={labelStyle}>
+                    Time
+                  </Text>
+                  <TextInput
+                    className="rounded-xl px-3 py-2 w-14 text-center"
+                    style={inputStyle}
+                    value={reminderHourInput}
+                    onChangeText={setReminderHourInput}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    returnKeyType="next"
+                  />
+                  <Text className="text-gray-400 mx-1 text-lg font-bold">:</Text>
+                  <TextInput
+                    className="rounded-xl px-3 py-2 w-14 text-center"
+                    style={inputStyle}
+                    value={reminderMinuteInput}
+                    onChangeText={setReminderMinuteInput}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveReminderTime}
+                  />
+                  <Pressable
+                    onPress={handleSaveReminderTime}
+                    className="bg-emerald-500 rounded-xl px-4 py-2 ml-3"
+                  >
+                    <Text className="text-white font-semibold text-sm">Set</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          </>
         )}
 
-        {/* Data — export and import (Android/iOS only) */}
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          Data and privacy
+        </Text>
         {Platform.OS !== 'web' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
@@ -1698,41 +1714,11 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Open source
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>
-          <Pressable
-            onPress={() => Linking.openURL(OPEN_SOURCE_REPO_URL)}
-            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
-            accessibilityRole="link"
-            accessibilityLabel="Open source repository"
-          >
-            <Text className="text-white font-semibold text-base">Open source repository</Text>
-          </Pressable>
-        </View>
-
-        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            About
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">
-            Review bundled and on-demand food database licenses.
-          </Text>
-          <Pressable
-            onPress={() => router.push('/settings/data-sources')}
-            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
-            accessibilityRole="button"
-            accessibilityLabel="Open data sources"
-          >
-            <Text className="text-white font-semibold text-base">Data Sources</Text>
-          </Pressable>
-        </View>
-
-        {/* Google Drive sync — Android/iOS only */}
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          Connected services
+        </Text>
         {Platform.OS !== 'web' ? (
-          <View className="rounded-2xl px-4 py-4 border" style={cardStyle}>
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Drive sync
             </Text>
@@ -1776,7 +1762,7 @@ export default function SettingsScreen() {
             )}
           </View>
         ) : (
-          <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Drive sync
             </Text>
@@ -1786,14 +1772,13 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <Text className="text-xs font-semibold text-gray-400 mt-2">
+        <Text className="text-xs font-semibold text-gray-400 mb-2">
           Active health sync provider:{' '}
           {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
         </Text>
 
-        {/* Google Fit sync — Android and web */}
         {(Platform.OS === 'android' || Platform.OS === 'web') && (
-          <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Fit sync
             </Text>
@@ -1825,8 +1810,7 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Garmin sync */}
-        <View className="rounded-2xl px-4 py-4 border mt-4" style={cardStyle}>
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
             Garmin sync
           </Text>
@@ -1877,6 +1861,24 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
           )}
+        </View>
+
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          About
+        </Text>
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Open source
+          </Text>
+          <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>
+          <Pressable
+            onPress={() => Linking.openURL(OPEN_SOURCE_REPO_URL)}
+            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="link"
+            accessibilityLabel="Open source repository"
+          >
+            <Text className="text-white font-semibold text-base">Open source repository</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -1,6 +1,23 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Settings preferences', () => {
+  test('groups settings into clear sections without duplicate data source links', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await expect(page.getByText('Goals', { exact: true })).toBeVisible();
+    await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
+    await expect(page.getByText('Data and privacy', { exact: true })).toBeVisible();
+    await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
+    await expect(page.getByText('About', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /open data sources/i })).toHaveCount(1);
+  });
+
   test('persists unit and theme preferences after reload', async ({ page }) => {
     await page.goto('/');
     await page
