@@ -34,6 +34,7 @@ test.describe('Settings preferences', () => {
     });
     await page.getByRole('button', { name: /use kJ units/i }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('button', { name: /^food country dropdown$/i }).click();
     await page.getByRole('button', { name: /use Australia food country/i }).click();
     await expect(page.getByRole('textbox', { name: /usda api key input/i })).toHaveCount(0);
     await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
@@ -89,6 +90,9 @@ test.describe('Settings preferences', () => {
       .first()
       .click();
 
+    await expect(page.getByRole('button', { name: /^food country dropdown$/i })).toContainText(
+      'Australia'
+    );
     await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('calorie-tracker:app-preferences')
@@ -111,12 +115,18 @@ test.describe('Settings preferences', () => {
       .first()
       .click();
 
+    await page.getByRole('button', { name: /^food country dropdown$/i }).click();
     await page.getByRole('button', { name: /use Japan food country/i }).click();
 
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('calorie-tracker:app-preferences')
     );
     expect(JSON.parse(stored ?? '{}').countryCode).toBe('JP');
+    await expect(page.getByRole('button', { name: /^food country dropdown$/i })).toContainText(
+      'Japan'
+    );
+
+    await page.getByRole('button', { name: /^food country dropdown$/i }).click();
     await expect(
       page.getByRole('button', { name: /use United Kingdom food country/i })
     ).toBeVisible();
