@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openExerciseFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie burn manual entry', () => {
   test('logs exercise from a preset and shows net calories', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: /Add exercise burn/i }).click();
+    await openExerciseFromRadial(page);
     await page.getByRole('button', { name: /Use Walking preset/i }).click();
     await page.getByLabel(/Exercise duration minutes input/i).fill('60');
 

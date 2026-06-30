@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
   test('tracks remaining calories and target status after setting a daily target', async ({
@@ -18,7 +19,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('0% of 500 kcal')).toBeVisible();
     await expect(page.getByText('500 kcal remaining')).toBeVisible();
 
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('450');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
@@ -28,7 +29,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
 
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('100');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
@@ -100,13 +101,13 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /save daily calorie target/i }).click();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByRole('button', { name: /previous day/i }).click();
     await expect(page.getByText('Yesterday')).toBeVisible();
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
