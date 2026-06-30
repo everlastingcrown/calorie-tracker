@@ -398,6 +398,7 @@ export default function DiaryScreen() {
   const addRadialMenuOpenRef = useRef(false);
   const addRadialActiveActionRef = useRef<AddRadialAction | null>(null);
   const suppressNextAddButtonPressRef = useRef(false);
+  const webAddRadialLongPressTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
@@ -410,6 +411,14 @@ export default function DiaryScreen() {
   const [datePickerValue, setDatePickerValue] = useState(selectedDate);
   const [datePickerError, setDatePickerError] = useState<string | null>(null);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
+  useEffect(() => {
+    return () => {
+      if (webAddRadialLongPressTimeoutRef.current) {
+        clearTimeout(webAddRadialLongPressTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const updateDiaryDetailsVisibility = useCallback((nextVisibility: boolean | 'toggle') => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShowDiaryDetails((current) => (nextVisibility === 'toggle' ? !current : nextVisibility));
@@ -1234,6 +1243,16 @@ export default function DiaryScreen() {
     setAddRadialActiveAction(null);
   }, []);
 
+  const openAddRadialMenuAtPoint = useCallback(
+    (pageX: number, pageY: number) => {
+      suppressNextAddButtonPressRef.current = true;
+      addRadialMenuOpenRef.current = true;
+      setShowAddRadialMenu(true);
+      updateAddRadialHoverAtPoint(pageX, pageY);
+    },
+    [updateAddRadialHoverAtPoint]
+  );
+
   const performAddRadialAction = useCallback(
     (action: AddRadialAction | null) => {
       closeAddRadialMenu();
@@ -1252,10 +1271,17 @@ export default function DiaryScreen() {
 
   const handleAddButtonLongPress = useCallback(
     (event: GestureResponderEvent) => {
-      suppressNextAddButtonPressRef.current = true;
-      addRadialMenuOpenRef.current = true;
-      setShowAddRadialMenu(true);
-      updateAddRadialHover(event);
+      if (Platform.OS === 'web' && addRadialMenuOpenRef.current) return;
+
+      const { pageX, pageY } = event.nativeEvent;
+      if (typeof pageX === 'number' && typeof pageY === 'number') {
+        openAddRadialMenuAtPoint(pageX, pageY);
+      } else {
+        suppressNextAddButtonPressRef.current = true;
+        addRadialMenuOpenRef.current = true;
+        setShowAddRadialMenu(true);
+        updateAddRadialHover(event);
+      }
 
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
         const handleMouseMove = (mouseEvent: MouseEvent) => {
@@ -1283,7 +1309,75 @@ export default function DiaryScreen() {
         document.addEventListener('mouseup', handleMouseUp, { once: true });
       }
     },
-    [performAddRadialAction, updateAddRadialHover, updateAddRadialHoverAtPoint]
+    [
+      openAddRadialMenuAtPoint,
+      performAddRadialAction,
+      updateAddRadialHover,
+      updateAddRadialHoverAtPoint,
+    ]
+  );
+
+  const handleAddButtonWebMouseDown = useCallback(
+    (event: { nativeEvent?: MouseEvent }) => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+      const mouseEvent = event.nativeEvent;
+      if (!mouseEvent || mouseEvent.button !== 0) return;
+
+      let didOpenMenu = false;
+
+      const clearLongPressTimeout = () => {
+        if (webAddRadialLongPressTimeoutRef.current) {
+          clearTimeout(webAddRadialLongPressTimeoutRef.current);
+          webAddRadialLongPressTimeoutRef.current = null;
+        }
+      };
+      const cleanup = () => {
+        clearLongPressTimeout();
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+      const updateHoverFromMouse = (nextMouseEvent: MouseEvent) => {
+        const elementAction = getWebAddRadialActionFromPoint(
+          nextMouseEvent.clientX,
+          nextMouseEvent.clientY
+        );
+
+        if (elementAction) {
+          addRadialActiveActionRef.current = elementAction;
+          setAddRadialActiveAction(elementAction);
+        } else {
+          updateAddRadialHoverAtPoint(nextMouseEvent.clientX, nextMouseEvent.clientY);
+        }
+      };
+      function handleMouseMove(nextMouseEvent: MouseEvent) {
+        if (didOpenMenu) {
+          updateHoverFromMouse(nextMouseEvent);
+        }
+      }
+      function handleMouseUp(nextMouseEvent: MouseEvent) {
+        cleanup();
+
+        if (!didOpenMenu) return;
+
+        const releaseAction =
+          getWebAddRadialActionFromPoint(nextMouseEvent.clientX, nextMouseEvent.clientY) ??
+          updateAddRadialHoverAtPoint(nextMouseEvent.clientX, nextMouseEvent.clientY);
+        performAddRadialAction(releaseAction);
+      }
+
+      clearLongPressTimeout();
+      webAddRadialLongPressTimeoutRef.current = setTimeout(() => {
+        if (addRadialMenuOpenRef.current) return;
+
+        didOpenMenu = true;
+        openAddRadialMenuAtPoint(mouseEvent.clientX, mouseEvent.clientY);
+      }, 350);
+
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    },
+    [openAddRadialMenuAtPoint, performAddRadialAction, updateAddRadialHoverAtPoint]
   );
 
   const handleAddButtonPressMove = useCallback(
@@ -2996,6 +3090,9 @@ export default function DiaryScreen() {
         onLongPress={handleAddButtonLongPress}
         onResponderMove={handleAddButtonPressMove}
         onPressOut={handleAddButtonPressOut}
+        {...(Platform.OS === 'web'
+          ? ({ onMouseDown: handleAddButtonWebMouseDown } as Record<string, unknown>)
+          : {})}
         delayLongPress={350}
         accessibilityLabel="Add food to diary"
         accessibilityHint="Hold for quick add and exercise options"
