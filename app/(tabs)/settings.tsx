@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as AuthSession from 'expo-auth-session';
 import * as DocumentPicker from 'expo-document-picker';
@@ -36,14 +38,12 @@ import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
-import { SUPPORTED_BRANDED_FOOD_COUNTRIES } from '@/services/food-database/supportedCountries';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import {
   formatEnergy,
-  type CountryCodePreference,
   type MeasurementSystemPreference,
   type ThemePreference,
   type UnitPreference,
@@ -61,6 +61,10 @@ import {
 } from '@/utils/calorieTargets';
 import { formatHealthSyncStatus } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
+import {
+  FOOD_COUNTRY_OPTIONS,
+  getFoodCountryPreferenceLabel,
+} from '@/utils/foodCountryPreferences';
 import {
   GoogleDriveSyncService,
   type GoogleDriveSyncStatus,
@@ -98,14 +102,6 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
-];
-
-const FOOD_COUNTRY_OPTIONS: Array<{ value: CountryCodePreference; label: string }> = [
-  { value: null, label: 'None' },
-  ...SUPPORTED_BRANDED_FOOD_COUNTRIES.map((country) => ({
-    value: country.code,
-    label: country.name,
-  })),
 ];
 
 const SEX_OPTIONS: Array<{ value: TargetCalculatorSex; label: string }> = [
@@ -406,6 +402,8 @@ export default function SettingsScreen() {
   const carbsInputValue = carbsTargetOverride ?? currentTarget?.carbsG?.toString() ?? '';
   const fatInputValue = fatTargetOverride ?? currentTarget?.fatG?.toString() ?? '';
   const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
 
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState<ReminderTime>({ hour: 20, minute: 0 });
@@ -1543,38 +1541,21 @@ export default function SettingsScreen() {
           >
             Food country
           </Text>
-          <View
-            className="rounded-xl border overflow-hidden"
-            style={{ borderColor: cardStyle.borderColor, maxHeight: 280 }}
+          <Pressable
+            onPress={() => setCountryPickerOpen(true)}
+            className="rounded-xl border px-4 py-3 flex-row items-center justify-between"
+            style={{
+              backgroundColor: isDark ? '#111827' : '#f9fafb',
+              borderColor: cardStyle.borderColor,
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Food country dropdown"
           >
-            <ScrollView nestedScrollEnabled>
-              {FOOD_COUNTRY_OPTIONS.map((option, index) => {
-                const selected = preferences.countryCode === option.value;
-                const isLast = index === FOOD_COUNTRY_OPTIONS.length - 1;
-                return (
-                  <Pressable
-                    key={option.value ?? 'none'}
-                    onPress={() => setCountryCodePreference(option.value)}
-                    className="px-4 py-3 border-b"
-                    style={{
-                      backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                      borderBottomWidth: isLast ? 0 : 1,
-                      borderColor: cardStyle.borderColor,
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Use ${option.label} food country`}
-                  >
-                    <Text
-                      className="font-semibold"
-                      style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+            <Text className="font-semibold" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
+              {selectedFoodCountryLabel}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color={isDark ? '#d1d5db' : '#4b5563'} />
+          </Pressable>
         </View>
 
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
@@ -1881,6 +1862,73 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      <Modal
+        visible={countryPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCountryPickerOpen(false)}
+      >
+        <Pressable
+          className="flex-1 justify-end bg-black/40"
+          onPress={() => setCountryPickerOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss food country picker"
+        >
+          <Pressable
+            className="rounded-t-2xl px-4 pt-4 pb-6 border"
+            style={cardStyle}
+            onPress={(event) => event.stopPropagation()}
+            testID="food-country-picker"
+          >
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="text-base font-semibold" style={cardTitleStyle}>
+                Food country
+              </Text>
+              <Pressable
+                onPress={() => setCountryPickerOpen(false)}
+                className="p-2"
+                accessibilityRole="button"
+                accessibilityLabel="Close food country picker"
+              >
+                <Ionicons name="close" size={22} color={isDark ? '#d1d5db' : '#4b5563'} />
+              </Pressable>
+            </View>
+            <ScrollView
+              className="rounded-xl border"
+              style={{ borderColor: cardStyle.borderColor, maxHeight: 360 }}
+            >
+              {FOOD_COUNTRY_OPTIONS.map((option, index) => {
+                const selected = preferences.countryCode === option.value;
+                const isLast = index === FOOD_COUNTRY_OPTIONS.length - 1;
+                return (
+                  <Pressable
+                    key={option.value ?? 'none'}
+                    onPress={() => {
+                      setCountryCodePreference(option.value);
+                      setCountryPickerOpen(false);
+                    }}
+                    className="px-4 py-3 border-b"
+                    style={{
+                      backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                      borderBottomWidth: isLast ? 0 : 1,
+                      borderColor: cardStyle.borderColor,
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${option.label} food country`}
+                  >
+                    <Text
+                      className="font-semibold"
+                      style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
