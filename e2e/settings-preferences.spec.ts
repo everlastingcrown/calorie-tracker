@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Settings preferences', () => {
   test('groups settings into clear sections without duplicate data source links', async ({
@@ -59,7 +60,7 @@ test.describe('Settings preferences', () => {
       'rgb(31, 41, 55)'
     );
 
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await expect(page.getByTestId('quick-add-modal-sheet')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
@@ -134,7 +135,7 @@ test.describe('Settings preferences', () => {
 
   test('confirms before clearing diary data', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('350');
     await page.getByRole('textbox', { name: /label input/i }).fill('clearing test snack');
     await page.getByRole('button', { name: /add to diary/i }).click();

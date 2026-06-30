@@ -6,6 +6,7 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   TextInput,
   Modal,
   Alert,
@@ -15,6 +16,7 @@ import {
   Dimensions,
   LayoutAnimation,
   PanResponder,
+  type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -65,6 +67,11 @@ import {
   estimateExerciseCalories,
   type ExercisePreset,
 } from '@/utils/exerciseBurn';
+import {
+  ADD_RADIAL_OPTIONS,
+  getAddRadialActionFromPoint,
+  type AddRadialAction,
+} from '@/utils/addRadialMenu';
 import {
   foodMatchesCountryFilter,
   getFoodSearchRetryMessage,
@@ -217,6 +224,20 @@ const MACRO_CONFIG: {
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getWebAddRadialActionFromPoint(pageX: number, pageY: number): AddRadialAction | null {
+  if (typeof document === 'undefined') return null;
+
+  const element = document.elementFromPoint(pageX, pageY) as HTMLElement | null;
+  if (element?.closest('[data-testid="add-radial-quick-add"]')) {
+    return 'quick_add';
+  }
+  if (element?.closest('[data-testid="add-radial-exercise"]')) {
+    return 'exercise';
+  }
+
+  return null;
 }
 
 function formatDateLabel(date: string, today: string): string {
@@ -374,12 +395,17 @@ export default function DiaryScreen() {
   const units = usePreferencesStore((state) => state.preferences.units);
 
   const quickAddLabelRef = useRef<TextInput>(null);
+  const addRadialMenuOpenRef = useRef(false);
+  const addRadialActiveActionRef = useRef<AddRadialAction | null>(null);
+  const suppressNextAddButtonPressRef = useRef(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [showAddRadialMenu, setShowAddRadialMenu] = useState(false);
+  const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [datePickerValue, setDatePickerValue] = useState(selectedDate);
   const [datePickerError, setDatePickerError] = useState<string | null>(null);
@@ -1178,6 +1204,123 @@ export default function DiaryScreen() {
       openFoodSearchModal();
     }
   }, [openFoodSearchModal, params.quickAdd]);
+
+  const updateAddRadialHover = useCallback((event: GestureResponderEvent) => {
+    const { pageX, pageY } = event.nativeEvent;
+    const windowSize = Dimensions.get('window');
+    const nextAction =
+      typeof pageX === 'number' && typeof pageY === 'number'
+        ? getAddRadialActionFromPoint({ pageX, pageY, ...windowSize })
+        : null;
+
+    addRadialActiveActionRef.current = nextAction;
+    setAddRadialActiveAction(nextAction);
+    return nextAction;
+  }, []);
+
+  const updateAddRadialHoverAtPoint = useCallback((pageX: number, pageY: number) => {
+    const windowSize = Dimensions.get('window');
+    const nextAction = getAddRadialActionFromPoint({ pageX, pageY, ...windowSize });
+
+    addRadialActiveActionRef.current = nextAction;
+    setAddRadialActiveAction(nextAction);
+    return nextAction;
+  }, []);
+
+  const closeAddRadialMenu = useCallback(() => {
+    addRadialMenuOpenRef.current = false;
+    addRadialActiveActionRef.current = null;
+    setShowAddRadialMenu(false);
+    setAddRadialActiveAction(null);
+  }, []);
+
+  const performAddRadialAction = useCallback(
+    (action: AddRadialAction | null) => {
+      closeAddRadialMenu();
+      setTimeout(() => {
+        suppressNextAddButtonPressRef.current = false;
+      }, 0);
+
+      if (action === 'quick_add') {
+        openQuickAddModal();
+      } else if (action === 'exercise') {
+        openExerciseModal();
+      }
+    },
+    [closeAddRadialMenu, openExerciseModal, openQuickAddModal]
+  );
+
+  const handleAddButtonLongPress = useCallback(
+    (event: GestureResponderEvent) => {
+      suppressNextAddButtonPressRef.current = true;
+      addRadialMenuOpenRef.current = true;
+      setShowAddRadialMenu(true);
+      updateAddRadialHover(event);
+
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const handleMouseMove = (mouseEvent: MouseEvent) => {
+          const elementAction = getWebAddRadialActionFromPoint(
+            mouseEvent.clientX,
+            mouseEvent.clientY
+          );
+
+          if (elementAction) {
+            addRadialActiveActionRef.current = elementAction;
+            setAddRadialActiveAction(elementAction);
+          } else {
+            updateAddRadialHoverAtPoint(mouseEvent.clientX, mouseEvent.clientY);
+          }
+        };
+        const handleMouseUp = (mouseEvent: MouseEvent) => {
+          document.removeEventListener('mousemove', handleMouseMove);
+          const releaseAction =
+            getWebAddRadialActionFromPoint(mouseEvent.clientX, mouseEvent.clientY) ??
+            updateAddRadialHoverAtPoint(mouseEvent.clientX, mouseEvent.clientY);
+          performAddRadialAction(releaseAction);
+        };
+
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp, { once: true });
+      }
+    },
+    [performAddRadialAction, updateAddRadialHover, updateAddRadialHoverAtPoint]
+  );
+
+  const handleAddButtonPressMove = useCallback(
+    (event: GestureResponderEvent) => {
+      if (addRadialMenuOpenRef.current) {
+        updateAddRadialHover(event);
+      }
+    },
+    [updateAddRadialHover]
+  );
+
+  const handleAddButtonPressOut = useCallback(
+    (event: GestureResponderEvent) => {
+      if (Platform.OS === 'web') return;
+      if (!addRadialMenuOpenRef.current) return;
+
+      const releaseAction = updateAddRadialHover(event) ?? addRadialActiveActionRef.current;
+      performAddRadialAction(releaseAction);
+    },
+    [performAddRadialAction, updateAddRadialHover]
+  );
+
+  const handleAddRadialOptionPress = useCallback(
+    (action: AddRadialAction) => {
+      performAddRadialAction(action);
+    },
+    [performAddRadialAction]
+  );
+
+  const handleAddButtonPress = useCallback(() => {
+    if (suppressNextAddButtonPressRef.current) {
+      suppressNextAddButtonPressRef.current = false;
+      return;
+    }
+
+    openFoodSearchModal();
+  }, [openFoodSearchModal]);
 
   async function searchLibraryNetworkFoods(searchTerm: string, runId = ++librarySearchRun.current) {
     setLibrarySearchLoading(true);
@@ -2755,23 +2898,6 @@ export default function DiaryScreen() {
         </ScrollView>
       </Animated.View>
 
-      {/* Exercise button */}
-      <TouchableOpacity
-        onPress={() => openExerciseModal()}
-        accessibilityLabel="Add exercise burn"
-        accessibilityRole="button"
-        className="absolute bottom-6 left-6 w-14 h-14 bg-blue-500 rounded-full items-center justify-center"
-        style={{
-          elevation: 6,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: 0.2,
-          shadowRadius: 4,
-        }}
-      >
-        <Text className="text-white text-xl font-bold">↯</Text>
-      </TouchableOpacity>
-
       {deletedDiaryEntryUndo && (
         <View
           className="absolute left-4 right-4 bottom-24 bg-gray-900 dark:bg-gray-100 rounded-2xl px-4 py-3 flex-row items-center"
@@ -2798,27 +2924,81 @@ export default function DiaryScreen() {
         </View>
       )}
 
-      {/* Quick-add calorie button */}
-      <TouchableOpacity
-        onPress={() => openQuickAddModal()}
-        accessibilityLabel="Quick add calories"
-        accessibilityRole="button"
-        className="absolute bottom-6 right-24 w-14 h-14 bg-white dark:bg-gray-800 border-2 border-emerald-500 rounded-full items-center justify-center"
-        style={{
-          elevation: 6,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: 0.15,
-          shadowRadius: 4,
-        }}
-      >
-        <Text className="text-emerald-500 text-xl font-bold">⚡</Text>
-      </TouchableOpacity>
+      {showAddRadialMenu && (
+        <View
+          pointerEvents="box-none"
+          className="absolute inset-0"
+          accessibilityLabel="Add action menu"
+        >
+          <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('quick_add')}
+            accessibilityLabel="Quick add calories"
+            accessibilityRole="button"
+            testID="add-radial-quick-add"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'quick_add'
+                ? 'bg-emerald-500 border-emerald-500'
+                : 'bg-white dark:bg-gray-800 border-emerald-500'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.quick_add.right,
+              bottom: ADD_RADIAL_OPTIONS.quick_add.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Text
+              className={`text-xl font-bold ${
+                addRadialActiveAction === 'quick_add' ? 'text-white' : 'text-emerald-500'
+              }`}
+            >
+              ⚡
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('exercise')}
+            accessibilityLabel="Add exercise burn"
+            accessibilityRole="button"
+            testID="add-radial-exercise"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'exercise'
+                ? 'bg-blue-500 border-blue-500'
+                : 'bg-white dark:bg-gray-800 border-blue-500'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.exercise.right,
+              bottom: ADD_RADIAL_OPTIONS.exercise.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Text
+              className={`text-xl font-bold ${
+                addRadialActiveAction === 'exercise' ? 'text-white' : 'text-blue-500'
+              }`}
+            >
+              ↯
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Floating add button */}
-      <TouchableOpacity
-        onPress={() => openFoodSearchModal()}
+      <Pressable
+        onPress={handleAddButtonPress}
+        onLongPress={handleAddButtonLongPress}
+        onResponderMove={handleAddButtonPressMove}
+        onPressOut={handleAddButtonPressOut}
+        delayLongPress={350}
         accessibilityLabel="Add food to diary"
+        accessibilityHint="Hold for quick add and exercise options"
         accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
         style={{
@@ -2832,7 +3012,12 @@ export default function DiaryScreen() {
         <Text className="text-white text-3xl font-light" style={{ lineHeight: 36 }}>
           +
         </Text>
-      </TouchableOpacity>
+        <View className="absolute top-2 right-2 flex-row">
+          <View className="w-1 h-1 rounded-full bg-white opacity-90" />
+          <View className="w-1 h-1 rounded-full bg-white opacity-90 ml-0.5" />
+          <View className="w-1 h-1 rounded-full bg-white opacity-90 ml-0.5" />
+        </View>
+      </Pressable>
 
       {/* Date picker modal */}
       <Modal

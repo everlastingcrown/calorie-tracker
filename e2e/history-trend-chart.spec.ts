@@ -1,16 +1,17 @@
 import { test, expect } from '@playwright/test';
+import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('History trend chart', () => {
   test('renders measured connector lines between logged days', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('600');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByText('‹').click();
     await expect(page.getByText('Yesterday')).toBeVisible();
-    await page.getByRole('button', { name: /^quick add calories$/i }).click();
+    await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
