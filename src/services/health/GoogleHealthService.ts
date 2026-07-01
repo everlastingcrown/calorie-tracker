@@ -1,6 +1,6 @@
 import type { IHealthService } from './HealthService';
 import type { HealthCaloriesOptions } from './HealthService';
-import type { HealthReading } from '@/types';
+import type { HealthReading, HealthSyncDetail } from '@/types';
 
 const CALORIE_PERMISSIONS = [
   {
@@ -118,11 +118,15 @@ function newerCalorieRecord(current: CalorieRecord, candidate: CalorieRecord): C
   return recordCalories(candidate) > recordCalories(current) ? candidate : current;
 }
 
-function caloriesFromNonOverlappingRecords(records: CalorieRecord[]): number {
+function selectNonOverlappingRecords(records: CalorieRecord[]): {
+  totalCalories: number;
+  selectedRecords: CalorieRecord[];
+} {
   const sortedRecords = records
     .filter((record) => recordCalories(record) > 0)
     .sort((a, b) => recordSortTime(a) - recordSortTime(b));
   let totalCalories = 0;
+  const selectedRecords: CalorieRecord[] = [];
   let clusterEnd = 0;
   let selectedRecord: CalorieRecord | null = null;
 
@@ -136,6 +140,7 @@ function caloriesFromNonOverlappingRecords(records: CalorieRecord[]): number {
 
     if (selectedRecord) {
       totalCalories += recordCalories(selectedRecord);
+      selectedRecords.push(selectedRecord);
     }
     selectedRecord = record;
     clusterEnd = end;
@@ -143,9 +148,10 @@ function caloriesFromNonOverlappingRecords(records: CalorieRecord[]): number {
 
   if (selectedRecord) {
     totalCalories += recordCalories(selectedRecord);
+    selectedRecords.push(selectedRecord);
   }
 
-  return totalCalories;
+  return { totalCalories, selectedRecords };
 }
 
 function filterRecordsByOrigins(
@@ -158,6 +164,25 @@ function filterRecordsByOrigins(
     const origin = record.metadata?.dataOrigin?.toLowerCase();
     return Boolean(origin && normalizedOrigins.has(origin));
   });
+}
+
+function syncDetailsFromRecords(
+  records: CalorieRecord[],
+  recordType: HealthConnectRecordType,
+  usedRecords: Set<CalorieRecord>
+): HealthSyncDetail[] {
+  return records
+    .filter((record) => recordCalories(record) > 0)
+    .sort((a, b) => recordSortTime(a) - recordSortTime(b))
+    .map((record) => ({
+      recordType,
+      startTime: record.startTime ?? null,
+      endTime: record.endTime ?? null,
+      calories: recordCalories(record),
+      source: record.metadata?.dataOrigin ?? null,
+      modifiedAt: record.metadata?.lastModifiedTime ?? null,
+      usedInImport: usedRecords.has(record),
+    }));
 }
 
 export class GoogleHealthService implements IHealthService {
@@ -232,14 +257,30 @@ export class GoogleHealthService implements IHealthService {
       }),
     ]);
     const activeCalories = activeAggregate.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
+    const filteredActiveRecords = filterRecordsByOrigins(activeRecords.records, dataOriginFilter);
     const filteredTotalRecords = filterRecordsByOrigins(totalRecords.records, dataOriginFilter);
-    const recordTotalCalories = dataOriginFilter
-      ? caloriesFromNonOverlappingRecords(filteredTotalRecords)
-      : 0;
+    const selectedTotals = dataOriginFilter
+      ? selectNonOverlappingRecords(filteredTotalRecords)
+      : { totalCalories: 0, selectedRecords: [] };
+    const recordTotalCalories = selectedTotals.totalCalories;
     const totalCalories =
       recordTotalCalories > 0
         ? recordTotalCalories
         : (totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0);
+    const syncDetails = dataOriginFilter
+      ? [
+          ...syncDetailsFromRecords(
+            filteredActiveRecords,
+            'ActiveCaloriesBurned',
+            totalCalories > 0 ? new Set<CalorieRecord>() : new Set(filteredActiveRecords)
+          ),
+          ...syncDetailsFromRecords(
+            filteredTotalRecords,
+            'TotalCaloriesBurned',
+            new Set(selectedTotals.selectedRecords)
+          ),
+        ]
+      : undefined;
     const source =
       options.preferredSource === 'garmin'
         ? 'Garmin Health Connect'
@@ -258,6 +299,7 @@ export class GoogleHealthService implements IHealthService {
           source,
           endAt: endTime,
           sourceSyncedAt,
+          syncDetails,
         },
       ];
     }
@@ -270,6 +312,7 @@ export class GoogleHealthService implements IHealthService {
             source,
             endAt: endTime,
             sourceSyncedAt,
+            syncDetails,
           },
         ]
       : [];

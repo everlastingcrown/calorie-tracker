@@ -266,6 +266,44 @@ describe('burnStore', () => {
     });
   });
 
+  it('keeps Health Connect sync details on imported burn entries', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const imported = useBurnStore.getState().importHealthReadings('2026-04-14', [
+      {
+        type: 'total_calories',
+        value: 2182,
+        date: '2026-04-14',
+        source: 'Garmin Health Connect',
+        syncDetails: [
+          {
+            recordType: 'TotalCaloriesBurned',
+            startTime: '2026-04-14T00:00:00.000Z',
+            endTime: '2026-04-14T17:22:00.000Z',
+            calories: 1433,
+            source: 'com.garmin.android.apps.connectmobile',
+            modifiedAt: '2026-04-14T17:23:00.000Z',
+            usedInImport: true,
+          },
+        ],
+      },
+    ]);
+
+    expect(imported?.syncDetails).toEqual([
+      {
+        recordType: 'TotalCaloriesBurned',
+        startTime: '2026-04-14T00:00:00.000Z',
+        endTime: '2026-04-14T17:22:00.000Z',
+        calories: 1433,
+        source: 'com.garmin.android.apps.connectmobile',
+        modifiedAt: '2026-04-14T17:23:00.000Z',
+        usedInImport: true,
+      },
+    ]);
+  });
+
   it('keeps synced total calorie entries on the imported Health Connect date', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();

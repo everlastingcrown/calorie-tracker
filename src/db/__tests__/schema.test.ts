@@ -43,7 +43,9 @@ function createMockDb({
         return ['serving_quantity', 'serving_unit'].map((name) => ({ name }));
       }
       if (sql.includes('PRAGMA table_info(burn_entries)')) {
-        return ['source_type', 'synced_at', 'source_name'].map((name) => ({ name }));
+        return ['source_type', 'synced_at', 'source_name', 'sync_details'].map((name) => ({
+          name,
+        }));
       }
       if (sql.includes('PRAGMA table_info(app_preferences)')) {
         return [
@@ -116,6 +118,7 @@ describe('initialiseSchema', () => {
     expect(createSchemaSql).toContain("source_type TEXT NOT NULL DEFAULT 'manual'");
     expect(createSchemaSql).toContain('synced_at TEXT');
     expect(createSchemaSql).toContain('source_name TEXT');
+    expect(createSchemaSql).toContain('sync_details TEXT');
   });
 
   it('stores provenance metadata for seeded foods', () => {

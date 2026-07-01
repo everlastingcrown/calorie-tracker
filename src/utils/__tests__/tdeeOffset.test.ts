@@ -60,6 +60,49 @@ describe('tdeeOffset', () => {
     );
   });
 
+  it('includes synced Health Connect record details in the breakdown', () => {
+    const details = getBurnDisplayDetails(
+      syncedTotalBurn({
+        sourceName: 'Garmin Health Connect',
+        syncDetails: [
+          {
+            recordType: 'TotalCaloriesBurned',
+            startTime: '2026-04-14T00:00:00.000Z',
+            endTime: '2026-04-14T17:22:00.000Z',
+            calories: 1433,
+            source: 'com.garmin.android.apps.connectmobile',
+            modifiedAt: '2026-04-14T17:23:00.000Z',
+            usedInImport: true,
+          },
+          {
+            recordType: 'TotalCaloriesBurned',
+            startTime: '2026-04-14T17:22:00.000Z',
+            endTime: '2026-04-14T17:58:00.000Z',
+            calories: 425,
+            source: 'com.garmin.android.apps.connectmobile',
+            modifiedAt: '2026-04-14T17:59:00.000Z',
+            usedInImport: true,
+          },
+        ],
+      }),
+      2400
+    );
+
+    expect(details.breakdown).toEqual(
+      expect.arrayContaining([
+        { label: 'Synced record 1 type', value: 'TotalCaloriesBurned' },
+        { label: 'Synced record 1 start time', value: '2026-04-14T00:00:00.000Z' },
+        { label: 'Synced record 1 end time', value: '2026-04-14T17:22:00.000Z' },
+        { label: 'Synced record 1 calories', value: '1433 kcal' },
+        { label: 'Synced record 1 source', value: 'com.garmin.android.apps.connectmobile' },
+        { label: 'Synced record 1 modified time', value: '2026-04-14T17:23:00.000Z' },
+        { label: 'Synced record 1 used', value: 'Yes' },
+        { label: 'Synced record 2 start time', value: '2026-04-14T17:22:00.000Z' },
+        { label: 'Synced record 2 calories', value: '425 kcal' },
+      ])
+    );
+  });
+
   it('leaves manual exercise burn unchanged', () => {
     const entry = syncedTotalBurn({
       id: 'manual-1',

@@ -85,6 +85,7 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
     .filter((syncedAt): syncedAt is string => syncedAt !== null)
     .sort();
   const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1] ?? new Date().toISOString();
+  const syncDetails = readingsToImport.flatMap((reading) => reading.syncDetails ?? []);
   return {
     id: healthBurnId(source, date),
     name: hasTotalCalories ? `${source} TDEE offset` : `${source} calories`,
@@ -95,6 +96,7 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
     sourceType: hasTotalCalories ? 'synced_total_calories' : 'synced_active_calories',
     syncedAt,
     sourceName: source,
+    ...(syncDetails.length ? { syncDetails } : {}),
   };
 }
 

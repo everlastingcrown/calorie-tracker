@@ -14,6 +14,18 @@ const mockEntry: BurnEntry = {
   sourceName: null,
 };
 
+const mockSyncDetails = [
+  {
+    recordType: 'TotalCaloriesBurned',
+    startTime: '2026-04-08T00:00:00.000Z',
+    endTime: '2026-04-08T17:22:00.000Z',
+    calories: 1433,
+    source: 'com.garmin.android.apps.connectmobile',
+    modifiedAt: '2026-04-08T17:23:00.000Z',
+    usedInImport: true,
+  },
+];
+
 const mockDb = {
   execSync: jest.fn(),
   getFirstSync: jest.fn(),
@@ -43,12 +55,19 @@ describe('BurnRepository', () => {
         mockEntry.sourceType,
         mockEntry.syncedAt,
         mockEntry.sourceName,
+        null,
       ]
     );
   });
 
   it('updates a burn entry by id', () => {
-    repo.update({ ...mockEntry, name: 'Trail run', durationMinutes: 45, caloriesBurned: 410 });
+    repo.update({
+      ...mockEntry,
+      name: 'Trail run',
+      durationMinutes: 45,
+      caloriesBurned: 410,
+      syncDetails: mockSyncDetails,
+    });
 
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('UPDATE burn_entries'), [
       'Trail run',
@@ -59,6 +78,7 @@ describe('BurnRepository', () => {
       'manual',
       null,
       null,
+      JSON.stringify(mockSyncDetails),
       mockEntry.id,
     ]);
   });
@@ -75,6 +95,7 @@ describe('BurnRepository', () => {
         source_type: 'synced_total_calories',
         synced_at: '2026-04-08T12:00:00.000Z',
         source_name: 'Google Fit',
+        sync_details: JSON.stringify(mockSyncDetails),
       },
     ]);
 
@@ -84,6 +105,7 @@ describe('BurnRepository', () => {
         sourceType: 'synced_total_calories',
         syncedAt: '2026-04-08T12:00:00.000Z',
         sourceName: 'Google Fit',
+        syncDetails: mockSyncDetails,
       },
     ]);
   });

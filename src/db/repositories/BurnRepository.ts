@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { BurnEntry, DailyBurnTotal, DateBounds } from '@/types';
+import type { BurnEntry, DailyBurnTotal, DateBounds, HealthSyncDetail } from '@/types';
 
 interface BurnRow {
   id: string;
@@ -12,6 +12,7 @@ interface BurnRow {
   source_type?: BurnEntry['sourceType'];
   synced_at?: string | null;
   source_name?: string | null;
+  sync_details?: string | null;
 }
 
 interface DailyBurnRow {
@@ -19,7 +20,22 @@ interface DailyBurnRow {
   calories_burned: number;
 }
 
+function parseSyncDetails(value: string | null | undefined): HealthSyncDetail[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? (parsed as HealthSyncDetail[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function serializeSyncDetails(details: HealthSyncDetail[] | undefined): string | null {
+  return details?.length ? JSON.stringify(details) : null;
+}
+
 function rowToEntry(row: BurnRow): BurnEntry {
+  const syncDetails = parseSyncDetails(row.sync_details);
   return {
     id: row.id,
     name: row.name,
@@ -30,6 +46,7 @@ function rowToEntry(row: BurnRow): BurnEntry {
     sourceType: row.source_type ?? 'manual',
     syncedAt: row.synced_at ?? null,
     sourceName: row.source_name ?? null,
+    ...(syncDetails.length ? { syncDetails } : {}),
   };
 }
 
@@ -47,8 +64,8 @@ export class BurnRepository {
     withDatabaseErrorHandling('save exercise entry', () => {
       this.db.runSync(
         `INSERT INTO burn_entries
-        (id, name, date, duration_minutes, calories_burned, created_at, source_type, synced_at, source_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, name, date, duration_minutes, calories_burned, created_at, source_type, synced_at, source_name, sync_details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           entry.id,
           entry.name,
@@ -59,6 +76,7 @@ export class BurnRepository {
           entry.sourceType ?? 'manual',
           entry.syncedAt ?? null,
           entry.sourceName ?? null,
+          serializeSyncDetails(entry.syncDetails),
         ]
       );
     });
@@ -68,7 +86,7 @@ export class BurnRepository {
     withDatabaseErrorHandling('update exercise entry', () => {
       this.db.runSync(
         `UPDATE burn_entries
-       SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?, source_type = ?, synced_at = ?, source_name = ?
+       SET name = ?, date = ?, duration_minutes = ?, calories_burned = ?, created_at = ?, source_type = ?, synced_at = ?, source_name = ?, sync_details = ?
        WHERE id = ?`,
         [
           entry.name,
@@ -79,6 +97,7 @@ export class BurnRepository {
           entry.sourceType ?? 'manual',
           entry.syncedAt ?? null,
           entry.sourceName ?? null,
+          serializeSyncDetails(entry.syncDetails),
           entry.id,
         ]
       );

@@ -189,14 +189,14 @@ describe('GoogleHealthService', () => {
     await expect(
       service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
     ).resolves.toEqual([
-      {
+      expect.objectContaining({
         type: 'total_calories',
         value: 2182,
         date: '2026-04-14',
         source: 'Garmin Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
         sourceSyncedAt: '2026-04-14T22:10:00.000Z',
-      },
+      }),
     ]);
     expect(mockHealthConnect.aggregateRecord).toHaveBeenNthCalledWith(
       1,
@@ -266,6 +266,26 @@ describe('GoogleHealthService', () => {
         source: 'Garmin Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
         sourceSyncedAt: '2026-04-14T22:10:00.000Z',
+        syncDetails: [
+          {
+            recordType: 'TotalCaloriesBurned',
+            startTime: '2026-04-14T00:00:00.000Z',
+            endTime: '2026-04-15T00:00:00.000Z',
+            calories: 2011,
+            source: 'com.garmin.android.apps.connectmobile',
+            modifiedAt: '2026-04-14T18:15:00.000Z',
+            usedInImport: false,
+          },
+          {
+            recordType: 'TotalCaloriesBurned',
+            startTime: '2026-04-14T00:00:00.000Z',
+            endTime: '2026-04-15T00:00:00.000Z',
+            calories: 2182,
+            source: 'com.garmin.android.apps.connectmobile',
+            modifiedAt: '2026-04-14T22:10:00.000Z',
+            usedInImport: true,
+          },
+        ],
       },
     ]);
   });
