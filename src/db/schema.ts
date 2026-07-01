@@ -104,6 +104,7 @@ function addBurnSourceColumns(db: SQLiteDatabase): void {
   );
   addColumnIfMissing(db, 'burn_entries', 'synced_at', 'synced_at TEXT');
   addColumnIfMissing(db, 'burn_entries', 'source_name', 'source_name TEXT');
+  addColumnIfMissing(db, 'burn_entries', 'sync_details', 'sync_details TEXT');
 }
 
 function addFoodSeedMetadataColumns(db: SQLiteDatabase): void {
@@ -263,7 +264,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       created_at TEXT NOT NULL,
       source_type TEXT NOT NULL DEFAULT 'manual',
       synced_at TEXT,
-      source_name TEXT
+      source_name TEXT,
+      sync_details TEXT
     );
 
     CREATE TABLE IF NOT EXISTS deleted_health_burn_entries (

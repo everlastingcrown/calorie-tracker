@@ -30,6 +30,28 @@ function fallbackSyncTime(entry: BurnEntry): string {
   return dateEnd(entry.date).toISOString();
 }
 
+function syncDetailBreakdown(
+  entry: BurnEntry,
+  units: UnitPreference
+): Array<{ label: string; value: string }> {
+  return (entry.syncDetails ?? []).flatMap((detail, index) => {
+    const prefix = `Synced record ${index + 1}`;
+    return [
+      { label: `${prefix} type`, value: detail.recordType },
+      ...(detail.startTime ? [{ label: `${prefix} start time`, value: detail.startTime }] : []),
+      ...(detail.endTime ? [{ label: `${prefix} end time`, value: detail.endTime }] : []),
+      ...(typeof detail.calories === 'number'
+        ? [{ label: `${prefix} calories`, value: formatEnergy(detail.calories, units) }]
+        : []),
+      ...(detail.source ? [{ label: `${prefix} source`, value: detail.source }] : []),
+      ...(detail.modifiedAt
+        ? [{ label: `${prefix} modified time`, value: detail.modifiedAt }]
+        : []),
+      { label: `${prefix} used`, value: detail.usedInImport ? 'Yes' : 'No' },
+    ];
+  });
+}
+
 export function interpolateTdeeToSyncTime(
   dailyTdee: number,
   date: string,
@@ -71,6 +93,7 @@ export function getBurnDisplayDetails(
         { label: 'Calories burned', value: formatEnergy(rawCalories, units) },
         { label: 'Duration', value: `${entry.durationMinutes} min` },
         { label: 'Source', value: entry.sourceName ?? 'Manual' },
+        ...syncDetailBreakdown(entry, units),
       ],
     };
   }
@@ -93,6 +116,7 @@ export function getBurnDisplayDetails(
         { label: 'Calculation date', value: entry.date },
         { label: 'Source sync time', value: syncedAt },
         { label: 'Daily target', value: 'Not set' },
+        ...syncDetailBreakdown(entry, units),
       ],
     };
   }
@@ -122,6 +146,7 @@ export function getBurnDisplayDetails(
       { label: 'Day elapsed at sync', value: `${Math.round(interpolated.ratio * 100)}%` },
       { label: 'Estimated TDEE to sync', value: formatEnergy(interpolated.calories, units) },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
+      ...syncDetailBreakdown(entry, units),
     ],
   };
 }
