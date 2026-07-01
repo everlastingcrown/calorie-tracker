@@ -160,7 +160,7 @@ test.describe('Diary food database search', () => {
 
     await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
     await expect(page.getByText('Banana, cavendish, peeled, raw', { exact: true })).toBeVisible();
-    await expect(page.getByText('No foods found — try a different search')).toHaveCount(0);
+    await expect(page.getByText('No foods found')).toHaveCount(0);
   });
 
   test('shows brand names for branded food search results only', async ({ page }) => {
@@ -435,7 +435,12 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
-    await expect(page.getByText('No foods found — try a different search')).toBeVisible();
+    await expect(page.getByText('No foods found')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Try a different search term, or search online if you expected a packaged food.'
+      )
+    ).toBeVisible();
     expect(usdaSearchRequests).toBe(0);
     expect(openFoodFactsSearchRequests).toBeGreaterThan(0);
   });
@@ -465,7 +470,7 @@ test.describe('Diary food database search', () => {
       )
     ).toHaveCount(2);
     await expect(page.getByRole('button', { name: /retry food database search/i })).toBeVisible();
-    await expect(page.getByText('No foods found — try a different search')).toHaveCount(0);
+    await expect(page.getByText('No foods found')).toHaveCount(0);
   });
 
   test('imports an Open Food Facts result and logs it to the diary', async ({ page }) => {
@@ -710,6 +715,11 @@ test.describe('Diary food database search', () => {
     await page.getByRole('button', { name: /show food search options/i }).click();
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
-    await expect(page.getByText('No foods found — try a different search')).toBeVisible();
+    await expect(page.getByText('No foods found')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Try a different search term, or search online if you expected a packaged food.'
+      )
+    ).toBeVisible();
   });
 });
