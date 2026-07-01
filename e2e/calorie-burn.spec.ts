@@ -107,4 +107,80 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('Estimated TDEE to sync', { exact: true })).toBeVisible();
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
+
+  test('scrolls overflowing synced exercise details while Done stays reachable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.addInitScript(() => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const syncedAt = `${date}T12:00:00.000Z`;
+      const importedAt = `${date}T23:59:00.000Z`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'target-1',
+            calories: 2400,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: date,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: `health-garmin-${date}`,
+            name: 'Garmin Health Connect TDEE offset',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 1800,
+            createdAt: importedAt,
+            sourceType: 'synced_total_calories',
+            syncedAt,
+            sourceName: 'Garmin Health Connect',
+            syncDetails: Array.from({ length: 8 }, (_, index) => ({
+              recordType: 'TotalCaloriesBurned',
+              startTime: `${date}T${String(index).padStart(2, '0')}:00:00.000Z`,
+              endTime: `${date}T${String(index + 1).padStart(2, '0')}:00:00.000Z`,
+              calories: 200 + index,
+              source: 'com.garmin.android.apps.connectmobile',
+              modifiedAt: `${date}T${String(index + 1).padStart(2, '0')}:01:00.000Z`,
+              usedInImport: true,
+            })),
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /Garmin Health Connect TDEE offset details/i }).click();
+
+    const doneButton = page.getByRole('button', { name: /Close exercise details/i });
+    await expect(doneButton).toBeVisible();
+    await expect(doneButton).toBeInViewport();
+    await expect(
+      page.getByText('Synced record 8 modified time', { exact: true })
+    ).not.toBeInViewport();
+
+    const scrollRegion = page.getByTestId('exercise-details-breakdown-scroll');
+    const scrollMetrics = await scrollRegion.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return {
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        scrollTop: element.scrollTop,
+      };
+    });
+    expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
+    expect(scrollMetrics.scrollTop).toBeGreaterThan(0);
+
+    await expect(page.getByText('Synced record 8 modified time', { exact: true })).toBeInViewport();
+    await expect(doneButton).toBeInViewport();
+  });
 });

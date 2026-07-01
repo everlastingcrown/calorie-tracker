@@ -16,6 +16,7 @@ import {
   Dimensions,
   LayoutAnimation,
   PanResponder,
+  useWindowDimensions,
   type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,6 +68,10 @@ import {
   estimateExerciseCalories,
   type ExercisePreset,
 } from '@/utils/exerciseBurn';
+import {
+  EXERCISE_DETAILS_SHEET_MAX_HEIGHT,
+  getExerciseDetailsBreakdownMaxHeight,
+} from '@/utils/exerciseDetailsSheetLayout';
 import {
   ADD_RADIAL_OPTIONS,
   getAddRadialActionFromPoint,
@@ -344,6 +349,8 @@ interface ExerciseForm {
 
 export default function DiaryScreen() {
   const { isDark } = useResolvedTheme();
+  const { height: windowHeight } = useWindowDimensions();
+  const exerciseDetailsBreakdownMaxHeight = getExerciseDetailsBreakdownMaxHeight(windowHeight);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
@@ -3328,7 +3335,10 @@ export default function DiaryScreen() {
             activeOpacity={1}
             onPress={() => setSelectedBurnDetails(null)}
           />
-          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
+          <View
+            className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
+            style={[modalKeyboardSheetStyle, { maxHeight: EXERCISE_DETAILS_SHEET_MAX_HEIGHT }]}
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
             <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
               {selectedBurnDetails?.entry.name ?? 'Exercise details'}
@@ -3338,25 +3348,32 @@ export default function DiaryScreen() {
                 ? 'TDEE offset calculation'
                 : 'Exercise entry'}
             </Text>
-            {selectedBurnDetails &&
-              formatBurnBreakdown(selectedBurnDetails.details).map((item) => (
-                <View
-                  key={item.label}
-                  className="flex-row justify-between py-3 border-b border-gray-100 dark:border-gray-700"
-                >
-                  <Text className="text-sm text-gray-500 dark:text-gray-400 mr-4">
-                    {item.label}
-                  </Text>
-                  <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50 text-right flex-1">
-                    {item.value}
-                  </Text>
-                </View>
-              ))}
-            {selectedBurnDetails?.details.explanation && (
-              <Text className="text-sm text-gray-500 dark:text-gray-400 mt-4">
-                {selectedBurnDetails.details.explanation}
-              </Text>
-            )}
+            <ScrollView
+              showsVerticalScrollIndicator
+              nestedScrollEnabled
+              style={{ maxHeight: exerciseDetailsBreakdownMaxHeight }}
+              testID="exercise-details-breakdown-scroll"
+            >
+              {selectedBurnDetails &&
+                formatBurnBreakdown(selectedBurnDetails.details).map((item) => (
+                  <View
+                    key={item.label}
+                    className="flex-row justify-between py-3 border-b border-gray-100 dark:border-gray-700"
+                  >
+                    <Text className="text-sm text-gray-500 dark:text-gray-400 mr-4">
+                      {item.label}
+                    </Text>
+                    <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50 text-right flex-1">
+                      {item.value}
+                    </Text>
+                  </View>
+                ))}
+              {selectedBurnDetails?.details.explanation && (
+                <Text className="text-sm text-gray-500 dark:text-gray-400 mt-4">
+                  {selectedBurnDetails.details.explanation}
+                </Text>
+              )}
+            </ScrollView>
             <TouchableOpacity
               onPress={() => setSelectedBurnDetails(null)}
               className="bg-blue-500 rounded-xl py-4 items-center mt-6"
