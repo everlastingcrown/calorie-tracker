@@ -831,7 +831,7 @@ export default function SearchScreen() {
                   <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                     <Text className="text-amber-500 text-sm text-center">{section.message}</Text>
                   </View>
-                ) : section.foods.length === 0 && !searchLoading ? (
+                ) : section.foods.length === 0 && !searchLoading && !showSearchEmptyState ? (
                   <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                     <Text className="text-gray-400 text-sm text-center">
                       {`No ${section.title} results for "${query}"`}
@@ -877,7 +877,10 @@ export default function SearchScreen() {
             {showSearchEmptyState && (
               <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                 <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
-                  No foods found — try a different search
+                  No foods found
+                </Text>
+                <Text className="text-gray-400 dark:text-gray-300 text-sm text-center mt-2">
+                  Try a different search term, or search online if you expected a packaged food.
                 </Text>
                 <TouchableOpacity
                   onPress={openAddForm}

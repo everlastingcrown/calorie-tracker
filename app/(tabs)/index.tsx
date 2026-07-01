@@ -874,8 +874,11 @@ export default function DiaryScreen() {
   );
   const lastLibrarySearchResultSectionId =
     librarySearchResultSections[librarySearchResultSections.length - 1]?.sourceId;
+  const trimmedLibraryFoodQuery = libraryFoodQuery.trim();
+  const isLibrarySearchSettling = trimmedLibraryFoodQuery !== debouncedLibraryFoodQuery.trim();
   const showLibrarySearchEmptyState =
-    libraryFoodQuery.trim().length > 0 &&
+    trimmedLibraryFoodQuery.length > 0 &&
+    !isLibrarySearchSettling &&
     !librarySearchLoading &&
     !librarySearchError &&
     libraryResultCount === 0;
@@ -929,7 +932,7 @@ export default function DiaryScreen() {
   const libraryActiveFilterCount = libraryActiveFilterChips.length;
   const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
   const showLibraryOnlineSearchButton =
-    libraryFoodQuery.trim().length > 0 && libraryFoodSourceFilter !== 'bundled';
+    trimmedLibraryFoodQuery.length > 0 && libraryFoodSourceFilter !== 'bundled';
   const libraryFoodPreviewCalories =
     selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
       ? servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
@@ -4105,7 +4108,9 @@ export default function DiaryScreen() {
                             {section.message}
                           </Text>
                         </View>
-                      ) : section.foods.length === 0 && !librarySearchLoading ? (
+                      ) : section.foods.length === 0 &&
+                        !librarySearchLoading &&
+                        !showLibrarySearchEmptyState ? (
                         <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                           <Text className="text-gray-400 text-sm text-center">
                             {libraryFoodQuery.trim()
@@ -4146,7 +4151,11 @@ export default function DiaryScreen() {
                   {showLibrarySearchEmptyState && (
                     <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                       <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
-                        No foods found — try a different search
+                        No foods found
+                      </Text>
+                      <Text className="text-gray-400 dark:text-gray-300 text-sm text-center mt-2">
+                        Try a different search term, or search online if you expected a packaged
+                        food.
                       </Text>
                     </View>
                   )}
