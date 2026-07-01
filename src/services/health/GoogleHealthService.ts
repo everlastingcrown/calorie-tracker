@@ -16,7 +16,11 @@ const CALORIE_PERMISSIONS = [
 type HealthConnectModule = typeof import('react-native-health-connect');
 type HealthConnectRecordType = 'ActiveCaloriesBurned' | 'TotalCaloriesBurned';
 type CalorieRecord = {
+  startTime?: string;
   endTime?: string;
+  energy?: {
+    inKilocalories?: number;
+  };
   metadata?: {
     dataOrigin?: string;
     lastModifiedTime?: string;
@@ -74,6 +78,86 @@ function sourceSyncTimeFromRecords(records: CalorieRecord[], source: string): st
     .filter((syncedAt) => !Number.isNaN(new Date(syncedAt).getTime()))
     .sort();
   return syncTimes[syncTimes.length - 1] ?? null;
+}
+
+function recordTime(value: string | undefined): number | null {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+function recordCalories(record: CalorieRecord): number {
+  const calories = record.energy?.inKilocalories;
+  return typeof calories === 'number' && calories > 0 ? calories : 0;
+}
+
+function recordSortTime(record: CalorieRecord): number {
+  return (
+    recordTime(record.startTime) ??
+    recordTime(record.endTime) ??
+    recordTime(record.metadata?.lastModifiedTime) ??
+    0
+  );
+}
+
+function recordModifiedTime(record: CalorieRecord): number {
+  return recordTime(record.metadata?.lastModifiedTime) ?? recordSortTime(record);
+}
+
+function overlapsCluster(record: CalorieRecord, clusterEnd: number): boolean {
+  const start = recordTime(record.startTime) ?? recordTime(record.endTime);
+  return start !== null && start < clusterEnd;
+}
+
+function newerCalorieRecord(current: CalorieRecord, candidate: CalorieRecord): CalorieRecord {
+  const currentModified = recordModifiedTime(current);
+  const candidateModified = recordModifiedTime(candidate);
+  if (candidateModified !== currentModified) {
+    return candidateModified > currentModified ? candidate : current;
+  }
+  return recordCalories(candidate) > recordCalories(current) ? candidate : current;
+}
+
+function caloriesFromNonOverlappingRecords(records: CalorieRecord[]): number {
+  const sortedRecords = records
+    .filter((record) => recordCalories(record) > 0)
+    .sort((a, b) => recordSortTime(a) - recordSortTime(b));
+  let totalCalories = 0;
+  let clusterEnd = 0;
+  let selectedRecord: CalorieRecord | null = null;
+
+  for (const record of sortedRecords) {
+    const end = recordTime(record.endTime) ?? recordSortTime(record);
+    if (selectedRecord && overlapsCluster(record, clusterEnd)) {
+      selectedRecord = newerCalorieRecord(selectedRecord, record);
+      clusterEnd = Math.max(clusterEnd, end);
+      continue;
+    }
+
+    if (selectedRecord) {
+      totalCalories += recordCalories(selectedRecord);
+    }
+    selectedRecord = record;
+    clusterEnd = end;
+  }
+
+  if (selectedRecord) {
+    totalCalories += recordCalories(selectedRecord);
+  }
+
+  return totalCalories;
+}
+
+function filterRecordsByOrigins(
+  records: CalorieRecord[],
+  origins: string[] | undefined
+): CalorieRecord[] {
+  if (!origins?.length) return records;
+  const normalizedOrigins = new Set(origins.map((origin) => origin.toLowerCase()));
+  return records.filter((record) => {
+    const origin = record.metadata?.dataOrigin?.toLowerCase();
+    return Boolean(origin && normalizedOrigins.has(origin));
+  });
 }
 
 export class GoogleHealthService implements IHealthService {
@@ -148,7 +232,14 @@ export class GoogleHealthService implements IHealthService {
       }),
     ]);
     const activeCalories = activeAggregate.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
-    const totalCalories = totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0;
+    const filteredTotalRecords = filterRecordsByOrigins(totalRecords.records, dataOriginFilter);
+    const recordTotalCalories = dataOriginFilter
+      ? caloriesFromNonOverlappingRecords(filteredTotalRecords)
+      : 0;
+    const totalCalories =
+      recordTotalCalories > 0
+        ? recordTotalCalories
+        : (totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0);
     const source =
       options.preferredSource === 'garmin'
         ? 'Garmin Health Connect'

@@ -214,6 +214,62 @@ describe('GoogleHealthService', () => {
     );
   });
 
+  it('uses the latest overlapping Garmin total calorie record for Garmin sync', async () => {
+    mockHealthConnect.readRecords.mockResolvedValueOnce({ records: [] }).mockResolvedValueOnce({
+      records: [
+        {
+          startTime: '2026-04-14T00:00:00.000Z',
+          endTime: '2026-04-15T00:00:00.000Z',
+          energy: { inKilocalories: 2011 },
+          metadata: {
+            dataOrigin: 'com.garmin.android.apps.connectmobile',
+            lastModifiedTime: '2026-04-14T18:15:00.000Z',
+          },
+        },
+        {
+          startTime: '2026-04-14T00:00:00.000Z',
+          endTime: '2026-04-15T00:00:00.000Z',
+          energy: { inKilocalories: 2182 },
+          metadata: {
+            dataOrigin: 'com.garmin.android.apps.connectmobile',
+            lastModifiedTime: '2026-04-14T22:10:00.000Z',
+          },
+        },
+        {
+          startTime: '2026-04-14T00:00:00.000Z',
+          endTime: '2026-04-15T00:00:00.000Z',
+          energy: { inKilocalories: 2400 },
+          metadata: {
+            dataOrigin: 'com.other.app',
+            lastModifiedTime: '2026-04-14T23:00:00.000Z',
+          },
+        },
+      ],
+    });
+    mockHealthConnect.aggregateRecord
+      .mockResolvedValueOnce({
+        ACTIVE_CALORIES_TOTAL: { inKilocalories: 620 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      })
+      .mockResolvedValueOnce({
+        ENERGY_TOTAL: { inKilocalories: 4193 },
+        dataOrigins: ['com.garmin.android.apps.connectmobile'],
+      });
+
+    await expect(
+      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+    ).resolves.toEqual([
+      {
+        type: 'total_calories',
+        value: 2182,
+        date: '2026-04-14',
+        source: 'Garmin Health Connect',
+        endAt: '2026-04-15T00:00:00.000Z',
+        sourceSyncedAt: '2026-04-14T22:10:00.000Z',
+      },
+    ]);
+  });
+
   it('does not import non-Garmin Health Connect calories for Garmin sync', async () => {
     mockHealthConnect.readRecords
       .mockResolvedValueOnce({
