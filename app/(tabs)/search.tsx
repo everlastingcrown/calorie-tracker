@@ -50,6 +50,7 @@ import {
   defaultServingUnit,
   formatServingAmount,
   servingDescription,
+  servingDescriptionQualityLabel,
   servingQuantityToGrams,
   servingUnitDisplayLabel,
   servingUnitLabel,
@@ -123,6 +124,8 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
           {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
+          {' · '}
+          {servingDescriptionQualityLabel(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
       </View>
@@ -232,6 +235,8 @@ function SourceFoodRow({
         )}
         <Text className="text-gray-400 text-xs mt-0.5">
           {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
+          {' · '}
+          {servingDescriptionQualityLabel(food)}
           {macros ? ` · ${macros}` : ''}
         </Text>
         <FoodSourceReveal food={food} visible={showSource} />
@@ -1192,36 +1197,47 @@ export default function SearchScreen() {
             />
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {availableServingUnitOptions(quickAddFood).map(({ unit, label }, idx) => (
-                <TouchableOpacity
-                  key={unit}
-                  onPress={() => {
-                    setQuickAddUnit(unit);
-                    setQuickAddQuantity(
-                      unit === defaultServingUnit(quickAddFood)
-                        ? defaultServingInputString(quickAddFood)
-                        : unit === 'g'
-                          ? String(quickAddFood?.servingSizeG ?? 100)
-                          : '1'
-                    );
-                  }}
-                  className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                    quickAddUnit === unit
-                      ? ' bg-emerald-500 border-emerald-500'
-                      : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
-                  }`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Quantity unit ${label}`}
-                >
-                  <Text
-                    className={`text-sm font-semibold${
-                      quickAddUnit === unit ? ' text-white' : ' text-gray-700 dark:text-gray-200'
+              {availableServingUnitOptions(quickAddFood).map(
+                ({ unit, label, qualityLabel }, idx) => (
+                  <TouchableOpacity
+                    key={unit}
+                    onPress={() => {
+                      setQuickAddUnit(unit);
+                      setQuickAddQuantity(
+                        unit === defaultServingUnit(quickAddFood)
+                          ? defaultServingInputString(quickAddFood)
+                          : unit === 'g'
+                            ? String(quickAddFood?.servingSizeG ?? 100)
+                            : '1'
+                      );
+                    }}
+                    className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                      quickAddUnit === unit
+                        ? ' bg-emerald-500 border-emerald-500'
+                        : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}`}
                   >
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Text
+                      className={`text-sm font-semibold${
+                        quickAddUnit === unit ? ' text-white' : ' text-gray-700 dark:text-gray-200'
+                      }`}
+                      numberOfLines={1}
+                    >
+                      {label}
+                    </Text>
+                    <Text
+                      className={`text-[10px] font-medium${
+                        quickAddUnit === unit ? ' text-emerald-50' : ' text-gray-400'
+                      }`}
+                      numberOfLines={1}
+                    >
+                      {qualityLabel}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              )}
             </ScrollView>
 
             {quickAddCalories !== null && (

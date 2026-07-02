@@ -20,6 +20,15 @@ interface ServingReference {
   grams: Partial<Record<ServingUnit, number>>;
 }
 
+export type ServingQuality = 'weighed' | 'source' | 'estimated' | 'fallback';
+
+export interface ServingUnitOption {
+  unit: ServingUnit;
+  label: string;
+  quality: ServingQuality;
+  qualityLabel: string;
+}
+
 export const SERVING_CONVERSION_REFERENCES: ServingReference[] = [
   { patterns: [/flour/], grams: { cup: 120, tbsp: 7.5, tsp: 2.5 } },
   { patterns: [/sugar/], grams: { cup: 200, tbsp: 12.5, tsp: 4.2 } },
@@ -62,6 +71,18 @@ export function servingUnitDisplayLabel(
   return servingUnitLabel(unit);
 }
 
+export function servingReferenceGramsForUnit(foodName: string, unit: ServingUnit): number | null {
+  if (unit === 'g') return 1;
+  const normalizedName = foodName.toLowerCase();
+  for (const reference of SERVING_CONVERSION_REFERENCES) {
+    if (reference.patterns.some((pattern) => pattern.test(normalizedName))) {
+      const grams = reference.grams[unit];
+      if (grams != null && grams > 0) return grams;
+    }
+  }
+  return null;
+}
+
 export function defaultServingUnit(
   food: Pick<Food, 'servingUnit'> | null | undefined
 ): ServingUnit {
@@ -92,14 +113,7 @@ export function defaultServingInputString(
 
 export function servingGramsForUnit(foodName: string, unit: ServingUnit): number {
   if (unit === 'g') return 1;
-  const normalizedName = foodName.toLowerCase();
-  for (const reference of SERVING_CONVERSION_REFERENCES) {
-    if (reference.patterns.some((pattern) => pattern.test(normalizedName))) {
-      const grams = reference.grams[unit];
-      if (grams != null && grams > 0) return grams;
-    }
-  }
-  return DEFAULT_SERVING_SIZE_G;
+  return servingReferenceGramsForUnit(foodName, unit) ?? DEFAULT_SERVING_SIZE_G;
 }
 
 export function servingQuantityToGrams({
@@ -145,11 +159,23 @@ export function servingCalories(
 
 export function availableServingUnitOptions(
   food:
-    | Pick<Food, 'source' | 'servingUnit' | 'servingDescription' | 'servingWeightsG'>
+    | (Pick<Food, 'source'> &
+        Partial<
+          Pick<
+            Food,
+            'name' | 'servingUnit' | 'servingSizeG' | 'servingDescription' | 'servingWeightsG'
+          >
+        >)
     | null
     | undefined
-): Array<{ unit: ServingUnit; label: string }> {
-  if (!food || food.source === 'user') return SERVING_UNIT_OPTIONS;
+): ServingUnitOption[] {
+  if (!food || food.source === 'user') {
+    return SERVING_UNIT_OPTIONS.map((option) => ({
+      ...option,
+      quality: servingQualityForUnit(food, option.unit),
+      qualityLabel: servingQualityLabelForUnit(food, option.unit),
+    }));
+  }
 
   const availableUnits = new Set<ServingUnit>(['g']);
   for (const option of SERVING_UNIT_OPTIONS) {
@@ -163,6 +189,8 @@ export function availableServingUnitOptions(
     (option) => ({
       ...option,
       label: servingUnitDisplayLabel(food, option.unit),
+      quality: servingQualityForUnit(food, option.unit),
+      qualityLabel: servingQualityLabelForUnit(food, option.unit),
     })
   );
   if (!food.servingUnit || food.servingUnit === 'g') return options;
@@ -174,6 +202,52 @@ export function availableServingUnitOptions(
     if (b.unit === 'g') return 1;
     return 0;
   });
+}
+
+export function servingQualityForUnit(
+  food:
+    | Partial<Pick<Food, 'name' | 'servingUnit' | 'servingSizeG' | 'servingWeightsG'>>
+    | null
+    | undefined,
+  unit: ServingUnit
+): ServingQuality {
+  if (unit === 'g') return 'weighed';
+  const sourceUnitGrams = food?.servingWeightsG?.[unit];
+  if (sourceUnitGrams != null && sourceUnitGrams > 0) return 'source';
+  if (food?.servingUnit === unit && food.servingSizeG != null && food.servingSizeG > 0) {
+    return 'source';
+  }
+  if (food?.name && servingReferenceGramsForUnit(food.name, unit) != null) return 'estimated';
+  return 'fallback';
+}
+
+export function servingQualityLabel(quality: ServingQuality): string {
+  switch (quality) {
+    case 'weighed':
+      return 'By weight';
+    case 'source':
+      return 'Source serving';
+    case 'estimated':
+      return 'Estimated';
+    case 'fallback':
+      return 'Default estimate';
+  }
+}
+
+export function servingQualityLabelForUnit(
+  food:
+    | Partial<Pick<Food, 'name' | 'servingUnit' | 'servingSizeG' | 'servingWeightsG'>>
+    | null
+    | undefined,
+  unit: ServingUnit
+): string {
+  return servingQualityLabel(servingQualityForUnit(food, unit));
+}
+
+export function servingDescriptionQualityLabel(
+  food: Pick<Food, 'name' | 'servingUnit' | 'servingSizeG' | 'servingWeightsG'>
+): string {
+  return servingQualityLabelForUnit(food, defaultServingUnit(food));
 }
 
 export function formatServingQuantity(quantity: number): string {
