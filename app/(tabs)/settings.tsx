@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -50,6 +51,7 @@ import {
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { SyncMessageBanner } from '@/components/SyncMessageBanner';
 import type { Target } from '@/types';
 import {
   calculateTargetCalories,
@@ -187,6 +189,11 @@ function formatGarminStatus(
   lastError: string | null
 ): string {
   return formatHealthSyncStatus(connected, lastSyncedAt, lastError);
+}
+
+function getInitialOnlineState(): boolean {
+  if (Platform.OS !== 'web') return true;
+  return typeof navigator === 'undefined' ? true : navigator.onLine;
 }
 
 function confirmHealthProviderSwitch(
@@ -429,6 +436,7 @@ export default function SettingsScreen() {
   const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
   const [garminLastError, setGarminLastError] = useState<string | null>(null);
   const [garminSyncing, setGarminSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(getInitialOnlineState);
   const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
     null
   );
@@ -717,9 +725,6 @@ export default function SettingsScreen() {
         const status = await service.syncNow(token.accessToken);
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
-        if (status.state === 'error') {
-          Alert.alert('Google Drive sync failed', status.lastError ?? 'Unable to sync.');
-        }
       } catch (error) {
         Alert.alert(
           'Google sign-in failed',
@@ -848,7 +853,6 @@ export default function SettingsScreen() {
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Unable to sync Google Fit.';
         setFitLastError(message);
-        Alert.alert('Google Fit sync failed', message);
       } finally {
         setFitSyncing(false);
       }
@@ -938,7 +942,6 @@ export default function SettingsScreen() {
       } catch (error) {
         const status = await garminService.markError(error);
         setGarminLastError(status.lastError);
-        Alert.alert('Garmin sync failed', status.lastError ?? 'Unable to sync Garmin.');
       } finally {
         setGarminSyncing(false);
       }
@@ -966,15 +969,21 @@ export default function SettingsScreen() {
       }
 
       setDriveSyncing(true);
-      const status = await service.syncNow(token);
-      setDriveStatus(status);
-      setDriveSignedIn(status.state !== 'signed_out');
-      setDriveSyncing(false);
-      if (status.state === 'error') {
-        Alert.alert('Google Drive sync failed', status.lastError ?? 'Unable to sync.');
+      try {
+        const status = await service.syncNow(token);
+        setDriveStatus(status);
+        setDriveSignedIn(status.state !== 'signed_out');
+      } catch (error) {
+        setDriveStatus({
+          state: 'error',
+          lastSyncedAt: driveStatus.lastSyncedAt,
+          lastError: error instanceof Error ? error.message : 'Unable to sync.',
+        });
+      } finally {
+        setDriveSyncing(false);
       }
     },
-    [handleGoogleSignIn]
+    [driveStatus.lastSyncedAt, handleGoogleSignIn]
   );
 
   const handleDriveSignOut = useCallback(async () => {
@@ -1085,6 +1094,18 @@ export default function SettingsScreen() {
     }, FIT_SYNC_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [fitSignedIn, handleFitSync]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const updateOnlineState = () => setIsOnline(getInitialOnlineState());
+    window.addEventListener('online', updateOnlineState);
+    window.addEventListener('offline', updateOnlineState);
+    updateOnlineState();
+    return () => {
+      window.removeEventListener('online', updateOnlineState);
+      window.removeEventListener('offline', updateOnlineState);
+    };
+  }, []);
 
   const cardStyle = {
     backgroundColor: isDark ? '#1f2937' : '#ffffff',
@@ -1698,6 +1719,14 @@ export default function SettingsScreen() {
         <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
           Connected services
         </Text>
+        {!isOnline ? (
+          <SyncMessageBanner
+            title="You're offline"
+            message="Showing saved settings and cached data. Reconnect before syncing services."
+            isDark={isDark}
+            testID="settings-offline-banner"
+          />
+        ) : null}
         {Platform.OS !== 'web' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
@@ -1706,6 +1735,16 @@ export default function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
+            {driveStatus.state === 'error' ? (
+              <SyncMessageBanner
+                title="Drive sync needs a retry"
+                message={`${driveStatus.lastError ?? 'Unable to sync.'} Check your connection, then try again.`}
+                actionLabel="Retry Google Drive sync"
+                onAction={() => handleDriveSync()}
+                isDark={isDark}
+                testID="drive-sync-error-banner"
+              />
+            ) : null}
             {!driveSignedIn ? (
               <Pressable
                 onPress={handleGoogleSignIn}
@@ -1725,9 +1764,14 @@ export default function SettingsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Sync with Google Drive"
                 >
-                  <Text className="text-white font-semibold text-base">
-                    {driveSyncing ? 'Syncing...' : 'Sync now'}
-                  </Text>
+                  <View className="flex-row items-center justify-center">
+                    {driveSyncing ? (
+                      <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                    ) : null}
+                    <Text className="text-white font-semibold text-base">
+                      {driveSyncing ? 'Syncing...' : 'Sync now'}
+                    </Text>
+                  </View>
                 </Pressable>
                 <Pressable
                   onPress={handleDriveSignOut}
@@ -1771,6 +1815,16 @@ export default function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-3">
               {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
             </Text>
+            {fitLastError ? (
+              <SyncMessageBanner
+                title="Google Fit sync needs a retry"
+                message={`${fitLastError} Check your connection and permissions, then try again.`}
+                actionLabel="Retry Google Fit sync"
+                onAction={() => handleFitSync()}
+                isDark={isDark}
+                testID="fit-sync-error-banner"
+              />
+            ) : null}
             <Pressable
               onPress={() => handleFitSync()}
               disabled={fitSyncing || (Platform.OS === 'web' && !fitGoogleRequest)}
@@ -1778,15 +1832,20 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel={fitSignedIn ? 'Sync Google Fit calories' : 'Connect Google Fit'}
             >
-              <Text className="text-white font-semibold text-base">
-                {fitSyncing
-                  ? 'Syncing...'
-                  : fitSignedIn
-                    ? 'Sync Google Fit calories'
-                    : activeHealthProvider && activeHealthProvider !== 'google_fit'
-                      ? 'Switch to Google Fit'
-                      : 'Connect Google Fit'}
-              </Text>
+              <View className="flex-row items-center justify-center">
+                {fitSyncing ? (
+                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                ) : null}
+                <Text className="text-white font-semibold text-base">
+                  {fitSyncing
+                    ? 'Syncing...'
+                    : fitSignedIn
+                      ? 'Sync Google Fit calories'
+                      : activeHealthProvider && activeHealthProvider !== 'google_fit'
+                        ? 'Switch to Google Fit'
+                        : 'Connect Google Fit'}
+                </Text>
+              </View>
             </Pressable>
           </View>
         )}
@@ -1803,6 +1862,16 @@ export default function SettingsScreen() {
           <Text className="text-xs text-gray-400 mb-3">
             {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
           </Text>
+          {garminLastError ? (
+            <SyncMessageBanner
+              title="Garmin sync needs a retry"
+              message={`${garminLastError} Check your connection and permissions, then try again.`}
+              actionLabel="Retry Garmin sync"
+              onAction={() => handleGarminSync()}
+              isDark={isDark}
+              testID="garmin-sync-error-banner"
+            />
+          ) : null}
           {!garminConnected ? (
             <Pressable
               onPress={() => handleGarminSync()}
@@ -1811,13 +1880,18 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Connect Garmin"
             >
-              <Text className="text-white font-semibold text-base">
-                {garminSyncing
-                  ? 'Connecting...'
-                  : activeHealthProvider && activeHealthProvider !== 'garmin'
-                    ? 'Switch to Garmin'
-                    : 'Connect Garmin'}
-              </Text>
+              <View className="flex-row items-center justify-center">
+                {garminSyncing ? (
+                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                ) : null}
+                <Text className="text-white font-semibold text-base">
+                  {garminSyncing
+                    ? 'Connecting...'
+                    : activeHealthProvider && activeHealthProvider !== 'garmin'
+                      ? 'Switch to Garmin'
+                      : 'Connect Garmin'}
+                </Text>
+              </View>
             </Pressable>
           ) : (
             <View>
@@ -1828,9 +1902,14 @@ export default function SettingsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Sync Garmin calories"
               >
-                <Text className="text-white font-semibold text-base">
-                  {garminSyncing ? 'Syncing...' : 'Sync Garmin calories'}
-                </Text>
+                <View className="flex-row items-center justify-center">
+                  {garminSyncing ? (
+                    <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                  ) : null}
+                  <Text className="text-white font-semibold text-base">
+                    {garminSyncing ? 'Syncing...' : 'Sync Garmin calories'}
+                  </Text>
+                </View>
               </Pressable>
               <Pressable
                 onPress={handleGarminDisconnect}
