@@ -40,6 +40,7 @@ import {
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
+import { FOOD_SEARCH_EMPTY_MESSAGE, FOOD_SEARCH_EMPTY_TITLE } from '@/utils/foodSearchMessages';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
@@ -877,10 +878,10 @@ export default function SearchScreen() {
             {showSearchEmptyState && (
               <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                 <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
-                  No foods found
+                  {FOOD_SEARCH_EMPTY_TITLE}
                 </Text>
                 <Text className="text-gray-400 dark:text-gray-300 text-sm text-center mt-2">
-                  Try a different search term, or search online if you expected a packaged food.
+                  {FOOD_SEARCH_EMPTY_MESSAGE}
                 </Text>
                 <TouchableOpacity
                   onPress={openAddForm}

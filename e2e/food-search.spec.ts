@@ -429,6 +429,8 @@ test.describe('Diary food database search', () => {
       0
     );
     await expect(page.getByText('Searching food databases…')).toHaveCount(0);
+    await expect(page.getByText('No foods found')).toBeVisible();
+    await expect(page.getByText('Try a different search term.')).toBeVisible();
 
     await page.getByRole('button', { name: /show food search options/i }).click();
     await expect(page.getByText('Local results appear first.')).toBeVisible();
@@ -436,11 +438,7 @@ test.describe('Diary food database search', () => {
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found')).toBeVisible();
-    await expect(
-      page.getByText(
-        'Try a different search term, or search online if you expected a packaged food.'
-      )
-    ).toBeVisible();
+    await expect(page.getByText('Try a different search term.')).toBeVisible();
     expect(usdaSearchRequests).toBe(0);
     expect(openFoodFactsSearchRequests).toBeGreaterThan(0);
   });
@@ -716,10 +714,6 @@ test.describe('Diary food database search', () => {
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     await expect(page.getByText('No foods found')).toBeVisible();
-    await expect(
-      page.getByText(
-        'Try a different search term, or search online if you expected a packaged food.'
-      )
-    ).toBeVisible();
+    await expect(page.getByText('Try a different search term.')).toBeVisible();
   });
 });
