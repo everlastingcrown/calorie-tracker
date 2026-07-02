@@ -580,9 +580,10 @@ export default function DiaryScreen() {
   );
 
   const loadDiaryScreenData = useCallback(
-    (date: string, options: { showLoading?: boolean } = {}) => {
+    (date: string, options: { showLoading?: boolean; includeStaticData?: boolean } = {}) => {
       loadedDiaryDate.current = date;
       const showLoading = options.showLoading ?? true;
+      const includeStaticData = options.includeStaticData ?? true;
       if (showLoading) setDiaryLoading(true);
       setDiaryLoadError(null);
       try {
@@ -591,9 +592,11 @@ export default function DiaryScreen() {
         loadWeeklyData(date);
         loadWeeklyBurnData(date);
         loadCurrentTarget(date);
-        loadFoods();
-        loadFrequentAndRecent();
-        loadCombos();
+        if (includeStaticData) {
+          loadFoods();
+          loadFrequentAndRecent();
+          loadCombos();
+        }
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
       } finally {
@@ -627,7 +630,7 @@ export default function DiaryScreen() {
 
   const navigateToDate = useCallback(
     (date: string, options: { showLoading?: boolean } = {}) => {
-      loadDiaryScreenData(date, options);
+      loadDiaryScreenData(date, { ...options, includeStaticData: false });
       clearSuggestions();
     },
     [clearSuggestions, loadDiaryScreenData]
@@ -2114,7 +2117,6 @@ export default function DiaryScreen() {
       const enterX = offset > 0 ? DAY_SWIPE_ENTER_DISTANCE : -DAY_SWIPE_ENTER_DISTANCE;
       const nextDate = dateOffset(selectedDate, offset);
 
-      prefetchDiaryScreenData(nextDate);
       Animated.timing(dayTransitionTranslateX, {
         toValue: exitX,
         duration: DAY_SWIPE_SETTLE_MS,
@@ -2145,13 +2147,7 @@ export default function DiaryScreen() {
         });
       });
     },
-    [
-      dayTransitionOpacity,
-      dayTransitionTranslateX,
-      navigateToDate,
-      prefetchDiaryScreenData,
-      selectedDate,
-    ]
+    [dayTransitionOpacity, dayTransitionTranslateX, navigateToDate, selectedDate]
   );
 
   const navigateToAdjacentDate = useCallback(
@@ -2165,8 +2161,8 @@ export default function DiaryScreen() {
     if (selectedDate === today) return;
 
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    navigateToDate(today, { showLoading: false });
     animateProgrammaticDayTransition(selectedDate < today ? 1 : -1);
-    navigateToDate(today);
   }, [animateProgrammaticDayTransition, navigateToDate, selectedDate, today]);
 
   const openDatePicker = useCallback(() => {
@@ -2186,9 +2182,16 @@ export default function DiaryScreen() {
     if (nextDate === selectedDate) return;
 
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    prefetchDiaryScreenData(nextDate);
+    navigateToDate(nextDate, { showLoading: false });
     animateProgrammaticDayTransition(nextDate > selectedDate ? 1 : -1);
-    navigateToDate(nextDate);
-  }, [animateProgrammaticDayTransition, datePickerValue, navigateToDate, selectedDate]);
+  }, [
+    animateProgrammaticDayTransition,
+    datePickerValue,
+    navigateToDate,
+    prefetchDiaryScreenData,
+    selectedDate,
+  ]);
 
   const handleDaySwipe = useCallback(
     (dx: number, dy: number) => {
