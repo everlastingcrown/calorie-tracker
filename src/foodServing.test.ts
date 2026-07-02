@@ -5,6 +5,8 @@ import {
   formatServingAmount,
   servingCalories,
   servingDescription,
+  servingDescriptionQualityLabel,
+  servingQualityLabelForUnit,
   servingQuantityToGrams,
 } from './foodServing';
 
@@ -102,9 +104,19 @@ describe('availableServingUnitOptions', () => {
         servingWeightsG: { serving: 45 },
       })
     ).toEqual([
-      { unit: 'serving', label: '1 bar (45 g)' },
-      { unit: 'g', label: 'g' },
+      { unit: 'serving', label: '1 bar (45 g)', quality: 'source', qualityLabel: 'Source serving' },
+      { unit: 'g', label: 'g', quality: 'weighed', qualityLabel: 'By weight' },
     ]);
+  });
+
+  it('marks user-created conversion units by their estimated quality', () => {
+    expect(
+      availableServingUnitOptions({
+        source: 'user',
+        name: 'Apple',
+        servingUnit: 'g',
+      }).find((o) => o.unit === 'medium')
+    ).toMatchObject({ unit: 'medium', quality: 'estimated', qualityLabel: 'Estimated' });
   });
 });
 
@@ -144,5 +156,19 @@ describe('serving display helpers', () => {
         'cup'
       )
     ).toBe(400);
+  });
+
+  it('describes serving quality for row summaries and selected unit chips', () => {
+    const food = {
+      name: 'Test cereal',
+      servingSizeG: 50,
+      servingUnit: 'cup' as const,
+      servingWeightsG: { cup: 50 },
+    };
+
+    expect(servingDescriptionQualityLabel(food)).toBe('Source serving');
+    expect(servingQualityLabelForUnit(food, 'g')).toBe('By weight');
+    expect(servingQualityLabelForUnit({ name: 'Chicken breast' }, 'large')).toBe('Estimated');
+    expect(servingQualityLabelForUnit({ name: 'Mystery food' }, 'cup')).toBe('Default estimate');
   });
 });

@@ -124,6 +124,7 @@ import {
   formatServingAmount,
   servingCalories,
   servingDescription,
+  servingDescriptionQualityLabel,
   servingQuantityToGrams,
   servingUnitDisplayLabel,
   servingUnitLabel,
@@ -276,7 +277,7 @@ function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
     .filter(Boolean)
     .join(' · ');
 
-  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${servingDescription(food)}${
+  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${servingDescription(food)} · ${servingDescriptionQualityLabel(food)}${
     macros ? ` · ${macros}` : ''
   }`;
 }
@@ -3997,38 +3998,49 @@ export default function DiaryScreen() {
                 />
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-                  {availableServingUnitOptions(selectedLibraryFood).map(({ unit, label }, idx) => (
-                    <TouchableOpacity
-                      key={unit}
-                      onPress={() => {
-                        setLibraryFoodUnit(unit);
-                        setLibraryFoodQuantity(
-                          unit === defaultServingUnit(selectedLibraryFood)
-                            ? defaultServingInputString(selectedLibraryFood)
-                            : unit === 'g'
-                              ? String(selectedLibraryFood?.servingSizeG ?? 100)
-                              : '1'
-                        );
-                      }}
-                      className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                        libraryFoodUnit === unit
-                          ? ' bg-emerald-500 border-emerald-500'
-                          : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
-                      }`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Library food unit ${label}`}
-                    >
-                      <Text
-                        className={`text-sm font-semibold${
+                  {availableServingUnitOptions(selectedLibraryFood).map(
+                    ({ unit, label, qualityLabel }, idx) => (
+                      <TouchableOpacity
+                        key={unit}
+                        onPress={() => {
+                          setLibraryFoodUnit(unit);
+                          setLibraryFoodQuantity(
+                            unit === defaultServingUnit(selectedLibraryFood)
+                              ? defaultServingInputString(selectedLibraryFood)
+                              : unit === 'g'
+                                ? String(selectedLibraryFood?.servingSizeG ?? 100)
+                                : '1'
+                          );
+                        }}
+                        className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                           libraryFoodUnit === unit
-                            ? ' text-white'
-                            : ' text-gray-700 dark:text-gray-200'
+                            ? ' bg-emerald-500 border-emerald-500'
+                            : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                         }`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Library food unit ${label}, ${qualityLabel}`}
                       >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          className={`text-sm font-semibold${
+                            libraryFoodUnit === unit
+                              ? ' text-white'
+                              : ' text-gray-700 dark:text-gray-200'
+                          }`}
+                          numberOfLines={1}
+                        >
+                          {label}
+                        </Text>
+                        <Text
+                          className={`text-[10px] font-medium${
+                            libraryFoodUnit === unit ? ' text-emerald-50' : ' text-gray-400'
+                          }`}
+                          numberOfLines={1}
+                        >
+                          {qualityLabel}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  )}
                 </ScrollView>
 
                 {libraryFoodPreviewCalories !== null && (
@@ -4381,7 +4393,7 @@ export default function DiaryScreen() {
             />
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {availableServingUnitOptions(editFood).map(({ unit, label }, idx) => (
+              {availableServingUnitOptions(editFood).map(({ unit, label, qualityLabel }, idx) => (
                 <TouchableOpacity
                   key={unit}
                   onPress={() => {
@@ -4400,14 +4412,23 @@ export default function DiaryScreen() {
                       : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit quantity unit ${label}`}
+                  accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}`}
                 >
                   <Text
                     className={`text-sm font-semibold${
                       editUnit === unit ? ' text-white' : ' text-gray-700 dark:text-gray-200'
                     }`}
+                    numberOfLines={1}
                   >
                     {label}
+                  </Text>
+                  <Text
+                    className={`text-[10px] font-medium${
+                      editUnit === unit ? ' text-emerald-50' : ' text-gray-400'
+                    }`}
+                    numberOfLines={1}
+                  >
+                    {qualityLabel}
                   </Text>
                 </TouchableOpacity>
               ))}
