@@ -12,4 +12,23 @@ test.describe('Google Drive sync settings', () => {
     await expect(page.getByText('Google Drive sync')).toBeVisible();
     await expect(page.getByText('Web still works without sync.')).toBeVisible();
   });
+
+  test('shows cached settings with an offline indicator', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'onLine', {
+        configurable: true,
+        get: () => false,
+      });
+    });
+
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await expect(page.getByTestId('settings-offline-banner')).toContainText("You're offline");
+    await expect(page.getByText(/Showing saved settings and cached data/i)).toBeVisible();
+    await expect(page.getByText('Google Drive sync')).toBeVisible();
+  });
 });
