@@ -1,5 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
+const DAY_SWITCH_TIMEOUT_MS = 500;
+
 function formatDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -52,7 +54,9 @@ test.describe('Diary swipe navigation', () => {
     await expect(dateLabel).toHaveText('Today');
 
     await page.mouse.up();
-    await expect(dateLabel).toHaveText(diaryDateLabel(dateOffset(1)));
+    await expect(dateLabel).toHaveText(diaryDateLabel(dateOffset(1)), {
+      timeout: DAY_SWITCH_TIMEOUT_MS,
+    });
   });
 
   test('switches adjacent days with horizontal swipes, including future days', async ({ page }) => {
@@ -65,13 +69,13 @@ test.describe('Diary swipe navigation', () => {
     await expect(dateLabel).toHaveText('Today');
 
     await swipe(page, swipeArea, 'right');
-    await expect(dateLabel).toHaveText('Yesterday');
+    await expect(dateLabel).toHaveText('Yesterday', { timeout: DAY_SWITCH_TIMEOUT_MS });
 
     await swipe(page, swipeArea, 'left');
-    await expect(dateLabel).toHaveText('Today');
+    await expect(dateLabel).toHaveText('Today', { timeout: DAY_SWITCH_TIMEOUT_MS });
 
     await swipe(page, swipeArea, 'left');
-    await expect(dateLabel).toHaveText(tomorrowLabel);
+    await expect(dateLabel).toHaveText(tomorrowLabel, { timeout: DAY_SWITCH_TIMEOUT_MS });
   });
 
   test('jumps to a picked date and keeps it after tab navigation', async ({ page }) => {
@@ -85,7 +89,9 @@ test.describe('Diary swipe navigation', () => {
     await page.getByTestId('diary-date-input').fill(pickedDateString);
     await page.getByRole('button', { name: /apply diary date/i }).click();
 
-    await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel);
+    await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel, {
+      timeout: DAY_SWITCH_TIMEOUT_MS,
+    });
 
     await page.getByRole('tab', { name: /settings/i }).click();
     await page.getByRole('tab', { name: /diary/i }).click();
