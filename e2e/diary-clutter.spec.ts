@@ -1,6 +1,27 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Diary information density', () => {
+  test('prioritizes add food and tucks meal secondary actions behind more', async ({ page }) => {
+    await page.goto('/');
+
+    const breakfastSection = page.getByTestId('meal-section-breakfast');
+    await expect(
+      breakfastSection.getByRole('button', { name: /add food from library to breakfast/i })
+    ).toBeVisible();
+    await expect(
+      breakfastSection.getByRole('button', { name: /more actions for breakfast/i })
+    ).toBeVisible();
+    await expect(
+      breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
+    ).toHaveCount(0);
+
+    await breakfastSection.getByRole('button', { name: /more actions for breakfast/i }).click();
+
+    await expect(
+      breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
+    ).toBeVisible();
+  });
+
   test('keeps secondary diary details collapsed until requested', async ({ page }) => {
     await page.goto('/');
 

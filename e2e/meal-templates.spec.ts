@@ -53,6 +53,10 @@ test.describe('Meal templates', () => {
 
     await page.goto('/');
 
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
     await page.getByRole('button', { name: /breakfast templates/i }).click();
     await expect(page.getByText('Breakfast Templates')).toBeVisible();
     await page.getByRole('button', { name: /edit protein snack/i }).click();
@@ -84,6 +88,10 @@ test.describe('Meal templates', () => {
     await page.getByText('Add to diary').last().click();
 
     await expect(page.getByText('Template Oats').first()).toBeVisible();
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
     await page.getByRole('button', { name: /save breakfast as template/i }).click();
     await page.getByRole('textbox', { name: /meal name input/i }).fill('Regular Breakfast');
     await page.getByText('Save Meal').click();
@@ -92,6 +100,10 @@ test.describe('Meal templates', () => {
 
     await page.getByRole('button', { name: /previous day/i }).click();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
     await page.getByRole('button', { name: /breakfast templates/i }).click();
     await expect(page.getByText('Breakfast Templates')).toBeVisible();
     await page.getByRole('button', { name: /log regular breakfast to breakfast/i }).click();
