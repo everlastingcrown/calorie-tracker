@@ -106,6 +106,10 @@ test.describe('Quick Add Calories', () => {
   test('meal quick-add button logs calories to that meal section', async ({ page }) => {
     await page.goto('/');
 
+    await page
+      .getByTestId('meal-section-lunch')
+      .getByRole('button', { name: /more actions/i })
+      .click();
     await page.getByRole('button', { name: /quick add calories to lunch/i }).click();
     await page.getByRole('textbox', { name: /calories input/i }).fill('222');
     await page.getByRole('textbox', { name: /label input/i }).fill('lunch quick calories');
