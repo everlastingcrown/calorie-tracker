@@ -42,6 +42,11 @@ test.describe('Serving units', () => {
 
     await expect(page.getByText('270 kcal intake')).toBeVisible();
     await expect(page.getByText(/2 tbsp/).first()).toBeVisible();
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /select serving unit milk/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+    await expect(page.getByText('= 30 kcal')).toBeVisible();
   });
 
   test('logs a branded food by serving count or grams', async ({ page }) => {

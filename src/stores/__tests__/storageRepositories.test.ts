@@ -9,6 +9,7 @@ const mockDiaryRepository = {
   findByDateRange: jest.fn(),
   findDailyNutritionByDateRange: jest.fn(),
   findDateBounds: jest.fn(),
+  findLastServingForFood: jest.fn(),
   update: jest.fn(),
 };
 
@@ -29,11 +30,10 @@ function loadStorageRepositories(
   jest.resetModules();
   let storageRepositories: typeof import('../storageRepositories');
   jest.isolateModules(() => {
-    const { Platform } = require('react-native') as typeof import('react-native');
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      get: () => platform,
-    });
+    jest.doMock('react-native', () => ({
+      __esModule: true,
+      Platform: { OS: platform },
+    }));
     jest.doMock('@/db/database', () => ({
       getDatabase: jest.fn(() => ({})),
     }));
@@ -63,5 +63,16 @@ describe('store storage repository factories', () => {
     expect(storage.providesNutritionTotals).toBe(true);
     expect(storage.findByDate('2026-06-21')).toEqual([entry]);
     expect(mockDiaryRepository.findByDate).toHaveBeenCalledWith('2026-06-21');
+  });
+
+  it('uses the native diary repository for last serving lookup', () => {
+    const { createDiaryEntryStorage } = loadStorageRepositories('android');
+    const lastServing = { quantityG: 30, servingQuantity: 2, servingUnit: 'tbsp' };
+    mockDiaryRepository.findLastServingForFood.mockReturnValue(lastServing);
+
+    const storage = createDiaryEntryStorage();
+
+    expect(storage.findLastServingForFood('food-1')).toEqual(lastServing);
+    expect(mockDiaryRepository.findLastServingForFood).toHaveBeenCalledWith('food-1');
   });
 });

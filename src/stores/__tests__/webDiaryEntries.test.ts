@@ -2,6 +2,7 @@ import {
   addWebDiaryEntry,
   clearWebDiaryEntriesForTests,
   findAllWebEntries,
+  findLastWebServingForFood,
   findWebEntriesByDate,
   findWebEntriesByDateRange,
   removeWebDiaryEntry,
@@ -82,6 +83,29 @@ describe('webDiaryEntries', () => {
 
     removeWebDiaryEntry('entry-1');
     expect(findWebEntriesByDateRange('2026-04-08', '2026-04-14')).toEqual([]);
+  });
+
+  it('finds the latest serving used for a food', () => {
+    addWebDiaryEntry({
+      ...entry('first', '2026-04-14', '2026-04-14T08:00:00.000Z'),
+      foodId: 'food-1',
+      quantityG: 240,
+      servingQuantity: 1,
+      servingUnit: 'cup',
+    });
+    addWebDiaryEntry({
+      ...entry('latest', '2026-04-14', '2026-04-14T18:00:00.000Z'),
+      foodId: 'food-1',
+      quantityG: 30,
+      servingQuantity: 2,
+      servingUnit: 'tbsp',
+    });
+
+    expect(findLastWebServingForFood('food-1')).toEqual({
+      quantityG: 30,
+      servingQuantity: 2,
+      servingUnit: 'tbsp',
+    });
   });
 
   it('loads persisted entries after the module is reloaded', () => {

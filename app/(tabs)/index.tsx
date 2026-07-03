@@ -473,6 +473,7 @@ export default function DiaryScreen() {
     updateEntry,
     loadWeeklyData,
     prefetchWeeklyData,
+    getLastServingForFood,
   } = useDiaryStore();
   const {
     foods,
@@ -1783,9 +1784,28 @@ export default function DiaryScreen() {
     setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
+    const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
+    const foodForServing = savedFood ?? food;
+    const lastServing = getLastServingForFood(foodForServing.id);
+    const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(foodForServing);
     setSelectedLibraryFood(food);
-    setLibraryFoodUnit(defaultServingUnit(food));
-    setLibraryFoodQuantity(defaultServingInputString(food));
+    setLibraryFoodUnit(servingUnit);
+    setLibraryFoodQuantity(
+      lastServing?.servingQuantity != null && lastServing.servingQuantity > 0
+        ? formatServingQuantity(lastServing.servingQuantity)
+        : lastServing
+          ? formatServingQuantity(
+              servingQuantityFromGrams({
+                foodName: foodForServing.name,
+                quantityG: lastServing.quantityG,
+                unit: servingUnit,
+                servingSizeG: foodForServing.servingSizeG,
+                servingUnit: foodForServing.servingUnit,
+                servingWeightsG: foodForServing.servingWeightsG,
+              })
+            )
+          : defaultServingInputString(foodForServing)
+    );
   }
 
   function handleAddLibraryFood() {

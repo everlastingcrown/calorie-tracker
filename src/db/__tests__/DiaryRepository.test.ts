@@ -148,6 +148,37 @@ describe('DiaryRepository', () => {
     });
   });
 
+  describe('findLastServingForFood', () => {
+    it('returns the most recently logged serving for a food', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        id: mockEntry.id,
+        food_id: mockEntry.foodId,
+        date: mockEntry.date,
+        meal_type: mockEntry.mealType,
+        quantity_g: mockEntry.quantityG,
+        serving_quantity: mockEntry.servingQuantity,
+        serving_unit: mockEntry.servingUnit,
+        created_at: mockEntry.createdAt,
+      });
+
+      expect(repo.findLastServingForFood(mockEntry.foodId)).toEqual({
+        quantityG: mockEntry.quantityG,
+        servingQuantity: mockEntry.servingQuantity,
+        servingUnit: mockEntry.servingUnit,
+      });
+      expect(mockDb.getFirstSync).toHaveBeenCalledWith(
+        expect.stringContaining('ORDER BY created_at DESC'),
+        [mockEntry.foodId]
+      );
+    });
+
+    it('returns null when the food has no diary entries', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue(null);
+
+      expect(repo.findLastServingForFood('unused-food')).toBeNull();
+    });
+  });
+
   describe('findDailyNutritionByDateRange', () => {
     it('returns daily nutrition totals grouped by date', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([

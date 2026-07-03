@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { getDatabase } from '@/db/database';
 import { BurnRepository } from '@/db/repositories/BurnRepository';
-import { DiaryRepository } from '@/db/repositories/DiaryRepository';
+import { DiaryRepository, type LastFoodServing } from '@/db/repositories/DiaryRepository';
 import { FoodRepository } from '@/db/repositories/FoodRepository';
 import { MealComboRepository } from '@/db/repositories/MealComboRepository';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
@@ -20,6 +20,7 @@ import {
   addWebDiaryEntry,
   clearWebDiaryEntries,
   findAllWebEntries,
+  findLastWebServingForFood,
   findWebEntriesByDate,
   findWebEntriesByDateRange,
   removeWebDiaryEntry,
@@ -62,6 +63,7 @@ export interface DiaryEntryStorage {
   findByDate(date: string): DiaryEntry[];
   findByDateRange(startDate: string, endDate: string): DiaryEntry[];
   findDailyNutritionByDateRange(startDate: string, endDate: string): DailyNutritionTotal[];
+  findLastServingForFood(foodId: string): LastFoodServing | null;
   update(entry: DiaryEntry): void;
   delete(id: string): void;
   deleteAll(): void;
@@ -184,6 +186,10 @@ class WebDiaryEntryStorage implements DiaryEntryStorage {
     return emptyDailyNutritionTotals();
   }
 
+  findLastServingForFood(foodId: string): LastFoodServing | null {
+    return findLastWebServingForFood(foodId);
+  }
+
   update(entry: DiaryEntry): void {
     updateWebDiaryEntry(entry);
   }
@@ -278,6 +284,10 @@ class NativeDiaryEntryStorage implements DiaryEntryStorage {
 
   findDailyNutritionByDateRange(startDate: string, endDate: string): DailyNutritionTotal[] {
     return this.repository().findDailyNutritionByDateRange(startDate, endDate);
+  }
+
+  findLastServingForFood(foodId: string): LastFoodServing | null {
+    return this.repository().findLastServingForFood(foodId);
   }
 
   update(entry: DiaryEntry): void {
