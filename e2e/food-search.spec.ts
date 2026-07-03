@@ -163,12 +163,25 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('No foods found')).toHaveCount(0);
   });
 
-  test('dismisses focused food quantity input after adding a search result', async ({ page }) => {
+  test('dismisses focused food inputs during the search result add flow', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);
 
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('banana cavendish');
+    await expect(searchInput).toBeFocused();
     await page.getByRole('button', { name: /select banana, cavendish, peeled, raw/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /search food databases/i })).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => document.activeElement?.getAttribute('aria-label') !== 'Search food databases'
+          ),
+        { message: 'search input should not keep focus after selecting food' }
+      )
+      .toBe(true);
 
     const quantityInput = page.getByRole('textbox', { name: /library food quantity/i });
     await quantityInput.focus();
