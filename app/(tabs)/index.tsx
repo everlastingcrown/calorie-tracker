@@ -1782,6 +1782,7 @@ export default function DiaryScreen() {
   }
 
   function selectLibraryFood(food: Food) {
+    Keyboard.dismiss();
     setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
@@ -3932,224 +3933,228 @@ export default function DiaryScreen() {
               </TouchableOpacity>
             </View>
 
-            <ClearableSearchInput
-              containerClassName="relative mb-1"
-              inputClassName="bg-gray-100 dark:bg-gray-700 rounded-xl pl-4 pr-11 py-2 text-gray-900 dark:text-gray-50"
-              placeholder="Search foods"
-              placeholderTextColor="#9ca3af"
-              value={libraryFoodQuery}
-              onChangeText={handleLibraryFoodQueryChange}
-              autoCapitalize="none"
-              returnKeyType="done"
-              accessibilityLabel="Search food databases"
-              clearAccessibilityLabel="Clear food search"
-              clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
-            />
-            <TouchableOpacity
-              onPress={toggleLibraryFilters}
-              className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-              accessibilityRole="button"
-              accessibilityLabel={`${showLibraryFilters ? 'Hide' : 'Show'} food search options`}
-              testID="food-library-filter-toggle"
-            >
-              <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
-                {libraryFilterToggleLabel}
-              </Text>
-            </TouchableOpacity>
-            {showLibraryFilters && (
-              <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
-                <View className="flex-row items-center mb-2">
-                  <Text className="text-xs text-gray-500 dark:text-gray-400 flex-1 mr-2">
-                    Local results appear first.
-                  </Text>
-                  {showLibraryOnlineSearchButton && (
-                    <TouchableOpacity
-                      onPress={submitLibraryFoodSearch}
-                      disabled={librarySearchLoading}
-                      className={`rounded-lg px-3 py-1${librarySearchLoading ? ' bg-gray-300 dark:bg-gray-700' : ' bg-emerald-500'}`}
-                      accessibilityRole="button"
-                      accessibilityLabel="Search online food databases"
-                    >
-                      <Text className="text-white text-xs font-semibold">Search online</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  className="mb-2"
-                  style={libraryFoodFilterStripStyle()}
-                  contentContainerStyle={libraryFoodFilterStripContentStyle()}
-                  testID="food-library-filter-strip"
-                >
-                  {(['all'] as const).map((sourceFilter) => {
-                    const selected = libraryFoodSourceFilter === sourceFilter;
-                    return (
-                      <TouchableOpacity
-                        key={sourceFilter}
-                        onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                        className={`rounded-full px-3 py-1 border${
-                          selected
-                            ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                            : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                        }`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                      >
-                        <Text
-                          className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                          numberOfLines={1}
-                        >
-                          {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  {FOOD_LIBRARY_CATEGORIES.map((category) => {
-                    const selected = libraryFoodCategoryFilter === category;
-                    return (
-                      <TouchableOpacity
-                        key={category}
-                        onPress={() => handleLibraryCategoryFilterChange(category)}
-                        className={`rounded-full px-3 py-1 border ml-2${
-                          selected
-                            ? ' bg-emerald-500 border-emerald-500'
-                            : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                        }`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${selected ? 'Clear' : 'Filter by'} ${category}`}
-                      >
-                        <Text
-                          className={`text-xs font-semibold${
-                            selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'
-                          }`}
-                        >
-                          {category}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
-                    const selected = libraryFoodSourceFilter === sourceFilter;
-                    return (
-                      <TouchableOpacity
-                        key={sourceFilter}
-                        onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                        className={`rounded-full px-3 py-1 border ml-2${
-                          selected
-                            ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                            : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                        }`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                      >
-                        <Text
-                          className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                          numberOfLines={1}
-                        >
-                          {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  <TouchableOpacity
-                    onPress={() => setShowLibrarySortMenu((visible) => !visible)}
-                    className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
-                    accessibilityRole="button"
-                    accessibilityLabel={`Sort food library by ${FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}`}
-                  >
-                    <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
-                      Sort: {FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}
-                    </Text>
-                  </TouchableOpacity>
-                </ScrollView>
-                {countryCode && (
-                  <View className="flex-row bg-white dark:bg-gray-700 rounded-lg p-1">
-                    <TouchableOpacity
-                      onPress={() => handleLibraryCountryFilterChange(false)}
-                      className={`flex-1 rounded-md py-1.5 items-center${!libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
-                      accessibilityRole="button"
-                      accessibilityLabel="Show foods from all countries"
-                    >
-                      <Text
-                        className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-500 dark:text-gray-300' : ' text-gray-900 dark:text-gray-50'}`}
-                        numberOfLines={1}
-                      >
-                        All countries
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleLibraryCountryFilterChange(true)}
-                      className={`flex-1 rounded-md py-1.5 items-center${libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Show ${countryCode} foods only`}
-                    >
-                      <Text
-                        className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-900 dark:text-gray-50' : ' text-gray-500 dark:text-gray-300'}`}
-                        numberOfLines={1}
-                      >
-                        {countryCode} only
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-            )}
-            {showLibrarySortMenu && (
-              <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-                {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (
-                  <TouchableOpacity
-                    key={sort}
-                    onPress={() => handleLibrarySortChange(sort)}
-                    className={`px-3 py-2.5${libraryFoodSort === sort ? ' bg-emerald-50 dark:bg-gray-700' : ' bg-white dark:bg-gray-800'}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Sort by ${FOOD_LIBRARY_SORT_LABELS[sort]}`}
-                  >
-                    <Text
-                      className={`text-sm font-semibold${libraryFoodSort === sort ? ' text-emerald-600' : ' text-gray-700 dark:text-gray-200'}`}
-                    >
-                      {FOOD_LIBRARY_SORT_LABELS[sort]}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-            {libraryActiveFilterChips.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                className="mb-2"
-                style={libraryFoodActiveFilterStripStyle()}
-                contentContainerStyle={libraryFoodActiveFilterStripContentStyle()}
-                testID="food-library-active-filter-strip"
-              >
-                {libraryActiveFilterChips.map((chip) => (
-                  <TouchableOpacity
-                    key={chip.id}
-                    onPress={chip.onClear}
-                    className="flex-row items-center bg-emerald-50 dark:bg-gray-700 rounded-full px-3 py-1.5 mr-2 mb-2"
-                    accessibilityRole="button"
-                    accessibilityLabel={`Clear ${chip.label} filter`}
-                  >
-                    <Text className="text-emerald-700 dark:text-emerald-300 text-xs font-semibold mr-1">
-                      {chip.label}
-                    </Text>
-                    <Text className="text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                      {'✕'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+            {!selectedLibraryFood && (
+              <>
+                <ClearableSearchInput
+                  containerClassName="relative mb-1"
+                  inputClassName="bg-gray-100 dark:bg-gray-700 rounded-xl pl-4 pr-11 py-2 text-gray-900 dark:text-gray-50"
+                  placeholder="Search foods"
+                  placeholderTextColor="#9ca3af"
+                  value={libraryFoodQuery}
+                  onChangeText={handleLibraryFoodQueryChange}
+                  autoCapitalize="none"
+                  returnKeyType="done"
+                  accessibilityLabel="Search food databases"
+                  clearAccessibilityLabel="Clear food search"
+                  clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
+                />
                 <TouchableOpacity
-                  onPress={clearLibraryFoodFilters}
-                  className="rounded-full px-3 py-1.5 mb-2"
+                  onPress={toggleLibraryFilters}
+                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                   accessibilityRole="button"
-                  accessibilityLabel="Clear all food library filters"
+                  accessibilityLabel={`${showLibraryFilters ? 'Hide' : 'Show'} food search options`}
+                  testID="food-library-filter-toggle"
                 >
-                  <Text className="text-gray-500 dark:text-gray-300 text-xs font-semibold">
-                    Clear all
+                  <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                    {libraryFilterToggleLabel}
                   </Text>
                 </TouchableOpacity>
-              </ScrollView>
+                {showLibraryFilters && (
+                  <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
+                    <View className="flex-row items-center mb-2">
+                      <Text className="text-xs text-gray-500 dark:text-gray-400 flex-1 mr-2">
+                        Local results appear first.
+                      </Text>
+                      {showLibraryOnlineSearchButton && (
+                        <TouchableOpacity
+                          onPress={submitLibraryFoodSearch}
+                          disabled={librarySearchLoading}
+                          className={`rounded-lg px-3 py-1${librarySearchLoading ? ' bg-gray-300 dark:bg-gray-700' : ' bg-emerald-500'}`}
+                          accessibilityRole="button"
+                          accessibilityLabel="Search online food databases"
+                        >
+                          <Text className="text-white text-xs font-semibold">Search online</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      className="mb-2"
+                      style={libraryFoodFilterStripStyle()}
+                      contentContainerStyle={libraryFoodFilterStripContentStyle()}
+                      testID="food-library-filter-strip"
+                    >
+                      {(['all'] as const).map((sourceFilter) => {
+                        const selected = libraryFoodSourceFilter === sourceFilter;
+                        return (
+                          <TouchableOpacity
+                            key={sourceFilter}
+                            onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
+                            className={`rounded-full px-3 py-1 border${
+                              selected
+                                ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
+                          >
+                            <Text
+                              className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
+                              numberOfLines={1}
+                            >
+                              {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      {FOOD_LIBRARY_CATEGORIES.map((category) => {
+                        const selected = libraryFoodCategoryFilter === category;
+                        return (
+                          <TouchableOpacity
+                            key={category}
+                            onPress={() => handleLibraryCategoryFilterChange(category)}
+                            className={`rounded-full px-3 py-1 border ml-2${
+                              selected
+                                ? ' bg-emerald-500 border-emerald-500'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${selected ? 'Clear' : 'Filter by'} ${category}`}
+                          >
+                            <Text
+                              className={`text-xs font-semibold${
+                                selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'
+                              }`}
+                            >
+                              {category}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
+                        const selected = libraryFoodSourceFilter === sourceFilter;
+                        return (
+                          <TouchableOpacity
+                            key={sourceFilter}
+                            onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
+                            className={`rounded-full px-3 py-1 border ml-2${
+                              selected
+                                ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
+                          >
+                            <Text
+                              className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
+                              numberOfLines={1}
+                            >
+                              {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      <TouchableOpacity
+                        onPress={() => setShowLibrarySortMenu((visible) => !visible)}
+                        className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sort food library by ${FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}`}
+                      >
+                        <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                          Sort: {FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}
+                        </Text>
+                      </TouchableOpacity>
+                    </ScrollView>
+                    {countryCode && (
+                      <View className="flex-row bg-white dark:bg-gray-700 rounded-lg p-1">
+                        <TouchableOpacity
+                          onPress={() => handleLibraryCountryFilterChange(false)}
+                          className={`flex-1 rounded-md py-1.5 items-center${!libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
+                          accessibilityRole="button"
+                          accessibilityLabel="Show foods from all countries"
+                        >
+                          <Text
+                            className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-500 dark:text-gray-300' : ' text-gray-900 dark:text-gray-50'}`}
+                            numberOfLines={1}
+                          >
+                            All countries
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleLibraryCountryFilterChange(true)}
+                          className={`flex-1 rounded-md py-1.5 items-center${libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Show ${countryCode} foods only`}
+                        >
+                          <Text
+                            className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-900 dark:text-gray-50' : ' text-gray-500 dark:text-gray-300'}`}
+                            numberOfLines={1}
+                          >
+                            {countryCode} only
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                )}
+                {showLibrarySortMenu && (
+                  <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+                    {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (
+                      <TouchableOpacity
+                        key={sort}
+                        onPress={() => handleLibrarySortChange(sort)}
+                        className={`px-3 py-2.5${libraryFoodSort === sort ? ' bg-emerald-50 dark:bg-gray-700' : ' bg-white dark:bg-gray-800'}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sort by ${FOOD_LIBRARY_SORT_LABELS[sort]}`}
+                      >
+                        <Text
+                          className={`text-sm font-semibold${libraryFoodSort === sort ? ' text-emerald-600' : ' text-gray-700 dark:text-gray-200'}`}
+                        >
+                          {FOOD_LIBRARY_SORT_LABELS[sort]}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+                {libraryActiveFilterChips.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    className="mb-2"
+                    style={libraryFoodActiveFilterStripStyle()}
+                    contentContainerStyle={libraryFoodActiveFilterStripContentStyle()}
+                    testID="food-library-active-filter-strip"
+                  >
+                    {libraryActiveFilterChips.map((chip) => (
+                      <TouchableOpacity
+                        key={chip.id}
+                        onPress={chip.onClear}
+                        className="flex-row items-center bg-emerald-50 dark:bg-gray-700 rounded-full px-3 py-1.5 mr-2 mb-2"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Clear ${chip.label} filter`}
+                      >
+                        <Text className="text-emerald-700 dark:text-emerald-300 text-xs font-semibold mr-1">
+                          {chip.label}
+                        </Text>
+                        <Text className="text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                          {'✕'}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                    <TouchableOpacity
+                      onPress={clearLibraryFoodFilters}
+                      className="rounded-full px-3 py-1.5 mb-2"
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear all food library filters"
+                    >
+                      <Text className="text-gray-500 dark:text-gray-300 text-xs font-semibold">
+                        Clear all
+                      </Text>
+                    </TouchableOpacity>
+                  </ScrollView>
+                )}
+              </>
             )}
             {selectedLibraryFood ? (
               <>
