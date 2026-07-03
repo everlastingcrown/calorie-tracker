@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { LastFoodServing } from '@/db/repositories/DiaryRepository';
 import { createDiaryEntryStorage } from '@/stores/storageRepositories';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { isInWeek, localDateString, weekStartDate } from '@/utils/date';
@@ -22,6 +23,7 @@ interface DiaryState {
   loadWeeklyData: (endDate: string) => void;
   prefetchWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
+  getLastServingForFood: (foodId: string) => LastFoodServing | null;
 }
 
 const diaryEntryStorage = createDiaryEntryStorage();
@@ -187,4 +189,5 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
       historyLoaded: true,
     });
   },
+  getLastServingForFood: (foodId) => diaryEntryStorage.findLastServingForFood(foodId),
 }));

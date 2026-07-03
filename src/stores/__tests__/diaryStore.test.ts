@@ -8,6 +8,7 @@ const mockDiaryRepository = {
   findByDate: jest.fn(),
   findByDateRange: jest.fn(),
   findDateBounds: jest.fn(),
+  findLastServingForFood: jest.fn(),
   update: jest.fn(),
 };
 
@@ -105,6 +106,15 @@ describe('diaryStore history data', () => {
     expect(useDiaryStore.getState().historyNutritionTotals).toEqual([]);
     expect(mockDiaryRepository.findDateBounds).not.toHaveBeenCalled();
     expect(mockDiaryRepository.findDailyNutritionByDateRange).not.toHaveBeenCalled();
+  });
+
+  it('returns the last logged serving for a native food', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const lastServing = { quantityG: 30, servingQuantity: 2, servingUnit: 'tbsp' };
+    mockDiaryRepository.findLastServingForFood.mockReturnValue(lastServing);
+
+    expect(useDiaryStore.getState().getLastServingForFood('food-1')).toEqual(lastServing);
+    expect(mockDiaryRepository.findLastServingForFood).toHaveBeenCalledWith('food-1');
   });
 
   it('prefetches a day without changing the selected diary date', () => {

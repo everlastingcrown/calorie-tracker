@@ -34,6 +34,22 @@ export function findAllWebEntries(): DiaryEntry[] {
   return entriesForWeek(webEntries, '0000-01-01', '9999-12-31');
 }
 
+export function findLastWebServingForFood(foodId: string): {
+  quantityG: number;
+  servingQuantity: number | null;
+  servingUnit: DiaryEntry['servingUnit'];
+} | null {
+  const [entry] = webEntries
+    .filter((currentEntry) => currentEntry.foodId === foodId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (!entry) return null;
+  return {
+    quantityG: entry.quantityG,
+    servingQuantity: entry.servingQuantity ?? null,
+    servingUnit: entry.servingUnit ?? null,
+  };
+}
+
 export function addWebDiaryEntry(entry: DiaryEntry): void {
   webEntries = [...webEntries, entry];
   writeWebStorageArray(STORAGE_KEY, webEntries);

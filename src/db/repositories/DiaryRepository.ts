@@ -21,6 +21,12 @@ interface DailyNutritionRow {
   fat: number;
 }
 
+export interface LastFoodServing {
+  quantityG: number;
+  servingQuantity: number | null;
+  servingUnit: DiaryEntry['servingUnit'];
+}
+
 function rowToEntry(row: DiaryRow): DiaryEntry {
   return {
     id: row.id,
@@ -123,6 +129,25 @@ export class DiaryRepository {
         'SELECT * FROM diary_entries ORDER BY date ASC, created_at ASC'
       );
       return rows.map(rowToEntry);
+    });
+  }
+
+  findLastServingForFood(foodId: string): LastFoodServing | null {
+    return withDatabaseErrorHandling('load last food serving', () => {
+      const row = this.db.getFirstSync<DiaryRow>(
+        `SELECT *
+         FROM diary_entries
+         WHERE food_id = ?
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [foodId]
+      );
+      if (!row) return null;
+      return {
+        quantityG: row.quantity_g,
+        servingQuantity: row.serving_quantity,
+        servingUnit: row.serving_unit as DiaryEntry['servingUnit'],
+      };
     });
   }
 
