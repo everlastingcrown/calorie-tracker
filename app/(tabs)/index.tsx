@@ -10,6 +10,7 @@ import {
   TextInput,
   Modal,
   Alert,
+  Keyboard,
   Platform,
   ActivityIndicator,
   Animated,
@@ -1848,6 +1849,7 @@ export default function DiaryScreen() {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
     }
+    Keyboard.dismiss();
     setShowLibraryFoodModal(false);
     setSelectedLibraryFood(null);
   }
