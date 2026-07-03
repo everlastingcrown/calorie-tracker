@@ -7,6 +7,7 @@ import {
   servingDescription,
   servingDescriptionQualityLabel,
   servingQualityLabelForUnit,
+  servingQuantityFromGrams,
   servingQuantityToGrams,
 } from './foodServing';
 
@@ -75,6 +76,31 @@ describe('servingQuantityToGrams', () => {
         servingWeightsG: { cup: 42 },
       })
     ).toBe(84);
+  });
+});
+
+describe('servingQuantityFromGrams', () => {
+  it('converts stored grams back to a source serving quantity', () => {
+    expect(
+      servingQuantityFromGrams({
+        foodName: 'Protein bar',
+        quantityG: 67.5,
+        unit: 'serving',
+        servingSizeG: 45,
+        servingUnit: 'serving',
+        servingWeightsG: { serving: 45 },
+      })
+    ).toBe(1.5);
+  });
+
+  it('keeps grams unchanged for gram fallback entries', () => {
+    expect(
+      servingQuantityFromGrams({
+        foodName: 'Unknown food',
+        quantityG: 80,
+        unit: 'g',
+      })
+    ).toBe(80);
   });
 });
 

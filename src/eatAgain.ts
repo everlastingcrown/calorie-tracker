@@ -1,5 +1,5 @@
-import type { DiaryEntry, Food } from './types';
-import { defaultServingQuantityString } from './foodServing';
+import type { DiaryEntry, Food, ServingUnit } from './types';
+import { defaultServingQuantity, defaultServingUnit, servingQuantityToGrams } from './foodServing';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -16,6 +16,18 @@ export interface RecentMealGroup {
 export interface EatAgainItem {
   entry: EnrichedEntry;
   quantityStr: string;
+  unit: ServingUnit;
+}
+
+function servingQuantityStringForEntry(entry: EnrichedEntry): string {
+  if (entry.servingQuantity != null && entry.servingQuantity > 0) {
+    return String(entry.servingQuantity);
+  }
+  return String(defaultServingQuantity(entry.food));
+}
+
+function servingUnitForEntry(entry: EnrichedEntry): ServingUnit {
+  return entry.servingUnit ?? defaultServingUnit(entry.food);
 }
 
 export function recentMealGroups(
@@ -58,7 +70,8 @@ export function selectGroupToRepeat(group: RecentMealGroup): {
   return {
     items: group.entries.map((entry) => ({
       entry,
-      quantityStr: defaultServingQuantityString(entry.food),
+      quantityStr: servingQuantityStringForEntry(entry),
+      unit: servingUnitForEntry(entry),
     })),
     targetMealType: group.mealType,
     step: 'confirm',
@@ -79,15 +92,28 @@ export function handleConfirmEatAgain({
   generateId: () => string;
 }): DiaryEntry[] {
   const validItems = items.filter(({ quantityStr }) => {
-    const quantityG = parseFloat(quantityStr);
-    return !isNaN(quantityG) && quantityG > 0;
+    const servingQuantity = parseFloat(quantityStr);
+    return !isNaN(servingQuantity) && servingQuantity > 0;
   });
-  return validItems.map(({ entry, quantityStr }) => ({
-    id: generateId(),
-    foodId: entry.foodId,
-    date: selectedDate,
-    mealType: targetMealType,
-    quantityG: parseFloat(quantityStr),
-    createdAt: now,
-  }));
+  return validItems.map(({ entry, quantityStr, unit }) => {
+    const servingQuantity = parseFloat(quantityStr);
+    const servingUnit = unit ?? defaultServingUnit(entry.food);
+    return {
+      id: generateId(),
+      foodId: entry.foodId,
+      date: selectedDate,
+      mealType: targetMealType,
+      quantityG: servingQuantityToGrams({
+        foodName: entry.food.name,
+        quantity: servingQuantity,
+        unit: servingUnit,
+        servingSizeG: entry.food.servingSizeG,
+        servingUnit: entry.food.servingUnit,
+        servingWeightsG: entry.food.servingWeightsG,
+      }),
+      servingQuantity,
+      servingUnit,
+      createdAt: now,
+    };
+  });
 }

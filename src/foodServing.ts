@@ -116,6 +116,26 @@ export function servingGramsForUnit(foodName: string, unit: ServingUnit): number
   return servingReferenceGramsForUnit(foodName, unit) ?? DEFAULT_SERVING_SIZE_G;
 }
 
+export function servingGramsPerUnit({
+  foodName,
+  unit,
+  servingSizeG,
+  servingUnit,
+  servingWeightsG,
+}: {
+  foodName: string;
+  unit: ServingUnit;
+  servingSizeG?: number | null;
+  servingUnit?: ServingUnit | null;
+  servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
+}): number {
+  if (unit === 'g') return 1;
+  const sourceUnitGrams = servingWeightsG?.[unit];
+  if (sourceUnitGrams != null && sourceUnitGrams > 0) return sourceUnitGrams;
+  if (servingUnit === unit && servingSizeG != null && servingSizeG > 0) return servingSizeG;
+  return servingGramsForUnit(foodName, unit);
+}
+
 export function servingQuantityToGrams({
   foodName,
   quantity,
@@ -132,13 +152,44 @@ export function servingQuantityToGrams({
   servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
 }): number {
   if (unit === 'g') return quantity;
-  const sourceUnitGrams = servingWeightsG?.[unit];
-  if (sourceUnitGrams != null && sourceUnitGrams > 0) return quantity * sourceUnitGrams;
-  const gramsPerUnit =
-    servingUnit === unit && servingSizeG != null && servingSizeG > 0
-      ? servingSizeG
-      : servingGramsForUnit(foodName, unit);
-  return quantity * gramsPerUnit;
+  return (
+    quantity *
+    servingGramsPerUnit({
+      foodName,
+      unit,
+      servingSizeG,
+      servingUnit,
+      servingWeightsG,
+    })
+  );
+}
+
+export function servingQuantityFromGrams({
+  foodName,
+  quantityG,
+  unit,
+  servingSizeG,
+  servingUnit,
+  servingWeightsG,
+}: {
+  foodName: string;
+  quantityG: number;
+  unit: ServingUnit;
+  servingSizeG?: number | null;
+  servingUnit?: ServingUnit | null;
+  servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
+}): number {
+  if (unit === 'g') return quantityG;
+  return (
+    quantityG /
+    servingGramsPerUnit({
+      foodName,
+      unit,
+      servingSizeG,
+      servingUnit,
+      servingWeightsG,
+    })
+  );
 }
 
 export function servingCalories(

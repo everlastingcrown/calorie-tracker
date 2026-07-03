@@ -122,9 +122,11 @@ import {
   defaultServingQuantityG,
   defaultServingUnit,
   formatServingAmount,
+  formatServingQuantity,
   servingCalories,
   servingDescription,
   servingDescriptionQualityLabel,
+  servingQuantityFromGrams,
   servingQuantityToGrams,
   servingUnitDisplayLabel,
   servingUnitLabel,
@@ -325,6 +327,12 @@ interface EnrichedCombo extends MealCombo {
   totalCalories: number;
 }
 
+interface AdjustableMealItem {
+  food: Food;
+  quantityStr: string;
+  unit: ServingUnit;
+}
+
 interface AddForm {
   name: string;
   calories: string;
@@ -340,6 +348,94 @@ interface QuickAddForm {
   calories: string;
   label: string;
   mealType: MealType;
+}
+
+function adjustableMealItemFromFood(food: Food, quantityG?: number): AdjustableMealItem {
+  const unit = defaultServingUnit(food);
+  const quantity =
+    quantityG != null
+      ? servingQuantityFromGrams({
+          foodName: food.name,
+          quantityG,
+          unit,
+          servingSizeG: food.servingSizeG,
+          servingUnit: food.servingUnit,
+          servingWeightsG: food.servingWeightsG,
+        })
+      : parseFloat(defaultServingInputString(food));
+  return {
+    food,
+    quantityStr: formatServingQuantity(quantity),
+    unit,
+  };
+}
+
+function adjustableMealItemToGrams(item: AdjustableMealItem): number | null {
+  const servingQuantity = parseFloat(item.quantityStr);
+  if (isNaN(servingQuantity) || servingQuantity <= 0) return null;
+  return servingQuantityToGrams({
+    foodName: item.food.name,
+    quantity: servingQuantity,
+    unit: item.unit,
+    servingSizeG: item.food.servingSizeG,
+    servingUnit: item.food.servingUnit,
+    servingWeightsG: item.food.servingWeightsG,
+  });
+}
+
+function convertAdjustableMealItemUnit(
+  item: AdjustableMealItem,
+  unit: ServingUnit
+): AdjustableMealItem {
+  if (item.unit === unit) return item;
+  const currentQuantityG = adjustableMealItemToGrams(item);
+  if (currentQuantityG == null) {
+    return { ...item, unit };
+  }
+  return {
+    ...item,
+    quantityStr: formatServingQuantity(
+      servingQuantityFromGrams({
+        foodName: item.food.name,
+        quantityG: currentQuantityG,
+        unit,
+        servingSizeG: item.food.servingSizeG,
+        servingUnit: item.food.servingUnit,
+        servingWeightsG: item.food.servingWeightsG,
+      })
+    ),
+    unit,
+  };
+}
+
+function convertEatAgainItemUnit(item: EatAgainItem, unit: ServingUnit): EatAgainItem {
+  if (item.unit === unit) return item;
+  const servingQuantity = parseFloat(item.quantityStr);
+  if (isNaN(servingQuantity) || servingQuantity <= 0) {
+    return { ...item, unit };
+  }
+  const currentQuantityG = servingQuantityToGrams({
+    foodName: item.entry.food.name,
+    quantity: servingQuantity,
+    unit: item.unit,
+    servingSizeG: item.entry.food.servingSizeG,
+    servingUnit: item.entry.food.servingUnit,
+    servingWeightsG: item.entry.food.servingWeightsG,
+  });
+  return {
+    ...item,
+    quantityStr: formatServingQuantity(
+      servingQuantityFromGrams({
+        foodName: item.entry.food.name,
+        quantityG: currentQuantityG,
+        unit,
+        servingSizeG: item.entry.food.servingSizeG,
+        servingUnit: item.entry.food.servingUnit,
+        servingWeightsG: item.entry.food.servingWeightsG,
+      })
+    ),
+    unit,
+  };
 }
 
 interface ExerciseForm {
@@ -547,10 +643,10 @@ export default function DiaryScreen() {
   const [templateTargetMealType, setTemplateTargetMealType] = useState<MealType | null>(null);
   const [logComboId, setLogComboId] = useState<string | null>(null);
   const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
-  const [logComboQuantities, setLogComboQuantities] = useState<string[]>([]);
+  const [logComboItems, setLogComboItems] = useState<AdjustableMealItem[]>([]);
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
   const [editComboName, setEditComboName] = useState('');
-  const [editComboItems, setEditComboItems] = useState<{ food: Food; quantityStr: string }[]>([]);
+  const [editComboItems, setEditComboItems] = useState<AdjustableMealItem[]>([]);
   const [pickerQuery, setPickerQuery] = useState('');
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
@@ -1916,7 +2012,20 @@ export default function DiaryScreen() {
     setEditComboItems(
       mealEntries.map((entry) => ({
         food: entry.food,
-        quantityStr: entry.quantityG.toString(),
+        quantityStr:
+          entry.servingQuantity != null && entry.servingQuantity > 0
+            ? formatServingQuantity(entry.servingQuantity)
+            : formatServingQuantity(
+                servingQuantityFromGrams({
+                  foodName: entry.food.name,
+                  quantityG: entry.quantityG,
+                  unit: defaultServingUnit(entry.food),
+                  servingSizeG: entry.food.servingSizeG,
+                  servingUnit: entry.food.servingUnit,
+                  servingWeightsG: entry.food.servingWeightsG,
+                })
+              ),
+        unit: entry.servingUnit ?? defaultServingUnit(entry.food),
       }))
     );
     setMealCombosStep('edit');
@@ -1926,7 +2035,9 @@ export default function DiaryScreen() {
   function openLogCombo(combo: EnrichedCombo) {
     setTemplateTargetMealType(null);
     setLogComboId(combo.id);
-    setLogComboQuantities(combo.items.map((i) => i.quantityG.toString()));
+    setLogComboItems(
+      combo.items.map((item) => adjustableMealItemFromFood(item.food, item.quantityG))
+    );
     setLogComboMealType('breakfast');
     setMealCombosStep('log');
     setShowMealCombosModal(true);
@@ -1937,12 +2048,23 @@ export default function DiaryScreen() {
     const now = new Date().toISOString();
     try {
       for (const item of combo.items) {
+        const servingUnit = defaultServingUnit(item.food);
+        const servingQuantity = servingQuantityFromGrams({
+          foodName: item.food.name,
+          quantityG: item.quantityG,
+          unit: servingUnit,
+          servingSizeG: item.food.servingSizeG,
+          servingUnit: item.food.servingUnit,
+          servingWeightsG: item.food.servingWeightsG,
+        });
         addEntry({
           id: generateId(),
           foodId: item.foodId,
           date: selectedDate,
           mealType,
           quantityG: item.quantityG,
+          servingQuantity,
+          servingUnit,
           createdAt: now,
         });
       }
@@ -1958,17 +2080,18 @@ export default function DiaryScreen() {
   function handleLogCombo() {
     if (!logCombo) return;
     const now = new Date().toISOString();
-    for (let i = 0; i < logCombo.items.length; i++) {
-      const item = logCombo.items[i];
-      const qty = parseFloat(logComboQuantities[i] ?? '');
-      if (isNaN(qty) || qty <= 0) continue;
+    for (const item of logComboItems) {
+      const quantityG = adjustableMealItemToGrams(item);
+      if (quantityG == null) continue;
       try {
         addEntry({
           id: generateId(),
-          foodId: item.foodId,
+          foodId: item.food.id,
           date: selectedDate,
           mealType: logComboMealType,
-          quantityG: qty,
+          quantityG,
+          servingQuantity: parseFloat(item.quantityStr),
+          servingUnit: item.unit,
           createdAt: now,
         });
       } catch (error) {
@@ -1984,7 +2107,7 @@ export default function DiaryScreen() {
     setEditingComboId(combo?.id ?? null);
     setEditComboName(combo?.name ?? '');
     setEditComboItems(
-      combo?.items.map((i) => ({ food: i.food, quantityStr: i.quantityG.toString() })) ?? []
+      combo?.items.map((i) => adjustableMealItemFromFood(i.food, i.quantityG)) ?? []
     );
     setMealCombosStep('edit');
   }
@@ -1993,8 +2116,8 @@ export default function DiaryScreen() {
     const name = editComboName.trim();
     if (!name || editComboItems.length === 0) return;
     const items = editComboItems
-      .map((i) => ({ foodId: i.food.id, quantityG: parseFloat(i.quantityStr) }))
-      .filter((i) => !isNaN(i.quantityG) && i.quantityG > 0);
+      .map((i) => ({ foodId: i.food.id, quantityG: adjustableMealItemToGrams(i) }))
+      .filter((i): i is { foodId: string; quantityG: number } => i.quantityG != null);
     if (items.length === 0) return;
     try {
       if (editingComboId) {
@@ -2030,8 +2153,7 @@ export default function DiaryScreen() {
   function addFoodToComboEdit(food: Food) {
     setEditComboItems((prev) => {
       if (prev.some((i) => i.food.id === food.id)) return prev;
-      const defaultQty = defaultServingInputString(food);
-      return [...prev, { food, quantityStr: defaultQty }];
+      return [...prev, adjustableMealItemFromFood(food)];
     });
     setMealCombosStep('edit');
   }
@@ -4575,23 +4697,23 @@ export default function DiaryScreen() {
                 </View>
 
                 <ScrollView showsVerticalScrollIndicator={false}>
-                  {eatAgainItems.map(({ entry, quantityStr }, idx) => (
+                  {eatAgainItems.map(({ entry, quantityStr, unit }, idx) => (
                     <View
                       key={entry.id}
-                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                      className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
-                      <View className="flex-1 mr-3">
-                        <Text
-                          className="text-gray-900 dark:text-gray-50 font-medium"
-                          numberOfLines={1}
-                        >
-                          {entry.food.name}
-                        </Text>
-                        <Text className="text-xs text-gray-400 mt-0.5">
-                          {formatEnergyPer100g(entry.food.caloriesPer100g, units)}
-                        </Text>
-                      </View>
                       <View className="flex-row items-center">
+                        <View className="flex-1 mr-3">
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
+                            {entry.food.name}
+                          </Text>
+                          <Text className="text-xs text-gray-400 mt-0.5">
+                            {formatEnergyPer100g(entry.food.caloriesPer100g, units)}
+                          </Text>
+                        </View>
                         <TextInput
                           className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                           style={{ width: 72 }}
@@ -4605,8 +4727,52 @@ export default function DiaryScreen() {
                           }
                           keyboardType="numeric"
                           returnKeyType="done"
+                          accessibilityLabel={`Repeat quantity for ${entry.food.name}`}
                         />
-                        <Text className="text-gray-400 text-xs ml-1">g</Text>
+                      </View>
+                      <View className="flex-row flex-wrap mt-2">
+                        {availableServingUnitOptions(entry.food).map(
+                          ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
+                            <TouchableOpacity
+                              key={optionUnit}
+                              onPress={() =>
+                                setEatAgainItems((items) =>
+                                  items.map((item, i) =>
+                                    i === idx ? convertEatAgainItemUnit(item, optionUnit) : item
+                                  )
+                                )
+                              }
+                              className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
+                                unit === optionUnit
+                                  ? ' bg-emerald-500'
+                                  : ' bg-gray-100 dark:bg-gray-700'
+                              }`}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Repeat quantity unit ${label}, ${qualityLabel}`}
+                            >
+                              <Text
+                                className={`text-xs font-semibold${
+                                  unit === optionUnit
+                                    ? ' text-white'
+                                    : ' text-gray-600 dark:text-gray-300'
+                                }`}
+                              >
+                                {label}
+                              </Text>
+                            </TouchableOpacity>
+                          )
+                        )}
+                      </View>
+                      <View>
+                        <Text
+                          className="text-xs text-gray-400"
+                          accessibilityLabel={`Repeat quantity unit summary ${servingUnitDisplayLabel(
+                            entry.food,
+                            unit
+                          )}`}
+                        >
+                          {servingUnitDisplayLabel(entry.food, unit)}
+                        </Text>
                       </View>
                     </View>
                   ))}
@@ -4616,12 +4782,9 @@ export default function DiaryScreen() {
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {formatEnergy(
-                      eatAgainItems.reduce((sum, { entry, quantityStr }) => {
+                      eatAgainItems.reduce((sum, { entry, quantityStr, unit }) => {
                         const qty = parseFloat(quantityStr);
-                        return (
-                          sum +
-                          (isNaN(qty) ? 0 : Math.round((entry.food.caloriesPer100g * qty) / 100))
-                        );
+                        return sum + (isNaN(qty) ? 0 : servingCalories(entry.food, qty, unit));
                       }, 0),
                       units
                     )}
@@ -4732,6 +4895,8 @@ export default function DiaryScreen() {
                           <TouchableOpacity
                             onPress={() => openEditCombo(combo)}
                             className="px-4 bg-gray-100 dark:bg-gray-700 rounded-xl py-2 items-center mr-2"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Edit ${combo.name}`}
                           >
                             <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
                               Edit
@@ -4798,38 +4963,73 @@ export default function DiaryScreen() {
                 </View>
 
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                  {logCombo.items.map((item, idx) => (
+                  {logComboItems.map((item, idx) => (
                     <View
-                      key={item.id}
-                      className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                      key={`${item.food.id}-${idx}`}
+                      className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
-                      <View className="flex-1 mr-3">
-                        <Text
-                          className="text-gray-900 dark:text-gray-50 font-medium"
-                          numberOfLines={1}
-                        >
-                          {item.food.name}
-                        </Text>
-                        <Text className="text-xs text-gray-400 mt-0.5">
-                          {formatEnergyPer100g(item.food.caloriesPer100g, units)}
-                        </Text>
-                      </View>
                       <View className="flex-row items-center">
+                        <View className="flex-1 mr-3">
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-medium"
+                            numberOfLines={1}
+                          >
+                            {item.food.name}
+                          </Text>
+                          <Text className="text-xs text-gray-400 mt-0.5">
+                            {formatEnergyPer100g(item.food.caloriesPer100g, units)}
+                          </Text>
+                        </View>
                         <TextInput
                           className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                           style={{ width: 72 }}
-                          value={logComboQuantities[idx] ?? ''}
+                          value={item.quantityStr}
                           onChangeText={(v) =>
-                            setLogComboQuantities((prev) => {
-                              const next = [...prev];
-                              next[idx] = v;
-                              return next;
-                            })
+                            setLogComboItems((prev) =>
+                              prev.map((prevItem, i) =>
+                                i === idx ? { ...prevItem, quantityStr: v } : prevItem
+                              )
+                            )
                           }
                           keyboardType="numeric"
                           returnKeyType="done"
+                          accessibilityLabel={`Saved meal quantity for ${item.food.name}`}
                         />
-                        <Text className="text-gray-400 text-xs ml-1">g</Text>
+                      </View>
+                      <View className="flex-row flex-wrap mt-2">
+                        {availableServingUnitOptions(item.food).map(
+                          ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
+                            <TouchableOpacity
+                              key={optionUnit}
+                              onPress={() =>
+                                setLogComboItems((prev) =>
+                                  prev.map((prevItem, i) =>
+                                    i === idx
+                                      ? convertAdjustableMealItemUnit(prevItem, optionUnit)
+                                      : prevItem
+                                  )
+                                )
+                              }
+                              className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
+                                item.unit === optionUnit
+                                  ? ' bg-emerald-500'
+                                  : ' bg-gray-100 dark:bg-gray-700'
+                              }`}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Saved meal quantity unit ${label}, ${qualityLabel}`}
+                            >
+                              <Text
+                                className={`text-xs font-semibold${
+                                  item.unit === optionUnit
+                                    ? ' text-white'
+                                    : ' text-gray-600 dark:text-gray-300'
+                                }`}
+                              >
+                                {label}
+                              </Text>
+                            </TouchableOpacity>
+                          )
+                        )}
                       </View>
                     </View>
                   ))}
@@ -4839,12 +5039,9 @@ export default function DiaryScreen() {
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {formatEnergy(
-                      logCombo.items.reduce((sum, item, idx) => {
-                        const qty = parseFloat(logComboQuantities[idx] ?? '');
-                        return (
-                          sum +
-                          (isNaN(qty) ? 0 : Math.round((item.food.caloriesPer100g * qty) / 100))
-                        );
+                      logComboItems.reduce((sum, item) => {
+                        const qty = parseFloat(item.quantityStr);
+                        return sum + (isNaN(qty) ? 0 : servingCalories(item.food, qty, item.unit));
                       }, 0),
                       units
                     )}
@@ -4932,20 +5129,20 @@ export default function DiaryScreen() {
                     {editComboItems.map((item, idx) => (
                       <View
                         key={item.food.id + idx}
-                        className={`flex-row items-center py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                        className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                       >
-                        <View className="flex-1 mr-3">
-                          <Text
-                            className="text-gray-900 dark:text-gray-50 font-medium"
-                            numberOfLines={1}
-                          >
-                            {item.food.name}
-                          </Text>
-                          <Text className="text-xs text-gray-400">
-                            {formatEnergyPer100g(item.food.caloriesPer100g, units)}
-                          </Text>
-                        </View>
                         <View className="flex-row items-center">
+                          <View className="flex-1 mr-3">
+                            <Text
+                              className="text-gray-900 dark:text-gray-50 font-medium"
+                              numberOfLines={1}
+                            >
+                              {item.food.name}
+                            </Text>
+                            <Text className="text-xs text-gray-400">
+                              {formatEnergyPer100g(item.food.caloriesPer100g, units)}
+                            </Text>
+                          </View>
                           <TextInput
                             className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                             style={{ width: 64 }}
@@ -4957,8 +5154,8 @@ export default function DiaryScreen() {
                             }
                             keyboardType="numeric"
                             returnKeyType="done"
+                            accessibilityLabel={`Meal item quantity for ${item.food.name}`}
                           />
-                          <Text className="text-gray-400 text-xs ml-1 mr-2">g</Text>
                           <TouchableOpacity
                             onPress={() =>
                               setEditComboItems((prev) => prev.filter((_, i) => i !== idx))
@@ -4967,6 +5164,41 @@ export default function DiaryScreen() {
                           >
                             <Text className="text-red-400">✕</Text>
                           </TouchableOpacity>
+                        </View>
+                        <View className="flex-row flex-wrap mt-2">
+                          {availableServingUnitOptions(item.food).map(
+                            ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
+                              <TouchableOpacity
+                                key={optionUnit}
+                                onPress={() =>
+                                  setEditComboItems((prev) =>
+                                    prev.map((prevItem, i) =>
+                                      i === idx
+                                        ? convertAdjustableMealItemUnit(prevItem, optionUnit)
+                                        : prevItem
+                                    )
+                                  )
+                                }
+                                className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
+                                  item.unit === optionUnit
+                                    ? ' bg-emerald-500'
+                                    : ' bg-gray-100 dark:bg-gray-700'
+                                }`}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Meal item quantity unit ${label}, ${qualityLabel}`}
+                              >
+                                <Text
+                                  className={`text-xs font-semibold${
+                                    item.unit === optionUnit
+                                      ? ' text-white'
+                                      : ' text-gray-600 dark:text-gray-300'
+                                  }`}
+                                >
+                                  {label}
+                                </Text>
+                              </TouchableOpacity>
+                            )
+                          )}
                         </View>
                       </View>
                     ))}
