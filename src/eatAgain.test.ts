@@ -5,7 +5,8 @@ function food(
   id: string,
   caloriesPer100g: number,
   name = id,
-  servingSizeG: number | null = null
+  servingSizeG: number | null = null,
+  servingUnit: Food['servingUnit'] = undefined
 ): Food {
   return {
     id,
@@ -15,6 +16,8 @@ function food(
     carbsPer100g: 0,
     fatPer100g: 0,
     servingSizeG,
+    servingQuantity: servingUnit && servingUnit !== 'g' ? 1 : servingSizeG,
+    servingUnit,
     barcode: null,
     source: 'user',
     createdAt: '2026-05-01T00:00:00.000Z',
@@ -114,8 +117,8 @@ describe('selectGroupToRepeat', () => {
 
     expect(selectGroupToRepeat(group)).toEqual({
       items: [
-        { entry: group.entries[0], quantityStr: '100' },
-        { entry: group.entries[1], quantityStr: '100' },
+        { entry: group.entries[0], quantityStr: '100', unit: 'g' },
+        { entry: group.entries[1], quantityStr: '100', unit: 'g' },
       ],
       targetMealType: 'breakfast',
       step: 'confirm',
@@ -143,6 +146,24 @@ describe('selectGroupToRepeat', () => {
       '100',
     ]);
   });
+
+  it('seeds editable items from the previous entry serving when present', () => {
+    const [group] = recentMealGroups(
+      [
+        {
+          ...entry('bar-entry', '2026-05-09', 'snack', 'bar', 67.5),
+          servingQuantity: 1.5,
+          servingUnit: 'serving',
+        },
+      ],
+      new Map([['bar', food('bar', 400, 'Protein Bar', 45, 'serving')]]),
+      '2026-05-10'
+    );
+
+    expect(selectGroupToRepeat(group).items).toEqual([
+      { entry: group.entries[0], quantityStr: '1.5', unit: 'serving' },
+    ]);
+  });
 });
 
 describe('handleConfirmEatAgain', () => {
@@ -162,8 +183,8 @@ describe('handleConfirmEatAgain', () => {
     let nextId = 1;
     const entries = handleConfirmEatAgain({
       items: [
-        { entry: group.entries[0], quantityStr: '130.5' },
-        { entry: group.entries[1], quantityStr: '80' },
+        { entry: group.entries[0], quantityStr: '130.5', unit: 'g' },
+        { entry: group.entries[1], quantityStr: '80', unit: 'g' },
       ],
       selectedDate: '2026-05-10',
       targetMealType: 'lunch',
@@ -178,6 +199,8 @@ describe('handleConfirmEatAgain', () => {
         date: '2026-05-10',
         mealType: 'lunch',
         quantityG: 130.5,
+        servingQuantity: 130.5,
+        servingUnit: 'g',
         createdAt: '2026-05-10T12:00:00.000Z',
       },
       {
@@ -186,9 +209,40 @@ describe('handleConfirmEatAgain', () => {
         date: '2026-05-10',
         mealType: 'lunch',
         quantityG: 80,
+        servingQuantity: 80,
+        servingUnit: 'g',
         createdAt: '2026-05-10T12:00:00.000Z',
       },
     ]);
+  });
+
+  it('converts serving counts to grams for repeated meals', () => {
+    const [servingGroup] = recentMealGroups(
+      [
+        {
+          ...entry('bar-entry', '2026-05-09', 'snack', 'bar', 45),
+          servingQuantity: 1,
+          servingUnit: 'serving',
+        },
+      ],
+      new Map([['bar', food('bar', 400, 'Protein Bar', 45, 'serving')]]),
+      '2026-05-10'
+    );
+
+    const [repeatedEntry] = handleConfirmEatAgain({
+      items: [{ entry: servingGroup.entries[0], quantityStr: '1.5', unit: 'serving' }],
+      selectedDate: '2026-05-10',
+      targetMealType: 'snack',
+      now: '2026-05-10T12:00:00.000Z',
+      generateId: () => 'new-serving',
+    });
+
+    expect(repeatedEntry).toMatchObject({
+      foodId: 'bar',
+      quantityG: 67.5,
+      servingQuantity: 1.5,
+      servingUnit: 'serving',
+    });
   });
 
   it('returns no entries when every quantity is invalid or zero', () => {
@@ -197,8 +251,8 @@ describe('handleConfirmEatAgain', () => {
     expect(
       handleConfirmEatAgain({
         items: [
-          { entry: group.entries[0], quantityStr: '0' },
-          { entry: group.entries[1], quantityStr: 'not-a-number' },
+          { entry: group.entries[0], quantityStr: '0', unit: 'g' },
+          { entry: group.entries[1], quantityStr: 'not-a-number', unit: 'g' },
         ],
         selectedDate: '2026-05-10',
         targetMealType: 'dinner',
