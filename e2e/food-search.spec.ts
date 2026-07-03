@@ -163,6 +163,31 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('No foods found')).toHaveCount(0);
   });
 
+  test('dismisses focused food quantity input after adding a search result', async ({ page }) => {
+    await finishOnboardingWithSeedFoods(page);
+    await openChooseFromLibrary(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
+    await page.getByRole('button', { name: /select banana, cavendish, peeled, raw/i }).click();
+
+    const quantityInput = page.getByRole('textbox', { name: /library food quantity/i });
+    await quantityInput.focus();
+    await expect(quantityInput).toBeFocused();
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+
+    await expect(page.getByText('Banana, cavendish, peeled, raw').first()).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => document.activeElement?.getAttribute('aria-label') !== 'Library food quantity'
+          ),
+        { message: 'quantity input should not keep focus after adding food' }
+      )
+      .toBe(true);
+  });
+
   test('shows brand names for branded food search results only', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
