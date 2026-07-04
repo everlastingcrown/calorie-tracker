@@ -50,7 +50,7 @@ test.describe('Diary information density', () => {
     }
 
     await expect(page.getByText('Weekly average')).toHaveCount(0);
-    await expect(page.getByText('Macros')).toHaveCount(0);
+    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Saved Meals')).toHaveCount(0);
     await expect(page.getByTestId('home-nutrition-summary-card')).toHaveCount(0);
     await expect(page.getByText(/^Details$/)).toHaveCount(0);
@@ -69,7 +69,7 @@ test.describe('Diary information density', () => {
     await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toBeVisible();
-    await expect(page.getByText('Macros')).toBeVisible();
+    await expect(page.getByText('Macros', { exact: true })).toBeVisible();
     await expect(page.getByText('Saved Meals')).toBeVisible();
 
     const expandedDragBox = await detailsBar.boundingBox();
@@ -83,7 +83,7 @@ test.describe('Diary information density', () => {
     await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toHaveCount(0);
-    await expect(page.getByText('Macros')).toHaveCount(0);
+    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Saved Meals')).toHaveCount(0);
   });
 });
