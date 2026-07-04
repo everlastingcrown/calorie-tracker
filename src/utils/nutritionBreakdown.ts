@@ -14,6 +14,7 @@ export interface MacroSummary {
   knownEntries: number;
   unknownEntries: number;
   unknownCalories: number;
+  unknownGrams: number;
 }
 
 export interface MacroAverages extends MacroTotals {
@@ -82,22 +83,28 @@ export function getMacroSummary(values: (MacroTotals | null)[]): MacroSummary {
     knownEntries,
     unknownEntries: values.length - knownEntries,
     unknownCalories: 0,
+    unknownGrams: 0,
   };
 }
 
 export function getMacroSummaryForEntries(
-  entries: { totalCalories: number; macros: MacroTotals | null }[]
+  entries: { totalCalories: number; macros: MacroTotals | null; quantityG?: number }[]
 ): MacroSummary {
   const knownEntries = entries.filter((entry) => entry.macros !== null).length;
   const totals = sumMacroTotals(entries.map((entry) => entry.macros));
+  const unknownEntries = entries.filter((entry) => entry.macros === null);
   return {
     totals,
     percentages: getMacroPercentages(totals),
     knownEntries,
     unknownEntries: entries.length - knownEntries,
-    unknownCalories: entries
-      .filter((entry) => entry.macros === null)
-      .reduce((sum, entry) => sum + Math.max(0, entry.totalCalories), 0),
+    unknownCalories: unknownEntries.reduce(
+      (sum, entry) => sum + Math.max(0, entry.totalCalories),
+      0
+    ),
+    unknownGrams: roundGram(
+      unknownEntries.reduce((sum, entry) => sum + Math.max(0, entry.quantityG ?? 0), 0)
+    ),
   };
 }
 

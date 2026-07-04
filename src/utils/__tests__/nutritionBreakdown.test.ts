@@ -73,16 +73,18 @@ describe('nutritionBreakdown', () => {
     expect(summary.knownEntries).toBe(2);
     expect(summary.unknownEntries).toBe(1);
     expect(summary.unknownCalories).toBe(0);
+    expect(summary.unknownGrams).toBe(0);
   });
 
-  it('tracks unknown calories for target comparisons without adding them to visible totals', () => {
+  it('tracks unknown calories and grams without adding them to visible macro totals', () => {
     const summary = getMacroSummaryForEntries([
       { totalCalories: 400, macros: { protein: 30, carbs: 40, fat: 10 } },
-      { totalCalories: 300, macros: null },
+      { totalCalories: 300, quantityG: 125.25, macros: null },
     ]);
 
     expect(summary.totals).toEqual({ protein: 30, carbs: 40, fat: 10 });
     expect(summary.unknownCalories).toBe(300);
+    expect(summary.unknownGrams).toBe(125.3);
   });
 
   it('calculates seven-day macro averages from entries with known food data', () => {
