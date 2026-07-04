@@ -838,6 +838,7 @@ export default function DiaryScreen() {
         enrichedEntries.map((entry) => ({
           totalCalories: entry.totalCalories,
           macros: entry.macros,
+          quantityG: entry.quantityG,
         }))
       ),
     [enrichedEntries]
@@ -882,6 +883,7 @@ export default function DiaryScreen() {
           entries.map((entry) => ({
             totalCalories: entry.totalCalories,
             macros: entry.macros,
+            quantityG: entry.quantityG,
           }))
         ),
       };
@@ -2692,8 +2694,8 @@ export default function DiaryScreen() {
                 Macros
               </Text>
               {dailyMacroSummary.unknownEntries > 0 ? (
-                <Text className="text-xs text-amber-600">
-                  {dailyMacroSummary.unknownEntries} unknown
+                <Text className="text-xs text-amber-600 dark:text-amber-300">
+                  {formatMacroValue(dailyMacroSummary.unknownGrams)}g unknown
                 </Text>
               ) : (
                 <Text className="text-xs text-gray-400">
@@ -2703,12 +2705,15 @@ export default function DiaryScreen() {
             </View>
 
             {dailyMacroSummary.knownEntries === 0 ? (
-              <View className="bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-3">
+              <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-3">
                 <Text className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                  Macro data unknown
+                  Unknown
                 </Text>
-                <Text className="text-xs text-gray-400 mt-0.5">
-                  Add foods with protein, carbs, and fat to see your breakdown.
+                <Text className="text-xs text-amber-700 dark:text-amber-200 mt-0.5">
+                  {formatMacroValue(dailyMacroSummary.unknownGrams)}g logged without macro data.
+                </Text>
+                <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Add foods with protein, carbs, and fat to see known macros.
                 </Text>
               </View>
             ) : (
@@ -2758,12 +2763,25 @@ export default function DiaryScreen() {
                   })}
                 </View>
                 {dailyMacroSummary.unknownEntries > 0 && (
-                  <Text className="text-xs text-gray-400 mt-2">
-                    Unknown entries are excluded from macro totals
-                    {currentTarget?.macroTargetMode === 'grams'
-                      ? ' and split evenly for gram target comparison.'
-                      : '.'}
-                  </Text>
+                  <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-2.5 mt-3">
+                    <View className="flex-row items-center justify-between">
+                      <View className="flex-row items-center">
+                        <View className="w-2 h-2 rounded-full mr-1.5 bg-amber-500" />
+                        <Text className="text-xs text-amber-700 dark:text-amber-200 font-semibold">
+                          Unknown
+                        </Text>
+                      </View>
+                      <Text className="text-sm text-amber-800 dark:text-amber-100 font-semibold">
+                        {formatMacroValue(dailyMacroSummary.unknownGrams)}g
+                      </Text>
+                    </View>
+                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      Excluded from macro totals
+                      {currentTarget?.macroTargetMode === 'grams'
+                        ? ' and split evenly for gram target comparison.'
+                        : '.'}
+                    </Text>
+                  </View>
                 )}
                 <Text className="text-xs text-gray-400 mt-2">
                   7-day avg {formatMacroLine(weeklyMacroAverages)}
@@ -2882,6 +2900,7 @@ export default function DiaryScreen() {
               mealEntries.map((entry) => ({
                 totalCalories: entry.totalCalories,
                 macros: entry.macros,
+                quantityG: entry.quantityG,
               }))
             );
             const recentGroupsForType = recentMealGroups.filter((g) => g.mealType === mealType);

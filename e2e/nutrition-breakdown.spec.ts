@@ -14,6 +14,16 @@ async function addMacroFood(page: import('@playwright/test').Page) {
   await page.getByText('Add to diary').click();
 }
 
+async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
+  await page.getByRole('tab', { name: /diary/i }).first().click();
+  await page.getByRole('button', { name: /add food to diary/i }).click();
+  await page.getByRole('button', { name: /create new food manually/i }).click();
+  await page.getByRole('textbox', { name: /food name/i }).fill('Mystery stew');
+  await page.getByRole('textbox', { name: /calories/i }).fill('180');
+  await page.getByRole('textbox', { name: /^quantity$/i }).fill('125');
+  await page.getByText('Add to diary').click();
+}
+
 test.describe('Nutrition breakdown', () => {
   test('shows daily macro totals, percentages, per-meal macros, and weekly averages', async ({
     page,
@@ -50,7 +60,28 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByRole('button', { name: /show diary details/i }).click();
-    await expect(page.getByText('Macro data unknown')).toBeVisible();
+    await expect(
+      page.getByTestId('diary-macro-details').getByText('Unknown', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('diary-macro-details').getByText('100g logged without macro data.')
+    ).toBeVisible();
     await expect(page.getByText('Macros unknown')).toBeVisible();
+  });
+
+  test('shows unknown grams for foods logged without macro data', async ({ page }) => {
+    await page.goto('/');
+
+    await addFoodWithoutMacros(page);
+
+    await page.getByRole('button', { name: /show diary details/i }).click();
+    await expect(
+      page.getByTestId('diary-macro-details').getByText('Unknown', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('diary-macro-details').getByText('125g logged without macro data.')
+    ).toBeVisible();
+    await expect(page.getByText('NaN')).toHaveCount(0);
+    await expect(page.getByText('undefined')).toHaveCount(0);
   });
 });
