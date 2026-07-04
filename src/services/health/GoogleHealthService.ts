@@ -15,6 +15,11 @@ const CALORIE_PERMISSIONS = [
 
 type HealthConnectModule = typeof import('react-native-health-connect');
 type HealthConnectRecordType = 'ActiveCaloriesBurned' | 'TotalCaloriesBurned';
+type HealthConnectTimeRangeFilter = {
+  operator: 'between';
+  startTime: string;
+  endTime: string;
+};
 type CalorieRecord = {
   startTime?: string;
   endTime?: string;
@@ -25,6 +30,15 @@ type CalorieRecord = {
     dataOrigin?: string;
     lastModifiedTime?: string;
   };
+};
+type CalorieAggregate = {
+  ACTIVE_CALORIES_TOTAL?: {
+    inKilocalories?: number;
+  };
+  ENERGY_TOTAL?: {
+    inKilocalories?: number;
+  };
+  dataOrigins?: string[];
 };
 
 function dateBounds(date: string): { startTime: string; endTime: string } {
@@ -185,6 +199,49 @@ function syncDetailsFromRecords(
     }));
 }
 
+function healthConnectCaloriesError(
+  operation: 'aggregate' | 'read',
+  preferredSource: HealthCaloriesOptions['preferredSource']
+): Error {
+  const sourceName = preferredSource === 'garmin' ? 'Garmin Health Connect' : 'Health Connect';
+  const action = operation === 'read' ? 'read calorie records' : 'calculate calorie totals';
+  return new Error(
+    `${sourceName} calorie sync failed: unable to ${action}. Check Health Connect permissions, then retry.`
+  );
+}
+
+async function readCalorieRecords(
+  readRecords: HealthConnectModule['readRecords'],
+  recordType: HealthConnectRecordType,
+  timeRangeFilter: HealthConnectTimeRangeFilter,
+  preferredSource: HealthCaloriesOptions['preferredSource']
+): Promise<{ records: CalorieRecord[] }> {
+  try {
+    return await readRecords(recordType, {
+      timeRangeFilter,
+      pageSize: 500,
+    });
+  } catch {
+    throw healthConnectCaloriesError('read', preferredSource);
+  }
+}
+
+async function aggregateCalories(
+  aggregateRecord: HealthConnectModule['aggregateRecord'],
+  options: {
+    recordType: HealthConnectRecordType;
+    timeRangeFilter: HealthConnectTimeRangeFilter;
+    dataOriginFilter?: string[];
+  },
+  preferredSource: HealthCaloriesOptions['preferredSource']
+): Promise<CalorieAggregate> {
+  try {
+    return (await aggregateRecord(options)) as CalorieAggregate;
+  } catch {
+    throw healthConnectCaloriesError('aggregate', preferredSource);
+  }
+}
+
 export class GoogleHealthService implements IHealthService {
   constructor(
     private loadHealthConnect: () => Promise<HealthConnectModule> = () =>
@@ -224,14 +281,18 @@ export class GoogleHealthService implements IHealthService {
       endTime,
     };
     const [activeRecords, totalRecords] = await Promise.all([
-      readRecords('ActiveCaloriesBurned' satisfies HealthConnectRecordType, {
+      readCalorieRecords(
+        readRecords,
+        'ActiveCaloriesBurned',
         timeRangeFilter,
-        pageSize: 500,
-      }),
-      readRecords('TotalCaloriesBurned' satisfies HealthConnectRecordType, {
+        options.preferredSource
+      ),
+      readCalorieRecords(
+        readRecords,
+        'TotalCaloriesBurned',
         timeRangeFilter,
-        pageSize: 500,
-      }),
+        options.preferredSource
+      ),
     ]);
 
     const dataOriginFilter =
@@ -247,14 +308,22 @@ export class GoogleHealthService implements IHealthService {
       ? { timeRangeFilter, dataOriginFilter }
       : { timeRangeFilter };
     const [activeAggregate, totalAggregate] = await Promise.all([
-      aggregateRecord({
-        recordType: 'ActiveCaloriesBurned',
-        ...aggregateOptions,
-      }),
-      aggregateRecord({
-        recordType: 'TotalCaloriesBurned',
-        ...aggregateOptions,
-      }),
+      aggregateCalories(
+        aggregateRecord,
+        {
+          recordType: 'ActiveCaloriesBurned',
+          ...aggregateOptions,
+        },
+        options.preferredSource
+      ),
+      aggregateCalories(
+        aggregateRecord,
+        {
+          recordType: 'TotalCaloriesBurned',
+          ...aggregateOptions,
+        },
+        options.preferredSource
+      ),
     ]);
     const activeCalories = activeAggregate.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
     const filteredActiveRecords = filterRecordsByOrigins(activeRecords.records, dataOriginFilter);

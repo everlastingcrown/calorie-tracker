@@ -214,6 +214,39 @@ describe('GoogleHealthService', () => {
     );
   });
 
+  it('shows a clear retryable error when Garmin Health Connect records cannot be read', async () => {
+    mockHealthConnect.readRecords.mockRejectedValueOnce(new Error('native read failed'));
+
+    await expect(
+      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+    ).rejects.toThrow(
+      'Garmin Health Connect calorie sync failed: unable to read calorie records. Check Health Connect permissions, then retry.'
+    );
+    expect(mockHealthConnect.aggregateRecord).not.toHaveBeenCalled();
+  });
+
+  it('shows a clear retryable error when Garmin Health Connect totals cannot be calculated', async () => {
+    mockHealthConnect.readRecords
+      .mockResolvedValueOnce({
+        records: [
+          {
+            metadata: {
+              dataOrigin: 'com.garmin.android.apps.connectmobile',
+              lastModifiedTime: '2026-04-14T16:00:00.000Z',
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ records: [] });
+    mockHealthConnect.aggregateRecord.mockRejectedValueOnce(new Error('native aggregate failed'));
+
+    await expect(
+      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+    ).rejects.toThrow(
+      'Garmin Health Connect calorie sync failed: unable to calculate calorie totals. Check Health Connect permissions, then retry.'
+    );
+  });
+
   it('uses the latest overlapping Garmin total calorie record for Garmin sync', async () => {
     mockHealthConnect.readRecords.mockResolvedValueOnce({ records: [] }).mockResolvedValueOnce({
       records: [
