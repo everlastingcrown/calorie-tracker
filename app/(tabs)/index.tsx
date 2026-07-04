@@ -245,6 +245,9 @@ function getWebAddRadialActionFromPoint(pageX: number, pageY: number): AddRadial
   if (element?.closest('[data-testid="add-radial-quick-add"]')) {
     return 'quick_add';
   }
+  if (element?.closest('[data-testid="add-radial-quick-add-meal"]')) {
+    return 'quick_add_meal';
+  }
   if (element?.closest('[data-testid="add-radial-exercise"]')) {
     return 'exercise';
   }
@@ -1396,11 +1399,13 @@ export default function DiaryScreen() {
 
       if (action === 'quick_add') {
         openQuickAddModal();
+      } else if (action === 'quick_add_meal') {
+        openEatAgainModal();
       } else if (action === 'exercise') {
         openExerciseModal();
       }
     },
-    [closeAddRadialMenu, openExerciseModal, openQuickAddModal]
+    [closeAddRadialMenu, openEatAgainModal, openExerciseModal, openQuickAddModal]
   );
 
   const handleAddButtonLongPress = useCallback(
@@ -3311,6 +3316,35 @@ export default function DiaryScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('quick_add_meal')}
+            accessibilityLabel="Quick add meal"
+            accessibilityRole="button"
+            testID="add-radial-quick-add-meal"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'quick_add_meal'
+                ? 'bg-emerald-600 border-emerald-600'
+                : 'bg-white dark:bg-gray-800 border-emerald-600'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.quick_add_meal.right,
+              bottom: ADD_RADIAL_OPTIONS.quick_add_meal.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Text
+              className={`text-lg font-bold ${
+                addRadialActiveAction === 'quick_add_meal' ? 'text-white' : 'text-emerald-600'
+              }`}
+            >
+              ↺
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={() => handleAddRadialOptionPress('exercise')}
             accessibilityLabel="Add exercise burn"
             accessibilityRole="button"
@@ -4918,12 +4952,16 @@ export default function DiaryScreen() {
                 <TouchableOpacity
                   onPress={handleConfirmEatAgain}
                   className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+                  accessibilityLabel="Add repeated meal to diary"
+                  accessibilityRole="button"
                 >
                   <Text className="text-white font-bold text-base">Add to diary</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setShowEatAgainModal(false)}
                   className="py-3 items-center"
+                  accessibilityLabel="Cancel repeating meal"
+                  accessibilityRole="button"
                 >
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>

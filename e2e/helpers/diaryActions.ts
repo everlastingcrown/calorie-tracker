@@ -28,6 +28,10 @@ export async function openQuickAddFromRadial(page: Page): Promise<void> {
   await releaseAddRadialAction(page, /^quick add calories$/i);
 }
 
+export async function openQuickAddMealFromRadial(page: Page): Promise<void> {
+  await releaseAddRadialAction(page, /^quick add meal$/i);
+}
+
 export async function openExerciseFromRadial(page: Page): Promise<void> {
   await releaseAddRadialAction(page, /add exercise burn/i);
 }
