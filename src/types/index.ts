@@ -94,12 +94,18 @@ export interface DailyBurnTotal {
   caloriesBurned: number;
 }
 
+export type MacroTargetMode = 'grams' | 'percentage';
+
 export interface Target {
   id: string;
   calories: number;
+  macroTargetMode?: MacroTargetMode;
   proteinG: number | null;
   carbsG: number | null;
   fatG: number | null;
+  proteinPercent?: number | null;
+  carbsPercent?: number | null;
+  fatPercent?: number | null;
   effectiveFrom: string; // YYYY-MM-DD
 }
 

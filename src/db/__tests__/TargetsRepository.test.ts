@@ -26,6 +26,10 @@ function createTargetsDb() {
     protein_g: number | null;
     carbs_g: number | null;
     fat_g: number | null;
+    macro_target_mode: string;
+    protein_percent: number | null;
+    carbs_percent: number | null;
+    fat_percent: number | null;
     effective_from: string;
   };
 
@@ -39,10 +43,14 @@ function createTargetsDb() {
         rowid: rows.length + 1,
         id: params[0] as string,
         calories: params[1] as number,
-        protein_g: params[2] as number | null,
-        carbs_g: params[3] as number | null,
-        fat_g: params[4] as number | null,
-        effective_from: params[5] as string,
+        macro_target_mode: params[2] as string,
+        protein_g: params[3] as number | null,
+        carbs_g: params[4] as number | null,
+        fat_g: params[5] as number | null,
+        protein_percent: params[6] as number | null,
+        carbs_percent: params[7] as number | null,
+        fat_percent: params[8] as number | null,
+        effective_from: params[9] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -81,10 +89,42 @@ describe('TargetsRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         mockTarget.id,
         mockTarget.calories,
+        'grams',
         mockTarget.proteinG,
         mockTarget.carbsG,
         mockTarget.fatG,
+        null,
+        null,
+        null,
         mockTarget.effectiveFrom,
+      ]);
+    });
+
+    it('persists percentage macro target fields', () => {
+      const target: Target = {
+        ...mockTarget,
+        macroTargetMode: 'percentage',
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        proteinPercent: 30,
+        carbsPercent: 40,
+        fatPercent: 30,
+      };
+
+      repo.save(target);
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
+        target.id,
+        target.calories,
+        'percentage',
+        null,
+        null,
+        null,
+        30,
+        40,
+        30,
+        target.effectiveFrom,
       ]);
     });
   });
@@ -94,13 +134,23 @@ describe('TargetsRepository', () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockTarget.id,
         calories: mockTarget.calories,
+        macro_target_mode: 'grams',
         protein_g: mockTarget.proteinG,
         carbs_g: mockTarget.carbsG,
         fat_g: mockTarget.fatG,
+        protein_percent: null,
+        carbs_percent: null,
+        fat_percent: null,
         effective_from: mockTarget.effectiveFrom,
       });
       const result = repo.findCurrent('2026-04-08');
-      expect(result).toEqual(mockTarget);
+      expect(result).toEqual({
+        ...mockTarget,
+        macroTargetMode: 'grams',
+        proteinPercent: null,
+        carbsPercent: null,
+        fatPercent: null,
+      });
     });
 
     it('uses the latest saved target when multiple targets share the same effective date', () => {
@@ -115,7 +165,13 @@ describe('TargetsRepository', () => {
       repoWithRows.save(mockTarget);
       repoWithRows.save(updatedTarget);
 
-      expect(repoWithRows.findCurrent('2026-04-01')).toEqual(updatedTarget);
+      expect(repoWithRows.findCurrent('2026-04-01')).toEqual({
+        ...updatedTarget,
+        macroTargetMode: 'grams',
+        proteinPercent: null,
+        carbsPercent: null,
+        fatPercent: null,
+      });
     });
 
     it('orders current target lookup by effective date and insertion order', () => {

@@ -13,6 +13,7 @@ export interface MacroSummary {
   percentages: MacroTotals;
   knownEntries: number;
   unknownEntries: number;
+  unknownCalories: number;
 }
 
 export interface MacroAverages extends MacroTotals {
@@ -80,6 +81,23 @@ export function getMacroSummary(values: (MacroTotals | null)[]): MacroSummary {
     percentages: getMacroPercentages(totals),
     knownEntries,
     unknownEntries: values.length - knownEntries,
+    unknownCalories: 0,
+  };
+}
+
+export function getMacroSummaryForEntries(
+  entries: { totalCalories: number; macros: MacroTotals | null }[]
+): MacroSummary {
+  const knownEntries = entries.filter((entry) => entry.macros !== null).length;
+  const totals = sumMacroTotals(entries.map((entry) => entry.macros));
+  return {
+    totals,
+    percentages: getMacroPercentages(totals),
+    knownEntries,
+    unknownEntries: entries.length - knownEntries,
+    unknownCalories: entries
+      .filter((entry) => entry.macros === null)
+      .reduce((sum, entry) => sum + Math.max(0, entry.totalCalories), 0),
   };
 }
 
@@ -104,10 +122,34 @@ export function getWeeklyMacroAverages(
 }
 
 export function getMacroTargetPercentages(target: Target | null): MacroTotals | null {
+  if (target?.macroTargetMode === 'percentage') {
+    if (!target.proteinPercent || !target.carbsPercent || !target.fatPercent) return null;
+    return {
+      protein: target.proteinPercent,
+      carbs: target.carbsPercent,
+      fat: target.fatPercent,
+    };
+  }
   if (!target?.proteinG || !target.carbsG || !target.fatG) return null;
   return getMacroPercentages({
     protein: target.proteinG,
     carbs: target.carbsG,
     fat: target.fatG,
   });
+}
+
+export function getComparableMacroTotals(
+  summary: MacroSummary,
+  target: Target | null
+): MacroTotals {
+  if (!target || (target.macroTargetMode ?? 'grams') !== 'grams' || summary.unknownCalories <= 0) {
+    return summary.totals;
+  }
+
+  const unknownCaloriesPerMacro = summary.unknownCalories / 3;
+  return {
+    protein: roundGram(summary.totals.protein + unknownCaloriesPerMacro / 4),
+    carbs: roundGram(summary.totals.carbs + unknownCaloriesPerMacro / 4),
+    fat: roundGram(summary.totals.fat + unknownCaloriesPerMacro / 9),
+  };
 }

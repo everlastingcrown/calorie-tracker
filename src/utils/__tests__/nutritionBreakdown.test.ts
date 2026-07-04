@@ -1,7 +1,9 @@
 import {
   getEntryMacroTotals,
+  getComparableMacroTotals,
   getMacroPercentages,
   getMacroSummary,
+  getMacroSummaryForEntries,
   getMacroTargetPercentages,
   getWeeklyMacroAverages,
   hasMacroData,
@@ -70,6 +72,17 @@ describe('nutritionBreakdown', () => {
     expect(summary.percentages).toEqual({ protein: 39, carbs: 39, fat: 22 });
     expect(summary.knownEntries).toBe(2);
     expect(summary.unknownEntries).toBe(1);
+    expect(summary.unknownCalories).toBe(0);
+  });
+
+  it('tracks unknown calories for target comparisons without adding them to visible totals', () => {
+    const summary = getMacroSummaryForEntries([
+      { totalCalories: 400, macros: { protein: 30, carbs: 40, fat: 10 } },
+      { totalCalories: 300, macros: null },
+    ]);
+
+    expect(summary.totals).toEqual({ protein: 30, carbs: 40, fat: 10 });
+    expect(summary.unknownCalories).toBe(300);
   });
 
   it('calculates seven-day macro averages from entries with known food data', () => {
@@ -99,5 +112,42 @@ describe('nutritionBreakdown', () => {
 
     expect(getMacroTargetPercentages(target)).toEqual({ protein: 30, carbs: 40, fat: 30 });
     expect(getMacroTargetPercentages({ ...target, fatG: null })).toBeNull();
+    expect(
+      getMacroTargetPercentages({
+        ...target,
+        macroTargetMode: 'percentage',
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        proteinPercent: 25,
+        carbsPercent: 50,
+        fatPercent: 25,
+      })
+    ).toEqual({ protein: 25, carbs: 50, fat: 25 });
+  });
+
+  it('splits unknown calories evenly across macros for gram target comparison only', () => {
+    const summary = getMacroSummaryForEntries([
+      { totalCalories: 400, macros: { protein: 30, carbs: 40, fat: 10 } },
+      { totalCalories: 300, macros: null },
+    ]);
+    const gramTarget: Target = {
+      id: 'target-1',
+      calories: 2000,
+      macroTargetMode: 'grams',
+      proteinG: 150,
+      carbsG: 200,
+      fatG: 67,
+      effectiveFrom: '2026-05-18',
+    };
+
+    expect(getComparableMacroTotals(summary, gramTarget)).toEqual({
+      protein: 55,
+      carbs: 65,
+      fat: 21.1,
+    });
+    expect(
+      getComparableMacroTotals(summary, { ...gramTarget, macroTargetMode: 'percentage' })
+    ).toEqual(summary.totals);
   });
 });

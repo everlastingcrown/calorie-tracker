@@ -115,6 +115,18 @@ function addFoodSeedMetadataColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'source_updated_at', 'source_updated_at TEXT');
 }
 
+function addMacroTargetModeColumns(db: SQLiteDatabase): void {
+  addColumnIfMissing(
+    db,
+    'targets',
+    'macro_target_mode',
+    "macro_target_mode TEXT NOT NULL DEFAULT 'grams'"
+  );
+  addColumnIfMissing(db, 'targets', 'protein_percent', 'protein_percent REAL');
+  addColumnIfMissing(db, 'targets', 'carbs_percent', 'carbs_percent REAL');
+  addColumnIfMissing(db, 'targets', 'fat_percent', 'fat_percent REAL');
+}
+
 function ensureInstalledFoodDatabasesTable(db: SQLiteDatabase): void {
   db.execSync(`
     CREATE TABLE IF NOT EXISTS installed_food_databases (
@@ -276,9 +288,13 @@ export function initialiseSchema(db: SQLiteDatabase): void {
     CREATE TABLE IF NOT EXISTS targets (
       id TEXT PRIMARY KEY NOT NULL,
       calories REAL NOT NULL,
+      macro_target_mode TEXT NOT NULL DEFAULT 'grams',
       protein_g REAL,
       carbs_g REAL,
       fat_g REAL,
+      protein_percent REAL,
+      carbs_percent REAL,
+      fat_percent REAL,
       effective_from TEXT NOT NULL
     );
 
@@ -381,6 +397,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   addServingUnitColumns(db);
   addBurnSourceColumns(db);
   addFoodSeedMetadataColumns(db);
+  addMacroTargetModeColumns(db);
   ensureInstalledFoodDatabasesTable(db);
   ensureAppPreferencesValueAllowsNull(db);
   ensureFoodSearchIndex(db);

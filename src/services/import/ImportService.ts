@@ -232,12 +232,27 @@ function validateBurnEntry(item: unknown): BurnEntry {
 function validateTarget(item: unknown): Target {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid target record');
   const t = item as Record<string, unknown>;
+  const macroTargetMode = t.macroTargetMode === 'percentage' ? 'percentage' : 'grams';
+  const proteinPercent = t.proteinPercent ?? null;
+  const carbsPercent = t.carbsPercent ?? null;
+  const fatPercent = t.fatPercent ?? null;
   if (
     !isString(t.id) ||
     !isPositiveNumber(t.calories) ||
+    (t.macroTargetMode !== undefined &&
+      t.macroTargetMode !== 'grams' &&
+      t.macroTargetMode !== 'percentage') ||
     !isNullOrPositiveNumber(t.proteinG) ||
     !isNullOrPositiveNumber(t.carbsG) ||
     !isNullOrPositiveNumber(t.fatG) ||
+    !isNullOrPositiveNumber(proteinPercent) ||
+    !isNullOrPositiveNumber(carbsPercent) ||
+    !isNullOrPositiveNumber(fatPercent) ||
+    (macroTargetMode === 'percentage' &&
+      ((proteinPercent as number | null) ?? 0) +
+        ((carbsPercent as number | null) ?? 0) +
+        ((fatPercent as number | null) ?? 0) !==
+        100) ||
     !isIsoDate(t.effectiveFrom)
   ) {
     throw new Error(`Invalid target: ${String(t.id ?? '?')}`);
@@ -245,9 +260,13 @@ function validateTarget(item: unknown): Target {
   return {
     id: t.id,
     calories: t.calories,
+    macroTargetMode,
     proteinG: t.proteinG,
     carbsG: t.carbsG,
     fatG: t.fatG,
+    proteinPercent: proteinPercent as number | null,
+    carbsPercent: carbsPercent as number | null,
+    fatPercent: fatPercent as number | null,
     effectiveFrom: t.effectiveFrom,
   };
 }

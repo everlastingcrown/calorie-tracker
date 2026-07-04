@@ -99,7 +99,9 @@ import {
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   getEntryMacroTotals,
+  getComparableMacroTotals,
   getMacroSummary,
+  getMacroSummaryForEntries,
   getMacroTargetPercentages,
   getWeeklyMacroAverages,
   type MacroKey,
@@ -831,8 +833,19 @@ export default function DiaryScreen() {
   }, [weeklyBurnEntries, weeklyTotals, weekDates, targetCalories]);
 
   const dailyMacroSummary = useMemo(
-    () => getMacroSummary(enrichedEntries.map((entry) => entry.macros)),
+    () =>
+      getMacroSummaryForEntries(
+        enrichedEntries.map((entry) => ({
+          totalCalories: entry.totalCalories,
+          macros: entry.macros,
+        }))
+      ),
     [enrichedEntries]
+  );
+
+  const comparableMacroTotals = useMemo(
+    () => getComparableMacroTotals(dailyMacroSummary, currentTarget),
+    [currentTarget, dailyMacroSummary]
   );
 
   const weeklyMacroAverages = useMemo(
@@ -865,7 +878,12 @@ export default function DiaryScreen() {
       return {
         ...group,
         entries,
-        macroSummary: getMacroSummary(entries.map((entry) => entry.macros)),
+        macroSummary: getMacroSummaryForEntries(
+          entries.map((entry) => ({
+            totalCalories: entry.totalCalories,
+            macros: entry.macros,
+          }))
+        ),
       };
     });
   }, [weeklyEntries, foodMap, selectedDate]);
@@ -2708,6 +2726,11 @@ export default function DiaryScreen() {
                   {MACRO_CONFIG.map((macro, idx) => {
                     const target = currentTarget?.[macro.targetKey] ?? null;
                     const targetPct = macroTargetPercentages?.[macro.key] ?? null;
+                    const targetMode = currentTarget?.macroTargetMode ?? 'grams';
+                    const comparisonValue =
+                      targetMode === 'grams'
+                        ? comparableMacroTotals[macro.key]
+                        : dailyMacroSummary.percentages[macro.key];
                     return (
                       <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
                         <View className="flex-row items-center mb-0.5">
@@ -2724,9 +2747,11 @@ export default function DiaryScreen() {
                         </Text>
                         <Text className="text-xs text-gray-400">
                           {dailyMacroSummary.percentages[macro.key]}%
-                          {target !== null
-                            ? ` · ${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
-                            : ''}
+                          {targetMode === 'percentage' && targetPct !== null
+                            ? ` · ${comparisonValue}% of ${targetPct}% target`
+                            : target !== null
+                              ? ` · ${formatMacroValue(comparisonValue)}/${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
+                              : ''}
                         </Text>
                       </View>
                     );
@@ -2734,7 +2759,10 @@ export default function DiaryScreen() {
                 </View>
                 {dailyMacroSummary.unknownEntries > 0 && (
                   <Text className="text-xs text-gray-400 mt-2">
-                    Unknown entries are excluded from macro totals.
+                    Unknown entries are excluded from macro totals
+                    {currentTarget?.macroTargetMode === 'grams'
+                      ? ' and split evenly for gram target comparison.'
+                      : '.'}
                   </Text>
                 )}
                 <Text className="text-xs text-gray-400 mt-2">
@@ -2850,7 +2878,12 @@ export default function DiaryScreen() {
           {MEAL_TYPES.map((mealType) => {
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
             const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
-            const mealMacroSummary = getMacroSummary(mealEntries.map((entry) => entry.macros));
+            const mealMacroSummary = getMacroSummaryForEntries(
+              mealEntries.map((entry) => ({
+                totalCalories: entry.totalCalories,
+                macros: entry.macros,
+              }))
+            );
             const recentGroupsForType = recentMealGroups.filter((g) => g.mealType === mealType);
             const visibleSuggestions =
               suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
