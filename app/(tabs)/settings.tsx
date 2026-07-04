@@ -52,7 +52,7 @@ import {
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { SyncMessageBanner } from '@/components/SyncMessageBanner';
-import type { Target } from '@/types';
+import type { MacroTargetMode, Target } from '@/types';
 import {
   calculateTargetCalories,
   inchesToCm,
@@ -225,6 +225,27 @@ function parseOptionalMacroTarget(value: string): number | null | undefined {
   return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
 }
 
+function parseRequiredMacroPercent(value: string): number | undefined {
+  const parsed = parseFloat(value.trim());
+  return Number.isFinite(parsed) && parsed > 0 && parsed < 100 ? parsed : undefined;
+}
+
+function macroTargetInputsForTarget(target: Target | null, mode: MacroTargetMode) {
+  if (mode === 'percentage') {
+    return {
+      protein: target?.proteinPercent?.toString() ?? '',
+      carbs: target?.carbsPercent?.toString() ?? '',
+      fat: target?.fatPercent?.toString() ?? '',
+    };
+  }
+
+  return {
+    protein: target?.proteinG?.toString() ?? '',
+    carbs: target?.carbsG?.toString() ?? '',
+    fat: target?.fatG?.toString() ?? '',
+  };
+}
+
 function parsePositiveNumber(value: string): number | null {
   const parsed = parseFloat(value.trim());
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
@@ -389,6 +410,9 @@ export default function SettingsScreen() {
   const addEntry = useBurnStore((state) => state.addEntry);
   const removeEntry = useBurnStore((state) => state.removeEntry);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
+  const [macroTargetModeOverride, setMacroTargetModeOverride] = useState<MacroTargetMode | null>(
+    null
+  );
   const [proteinTargetOverride, setProteinTargetOverride] = useState<string | null>(null);
   const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
   const [fatTargetOverride, setFatTargetOverride] = useState<string | null>(null);
@@ -405,9 +429,11 @@ export default function SettingsScreen() {
     useState<TargetCalculatorActivity>('moderate');
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const inputValue = targetOverride ?? currentTarget?.calories?.toString() ?? '';
-  const proteinInputValue = proteinTargetOverride ?? currentTarget?.proteinG?.toString() ?? '';
-  const carbsInputValue = carbsTargetOverride ?? currentTarget?.carbsG?.toString() ?? '';
-  const fatInputValue = fatTargetOverride ?? currentTarget?.fatG?.toString() ?? '';
+  const macroTargetMode = macroTargetModeOverride ?? currentTarget?.macroTargetMode ?? 'grams';
+  const currentMacroTargetInputs = macroTargetInputsForTarget(currentTarget, macroTargetMode);
+  const proteinInputValue = proteinTargetOverride ?? currentMacroTargetInputs.protein;
+  const carbsInputValue = carbsTargetOverride ?? currentMacroTargetInputs.carbs;
+  const fatInputValue = fatTargetOverride ?? currentMacroTargetInputs.fat;
   const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
@@ -470,29 +496,86 @@ export default function SettingsScreen() {
     getActiveHealthProvider().then(setActiveHealthProviderState);
   }, [garminService, loadCurrentTarget, loadPreferences]);
 
+  function handleMacroTargetModeChange(mode: MacroTargetMode) {
+    setMacroTargetModeOverride(mode);
+    setProteinTargetOverride(null);
+    setCarbsTargetOverride(null);
+    setFatTargetOverride(null);
+  }
+
+  function getMacroTargetValues(): Pick<
+    Target,
+    | 'macroTargetMode'
+    | 'proteinG'
+    | 'carbsG'
+    | 'fatG'
+    | 'proteinPercent'
+    | 'carbsPercent'
+    | 'fatPercent'
+  > | null {
+    if (macroTargetMode === 'percentage') {
+      const proteinPercent = parseRequiredMacroPercent(proteinInputValue);
+      const carbsPercent = parseRequiredMacroPercent(carbsInputValue);
+      const fatPercent = parseRequiredMacroPercent(fatInputValue);
+      const totalPercent = (proteinPercent ?? 0) + (carbsPercent ?? 0) + (fatPercent ?? 0);
+
+      if (
+        proteinPercent === undefined ||
+        carbsPercent === undefined ||
+        fatPercent === undefined ||
+        Math.round(totalPercent * 10) / 10 !== 100
+      ) {
+        Alert.alert('Invalid value', 'Macro percentages must be greater than 0 and sum to 100.');
+        return null;
+      }
+
+      return {
+        macroTargetMode,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        proteinPercent,
+        carbsPercent,
+        fatPercent,
+      };
+    }
+
+    const proteinG = parseOptionalMacroTarget(proteinInputValue);
+    const carbsG = parseOptionalMacroTarget(carbsInputValue);
+    const fatG = parseOptionalMacroTarget(fatInputValue);
+    if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
+      Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
+      return null;
+    }
+
+    return {
+      macroTargetMode,
+      proteinG,
+      carbsG,
+      fatG,
+      proteinPercent: null,
+      carbsPercent: null,
+      fatPercent: null,
+    };
+  }
+
   function handleSaveTarget() {
     const calories = parseInt(inputValue, 10);
     if (isNaN(calories) || calories <= 0) {
       Alert.alert('Invalid value', 'Please enter a valid calorie target greater than 0.');
       return;
     }
-    const proteinG = parseOptionalMacroTarget(proteinInputValue);
-    const carbsG = parseOptionalMacroTarget(carbsInputValue);
-    const fatG = parseOptionalMacroTarget(fatInputValue);
-    if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
-      Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
-      return;
-    }
+    const macroTargets = getMacroTargetValues();
+    if (!macroTargets) return;
     const target: Target = {
       id: generateId(),
       calories,
-      proteinG,
-      carbsG,
-      fatG,
+      ...macroTargets,
       effectiveFrom: localDateString(),
     };
     saveTarget(target);
     setTargetOverride(null);
+    setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
@@ -537,23 +620,17 @@ export default function SettingsScreen() {
 
   function handleApplyCalculatedTarget() {
     if (!calculatorResult) return;
-    const proteinG = parseOptionalMacroTarget(proteinInputValue);
-    const carbsG = parseOptionalMacroTarget(carbsInputValue);
-    const fatG = parseOptionalMacroTarget(fatInputValue);
-    if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
-      Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
-      return;
-    }
+    const macroTargets = getMacroTargetValues();
+    if (!macroTargets) return;
 
     saveTarget({
       id: generateId(),
       calories: calculatorResult.targetCalories,
-      proteinG,
-      carbsG,
-      fatG,
+      ...macroTargets,
       effectiveFrom: localDateString(),
     });
     setTargetOverride(null);
+    setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
@@ -1172,13 +1249,35 @@ export default function SettingsScreen() {
           <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
             Macro targets (optional)
           </Text>
+          <View className="flex-row rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden mb-3">
+            {(['grams', 'percentage'] as const).map((mode) => {
+              const selected = macroTargetMode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  onPress={() => handleMacroTargetModeChange(mode)}
+                  className={`flex-1 py-2 ${selected ? 'bg-emerald-500' : 'bg-gray-50 dark:bg-gray-900'}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use macro targets in ${mode}`}
+                >
+                  <Text
+                    className={`text-center text-sm font-semibold ${selected ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  >
+                    {mode === 'grams' ? 'Grams' : 'Percent'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <View className="flex-row">
             <View className="flex-1 mr-1">
-              <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
+              <Text className="text-xs text-gray-400 mb-1">
+                Protein ({macroTargetMode === 'grams' ? 'g' : '%'})
+              </Text>
               <TextInput
                 className="rounded-xl px-3 py-3"
                 style={inputStyle}
-                placeholder="e.g. 150"
+                placeholder={macroTargetMode === 'grams' ? 'e.g. 150' : 'e.g. 30'}
                 placeholderTextColor="#9ca3af"
                 value={proteinInputValue}
                 onChangeText={setProteinTargetOverride}
@@ -1188,11 +1287,13 @@ export default function SettingsScreen() {
               />
             </View>
             <View className="flex-1 mx-1">
-              <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
+              <Text className="text-xs text-gray-400 mb-1">
+                Carbs ({macroTargetMode === 'grams' ? 'g' : '%'})
+              </Text>
               <TextInput
                 className="rounded-xl px-3 py-3"
                 style={inputStyle}
-                placeholder="e.g. 200"
+                placeholder={macroTargetMode === 'grams' ? 'e.g. 200' : 'e.g. 40'}
                 placeholderTextColor="#9ca3af"
                 value={carbsInputValue}
                 onChangeText={setCarbsTargetOverride}
@@ -1202,11 +1303,13 @@ export default function SettingsScreen() {
               />
             </View>
             <View className="flex-1 ml-1">
-              <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
+              <Text className="text-xs text-gray-400 mb-1">
+                Fat ({macroTargetMode === 'grams' ? 'g' : '%'})
+              </Text>
               <TextInput
                 className="rounded-xl px-3 py-3"
                 style={inputStyle}
-                placeholder="e.g. 67"
+                placeholder={macroTargetMode === 'grams' ? 'e.g. 67' : 'e.g. 30'}
                 placeholderTextColor="#9ca3af"
                 value={fatInputValue}
                 onChangeText={setFatTargetOverride}
@@ -1220,9 +1323,14 @@ export default function SettingsScreen() {
           {currentTarget !== null && (
             <Text className="text-xs text-gray-400 mt-2">
               Current goal: {formatEnergy(currentTarget.calories, preferences.units)}/day
-              {currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
-                ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
-                : ''}
+              {(currentTarget.macroTargetMode ?? 'grams') === 'percentage' &&
+              currentTarget.proteinPercent &&
+              currentTarget.carbsPercent &&
+              currentTarget.fatPercent
+                ? ` · P ${currentTarget.proteinPercent}% · C ${currentTarget.carbsPercent}% · F ${currentTarget.fatPercent}%`
+                : currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
+                  ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
+                  : ''}
             </Text>
           )}
           <Pressable

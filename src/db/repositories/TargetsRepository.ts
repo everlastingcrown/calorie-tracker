@@ -1,13 +1,17 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { Target } from '@/types';
+import type { MacroTargetMode, Target } from '@/types';
 
 interface TargetRow {
   id: string;
   calories: number;
+  macro_target_mode?: MacroTargetMode | null;
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
+  protein_percent?: number | null;
+  carbs_percent?: number | null;
+  fat_percent?: number | null;
   effective_from: string;
 }
 
@@ -15,9 +19,13 @@ function rowToTarget(row: TargetRow): Target {
   return {
     id: row.id,
     calories: row.calories,
+    macroTargetMode: row.macro_target_mode ?? 'grams',
     proteinG: row.protein_g,
     carbsG: row.carbs_g,
     fatG: row.fat_g,
+    proteinPercent: row.protein_percent ?? null,
+    carbsPercent: row.carbs_percent ?? null,
+    fatPercent: row.fat_percent ?? null,
     effectiveFrom: row.effective_from,
   };
 }
@@ -29,14 +37,18 @@ export class TargetsRepository {
     withDatabaseErrorHandling('save calorie target', () => {
       this.db.runSync(
         `INSERT INTO targets
-        (id, calories, protein_g, carbs_g, fat_g, effective_from)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+        (id, calories, macro_target_mode, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           target.id,
           target.calories,
+          target.macroTargetMode ?? 'grams',
           target.proteinG,
           target.carbsG,
           target.fatG,
+          target.proteinPercent ?? null,
+          target.carbsPercent ?? null,
+          target.fatPercent ?? null,
           target.effectiveFrom,
         ]
       );

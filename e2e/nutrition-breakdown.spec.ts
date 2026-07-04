@@ -25,9 +25,10 @@ test.describe('Nutrition breakdown', () => {
       .first()
       .click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
-    await page.getByRole('textbox', { name: /protein target input/i }).fill('120');
-    await page.getByRole('textbox', { name: /carbs target input/i }).fill('180');
-    await page.getByRole('textbox', { name: /fat target input/i }).fill('60');
+    await page.getByRole('button', { name: /use macro targets in percentage/i }).click();
+    await page.getByRole('textbox', { name: /protein target input/i }).fill('30');
+    await page.getByRole('textbox', { name: /carbs target input/i }).fill('40');
+    await page.getByRole('textbox', { name: /fat target input/i }).fill('30');
     await page.getByRole('button', { name: /save daily calorie target/i }).click();
 
     await addMacroFood(page);
@@ -36,7 +37,7 @@ test.describe('Nutrition breakdown', () => {
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();
     await expect(page.getByText('20g').first()).toBeVisible();
-    await expect(page.getByText(/28% .*120g target/).first()).toBeVisible();
+    await expect(page.getByText(/28% .*30% target/).first()).toBeVisible();
     await expect(page.getByText(/P 20g .* C 30g .* F 10g/).first()).toBeVisible();
     await expect(page.getByText(/7-day avg P 2.9g .* C 4.3g .* F 1.4g/).first()).toBeVisible();
   });

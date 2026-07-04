@@ -8,10 +8,14 @@ jest.mock('@/db/database', () => ({
       mockTargetRows.push({
         id: params[0] as string,
         calories: params[1] as number,
-        proteinG: params[2] as number | null,
-        carbsG: params[3] as number | null,
-        fatG: params[4] as number | null,
-        effectiveFrom: params[5] as string,
+        macroTargetMode: params[2] as Target['macroTargetMode'],
+        proteinG: params[3] as number | null,
+        carbsG: params[4] as number | null,
+        fatG: params[5] as number | null,
+        proteinPercent: params[6] as number | null,
+        carbsPercent: params[7] as number | null,
+        fatPercent: params[8] as number | null,
+        effectiveFrom: params[9] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params: unknown[]) => {
@@ -27,9 +31,13 @@ jest.mock('@/db/database', () => ({
         ? {
             id: target.id,
             calories: target.calories,
+            macro_target_mode: target.macroTargetMode ?? 'grams',
             protein_g: target.proteinG,
             carbs_g: target.carbsG,
             fat_g: target.fatG,
+            protein_percent: target.proteinPercent ?? null,
+            carbs_percent: target.carbsPercent ?? null,
+            fat_percent: target.fatPercent ?? null,
             effective_from: target.effectiveFrom,
           }
         : null;
@@ -38,9 +46,13 @@ jest.mock('@/db/database', () => ({
       mockTargetRows.map((target) => ({
         id: target.id,
         calories: target.calories,
+        macro_target_mode: target.macroTargetMode ?? 'grams',
         protein_g: target.proteinG,
         carbs_g: target.carbsG,
         fat_g: target.fatG,
+        protein_percent: target.proteinPercent ?? null,
+        carbs_percent: target.carbsPercent ?? null,
+        fat_percent: target.fatPercent ?? null,
         effective_from: target.effectiveFrom,
       }))
     ),
@@ -59,9 +71,13 @@ function target(id: string, effectiveFrom: string, calories = 2100): Target {
   return {
     id,
     calories,
+    macroTargetMode: 'grams',
     proteinG: null,
     carbsG: null,
     fatG: null,
+    proteinPercent: null,
+    carbsPercent: null,
+    fatPercent: null,
     effectiveFrom,
   };
 }
