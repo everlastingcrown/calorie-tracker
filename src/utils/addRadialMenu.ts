@@ -1,10 +1,11 @@
-export type AddRadialAction = 'quick_add' | 'exercise';
+export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'exercise';
 
 export const ADD_RADIAL_FAB_SIZE = 56;
 export const ADD_RADIAL_OPTION_RADIUS = 42;
 export const ADD_RADIAL_OPTIONS: Record<AddRadialAction, { right: number; bottom: number }> = {
   quick_add: { right: 24, bottom: 104 },
-  exercise: { right: 104, bottom: 72 },
+  quick_add_meal: { right: 92, bottom: 138 },
+  exercise: { right: 122, bottom: 56 },
 };
 
 type AddRadialPoint = {

@@ -28,6 +28,10 @@ describe('add radial menu hit testing', () => {
     expect(getAddRadialActionFromPoint(optionCenter('exercise'))).toBe('exercise');
   });
 
+  it('selects quick add meal at the quick-add meal option center', () => {
+    expect(getAddRadialActionFromPoint(optionCenter('quick_add_meal'))).toBe('quick_add_meal');
+  });
+
   it('selects an option at the edge of its release radius', () => {
     const point = optionCenter('quick_add');
 
