@@ -79,4 +79,26 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByText('240 kcal').first()).toBeVisible();
     await expect(page.getByText('Dinner').first()).toBeVisible();
   });
+
+  test('shows similar foods by default while editing a diary entry food', async ({ page }) => {
+    await page.goto('/');
+
+    await addCustomFoodToDiary(page, 'Zebra Snack', '100', '100');
+    await addCustomFoodToDiary(page, 'Edit Similar Oats Original', '190', '50');
+    await addCustomFoodToDiary(page, 'Edit Similar Oats Cinnamon', '195', '50');
+
+    await page
+      .getByRole('button', { name: /edit edit similar oats original diary entry/i })
+      .click();
+
+    await expect(page.getByRole('button', { name: /^use /i }).first()).toHaveAccessibleName(
+      /use edit similar oats original/i
+    );
+    await expect(
+      page.getByRole('button', { name: /use edit similar oats original/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /use edit similar oats cinnamon/i })
+    ).toBeVisible();
+  });
 });

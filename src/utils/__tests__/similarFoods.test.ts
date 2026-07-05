@@ -1,0 +1,62 @@
+import { rankSimilarFoods } from '../similarFoods';
+import type { Food } from '@/types';
+import type { FoodUsageStat } from '../searchRanking';
+
+function makeFood(id: string, name: string, overrides: Partial<Food> = {}): Food {
+  return {
+    id,
+    name,
+    caloriesPer100g: 100,
+    proteinPer100g: 0,
+    carbsPer100g: 0,
+    fatPer100g: 0,
+    servingSizeG: null,
+    barcode: null,
+    source: 'user',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('rankSimilarFoods', () => {
+  it('keeps the selected food available and ranks name variants before unrelated foods', () => {
+    const selected = makeFood('selected', 'Greek Yogurt Vanilla', { caloriesPer100g: 95 });
+    const variant = makeFood('variant', 'Greek Yogurt Strawberry', { caloriesPer100g: 98 });
+    const unrelated = makeFood('unrelated', 'Brown Rice', { caloriesPer100g: 110 });
+
+    const ranked = rankSimilarFoods([unrelated, variant, selected], selected, new Map());
+
+    expect(ranked.map((food) => food.id)).toEqual(['selected', 'variant', 'unrelated']);
+  });
+
+  it('prioritizes same-brand alternatives when the original food has a brand', () => {
+    const selected = makeFood('selected', 'Chocolate Protein Bar', {
+      brandName: 'Fuel Co',
+      caloriesPer100g: 380,
+    });
+    const sameBrand = makeFood('same-brand', 'Peanut Protein Bar', {
+      brandName: 'Fuel Co',
+      caloriesPer100g: 390,
+    });
+    const genericNameMatch = makeFood('generic', 'Chocolate Protein Bar Mini', {
+      caloriesPer100g: 380,
+    });
+
+    const ranked = rankSimilarFoods([genericNameMatch, sameBrand], selected, new Map());
+
+    expect(ranked[0].id).toBe('same-brand');
+  });
+
+  it('uses usage and country as tie breakers for otherwise similar foods', () => {
+    const selected = makeFood('selected', 'Apple Slices');
+    const local = makeFood('local', 'Apple Wedges', { countryCode: 'AU' });
+    const used = makeFood('used', 'Apple Chunks');
+    const stats = new Map<string, FoodUsageStat>([
+      ['used', { useCount: 3, lastUsed: new Date().toISOString() }],
+    ]);
+
+    const ranked = rankSimilarFoods([used, local], selected, stats, 'AU');
+
+    expect(ranked.map((food) => food.id)).toEqual(['local', 'used']);
+  });
+});
