@@ -96,6 +96,7 @@ import {
   libraryFoodFilterToggleLabel,
   libraryFoodModalSheetStyle,
 } from '@/utils/libraryFoodModalLayout';
+import { rankSimilarFoods } from '@/utils/similarFoods';
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   getEntryMacroTotals,
@@ -1993,11 +1994,14 @@ export default function DiaryScreen() {
   const filteredEditFoods = useMemo(() => {
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
     const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
+    if (!normalizedQuery && editFood) {
+      return rankSimilarFoods(selectableFoods, editFood, usageStats, countryCode).slice(0, 8);
+    }
     if (!normalizedQuery) return selectableFoods.slice(0, 8);
     return selectableFoods
       .filter((food) => food.name.toLowerCase().includes(normalizedQuery))
       .slice(0, 8);
-  }, [allFoods, editFoodQuery]);
+  }, [allFoods, countryCode, editFood, editFoodQuery, usageStats]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');
