@@ -55,6 +55,7 @@ const DEFAULT_NETWORK_SOURCES: NetworkSource[] = [
   { sourceId: 'openfoodfacts', title: 'Open Food Facts', service: openFoodFactsService },
 ];
 const RECENT_USAGE_WINDOW_MS = 7 * 86_400_000;
+const DUPLICATE_CALORIE_TOLERANCE_PER_100G = 5;
 
 function isProbablyOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -87,6 +88,11 @@ function normaliseName(name: string): string {
     .trim();
 }
 
+function roundedServingSize(food: Food): string | null {
+  if (typeof food.servingSizeG !== 'number' || !Number.isFinite(food.servingSizeG)) return null;
+  return food.servingSizeG.toFixed(1);
+}
+
 function foodDeduplicationKeys(food: Food): string[] {
   const keys: string[] = [];
   const barcodes = new Set([food.barcode, ...(food.barcodes ?? [])]);
@@ -96,19 +102,104 @@ function foodDeduplicationKeys(food: Food): string[] {
   }
 
   const name = normaliseName(food.name);
-  if (name) keys.push(`name-calories:${name}:${Math.round(food.caloriesPer100g)}`);
+  const servingSize = roundedServingSize(food);
+  if (name && servingSize) keys.push(`name-serving:${name}:${servingSize}`);
 
   return keys;
 }
 
-function filterDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
+function sourceFoods(food: Food): Food[] {
+  return food.mergedSourceFoods ?? [food];
+}
+
+function foodCompletenessScore(food: Food): number {
+  return [
+    food.caloriesPer100g > 0,
+    food.proteinPer100g > 0,
+    food.carbsPer100g > 0,
+    food.fatPer100g > 0,
+    typeof food.servingSizeG === 'number' && food.servingSizeG > 0,
+    !!food.servingDescription,
+    !!food.barcode,
+    (food.barcodes?.length ?? 0) > 0,
+    !!food.brandName,
+    !!food.countryCode,
+    !!food.imageUrl,
+    !!food.license,
+    !!food.sourceUpdatedAt,
+  ].filter(Boolean).length;
+}
+
+function countryCodesAreCompatible(a: Food, b: Food): boolean {
+  const aCountry = normaliseCountryCode(a.countryCode);
+  const bCountry = normaliseCountryCode(b.countryCode);
+  return !aCountry || !bCountry || aCountry === bCountry;
+}
+
+function foodsCanMerge(a: Food, b: Food, matchingKey: string): boolean {
+  if (matchingKey.startsWith('barcode:')) return true;
+  if (!countryCodesAreCompatible(a, b)) return false;
+
+  return (
+    Math.abs(Math.round(a.caloriesPer100g) - Math.round(b.caloriesPer100g)) <=
+    DUPLICATE_CALORIE_TOLERANCE_PER_100G
+  );
+}
+
+function mergeSourceFoods(primary: Food, duplicate: Food): Food {
+  const candidates = [...sourceFoods(primary), ...sourceFoods(duplicate)];
+  const uniqueCandidates = Array.from(new Map(candidates.map((food) => [food.id, food])).values());
+  const bestFood = uniqueCandidates.reduce((best, food) =>
+    foodCompletenessScore(food) > foodCompletenessScore(best) ? food : best
+  );
+
+  return {
+    ...bestFood,
+    mergedSourceFoods: uniqueCandidates,
+  };
+}
+
+function mergeDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
   const uniqueFoods: Food[] = [];
+  const resultIndicesByKey = new Map<string, number[]>();
 
   for (const food of foods) {
     const keys = foodDeduplicationKeys(food);
-    if (keys.some((key) => seenKeys.has(key))) continue;
+    let duplicateKey: string | undefined;
+    let duplicateIndex: number | undefined;
 
-    keys.forEach((key) => seenKeys.add(key));
+    keys.find((key) => {
+      const matchingIndex = resultIndicesByKey
+        .get(key)
+        ?.find((index) => foodsCanMerge(uniqueFoods[index], food, key));
+      if (matchingIndex === undefined) return false;
+
+      duplicateKey = key;
+      duplicateIndex = matchingIndex;
+      return true;
+    });
+
+    if (duplicateKey) {
+      if (duplicateIndex !== undefined) {
+        const index = duplicateIndex;
+        const mergedFood = mergeSourceFoods(uniqueFoods[index], food);
+        uniqueFoods[index] = mergedFood;
+        foodDeduplicationKeys(mergedFood).forEach((key) => {
+          seenKeys.add(key);
+          const indexes = resultIndicesByKey.get(key) ?? [];
+          if (!indexes.includes(index)) {
+            resultIndicesByKey.set(key, [...indexes, index]);
+          }
+        });
+      }
+      continue;
+    }
+
+    keys.forEach((key) => {
+      seenKeys.add(key);
+      const indexes = resultIndicesByKey.get(key) ?? [];
+      resultIndicesByKey.set(key, [...indexes, uniqueFoods.length]);
+    });
     uniqueFoods.push(food);
   }
 
@@ -273,7 +364,7 @@ export class UnifiedFoodSearchService {
       ? rankFoods(filteredPersonalMatches, usageStats, q, userCountryCode)
       : filteredPersonalMatches;
     const personalResults = limitFoods(
-      filterDuplicateFoods(rankedPersonalFoods, new Set<string>()),
+      mergeDuplicateFoods(rankedPersonalFoods, new Set<string>()),
       maxLocalResults
     );
 
@@ -298,7 +389,7 @@ export class UnifiedFoodSearchService {
       countryFilterCode
     );
     const seenKeys = new Set<string>();
-    const localFoods = filterDuplicateFoods(
+    const localFoods = mergeDuplicateFoods(
       [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)],
       seenKeys
     );
@@ -360,14 +451,15 @@ export class UnifiedFoodSearchService {
     );
 
     const seenKeys = new Set<string>();
-    const deduplicatedFoods = [
-      ...filterDuplicateFoods(filterFoodsByCountry(existingFoods, countryFilterCode), seenKeys),
-      ...rawSections.flatMap((section) =>
-        section.status === 'ready'
-          ? filterDuplicateFoods(filterFoodsByCountry(section.foods, countryFilterCode), seenKeys)
-          : []
-      ),
-    ];
+    const deduplicatedFoods = mergeDuplicateFoods(
+      [
+        ...filterFoodsByCountry(existingFoods, countryFilterCode),
+        ...rawSections.flatMap((section) =>
+          section.status === 'ready' ? filterFoodsByCountry(section.foods, countryFilterCode) : []
+        ),
+      ],
+      seenKeys
+    );
     const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
 
     return {

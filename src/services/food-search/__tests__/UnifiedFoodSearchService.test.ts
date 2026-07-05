@@ -67,7 +67,12 @@ describe('UnifiedFoodSearchService', () => {
     });
 
     expect(result.sections.map((section) => section.sourceId)).toEqual(['generic-foods']);
-    expect(result.sections[0].foods).toEqual([apple]);
+    expect(result.sections[0].foods).toEqual([
+      expect.objectContaining({
+        id: 'local-apple',
+        mergedSourceFoods: [apple, remoteApple],
+      }),
+    ]);
   });
 
   it('splits generic and branded foods while preserving ranking inside each section', async () => {
@@ -530,7 +535,12 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections[0].foods).toEqual([apple]);
+    expect(sections[0].foods).toEqual([
+      expect.objectContaining({
+        id: 'local-apple',
+        mergedSourceFoods: [apple, bundledApple],
+      }),
+    ]);
     expect(sections).toHaveLength(1);
   });
 
@@ -557,7 +567,12 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections[0].foods).toEqual([localFood]);
+    expect(sections[0].foods).toEqual([
+      expect.objectContaining({
+        id: 'branded-seed-apple',
+        mergedSourceFoods: [localFood, bundledFood],
+      }),
+    ]);
     expect(sections).toHaveLength(1);
   });
 
@@ -607,7 +622,7 @@ describe('UnifiedFoodSearchService', () => {
     expect(getFoodSearchRetryMessage(result.sections)).toBeNull();
   });
 
-  it('deduplicates network results against existing foods and earlier providers', async () => {
+  it('merges duplicate network results and keeps the richest food visible', async () => {
     const barcodeMatch = {
       ...apple,
       id: 'openfoodfacts-012345678905',
@@ -624,12 +639,17 @@ describe('UnifiedFoodSearchService', () => {
       id: 'usda-orange',
       name: 'Orange',
       caloriesPer100g: 47,
+      proteinPer100g: 1,
+      carbsPer100g: 12,
+      fatPer100g: 0,
       barcode: null,
       source: 'usda',
     };
     const duplicateOrange = {
       ...orange,
       id: 'openfoodfacts-orange',
+      proteinPer100g: 0,
+      carbsPer100g: 0,
       source: 'openfoodfacts' as const,
     };
     const service = new UnifiedFoodSearchService([
@@ -647,7 +667,18 @@ describe('UnifiedFoodSearchService', () => {
 
     const result = await service.searchNetworkSections('apple', true, [localBarcodeFood]);
 
-    expect(result.sections[0].foods).toEqual([localBarcodeFood, orange]);
+    expect(result.sections[0].foods).toEqual([
+      expect.objectContaining({
+        id: 'local-barcode-apple',
+        mergedSourceFoods: [localBarcodeFood, barcodeMatch],
+      }),
+      expect.objectContaining({
+        id: 'usda-orange',
+        proteinPer100g: 1,
+        carbsPer100g: 12,
+        mergedSourceFoods: [orange, duplicateOrange],
+      }),
+    ]);
     expect(result.sections).toHaveLength(1);
   });
 

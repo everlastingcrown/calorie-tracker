@@ -41,6 +41,11 @@ export function getFoodSourceDetailLabel(
   return details.length > 0 ? `${sourceLabel} (${details.join(', ')})` : sourceLabel;
 }
 
+export function getFoodSourceDetailLabels(food: Food): string[] {
+  const sourceFoods = food.mergedSourceFoods ?? [food];
+  return Array.from(new Set(sourceFoods.map(getFoodSourceDetailLabel)));
+}
+
 export function getOpenFoodFactsProductUrl(food: Pick<Food, 'source' | 'barcode'>): string | null {
   const barcode = food.barcode?.trim();
   if (!barcode) return null;

@@ -1,6 +1,6 @@
 import { Linking, Text, TouchableOpacity, View } from 'react-native';
 import type { Food } from '@/types';
-import { getFoodSourceDetailLabel, getOpenFoodFactsProductUrl } from '@/utils/foodSource';
+import { getFoodSourceDetailLabels, getOpenFoodFactsProductUrl } from '@/utils/foodSource';
 
 interface FoodSourceRevealProps {
   food: Food;
@@ -11,11 +11,12 @@ export function FoodSourceReveal({ food, visible }: FoodSourceRevealProps) {
   if (!visible) return null;
 
   const openFoodFactsUrl = getOpenFoodFactsProductUrl(food);
+  const sourceLabels = getFoodSourceDetailLabels(food);
 
   return (
     <View className="mt-1">
       <Text className="text-xs text-gray-500 dark:text-gray-400">
-        Source: {getFoodSourceDetailLabel(food)}
+        {sourceLabels.length > 1 ? 'Sources' : 'Source'}: {sourceLabels.join(', ')}
       </Text>
       {openFoodFactsUrl ? (
         <TouchableOpacity
