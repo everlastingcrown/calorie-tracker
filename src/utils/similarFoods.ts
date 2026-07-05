@@ -48,12 +48,45 @@ export function rankSimilarFoods(
   foods: Food[],
   referenceFood: Food,
   usageStats: Map<string, FoodUsageStat>,
-  userCountryCode?: string | null
+  userCountryCode?: string | null,
+  options: { limit?: number } = {}
 ): Food[] {
-  return [...foods].sort((a, b) => {
-    const scoreDifference =
-      similarFoodScore(b, referenceFood, usageStats, userCountryCode) -
-      similarFoodScore(a, referenceFood, usageStats, userCountryCode);
-    return scoreDifference !== 0 ? scoreDifference : a.name.localeCompare(b.name);
-  });
+  const limit =
+    typeof options.limit === 'number' && Number.isFinite(options.limit)
+      ? Math.max(0, Math.floor(options.limit))
+      : null;
+  const ranked: { food: Food; score: number }[] = [];
+
+  const compareRanked = (
+    a: { food: Food; score: number },
+    b: { food: Food; score: number }
+  ): number => {
+    const scoreDifference = b.score - a.score;
+    return scoreDifference !== 0 ? scoreDifference : a.food.name.localeCompare(b.food.name);
+  };
+
+  for (const food of foods) {
+    const candidate = {
+      food,
+      score: similarFoodScore(food, referenceFood, usageStats, userCountryCode),
+    };
+
+    if (limit === null) {
+      ranked.push(candidate);
+      continue;
+    }
+
+    if (limit === 0) continue;
+
+    const insertAt = ranked.findIndex((current) => compareRanked(candidate, current) < 0);
+    if (insertAt === -1) {
+      if (ranked.length < limit) ranked.push(candidate);
+    } else {
+      ranked.splice(insertAt, 0, candidate);
+      if (ranked.length > limit) ranked.pop();
+    }
+  }
+
+  if (limit === null) ranked.sort(compareRanked);
+  return ranked.map(({ food }) => food);
 }

@@ -15,6 +15,69 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
+  test('opens the edit modal quickly with a large food library', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const targetFood = {
+        id: 'edit-large-library-target',
+        name: 'Edit Large Library Yogurt',
+        caloriesPer100g: 100,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingSizeG: null,
+        barcode: null,
+        source: 'user',
+        createdAt,
+      };
+      const foods = [
+        targetFood,
+        ...Array.from({ length: 600 }, (_, index) => ({
+          id: `edit-large-library-food-${index}`,
+          name: `Edit Large Library Candidate ${String(index).padStart(3, '0')}`,
+          caloriesPer100g: 80 + (index % 180),
+          proteinPer100g: 0,
+          carbsPer100g: 0,
+          fatPer100g: 0,
+          servingSizeG: null,
+          barcode: null,
+          source: 'branded_database',
+          countryCode: index % 2 === 0 ? 'US' : 'AU',
+          brandName: index % 3 === 0 ? 'Large Library Brand' : null,
+          createdAt,
+        })),
+      ];
+
+      window.localStorage.setItem('calorie-tracker:foods', JSON.stringify(foods));
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'edit-large-library-entry',
+            foodId: targetFood.id,
+            date: localDate,
+            mealType: 'breakfast',
+            quantityG: 100,
+            servingQuantity: 100,
+            servingUnit: 'g',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /edit edit large library yogurt diary entry/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /edit food search/i })).toBeVisible({
+      timeout: 2000,
+    });
+    await expect(page.getByRole('button', { name: /^use /i })).toHaveCount(8);
+  });
+
   test('keeps a diary entry when delete confirmation is cancelled', async ({ page }) => {
     await page.goto('/');
 
