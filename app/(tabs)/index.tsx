@@ -278,6 +278,18 @@ function formatBurnBreakdown(details: BurnDisplayDetails): Array<{ label: string
   }));
 }
 
+function burnEntrySubtitle(entry: BurnEntry, details: BurnDisplayDetails): string {
+  if (details.isSyncedTotal) {
+    return details.explanation ?? 'Synced total calorie burn';
+  }
+
+  if (entry.sourceType === 'synced_active_calories') {
+    return entry.sourceName ? `Synced from ${entry.sourceName}` : 'Synced exercise calories';
+  }
+
+  return `${entry.durationMinutes} min`;
+}
+
 function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
@@ -3230,9 +3242,7 @@ export default function DiaryScreen() {
                               {entry.name}
                             </Text>
                             <Text className="text-gray-400 text-xs mt-0.5">
-                              {burnDetails.isSyncedTotal
-                                ? burnDetails.explanation
-                                : `${entry.durationMinutes} min`}
+                              {burnEntrySubtitle(entry, burnDetails)}
                             </Text>
                           </View>
                           <Text className="text-blue-500 font-semibold text-sm mr-3">

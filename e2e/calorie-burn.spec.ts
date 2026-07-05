@@ -108,6 +108,70 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
 
+  test('subtracts synced active exercise calories from food intake on the diary', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'sync-test-food',
+            name: 'Recovery bowl',
+            caloriesPer100g: 500,
+            proteinPer100g: 20,
+            carbsPer100g: 60,
+            fatPer100g: 12,
+            servingSizeG: null,
+            barcode: null,
+            source: 'user',
+            createdAt: `${date}T07:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'sync-test-diary-entry',
+            foodId: 'sync-test-food',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: `${date}T08:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: `health-garmin-health-connect-${date}`,
+            name: 'Garmin Health Connect calories',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 180,
+            createdAt: `${date}T09:00:00.000Z`,
+            sourceType: 'synced_active_calories',
+            syncedAt: `${date}T09:00:00.000Z`,
+            sourceName: 'Garmin Health Connect',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByText('500 kcal intake')).toBeVisible();
+    await expect(page.getByText('180 kcal burned')).toBeVisible();
+    await expect(page.getByText('320 kcal net')).toBeVisible();
+    await expect(page.getByText('Garmin Health Connect calories')).toBeVisible();
+    await expect(page.getByText('Synced from Garmin Health Connect')).toBeVisible();
+  });
+
   test('scrolls overflowing synced exercise details while Done stays reachable', async ({
     page,
   }) => {
