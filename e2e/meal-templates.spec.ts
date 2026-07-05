@@ -71,10 +71,86 @@ test.describe('Meal templates', () => {
       .fill('1.5');
     await page.getByRole('button', { name: /save meal/i }).click();
     await page.getByRole('button', { name: /log protein snack to breakfast/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /servings for saved meal protein snack/i })
+    ).toHaveValue('1');
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
     await expect(page.getByText(/1.5 serving/).first()).toBeVisible();
     await expect(page.getByText('270 kcal intake')).toBeVisible();
+  });
+
+  test('scales a meal template by serving count when logging from a meal slot', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'template-protein-bar',
+            name: 'Template Protein Bar',
+            caloriesPer100g: 400,
+            proteinPer100g: 20,
+            carbsPer100g: 40,
+            fatPer100g: 12,
+            servingSizeG: 45,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 bar (45 g)',
+            servingWeightsG: { serving: 45 },
+            barcode: null,
+            source: 'branded_database',
+            countryCode: 'US',
+            brandName: 'Paperclip Foods',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'protein-snack',
+            name: 'Protein Snack',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'protein-snack-item',
+            comboId: 'protein-snack',
+            foodId: 'template-protein-bar',
+            quantityG: 45,
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /log protein snack to breakfast/i }).click();
+    await page.getByRole('textbox', { name: /servings for saved meal protein snack/i }).fill('0.5');
+    await expect(
+      page.getByRole('textbox', { name: /saved meal quantity for template protein bar/i })
+    ).toHaveValue('0.5');
+    await expect(page.getByText('Total: 90 kcal')).toBeVisible();
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
+
+    await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
+    await expect(page.getByText(/0.5 serving/).first()).toBeVisible();
+    await expect(page.getByText('90 kcal intake')).toBeVisible();
   });
 
   test('saves a diary meal as a template and logs it to another meal slot', async ({ page }) => {
@@ -107,6 +183,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /breakfast templates/i }).click();
     await expect(page.getByText('Breakfast Templates')).toBeVisible();
     await page.getByRole('button', { name: /log regular breakfast to breakfast/i }).click();
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Oats').first()).toBeVisible();
     await expect(page.getByText(/100 g/).first()).toBeVisible();

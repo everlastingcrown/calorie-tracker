@@ -78,6 +78,7 @@ import {
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
+import { scaleMealTemplateItems } from '@/mealTemplateServings';
 import {
   foodMatchesCountryFilter,
   getFoodSearchRetryMessage,
@@ -390,6 +391,15 @@ function adjustableMealItemToGrams(item: AdjustableMealItem): number | null {
   });
 }
 
+function scaleAdjustableMealItems(
+  items: EnrichedComboItem[],
+  multiplier: number
+): AdjustableMealItem[] {
+  return scaleMealTemplateItems(items, multiplier).map((item) =>
+    adjustableMealItemFromFood(item.food, item.quantityG)
+  );
+}
+
 function convertAdjustableMealItemUnit(
   item: AdjustableMealItem,
   unit: ServingUnit
@@ -653,6 +663,7 @@ export default function DiaryScreen() {
   const [logComboId, setLogComboId] = useState<string | null>(null);
   const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
   const [logComboItems, setLogComboItems] = useState<AdjustableMealItem[]>([]);
+  const [logComboServings, setLogComboServings] = useState('1');
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
   const [editComboName, setEditComboName] = useState('');
   const [editComboItems, setEditComboItems] = useState<AdjustableMealItem[]>([]);
@@ -2088,50 +2099,25 @@ export default function DiaryScreen() {
   function openLogCombo(combo: EnrichedCombo) {
     setTemplateTargetMealType(null);
     setLogComboId(combo.id);
-    setLogComboItems(
-      combo.items.map((item) => adjustableMealItemFromFood(item.food, item.quantityG))
-    );
+    setLogComboServings('1');
+    setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
     setLogComboMealType('breakfast');
     setMealCombosStep('log');
     setShowMealCombosModal(true);
   }
 
-  function addComboToMeal(combo: EnrichedCombo, mealType: MealType) {
-    if (combo.items.length === 0) return;
-    const now = new Date().toISOString();
-    try {
-      for (const item of combo.items) {
-        const servingUnit = defaultServingUnit(item.food);
-        const servingQuantity = servingQuantityFromGrams({
-          foodName: item.food.name,
-          quantityG: item.quantityG,
-          unit: servingUnit,
-          servingSizeG: item.food.servingSizeG,
-          servingUnit: item.food.servingUnit,
-          servingWeightsG: item.food.servingWeightsG,
-        });
-        addEntry({
-          id: generateId(),
-          foodId: item.foodId,
-          date: selectedDate,
-          mealType,
-          quantityG: item.quantityG,
-          servingQuantity,
-          servingUnit,
-          createdAt: now,
-        });
-      }
-      clearSuggestions();
-    } catch (error) {
-      showDatabaseError(error, 'Could not log saved meal. Please try again.');
-      return;
-    }
-    setShowMealCombosModal(false);
-    setTemplateTargetMealType(null);
+  function openLogComboForMeal(combo: EnrichedCombo, mealType: MealType) {
+    setLogComboId(combo.id);
+    setLogComboServings('1');
+    setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
+    setLogComboMealType(mealType);
+    setMealCombosStep('log');
   }
 
   function handleLogCombo() {
     if (!logCombo) return;
+    const servings = parseFloat(logComboServings);
+    if (isNaN(servings) || servings <= 0) return;
     const now = new Date().toISOString();
     for (const item of logComboItems) {
       const quantityG = adjustableMealItemToGrams(item);
@@ -2154,6 +2140,19 @@ export default function DiaryScreen() {
     }
     clearSuggestions();
     setShowMealCombosModal(false);
+    setTemplateTargetMealType(null);
+  }
+
+  function handleLogComboServingsChange(value: string) {
+    setLogComboServings(value);
+    const servings = parseFloat(value);
+    if (!logCombo || isNaN(servings) || servings <= 0) return;
+    setLogComboItems(scaleAdjustableMealItems(logCombo.items, servings));
+  }
+
+  function isLogComboServingsValid() {
+    const servings = parseFloat(logComboServings);
+    return !isNaN(servings) && servings > 0;
   }
 
   function openEditCombo(combo: EnrichedCombo | null) {
@@ -5041,7 +5040,7 @@ export default function DiaryScreen() {
                           <TouchableOpacity
                             onPress={() =>
                               templateTargetMealType
-                                ? addComboToMeal(combo, templateTargetMealType)
+                                ? openLogComboForMeal(combo, templateTargetMealType)
                                 : openLogCombo(combo)
                             }
                             className="flex-1 bg-emerald-500 rounded-xl py-2 items-center mr-2"
@@ -5127,6 +5126,20 @@ export default function DiaryScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
+
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Servings
+                </Text>
+                <TextInput
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
+                  value={logComboServings}
+                  onChangeText={handleLogComboServingsChange}
+                  placeholder="1"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="numeric"
+                  returnKeyType="done"
+                  accessibilityLabel={`Servings for saved meal ${logCombo.name}`}
+                />
 
                 <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   {logComboItems.map((item, idx) => (
@@ -5216,10 +5229,20 @@ export default function DiaryScreen() {
 
                 <TouchableOpacity
                   onPress={handleLogCombo}
-                  className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+                  disabled={!isLogComboServingsValid()}
+                  className={`rounded-xl py-4 items-center mb-3 ${
+                    isLogComboServingsValid() ? 'bg-emerald-500' : 'bg-gray-200 dark:bg-gray-700'
+                  }`}
+                  accessibilityRole="button"
                   accessibilityLabel="Add to diary"
                 >
-                  <Text className="text-white font-bold text-base">Add to diary</Text>
+                  <Text
+                    className={`font-bold text-base ${
+                      isLogComboServingsValid() ? 'text-white' : 'text-gray-400'
+                    }`}
+                  >
+                    Add to diary
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setShowMealCombosModal(false)}
