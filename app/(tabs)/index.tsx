@@ -147,6 +147,7 @@ const DAY_SWIPE_ENTER_MS = 110;
 const DAY_SWIPE_ENTER_DISTANCE = 32;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
+const EDIT_SIMILAR_FOOD_LIMIT = 8;
 const DELETE_UNDO_MS = 6000;
 const FOOD_LIBRARY_SOURCE_FILTER_LABELS: Record<FoodLibrarySourceFilter, string> = {
   all: 'All',
@@ -2018,12 +2019,14 @@ export default function DiaryScreen() {
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
     const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
     if (!normalizedQuery && editFood) {
-      return rankSimilarFoods(selectableFoods, editFood, usageStats, countryCode).slice(0, 8);
+      return rankSimilarFoods(selectableFoods, editFood, usageStats, countryCode, {
+        limit: EDIT_SIMILAR_FOOD_LIMIT,
+      });
     }
-    if (!normalizedQuery) return selectableFoods.slice(0, 8);
+    if (!normalizedQuery) return selectableFoods.slice(0, EDIT_SIMILAR_FOOD_LIMIT);
     return selectableFoods
       .filter((food) => food.name.toLowerCase().includes(normalizedQuery))
-      .slice(0, 8);
+      .slice(0, EDIT_SIMILAR_FOOD_LIMIT);
   }, [allFoods, countryCode, editFood, editFoodQuery, usageStats]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {

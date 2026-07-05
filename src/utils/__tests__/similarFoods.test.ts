@@ -59,4 +59,21 @@ describe('rankSimilarFoods', () => {
 
     expect(ranked.map((food) => food.id)).toEqual(['local', 'used']);
   });
+
+  it('returns only the requested number of top similar foods', () => {
+    const selected = makeFood('selected', 'Greek Yogurt Vanilla', { caloriesPer100g: 95 });
+    const closeVariant = makeFood('close', 'Greek Yogurt Strawberry', { caloriesPer100g: 96 });
+    const farVariant = makeFood('far', 'Greek Yogurt Honey', { caloriesPer100g: 240 });
+    const unrelated = makeFood('unrelated', 'Brown Rice', { caloriesPer100g: 110 });
+
+    const ranked = rankSimilarFoods(
+      [unrelated, farVariant, closeVariant, selected],
+      selected,
+      new Map(),
+      null,
+      { limit: 2 }
+    );
+
+    expect(ranked.map((food) => food.id)).toEqual(['selected', 'close']);
+  });
 });
