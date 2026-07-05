@@ -38,6 +38,7 @@ export interface Food {
   license?: string | null;
   sourceUpdatedAt?: string | null; // ISO 8601
   createdAt: string; // ISO 8601
+  mergedSourceFoods?: Food[];
 }
 
 export interface DiaryEntry {

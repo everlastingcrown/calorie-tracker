@@ -62,6 +62,8 @@ test.describe('Diary food database search', () => {
   test('shows recent matching foods before other search result categories', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
+      const recentDate = new Date().toISOString().slice(0, 10);
+      const recentCreatedAt = new Date().toISOString();
       window.localStorage.setItem(
         'calorie-tracker:foods',
         JSON.stringify([
@@ -99,10 +101,10 @@ test.describe('Diary food database search', () => {
           {
             id: 'entry-recent-oats',
             foodId: 'recent-oats',
-            date: '2026-06-28',
+            date: recentDate,
             mealType: 'breakfast',
             quantityG: 100,
-            createdAt: '2026-06-28T08:00:00.000Z',
+            createdAt: recentCreatedAt,
           },
         ])
       );
@@ -626,6 +628,66 @@ test.describe('Diary food database search', () => {
       name: /open off test cereal on open food facts/i,
     });
     await expect(sourceLink).toBeVisible();
+  });
+
+  test('deduplicates same food results and reveals merged sources', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'local-merged-cereal',
+            name: 'Merged Test Cereal',
+            caloriesPer100g: 90,
+            proteinPer100g: 2,
+            carbsPer100g: 18,
+            fatPer100g: 1,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt,
+          },
+        ])
+      );
+    });
+    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          products: [
+            {
+              code: '737628064502',
+              product_name: 'Merged Test Cereal',
+              serving_quantity: 100,
+              serving_size: '100 g',
+              countries_tags: ['en:united-states'],
+              nutriments: {
+                'energy-kcal_100g': 90,
+                proteins_100g: 2,
+                carbohydrates_100g: 18,
+                fat_100g: 1,
+              },
+            },
+          ],
+        }),
+      })
+    );
+
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('merged test cereal');
+    await page.getByRole('button', { name: /show food search options/i }).click();
+    await page.getByRole('button', { name: /search online food databases/i }).click();
+
+    const result = page.getByRole('button', { name: /select merged test cereal/i });
+    await expect(result).toHaveCount(1);
+
+    await result.focus();
+
+    await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toBeVisible();
   });
 
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
