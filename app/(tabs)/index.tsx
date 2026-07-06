@@ -78,7 +78,11 @@ import {
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
-import { scaleMealTemplateItems } from '@/mealTemplateServings';
+import {
+  hasValidMealTemplateItemQuantities,
+  isValidMealTemplateServingCount,
+  scaleMealTemplateItems,
+} from '@/mealTemplateServings';
 import {
   foodMatchesCountryFilter,
   getFoodSearchRetryMessage,
@@ -2131,8 +2135,7 @@ export default function DiaryScreen() {
 
   function handleLogCombo() {
     if (!logCombo) return;
-    const servings = parseFloat(logComboServings);
-    if (isNaN(servings) || servings <= 0) return;
+    if (!isLogComboServingsValid() || !areLogComboItemsValid()) return;
     const now = new Date().toISOString();
     for (const item of logComboItems) {
       const quantityG = adjustableMealItemToGrams(item);
@@ -2166,8 +2169,11 @@ export default function DiaryScreen() {
   }
 
   function isLogComboServingsValid() {
-    const servings = parseFloat(logComboServings);
-    return !isNaN(servings) && servings > 0;
+    return isValidMealTemplateServingCount(logComboServings);
+  }
+
+  function areLogComboItemsValid() {
+    return hasValidMealTemplateItemQuantities(logComboItems);
   }
 
   function openEditCombo(combo: EnrichedCombo | null) {
@@ -5242,16 +5248,20 @@ export default function DiaryScreen() {
 
                 <TouchableOpacity
                   onPress={handleLogCombo}
-                  disabled={!isLogComboServingsValid()}
+                  disabled={!isLogComboServingsValid() || !areLogComboItemsValid()}
                   className={`rounded-xl py-4 items-center mb-3 ${
-                    isLogComboServingsValid() ? 'bg-emerald-500' : 'bg-gray-200 dark:bg-gray-700'
+                    isLogComboServingsValid() && areLogComboItemsValid()
+                      ? 'bg-emerald-500'
+                      : 'bg-gray-200 dark:bg-gray-700'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel="Add to diary"
                 >
                   <Text
                     className={`font-bold text-base ${
-                      isLogComboServingsValid() ? 'text-white' : 'text-gray-400'
+                      isLogComboServingsValid() && areLogComboItemsValid()
+                        ? 'text-white'
+                        : 'text-gray-400'
                     }`}
                   >
                     Add to diary

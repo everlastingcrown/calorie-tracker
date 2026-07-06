@@ -153,6 +153,75 @@ test.describe('Meal templates', () => {
     await expect(page.getByText('90 kcal intake')).toBeVisible();
   });
 
+  test('allows individual item serving adjustments before logging a template', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'template-protein-bar',
+            name: 'Template Protein Bar',
+            caloriesPer100g: 400,
+            proteinPer100g: 20,
+            carbsPer100g: 40,
+            fatPer100g: 12,
+            servingSizeG: 45,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 bar (45 g)',
+            servingWeightsG: { serving: 45 },
+            barcode: null,
+            source: 'branded_database',
+            countryCode: 'US',
+            brandName: 'Paperclip Foods',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'protein-snack',
+            name: 'Protein Snack',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'protein-snack-item',
+            comboId: 'protein-snack',
+            foodId: 'template-protein-bar',
+            quantityG: 45,
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /log protein snack to breakfast/i }).click();
+    await page
+      .getByRole('textbox', { name: /saved meal quantity for template protein bar/i })
+      .fill('2');
+    await expect(page.getByText('Total: 360 kcal')).toBeVisible();
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
+
+    await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
+    await expect(page.getByText(/2 serving/).first()).toBeVisible();
+    await expect(page.getByText('360 kcal intake')).toBeVisible();
+  });
+
   test('saves a diary meal as a template and logs it to another meal slot', async ({ page }) => {
     await page.goto('/');
 
