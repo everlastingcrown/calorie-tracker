@@ -4996,7 +4996,7 @@ export default function DiaryScreen() {
           />
           <View
             className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10"
-            style={{ maxHeight: '88%' }}
+            style={[modalKeyboardSheetStyle, { maxHeight: '88%' }]}
           >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-4" />
 
@@ -5098,7 +5098,12 @@ export default function DiaryScreen() {
             )}
 
             {mealCombosStep === 'log' && logCombo && (
-              <>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                contentContainerStyle={{ paddingBottom: 8 }}
+              >
                 <View className="flex-row items-center mb-4">
                   <TouchableOpacity
                     onPress={() => setMealCombosStep('list')}
@@ -5149,7 +5154,7 @@ export default function DiaryScreen() {
                   accessibilityLabel={`Servings for saved meal ${logCombo.name}`}
                 />
 
-                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                <View>
                   {logComboItems.map((item, idx) => (
                     <View
                       key={`${item.food.id}-${idx}`}
@@ -5220,7 +5225,7 @@ export default function DiaryScreen() {
                       </View>
                     </View>
                   ))}
-                </ScrollView>
+                </View>
 
                 <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
@@ -5262,11 +5267,16 @@ export default function DiaryScreen() {
                 >
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
-              </>
+              </ScrollView>
             )}
 
             {mealCombosStep === 'edit' && (
-              <>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                contentContainerStyle={{ paddingBottom: 8 }}
+              >
                 <View className="flex-row items-center mb-4">
                   <TouchableOpacity
                     onPress={() => setMealCombosStep('list')}
@@ -5321,12 +5331,7 @@ export default function DiaryScreen() {
                     <Text className="text-gray-400 text-sm">Tap to add food items</Text>
                   </TouchableOpacity>
                 ) : (
-                  <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    nestedScrollEnabled
-                    className="mb-4"
-                    style={{ maxHeight: 200 }}
-                  >
+                  <View className="mb-4">
                     {editComboItems.map((item, idx) => (
                       <View
                         key={item.food.id + idx}
@@ -5403,7 +5408,7 @@ export default function DiaryScreen() {
                         </View>
                       </View>
                     ))}
-                  </ScrollView>
+                  </View>
                 )}
 
                 <TouchableOpacity
@@ -5433,7 +5438,7 @@ export default function DiaryScreen() {
                 >
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
-              </>
+              </ScrollView>
             )}
 
             {mealCombosStep === 'picker' && (
