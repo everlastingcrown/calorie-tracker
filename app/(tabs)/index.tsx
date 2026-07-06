@@ -1166,7 +1166,7 @@ export default function DiaryScreen() {
       addFood(food);
       addEntry(entry);
       loadSuggestionsForMeal(foodId, form.mealType, selectedDate);
-      loadFrequentAndRecent();
+      refreshUsageForFood(foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -1899,7 +1899,7 @@ export default function DiaryScreen() {
 
       addEntry(entry);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
-      loadFrequentAndRecent();
+      refreshUsageForFood(entry.foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
@@ -2006,7 +2006,7 @@ export default function DiaryScreen() {
         servingQuantity,
         servingUnit: editUnit,
       });
-      loadWeeklyData(selectedDate);
+      refreshUsageForFood(foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not update entry. Please try again.');
       return;

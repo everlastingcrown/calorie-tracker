@@ -143,13 +143,12 @@ describe('diaryStore history data', () => {
     expect(mockDiaryRepository.findByDate).not.toHaveBeenCalled();
   });
 
-  it('refreshes native weekly entries from the repository after diary mutations', () => {
+  it('updates native weekly entries in memory after known diary mutations', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const originalEntry = entry('entry-1');
     const updatedEntry = entry('entry-1', '2026-04-14', 250, 'dinner');
 
     mockDiaryRepository.findAll.mockReturnValue([]);
-    mockDiaryRepository.findByDateRange.mockReturnValueOnce([updatedEntry]).mockReturnValueOnce([]);
 
     useDiaryStore.setState({ selectedDate: '2026-04-14' });
 
@@ -162,14 +161,29 @@ describe('diaryStore history data', () => {
 
     useDiaryStore.getState().removeEntry(originalEntry.id);
     expect(useDiaryStore.getState().weeklyEntries).toEqual([]);
-    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
-      1,
-      '2026-04-08',
-      '2026-04-14'
-    );
-    expect(mockDiaryRepository.findByDateRange).toHaveBeenNthCalledWith(
-      2,
-      '2026-04-08',
+    expect(mockDiaryRepository.findByDateRange).not.toHaveBeenCalled();
+  });
+
+  it('refreshes only affected nutrition dates for known native delete mutations', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const originalEntry = entry('entry-1');
+    mockDiaryRepository.findDailyNutritionByDateRange.mockReturnValue([]);
+
+    useDiaryStore.setState({
+      selectedDate: '2026-04-14',
+      entries: [originalEntry],
+      weeklyEntries: [originalEntry],
+      historyLoaded: true,
+      historyNutritionTotals: [
+        { date: '2026-04-14', calories: 120, protein: 8, carbs: 10, fat: 4 },
+      ],
+    });
+
+    useDiaryStore.getState().removeEntry(originalEntry.id);
+
+    expect(mockDiaryRepository.findDateBounds).not.toHaveBeenCalled();
+    expect(mockDiaryRepository.findDailyNutritionByDateRange).toHaveBeenCalledWith(
+      '2026-04-14',
       '2026-04-14'
     );
   });

@@ -271,6 +271,7 @@ export default function SearchScreen() {
     recentFoods,
     usageStats,
     loadFrequentAndRecent,
+    refreshUsageForFood,
   } = useFoodStore();
   const { addEntry, selectedDate } = useDiaryStore();
   const { loadSuggestionsForMeal } = useSuggestionStore();
@@ -606,7 +607,7 @@ export default function SearchScreen() {
     try {
       addEntry(entry);
       loadSuggestionsForMeal(entry.foodId, entry.mealType, entry.date);
-      loadFrequentAndRecent();
+      refreshUsageForFood(entry.foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not log food. Please try again.');
       return;
