@@ -27,4 +27,15 @@ describe('promotedRecentAndFrequentFoods', () => {
       'most-used',
     ]);
   });
+
+  it('excludes quick-add foods from promoted search suggestions', () => {
+    const quickAdd = { ...food('quick-add'), source: 'quick_add' as const };
+    const recent = [quickAdd, food('recent-food')];
+    const frequent = [food('frequent-food'), quickAdd];
+
+    expect(promotedRecentAndFrequentFoods(recent, frequent).map((item) => item.id)).toEqual([
+      'recent-food',
+      'frequent-food',
+    ]);
+  });
 });
