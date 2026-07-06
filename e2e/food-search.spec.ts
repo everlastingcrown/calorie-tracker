@@ -27,6 +27,115 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /create new food manually/i })).toBeVisible();
   });
 
+  test('shows recent and frequent foods before typing in food search', async ({ page }) => {
+    await page.addInitScript(() => {
+      const date = new Date().toISOString().slice(0, 10);
+      const food = (id: string, name: string) => ({
+        id,
+        name,
+        caloriesPer100g: 120,
+        proteinPer100g: 4,
+        carbsPer100g: 18,
+        fatPer100g: 3,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'user',
+        countryCode: 'US',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          food('recent-starter-1', 'Recent Starter One'),
+          food('recent-starter-2', 'Recent Starter Two'),
+          food('recent-starter-3', 'Recent Starter Three'),
+          food('recent-starter-4', 'Recent Starter Four'),
+          food('recent-starter-5', 'Recent Starter Five'),
+          food('frequent-snack', 'Frequent Snack'),
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'entry-recent-1',
+            foodId: 'recent-starter-1',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-15T09:00:00.000Z',
+          },
+          {
+            id: 'entry-recent-2',
+            foodId: 'recent-starter-2',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-14T09:00:00.000Z',
+          },
+          {
+            id: 'entry-recent-3',
+            foodId: 'recent-starter-3',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-13T09:00:00.000Z',
+          },
+          {
+            id: 'entry-recent-4',
+            foodId: 'recent-starter-4',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-12T09:00:00.000Z',
+          },
+          {
+            id: 'entry-recent-5',
+            foodId: 'recent-starter-5',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-11T09:00:00.000Z',
+          },
+          ...[1, 2, 3, 4].map((index) => ({
+            id: `entry-frequent-${index}`,
+            foodId: 'frequent-snack',
+            date,
+            mealType: 'snack',
+            quantityG: 100,
+            createdAt: `2026-05-0${index}T09:00:00.000Z`,
+          })),
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    const sectionHeading = page.getByText('Recent and frequent foods', { exact: true });
+    await expect(sectionHeading).toBeVisible();
+    await expect(page.getByRole('button', { name: /select recent starter one/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /select frequent snack/i })).toBeVisible();
+
+    const recentBox = await page
+      .getByRole('button', { name: /select recent starter one/i })
+      .boundingBox();
+    const frequentBox = await page
+      .getByRole('button', { name: /select frequent snack/i })
+      .boundingBox();
+    expect(recentBox?.y).toBeLessThan(frequentBox?.y ?? 0);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('frequent snack');
+    await expect(sectionHeading).toHaveCount(0);
+    await searchInput.fill('');
+
+    await page.getByRole('button', { name: /select recent starter one/i }).click();
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+
+    await expect(page.getByText('Recent Starter One').first()).toBeVisible();
+  });
+
   test('keeps manual food modal controls reachable on compact screens', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 520 });
     await page.goto('/');

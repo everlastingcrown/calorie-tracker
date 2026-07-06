@@ -56,6 +56,7 @@ import {
 import { formatHealthSyncDateTime } from '@/utils/healthSyncStatus';
 import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
+import { promotedRecentAndFrequentFoods } from '@/utils/promotedFoods';
 import {
   FOOD_LIBRARY_CATEGORIES,
   foodMatchesLibraryFilters,
@@ -512,6 +513,7 @@ export default function DiaryScreen() {
   const {
     foods,
     allFoods,
+    frequentFoods,
     recentFoods,
     usageStats,
     loadFoods,
@@ -965,11 +967,12 @@ export default function DiaryScreen() {
   const libraryLocalSections = useMemo(() => {
     const localQuery = debouncedLibraryFoodQuery;
     if (!localQuery.trim()) {
+      const promotedFoods = promotedRecentAndFrequentFoods(recentFoods, frequentFoods);
       return [
         {
           sourceId: 'my-foods' as const,
-          title: 'Recent Foods',
-          foods: recentFoods.filter((food) =>
+          title: 'Recent and frequent foods',
+          foods: promotedFoods.filter((food) =>
             foodMatchesCountryFilter(food, activeLibraryCountryFilterCode)
           ),
           status: 'ready' as const,
@@ -990,6 +993,7 @@ export default function DiaryScreen() {
     activeLibraryCountryFilterCode,
     debouncedLibraryFoodQuery,
     countryCode,
+    frequentFoods,
     foods,
     libraryFoodResultLimit,
     recentFoods,
@@ -4436,7 +4440,7 @@ export default function DiaryScreen() {
                             {libraryFoodQuery.trim()
                               ? `No ${section.title} results for "${libraryFoodQuery}"`
                               : section.sourceId === 'my-foods'
-                                ? 'No recent foods yet.'
+                                ? 'No recent or frequent foods yet.'
                                 : `No ${section.title} results.`}
                           </Text>
                         </View>
