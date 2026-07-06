@@ -71,6 +71,33 @@ function refreshNutritionTotalsForDates(
   return [...totalsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function replaceEntry(entries: DiaryEntry[], entry: DiaryEntry): DiaryEntry[] {
+  return entries.map((existing) => (existing.id === entry.id ? entry : existing));
+}
+
+function updateEntriesForEntry(entries: DiaryEntry[], entry: DiaryEntry, selectedDate: string) {
+  const withoutEntry = entries.filter((existing) => existing.id !== entry.id);
+  return isInWeek(entry.date, selectedDate)
+    ? sortDiaryEntries([...withoutEntry, entry])
+    : withoutEntry;
+}
+
+function findEntryById(entries: DiaryEntry[], id: string): DiaryEntry | undefined {
+  return entries.find((entry) => entry.id === id);
+}
+
+function knownDatesForEntry(id: string, state: DiaryState): string[] {
+  return [
+    findEntryById(state.entries, id),
+    findEntryById(state.weeklyEntries, id),
+    findEntryById(state.historyEntries, id),
+  ].flatMap((entry) => (entry ? [entry.date] : []));
+}
+
+function datesForUpdatedEntry(entry: DiaryEntry, state: DiaryState): string[] {
+  return [entry.date, ...knownDatesForEntry(entry.id, state)];
+}
+
 export const useDiaryStore = create<DiaryState>((set, get) => ({
   entries: [],
   selectedDate: localDateString(),
@@ -121,21 +148,31 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
   removeEntry: (id) => {
     diaryEntryStorage.delete(id);
     refreshAndroidCalorieWidget();
-    set((state) => ({
-      entryCache: {},
-      weeklyEntryCache: {},
-      entries: diaryEntryStorage.storesHistoryEntriesInState
-        ? diaryEntryStorage.findByDate(state.selectedDate)
-        : state.entries.filter((e) => e.id !== id),
-      weeklyEntries: findEntriesForWeek(state.selectedDate),
-      historyEntries:
-        diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
-          ? findAllEntries()
-          : state.historyEntries,
-      historyNutritionTotals: state.historyLoaded
-        ? findAllNutritionTotals()
-        : state.historyNutritionTotals,
-    }));
+    set((state) => {
+      const datesToRefresh = knownDatesForEntry(id, state);
+      return {
+        entryCache: {},
+        weeklyEntryCache: {},
+        entries: diaryEntryStorage.storesHistoryEntriesInState
+          ? diaryEntryStorage.findByDate(state.selectedDate)
+          : state.entries.filter((e) => e.id !== id),
+        weeklyEntries: diaryEntryStorage.storesHistoryEntriesInState
+          ? findEntriesForWeek(state.selectedDate)
+          : state.weeklyEntries.filter((entry) => entry.id !== id),
+        historyEntries:
+          diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
+            ? findAllEntries()
+            : state.historyEntries,
+        historyNutritionTotals:
+          state.historyLoaded && !diaryEntryStorage.storesHistoryEntriesInState
+            ? datesToRefresh.length > 0
+              ? refreshNutritionTotalsForDates(state.historyNutritionTotals, datesToRefresh)
+              : findAllNutritionTotals()
+            : state.historyLoaded
+              ? findAllNutritionTotals()
+              : state.historyNutritionTotals,
+      };
+    });
   },
   updateEntry: (entry) => {
     diaryEntryStorage.update(entry);
@@ -145,14 +182,21 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
       weeklyEntryCache: {},
       entries: diaryEntryStorage.storesHistoryEntriesInState
         ? diaryEntryStorage.findByDate(state.selectedDate)
-        : state.entries.map((e) => (e.id === entry.id ? entry : e)),
-      weeklyEntries: findEntriesForWeek(state.selectedDate),
+        : entry.date === state.selectedDate
+          ? replaceEntry(state.entries, entry)
+          : state.entries.filter((existing) => existing.id !== entry.id),
+      weeklyEntries: diaryEntryStorage.storesHistoryEntriesInState
+        ? findEntriesForWeek(state.selectedDate)
+        : updateEntriesForEntry(state.weeklyEntries, entry, state.selectedDate),
       historyEntries:
         diaryEntryStorage.storesHistoryEntriesInState && state.historyLoaded
           ? findAllEntries()
-          : state.historyEntries,
+          : replaceEntry(state.historyEntries, entry),
       historyNutritionTotals: state.historyLoaded
-        ? findAllNutritionTotals()
+        ? refreshNutritionTotalsForDates(
+            state.historyNutritionTotals,
+            datesForUpdatedEntry(entry, state)
+          )
         : state.historyNutritionTotals,
     }));
   },
