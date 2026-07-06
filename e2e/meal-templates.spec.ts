@@ -222,7 +222,8 @@ test.describe('Meal templates', () => {
     await expect(page.getByText('360 kcal intake')).toBeVisible();
   });
 
-  test('saves a diary meal as a template and logs it to another meal slot', async ({ page }) => {
+  test('saves a diary meal as a template and logs edited item servings', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
@@ -239,6 +240,16 @@ test.describe('Meal templates', () => {
       .click();
     await page.getByRole('button', { name: /save breakfast as template/i }).click();
     await page.getByRole('textbox', { name: /meal name input/i }).fill('Regular Breakfast');
+    const itemQuantityInput = page.getByRole('textbox', {
+      name: /meal item quantity for template oats/i,
+    });
+    await itemQuantityInput.click();
+    const itemQuantityBox = await itemQuantityInput.boundingBox();
+    expect(itemQuantityBox).not.toBeNull();
+    expect(itemQuantityBox!.y).toBeGreaterThanOrEqual(0);
+    expect(itemQuantityBox!.y + itemQuantityBox!.height).toBeLessThanOrEqual(640);
+    await itemQuantityInput.fill('50');
+    await expect(itemQuantityInput).toHaveValue('50');
     await page.getByText('Save Meal').click();
     await expect(page.getByText('Regular Breakfast').first()).toBeVisible();
     await page.getByText('Close').click();
@@ -255,7 +266,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Oats').first()).toBeVisible();
-    await expect(page.getByText(/100 g/).first()).toBeVisible();
-    await expect(page.getByText('300 kcal').first()).toBeVisible();
+    await expect(page.getByText(/50 g/).first()).toBeVisible();
+    await expect(page.getByText('150 kcal').first()).toBeVisible();
   });
 });
