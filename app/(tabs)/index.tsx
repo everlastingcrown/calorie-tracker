@@ -2907,21 +2907,6 @@ export default function DiaryScreen() {
             </View>
           )}
 
-          {!diaryLoading && !diaryLoadError && !hasDiaryEntries && (
-            <TouchableOpacity
-              onPress={() => openFoodSearchModal()}
-              className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4"
-              activeOpacity={0.6}
-              accessibilityRole="button"
-              accessibilityLabel="Add your first meal"
-            >
-              <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
-                No entries — tap + to add your first meal
-              </Text>
-              <Text className="text-emerald-500 text-sm font-semibold mt-3">Add meal</Text>
-            </TouchableOpacity>
-          )}
-
           {MEAL_TYPES.map((mealType) => {
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
             const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);

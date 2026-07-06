@@ -8,7 +8,7 @@ test.describe('Food search timeout', () => {
     await page.route('**/cgi/search.pl**', () => {});
 
     await page.goto('/');
-    await page.getByRole('button', { name: /add your first meal/i }).click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('beans');
     await page.getByRole('button', { name: /show food search options/i }).click();
