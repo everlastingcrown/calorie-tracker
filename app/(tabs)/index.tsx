@@ -47,7 +47,11 @@ import {
 } from '@/stores/preferencesStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
 import { formatDatabaseErrorMessage } from '@/db/errors';
-import { getCalorieTargetProgress, getWeeklyAverageCalories } from '@/utils/calorieTargets';
+import {
+  getCalorieTargetProgress,
+  getExerciseAdjustedCalorieTargetProgress,
+  getWeeklyAverageCalories,
+} from '@/utils/calorieTargets';
 import {
   getBurnDisplayDetails,
   getDisplayBurnCalories,
@@ -826,12 +830,27 @@ export default function DiaryScreen() {
       ),
     [burnEntries, targetCalories]
   );
-  const netCalories = totalCalories - totalBurnCalories;
-
   const targetProgress =
-    targetCalories !== null ? getCalorieTargetProgress(netCalories, targetCalories) : null;
+    targetCalories !== null
+      ? getExerciseAdjustedCalorieTargetProgress(totalCalories, targetCalories, totalBurnCalories)
+      : null;
   const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
   const progress = targetProgress ? Math.min(targetProgress.ratio, 1) : 0;
+  const hasExerciseRemainingAdjustment =
+    targetProgress !== null && targetProgress.exerciseAdjustment > 0;
+  const targetProgressBudgetLabel = hasExerciseRemainingAdjustment
+    ? `${formatEnergy(targetProgress.adjustedBudget, units)} adjusted budget`
+    : targetCalories !== null
+      ? formatEnergy(targetCalories, units)
+      : null;
+  const remainingStatusLabel =
+    targetProgress === null
+      ? null
+      : targetProgress.over > 0
+        ? `${formatEnergy(targetProgress.over, units)} over`
+        : `${formatEnergy(targetProgress.remaining, units)} remaining${
+            hasExerciseRemainingAdjustment ? ' after exercise' : ''
+          }`;
   // 7 days ending on selectedDate
   const weekDates = useMemo(() => {
     const dates: string[] = [];
@@ -2543,34 +2562,34 @@ export default function DiaryScreen() {
         </View>
 
         <View className="flex-row items-baseline">
-          <Text className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}>
-            {formatEnergyInputValue(netCalories, units)}
+          <Text
+            className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}
+            testID="diary-current-energy-value"
+          >
+            {formatEnergyInputValue(totalCalories, units)}
           </Text>
-          <Text className="text-base text-gray-400 ml-1">{energyUnitLabel(units)}</Text>
-          <Text className="text-sm text-gray-400 ml-2">net</Text>
-          {targetProgress !== null && targetStyle !== null && (
-            <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
-              {targetProgress.remaining >= 0
-                ? `${formatEnergy(targetProgress.remaining, units)} remaining`
-                : `${formatEnergy(Math.abs(targetProgress.remaining), units)} over`}
-            </Text>
+          <Text className="text-base text-gray-400 ml-1" testID="diary-current-energy-unit">
+            {energyUnitLabel(units)}
+          </Text>
+          <Text className="text-sm text-gray-400 ml-2">current</Text>
+          {remainingStatusLabel !== null && targetStyle !== null && (
+            <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>{remainingStatusLabel}</Text>
           )}
         </View>
         <View className="flex-row items-center mt-1">
           <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
             {formatEnergy(totalCalories, units)} intake
           </Text>
-          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">-</Text>
+          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">+</Text>
           <Text className="text-xs text-blue-500">
-            {formatSignedEnergy(totalBurnCalories, units)} burned
+            {formatEnergy(totalBurnCalories, units)} exercise
           </Text>
-          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">=</Text>
-          <Text className="text-xs font-semibold" style={{ color: isDark ? '#f3f4f6' : '#374151' }}>
-            {formatEnergy(netCalories, units)} net
-          </Text>
+          {hasExerciseRemainingAdjustment && (
+            <Text className="text-xs text-blue-500 ml-2">adjusts remaining</Text>
+          )}
         </View>
 
-        {targetCalories !== null && targetProgress !== null && targetStyle !== null && (
+        {targetProgressBudgetLabel !== null && targetProgress !== null && targetStyle !== null && (
           <View className="mt-2">
             <View
               className="h-2 rounded-full overflow-hidden"
@@ -2588,7 +2607,7 @@ export default function DiaryScreen() {
                 </Text>
               </View>
               <Text className="text-xs text-gray-400">
-                {targetProgress.percent}% of {formatEnergy(targetCalories, units)}
+                {targetProgress.percent}% of {targetProgressBudgetLabel}
               </Text>
             </View>
           </View>

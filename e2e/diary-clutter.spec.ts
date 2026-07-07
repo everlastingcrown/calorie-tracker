@@ -26,15 +26,17 @@ test.describe('Diary information density', () => {
     await page.goto('/');
 
     await expect(page.getByText('Today').first()).toBeVisible();
-    await expect(page.getByText('net').first()).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
+    await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
+    await expect(page.getByText('current').first()).toBeVisible();
     await expect(page.getByText('Breakfast').first()).toBeVisible();
     await expect(page.getByText('Lunch').first()).toBeVisible();
     await expect(page.getByText('Dinner').first()).toBeVisible();
-    await expect(page.getByText('Exercise').first()).toBeAttached();
+    const exerciseHeading = page.getByText('Exercise', { exact: true }).first();
+    await expect(exerciseHeading).toBeAttached();
 
     for (const meal of ['Breakfast', 'Lunch', 'Dinner']) {
       const mealHeading = page.getByText(meal).first();
-      const exerciseHeading = page.getByText('Exercise').first();
       const exerciseElement = await exerciseHeading.elementHandle();
       if (!exerciseElement) throw new Error('Exercise heading was not measurable');
 
