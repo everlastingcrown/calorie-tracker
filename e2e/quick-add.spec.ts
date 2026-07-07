@@ -130,6 +130,29 @@ test.describe('Quick Add Calories', () => {
     ).toBeVisible();
   });
 
+  test('meal action menu overlays without pushing the next meal section down', async ({ page }) => {
+    await page.goto('/');
+
+    const breakfastSection = page.getByTestId('meal-section-breakfast');
+    const lunchSection = page.getByTestId('meal-section-lunch');
+    const breakfastBefore = await breakfastSection.boundingBox();
+    const lunchBefore = await lunchSection.boundingBox();
+    if (!breakfastBefore || !lunchBefore) throw new Error('Meal sections were not measurable');
+
+    await breakfastSection.getByRole('button', { name: /more actions/i }).click();
+    await expect(page.getByTestId('meal-action-menu-breakfast')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /quick add calories to breakfast/i })
+    ).toBeVisible();
+
+    const breakfastAfter = await breakfastSection.boundingBox();
+    const lunchAfter = await lunchSection.boundingBox();
+    if (!breakfastAfter || !lunchAfter) throw new Error('Meal sections were not measurable');
+
+    expect(breakfastAfter.height).toBeCloseTo(breakfastBefore.height, 0);
+    expect(lunchAfter.y).toBeCloseTo(lunchBefore.y, 0);
+  });
+
   test('quick-added entry does not appear in the food library', async ({ page }) => {
     await page.goto('/');
 

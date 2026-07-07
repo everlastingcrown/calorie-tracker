@@ -3103,7 +3103,15 @@ export default function DiaryScreen() {
               suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
 
             return (
-              <View key={mealType} className="mb-4" testID={`meal-section-${mealType}`}>
+              <View
+                key={mealType}
+                className="mb-4"
+                testID={`meal-section-${mealType}`}
+                style={{
+                  position: 'relative',
+                  zIndex: openMealActionMenu === mealType ? 30 : 0,
+                }}
+              >
                 <View className="mb-1.5 px-1">
                   <View className="flex-row items-center justify-between">
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
@@ -3122,7 +3130,13 @@ export default function DiaryScreen() {
                       )}
                     </View>
                   </View>
-                  <View className="flex-row items-center justify-end mt-2">
+                  <View
+                    className="flex-row items-center justify-end mt-2"
+                    style={{
+                      position: 'relative',
+                      zIndex: openMealActionMenu === mealType ? 30 : 0,
+                    }}
+                  >
                     <TouchableOpacity
                       onPress={() => {
                         setOpenMealActionMenu(null);
@@ -3148,78 +3162,6 @@ export default function DiaryScreen() {
                       </Text>
                     </TouchableOpacity>
                   </View>
-                  {openMealActionMenu === mealType && (
-                    <View
-                      className="mt-2 ml-auto bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
-                      style={{
-                        minWidth: 172,
-                        shadowColor: '#000',
-                        shadowOffset: { width: 0, height: 2 },
-                        shadowOpacity: 0.08,
-                        shadowRadius: 4,
-                        elevation: 2,
-                      }}
-                    >
-                      <TouchableOpacity
-                        onPress={() => {
-                          setOpenMealActionMenu(null);
-                          openQuickAddModal(mealType);
-                        }}
-                        className="px-3 py-2.5"
-                        accessibilityRole="button"
-                        accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
-                      >
-                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                          Quick add
-                        </Text>
-                      </TouchableOpacity>
-                      {mealEntries.length > 0 && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            setOpenMealActionMenu(null);
-                            openSaveMealTemplate(mealType, mealEntries);
-                          }}
-                          className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                          accessibilityRole="button"
-                          accessibilityLabel={`Save ${MEAL_LABELS[mealType]} as template`}
-                        >
-                          <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                            Save as template
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                      {enrichedCombos.length > 0 && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            setOpenMealActionMenu(null);
-                            openTemplatesForMeal(mealType);
-                          }}
-                          className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                          accessibilityRole="button"
-                          accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
-                        >
-                          <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                            Templates
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                      {recentGroupsForType.length > 0 && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            setOpenMealActionMenu(null);
-                            openEatAgainModal(mealType);
-                          }}
-                          className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                          accessibilityRole="button"
-                          accessibilityLabel={`Eat again for ${MEAL_LABELS[mealType]}`}
-                        >
-                          <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                            Eat again
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  )}
                 </View>
 
                 <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
@@ -3315,6 +3257,84 @@ export default function DiaryScreen() {
                     ))
                   )}
                 </View>
+
+                {openMealActionMenu === mealType && (
+                  <View
+                    className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
+                    testID={`meal-action-menu-${mealType}`}
+                    style={{
+                      position: 'absolute',
+                      top: 62,
+                      right: 4,
+                      zIndex: 40,
+                      minWidth: 172,
+                      shadowColor: '#000',
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.08,
+                      shadowRadius: 4,
+                      elevation: 6,
+                    }}
+                  >
+                    <TouchableOpacity
+                      onPress={() => {
+                        setOpenMealActionMenu(null);
+                        openQuickAddModal(mealType);
+                      }}
+                      className="px-3 py-2.5"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
+                    >
+                      <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                        Quick add
+                      </Text>
+                    </TouchableOpacity>
+                    {mealEntries.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openSaveMealTemplate(mealType, mealEntries);
+                        }}
+                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Save ${MEAL_LABELS[mealType]} as template`}
+                      >
+                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                          Save as template
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {enrichedCombos.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openTemplatesForMeal(mealType);
+                        }}
+                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                        accessibilityRole="button"
+                        accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
+                      >
+                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                          Templates
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {recentGroupsForType.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openEatAgainModal(mealType);
+                        }}
+                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Eat again for ${MEAL_LABELS[mealType]}`}
+                      >
+                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                          Eat again
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
 
                 {visibleSuggestions.length > 0 && (
                   <View className="mt-2">
