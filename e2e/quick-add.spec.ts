@@ -20,6 +20,7 @@ test.describe('Quick Add Calories', () => {
     await page.waitForTimeout(450);
     await expect(page.getByRole('button', { name: /^quick add calories$/i })).toBeVisible();
     await page.mouse.up();
+    await expect(quickAddModal(page)).not.toBeVisible();
   });
 
   test('opens quick-add modal when button is tapped', async ({ page }) => {

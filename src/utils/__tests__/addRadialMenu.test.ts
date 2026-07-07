@@ -1,14 +1,24 @@
 import {
+  ADD_RADIAL_FAB_EDGE_OFFSET,
   ADD_RADIAL_FAB_SIZE,
+  ADD_RADIAL_MENU_RADIUS,
   ADD_RADIAL_OPTION_RADIUS,
   ADD_RADIAL_OPTIONS,
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
 
+const width = 390;
+const height = 844;
+
+function fabCenter() {
+  return {
+    pageX: width - ADD_RADIAL_FAB_EDGE_OFFSET - ADD_RADIAL_FAB_SIZE / 2,
+    pageY: height - ADD_RADIAL_FAB_EDGE_OFFSET - ADD_RADIAL_FAB_SIZE / 2,
+  };
+}
+
 function optionCenter(action: AddRadialAction) {
-  const width = 390;
-  const height = 844;
   const position = ADD_RADIAL_OPTIONS[action];
 
   return {
@@ -19,7 +29,30 @@ function optionCenter(action: AddRadialAction) {
   };
 }
 
+function distanceBetween(
+  first: { pageX: number; pageY: number },
+  second: { pageX: number; pageY: number }
+) {
+  return Math.hypot(first.pageX - second.pageX, first.pageY - second.pageY);
+}
+
 describe('add radial menu hit testing', () => {
+  it('places actions at equal distance from the add button', () => {
+    const center = fabCenter();
+
+    expect(distanceBetween(center, optionCenter('quick_add'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
+    expect(distanceBetween(center, optionCenter('quick_add_meal'))).toBeCloseTo(
+      ADD_RADIAL_MENU_RADIUS
+    );
+    expect(distanceBetween(center, optionCenter('exercise'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
+  });
+
+  it('spaces neighboring actions evenly around the radial arc', () => {
+    expect(distanceBetween(optionCenter('quick_add'), optionCenter('quick_add_meal'))).toBeCloseTo(
+      distanceBetween(optionCenter('quick_add_meal'), optionCenter('exercise'))
+    );
+  });
+
   it('selects quick add at the quick-add option center', () => {
     expect(getAddRadialActionFromPoint(optionCenter('quick_add'))).toBe('quick_add');
   });
@@ -43,11 +76,25 @@ describe('add radial menu hit testing', () => {
     ).toBe('quick_add');
   });
 
+  it('does not select an action in the gap between neighboring options', () => {
+    const quickAddCenter = optionCenter('quick_add');
+    const mealCenter = optionCenter('quick_add_meal');
+
+    expect(
+      getAddRadialActionFromPoint({
+        width,
+        height,
+        pageX: (quickAddCenter.pageX + mealCenter.pageX) / 2,
+        pageY: (quickAddCenter.pageY + mealCenter.pageY) / 2,
+      })
+    ).toBeNull();
+  });
+
   it('returns no action when released outside radial options', () => {
     expect(
       getAddRadialActionFromPoint({
-        width: 390,
-        height: 844,
+        width,
+        height,
         pageX: 40,
         pageY: 40,
       })
