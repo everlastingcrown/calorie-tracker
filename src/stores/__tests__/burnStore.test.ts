@@ -127,6 +127,30 @@ describe('burnStore', () => {
     expect(mockBurnRepository.findByDate).not.toHaveBeenCalled();
   });
 
+  it('prefetches weekly burn entries without replacing visible weekly data', () => {
+    const { useBurnStore } = loadBurnModules('android');
+    const visibleEntry = entry('burn-visible', '2026-04-14');
+    const prefetchedEntry = entry('burn-prefetched', '2026-04-15');
+    mockBurnRepository.findByDateRange.mockReturnValue([prefetchedEntry]);
+
+    useBurnStore.setState({
+      selectedDate: '2026-04-14',
+      weeklyEntries: [visibleEntry],
+      weeklyEntryCache: {},
+    });
+
+    useBurnStore.getState().prefetchWeeklyData('2026-04-15');
+
+    expect(useBurnStore.getState().weeklyEntries).toEqual([visibleEntry]);
+    expect(mockBurnRepository.findByDateRange).toHaveBeenCalledWith('2026-04-09', '2026-04-15');
+
+    mockBurnRepository.findByDateRange.mockClear();
+    useBurnStore.getState().loadWeeklyData('2026-04-15');
+
+    expect(useBurnStore.getState().weeklyEntries).toEqual([prefetchedEntry]);
+    expect(mockBurnRepository.findByDateRange).not.toHaveBeenCalled();
+  });
+
   it('stores web burn entries by date and week', () => {
     jest.resetModules();
     const {
@@ -334,6 +358,64 @@ describe('burnStore', () => {
     ]);
   });
 
+  it('ignores health readings without positive calories for the selected date', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const imported = useBurnStore.getState().importHealthReadings('2026-04-14', [
+      { type: 'active_calories', value: 0, date: '2026-04-14', source: 'Google Fit' },
+      { type: 'total_calories', value: 2200, date: '2026-04-15', source: 'Google Fit' },
+      { type: 'steps', value: 4000, date: '2026-04-14', source: 'Google Fit' },
+    ]);
+
+    expect(imported).toBeNull();
+    expect(useBurnStore.getState().entries).toEqual([]);
+  });
+
+  it('updates cached weekly and history health entries when imports are refreshed', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    const olderBurn = entry('burn-older', '2026-04-13');
+    const previousImport = {
+      ...entry('health-google-fit-2026-04-14', '2026-04-14'),
+      caloriesBurned: 120,
+    };
+
+    useBurnStore.setState({
+      selectedDate: '2026-04-14',
+      entries: [previousImport],
+      weeklyEntries: [previousImport, olderBurn],
+      historyEntries: [previousImport, olderBurn],
+      entryCache: { '2026-04-14': [previousImport] },
+      weeklyEntryCache: { '2026-04-14': [previousImport] },
+    });
+
+    const imported = useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'active_calories', value: 225, date: '2026-04-14', source: 'Google Fit' },
+      ]);
+
+    expect(imported).toMatchObject({
+      id: 'health-google-fit-2026-04-14',
+      caloriesBurned: 225,
+    });
+    expect(useBurnStore.getState().entryCache).toEqual({});
+    expect(useBurnStore.getState().weeklyEntryCache).toEqual({});
+    expect(useBurnStore.getState().entries).toMatchObject([
+      { id: 'health-google-fit-2026-04-14', caloriesBurned: 225 },
+    ]);
+    expect(useBurnStore.getState().weeklyEntries).toMatchObject([
+      { id: 'burn-older' },
+      { id: 'health-google-fit-2026-04-14', caloriesBurned: 225 },
+    ]);
+    expect(useBurnStore.getState().historyEntries).toMatchObject([
+      { id: 'burn-older' },
+      { id: 'health-google-fit-2026-04-14', caloriesBurned: 225 },
+    ]);
+  });
+
   it('does not recreate a deleted health entry unless the import is forced', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();
@@ -405,5 +487,14 @@ describe('burnStore', () => {
         caloriesBurned: 180,
       },
     ]);
+  });
+
+  it('does not record manually-created native burn entries as deleted health entries', () => {
+    const { useBurnStore } = loadBurnModules('android');
+
+    useBurnStore.getState().removeEntry('burn-manual');
+
+    expect(mockBurnRepository.markHealthEntryDeleted).not.toHaveBeenCalled();
+    expect(mockBurnRepository.delete).toHaveBeenCalledWith('burn-manual');
   });
 });
