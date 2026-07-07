@@ -1,11 +1,31 @@
 export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'exercise';
 
 export const ADD_RADIAL_FAB_SIZE = 56;
-export const ADD_RADIAL_OPTION_RADIUS = 42;
+export const ADD_RADIAL_FAB_EDGE_OFFSET = 24;
+export const ADD_RADIAL_MENU_RADIUS = 104;
+export const ADD_RADIAL_OPTION_RADIUS = 38;
+
+const ADD_RADIAL_OPTION_ANGLES: Record<AddRadialAction, number> = {
+  quick_add: -90,
+  quick_add_meal: -135,
+  exercise: 180,
+};
+
+function getOptionPosition(angleDegrees: number) {
+  const angleRadians = (angleDegrees * Math.PI) / 180;
+  const offsetX = Math.cos(angleRadians) * ADD_RADIAL_MENU_RADIUS;
+  const offsetY = Math.sin(angleRadians) * ADD_RADIAL_MENU_RADIUS;
+
+  return {
+    right: ADD_RADIAL_FAB_EDGE_OFFSET - offsetX,
+    bottom: ADD_RADIAL_FAB_EDGE_OFFSET - offsetY,
+  };
+}
+
 export const ADD_RADIAL_OPTIONS: Record<AddRadialAction, { right: number; bottom: number }> = {
-  quick_add: { right: 24, bottom: 104 },
-  quick_add_meal: { right: 92, bottom: 138 },
-  exercise: { right: 122, bottom: 56 },
+  quick_add: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.quick_add),
+  quick_add_meal: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.quick_add_meal),
+  exercise: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.exercise),
 };
 
 type AddRadialPoint = {
@@ -21,6 +41,9 @@ export function getAddRadialActionFromPoint({
   width,
   height,
 }: AddRadialPoint): AddRadialAction | null {
+  let nearestAction: AddRadialAction | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
   for (const [action, position] of Object.entries(ADD_RADIAL_OPTIONS) as [
     AddRadialAction,
     (typeof ADD_RADIAL_OPTIONS)[AddRadialAction],
@@ -29,10 +52,11 @@ export function getAddRadialActionFromPoint({
     const centerY = height - position.bottom - ADD_RADIAL_FAB_SIZE / 2;
     const distance = Math.hypot(pageX - centerX, pageY - centerY);
 
-    if (distance <= ADD_RADIAL_OPTION_RADIUS) {
-      return action;
+    if (distance <= ADD_RADIAL_OPTION_RADIUS && distance < nearestDistance) {
+      nearestAction = action;
+      nearestDistance = distance;
     }
   }
 
-  return null;
+  return nearestAction;
 }

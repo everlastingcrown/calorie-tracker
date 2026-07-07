@@ -1585,8 +1585,7 @@ export default function DiaryScreen() {
       if (Platform.OS === 'web') return;
       if (!addRadialMenuOpenRef.current) return;
 
-      const releaseAction = updateAddRadialHover(event) ?? addRadialActiveActionRef.current;
-      performAddRadialAction(releaseAction);
+      performAddRadialAction(updateAddRadialHover(event));
     },
     [performAddRadialAction, updateAddRadialHover]
   );
