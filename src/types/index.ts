@@ -132,6 +132,8 @@ export interface MealComboItem {
   comboId: string;
   foodId: string;
   quantityG: number;
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit | null;
   sortOrder: number;
 }
 

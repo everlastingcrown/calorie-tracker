@@ -222,6 +222,102 @@ test.describe('Meal templates', () => {
     await expect(page.getByText('360 kcal intake')).toBeVisible();
   });
 
+  test('remembers serving units per saved meal item', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'template-oats',
+            name: 'Template Oats',
+            caloriesPer100g: 100,
+            proteinPer100g: 10,
+            carbsPer100g: 60,
+            fatPer100g: 8,
+            servingSizeG: 240,
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            servingDescription: '1 cup (240 g)',
+            servingWeightsG: { cup: 240 },
+            barcode: null,
+            source: 'branded_database',
+            countryCode: 'US',
+            brandName: 'Paperclip Foods',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'cup-breakfast',
+            name: 'Cup Breakfast',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'gram-breakfast',
+            name: 'Gram Breakfast',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'cup-breakfast-item',
+            comboId: 'cup-breakfast',
+            foodId: 'template-oats',
+            quantityG: 240,
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            sortOrder: 0,
+          },
+          {
+            id: 'gram-breakfast-item',
+            comboId: 'gram-breakfast',
+            foodId: 'template-oats',
+            quantityG: 240,
+            servingQuantity: 240,
+            servingUnit: 'g',
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /log cup breakfast to breakfast/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /saved meal quantity for template oats/i })
+    ).toHaveValue('1');
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
+
+    await expect(page.getByText(/1 cup/).first()).toBeVisible();
+
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /log gram breakfast to breakfast/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /saved meal quantity for template oats/i })
+    ).toHaveValue('240');
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
+
+    await expect(page.getByText(/240 g/).first()).toBeVisible();
+  });
+
   test('saves a diary meal as a template and logs edited item servings', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 640 });
     await page.goto('/');

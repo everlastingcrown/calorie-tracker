@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createMealComboStorage } from '@/stores/storageRepositories';
-import type { MealCombo, MealComboItem } from '@/types';
+import type { MealCombo, MealComboItem, ServingUnit } from '@/types';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -10,9 +10,16 @@ interface MealComboState {
   combos: MealCombo[];
   comboItems: MealComboItem[];
   loadCombos: () => void;
-  createCombo: (name: string, items: { foodId: string; quantityG: number }[]) => string;
-  updateCombo: (id: string, name: string, items: { foodId: string; quantityG: number }[]) => void;
+  createCombo: (name: string, items: MealComboItemInput[]) => string;
+  updateCombo: (id: string, name: string, items: MealComboItemInput[]) => void;
   deleteCombo: (id: string) => void;
+}
+
+interface MealComboItemInput {
+  foodId: string;
+  quantityG: number;
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit | null;
 }
 
 const mealComboStorage = createMealComboStorage();
@@ -34,6 +41,8 @@ export const useMealComboStore = create<MealComboState>((set) => ({
       comboId,
       foodId: item.foodId,
       quantityG: item.quantityG,
+      servingQuantity: item.servingQuantity ?? null,
+      servingUnit: item.servingUnit ?? null,
       sortOrder: index,
     }));
 
@@ -54,6 +63,8 @@ export const useMealComboStore = create<MealComboState>((set) => ({
       comboId: id,
       foodId: item.foodId,
       quantityG: item.quantityG,
+      servingQuantity: item.servingQuantity ?? null,
+      servingUnit: item.servingUnit ?? null,
       sortOrder: index,
     }));
 

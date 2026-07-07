@@ -14,6 +14,8 @@ const mockItem: MealComboItem = {
   comboId: 'combo-1',
   foodId: 'food-1',
   quantityG: 150,
+  servingQuantity: 1.25,
+  servingUnit: 'cup',
   sortOrder: 0,
 };
 
@@ -113,7 +115,15 @@ describe('MealComboRepository', () => {
       repo.addItem(mockItem);
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO meal_combo_items'),
-        [mockItem.id, mockItem.comboId, mockItem.foodId, mockItem.quantityG, mockItem.sortOrder]
+        [
+          mockItem.id,
+          mockItem.comboId,
+          mockItem.foodId,
+          mockItem.quantityG,
+          mockItem.servingQuantity,
+          mockItem.servingUnit,
+          mockItem.sortOrder,
+        ]
       );
     });
   });
@@ -126,6 +136,8 @@ describe('MealComboRepository', () => {
           combo_id: mockItem.comboId,
           food_id: mockItem.foodId,
           quantity_g: mockItem.quantityG,
+          serving_quantity: mockItem.servingQuantity,
+          serving_unit: mockItem.servingUnit,
           sort_order: mockItem.sortOrder,
         },
       ]);
@@ -137,7 +149,16 @@ describe('MealComboRepository', () => {
 
   describe('replaceItems', () => {
     it('deletes existing items and inserts new ones in a transaction', () => {
-      const newItems = [{ id: 'item-2', foodId: 'food-2', quantityG: 200, sortOrder: 0 }];
+      const newItems = [
+        {
+          id: 'item-2',
+          foodId: 'food-2',
+          quantityG: 200,
+          servingQuantity: 2,
+          servingUnit: 'serving' as const,
+          sortOrder: 0,
+        },
+      ];
       repo.replaceItems('combo-1', newItems);
       expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
       expect(mockDb.runSync).toHaveBeenCalledWith(
@@ -146,7 +167,7 @@ describe('MealComboRepository', () => {
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO meal_combo_items'),
-        ['item-2', 'combo-1', 'food-2', 200, 0]
+        ['item-2', 'combo-1', 'food-2', 200, 2, 'serving', 0]
       );
     });
   });

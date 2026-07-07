@@ -67,16 +67,18 @@ function migrateMealComboItemsForeignKeys(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS meal_combo_items_with_foreign_keys (
       id TEXT PRIMARY KEY NOT NULL,
-      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
-      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
-      quantity_g REAL NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0
-    );
+	      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
+	      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
+	      quantity_g REAL NOT NULL,
+	      serving_quantity REAL,
+	      serving_unit TEXT,
+	      sort_order INTEGER NOT NULL DEFAULT 0
+	    );
 
-    INSERT INTO meal_combo_items_with_foreign_keys
-      (id, combo_id, food_id, quantity_g, sort_order)
-    SELECT id, combo_id, food_id, quantity_g, sort_order
-    FROM meal_combo_items;
+	    INSERT INTO meal_combo_items_with_foreign_keys
+	      (id, combo_id, food_id, quantity_g, serving_quantity, serving_unit, sort_order)
+	    SELECT id, combo_id, food_id, quantity_g, serving_quantity, serving_unit, sort_order
+	    FROM meal_combo_items;
 
     DROP TABLE meal_combo_items;
 
@@ -93,6 +95,8 @@ function addServingUnitColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'serving_weights_g', 'serving_weights_g TEXT');
   addColumnIfMissing(db, 'diary_entries', 'serving_quantity', 'serving_quantity REAL');
   addColumnIfMissing(db, 'diary_entries', 'serving_unit', 'serving_unit TEXT');
+  addColumnIfMissing(db, 'meal_combo_items', 'serving_quantity', 'serving_quantity REAL');
+  addColumnIfMissing(db, 'meal_combo_items', 'serving_unit', 'serving_unit TEXT');
 }
 
 function addBurnSourceColumns(db: SQLiteDatabase): void {
@@ -314,11 +318,13 @@ export function initialiseSchema(db: SQLiteDatabase): void {
 
     CREATE TABLE IF NOT EXISTS meal_combo_items (
       id TEXT PRIMARY KEY NOT NULL,
-      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
-      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
-      quantity_g REAL NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0
-    );
+	      combo_id TEXT NOT NULL REFERENCES meal_combos(id) ON DELETE CASCADE,
+	      food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
+	      quantity_g REAL NOT NULL,
+	      serving_quantity REAL,
+	      serving_unit TEXT,
+	      sort_order INTEGER NOT NULL DEFAULT 0
+	    );
 
     CREATE INDEX IF NOT EXISTS idx_meal_combo_items_combo_id ON meal_combo_items(combo_id);
 
@@ -393,8 +399,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   );
 
   dropLegacyUserProfileCalorieTarget(db);
-  migrateMealComboItemsForeignKeys(db);
   addServingUnitColumns(db);
+  migrateMealComboItemsForeignKeys(db);
   addBurnSourceColumns(db);
   addFoodSeedMetadataColumns(db);
   addMacroTargetModeColumns(db);
