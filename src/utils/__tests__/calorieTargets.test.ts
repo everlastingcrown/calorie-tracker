@@ -2,6 +2,7 @@ import {
   calculateBmr,
   calculateTargetCalories,
   getCalorieTargetProgress,
+  getExerciseAdjustedCalorieTargetProgress,
   getWeeklyAverageCalories,
   inchesToCm,
   poundsToKg,
@@ -35,6 +36,39 @@ describe('calorie target utilities', () => {
         status: 'over',
         remaining: -100,
         percent: 105,
+      });
+    });
+  });
+
+  describe('getExerciseAdjustedCalorieTargetProgress', () => {
+    it('adds exercise to remaining budget without changing the base target', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(450, 500, 100)).toMatchObject({
+        status: 'on_track',
+        target: 500,
+        exerciseAdjustment: 100,
+        adjustedBudget: 600,
+        remaining: 150,
+        over: 0,
+        percent: 75,
+      });
+    });
+
+    it('floors remaining at zero when intake exceeds the exercise-adjusted budget', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(700, 500, 100)).toMatchObject({
+        status: 'over',
+        target: 500,
+        adjustedBudget: 600,
+        remaining: 0,
+        over: 100,
+        percent: 117,
+      });
+    });
+
+    it('ignores negative exercise adjustments', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(400, 500, -50)).toMatchObject({
+        adjustedBudget: 500,
+        remaining: 100,
+        over: 0,
       });
     });
   });

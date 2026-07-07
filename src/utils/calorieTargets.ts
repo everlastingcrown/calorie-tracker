@@ -9,6 +9,18 @@ export interface CalorieTargetProgress {
   percent: number;
 }
 
+export interface ExerciseAdjustedCalorieTargetProgress {
+  status: CalorieTargetStatus;
+  consumed: number;
+  target: number;
+  exerciseAdjustment: number;
+  adjustedBudget: number;
+  remaining: number;
+  over: number;
+  ratio: number;
+  percent: number;
+}
+
 export function getCalorieTargetProgress(
   consumedCalories: number,
   targetCalories: number
@@ -30,6 +42,39 @@ export function getCalorieTargetProgress(
     consumed,
     target,
     remaining,
+    ratio,
+    percent: Math.round(ratio * 100),
+  };
+}
+
+export function getExerciseAdjustedCalorieTargetProgress(
+  consumedCalories: number,
+  targetCalories: number,
+  exerciseCalories: number
+): ExerciseAdjustedCalorieTargetProgress {
+  const consumed = Math.max(0, Math.round(consumedCalories));
+  const target = Math.max(1, Math.round(targetCalories));
+  const exerciseAdjustment = Math.max(0, Math.round(exerciseCalories));
+  const adjustedBudget = target + exerciseAdjustment;
+  const ratio = consumed / adjustedBudget;
+  const remaining = Math.max(0, adjustedBudget - consumed);
+  const over = Math.max(0, consumed - adjustedBudget);
+
+  let status: CalorieTargetStatus = 'on_track';
+  if (ratio > 1) {
+    status = 'over';
+  } else if (ratio >= 0.8) {
+    status = 'approaching';
+  }
+
+  return {
+    status,
+    consumed,
+    target,
+    exerciseAdjustment,
+    adjustedBudget,
+    remaining,
+    over,
     ratio,
     percent: Math.round(ratio * 100),
   };
