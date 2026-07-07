@@ -375,12 +375,15 @@ describe('burnStore', () => {
 
   it('updates cached weekly and history health entries when imports are refreshed', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    const { addWebBurnEntry } = require('../webBurnEntries') as typeof import('../webBurnEntries');
     clearWebBurnEntriesForTests();
     const olderBurn = entry('burn-older', '2026-04-13');
     const previousImport = {
       ...entry('health-google-fit-2026-04-14', '2026-04-14'),
       caloriesBurned: 120,
     };
+    addWebBurnEntry(olderBurn);
+    addWebBurnEntry(previousImport);
 
     useBurnStore.setState({
       selectedDate: '2026-04-14',
