@@ -68,4 +68,20 @@ describe('suggestionStore', () => {
       suggestions: [{ foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 }],
     });
   });
+
+  it('clears dismissed suggestion ids when clearing suggestions', () => {
+    useSuggestionStore.setState({
+      activeMealType: 'breakfast',
+      suggestions: [{ foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 }],
+      dismissedIds: ['usda-2407802'],
+    });
+
+    useSuggestionStore.getState().clearSuggestions();
+
+    expect(useSuggestionStore.getState()).toMatchObject({
+      activeMealType: null,
+      suggestions: [],
+      dismissedIds: [],
+    });
+  });
 });

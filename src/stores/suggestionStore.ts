@@ -41,6 +41,6 @@ export const useSuggestionStore = create<SuggestionState>((set, get) => ({
   },
 
   clearSuggestions: () => {
-    set({ activeMealType: null, suggestions: [] });
+    set({ activeMealType: null, suggestions: [], dismissedIds: [] });
   },
 }));
