@@ -278,6 +278,71 @@ describe('FoodRepository', () => {
         }),
       ]);
     });
+
+    it('processes the maximum Android FTS result window in under 500ms', () => {
+      const rows = Array.from({ length: 38 }, (_, index) => ({
+        id: `seed-apple-${index}`,
+        name: `Apple variety ${index}`,
+        calories_per_100g: 52 + index,
+        protein_per_100g: 0.3,
+        carbs_per_100g: 14,
+        fat_per_100g: 0.2,
+        serving_size_g: 100,
+        serving_quantity: 100,
+        serving_unit: 'g',
+        serving_description: null,
+        serving_weights_g: null,
+        barcode: null,
+        source: 'usda',
+        country_code: 'US',
+        brand_name: null,
+        image_url: null,
+        license: null,
+        source_updated_at: null,
+        created_at: mockFood.createdAt,
+      }));
+      rows.push(
+        {
+          ...rows[0],
+          id: 'user-banana',
+          name: 'Banana',
+          calories_per_100g: 89,
+          source: 'user',
+          country_code: 'US',
+        },
+        {
+          ...rows[0],
+          id: 'seed-banana-raw',
+          name: 'Banana - Raw',
+          calories_per_100g: 90,
+          source: 'usda',
+          country_code: 'US',
+        }
+      );
+      (mockDb.getAllSync as jest.Mock).mockReturnValue(rows);
+
+      const startedAt = performance.now();
+      const results = repo.search('a');
+      const elapsedMs = performance.now() - startedAt;
+
+      expect(elapsedMs).toBeLessThan(500);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('LIMIT ? OFFSET ?'), [
+        '"a"*',
+        'a',
+        'a%',
+        40,
+        0,
+      ]);
+      expect(results).toHaveLength(39);
+      expect(results).toContainEqual(
+        expect.objectContaining({
+          mergedSourceFoods: expect.arrayContaining([
+            expect.objectContaining({ id: 'user-banana' }),
+            expect.objectContaining({ id: 'seed-banana-raw' }),
+          ]),
+        })
+      );
+    });
   });
 
   describe('update', () => {
