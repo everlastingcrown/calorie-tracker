@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   View,
@@ -262,6 +263,9 @@ function getWebAddRadialActionFromPoint(pageX: number, pageY: number): AddRadial
   }
   if (element?.closest('[data-testid="add-radial-quick-add-meal"]')) {
     return 'quick_add_meal';
+  }
+  if (element?.closest('[data-testid="add-radial-scan"]')) {
+    return 'scan';
   }
   if (element?.closest('[data-testid="add-radial-exercise"]')) {
     return 'exercise';
@@ -1479,11 +1483,19 @@ export default function DiaryScreen() {
         openQuickAddModal();
       } else if (action === 'quick_add_meal') {
         openEatAgainModal();
+      } else if (action === 'scan') {
+        void openBarcodeScanner();
       } else if (action === 'exercise') {
         openExerciseModal();
       }
     },
-    [closeAddRadialMenu, openEatAgainModal, openExerciseModal, openQuickAddModal]
+    [
+      closeAddRadialMenu,
+      openBarcodeScanner,
+      openEatAgainModal,
+      openExerciseModal,
+      openQuickAddModal,
+    ]
   );
 
   const handleAddButtonLongPress = useCallback(
@@ -3547,6 +3559,33 @@ export default function DiaryScreen() {
             >
               ↯
             </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('scan')}
+            accessibilityLabel="Scan product barcode"
+            accessibilityRole="button"
+            testID="add-radial-scan"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'scan'
+                ? 'bg-teal-500 border-teal-500'
+                : 'bg-white dark:bg-gray-800 border-teal-500'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.scan.right,
+              bottom: ADD_RADIAL_OPTIONS.scan.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Ionicons
+              name="barcode-outline"
+              size={25}
+              color={addRadialActiveAction === 'scan' ? '#ffffff' : '#14b8a6'}
+            />
           </TouchableOpacity>
         </View>
       )}

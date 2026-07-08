@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openQuickAddFromRadial } from './helpers/diaryActions';
+import { openQuickAddFromRadial, openScanFromRadial } from './helpers/diaryActions';
 
 function quickAddModal(page: import('@playwright/test').Page) {
   return page.getByTestId('quick-add-modal-sheet');
@@ -28,6 +28,13 @@ test.describe('Quick Add Calories', () => {
     await openQuickAddFromRadial(page);
     await expect(quickAddModal(page).getByText('Quick Add', { exact: true })).toBeVisible();
     await expect(page.getByText('Log calories without a food item')).toBeVisible();
+  });
+
+  test('opens barcode scanner from the radial menu', async ({ page }) => {
+    await page.goto('/');
+    await openScanFromRadial(page);
+    await expect(page.getByText('Scan barcode')).toBeVisible();
+    await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
   });
 
   test('quick-add modal has calories input, label input, and meal type selector', async ({
