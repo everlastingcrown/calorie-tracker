@@ -123,4 +123,42 @@ describe('food merge deduplication', () => {
     expect(findFoodMergeCandidates([milk, otherMilk])).toEqual([]);
     expect(mergeDuplicateFoods([milk, otherMilk])).toEqual([milk, otherMilk]);
   });
+
+  it('deduplicates large search windows without pairwise similarity scans', () => {
+    const foods = Array.from({ length: 10_000 }, (_, index) => ({
+      ...baseFood,
+      id: `synthetic-${index}`,
+      name: `Synthetic Apple Food ${index}`,
+      barcode: null,
+    }));
+    foods.push({
+      ...baseFood,
+      id: 'banana',
+      name: 'Banana',
+      caloriesPer100g: 89,
+      barcode: null,
+    });
+    foods.push({
+      ...baseFood,
+      id: 'banana-raw',
+      name: 'Banana - Raw',
+      caloriesPer100g: 90,
+      barcode: null,
+    });
+
+    const startedAt = performance.now();
+    const merged = mergeDuplicateFoods(foods);
+    const durationMs = performance.now() - startedAt;
+
+    expect(durationMs).toBeLessThan(500);
+    expect(merged).toHaveLength(10_001);
+    expect(merged.at(-1)).toEqual(
+      expect.objectContaining({
+        mergedSourceFoods: [
+          expect.objectContaining({ id: 'banana' }),
+          expect.objectContaining({ id: 'banana-raw' }),
+        ],
+      })
+    );
+  });
 });
