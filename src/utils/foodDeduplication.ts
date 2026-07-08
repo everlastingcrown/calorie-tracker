@@ -100,6 +100,12 @@ function foodDeduplicationKeys(food: Food): string[] {
   return keys;
 }
 
+function similarityCandidateKeys(food: Food): string[] {
+  const name = canonicalName(food.name);
+  if (!name) return [];
+  return [`name:${name}`];
+}
+
 function sourceFoods(food: Food): Food[] {
   return food.mergedSourceFoods ?? [food];
 }
@@ -229,7 +235,27 @@ export function mergeDuplicateFoods(
 ): Food[] {
   const uniqueFoods: Food[] = [];
   const resultIndicesByKey = new Map<string, number[]>();
+  const resultIndicesBySimilarityKey = new Map<string, number[]>();
   const blockedPairs = blockedFoodPairKeys(options.overrides);
+
+  function addIndexForFood(food: Food, index: number): void {
+    foodDeduplicationKeys(food).forEach((key) => {
+      seenKeys.add(key);
+      const indexes = resultIndicesByKey.get(key) ?? [];
+      if (!indexes.includes(index)) {
+        indexes.push(index);
+        resultIndicesByKey.set(key, indexes);
+      }
+    });
+
+    similarityCandidateKeys(food).forEach((key) => {
+      const indexes = resultIndicesBySimilarityKey.get(key) ?? [];
+      if (!indexes.includes(index)) {
+        indexes.push(index);
+        resultIndicesBySimilarityKey.set(key, indexes);
+      }
+    });
+  }
 
   for (const food of foods) {
     const keys = foodDeduplicationKeys(food);
@@ -250,32 +276,29 @@ export function mergeDuplicateFoods(
     });
 
     if (duplicateIndex === undefined) {
-      duplicateIndex = uniqueFoods.findIndex(
-        (existingFood) =>
+      const candidateIndexes = new Set<number>();
+      similarityCandidateKeys(food).forEach((key) => {
+        resultIndicesBySimilarityKey.get(key)?.forEach((index) => candidateIndexes.add(index));
+      });
+
+      duplicateIndex = [...candidateIndexes].find((index) => {
+        const existingFood = uniqueFoods[index];
+        return (
           !sourcePairIsBlocked(existingFood, food, blockedPairs) &&
           mergeReasonForFoods(existingFood, food) !== null
-      );
+        );
+      });
     }
 
-    if (duplicateIndex >= 0) {
+    if (duplicateIndex !== undefined) {
       const index = duplicateIndex;
       const mergedFood = mergeSourceFoods(uniqueFoods[index], food);
       uniqueFoods[index] = mergedFood;
-      foodDeduplicationKeys(mergedFood).forEach((key) => {
-        seenKeys.add(key);
-        const indexes = resultIndicesByKey.get(key) ?? [];
-        if (!indexes.includes(index)) {
-          resultIndicesByKey.set(key, [...indexes, index]);
-        }
-      });
+      addIndexForFood(mergedFood, index);
       continue;
     }
 
-    keys.forEach((key) => {
-      seenKeys.add(key);
-      const indexes = resultIndicesByKey.get(key) ?? [];
-      resultIndicesByKey.set(key, [...indexes, uniqueFoods.length]);
-    });
+    addIndexForFood(food, uniqueFoods.length);
     uniqueFoods.push(food);
   }
 

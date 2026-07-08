@@ -53,7 +53,12 @@ import type {
   Target,
 } from '@/types';
 import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
-import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
+import {
+  computeFoodScore,
+  computeKeywordRelevance,
+  rankFoods,
+  type FoodUsageStat,
+} from '@/utils/searchRanking';
 
 export interface DiaryEntryStorage {
   readonly storesHistoryEntriesInState: boolean;
@@ -155,6 +160,23 @@ function getFrequentAndRecentFoods(
       .slice(0, 5)
       .map(({ food }) => food),
   };
+}
+
+function deduplicatedFoodWindow(foods: Food[], limit: number, offset: number): Food[] {
+  const targetCount = offset + limit;
+  if (targetCount <= 0) return [];
+
+  let windowSize = Math.min(foods.length, Math.max(targetCount, 80));
+  while (windowSize <= foods.length) {
+    const deduplicated = mergeDuplicateFoods(foods.slice(0, windowSize));
+    if (deduplicated.length >= targetCount || windowSize === foods.length) {
+      return deduplicated.slice(offset, targetCount);
+    }
+
+    windowSize = Math.min(foods.length, windowSize * 2);
+  }
+
+  return [];
 }
 
 class WebDiaryEntryStorage implements DiaryEntryStorage {
@@ -372,13 +394,26 @@ class WebFoodStorage implements FoodStorage {
 
   search(query: string, limit: number = 40, offset: number = 0): Food[] {
     const q = query.trim();
-    const matches = q
-      ? findAllWebFoods().filter((food) => computeKeywordRelevance(food, q) > 0)
-      : findAllWebFoods();
-    return mergeDuplicateFoods(rankFoods(matches, this.getUsageStats(), q)).slice(
-      offset,
-      offset + limit
-    );
+    const usageStats = this.getUsageStats();
+    const rankedFoods = q
+      ? findAllWebFoods()
+          .flatMap((food) => {
+            const relevance = computeKeywordRelevance(food, q);
+            return relevance > 0 ? [{ food, relevance }] : [];
+          })
+          .sort((a, b) => {
+            const relevanceDiff = b.relevance - a.relevance;
+            if (relevanceDiff !== 0) return relevanceDiff;
+
+            const usageDiff =
+              computeFoodScore(usageStats.get(b.food.id)) -
+              computeFoodScore(usageStats.get(a.food.id));
+            return usageDiff !== 0 ? usageDiff : a.food.name.localeCompare(b.food.name);
+          })
+          .map(({ food }) => food)
+      : rankFoods(findAllWebFoods(), usageStats, q);
+
+    return deduplicatedFoodWindow(rankedFoods, limit, offset);
   }
 
   update(food: Food): void {
@@ -572,4 +607,5 @@ export function createMealComboStorage(): MealComboStorage {
 export const storeStorageTestUtils = {
   getFoodUsageStats,
   getFrequentAndRecentFoods,
+  createWebFoodStorage: () => new WebFoodStorage(),
 };
