@@ -52,6 +52,7 @@ import type {
   MealComboItem,
   Target,
 } from '@/types';
+import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 export interface DiaryEntryStorage {
@@ -374,7 +375,10 @@ class WebFoodStorage implements FoodStorage {
     const matches = q
       ? findAllWebFoods().filter((food) => computeKeywordRelevance(food, q) > 0)
       : findAllWebFoods();
-    return rankFoods(matches, this.getUsageStats(), q).slice(offset, offset + limit);
+    return mergeDuplicateFoods(rankFoods(matches, this.getUsageStats(), q)).slice(
+      offset,
+      offset + limit
+    );
   }
 
   update(food: Food): void {

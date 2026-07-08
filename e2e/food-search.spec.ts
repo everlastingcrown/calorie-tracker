@@ -799,6 +799,49 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toBeVisible();
   });
 
+  test('deduplicates near-matching local food names', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'local-banana',
+            name: 'Banana',
+            caloriesPer100g: 89,
+            proteinPer100g: 1.1,
+            carbsPer100g: 23,
+            fatPer100g: 0.3,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            createdAt,
+          },
+          {
+            id: 'usda-banana-raw',
+            name: 'Banana - Raw',
+            caloriesPer100g: 90,
+            proteinPer100g: 1.1,
+            carbsPer100g: 23,
+            fatPer100g: 0.3,
+            servingSizeG: 118,
+            barcode: null,
+            source: 'usda',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('banana');
+
+    await expect(page.getByRole('button', { name: /select banana$/i })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /select banana - raw/i })).toHaveCount(0);
+  });
+
   test('orders search results by keyword relevance across food databases', async ({ page }) => {
     await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
       route.fulfill({

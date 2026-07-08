@@ -1,5 +1,10 @@
 import type { Food } from '@/types';
-import { findSavedFoodMatch } from '../foodDeduplication';
+import {
+  findFoodMergeCandidates,
+  findSavedFoodMatch,
+  foodNameSimilarity,
+  mergeDuplicateFoods,
+} from '../foodDeduplication';
 
 const baseFood: Food = {
   id: 'source-apple',
@@ -36,5 +41,86 @@ describe('findSavedFoodMatch', () => {
     const savedFood = { ...baseFood, id: 'local-apple', barcode: null };
 
     expect(findSavedFoodMatch(sourceFood, [savedFood])).toBeNull();
+  });
+});
+
+describe('food merge deduplication', () => {
+  it('flags near-duplicate names above the similarity threshold', () => {
+    const banana = { ...baseFood, id: 'banana', name: 'Banana', barcode: null };
+    const rawBanana = {
+      ...baseFood,
+      id: 'banana-raw',
+      name: 'Banana - Raw',
+      servingSizeG: 118,
+      barcode: null,
+    };
+
+    const candidates = findFoodMergeCandidates([banana, rawBanana]);
+
+    expect(foodNameSimilarity(banana.name, rawBanana.name)).toBeGreaterThan(0.9);
+    expect(candidates).toEqual([
+      {
+        foods: [banana, rawBanana],
+        similarity: 1,
+        reason: 'name-similarity',
+      },
+    ]);
+  });
+
+  it('merges duplicate foods once and keeps the most complete record visible', () => {
+    const banana = {
+      ...baseFood,
+      id: 'banana',
+      name: 'Banana',
+      barcode: null,
+      proteinPer100g: 0,
+      countryCode: 'US',
+    };
+    const bananas = {
+      ...baseFood,
+      id: 'bananas',
+      name: 'Bananas',
+      barcode: null,
+      proteinPer100g: 1.1,
+      brandName: 'Seed',
+      countryCode: 'US',
+    };
+
+    const merged = mergeDuplicateFoods([banana, bananas]);
+    const rerun = mergeDuplicateFoods(merged);
+
+    expect(merged).toEqual([
+      expect.objectContaining({
+        id: 'bananas',
+        proteinPer100g: 1.1,
+        mergedSourceFoods: [banana, bananas],
+      }),
+    ]);
+    expect(rerun).toEqual(merged);
+  });
+
+  it('keeps manually unmerged foods separate', () => {
+    const apple = { ...baseFood, id: 'apple', name: 'Apple', barcode: null };
+    const apples = { ...baseFood, id: 'apples', name: 'Apples', barcode: null };
+
+    expect(
+      mergeDuplicateFoods([apple, apples], new Set(), {
+        overrides: [{ action: 'unmerge', foodIds: ['apple', 'apples'] }],
+      })
+    ).toEqual([apple, apples]);
+  });
+
+  it('does not merge similar names when nutrition is incompatible', () => {
+    const milk = { ...baseFood, id: 'milk-1', name: 'Milk', caloriesPer100g: 60, barcode: null };
+    const otherMilk = {
+      ...baseFood,
+      id: 'milk-2',
+      name: 'Milks',
+      caloriesPer100g: 250,
+      barcode: null,
+    };
+
+    expect(findFoodMergeCandidates([milk, otherMilk])).toEqual([]);
+    expect(mergeDuplicateFoods([milk, otherMilk])).toEqual([milk, otherMilk]);
   });
 });

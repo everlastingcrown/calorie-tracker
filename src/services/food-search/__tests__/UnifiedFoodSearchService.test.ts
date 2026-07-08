@@ -544,6 +544,38 @@ describe('UnifiedFoodSearchService', () => {
     expect(sections).toHaveLength(1);
   });
 
+  it('deduplicates near-matching local food names', () => {
+    const banana: Food = {
+      ...apple,
+      id: 'local-banana',
+      name: 'Banana',
+      caloriesPer100g: 89,
+      barcode: null,
+    };
+    const rawBanana: Food = {
+      ...banana,
+      id: 'usda-banana-raw',
+      name: 'Banana - Raw',
+      caloriesPer100g: 90,
+      servingSizeG: 118,
+      source: 'usda',
+    };
+    const service = new UnifiedFoodSearchService([], []);
+
+    const sections = service.getLocalSections({
+      query: 'banana',
+      personalFoods: [banana, rawBanana],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(sections[0].foods).toEqual([
+      expect.objectContaining({
+        id: 'local-banana',
+        mergedSourceFoods: [banana, rawBanana],
+      }),
+    ]);
+  });
+
   it('deduplicates foods that share a secondary barcode', () => {
     const localFood = {
       ...apple,

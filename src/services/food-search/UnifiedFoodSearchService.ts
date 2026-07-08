@@ -3,6 +3,7 @@ import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import type { IFoodSearchService } from './FoodSearchService';
 import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
+import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 export type FoodSearchSourceId =
@@ -55,7 +56,6 @@ const DEFAULT_NETWORK_SOURCES: NetworkSource[] = [
   { sourceId: 'openfoodfacts', title: 'Open Food Facts', service: openFoodFactsService },
 ];
 const RECENT_USAGE_WINDOW_MS = 7 * 86_400_000;
-const DUPLICATE_CALORIE_TOLERANCE_PER_100G = 5;
 
 function isProbablyOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -79,131 +79,6 @@ export function getFoodSearchRetryMessage(sections: FoodSearchSection[]): string
     unavailableSection.message ??
     'Some food databases could not load. Check your connection and retry.'
   );
-}
-
-function normaliseName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function roundedServingSize(food: Food): string | null {
-  if (typeof food.servingSizeG !== 'number' || !Number.isFinite(food.servingSizeG)) return null;
-  return food.servingSizeG.toFixed(1);
-}
-
-function foodDeduplicationKeys(food: Food): string[] {
-  const keys: string[] = [];
-  const barcodes = new Set([food.barcode, ...(food.barcodes ?? [])]);
-  for (const barcode of barcodes) {
-    const code = barcode?.trim();
-    if (code) keys.push(`barcode:${code}`);
-  }
-
-  const name = normaliseName(food.name);
-  const servingSize = roundedServingSize(food);
-  if (name && servingSize) keys.push(`name-serving:${name}:${servingSize}`);
-
-  return keys;
-}
-
-function sourceFoods(food: Food): Food[] {
-  return food.mergedSourceFoods ?? [food];
-}
-
-function foodCompletenessScore(food: Food): number {
-  return [
-    food.caloriesPer100g > 0,
-    food.proteinPer100g > 0,
-    food.carbsPer100g > 0,
-    food.fatPer100g > 0,
-    typeof food.servingSizeG === 'number' && food.servingSizeG > 0,
-    !!food.servingDescription,
-    !!food.barcode,
-    (food.barcodes?.length ?? 0) > 0,
-    !!food.brandName,
-    !!food.countryCode,
-    !!food.imageUrl,
-    !!food.license,
-    !!food.sourceUpdatedAt,
-  ].filter(Boolean).length;
-}
-
-function countryCodesAreCompatible(a: Food, b: Food): boolean {
-  const aCountry = normaliseCountryCode(a.countryCode);
-  const bCountry = normaliseCountryCode(b.countryCode);
-  return !aCountry || !bCountry || aCountry === bCountry;
-}
-
-function foodsCanMerge(a: Food, b: Food, matchingKey: string): boolean {
-  if (matchingKey.startsWith('barcode:')) return true;
-  if (!countryCodesAreCompatible(a, b)) return false;
-
-  return (
-    Math.abs(Math.round(a.caloriesPer100g) - Math.round(b.caloriesPer100g)) <=
-    DUPLICATE_CALORIE_TOLERANCE_PER_100G
-  );
-}
-
-function mergeSourceFoods(primary: Food, duplicate: Food): Food {
-  const candidates = [...sourceFoods(primary), ...sourceFoods(duplicate)];
-  const uniqueCandidates = Array.from(new Map(candidates.map((food) => [food.id, food])).values());
-  const bestFood = uniqueCandidates.reduce((best, food) =>
-    foodCompletenessScore(food) > foodCompletenessScore(best) ? food : best
-  );
-
-  return {
-    ...bestFood,
-    mergedSourceFoods: uniqueCandidates,
-  };
-}
-
-function mergeDuplicateFoods(foods: Food[], seenKeys: Set<string>): Food[] {
-  const uniqueFoods: Food[] = [];
-  const resultIndicesByKey = new Map<string, number[]>();
-
-  for (const food of foods) {
-    const keys = foodDeduplicationKeys(food);
-    let duplicateKey: string | undefined;
-    let duplicateIndex: number | undefined;
-
-    keys.find((key) => {
-      const matchingIndex = resultIndicesByKey
-        .get(key)
-        ?.find((index) => foodsCanMerge(uniqueFoods[index], food, key));
-      if (matchingIndex === undefined) return false;
-
-      duplicateKey = key;
-      duplicateIndex = matchingIndex;
-      return true;
-    });
-
-    if (duplicateKey) {
-      if (duplicateIndex !== undefined) {
-        const index = duplicateIndex;
-        const mergedFood = mergeSourceFoods(uniqueFoods[index], food);
-        uniqueFoods[index] = mergedFood;
-        foodDeduplicationKeys(mergedFood).forEach((key) => {
-          seenKeys.add(key);
-          const indexes = resultIndicesByKey.get(key) ?? [];
-          if (!indexes.includes(index)) {
-            resultIndicesByKey.set(key, [...indexes, index]);
-          }
-        });
-      }
-      continue;
-    }
-
-    keys.forEach((key) => {
-      seenKeys.add(key);
-      const indexes = resultIndicesByKey.get(key) ?? [];
-      resultIndicesByKey.set(key, [...indexes, uniqueFoods.length]);
-    });
-    uniqueFoods.push(food);
-  }
-
-  return uniqueFoods;
 }
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
