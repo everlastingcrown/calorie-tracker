@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { MealCombo, MealComboItem } from '@/types';
+import type { MealCombo, MealComboItem, ServingUnit } from '@/types';
 
 interface MealComboRow {
   id: string;
@@ -14,6 +14,8 @@ interface MealComboItemRow {
   combo_id: string;
   food_id: string;
   quantity_g: number;
+  serving_quantity: number | null;
+  serving_unit: ServingUnit | null;
   sort_order: number;
 }
 
@@ -32,6 +34,8 @@ function rowToItem(row: MealComboItemRow): MealComboItem {
     comboId: row.combo_id,
     foodId: row.food_id,
     quantityG: row.quantity_g,
+    servingQuantity: row.serving_quantity,
+    servingUnit: row.serving_unit,
     sortOrder: row.sort_order,
   };
 }
@@ -105,8 +109,18 @@ export class MealComboRepository {
   addItem(item: MealComboItem): void {
     withDatabaseErrorHandling('save saved meal item', () => {
       this.db.runSync(
-        `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
-        [item.id, item.comboId, item.foodId, item.quantityG, item.sortOrder]
+        `INSERT INTO meal_combo_items
+          (id, combo_id, food_id, quantity_g, serving_quantity, serving_unit, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          item.id,
+          item.comboId,
+          item.foodId,
+          item.quantityG,
+          item.servingQuantity ?? null,
+          item.servingUnit ?? null,
+          item.sortOrder,
+        ]
       );
     });
   }
@@ -123,8 +137,18 @@ export class MealComboRepository {
         this.db.runSync('DELETE FROM meal_combo_items WHERE combo_id = ?', [comboId]);
         for (const item of items) {
           this.db.runSync(
-            `INSERT INTO meal_combo_items (id, combo_id, food_id, quantity_g, sort_order) VALUES (?, ?, ?, ?, ?)`,
-            [item.id, comboId, item.foodId, item.quantityG, item.sortOrder]
+            `INSERT INTO meal_combo_items
+              (id, combo_id, food_id, quantity_g, serving_quantity, serving_unit, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+              item.id,
+              comboId,
+              item.foodId,
+              item.quantityG,
+              item.servingQuantity ?? null,
+              item.servingUnit ?? null,
+              item.sortOrder,
+            ]
           );
         }
       });

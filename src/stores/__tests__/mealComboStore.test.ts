@@ -17,7 +17,15 @@ describe('mealComboStore web persistence', () => {
       updatedAt: '2026-05-26T00:00:00.000Z',
     };
     const items: MealComboItem[] = [
-      { id: 'item-1', comboId: combo.id, foodId: 'food-1', quantityG: 125, sortOrder: 0 },
+      {
+        id: 'item-1',
+        comboId: combo.id,
+        foodId: 'food-1',
+        quantityG: 125,
+        servingQuantity: 1,
+        servingUnit: 'cup',
+        sortOrder: 0,
+      },
     ];
 
     clearWebMealCombosForTests();

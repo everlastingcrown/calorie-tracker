@@ -347,6 +347,8 @@ interface EnrichedComboItem {
   id: string;
   foodId: string;
   quantityG: number;
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit | null;
   sortOrder: number;
   food: Food;
   itemCalories: number;
@@ -380,19 +382,26 @@ interface QuickAddForm {
   mealType: MealType;
 }
 
-function adjustableMealItemFromFood(food: Food, quantityG?: number): AdjustableMealItem {
-  const unit = defaultServingUnit(food);
+function adjustableMealItemFromFood(
+  food: Food,
+  quantityG?: number,
+  servingUnit?: ServingUnit | null,
+  servingQuantity?: number | null
+): AdjustableMealItem {
+  const unit = servingUnit ?? defaultServingUnit(food);
   const quantity =
-    quantityG != null
-      ? servingQuantityFromGrams({
-          foodName: food.name,
-          quantityG,
-          unit,
-          servingSizeG: food.servingSizeG,
-          servingUnit: food.servingUnit,
-          servingWeightsG: food.servingWeightsG,
-        })
-      : parseFloat(defaultServingInputString(food));
+    servingQuantity != null && servingQuantity > 0
+      ? servingQuantity
+      : quantityG != null
+        ? servingQuantityFromGrams({
+            foodName: food.name,
+            quantityG,
+            unit,
+            servingSizeG: food.servingSizeG,
+            servingUnit: food.servingUnit,
+            servingWeightsG: food.servingWeightsG,
+          })
+        : parseFloat(defaultServingInputString(food));
   return {
     food,
     quantityStr: formatServingQuantity(quantity),
@@ -418,7 +427,7 @@ function scaleAdjustableMealItems(
   multiplier: number
 ): AdjustableMealItem[] {
   return scaleMealTemplateItems(items, multiplier).map((item) =>
-    adjustableMealItemFromFood(item.food, item.quantityG)
+    adjustableMealItemFromFood(item.food, item.quantityG, item.servingUnit)
   );
 }
 
@@ -2202,7 +2211,9 @@ export default function DiaryScreen() {
     setEditingComboId(combo?.id ?? null);
     setEditComboName(combo?.name ?? '');
     setEditComboItems(
-      combo?.items.map((i) => adjustableMealItemFromFood(i.food, i.quantityG)) ?? []
+      combo?.items.map((i) =>
+        adjustableMealItemFromFood(i.food, i.quantityG, i.servingUnit, i.servingQuantity)
+      ) ?? []
     );
     setMealCombosStep('edit');
   }
@@ -2211,8 +2222,22 @@ export default function DiaryScreen() {
     const name = editComboName.trim();
     if (!name || editComboItems.length === 0) return;
     const items = editComboItems
-      .map((i) => ({ foodId: i.food.id, quantityG: adjustableMealItemToGrams(i) }))
-      .filter((i): i is { foodId: string; quantityG: number } => i.quantityG != null);
+      .map((i) => ({
+        foodId: i.food.id,
+        quantityG: adjustableMealItemToGrams(i),
+        servingQuantity: parseFloat(i.quantityStr),
+        servingUnit: i.unit,
+      }))
+      .filter(
+        (
+          i
+        ): i is {
+          foodId: string;
+          quantityG: number;
+          servingQuantity: number;
+          servingUnit: ServingUnit;
+        } => i.quantityG != null && !isNaN(i.servingQuantity) && i.servingQuantity > 0
+      );
     if (items.length === 0) return;
     try {
       if (editingComboId) {

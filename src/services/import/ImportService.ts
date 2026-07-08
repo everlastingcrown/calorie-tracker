@@ -318,11 +318,18 @@ function validateMealComboItem(item: unknown): MealComboItem {
   ) {
     throw new Error(`Invalid meal combo item: ${String(i.id ?? '?')}`);
   }
+  if (i.servingQuantity != null && !isPositiveNumber(i.servingQuantity)) {
+    throw new Error(`Invalid meal combo item: ${String(i.id ?? '?')}`);
+  }
   return {
     id: i.id,
     comboId: i.comboId,
     foodId: i.foodId,
     quantityG: i.quantityG,
+    servingQuantity: i.servingQuantity ?? null,
+    servingUnit: SERVING_UNITS.includes(i.servingUnit as ServingUnit)
+      ? (i.servingUnit as ServingUnit)
+      : null,
     sortOrder: i.sortOrder,
   };
 }
