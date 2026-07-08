@@ -1,124 +1,143 @@
 # AGENTS.md
 
-This file provides guidance to coding agents working in this repository.
+Guidance for coding agents working in this repository. Keep this file slim; link
+to detailed docs when a topic needs more than quick operational context.
 
 ## Project Overview
 
-Calorie Tracker is a local-first app for tracking calories from food intake and calorie burn. The primary platform is Android, with web and iOS planned. The app has no server dependency; all data is stored locally on the user's device. See `docs/VISION.md` for the full vision.
+Calorie Tracker is a local-first calorie intake and burn tracker. Android is the
+primary target, web is supported for development/E2E coverage, and iOS is planned.
+There is no app server dependency for core logging; user data lives on-device.
+See `docs/VISION.md` and `docs/adr/0001-tech-stack.md` for product and stack
+context.
 
-Key design principles:
+Principles:
 
-- **Do one thing well**: calorie tracking, not a full nutrition or fitness suite
-- **Local-first**: works offline, no account required, user owns their data
-- **Low friction**: logging a meal should take seconds, not minutes
+- Do one thing well: calorie tracking, not a full nutrition or fitness suite.
+- Local-first: works offline, no account required, user owns their data.
+- Low friction: logging a meal should take seconds.
 
-## Project Status
+## Stack
 
-This is a greenfield project. The tech stack has been chosen; see `docs/adr/0001-tech-stack.md`.
+- React Native + Expo SDK 55, Expo Router file-based navigation.
+- TypeScript, React 19, React Native 0.83.
+- SQLite on native via `expo-sqlite`; web uses localStorage-backed adapters.
+- Zustand stores sit above repository interfaces.
+- NativeWind/Tailwind for UI styling.
+- Health integrations: Health Connect/Google Fit/Garmin/Apple service wrappers.
+- Jest unit tests, Playwright web E2E, Maestro Android E2E.
 
-- **Framework**: React Native + Expo SDK 55
-- **Navigation**: Expo Router
-- **Storage**: expo-sqlite via repository pattern
-- **State**: Zustand
-- **Styling**: NativeWind, using Tailwind for React Native
-- **Health**: `react-native-health` on iOS and `react-native-health-connect` on Android
+## Architecture and Key Locations
 
-Project scaffolding is tracked in issue #2. Check GitHub milestones and issues labelled `mvp` for current roadmap priorities.
+- `app/`: Expo Router routes. Tabs live in `app/(tabs)/`; setup/settings screens
+  live under `app/` and `app/settings/`.
+- `src/db/`: SQLite schema, migrations, seed import, and repository classes.
+  `src/db/schema.ts` owns the current schema version and additive migrations.
+- `src/stores/`: Zustand stores and storage adapters. Native stores use SQLite
+  repositories; web stores use `src/stores/web*.ts` persistence helpers.
+- `src/services/`: external and platform services: food database installs, food
+  search, health providers, import/export, notifications, Google Drive sync, and
+  widget bridge.
+- `src/components/`: shared UI components. Modal input sheets should use
+  `ModalKeyboardView` and `modalKeyboardBackdropStyle`.
+- `src/utils/`: domain logic for ranking, nutrition totals, targets, dates,
+  serving units, chart data, and UI label helpers.
+- `modules/calorie-widget/`: Android native widget module; JS wrapper is
+  `src/services/widget/CalorieWidget.ts`.
+- `assets/foods.seed.json` and `assets/foods.manifest.json`: generated food seed
+  assets copied by `scripts/sync-food-seed-assets.ts` from `generated/food-seed/`.
+- `e2e/`: Playwright specs. `.maestro/flows/`: Android Maestro flows.
+
+## Data and Performance Context
+
+- The app must handle large local food datasets. Optional branded databases can be
+  50,000+ foods per country and downloads are capped at 300 MB by
+  `BrandedFoodDatabaseService`.
+- Do not load or filter the full food table in UI code for search. Use repository
+  search paths, limits, pagination, and ranking helpers.
+- Native food search uses SQLite FTS5 (`foods_fts`) with triggers maintained in
+  `src/db/schema.ts`; preserve this when changing food columns or search fields.
+- Branded database installs validate manifest/release metadata, max size, SHA256,
+  and payload schema, then normalize in chunks to avoid blocking the UI thread.
+- Diary and burn history queries should use repository date-range aggregate
+  methods where available instead of keeping large histories in component state.
+- Keep migrations additive unless there is a strong product reason. Preserve local
+  user data and `ON DELETE RESTRICT` food references from diary entries.
+
+## Food Database Pipeline
+
+The production food database pipeline is owned by the separate
+`calorie-tracker-data` repository. Do not commit large raw exports or generated
+branded database files here. App-side code should consume `foods.seed.json`,
+`foods.manifest.json`, and optional `foods-<country>.branded.json` release assets
+as documented in `docs/food-database-architecture.md` and
+`docs/food-seed-pipeline.md`.
 
 ## Commands
 
-- **Install dependencies**: `npm install --include=dev`
-- **Run all tests**: `npm test`
-- **Run a single test file**: `npm test -- --runTestsByPath <filename>`
-- **Run E2E Playwright tests**: `npm run test:e2e`
-- **Lint**: `npm run lint`
-- **Format**: `npm run format`
-- **Format check**: `npm run format:check`
-- **Type check**: `npm run type-check` or `npx tsc --noEmit`
-- **Compile Android calorie widget module**: `npm run test:calorie-widget-native`
+- Install dependencies: `npm install --include=dev`
+- Run unit tests: `npm test`
+- Run one Jest file: `npm test -- --runTestsByPath <filename>`
+- Run Playwright E2E: `npm run test:e2e`
+- Lint: `npm run lint`
+- Format: `npm run format`
+- Format check: `npm run format:check`
+- Type check: `npm run type-check` or `npx tsc --noEmit`
+- Compile Android widget module: `npm run test:calorie-widget-native`
 
-## Keep tests up to date
+`prestart`, `pretest`, `pretype-check`, and E2E scripts sync food seed assets
+first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
 
-Every time you make a code change, you **must**:
+## Testing and Validation
 
-- Add new unit tests & e2e playwright tests that cover the code change/s
-- Maintain existing tests for code that is changed
+- Every code change needs matching test updates. Add focused Jest tests for logic
+  and repository behaviour; add Playwright coverage for user-visible web flows.
+- Run the smallest check that proves the change during development, then run
+  `npm run type-check` before pushing. CI also runs lint, format check, unit
+  tests, and web export.
+- Run `npm run test:e2e` when routes, visible labels, tab structure, persistence,
+  or major UI flows change.
+- Run `npm run test:calorie-widget-native` when touching `modules/calorie-widget`
+  or `src/services/widget/CalorieWidget.ts`.
+- Update Maestro YAML in `.maestro/flows/` when Android-visible navigation or
+  labels change. Maestro runs against `appId: com.calorietracker.app`.
 
-## Before Pushing
+## UI and Theme Rules
 
-**ALWAYS** run these checks before pushing a change:
-
-- `npm run type-check`
-
-`eslint` and `prettier` run on commit, and `test` runs on push.
-
-Run `npm run test:e2e` if the change effects the playwright tests.
-
-## Calorie Widget Module
-
-The Android widget lives in `modules/calorie-widget`, with the JS wrapper in `src/services/widget/CalorieWidget.ts`.
-
-When changing the widget module or wrapper, run:
-
-- `npm run test:calorie-widget-native`
+- All new UI must support light and dark themes. Use `useResolvedTheme()` for
+  imperative styles and NativeWind `dark:` variants for class-based styling.
+- Verify at least one affected flow after selecting Settings -> Theme -> Dark
+  when changing screens, cards, rows, inputs, modals, empty states, chart panels,
+  or tab/detail sections.
+- Keep Playwright specs aligned when user-visible screen names, tabs, labels, or
+  flows change.
 
 ## Dependency Management
 
-Always use `npm install --include=dev` when adding or regenerating dependencies. Do not use bare `npm install`; it may run in production mode and exclude devDependencies from the lock file, causing `npm ci` failures in CI.
+Always use `npm install --include=dev` when adding or regenerating dependencies.
+Do not use bare `npm install`; it may omit devDependencies from the lock file and
+cause `npm ci` failures.
 
-When adding new devDependencies, regenerate the lock file cleanly:
+When adding new devDependencies, regenerate cleanly:
 
 ```sh
 rm package-lock.json
 npm install --include=dev
 ```
 
-This avoids lock file drift from sequential installs that CI's stricter `npm ci` will reject.
-
-## Food Database Pipeline
-
-The production food database pipeline is owned by the separate `calorie-tracker-data` repository. Do not add large raw food exports or generated branded database files to this app repository. App-side changes should consume `foods.seed.json`, `foods.manifest.json`, and optional `foods-<country>.branded.json` release assets as documented in `docs/food-database-architecture.md` and `docs/food-seed-pipeline.md`.
-
-## E2E Testing
-
-### Playwright (web)
-
-Playwright runs against an exported web build served statically. Config lives in `playwright.config.cjs`. Tests live in `e2e/`.
-
-```sh
-# Build and serve, then run tests
-npm run test:e2e
-
-# Run a single test file
-npm run test:e2e -- e2e/app.spec.ts
-```
-
-When adding tests, create `e2e/<feature>.spec.ts`. Use `page.goto('/')`; the base URL is set via `BASE_URL`. It defaults to a random port when running `npm run test:e2e`. Keep tests focused on user-visible behaviour, not implementation details.
-
-When maintaining tests, update the corresponding specs whenever a screen is renamed, a tab is added or removed, or a major UI flow changes. Playwright tests run on every push and PR to `main` in CI.
-
-## Dark Mode
-
-All new UI must support light and dark themes. The app uses `useResolvedTheme()` for imperative styles and NativeWind `dark:` variants for class-based styling. When adding screens, cards, list rows, inputs, modals, popups, empty states, chart panels, or tab/detail sections, include dark backgrounds, borders, and readable text colors. Verify at least one affected flow after selecting Settings → Theme → Dark, and update Playwright coverage when the changed UI is user-visible.
-
-When adding modal popups with inputs, use `ModalKeyboardView` and `modalKeyboardBackdropStyle`; do not add Android `KeyboardAvoidingView` wrappers around modal sheets, as they can shake during keyboard dismissal.
-
-### Maestro (Android)
-
-Maestro flows are YAML files in `.maestro/flows/`. Each flow targets `appId: com.calorietracker.app`.
-
-When adding flows, create `.maestro/flows/<feature>.yaml`. Use `assertVisible` to verify screen state and `tapOn` to navigate. Flows run against the debug APK in CI on push to `main`.
-
-When maintaining flows, update affected YAML files whenever UI labels or navigation structure change. Maestro tests run after Android build workflow runs on relevant pushes to `main`, on manual dispatch, and on the nightly `12:00am AEST` (`14:00 UTC`) schedule only when `main` received relevant Android or Maestro changes during the previous 24 hours. They do not run on PRs due to the long Android build time.
-
 ## ESLint
 
-ESLint is configured with flat config in `eslint.config.js` using ESLint 9+. `eslint-config-expo` is a legacy eslintrc-style config and is adapted via `FlatCompat` from `@eslint/eslintrc`.
+ESLint uses flat config in `eslint.config.js` with ESLint 9+. `eslint-config-expo`
+is legacy eslintrc-style config and is adapted via `FlatCompat` from
+`@eslint/eslintrc`. If `eslint-config-expo/flat` appears, the config is wrong.
+Plugins referenced by `eslint-config-expo`, such as `eslint-plugin-react-hooks`,
+must be explicit devDependencies.
 
-If you see `Cannot find module 'eslint-config-expo/flat'`, the config is broken; use `FlatCompat` instead.
+## CI and Android Notes
 
-Plugins that `eslint-config-expo` references, such as `eslint-plugin-react-hooks`, must be listed as explicit devDependencies. `FlatCompat` resolves them directly, and transitive installs are not sufficient.
-
-## CI — Android build path filter
-
-`.github/workflows/build-android-debug.yml` has a `paths:` filter that controls when the debug APK is rebuilt. If you add a new directory or config file that affects the Android build, add it to that list too. See [FIT-88](/FIT/issues/FIT-88) for a known gap (`eas.json`).
+- GitHub Actions use Node 24 and `npm ci --include=dev`.
+- `.github/workflows/build-android-debug.yml` runs by schedule/manual dispatch
+  and has an internal path filter for Android/Maestro relevance. If a new file or
+  directory affects Android builds, update that matcher list.
+- `.github/workflows/e2e-maestro.yml` runs after a successful Android APK build
+  or manual dispatch; it does not run on PRs.
