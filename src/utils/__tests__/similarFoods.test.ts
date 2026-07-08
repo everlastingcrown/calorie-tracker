@@ -76,4 +76,25 @@ describe('rankSimilarFoods', () => {
 
     expect(ranked.map((food) => food.id)).toEqual(['selected', 'close']);
   });
+
+  it('keeps limited ranking focused when the library contains many unrelated foods', () => {
+    const selected = makeFood('selected', 'Greek Yogurt Vanilla', { caloriesPer100g: 95 });
+    const sameBrand = makeFood('same-brand', 'Berry Yogurt', {
+      brandName: 'Dairy Co',
+      caloriesPer100g: 98,
+    });
+    const unrelatedFoods = Array.from({ length: 200 }, (_, index) =>
+      makeFood(`unrelated-${index}`, `Meal Replacement ${index}`, { caloriesPer100g: 1000 })
+    );
+
+    const ranked = rankSimilarFoods(
+      [...unrelatedFoods, sameBrand, selected],
+      { ...selected, brandName: 'Dairy Co' },
+      new Map(),
+      null,
+      { limit: 4 }
+    );
+
+    expect(ranked.map((food) => food.id)).toEqual(['selected', 'same-brand']);
+  });
 });
