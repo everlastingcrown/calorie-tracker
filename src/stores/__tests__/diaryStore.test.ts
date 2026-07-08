@@ -110,7 +110,12 @@ describe('diaryStore history data', () => {
 
   it('returns the last logged serving for a native food', () => {
     const { useDiaryStore } = loadDiaryModules('android');
-    const lastServing = { quantityG: 30, servingQuantity: 2, servingUnit: 'tbsp' };
+    const lastServing = {
+      quantityG: 30,
+      servingQuantity: 2,
+      servingUnit: 'tbsp',
+      mealType: 'breakfast',
+    };
     mockDiaryRepository.findLastServingForFood.mockReturnValue(lastServing);
 
     expect(useDiaryStore.getState().getLastServingForFood('food-1')).toEqual(lastServing);

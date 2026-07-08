@@ -105,6 +105,7 @@ describe('webDiaryEntries', () => {
       quantityG: 30,
       servingQuantity: 2,
       servingUnit: 'tbsp',
+      mealType: 'lunch',
     });
   });
 

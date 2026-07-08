@@ -38,6 +38,7 @@ export function findLastWebServingForFood(foodId: string): {
   quantityG: number;
   servingQuantity: number | null;
   servingUnit: DiaryEntry['servingUnit'];
+  mealType: DiaryEntry['mealType'];
 } | null {
   const [entry] = webEntries
     .filter((currentEntry) => currentEntry.foodId === foodId)
@@ -47,6 +48,7 @@ export function findLastWebServingForFood(foodId: string): {
     quantityG: entry.quantityG,
     servingQuantity: entry.servingQuantity ?? null,
     servingUnit: entry.servingUnit ?? null,
+    mealType: entry.mealType,
   };
 }
 

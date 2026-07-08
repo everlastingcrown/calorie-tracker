@@ -25,6 +25,7 @@ export interface LastFoodServing {
   quantityG: number;
   servingQuantity: number | null;
   servingUnit: DiaryEntry['servingUnit'];
+  mealType: DiaryEntry['mealType'];
 }
 
 function rowToEntry(row: DiaryRow): DiaryEntry {
@@ -147,6 +148,7 @@ export class DiaryRepository {
         quantityG: row.quantity_g,
         servingQuantity: row.serving_quantity,
         servingUnit: row.serving_unit as DiaryEntry['servingUnit'],
+        mealType: row.meal_type as DiaryEntry['mealType'],
       };
     });
   }

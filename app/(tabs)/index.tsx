@@ -31,6 +31,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { useDiaryStore } from '@/stores/diaryStore';
+import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
@@ -108,6 +109,7 @@ import {
 } from '@/utils/libraryFoodModalLayout';
 import { rankSimilarFoods } from '@/utils/similarFoods';
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
+import { buildQuickAddFoods } from '@/utils/quickAddFoods';
 import {
   getEntryMacroTotals,
   getComparableMacroTotals,
@@ -133,6 +135,7 @@ import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
   defaultServingInputString,
+  defaultServingQuantity,
   defaultServingQuantityG,
   defaultServingUnit,
   formatServingAmount,
@@ -536,6 +539,7 @@ export default function DiaryScreen() {
     removeFoodFromState,
     refreshUsageForFood,
   } = useFoodStore();
+  const { favoriteFoodIds, loadFavorites, toggleFavoriteFood } = useFavoriteFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
   const { currentTarget, loadCurrentTarget, prefetchCurrentTarget } = useTargetsStore();
@@ -744,6 +748,7 @@ export default function DiaryScreen() {
         if (includeStaticData) {
           loadFoods();
           loadFrequentAndRecent();
+          loadFavorites();
           loadCombos();
         }
       } catch (error) {
@@ -758,6 +763,7 @@ export default function DiaryScreen() {
       loadWeeklyData,
       loadWeeklyBurnData,
       loadCurrentTarget,
+      loadFavorites,
       loadFoods,
       loadFrequentAndRecent,
       loadCombos,
@@ -812,6 +818,17 @@ export default function DiaryScreen() {
     for (const f of allFoods) map.set(f.id, f);
     return map;
   }, [allFoods]);
+  const quickAddFoods = useMemo(
+    () =>
+      buildQuickAddFoods({
+        foods: allFoods,
+        usageStats,
+        favoriteFoodIds,
+        now: new Date(`${today}T23:59:59`),
+      }),
+    [allFoods, favoriteFoodIds, today, usageStats]
+  );
+  const favoriteFoodIdSet = useMemo(() => new Set(favoriteFoodIds), [favoriteFoodIds]);
 
   const enrichedEntries = useMemo<EnrichedEntryWithMacros[]>(() => {
     return entries
@@ -1940,6 +1957,53 @@ export default function DiaryScreen() {
     setSelectedLibraryFood(null);
   }
 
+  function handleQuickAddFood(food: Food) {
+    const lastServing = getLastServingForFood(food.id);
+    const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(food);
+    const servingQuantity =
+      lastServing?.servingQuantity != null && lastServing.servingQuantity > 0
+        ? lastServing.servingQuantity
+        : lastServing
+          ? servingQuantityFromGrams({
+              foodName: food.name,
+              quantityG: lastServing.quantityG,
+              unit: servingUnit,
+              servingSizeG: food.servingSizeG,
+              servingUnit: food.servingUnit,
+              servingWeightsG: food.servingWeightsG,
+            })
+          : defaultServingQuantity(food);
+    const quantityG =
+      lastServing?.quantityG ??
+      servingQuantityToGrams({
+        foodName: food.name,
+        quantity: servingQuantity,
+        unit: servingUnit,
+        servingSizeG: food.servingSizeG,
+        servingUnit: food.servingUnit,
+        servingWeightsG: food.servingWeightsG,
+      });
+    const mealType = lastServing?.mealType ?? 'snack';
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId: food.id,
+      date: selectedDate,
+      mealType,
+      quantityG,
+      servingQuantity,
+      servingUnit,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      addEntry(entry);
+      loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+      refreshUsageForFood(entry.foodId);
+    } catch (error) {
+      showDatabaseError(error, 'Could not quick-add this food. Please try again.');
+    }
+  }
+
   function clearDeletedDiaryEntryUndoTimer() {
     if (deletedDiaryEntryUndoTimer.current) {
       clearTimeout(deletedDiaryEntryUndoTimer.current);
@@ -2951,6 +3015,59 @@ export default function DiaryScreen() {
                   </TouchableOpacity>
                 </>
               )}
+            </View>
+          )}
+
+          {quickAddFoods.length > 0 && (
+            <View className="mb-4" testID="quick-add-food-strip">
+              <View className="flex-row items-center justify-between mb-1.5 px-1">
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                  Quick Add
+                </Text>
+                <Text className="text-xs text-gray-400">Recent & favorites</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {quickAddFoods.map((food, idx) => {
+                  const isFavorite = favoriteFoodIdSet.has(food.id);
+                  return (
+                    <View
+                      key={food.id}
+                      className={`flex-row items-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden${idx > 0 ? ' ml-2' : ''}`}
+                      style={{ maxWidth: 188 }}
+                    >
+                      <TouchableOpacity
+                        onPress={() => handleQuickAddFood(food)}
+                        className="px-3 py-2.5"
+                        activeOpacity={0.6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Quick-add ${food.name}`}
+                      >
+                        <Text
+                          className="text-sm text-gray-900 dark:text-gray-50 font-semibold"
+                          numberOfLines={1}
+                        >
+                          {food.name}
+                        </Text>
+                        <Text className="text-xs text-gray-400 mt-0.5" numberOfLines={1}>
+                          {formatEnergy(food.caloriesPer100g, units)} / 100g
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => toggleFavoriteFood(food.id)}
+                        className="h-full px-2 justify-center border-l border-gray-100 dark:border-gray-700"
+                        accessibilityRole="button"
+                        accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
+                      >
+                        <Text
+                          className={`text-lg font-bold${isFavorite ? ' text-amber-500' : ' text-gray-300 dark:text-gray-500'}`}
+                        >
+                          {isFavorite ? '★' : '☆'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </ScrollView>
             </View>
           )}
 
@@ -4317,6 +4434,22 @@ export default function DiaryScreen() {
                 <Text className="text-gray-400 text-sm mb-5">
                   {formatEnergy(selectedLibraryFood.caloriesPer100g, units)} per 100g
                 </Text>
+
+                <TouchableOpacity
+                  onPress={() => toggleFavoriteFood(selectedLibraryFood.id)}
+                  className="self-start flex-row items-center bg-gray-100 dark:bg-gray-700 rounded-full px-3 py-2 mb-5"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${favoriteFoodIdSet.has(selectedLibraryFood.id) ? 'Unfavorite' : 'Favorite'} ${selectedLibraryFood.name}`}
+                >
+                  <Text
+                    className={`text-base font-bold mr-1.5${favoriteFoodIdSet.has(selectedLibraryFood.id) ? ' text-amber-500' : ' text-gray-400'}`}
+                  >
+                    {favoriteFoodIdSet.has(selectedLibraryFood.id) ? '★' : '☆'}
+                  </Text>
+                  <Text className="text-sm text-gray-700 dark:text-gray-200 font-semibold">
+                    Favorite
+                  </Text>
+                </TouchableOpacity>
 
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
                   Quantity ({servingUnitDisplayLabel(selectedLibraryFood, libraryFoodUnit)})
