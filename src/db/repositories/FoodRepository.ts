@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
 import type { Food, ServingUnit } from '@/types';
+import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import type { FoodUsageStat } from '@/utils/searchRanking';
 
 const SERVING_UNITS: ServingUnit[] = [
@@ -185,7 +186,7 @@ export class FoodRepository {
           "SELECT * FROM foods WHERE source != 'quick_add' ORDER BY name ASC LIMIT ? OFFSET ?",
           [limit, offset]
         );
-        return rows.map(rowToFood);
+        return mergeDuplicateFoods(rows.map(rowToFood));
       }
 
       const rows = this.db.getAllSync<FoodRow>(
@@ -209,7 +210,7 @@ export class FoodRepository {
          LIMIT ? OFFSET ?`,
         [expression, query.trim(), `${query.trim()}%`, limit, offset]
       );
-      return rows.map(rowToFood);
+      return mergeDuplicateFoods(rows.map(rowToFood));
     });
   }
 

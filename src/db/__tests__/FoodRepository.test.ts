@@ -219,6 +219,65 @@ describe('FoodRepository', () => {
         [10, 20]
       );
     });
+
+    it('returns deduplicated search results', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: 'banana',
+          name: 'Banana',
+          calories_per_100g: 89,
+          protein_per_100g: 1.1,
+          carbs_per_100g: 23,
+          fat_per_100g: 0.3,
+          serving_size_g: 100,
+          serving_quantity: 100,
+          serving_unit: 'g',
+          serving_description: null,
+          serving_weights_g: null,
+          barcode: null,
+          source: 'user',
+          country_code: null,
+          brand_name: null,
+          image_url: null,
+          license: null,
+          source_updated_at: null,
+          created_at: mockFood.createdAt,
+        },
+        {
+          id: 'banana-raw',
+          name: 'Banana - Raw',
+          calories_per_100g: 90,
+          protein_per_100g: 0,
+          carbs_per_100g: 23,
+          fat_per_100g: 0.3,
+          serving_size_g: 118,
+          serving_quantity: 118,
+          serving_unit: 'g',
+          serving_description: null,
+          serving_weights_g: null,
+          barcode: null,
+          source: 'usda',
+          country_code: null,
+          brand_name: null,
+          image_url: null,
+          license: null,
+          source_updated_at: null,
+          created_at: mockFood.createdAt,
+        },
+      ]);
+
+      const results = repo.search('banana');
+
+      expect(results).toEqual([
+        expect.objectContaining({
+          id: 'banana',
+          mergedSourceFoods: [
+            expect.objectContaining({ id: 'banana' }),
+            expect.objectContaining({ id: 'banana-raw' }),
+          ],
+        }),
+      ]);
+    });
   });
 
   describe('update', () => {
