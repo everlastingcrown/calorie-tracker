@@ -72,6 +72,11 @@ test.describe('Quick-add food shortcut', () => {
     await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
 
+    await page.getByRole('button', { name: /collapse quick add/i }).click();
+    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toHaveCount(0);
+    await page.getByRole('button', { name: /expand quick add/i }).click();
+    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toBeVisible();
+
     await page.getByRole('button', { name: /quick-add shortcut oats/i }).click();
 
     const breakfastSection = page.getByTestId('meal-section-breakfast');

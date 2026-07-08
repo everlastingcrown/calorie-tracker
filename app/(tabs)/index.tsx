@@ -574,6 +574,7 @@ export default function DiaryScreen() {
   const [datePickerValue, setDatePickerValue] = useState(selectedDate);
   const [datePickerError, setDatePickerError] = useState<string | null>(null);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
+  const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
   useEffect(() => {
     return () => {
@@ -3036,55 +3037,66 @@ export default function DiaryScreen() {
           )}
 
           {quickAddFoods.length > 0 && (
-            <View className="mb-4" testID="quick-add-food-strip">
-              <View className="flex-row items-center justify-between mb-1.5 px-1">
+            <View className="mb-3" testID="quick-add-food-strip">
+              <TouchableOpacity
+                onPress={() => setShowQuickAddFoodStrip((visible) => !visible)}
+                className="flex-row items-center justify-between mb-1.5 px-1 py-1"
+                accessibilityRole="button"
+                accessibilityLabel={`${showQuickAddFoodStrip ? 'Collapse' : 'Expand'} Quick Add`}
+                accessibilityState={{ expanded: showQuickAddFoodStrip }}
+              >
                 <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                   Quick Add
                 </Text>
-                <Text className="text-xs text-gray-400">Recent & favorites</Text>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {quickAddFoods.map((food, idx) => {
-                  const isFavorite = favoriteFoodIdSet.has(food.id);
-                  return (
-                    <View
-                      key={food.id}
-                      className={`flex-row items-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden${idx > 0 ? ' ml-2' : ''}`}
-                      style={{ maxWidth: 188 }}
-                    >
-                      <TouchableOpacity
-                        onPress={() => handleQuickAddFood(food)}
-                        className="px-3 py-2.5"
-                        activeOpacity={0.6}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Quick-add ${food.name}`}
+                <Text className="text-xs text-emerald-500 font-semibold">
+                  {showQuickAddFoodStrip ? 'Hide' : 'Show'}
+                </Text>
+              </TouchableOpacity>
+              {showQuickAddFoodStrip && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingRight: 8 }}
+                >
+                  {quickAddFoods.map((food, idx) => {
+                    const isFavorite = favoriteFoodIdSet.has(food.id);
+                    return (
+                      <View
+                        key={food.id}
+                        className={`flex-row items-center bg-white dark:bg-gray-800 rounded-full border border-gray-100 dark:border-gray-700 overflow-hidden${idx > 0 ? ' ml-2' : ''}`}
+                        style={{ maxWidth: 132, minHeight: 34 }}
                       >
-                        <Text
-                          className="text-sm text-gray-900 dark:text-gray-50 font-semibold"
-                          numberOfLines={1}
+                        <TouchableOpacity
+                          onPress={() => handleQuickAddFood(food)}
+                          className="px-3 py-1.5"
+                          activeOpacity={0.6}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Quick-add ${food.name}`}
                         >
-                          {food.name}
-                        </Text>
-                        <Text className="text-xs text-gray-400 mt-0.5" numberOfLines={1}>
-                          {formatEnergy(food.caloriesPer100g, units)} / 100g
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => toggleFavoriteFood(food.id)}
-                        className="h-full px-2 justify-center border-l border-gray-100 dark:border-gray-700"
-                        accessibilityRole="button"
-                        accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
-                      >
-                        <Text
-                          className={`text-lg font-bold${isFavorite ? ' text-amber-500' : ' text-gray-300 dark:text-gray-500'}`}
+                          <Text
+                            className="text-xs text-gray-900 dark:text-gray-50 font-semibold"
+                            numberOfLines={1}
+                          >
+                            {food.name}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => toggleFavoriteFood(food.id)}
+                          className="px-2 py-1.5 border-l border-gray-100 dark:border-gray-700"
+                          accessibilityRole="button"
+                          accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
                         >
-                          {isFavorite ? '★' : '☆'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })}
-              </ScrollView>
+                          <Text
+                            className={`text-sm font-bold${isFavorite ? ' text-amber-500' : ' text-gray-300 dark:text-gray-500'}`}
+                          >
+                            {isFavorite ? '★' : '☆'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              )}
             </View>
           )}
 
