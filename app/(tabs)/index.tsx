@@ -2077,6 +2077,12 @@ export default function DiaryScreen() {
     setEditFoodQuery('');
   }
 
+  function closeEditModal() {
+    setEditingEntry(null);
+    setEditFoodId(null);
+    setEditFoodQuery('');
+  }
+
   function handleSaveEdit() {
     if (!editingEntry) return;
     const servingQuantity = parseFloat(editQuantity);
@@ -2106,7 +2112,7 @@ export default function DiaryScreen() {
       showDatabaseError(error, 'Could not update entry. Please try again.');
       return;
     }
-    setEditingEntry(null);
+    closeEditModal();
   }
 
   const editFood = editFoodId ? foodMap.get(editFoodId) : undefined;
@@ -2115,6 +2121,7 @@ export default function DiaryScreen() {
       ? servingCalories(editFood, parseFloat(editQuantity), editUnit)
       : null;
   const filteredEditFoods = useMemo(() => {
+    if (!editingEntry) return [];
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
     const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
     if (!normalizedQuery && editFood) {
@@ -2122,11 +2129,9 @@ export default function DiaryScreen() {
         limit: EDIT_SIMILAR_FOOD_LIMIT,
       });
     }
-    if (!normalizedQuery) return selectableFoods.slice(0, EDIT_SIMILAR_FOOD_LIMIT);
-    return selectableFoods
-      .filter((food) => food.name.toLowerCase().includes(normalizedQuery))
-      .slice(0, EDIT_SIMILAR_FOOD_LIMIT);
-  }, [allFoods, countryCode, editFood, editFoodQuery, usageStats]);
+    if (!normalizedQuery) return searchFoods('', EDIT_SIMILAR_FOOD_LIMIT);
+    return searchFoods(editFoodQuery, EDIT_SIMILAR_FOOD_LIMIT);
+  }, [allFoods, countryCode, editFood, editFoodQuery, editingEntry, searchFoods, usageStats]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');
@@ -4756,13 +4761,13 @@ export default function DiaryScreen() {
         visible={!!editingEntry}
         animationType="slide"
         transparent
-        onRequestClose={() => setEditingEntry(null)}
+        onRequestClose={closeEditModal}
       >
         <ModalKeyboardView>
           <TouchableOpacity
             style={modalKeyboardBackdropStyle}
             activeOpacity={1}
-            onPress={() => setEditingEntry(null)}
+            onPress={closeEditModal}
           />
           <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
@@ -4915,7 +4920,7 @@ export default function DiaryScreen() {
             >
               <Text className="text-white font-bold text-base">Save</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setEditingEntry(null)} className="py-3 items-center">
+            <TouchableOpacity onPress={closeEditModal} className="py-3 items-center">
               <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
           </View>
