@@ -44,12 +44,16 @@ describe('add radial menu hit testing', () => {
     expect(distanceBetween(center, optionCenter('quick_add_meal'))).toBeCloseTo(
       ADD_RADIAL_MENU_RADIUS
     );
+    expect(distanceBetween(center, optionCenter('scan'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
     expect(distanceBetween(center, optionCenter('exercise'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
   });
 
   it('spaces neighboring actions evenly around the radial arc', () => {
     expect(distanceBetween(optionCenter('quick_add'), optionCenter('quick_add_meal'))).toBeCloseTo(
-      distanceBetween(optionCenter('quick_add_meal'), optionCenter('exercise'))
+      distanceBetween(optionCenter('quick_add_meal'), optionCenter('scan'))
+    );
+    expect(distanceBetween(optionCenter('quick_add_meal'), optionCenter('scan'))).toBeCloseTo(
+      distanceBetween(optionCenter('scan'), optionCenter('exercise'))
     );
   });
 
@@ -63,6 +67,10 @@ describe('add radial menu hit testing', () => {
 
   it('selects quick add meal at the quick-add meal option center', () => {
     expect(getAddRadialActionFromPoint(optionCenter('quick_add_meal'))).toBe('quick_add_meal');
+  });
+
+  it('selects scan at the scan option center', () => {
+    expect(getAddRadialActionFromPoint(optionCenter('scan'))).toBe('scan');
   });
 
   it('selects an option at the edge of its release radius', () => {
