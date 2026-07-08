@@ -165,6 +165,7 @@ describe('DiaryRepository', () => {
         quantityG: mockEntry.quantityG,
         servingQuantity: mockEntry.servingQuantity,
         servingUnit: mockEntry.servingUnit,
+        mealType: mockEntry.mealType,
       });
       expect(mockDb.getFirstSync).toHaveBeenCalledWith(
         expect.stringContaining('ORDER BY created_at DESC'),

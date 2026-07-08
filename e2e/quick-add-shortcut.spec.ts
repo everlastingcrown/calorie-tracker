@@ -1,0 +1,82 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Quick-add food shortcut', () => {
+  test('logs a recent food with the last serving from the diary screen', async ({ page }) => {
+    await page.addInitScript(() => {
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      const yesterdayDate = yesterday.toISOString().slice(0, 10);
+      const now = new Date().toISOString();
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'shortcut-oats',
+            name: 'Shortcut Oats',
+            caloriesPer100g: 200,
+            proteinPer100g: 6,
+            carbsPer100g: 32,
+            fatPer100g: 4,
+            servingSizeG: 100,
+            servingQuantity: 100,
+            servingUnit: 'g',
+            barcode: null,
+            source: 'user',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'favorite-coffee',
+            name: 'Favorite Coffee',
+            caloriesPer100g: 5,
+            proteinPer100g: 0,
+            carbsPer100g: 1,
+            fatPer100g: 0,
+            servingSizeG: 100,
+            servingQuantity: 100,
+            servingUnit: 'g',
+            barcode: null,
+            source: 'user',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'previous-shortcut-oats',
+            foodId: 'shortcut-oats',
+            date: yesterdayDate,
+            mealType: 'breakfast',
+            quantityG: 150,
+            servingQuantity: 150,
+            servingUnit: 'g',
+            createdAt: now,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:favoriteFoodIds',
+        JSON.stringify(['favorite-coffee'])
+      );
+    });
+
+    await page.goto('/');
+
+    const strip = page.getByTestId('quick-add-food-strip');
+    await expect(strip.getByText('Quick Add', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
+
+    await page.getByRole('button', { name: /quick-add shortcut oats/i }).click();
+
+    const breakfastSection = page.getByTestId('meal-section-breakfast');
+    await expect(breakfastSection.getByText('Shortcut Oats')).toBeVisible();
+    await expect(breakfastSection.getByText(/150 g/)).toBeVisible();
+    await expect(breakfastSection.getByText('300 kcal').first()).toBeVisible();
+  });
+});

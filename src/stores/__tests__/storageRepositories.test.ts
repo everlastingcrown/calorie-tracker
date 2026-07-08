@@ -67,7 +67,12 @@ describe('store storage repository factories', () => {
 
   it('uses the native diary repository for last serving lookup', () => {
     const { createDiaryEntryStorage } = loadStorageRepositories('android');
-    const lastServing = { quantityG: 30, servingQuantity: 2, servingUnit: 'tbsp' };
+    const lastServing = {
+      quantityG: 30,
+      servingQuantity: 2,
+      servingUnit: 'tbsp',
+      mealType: 'breakfast',
+    };
     mockDiaryRepository.findLastServingForFood.mockReturnValue(lastServing);
 
     const storage = createDiaryEntryStorage();
