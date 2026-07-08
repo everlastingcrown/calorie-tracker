@@ -11,6 +11,10 @@ There is no app server dependency for core logging; user data lives on-device.
 See `docs/VISION.md` and `docs/adr/0001-tech-stack.md` for product and stack
 context.
 
+Prioritize Android behavior, performance, and verification for all product work.
+Maintain the web implementation, but treat it primarily as the Playwright test
+surface rather than the end-user runtime.
+
 Principles:
 
 - Do one thing well: calorie tracking, not a full nutrition or fitness suite.
