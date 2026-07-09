@@ -3254,6 +3254,23 @@ export default function DiaryScreen() {
                 </View>
 
                 {openMealActionMenu === mealType && (
+                  <Pressable
+                    onPress={() => setOpenMealActionMenu(null)}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    testID={`meal-action-menu-backdrop-${mealType}`}
+                    style={{
+                      position: Platform.OS === 'web' ? ('fixed' as 'absolute') : 'absolute',
+                      top: Platform.OS === 'web' ? 0 : -10000,
+                      right: Platform.OS === 'web' ? 0 : -10000,
+                      bottom: Platform.OS === 'web' ? 0 : -10000,
+                      left: Platform.OS === 'web' ? 0 : -10000,
+                      zIndex: 20,
+                    }}
+                  />
+                )}
+
+                {openMealActionMenu === mealType && (
                   <View
                     className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
                     testID={`meal-action-menu-${mealType}`}
