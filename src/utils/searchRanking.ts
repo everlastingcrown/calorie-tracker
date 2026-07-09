@@ -6,6 +6,7 @@ export interface FoodUsageStat {
 }
 
 const SAME_COUNTRY_SCORE_BONUS = 50;
+export const RECENT_SEARCH_RESULT_LIMIT = 20;
 
 type SearchableFood = Pick<
   Food,
@@ -129,17 +130,40 @@ export function computeKeywordRelevance(food: SearchableFood, query: string): nu
   return 50 + matchedScores.reduce((sum, score) => sum + score, 0);
 }
 
+function recentFoodIds(usageStats: Map<string, FoodUsageStat>): Set<string> {
+  return new Set(
+    [...usageStats.entries()]
+      .filter(([, stat]) => stat.lastUsed)
+      .sort((a, b) => (b[1].lastUsed ?? '').localeCompare(a[1].lastUsed ?? ''))
+      .slice(0, RECENT_SEARCH_RESULT_LIMIT)
+      .map(([foodId]) => foodId)
+  );
+}
+
 export function rankFoods(
   foods: Food[],
   usageStats: Map<string, FoodUsageStat>,
   query = '',
   userCountryCode?: string | null
 ): Food[] {
+  const recentIds = recentFoodIds(usageStats);
+  const normalizedQuery = normaliseSearchText(query);
+
   return [...foods].sort((a, b) => {
+    const aRelevance = computeKeywordRelevance(a, query);
+    const bRelevance = computeKeywordRelevance(b, query);
+    const aExact = normalizedQuery !== '' && normaliseSearchText(a.name) === normalizedQuery;
+    const bExact = normalizedQuery !== '' && normaliseSearchText(b.name) === normalizedQuery;
+    if (aExact !== bExact) return aExact ? -1 : 1;
+
+    const aRecent = normalizedQuery !== '' && recentIds.has(a.id);
+    const bRecent = normalizedQuery !== '' && recentIds.has(b.id);
+    if (aRecent !== bRecent) return aRecent ? -1 : 1;
+
     const relevanceDiff =
-      computeKeywordRelevance(b, query) +
+      bRelevance +
       computeCountryBoost(b, userCountryCode) -
-      (computeKeywordRelevance(a, query) + computeCountryBoost(a, userCountryCode));
+      (aRelevance + computeCountryBoost(a, userCountryCode));
     if (relevanceDiff !== 0) return relevanceDiff;
 
     const usageDiff =
