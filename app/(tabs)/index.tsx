@@ -25,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { ClearableSearchInput } from '@/components/ClearableSearchInput';
+import { DiaryDatePicker } from '@/components/DiaryDatePicker';
 import {
   ModalKeyboardView,
   modalKeyboardBackdropStyle,
@@ -109,7 +110,7 @@ import {
   libraryFoodModalSheetStyle,
 } from '@/utils/libraryFoodModalLayout';
 import { rankSimilarFoods } from '@/utils/similarFoods';
-import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
+import { dateOffset, localDateString } from '@/utils/date';
 import { buildQuickAddFoods } from '@/utils/quickAddFoods';
 import {
   getEntryMacroTotals,
@@ -571,8 +572,6 @@ export default function DiaryScreen() {
   const [showAddRadialMenu, setShowAddRadialMenu] = useState(false);
   const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
-  const [datePickerValue, setDatePickerValue] = useState(selectedDate);
-  const [datePickerError, setDatePickerError] = useState<string | null>(null);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
@@ -2491,32 +2490,21 @@ export default function DiaryScreen() {
   }, [animateProgrammaticDayTransition, navigateToDate, selectedDate, today]);
 
   const openDatePicker = useCallback(() => {
-    setDatePickerValue(selectedDate);
-    setDatePickerError(null);
     setShowDatePickerModal(true);
-  }, [selectedDate]);
+  }, []);
 
-  const submitDatePicker = useCallback(() => {
-    const nextDate = datePickerValue.trim();
-    if (!isValidLocalDateString(nextDate)) {
-      setDatePickerError('Use YYYY-MM-DD.');
-      return;
-    }
+  const selectDateFromPicker = useCallback(
+    (nextDate: string) => {
+      setShowDatePickerModal(false);
+      if (nextDate === selectedDate) return;
 
-    setShowDatePickerModal(false);
-    if (nextDate === selectedDate) return;
-
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    prefetchDiaryScreenData(nextDate);
-    navigateToDate(nextDate, { showLoading: false });
-    animateProgrammaticDayTransition(nextDate > selectedDate ? 1 : -1);
-  }, [
-    animateProgrammaticDayTransition,
-    datePickerValue,
-    navigateToDate,
-    prefetchDiaryScreenData,
-    selectedDate,
-  ]);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      prefetchDiaryScreenData(nextDate);
+      navigateToDate(nextDate, { showLoading: false });
+      animateProgrammaticDayTransition(nextDate > selectedDate ? 1 : -1);
+    },
+    [animateProgrammaticDayTransition, navigateToDate, prefetchDiaryScreenData, selectedDate]
+  );
 
   const handleDaySwipe = useCallback(
     (dx: number, dy: number) => {
@@ -2613,11 +2601,6 @@ export default function DiaryScreen() {
     () => (Platform.OS === 'web' ? { onMouseDown: handleDaySwipeWebMouseDown } : {}),
     [handleDaySwipeWebMouseDown]
   );
-  const datePickerInputProps = useMemo<Record<string, unknown>>(
-    () => (Platform.OS === 'web' ? { type: 'date' } : {}),
-    []
-  );
-
   return (
     <SafeAreaView
       className="flex-1"
@@ -3654,79 +3637,14 @@ export default function DiaryScreen() {
         </View>
       </Pressable>
 
-      {/* Date picker modal */}
-      <Modal
-        visible={showDatePickerModal}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setShowDatePickerModal(false)}
-      >
-        <ModalKeyboardView>
-          <View className="flex-1 justify-end" style={modalKeyboardBackdropStyle}>
-            <View className="bg-white dark:bg-gray-800 rounded-t-3xl p-5">
-              <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
-                Choose date
-              </Text>
-              <Text className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Log meals for any past or future day.
-              </Text>
-
-              <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Diary date
-              </Text>
-              <TextInput
-                className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
-                value={datePickerValue}
-                onChangeText={(value) => {
-                  setDatePickerValue(value);
-                  setDatePickerError(null);
-                }}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#9ca3af"
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                returnKeyType="done"
-                accessibilityLabel="Diary date"
-                testID="diary-date-input"
-                {...datePickerInputProps}
-              />
-              {datePickerError && (
-                <Text className="text-red-500 text-sm mb-2">{datePickerError}</Text>
-              )}
-
-              <View className="flex-row items-center mt-2">
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowDatePickerModal(false);
-                    navigateBackToToday();
-                  }}
-                  className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-xl py-3 items-center mr-2"
-                  accessibilityRole="button"
-                  accessibilityLabel="Jump to today"
-                >
-                  <Text className="text-gray-700 dark:text-gray-200 font-semibold">Today</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={submitDatePicker}
-                  className="flex-1 bg-emerald-500 rounded-xl py-3 items-center ml-2"
-                  accessibilityRole="button"
-                  accessibilityLabel="Apply diary date"
-                >
-                  <Text className="text-white font-bold">Apply</Text>
-                </TouchableOpacity>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowDatePickerModal(false)}
-                className="py-3 items-center mt-2"
-                accessibilityRole="button"
-                accessibilityLabel="Cancel date picker"
-              >
-                <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ModalKeyboardView>
-      </Modal>
+      {showDatePickerModal && (
+        <DiaryDatePicker
+          selectedDate={selectedDate}
+          today={today}
+          onDismiss={() => setShowDatePickerModal(false)}
+          onSelect={selectDateFromPicker}
+        />
+      )}
 
       {/* Add Exercise modal */}
       <Modal

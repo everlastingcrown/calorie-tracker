@@ -86,8 +86,7 @@ test.describe('Diary swipe navigation', () => {
     const pickedDateLabel = diaryDateLabel(pickedDate);
 
     await page.getByRole('button', { name: /open diary date picker/i }).click();
-    await page.getByTestId('diary-date-input').fill(pickedDateString);
-    await page.getByRole('button', { name: /apply diary date/i }).click();
+    await page.getByTestId(`diary-calendar-day-${pickedDateString}`).click();
 
     await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel, {
       timeout: DAY_SWITCH_TIMEOUT_MS,
@@ -97,5 +96,20 @@ test.describe('Diary swipe navigation', () => {
     await page.getByRole('tab', { name: /diary/i }).click();
 
     await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel);
+  });
+
+  test('browses calendar months and dismisses without changing the diary date', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /open diary date picker/i }).click();
+    const currentMonth = await page.getByTestId('diary-calendar-month').textContent();
+    await page.getByRole('button', { name: /next month/i }).click();
+    await expect(page.getByTestId('diary-calendar-month')).not.toHaveText(currentMonth ?? '');
+    await page.getByRole('button', { name: /cancel date picker/i }).click();
+
+    await expect(page.getByTestId('diary-date-label')).toHaveText('Today');
+    await expect(page.getByTestId('diary-date-picker')).not.toBeVisible();
   });
 });
