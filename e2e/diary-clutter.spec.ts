@@ -20,6 +20,23 @@ test.describe('Diary information density', () => {
     await expect(
       breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
     ).toBeVisible();
+
+    await page.getByTestId('meal-action-menu-backdrop-breakfast').click({
+      position: { x: 0, y: 0 },
+    });
+
+    await expect(
+      breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
+    ).toHaveCount(0);
+
+    await breakfastSection.getByRole('button', { name: /more actions for breakfast/i }).click();
+    await breakfastSection
+      .getByRole('button', { name: /quick add calories to breakfast/i })
+      .click();
+
+    await expect(
+      page.getByRole('dialog').getByRole('textbox', { name: 'Calories input' })
+    ).toBeVisible();
   });
 
   test('keeps secondary diary details collapsed until requested', async ({ page }) => {
