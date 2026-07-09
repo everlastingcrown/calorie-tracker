@@ -164,6 +164,26 @@ describe('selectGroupToRepeat', () => {
       { entry: group.entries[0], quantityStr: '1.5', unit: 'serving' },
     ]);
   });
+
+  it.each([
+    [6.06, '6.06'],
+    [0.060606, '0.06'],
+    [6.060606, '6.06'],
+  ])('formats a previous decimal serving of %s as %s', (servingQuantity, expected) => {
+    const [group] = recentMealGroups(
+      [
+        {
+          ...entry('tablespoon-entry', '2026-05-09', 'breakfast', 'spread', 85),
+          servingQuantity,
+          servingUnit: 'tbsp',
+        },
+      ],
+      new Map([['spread', food('spread', 500, 'Spread')]]),
+      '2026-05-10'
+    );
+
+    expect(selectGroupToRepeat(group).items[0].quantityStr).toBe(expected);
+  });
 });
 
 describe('handleConfirmEatAgain', () => {
@@ -243,6 +263,32 @@ describe('handleConfirmEatAgain', () => {
       servingQuantity: 1.5,
       servingUnit: 'serving',
     });
+  });
+
+  it('saves the displayed decimal serving without corrupting its value', () => {
+    const [servingGroup] = recentMealGroups(
+      [
+        {
+          ...entry('spread-entry', '2026-05-09', 'snack', 'spread', 85),
+          servingQuantity: 6.06,
+          servingUnit: 'tbsp',
+        },
+      ],
+      new Map([['spread', food('spread', 500, 'Spread')]]),
+      '2026-05-10'
+    );
+    const selection = selectGroupToRepeat(servingGroup);
+
+    const [repeatedEntry] = handleConfirmEatAgain({
+      items: selection.items,
+      selectedDate: '2026-05-10',
+      targetMealType: 'snack',
+      now: '2026-05-10T12:00:00.000Z',
+      generateId: () => 'new-spread',
+    });
+
+    expect(selection.items[0].quantityStr).toBe('6.06');
+    expect(repeatedEntry.servingQuantity).toBe(6.06);
   });
 
   it('returns no entries when every quantity is invalid or zero', () => {
