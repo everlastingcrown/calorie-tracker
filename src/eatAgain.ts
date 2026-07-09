@@ -1,5 +1,10 @@
 import type { DiaryEntry, Food, ServingUnit } from './types';
-import { defaultServingQuantity, defaultServingUnit, servingQuantityToGrams } from './foodServing';
+import {
+  defaultServingQuantity,
+  defaultServingUnit,
+  formatServingQuantity,
+  servingQuantityToGrams,
+} from './foodServing';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -21,9 +26,9 @@ export interface EatAgainItem {
 
 function servingQuantityStringForEntry(entry: EnrichedEntry): string {
   if (entry.servingQuantity != null && entry.servingQuantity > 0) {
-    return String(entry.servingQuantity);
+    return formatServingQuantity(entry.servingQuantity);
   }
-  return String(defaultServingQuantity(entry.food));
+  return formatServingQuantity(defaultServingQuantity(entry.food));
 }
 
 function servingUnitForEntry(entry: EnrichedEntry): ServingUnit {
