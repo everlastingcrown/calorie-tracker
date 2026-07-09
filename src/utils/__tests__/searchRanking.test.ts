@@ -135,6 +135,48 @@ describe('rankFoods', () => {
     expect(ranked.map((food) => food.id)).toEqual(['frequent', 'unused']);
   });
 
+  it('promotes a recent moderate match above a slightly stronger non-recent match', () => {
+    const recentSubstring = makeFood('recent', 'Green apple');
+    const unusedPrefix = makeFood('unused', 'Apple slices');
+    const stats = new Map([['recent', { useCount: 1, lastUsed: new Date().toISOString() }]]);
+
+    const ranked = rankFoods([unusedPrefix, recentSubstring], stats, 'apple');
+
+    expect(ranked.map((food) => food.id)).toEqual(['recent', 'unused']);
+  });
+
+  it('bounds recent-result promotion to the 20 most recently used foods', () => {
+    const olderUsed = makeFood('older', 'Green apple');
+    const unused = makeFood('unused', 'Apple slices');
+    const stats = new Map<string, FoodUsageStat>([
+      ['older', { useCount: 1, lastUsed: '2026-01-01T00:00:00.000Z' }],
+      ...Array.from(
+        { length: 20 },
+        (_, index) =>
+          [
+            `newer-${index}`,
+            {
+              useCount: 1,
+              lastUsed: `2026-02-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+            },
+          ] as [string, FoodUsageStat]
+      ),
+    ]);
+
+    const ranked = rankFoods([unused, olderUsed], stats, 'apple');
+
+    expect(ranked.map((food) => food.id)).toEqual(['unused', 'older']);
+  });
+
+  it('preserves relevance ordering among foods outside the recent window', () => {
+    const prefix = makeFood('prefix', 'Apple slices');
+    const substring = makeFood('substring', 'Green apple');
+
+    const ranked = rankFoods([substring, prefix], new Map(), 'apple');
+
+    expect(ranked.map((food) => food.id)).toEqual(['prefix', 'substring']);
+  });
+
   it('boosts same-country foods ahead of otherwise equivalent countryless and other-country foods', () => {
     const local = makeFood('local', 'Protein bar', {
       source: 'branded_database',

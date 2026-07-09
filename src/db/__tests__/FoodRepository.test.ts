@@ -206,6 +206,14 @@ describe('FoodRepository', () => {
         expect.stringContaining("WHEN 'user' THEN 0"),
         expect.any(Array)
       );
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining('ORDER BY MAX(created_at) DESC'),
+        expect.any(Array)
+      );
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining('LIMIT 20'),
+        expect.any(Array)
+      );
       expect(results).toEqual([mockFood]);
     });
 

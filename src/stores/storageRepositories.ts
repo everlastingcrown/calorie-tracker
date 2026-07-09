@@ -53,12 +53,7 @@ import type {
   Target,
 } from '@/types';
 import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
-import {
-  computeFoodScore,
-  computeKeywordRelevance,
-  rankFoods,
-  type FoodUsageStat,
-} from '@/utils/searchRanking';
+import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 export interface DiaryEntryStorage {
   readonly storesHistoryEntriesInState: boolean;
@@ -396,21 +391,11 @@ class WebFoodStorage implements FoodStorage {
     const q = query.trim();
     const usageStats = this.getUsageStats();
     const rankedFoods = q
-      ? findAllWebFoods()
-          .flatMap((food) => {
-            const relevance = computeKeywordRelevance(food, q);
-            return relevance > 0 ? [{ food, relevance }] : [];
-          })
-          .sort((a, b) => {
-            const relevanceDiff = b.relevance - a.relevance;
-            if (relevanceDiff !== 0) return relevanceDiff;
-
-            const usageDiff =
-              computeFoodScore(usageStats.get(b.food.id)) -
-              computeFoodScore(usageStats.get(a.food.id));
-            return usageDiff !== 0 ? usageDiff : a.food.name.localeCompare(b.food.name);
-          })
-          .map(({ food }) => food)
+      ? rankFoods(
+          findAllWebFoods().filter((food) => computeKeywordRelevance(food, q) > 0),
+          usageStats,
+          q
+        )
       : rankFoods(findAllWebFoods(), usageStats, q);
 
     return deduplicatedFoodWindow(rankedFoods, limit, offset);
