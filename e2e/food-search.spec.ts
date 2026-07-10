@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-async function openChooseFromLibrary(page: import('@playwright/test').Page) {
+async function openFoodSearch(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /add food to diary/i }).click();
 }
@@ -110,7 +110,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const sectionHeading = page.getByText('Recent and frequent foods', { exact: true });
     await expect(sectionHeading).toBeVisible();
@@ -187,7 +187,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await expect(
       page.getByRole('button', { name: /select recent dismissable oats/i })
@@ -213,7 +213,7 @@ test.describe('Diary food database search', () => {
     ).toContain('recent-dismissable');
 
     await page.reload();
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await expect(page.getByRole('button', { name: /select recent dismissable oats/i })).toHaveCount(
       0
@@ -222,7 +222,7 @@ test.describe('Diary food database search', () => {
 
   test('searches seeded library foods from add food', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
 
@@ -288,7 +288,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip oats');
 
@@ -308,7 +308,7 @@ test.describe('Diary food database search', () => {
 
   test('clears the add food search box', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('banana cavendish');
@@ -332,7 +332,7 @@ test.describe('Diary food database search', () => {
       })
     );
     await finishOnboardingWithSeedFoods(page);
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('banana cavendish');
@@ -345,7 +345,7 @@ test.describe('Diary food database search', () => {
 
   test('dismisses focused food inputs during the search result add flow', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('banana cavendish');
@@ -419,7 +419,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('test cereal');
 
@@ -493,7 +493,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options');
     await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
@@ -541,7 +541,7 @@ test.describe('Diary food database search', () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 520 });
     await finishOnboardingWithSeedFoods(page);
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('apple');
 
@@ -597,7 +597,7 @@ test.describe('Diary food database search', () => {
         })
       );
     });
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
     await page.getByRole('button', { name: /show food search options/i }).click();
@@ -634,7 +634,7 @@ test.describe('Diary food database search', () => {
       });
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
@@ -672,7 +672,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('rate limited cereal');
@@ -713,7 +713,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('test pear slices');
@@ -757,7 +757,7 @@ test.describe('Diary food database search', () => {
         })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await page.getByRole('button', { name: /scan product barcode/i }).click();
     await expect(page.getByText('Scan barcode')).toBeVisible();
@@ -788,7 +788,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('off test cereal');
@@ -853,7 +853,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('merged test cereal');
@@ -902,7 +902,7 @@ test.describe('Diary food database search', () => {
       );
     });
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('banana');
@@ -936,7 +936,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('ranktest apple');
@@ -997,7 +997,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     await expect(page.getByRole('button', { name: /show foods from all countries/i })).toHaveCount(
       0
@@ -1027,7 +1027,7 @@ test.describe('Diary food database search', () => {
       })
     );
 
-    await openChooseFromLibrary(page);
+    await openFoodSearch(page);
 
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('zzzzzz-no-food-191');
