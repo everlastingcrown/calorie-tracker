@@ -13,6 +13,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 class CalorieWidgetProvider : AppWidgetProvider() {
@@ -21,7 +22,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     appWidgetManager: AppWidgetManager,
     appWidgetIds: IntArray
   ) {
-    appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
+    appWidgetIds.forEach { updateWidgetAsync(context, appWidgetManager, it) }
   }
 
   override fun onReceive(context: Context, intent: Intent) {
@@ -41,6 +42,9 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     private val DATE_TIME_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
     private val ISO_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US)
     private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+    private val widgetExecutor = Executors.newSingleThreadExecutor { runnable ->
+      Thread(runnable, "CalorieWidgetProvider").apply { isDaemon = true }
+    }
 
     fun requestRefresh(context: Context, databasePath: String) {
       context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -58,7 +62,18 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     fun refreshAll(context: Context, databasePath: String? = null) {
       val manager = AppWidgetManager.getInstance(context)
       val ids = manager.getAppWidgetIds(ComponentName(context, CalorieWidgetProvider::class.java))
-      ids.forEach { updateWidget(context, manager, it, databasePath) }
+      ids.forEach { updateWidgetAsync(context, manager, it, databasePath) }
+    }
+
+    private fun updateWidgetAsync(
+      context: Context,
+      appWidgetManager: AppWidgetManager,
+      appWidgetId: Int,
+      databasePath: String? = null
+    ) {
+      widgetExecutor.execute {
+        updateWidget(context.applicationContext, appWidgetManager, appWidgetId, databasePath)
+      }
     }
 
     private fun updateWidget(

@@ -19,6 +19,12 @@ describe('Expo Android build config', () => {
     );
   });
 
+  it('does not declare boot completed without a boot receiver', () => {
+    expect(appConfig.expo.android.permissions).not.toContain(
+      'android.permission.RECEIVE_BOOT_COMPLETED'
+    );
+  });
+
   it('uses resize keyboard layout so inputs stay visible without pan jitter', () => {
     expect(appConfig.expo.android.softwareKeyboardLayoutMode).toBe('resize');
   });

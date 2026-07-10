@@ -18,6 +18,20 @@ function extractFoodSchemaColumns(schemaSql: string): Set<string> {
 }
 
 describe('CalorieWidget native SQL', () => {
+  it('keeps the native module entrypoint stub present', () => {
+    expect(readProjectFile('modules/calorie-widget/index.ts').trim()).toBe('export {};');
+  });
+
+  it('runs widget rendering from a background executor', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(providerSource).toContain('Executors.newSingleThreadExecutor');
+    expect(providerSource).toContain('widgetExecutor.execute');
+    expect(providerSource).toContain('updateWidgetAsync(context, appWidgetManager, it)');
+  });
+
   it('reads food columns that exist in the app SQLite schema', () => {
     const schemaSql = readProjectFile('src/db/schema.ts');
     const providerSql = readProjectFile(
