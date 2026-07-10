@@ -461,6 +461,37 @@ describe('FoodRepository', () => {
       repo.findRecent();
       expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.any(String), [5]);
     });
+
+    it('excludes foods hidden from recent results', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        value: JSON.stringify(['hidden-food']),
+      });
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+
+      repo.findRecent(5);
+
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('f.id NOT IN (?)'), [
+        'hidden-food',
+        5,
+      ]);
+    });
+  });
+
+  describe('hideRecentFood', () => {
+    it('persists hidden recent food ids in app preferences', () => {
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        value: JSON.stringify(['food-2']),
+      });
+
+      const hiddenFoodIds = repo.hideRecentFood('food-1');
+
+      expect(hiddenFoodIds).toEqual(['food-1', 'food-2']);
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+        'hiddenRecentFoodIds',
+        JSON.stringify(['food-1', 'food-2']),
+        expect.any(String),
+      ]);
+    });
   });
 
   describe('getUsageStats', () => {

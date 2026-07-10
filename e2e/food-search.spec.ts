@@ -151,6 +151,75 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Cancel').last()).toBeVisible();
   });
 
+  test('removes a recent food suggestion without deleting the saved food', async ({ page }) => {
+    await page.addInitScript(() => {
+      const date = new Date().toISOString().slice(0, 10);
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'recent-dismissable',
+            name: 'Recent Dismissable Oats',
+            caloriesPer100g: 120,
+            proteinPer100g: 4,
+            carbsPer100g: 18,
+            fatPer100g: 3,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'entry-recent-dismissable',
+            foodId: 'recent-dismissable',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: '2026-06-15T09:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openChooseFromLibrary(page);
+
+    await expect(
+      page.getByRole('button', { name: /select recent dismissable oats/i })
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: /remove recent dismissable oats from recent foods/i })
+      .click();
+
+    await expect(page.getByRole('button', { name: /select recent dismissable oats/i })).toHaveCount(
+      0
+    );
+    expect(
+      await page.evaluate(() =>
+        JSON.parse(window.localStorage.getItem('calorie-tracker:hiddenRecentFoodIds') ?? '[]')
+      )
+    ).toEqual(['recent-dismissable']);
+    expect(
+      await page.evaluate(() =>
+        JSON.parse(window.localStorage.getItem('calorie-tracker:foods') ?? '[]').map(
+          (food: { id: string }) => food.id
+        )
+      )
+    ).toContain('recent-dismissable');
+
+    await page.reload();
+    await openChooseFromLibrary(page);
+
+    await expect(page.getByRole('button', { name: /select recent dismissable oats/i })).toHaveCount(
+      0
+    );
+  });
+
   test('searches seeded library foods from add food', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openChooseFromLibrary(page);

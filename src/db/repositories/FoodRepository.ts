@@ -4,6 +4,8 @@ import type { Food, ServingUnit } from '@/types';
 import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import type { FoodUsageStat } from '@/utils/searchRanking';
 
+const HIDDEN_RECENT_FOOD_IDS_KEY = 'hiddenRecentFoodIds';
+
 const SERVING_UNITS: ServingUnit[] = [
   'g',
   'serving',
@@ -36,6 +38,26 @@ interface FoodRow {
   license: string | null;
   source_updated_at: string | null;
   created_at: string;
+}
+
+interface PreferenceRow {
+  value: string | null;
+}
+
+function normalizeFoodIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0)),
+  ];
+}
+
+function parseFoodIds(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    return normalizeFoodIds(JSON.parse(value));
+  } catch {
+    return [];
+  }
 }
 
 function parseServingWeights(value: string | null): Food['servingWeightsG'] {
@@ -272,17 +294,48 @@ export class FoodRepository {
 
   findRecent(limit: number = 5): Food[] {
     return withDatabaseErrorHandling('load recent foods', () => {
+      const hiddenFoodIds = this.getHiddenRecentFoodIds();
+      const hiddenFilter =
+        hiddenFoodIds.length > 0
+          ? `AND f.id NOT IN (${hiddenFoodIds.map(() => '?').join(', ')})`
+          : '';
       const rows = this.db.getAllSync<FoodRow>(
         `SELECT f.*, MAX(d.created_at) as last_used
        FROM foods f
        INNER JOIN diary_entries d ON f.id = d.food_id
        WHERE f.source != 'quick_add'
+       ${hiddenFilter}
        GROUP BY f.id
        ORDER BY last_used DESC
        LIMIT ?`,
-        [limit]
+        [...hiddenFoodIds, limit]
       );
       return rows.map(rowToFood);
+    });
+  }
+
+  getHiddenRecentFoodIds(): string[] {
+    return withDatabaseErrorHandling('load hidden recent foods', () => {
+      const row = this.db.getFirstSync<PreferenceRow>(
+        'SELECT value FROM app_preferences WHERE key = ?',
+        [HIDDEN_RECENT_FOOD_IDS_KEY]
+      );
+      return parseFoodIds(row?.value ?? null);
+    });
+  }
+
+  hideRecentFood(foodId: string): string[] {
+    return withDatabaseErrorHandling('hide recent food', () => {
+      const hiddenFoodIds = normalizeFoodIds([foodId, ...this.getHiddenRecentFoodIds()]);
+      this.db.runSync(
+        `INSERT INTO app_preferences (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          updated_at = excluded.updated_at`,
+        [HIDDEN_RECENT_FOOD_IDS_KEY, JSON.stringify(hiddenFoodIds), new Date().toISOString()]
+      );
+      return hiddenFoodIds;
     });
   }
 

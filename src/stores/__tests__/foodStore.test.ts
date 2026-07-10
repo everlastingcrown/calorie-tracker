@@ -9,6 +9,8 @@ const mockFoodRepository = {
   findAll: jest.fn(),
   findAllIncludingQuickAdd: jest.fn(),
   findFrequent: jest.fn(),
+  getHiddenRecentFoodIds: jest.fn(),
+  hideRecentFood: jest.fn(),
   findRecent: jest.fn(),
   getUsageStat: jest.fn(),
   getUsageStats: jest.fn(),
@@ -58,6 +60,8 @@ describe('foodStore library foods', () => {
     mockFoodRepository.findAll.mockReturnValue([]);
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
+    mockFoodRepository.getHiddenRecentFoodIds.mockReturnValue([]);
+    mockFoodRepository.hideRecentFood.mockImplementation((foodId: string) => [foodId]);
     mockFoodRepository.findRecent.mockReturnValue([]);
     mockFoodRepository.getUsageStat.mockReturnValue(null);
     mockFoodRepository.getUsageStats.mockReturnValue(new Map());
@@ -172,6 +176,25 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().frequentFoods).toEqual([]);
   });
 
+  it('hides a recent food without deleting it from native storage', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('user');
+    useFoodStore.setState({
+      foods: [libraryFood],
+      allFoods: [libraryFood],
+      recentFoods: [libraryFood],
+      hiddenRecentFoodIds: [],
+    });
+
+    useFoodStore.getState().hideRecentFood(libraryFood.id);
+
+    expect(mockFoodRepository.hideRecentFood).toHaveBeenCalledWith(libraryFood.id);
+    expect(mockFoodRepository.delete).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().recentFoods).toEqual([]);
+    expect(useFoodStore.getState().allFoods).toEqual([libraryFood]);
+    expect(useFoodStore.getState().hiddenRecentFoodIds).toEqual([libraryFood.id]);
+  });
+
   it('persists web foods and reloads them into a fresh store module', () => {
     const libraryFood = food('user');
     const quickAddFood = food('quick_add');
@@ -241,5 +264,20 @@ describe('foodStore library foods', () => {
       useCount: 2,
       lastUsed: '2026-06-12T08:00:00.000Z',
     });
+  });
+
+  it('excludes hidden foods from recent results without removing frequent usage', () => {
+    const foodStore = require('../foodStore') as typeof import('../foodStore');
+    const oats = { ...food('user'), id: 'oats', name: 'Oats' };
+    const yogurt = { ...food('user'), id: 'yogurt', name: 'Yogurt' };
+    const usageStats = new Map([
+      [oats.id, { useCount: 3, lastUsed: '2026-06-12T08:00:00.000Z' }],
+      [yogurt.id, { useCount: 1, lastUsed: '2026-06-11T08:00:00.000Z' }],
+    ]);
+
+    const result = foodStore.getFrequentAndRecentFoods([oats, yogurt], usageStats, [oats.id]);
+
+    expect(result.recentFoods.map((item) => item.id)).toEqual(['yogurt']);
+    expect(result.frequentFoods.map((item) => item.id)).toEqual(['oats', 'yogurt']);
   });
 });
