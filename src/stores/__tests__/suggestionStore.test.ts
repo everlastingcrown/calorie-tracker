@@ -77,6 +77,25 @@ describe('suggestionStore', () => {
     expect(useSuggestionStore.getState().dismissedIds).toEqual([]);
   });
 
+  it('removes only the dismissed suggestion and records its food id', () => {
+    useSuggestionStore.setState({
+      activeMealType: 'breakfast',
+      suggestions: [
+        { foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 },
+        { foodId: 'toast', coCount: 3, avgQuantityG: 42 },
+      ],
+      dismissedIds: ['prior-dismissal'],
+    });
+
+    useSuggestionStore.getState().dismissSuggestion('usda-2407802');
+
+    expect(useSuggestionStore.getState()).toMatchObject({
+      activeMealType: 'breakfast',
+      suggestions: [{ foodId: 'toast', coCount: 3, avgQuantityG: 42 }],
+      dismissedIds: ['prior-dismissal', 'usda-2407802'],
+    });
+  });
+
   it('in-session dismissals are not carried to the next loadSuggestionsForMeal call', () => {
     mockFindByDate.mockReturnValue([]);
     mockGetSuggestions.mockReturnValue([{ foodId: 'usda-2407802', coCount: 4, avgQuantityG: 76 }]);
