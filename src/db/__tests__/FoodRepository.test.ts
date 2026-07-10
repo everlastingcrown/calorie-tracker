@@ -228,7 +228,7 @@ describe('FoodRepository', () => {
       );
     });
 
-    it('returns deduplicated search results', () => {
+    it('returns distinct search results without merging similar foods', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([
         {
           id: 'banana',
@@ -279,10 +279,9 @@ describe('FoodRepository', () => {
       expect(results).toEqual([
         expect.objectContaining({
           id: 'banana',
-          mergedSourceFoods: [
-            expect.objectContaining({ id: 'banana' }),
-            expect.objectContaining({ id: 'banana-raw' }),
-          ],
+        }),
+        expect.objectContaining({
+          id: 'banana-raw',
         }),
       ]);
     });
@@ -341,15 +340,9 @@ describe('FoodRepository', () => {
         40,
         0,
       ]);
-      expect(results).toHaveLength(39);
-      expect(results).toContainEqual(
-        expect.objectContaining({
-          mergedSourceFoods: expect.arrayContaining([
-            expect.objectContaining({ id: 'user-banana' }),
-            expect.objectContaining({ id: 'seed-banana-raw' }),
-          ]),
-        })
-      );
+      expect(results).toHaveLength(40);
+      expect(results).toContainEqual(expect.objectContaining({ id: 'user-banana' }));
+      expect(results).toContainEqual(expect.objectContaining({ id: 'seed-banana-raw' }));
     });
   });
 
