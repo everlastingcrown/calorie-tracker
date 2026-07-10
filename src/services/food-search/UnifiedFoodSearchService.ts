@@ -3,7 +3,6 @@ import { NetworkSearchError, RateLimitError } from './SearchErrors';
 import type { IFoodSearchService } from './FoodSearchService';
 import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
-import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 export type FoodSearchSourceId =
@@ -238,10 +237,7 @@ export class UnifiedFoodSearchService {
     const rankedPersonalFoods = q
       ? rankFoods(filteredPersonalMatches, usageStats, q, userCountryCode)
       : filteredPersonalMatches;
-    const personalResults = limitFoods(
-      mergeDuplicateFoods(rankedPersonalFoods, new Set<string>()),
-      maxLocalResults
-    );
+    const personalResults = limitFoods(rankedPersonalFoods, maxLocalResults);
 
     if (!q) {
       return [
@@ -263,11 +259,7 @@ export class UnifiedFoodSearchService {
       this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0),
       countryFilterCode
     );
-    const seenKeys = new Set<string>();
-    const localFoods = mergeDuplicateFoods(
-      [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)],
-      seenKeys
-    );
+    const localFoods = [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)];
 
     return splitSearchResultSections(
       limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults),
@@ -325,24 +317,17 @@ export class UnifiedFoodSearchService {
       })
     );
 
-    const seenKeys = new Set<string>();
-    const deduplicatedFoods = mergeDuplicateFoods(
-      [
-        ...filterFoodsByCountry(existingFoods, countryFilterCode),
-        ...rawSections.flatMap((section) =>
-          section.status === 'ready' ? filterFoodsByCountry(section.foods, countryFilterCode) : []
-        ),
-      ],
-      seenKeys
-    );
+    const foods = [
+      ...filterFoodsByCountry(existingFoods, countryFilterCode),
+      ...rawSections.flatMap((section) =>
+        section.status === 'ready' ? filterFoodsByCountry(section.foods, countryFilterCode) : []
+      ),
+    ];
     const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
 
     return {
       sections: [
-        ...splitSearchResultSections(
-          rankFoods(deduplicatedFoods, usageStats, q, userCountryCode),
-          usageStats
-        ),
+        ...splitSearchResultSections(rankFoods(foods, usageStats, q, userCountryCode), usageStats),
         ...unavailableSections,
       ],
       networkSkipped,

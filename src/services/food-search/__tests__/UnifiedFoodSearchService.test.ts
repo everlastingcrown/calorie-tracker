@@ -67,12 +67,7 @@ describe('UnifiedFoodSearchService', () => {
     });
 
     expect(result.sections.map((section) => section.sourceId)).toEqual(['generic-foods']);
-    expect(result.sections[0].foods).toEqual([
-      expect.objectContaining({
-        id: 'local-apple',
-        mergedSourceFoods: [apple, remoteApple],
-      }),
-    ]);
+    expect(result.sections[0].foods).toEqual([apple, remoteApple]);
   });
 
   it('splits generic and branded foods while preserving ranking inside each section', async () => {
@@ -521,7 +516,7 @@ describe('UnifiedFoodSearchService', () => {
     expect(sections[0].foods).toEqual([apple]);
   });
 
-  it('deduplicates bundled foods already present in personal foods', () => {
+  it('keeps bundled foods already present in personal foods as separate results', () => {
     const bundledApple = {
       ...apple,
       id: 'ausnut-apple',
@@ -535,16 +530,11 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections[0].foods).toEqual([
-      expect.objectContaining({
-        id: 'local-apple',
-        mergedSourceFoods: [apple, bundledApple],
-      }),
-    ]);
+    expect(sections[0].foods).toEqual([apple, bundledApple]);
     expect(sections).toHaveLength(1);
   });
 
-  it('deduplicates near-matching local food names', () => {
+  it('keeps near-matching local food names as separate results', () => {
     const banana: Food = {
       ...apple,
       id: 'local-banana',
@@ -568,15 +558,10 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections[0].foods).toEqual([
-      expect.objectContaining({
-        id: 'local-banana',
-        mergedSourceFoods: [banana, rawBanana],
-      }),
-    ]);
+    expect(sections[0].foods).toEqual([banana, rawBanana]);
   });
 
-  it('deduplicates foods that share a secondary barcode', () => {
+  it('keeps foods that share a secondary barcode as separate results', () => {
     const localFood = {
       ...apple,
       id: 'local-brand-apple',
@@ -599,13 +584,8 @@ describe('UnifiedFoodSearchService', () => {
       usageStats: new Map<string, FoodUsageStat>(),
     });
 
-    expect(sections[0].foods).toEqual([
-      expect.objectContaining({
-        id: 'branded-seed-apple',
-        mergedSourceFoods: [localFood, bundledFood],
-      }),
-    ]);
-    expect(sections).toHaveLength(1);
+    expect(sections.flatMap((section) => section.foods)).toEqual([localFood, bundledFood]);
+    expect(sections.map((section) => section.sourceId)).toEqual(['generic-foods', 'branded-foods']);
   });
 
   it('keeps a source section with a message when a provider is rate-limited', async () => {
@@ -654,7 +634,7 @@ describe('UnifiedFoodSearchService', () => {
     expect(getFoodSearchRetryMessage(result.sections)).toBeNull();
   });
 
-  it('merges duplicate network results and keeps the richest food visible', async () => {
+  it('keeps duplicate network results as separate visible foods', async () => {
     const barcodeMatch = {
       ...apple,
       id: 'openfoodfacts-012345678905',
@@ -699,19 +679,20 @@ describe('UnifiedFoodSearchService', () => {
 
     const result = await service.searchNetworkSections('apple', true, [localBarcodeFood]);
 
-    expect(result.sections[0].foods).toEqual([
-      expect.objectContaining({
-        id: 'local-barcode-apple',
-        mergedSourceFoods: [localBarcodeFood, barcodeMatch],
-      }),
+    expect(result.sections.flatMap((section) => section.foods)).toEqual([
+      expect.objectContaining({ id: 'local-barcode-apple' }),
       expect.objectContaining({
         id: 'usda-orange',
         proteinPer100g: 1,
         carbsPer100g: 12,
-        mergedSourceFoods: [orange, duplicateOrange],
       }),
+      expect.objectContaining({ id: 'openfoodfacts-012345678905' }),
+      expect.objectContaining({ id: 'openfoodfacts-orange' }),
     ]);
-    expect(result.sections).toHaveLength(1);
+    expect(result.sections.map((section) => section.sourceId)).toEqual([
+      'generic-foods',
+      'branded-foods',
+    ]);
   });
 
   it('finds personal foods by any barcode in their barcode array', async () => {

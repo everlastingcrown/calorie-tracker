@@ -808,7 +808,7 @@ test.describe('Diary food database search', () => {
     await expect(sourceLink).toBeVisible();
   });
 
-  test('deduplicates same food results and reveals merged sources', async ({ page }) => {
+  test('shows same food results separately without merged sources', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
       window.localStorage.setItem(
@@ -861,14 +861,16 @@ test.describe('Diary food database search', () => {
     await page.getByRole('button', { name: /search online food databases/i }).click();
 
     const result = page.getByRole('button', { name: /select merged test cereal/i });
-    await expect(result).toHaveCount(1);
+    await expect(result).toHaveCount(2);
 
-    await result.focus();
+    await result.first().focus();
 
-    await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toBeVisible();
+    await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toHaveCount(
+      0
+    );
   });
 
-  test('deduplicates near-matching local food names', async ({ page }) => {
+  test('shows near-matching local food names separately', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
       window.localStorage.setItem(
@@ -908,7 +910,7 @@ test.describe('Diary food database search', () => {
     await searchInput.fill('banana');
 
     await expect(page.getByRole('button', { name: /select banana$/i })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /select banana - raw/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /select banana - raw/i })).toHaveCount(1);
   });
 
   test('orders search results by keyword relevance across food databases', async ({ page }) => {

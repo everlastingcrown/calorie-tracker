@@ -53,7 +53,6 @@ import type {
   MealComboItem,
   Target,
 } from '@/types';
-import { mergeDuplicateFoods } from '@/utils/foodDeduplication';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
 
 export interface DiaryEntryStorage {
@@ -189,23 +188,6 @@ function getFrequentAndRecentFoods(
       .slice(0, 5)
       .map(({ food }) => food),
   };
-}
-
-function deduplicatedFoodWindow(foods: Food[], limit: number, offset: number): Food[] {
-  const targetCount = offset + limit;
-  if (targetCount <= 0) return [];
-
-  let windowSize = Math.min(foods.length, Math.max(targetCount, 80));
-  while (windowSize <= foods.length) {
-    const deduplicated = mergeDuplicateFoods(foods.slice(0, windowSize));
-    if (deduplicated.length >= targetCount || windowSize === foods.length) {
-      return deduplicated.slice(offset, targetCount);
-    }
-
-    windowSize = Math.min(foods.length, windowSize * 2);
-  }
-
-  return [];
 }
 
 class WebDiaryEntryStorage implements DiaryEntryStorage {
@@ -432,7 +414,7 @@ class WebFoodStorage implements FoodStorage {
         )
       : rankFoods(findAllWebFoods(), usageStats, q);
 
-    return deduplicatedFoodWindow(rankedFoods, limit, offset);
+    return rankedFoods.slice(offset, offset + limit);
   }
 
   update(food: Food): void {
