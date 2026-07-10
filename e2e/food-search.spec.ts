@@ -863,7 +863,7 @@ test.describe('Diary food database search', () => {
     const result = page.getByRole('button', { name: /select merged test cereal/i });
     await expect(result).toHaveCount(2);
 
-    await result.focus();
+    await result.first().focus();
 
     await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toHaveCount(
       0
