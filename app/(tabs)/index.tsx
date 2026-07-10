@@ -536,11 +536,13 @@ export default function DiaryScreen() {
     allFoods,
     frequentFoods,
     recentFoods,
+    hiddenRecentFoodIds,
     usageStats,
     loadFoods,
     searchFoods,
     addFood,
     loadFrequentAndRecent,
+    hideRecentFood,
     removeFoodFromState,
     refreshUsageForFood,
   } = useFoodStore();
@@ -1005,6 +1007,15 @@ export default function DiaryScreen() {
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
   const activeLibraryCountryFilterCode = libraryCountryFilterEnabled ? countryCode : null;
+  const visibleRecentUsageStats = useMemo(() => {
+    const nextUsageStats = new Map(usageStats);
+    for (const foodId of hiddenRecentFoodIds) {
+      nextUsageStats.delete(foodId);
+    }
+    return nextUsageStats;
+  }, [hiddenRecentFoodIds, usageStats]);
+  const hiddenRecentFoodIdSet = useMemo(() => new Set(hiddenRecentFoodIds), [hiddenRecentFoodIds]);
+  const recentFoodIdSet = useMemo(() => new Set(recentFoods.map((food) => food.id)), [recentFoods]);
   useEffect(() => {
     const timer = setTimeout(
       () => setDebouncedLibraryFoodQuery(libraryFoodQuery),
@@ -1021,8 +1032,10 @@ export default function DiaryScreen() {
         {
           sourceId: 'my-foods' as const,
           title: 'Recent and frequent foods',
-          foods: promotedFoods.filter((food) =>
-            foodMatchesCountryFilter(food, activeLibraryCountryFilterCode)
+          foods: promotedFoods.filter(
+            (food) =>
+              !hiddenRecentFoodIdSet.has(food.id) &&
+              foodMatchesCountryFilter(food, activeLibraryCountryFilterCode)
           ),
           status: 'ready' as const,
           message: null,
@@ -1033,7 +1046,7 @@ export default function DiaryScreen() {
     return unifiedFoodSearchService.getLocalSections({
       query: localQuery,
       personalFoods: searchFoods(localQuery, libraryFoodResultLimit),
-      usageStats,
+      usageStats: visibleRecentUsageStats,
       userCountryCode: countryCode,
       countryFilterCode: activeLibraryCountryFilterCode,
       maxLocalResults: libraryFoodResultLimit,
@@ -1044,10 +1057,12 @@ export default function DiaryScreen() {
     countryCode,
     frequentFoods,
     foods,
+    hiddenRecentFoodIds,
+    hiddenRecentFoodIdSet,
     libraryFoodResultLimit,
     recentFoods,
     searchFoods,
-    usageStats,
+    visibleRecentUsageStats,
   ]);
   const librarySearchSections = useMemo(
     () =>
@@ -1065,7 +1080,7 @@ export default function DiaryScreen() {
             foodMatchesLibraryFilters(food, libraryFoodCategoryFilter, libraryFoodSourceFilter)
           ),
           libraryFoodSort,
-          usageStats
+          visibleRecentUsageStats
         ),
       })),
     [
@@ -1073,7 +1088,7 @@ export default function DiaryScreen() {
       libraryFoodSort,
       libraryFoodSourceFilter,
       librarySearchSections,
-      usageStats,
+      visibleRecentUsageStats,
     ]
   );
   const libraryResultCount = useMemo(
@@ -1752,6 +1767,14 @@ export default function DiaryScreen() {
     searchLibraryNetworkFoods(submittedQuery);
   }
 
+  function dismissRecentFood(food: Food) {
+    try {
+      hideRecentFood(food.id);
+    } catch (error) {
+      showDatabaseError(error, 'Could not remove this food from recent foods.');
+    }
+  }
+
   async function openBarcodeScanner() {
     setManualBarcodeInput('');
     setBarcodeScannerError(null);
@@ -1858,7 +1881,11 @@ export default function DiaryScreen() {
     }, 350);
   }
 
-  function renderLibraryFoodSearchRow(food: Food, idx: number) {
+  function renderLibraryFoodSearchRow(
+    food: Food,
+    idx: number,
+    options: { canDismissRecent?: boolean } = {}
+  ) {
     const displayBrand = brandedFoodDisplayBrand(food);
     return (
       <TouchableOpacity
@@ -1891,6 +1918,20 @@ export default function DiaryScreen() {
         <Text className="text-emerald-500 text-sm">
           {foodMap.has(food.id) || findSavedFoodMatch(food, foods) ? 'Add' : 'Import'}
         </Text>
+        {options.canDismissRecent && (
+          <TouchableOpacity
+            onPress={(event) => {
+              event.stopPropagation();
+              dismissRecentFood(food);
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            className="ml-3"
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${food.name} from recent foods`}
+          >
+            <Ionicons name="close-circle" size={18} color={isDark ? '#9ca3af' : '#6b7280'} />
+          </TouchableOpacity>
+        )}
       </TouchableOpacity>
     );
   }
@@ -4634,7 +4675,13 @@ export default function DiaryScreen() {
                       ) : section.foods.length > 0 ? (
                         <>
                           <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                            {section.foods.map(renderLibraryFoodSearchRow)}
+                            {section.foods.map((food, idx) =>
+                              renderLibraryFoodSearchRow(food, idx, {
+                                canDismissRecent:
+                                  section.sourceId === 'recent-foods' ||
+                                  (section.sourceId === 'my-foods' && recentFoodIdSet.has(food.id)),
+                              })
+                            )}
                           </View>
                           {section.sourceId === lastLibrarySearchResultSectionId &&
                             libraryFoodQuery.trim() &&

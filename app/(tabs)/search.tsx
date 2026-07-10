@@ -102,9 +102,10 @@ interface FoodRowProps {
   onQuickAdd: (food: Food) => void;
   onEdit: (food: Food) => void;
   onDelete: (food: Food) => void;
+  onDismissRecent?: (food: Food) => void;
 }
 
-function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
+function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }: FoodRowProps) {
   const units = usePreferencesStore((state) => state.preferences.units);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
@@ -140,9 +141,22 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete }: FoodRowProps) {
         onPress={() => onDelete(food)}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         className="mr-3"
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${food.name}`}
       >
         <Text className="text-red-400 text-sm">{'✕'}</Text>
       </TouchableOpacity>
+      {onDismissRecent && (
+        <TouchableOpacity
+          onPress={() => onDismissRecent(food)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          className="mr-3"
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${food.name} from recent foods`}
+        >
+          <Text className="text-gray-400 text-sm">{'✕'}</Text>
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         onPress={() => onQuickAdd(food)}
         className="w-8 h-8 bg-emerald-500 rounded-full items-center justify-center"
@@ -163,9 +177,17 @@ interface FoodSectionProps {
   onQuickAdd: (food: Food) => void;
   onEdit: (food: Food) => void;
   onDelete: (food: Food) => void;
+  onDismissRecent?: (food: Food) => void;
 }
 
-function FoodSection({ title, foods, onQuickAdd, onEdit, onDelete }: FoodSectionProps) {
+function FoodSection({
+  title,
+  foods,
+  onQuickAdd,
+  onEdit,
+  onDelete,
+  onDismissRecent,
+}: FoodSectionProps) {
   if (foods.length === 0) return null;
   return (
     <View className="mb-4">
@@ -181,6 +203,7 @@ function FoodSection({ title, foods, onQuickAdd, onEdit, onDelete }: FoodSection
             onQuickAdd={onQuickAdd}
             onEdit={onEdit}
             onDelete={onDelete}
+            onDismissRecent={onDismissRecent}
           />
         ))}
       </View>
@@ -195,6 +218,7 @@ interface SourceFoodRowProps {
   showSource: boolean;
   onRevealSource: (food: Food) => void;
   onImport: (food: Food) => void;
+  onDismissRecent?: (food: Food) => void;
 }
 
 function SourceFoodRow({
@@ -204,6 +228,7 @@ function SourceFoodRow({
   showSource,
   onRevealSource,
   onImport,
+  onDismissRecent,
 }: SourceFoodRowProps) {
   const units = usePreferencesStore((state) => state.preferences.units);
   const displayBrand = brandedFoodDisplayBrand(food);
@@ -254,6 +279,17 @@ function SourceFoodRow({
           {alreadySaved ? '✓' : '+'}
         </Text>
       </TouchableOpacity>
+      {onDismissRecent && (
+        <TouchableOpacity
+          onPress={() => onDismissRecent(food)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          className="ml-3"
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${food.name} from recent foods`}
+        >
+          <Text className="text-gray-400 text-sm">{'✕'}</Text>
+        </TouchableOpacity>
+      )}
     </TouchableOpacity>
   );
 }
@@ -269,8 +305,10 @@ export default function SearchScreen() {
     searchFoods,
     frequentFoods,
     recentFoods,
+    hiddenRecentFoodIds,
     usageStats,
     loadFrequentAndRecent,
+    hideRecentFood,
     refreshUsageForFood,
   } = useFoodStore();
   const { addEntry, selectedDate } = useDiaryStore();
@@ -301,16 +339,31 @@ export default function SearchScreen() {
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const searchRun = useRef(0);
   const activeCountryFilterCode = countryFilterEnabled ? countryCode : null;
+  const visibleRecentUsageStats = useMemo(() => {
+    const nextUsageStats = new Map(usageStats);
+    for (const foodId of hiddenRecentFoodIds) {
+      nextUsageStats.delete(foodId);
+    }
+    return nextUsageStats;
+  }, [hiddenRecentFoodIds, usageStats]);
   const localSearchSections = useMemo(
     () =>
       unifiedFoodSearchService.getLocalSections({
         query,
         personalFoods: searchFoods(query, foodResultLimit),
-        usageStats,
+        usageStats: visibleRecentUsageStats,
         userCountryCode: countryCode,
         countryFilterCode: activeCountryFilterCode,
       }),
-    [activeCountryFilterCode, countryCode, foods, query, usageStats]
+    [
+      activeCountryFilterCode,
+      countryCode,
+      foods,
+      foodResultLimit,
+      query,
+      searchFoods,
+      visibleRecentUsageStats,
+    ]
   );
 
   useEffect(() => {
@@ -338,7 +391,7 @@ export default function SearchScreen() {
         searchTerm,
         true,
         localSearchSections.flatMap((section) => section.foods),
-        usageStats,
+        visibleRecentUsageStats,
         countryCode,
         activeCountryFilterCode
       );
@@ -518,6 +571,14 @@ export default function SearchScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
+  }
+
+  function dismissRecentFood(food: Food) {
+    try {
+      hideRecentFood(food.id);
+    } catch (error) {
+      showDatabaseError(error, 'Could not remove this food from recent foods.');
+    }
   }
 
   function openQuickAdd(food: Food) {
@@ -751,6 +812,7 @@ export default function SearchScreen() {
               onQuickAdd={openQuickAdd}
               onEdit={openEditForm}
               onDelete={handleDeleteFood}
+              onDismissRecent={dismissRecentFood}
             />
           </>
         )}
@@ -858,6 +920,9 @@ export default function SearchScreen() {
                             setRevealedSourceFoodId(foodToReveal.id)
                           }
                           onImport={handleImportSourceFood}
+                          onDismissRecent={
+                            section.sourceId === 'recent-foods' ? dismissRecentFood : undefined
+                          }
                         />
                       ))}
                     </View>

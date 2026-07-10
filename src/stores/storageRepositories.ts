@@ -41,6 +41,7 @@ import {
   updateWebMealCombo,
 } from '@/stores/webMealCombos';
 import { findCurrentWebTarget, hasAnyWebTarget, saveWebTarget } from '@/stores/webTargets';
+import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 import type {
   BurnEntry,
   DailyBurnTotal,
@@ -95,6 +96,8 @@ export interface FoodStorage {
   delete(id: string): void;
   findFrequent(limit?: number): Food[];
   findRecent(limit?: number): Food[];
+  getHiddenRecentFoodIds(): string[];
+  hideRecentFood(foodId: string): string[];
   getUsageStats(): Map<string, FoodUsageStat>;
   getUsageStat(foodId: string): FoodUsageStat | null;
 }
@@ -136,11 +139,39 @@ function getFoodUsageStats(entries: DiaryEntry[]): Map<string, FoodUsageStat> {
   return stats;
 }
 
+const HIDDEN_RECENT_FOOD_IDS_KEY = 'hiddenRecentFoodIds';
+
+function normalizeFoodIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0)),
+  ];
+}
+
+function readHiddenRecentFoodIds(): string[] {
+  const raw = readWebStorageValue(HIDDEN_RECENT_FOOD_IDS_KEY);
+  if (!raw) return [];
+
+  try {
+    return normalizeFoodIds(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function writeHiddenRecentFoodIds(foodIds: string[]): string[] {
+  const hiddenFoodIds = normalizeFoodIds(foodIds);
+  writeWebStorageValue(HIDDEN_RECENT_FOOD_IDS_KEY, JSON.stringify(hiddenFoodIds));
+  return hiddenFoodIds;
+}
+
 function getFrequentAndRecentFoods(
   foods: Food[],
-  usageStats: Map<string, FoodUsageStat>
+  usageStats: Map<string, FoodUsageStat>,
+  hiddenRecentFoodIds: string[] = []
 ): { frequentFoods: Food[]; recentFoods: Food[] } {
   const foodsById = new Map(foods.map((food) => [food.id, food]));
+  const hiddenRecentFoodIdSet = new Set(hiddenRecentFoodIds);
   const usedFoods = [...usageStats.entries()]
     .flatMap(([foodId, stat]) => {
       const food = foodsById.get(foodId);
@@ -149,7 +180,10 @@ function getFrequentAndRecentFoods(
     .sort((a, b) => (b.stat.lastUsed ?? '').localeCompare(a.stat.lastUsed ?? ''));
 
   return {
-    recentFoods: usedFoods.slice(0, 5).map(({ food }) => food),
+    recentFoods: usedFoods
+      .filter(({ food }) => !hiddenRecentFoodIdSet.has(food.id))
+      .slice(0, 5)
+      .map(({ food }) => food),
     frequentFoods: [...usedFoods]
       .sort((a, b) => b.stat.useCount - a.stat.useCount)
       .slice(0, 5)
@@ -417,10 +451,19 @@ class WebFoodStorage implements FoodStorage {
   }
 
   findRecent(limit: number = 5): Food[] {
-    return getFrequentAndRecentFoods(findAllWebFoods(), this.getUsageStats()).recentFoods.slice(
-      0,
-      limit
-    );
+    return getFrequentAndRecentFoods(
+      findAllWebFoods(),
+      this.getUsageStats(),
+      this.getHiddenRecentFoodIds()
+    ).recentFoods.slice(0, limit);
+  }
+
+  getHiddenRecentFoodIds(): string[] {
+    return readHiddenRecentFoodIds();
+  }
+
+  hideRecentFood(foodId: string): string[] {
+    return writeHiddenRecentFoodIds([foodId, ...this.getHiddenRecentFoodIds()]);
   }
 
   getUsageStats(): Map<string, FoodUsageStat> {
@@ -467,6 +510,14 @@ class NativeFoodStorage implements FoodStorage {
 
   findRecent(limit?: number): Food[] {
     return this.repository().findRecent(limit);
+  }
+
+  getHiddenRecentFoodIds(): string[] {
+    return this.repository().getHiddenRecentFoodIds();
+  }
+
+  hideRecentFood(foodId: string): string[] {
+    return this.repository().hideRecentFood(foodId);
   }
 
   getUsageStats(): Map<string, FoodUsageStat> {
