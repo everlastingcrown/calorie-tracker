@@ -3,7 +3,8 @@ export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'scan' | 'exercis
 export const ADD_RADIAL_FAB_SIZE = 56;
 export const ADD_RADIAL_FAB_EDGE_OFFSET = 24;
 export const ADD_RADIAL_MENU_RADIUS = 120;
-export const ADD_RADIAL_OPTION_RADIUS = 28;
+export const ADD_RADIAL_OPTION_RADIUS = 36;
+export const ADD_RADIAL_PRESS_RETENTION_OFFSET = ADD_RADIAL_MENU_RADIUS + ADD_RADIAL_OPTION_RADIUS;
 
 const ADD_RADIAL_OPTION_ANGLES: Record<AddRadialAction, number> = {
   quick_add: -90,

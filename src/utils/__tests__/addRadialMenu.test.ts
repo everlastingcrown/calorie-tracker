@@ -3,6 +3,7 @@ import {
   ADD_RADIAL_FAB_SIZE,
   ADD_RADIAL_MENU_RADIUS,
   ADD_RADIAL_OPTION_RADIUS,
+  ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_OPTIONS,
   getAddRadialActionFromPoint,
   type AddRadialAction,
@@ -84,7 +85,7 @@ describe('add radial menu hit testing', () => {
     ).toBe('quick_add');
   });
 
-  it('does not select an action in the gap between neighboring options', () => {
+  it('selects the nearest action in the expanded release target', () => {
     const quickAddCenter = optionCenter('quick_add');
     const mealCenter = optionCenter('quick_add_meal');
 
@@ -92,10 +93,16 @@ describe('add radial menu hit testing', () => {
       getAddRadialActionFromPoint({
         width,
         height,
-        pageX: (quickAddCenter.pageX + mealCenter.pageX) / 2,
-        pageY: (quickAddCenter.pageY + mealCenter.pageY) / 2,
+        pageX: quickAddCenter.pageX * 0.25 + mealCenter.pageX * 0.75,
+        pageY: quickAddCenter.pageY * 0.25 + mealCenter.pageY * 0.75,
       })
-    ).toBeNull();
+    ).toBe('quick_add_meal');
+  });
+
+  it('keeps the native press retained across the radial arc', () => {
+    expect(ADD_RADIAL_PRESS_RETENTION_OFFSET).toBeGreaterThan(
+      ADD_RADIAL_MENU_RADIUS + ADD_RADIAL_OPTION_RADIUS - 1
+    );
   });
 
   it('returns no action when released outside radial options', () => {
