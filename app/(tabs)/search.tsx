@@ -46,6 +46,7 @@ import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
+  convertServingQuantityInputForUnit,
   defaultServingInputString,
   defaultServingUnit,
   formatServingAmount,
@@ -1268,14 +1269,15 @@ export default function SearchScreen() {
                   <TouchableOpacity
                     key={unit}
                     onPress={() => {
-                      setQuickAddUnit(unit);
-                      setQuickAddQuantity(
-                        unit === defaultServingUnit(quickAddFood)
-                          ? defaultServingInputString(quickAddFood)
-                          : unit === 'g'
-                            ? String(quickAddFood?.servingSizeG ?? 100)
-                            : '1'
+                      setQuickAddQuantity((quantity) =>
+                        convertServingQuantityInputForUnit({
+                          food: quickAddFood,
+                          quantity,
+                          unit: quickAddUnit,
+                          nextUnit: unit,
+                        })
                       );
+                      setQuickAddUnit(unit);
                     }}
                     className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                       quickAddUnit === unit

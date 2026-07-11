@@ -1,5 +1,6 @@
 import {
   availableServingUnitOptions,
+  convertServingQuantityInputForUnit,
   defaultServingQuantityG,
   defaultServingQuantityString,
   formatServingAmount,
@@ -101,6 +102,46 @@ describe('servingQuantityFromGrams', () => {
         unit: 'g',
       })
     ).toBe(80);
+  });
+});
+
+describe('convertServingQuantityInputForUnit', () => {
+  const proteinBar = {
+    name: 'Protein bar',
+    servingQuantity: 1,
+    servingSizeG: 45,
+    servingUnit: 'serving' as const,
+    servingWeightsG: { serving: 45 },
+  };
+
+  it('preserves the edited amount when switching units and back', () => {
+    const grams = convertServingQuantityInputForUnit({
+      food: proteinBar,
+      quantity: '2',
+      unit: 'serving',
+      nextUnit: 'g',
+    });
+
+    expect(grams).toBe('90');
+    expect(
+      convertServingQuantityInputForUnit({
+        food: proteinBar,
+        quantity: grams,
+        unit: 'g',
+        nextUnit: 'serving',
+      })
+    ).toBe('2');
+  });
+
+  it('uses the next unit default when the current input is invalid', () => {
+    expect(
+      convertServingQuantityInputForUnit({
+        food: proteinBar,
+        quantity: '',
+        unit: 'serving',
+        nextUnit: 'g',
+      })
+    ).toBe('45');
   });
 });
 

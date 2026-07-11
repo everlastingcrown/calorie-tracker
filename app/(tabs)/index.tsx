@@ -136,6 +136,7 @@ import {
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
+  convertServingQuantityInputForUnit,
   defaultServingInputString,
   defaultServingQuantity,
   defaultServingQuantityG,
@@ -4522,14 +4523,15 @@ export default function DiaryScreen() {
                       <TouchableOpacity
                         key={unit}
                         onPress={() => {
-                          setLibraryFoodUnit(unit);
-                          setLibraryFoodQuantity(
-                            unit === defaultServingUnit(selectedLibraryFood)
-                              ? defaultServingInputString(selectedLibraryFood)
-                              : unit === 'g'
-                                ? String(selectedLibraryFood?.servingSizeG ?? 100)
-                                : '1'
+                          setLibraryFoodQuantity((quantity) =>
+                            convertServingQuantityInputForUnit({
+                              food: selectedLibraryFood,
+                              quantity,
+                              unit: libraryFoodUnit,
+                              nextUnit: unit,
+                            })
                           );
+                          setLibraryFoodUnit(unit);
                         }}
                         className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                           libraryFoodUnit === unit
@@ -4922,14 +4924,15 @@ export default function DiaryScreen() {
                 <TouchableOpacity
                   key={unit}
                   onPress={() => {
-                    setEditUnit(unit);
-                    setEditQuantity(
-                      unit === defaultServingUnit(editFood)
-                        ? defaultServingInputString(editFood)
-                        : unit === 'g'
-                          ? String(editFood?.servingSizeG ?? 100)
-                          : '1'
+                    setEditQuantity((quantity) =>
+                      convertServingQuantityInputForUnit({
+                        food: editFood,
+                        quantity,
+                        unit: editUnit,
+                        nextUnit: unit,
+                      })
                     );
+                    setEditUnit(unit);
                   }}
                   className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                     editUnit === unit
