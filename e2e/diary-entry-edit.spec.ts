@@ -143,6 +143,61 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByText('Dinner').first()).toBeVisible();
   });
 
+  test('preserves edited serving quantity when switching units and back', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const food = {
+        id: 'edit-serving-switch-bar',
+        name: 'Edit Serving Switch Bar',
+        caloriesPer100g: 400,
+        proteinPer100g: 20,
+        carbsPer100g: 40,
+        fatPer100g: 12,
+        servingSizeG: 45,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingDescription: '1 bar (45 g)',
+        servingWeightsG: { serving: 45 },
+        barcode: null,
+        source: 'branded_database',
+        countryCode: 'US',
+        brandName: 'Paperclip Foods',
+        createdAt,
+      };
+
+      window.localStorage.setItem('calorie-tracker:foods', JSON.stringify([food]));
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'edit-serving-switch-entry',
+            foodId: food.id,
+            date: localDate,
+            mealType: 'snack',
+            quantityG: 45,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /edit edit serving switch bar diary entry/i }).click();
+    await page.getByRole('textbox', { name: /edit food quantity/i }).fill('2');
+    await page.getByRole('button', { name: /edit quantity unit g/i }).click();
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('90');
+
+    await page.getByRole('button', { name: /edit quantity unit 1 bar \(45 g\)/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('2');
+    await expect(page.getByText('= 360 kcal')).toBeVisible();
+  });
+
   test('shows similar foods by default while editing a diary entry food', async ({ page }) => {
     await page.goto('/');
 

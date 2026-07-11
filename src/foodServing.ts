@@ -208,6 +208,47 @@ export function servingCalories(
   return Math.round((food.caloriesPer100g * quantityG) / 100);
 }
 
+export function convertServingQuantityInputForUnit({
+  food,
+  quantity,
+  unit,
+  nextUnit,
+}: {
+  food:
+    | Pick<Food, 'name' | 'servingQuantity' | 'servingSizeG' | 'servingUnit' | 'servingWeightsG'>
+    | null
+    | undefined;
+  quantity: string;
+  unit: ServingUnit;
+  nextUnit: ServingUnit;
+}): string {
+  if (unit === nextUnit) return quantity;
+  const servingQuantity = parseFloat(quantity);
+  if (isNaN(servingQuantity) || servingQuantity <= 0) {
+    return formatServingQuantity(defaultServingQuantityForUnit(food, nextUnit));
+  }
+
+  const quantityG = servingQuantityToGrams({
+    foodName: food?.name ?? '',
+    quantity: servingQuantity,
+    unit,
+    servingSizeG: food?.servingSizeG,
+    servingUnit: food?.servingUnit,
+    servingWeightsG: food?.servingWeightsG,
+  });
+
+  return formatServingQuantity(
+    servingQuantityFromGrams({
+      foodName: food?.name ?? '',
+      quantityG,
+      unit: nextUnit,
+      servingSizeG: food?.servingSizeG,
+      servingUnit: food?.servingUnit,
+      servingWeightsG: food?.servingWeightsG,
+    })
+  );
+}
+
 export function availableServingUnitOptions(
   food:
     | (Pick<Food, 'source'> &
