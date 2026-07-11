@@ -121,30 +121,28 @@ export function getBurnDisplayDetails(
     };
   }
 
-  const interpolated = interpolateTdeeToSyncTime(dailyTdee, entry.date, syncedAt);
-  const displayCalories = rawCalories - interpolated.calories;
+  const displayCalories = Math.max(0, rawCalories - Math.round(dailyTdee));
 
   return {
     displayCalories,
     rawCalories,
     isSyncedTotal: true,
-    interpolatedTdee: interpolated.calories,
-    syncRatio: interpolated.ratio,
+    interpolatedTdee: null,
+    syncRatio: null,
     syncedAt,
     calculationDate: entry.date,
     sourceName: entry.sourceName ?? null,
     explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
-      interpolated.calories,
+      dailyTdee,
       units
-    )} estimated TDEE to sync time = ${formatEnergy(displayCalories, units)} offset.`,
+    )} daily target = ${formatEnergy(displayCalories, units)} offset.`,
     breakdown: [
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
       { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
       { label: 'Daily target', value: formatEnergy(dailyTdee, units) },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
-      { label: 'Day elapsed at sync', value: `${Math.round(interpolated.ratio * 100)}%` },
-      { label: 'Estimated TDEE to sync', value: formatEnergy(interpolated.calories, units) },
+      { label: 'Calories above target', value: formatEnergy(displayCalories, units) },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
       ...syncDetailBreakdown(entry, units),
     ],

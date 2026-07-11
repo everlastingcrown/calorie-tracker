@@ -28,35 +28,54 @@ describe('tdeeOffset', () => {
     });
   });
 
-  it('uses synced total calories as an offset from interpolated TDEE', () => {
-    const details = getBurnDisplayDetails(syncedTotalBurn(), 2400);
+  it('uses synced total calories above the daily target as the displayed offset', () => {
+    const details = getBurnDisplayDetails(syncedTotalBurn({ caloriesBurned: 2600 }), 2400);
 
     expect(details).toMatchObject({
-      displayCalories: 100,
-      rawCalories: 1300,
-      interpolatedTdee: 1200,
+      displayCalories: 200,
+      rawCalories: 2600,
+      interpolatedTdee: null,
+      syncRatio: null,
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1300 kcal synced total - 1200 kcal estimated TDEE to sync time = 100 kcal offset.'
+      '2600 kcal synced total - 2400 kcal daily target = 200 kcal offset.'
     );
     expect(details.breakdown).toEqual([
       { label: 'Source', value: 'Google Fit' },
-      { label: 'Synced total burn', value: '1300 kcal' },
+      { label: 'Synced total burn', value: '2600 kcal' },
       { label: 'Daily target', value: '2400 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },
       { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
-      { label: 'Day elapsed at sync', value: '50%' },
-      { label: 'Estimated TDEE to sync', value: '1200 kcal' },
-      { label: 'Displayed offset', value: '100 kcal' },
+      { label: 'Calories above target', value: '200 kcal' },
+      { label: 'Displayed offset', value: '200 kcal' },
     ]);
   });
 
+  it('does not credit synced total calories before they exceed the daily target', () => {
+    const details = getBurnDisplayDetails(syncedTotalBurn(), 2400);
+
+    expect(details).toMatchObject({
+      displayCalories: 0,
+      rawCalories: 1300,
+      interpolatedTdee: null,
+      syncRatio: null,
+      isSyncedTotal: true,
+    });
+    expect(details.explanation).toBe(
+      '1300 kcal synced total - 2400 kcal daily target = 0 kcal offset.'
+    );
+  });
+
   it('formats synced total explanations in the selected energy unit', () => {
-    const details = getBurnDisplayDetails(syncedTotalBurn(), 2400, 'metric');
+    const details = getBurnDisplayDetails(
+      syncedTotalBurn({ caloriesBurned: 2600 }),
+      2400,
+      'metric'
+    );
 
     expect(details.explanation).toBe(
-      '5439 kJ synced total - 5021 kJ estimated TDEE to sync time = 418 kJ offset.'
+      '10878 kJ synced total - 10042 kJ daily target = 837 kJ offset.'
     );
   });
 
