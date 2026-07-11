@@ -83,6 +83,7 @@ import {
 } from '@/utils/exerciseDetailsSheetLayout';
 import {
   ADD_RADIAL_OPTIONS,
+  ADD_RADIAL_PRESS_RETENTION_OFFSET,
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
@@ -274,6 +275,19 @@ function getWebAddRadialActionFromPoint(pageX: number, pageY: number): AddRadial
   }
 
   return null;
+}
+
+function getGesturePagePoint(event: GestureResponderEvent) {
+  const { changedTouches, pageX, pageY, touches } = event.nativeEvent;
+  const touchPoint = changedTouches?.[0] ?? touches?.[0];
+  const nextPageX = typeof touchPoint?.pageX === 'number' ? touchPoint.pageX : pageX;
+  const nextPageY = typeof touchPoint?.pageY === 'number' ? touchPoint.pageY : pageY;
+
+  if (typeof nextPageX !== 'number' || typeof nextPageY !== 'number') {
+    return null;
+  }
+
+  return { pageX: nextPageX, pageY: nextPageY };
 }
 
 function formatDateLabel(date: string, today: string): string {
@@ -1450,12 +1464,10 @@ export default function DiaryScreen() {
   }, [openFoodSearchModal, params.quickAdd]);
 
   const updateAddRadialHover = useCallback((event: GestureResponderEvent) => {
-    const { pageX, pageY } = event.nativeEvent;
+    const point = getGesturePagePoint(event);
     const windowSize = Dimensions.get('window');
     const nextAction =
-      typeof pageX === 'number' && typeof pageY === 'number'
-        ? getAddRadialActionFromPoint({ pageX, pageY, ...windowSize })
-        : null;
+      point !== null ? getAddRadialActionFromPoint({ ...point, ...windowSize }) : null;
 
     addRadialActiveActionRef.current = nextAction;
     setAddRadialActiveAction(nextAction);
@@ -1518,9 +1530,9 @@ export default function DiaryScreen() {
     (event: GestureResponderEvent) => {
       if (Platform.OS === 'web' && addRadialMenuOpenRef.current) return;
 
-      const { pageX, pageY } = event.nativeEvent;
-      if (typeof pageX === 'number' && typeof pageY === 'number') {
-        openAddRadialMenuAtPoint(pageX, pageY);
+      const point = getGesturePagePoint(event);
+      if (point) {
+        openAddRadialMenuAtPoint(point.pageX, point.pageY);
       } else {
         suppressNextAddButtonPressRef.current = true;
         addRadialMenuOpenRef.current = true;
@@ -3674,6 +3686,12 @@ export default function DiaryScreen() {
           ? ({ onMouseDown: handleAddButtonWebMouseDown } as Record<string, unknown>)
           : {})}
         delayLongPress={350}
+        pressRetentionOffset={{
+          top: ADD_RADIAL_PRESS_RETENTION_OFFSET,
+          left: ADD_RADIAL_PRESS_RETENTION_OFFSET,
+          right: ADD_RADIAL_PRESS_RETENTION_OFFSET,
+          bottom: ADD_RADIAL_PRESS_RETENTION_OFFSET,
+        }}
         accessibilityLabel="Add food to diary"
         accessibilityHint="Hold for quick add and exercise options"
         accessibilityRole="button"
