@@ -91,7 +91,11 @@ test.describe('Serving units', () => {
     await expect(page.getByText('= 360 kcal')).toBeVisible();
 
     await page.getByRole('button', { name: /library food unit g/i }).click();
-    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('45');
-    await expect(page.getByText('= 180 kcal')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('90');
+    await expect(page.getByText('= 360 kcal')).toBeVisible();
+
+    await page.getByRole('button', { name: /library food unit 1 bar \(45 g\)/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+    await expect(page.getByText('= 360 kcal')).toBeVisible();
   });
 });
