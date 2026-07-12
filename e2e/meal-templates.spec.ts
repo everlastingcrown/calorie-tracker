@@ -365,4 +365,100 @@ test.describe('Meal templates', () => {
     await expect(page.getByText(/50 g/).first()).toBeVisible();
     await expect(page.getByText('150 kcal').first()).toBeVisible();
   });
+
+  test('keeps excluded template items visible and persists their zero servings', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const food = (id: string, name: string) => ({
+        id,
+        name,
+        caloriesPer100g: 100,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingSizeG: 100,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingWeightsG: { serving: 100 },
+        barcode: null,
+        source: 'user',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          food('template-eggs', 'Template Eggs'),
+          food('template-toast', 'Template Toast'),
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'breakfast-pair',
+            name: 'Breakfast Pair',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'eggs-item',
+            comboId: 'breakfast-pair',
+            foodId: 'template-eggs',
+            quantityG: 100,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            sortOrder: 0,
+          },
+          {
+            id: 'toast-item',
+            comboId: 'breakfast-pair',
+            foodId: 'template-toast',
+            quantityG: 100,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            sortOrder: 1,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /edit breakfast pair/i }).click();
+    await page.getByRole('button', { name: /remove template toast from meal template/i }).click();
+    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /include template toast in meal template/i })
+    ).toBeVisible();
+    await page.getByRole('button', { name: /save meal/i }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const items = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:meal-combo-items') ?? '[]'
+          );
+          return items.find((item: { foodId: string }) => item.foodId === 'template-toast')
+            ?.servingQuantity;
+        })
+      )
+      .toBe(0);
+    await page.getByRole('button', { name: /edit breakfast pair/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for template toast/i })
+    ).toHaveValue('0');
+    await page.getByRole('button', { name: /include template toast in meal template/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for template toast/i })
+    ).toHaveValue('1');
+  });
 });

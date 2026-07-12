@@ -37,6 +37,9 @@ describe('scaleMealTemplateItems', () => {
       true
     );
     expect(hasValidMealTemplateItemQuantities([{ quantityStr: '1' }, { quantityStr: '0' }])).toBe(
+      true
+    );
+    expect(hasValidMealTemplateItemQuantities([{ quantityStr: '0' }, { quantityStr: '0' }])).toBe(
       false
     );
     expect(hasValidMealTemplateItemQuantities([])).toBe(false);

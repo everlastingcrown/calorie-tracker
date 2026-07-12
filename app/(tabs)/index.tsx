@@ -434,7 +434,7 @@ function adjustableMealItemFromFood(
 
 function adjustableMealItemToGrams(item: AdjustableMealItem): number | null {
   const servingQuantity = parseFloat(item.quantityStr);
-  if (isNaN(servingQuantity) || servingQuantity <= 0) return null;
+  if (isNaN(servingQuantity) || servingQuantity < 0) return null;
   return servingQuantityToGrams({
     foodName: item.food.name,
     quantity: servingQuantity,
@@ -443,6 +443,10 @@ function adjustableMealItemToGrams(item: AdjustableMealItem): number | null {
     servingUnit: item.food.servingUnit,
     servingWeightsG: item.food.servingWeightsG,
   });
+}
+
+function includedQuantityForFood(food: Food): string {
+  return formatServingQuantity(defaultServingQuantity(food));
 }
 
 function scaleAdjustableMealItems(
@@ -2330,7 +2334,7 @@ export default function DiaryScreen() {
     const now = new Date().toISOString();
     for (const item of logComboItems) {
       const quantityG = adjustableMealItemToGrams(item);
-      if (quantityG == null) continue;
+      if (quantityG == null || quantityG === 0) continue;
       try {
         addEntry({
           id: generateId(),
@@ -2396,9 +2400,9 @@ export default function DiaryScreen() {
           quantityG: number;
           servingQuantity: number;
           servingUnit: ServingUnit;
-        } => i.quantityG != null && !isNaN(i.servingQuantity) && i.servingQuantity > 0
+        } => i.quantityG != null && !isNaN(i.servingQuantity) && i.servingQuantity >= 0
       );
-    if (items.length === 0) return;
+    if (items.length === 0 || !items.some((item) => item.servingQuantity > 0)) return;
     try {
       if (editingComboId) {
         updateCombo(editingComboId, name, items);
@@ -5153,7 +5157,7 @@ export default function DiaryScreen() {
                   {eatAgainItems.map(({ entry, quantityStr, unit }, idx) => (
                     <View
                       key={entry.id}
-                      className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                      className={`py-3${quantityStr === '0' ? ' opacity-60' : ''}${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
                       <View className="flex-row items-center">
                         <View className="flex-1 mr-3">
@@ -5182,7 +5186,38 @@ export default function DiaryScreen() {
                           returnKeyType="done"
                           accessibilityLabel={`Repeat quantity for ${entry.food.name}`}
                         />
+                        <TouchableOpacity
+                          onPress={() =>
+                            setEatAgainItems((items) =>
+                              items.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      quantityStr:
+                                        item.quantityStr === '0'
+                                          ? includedQuantityForFood(item.entry.food)
+                                          : '0',
+                                    }
+                                  : item
+                              )
+                            )
+                          }
+                          className={`ml-2 rounded-xl px-3 py-2 ${quantityStr === '0' ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${quantityStr === '0' ? `Include ${entry.food.name} in` : `Remove ${entry.food.name} from`} repeated meal`}
+                        >
+                          <Text
+                            className={`text-sm font-semibold ${quantityStr === '0' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
+                          >
+                            {quantityStr === '0' ? 'Include' : 'Remove'}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
+                      {quantityStr === '0' && (
+                        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          Not included · 0 servings
+                        </Text>
+                      )}
                       <View className="flex-row flex-wrap mt-2">
                         {availableServingUnitOptions(entry.food).map(
                           ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
@@ -5442,7 +5477,7 @@ export default function DiaryScreen() {
                   {logComboItems.map((item, idx) => (
                     <View
                       key={`${item.food.id}-${idx}`}
-                      className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                      className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                     >
                       <View className="flex-row items-center">
                         <View className="flex-1 mr-3">
@@ -5471,7 +5506,38 @@ export default function DiaryScreen() {
                           returnKeyType="done"
                           accessibilityLabel={`Saved meal quantity for ${item.food.name}`}
                         />
+                        <TouchableOpacity
+                          onPress={() =>
+                            setLogComboItems((prev) =>
+                              prev.map((prevItem, i) =>
+                                i === idx
+                                  ? {
+                                      ...prevItem,
+                                      quantityStr:
+                                        prevItem.quantityStr === '0'
+                                          ? includedQuantityForFood(prevItem.food)
+                                          : '0',
+                                    }
+                                  : prevItem
+                              )
+                            )
+                          }
+                          className={`ml-2 rounded-xl px-3 py-2 ${item.quantityStr === '0' ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${item.quantityStr === '0' ? `Include ${item.food.name} in` : `Remove ${item.food.name} from`} saved meal`}
+                        >
+                          <Text
+                            className={`text-sm font-semibold ${item.quantityStr === '0' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
+                          >
+                            {item.quantityStr === '0' ? 'Include' : 'Remove'}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
+                      {item.quantityStr === '0' && (
+                        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          Not included · 0 servings
+                        </Text>
+                      )}
                       <View className="flex-row flex-wrap mt-2">
                         {availableServingUnitOptions(item.food).map(
                           ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
@@ -5619,7 +5685,7 @@ export default function DiaryScreen() {
                     {editComboItems.map((item, idx) => (
                       <View
                         key={item.food.id + idx}
-                        className={`py-3${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+                        className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
                       >
                         <View className="flex-row items-center">
                           <View className="flex-1 mr-3">
@@ -5648,13 +5714,37 @@ export default function DiaryScreen() {
                           />
                           <TouchableOpacity
                             onPress={() =>
-                              setEditComboItems((prev) => prev.filter((_, i) => i !== idx))
+                              setEditComboItems((prev) =>
+                                prev.map((prevItem, i) =>
+                                  i === idx
+                                    ? {
+                                        ...prevItem,
+                                        quantityStr:
+                                          prevItem.quantityStr === '0'
+                                            ? includedQuantityForFood(prevItem.food)
+                                            : '0',
+                                      }
+                                    : prevItem
+                                )
+                              )
                             }
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className={`ml-2 rounded-xl px-3 py-2 ${item.quantityStr === '0' ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${item.quantityStr === '0' ? `Include ${item.food.name} in` : `Remove ${item.food.name} from`} meal template`}
                           >
-                            <Text className="text-red-400">✕</Text>
+                            <Text
+                              className={`text-sm font-semibold ${item.quantityStr === '0' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
+                            >
+                              {item.quantityStr === '0' ? 'Include' : 'Remove'}
+                            </Text>
                           </TouchableOpacity>
                         </View>
+                        {item.quantityStr === '0' && (
+                          <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Not included · 0 servings
+                          </Text>
+                        )}
                         <View className="flex-row flex-wrap mt-2">
                           {availableServingUnitOptions(item.food).map(
                             ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
@@ -5697,9 +5787,11 @@ export default function DiaryScreen() {
 
                 <TouchableOpacity
                   onPress={handleSaveCombo}
-                  disabled={!editComboName.trim() || editComboItems.length === 0}
+                  disabled={
+                    !editComboName.trim() || !hasValidMealTemplateItemQuantities(editComboItems)
+                  }
                   className={`rounded-xl py-4 items-center mb-3 ${
-                    !editComboName.trim() || editComboItems.length === 0
+                    !editComboName.trim() || !hasValidMealTemplateItemQuantities(editComboItems)
                       ? 'bg-gray-200 dark:bg-gray-700'
                       : 'bg-emerald-500'
                   }`}
