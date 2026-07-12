@@ -534,6 +534,43 @@ describe('UnifiedFoodSearchService', () => {
     expect(sections).toHaveLength(1);
   });
 
+  it('does not duplicate a seeded food already returned by local storage', () => {
+    const storedSeedApple: Food = {
+      ...apple,
+      id: 'usda-seed-apple',
+      source: 'usda',
+    };
+    const service = new UnifiedFoodSearchService([], [{ ...storedSeedApple }]);
+
+    const sections = service.getLocalSections({
+      query: 'apple',
+      personalFoods: [storedSeedApple],
+      usageStats: new Map<string, FoodUsageStat>(),
+    });
+
+    expect(sections[0].foods).toEqual([storedSeedApple]);
+  });
+
+  it('does not duplicate identifiers returned by local and network searches', async () => {
+    const networkApple = { ...remoteApple };
+    const service = new UnifiedFoodSearchService([
+      {
+        sourceId: 'openfoodfacts',
+        title: 'Open Food Facts',
+        service: source(jest.fn().mockResolvedValue([networkApple])),
+      },
+    ]);
+
+    const result = await service.searchNetworkSections(
+      'apple',
+      true,
+      [remoteApple],
+      new Map<string, FoodUsageStat>()
+    );
+
+    expect(result.sections[0].foods).toEqual([remoteApple]);
+  });
+
   it('keeps near-matching local food names as separate results', () => {
     const banana: Food = {
       ...apple,
