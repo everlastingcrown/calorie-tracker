@@ -85,7 +85,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       val stats = readTodayStats(context, databasePath)
       val views = RemoteViews(context.packageName, R.layout.calorie_widget)
 
-      views.setTextViewText(R.id.widget_calories, "${stats.netCalories} kcal")
+      views.setTextViewText(R.id.widget_calories, "${stats.intake.calories} kcal")
       views.setTextViewText(R.id.widget_target, stats.targetText)
       views.setTextViewText(R.id.widget_status, stats.statusText)
       views.setTextViewText(R.id.widget_macros, stats.macroText)
@@ -250,20 +250,28 @@ private data class WidgetStats(
   val burnCalories: Int = 0,
   val target: TargetStats? = null
 ) {
-  val netCalories: Int = intake.calories - burnCalories
+  private val exerciseAdjustment: Int = burnCalories.coerceAtLeast(0)
+  private val adjustedBudget: Int? =
+    target?.calories?.takeIf { it > 0 }?.let { it + exerciseAdjustment }
 
   val progressPercent: Int =
-    target?.calories?.takeIf { it > 0 }
-      ?.let { ((netCalories.coerceAtLeast(0).toDouble() / it) * 100).roundToInt().coerceIn(0, 100) }
+    adjustedBudget
+      ?.let { ((intake.calories.coerceAtLeast(0).toDouble() / it) * 100).roundToInt().coerceIn(0, 100) }
       ?: 0
 
   val targetText: String =
-    target?.let { "${netCalories.coerceAtLeast(0)} / ${it.calories} kcal net" } ?: "No target set"
+    target?.let {
+      val budgetText =
+        if (exerciseAdjustment > 0) "$adjustedBudget kcal adjusted budget" else "${it.calories} kcal target"
+      "${intake.calories.coerceAtLeast(0)} / $budgetText"
+    } ?: "No target set"
 
   val statusText: String =
     target?.let {
-      val remaining = it.calories - netCalories.coerceAtLeast(0)
-      if (remaining >= 0) "$remaining kcal remaining" else "${kotlin.math.abs(remaining)} kcal over"
+      val budget = adjustedBudget ?: it.calories
+      val remaining = budget - intake.calories.coerceAtLeast(0)
+      val suffix = if (exerciseAdjustment > 0) " after exercise" else ""
+      if (remaining >= 0) "$remaining kcal remaining$suffix" else "${kotlin.math.abs(remaining)} kcal over"
     } ?: "${intake.calories} kcal intake - $burnCalories burned"
 
   val macroText: String =
