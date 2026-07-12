@@ -100,6 +100,15 @@ function filterFoodsByCountry(foods: Food[], countryFilterCode?: string | null):
   return foods.filter((food) => foodMatchesCountryFilter(food, countryFilterCode));
 }
 
+function uniqueFoodsById(foods: Food[]): Food[] {
+  const seenIds = new Set<string>();
+  return foods.filter((food) => {
+    if (seenIds.has(food.id)) return false;
+    seenIds.add(food.id);
+    return true;
+  });
+}
+
 function normaliseBarcode(barcode: string): string {
   return barcode.replace(/\D/g, '');
 }
@@ -259,7 +268,10 @@ export class UnifiedFoodSearchService {
       this.bundledFoods.filter((food) => computeKeywordRelevance(food, q) > 0),
       countryFilterCode
     );
-    const localFoods = [...rankedPersonalFoods, ...rankFoods(bundledMatches, new Map(), q)];
+    const localFoods = uniqueFoodsById([
+      ...rankedPersonalFoods,
+      ...rankFoods(bundledMatches, new Map(), q),
+    ]);
 
     return splitSearchResultSections(
       limitFoods(rankFoods(localFoods, usageStats, q, userCountryCode), maxLocalResults),
@@ -317,12 +329,12 @@ export class UnifiedFoodSearchService {
       })
     );
 
-    const foods = [
+    const foods = uniqueFoodsById([
       ...filterFoodsByCountry(existingFoods, countryFilterCode),
       ...rawSections.flatMap((section) =>
         section.status === 'ready' ? filterFoodsByCountry(section.foods, countryFilterCode) : []
       ),
-    ];
+    ]);
     const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
 
     return {
