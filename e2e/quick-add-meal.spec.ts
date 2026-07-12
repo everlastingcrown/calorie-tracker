@@ -28,6 +28,20 @@ test.describe('Quick Add Meal', () => {
               source: 'user',
               createdAt: `${previousDate}T07:00:00.000Z`,
             },
+            {
+              id: 'quick-meal-toast',
+              name: 'Quick Meal Toast',
+              caloriesPer100g: 250,
+              proteinPer100g: 8,
+              carbsPer100g: 45,
+              fatPer100g: 3,
+              servingSizeG: 40,
+              servingQuantity: 1,
+              servingUnit: 'serving',
+              barcode: null,
+              source: 'user',
+              createdAt: `${previousDate}T07:00:00.000Z`,
+            },
           ])
         );
         window.localStorage.setItem(
@@ -43,6 +57,16 @@ test.describe('Quick Add Meal', () => {
               servingUnit: 'g',
               createdAt: `${previousDate}T07:30:00.000Z`,
             },
+            {
+              id: 'previous-quick-meal-toast',
+              foodId: 'quick-meal-toast',
+              date: previousDate,
+              mealType: 'breakfast',
+              quantityG: 40,
+              servingQuantity: 1,
+              servingUnit: 'serving',
+              createdAt: `${previousDate}T07:31:00.000Z`,
+            },
           ])
         );
       },
@@ -53,12 +77,18 @@ test.describe('Quick Add Meal', () => {
 
     await openQuickAddMealFromRadial(page);
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
-    await page.getByText('Quick Meal Oats (150 g)').click();
+    await page.getByText(/Quick Meal Oats \(150 g\).*Quick Meal Toast \(1 serving\)/).click();
     await expect(page.getByText('Confirm', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /remove quick meal toast from repeated meal/i }).click();
+    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /include quick meal toast in repeated meal/i })
+    ).toBeVisible();
     await page.getByRole('button', { name: /add repeated meal to diary/i }).click();
 
     const breakfastSection = page.getByTestId('meal-section-breakfast');
     await expect(breakfastSection.getByText('Quick Meal Oats').first()).toBeVisible();
     await expect(breakfastSection.getByText(/270 kcal/).first()).toBeVisible();
+    await expect(breakfastSection.getByText('Quick Meal Toast')).toHaveCount(0);
   });
 });

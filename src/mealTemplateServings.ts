@@ -16,7 +16,10 @@ export function isValidMealTemplateServingCount(value: string): boolean {
 export function hasValidMealTemplateItemQuantities<T extends { quantityStr: string }>(
   items: T[]
 ): boolean {
+  const quantities = items.map((item) => parseFloat(item.quantityStr));
   return (
-    items.length > 0 && items.every((item) => isValidMealTemplateServingCount(item.quantityStr))
+    quantities.length > 0 &&
+    quantities.every((quantity) => !isNaN(quantity) && quantity >= 0) &&
+    quantities.some((quantity) => quantity > 0)
   );
 }
