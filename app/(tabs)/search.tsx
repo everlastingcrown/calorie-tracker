@@ -61,6 +61,7 @@ import type { Food, DiaryEntry, ServingUnit } from '@/types';
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealType = (typeof MEAL_TYPES)[number];
 const FOOD_SEARCH_PAGE_SIZE = 40;
+const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -319,6 +320,7 @@ export default function SearchScreen() {
 
   const [query, setQuery] = useState('');
   const [foodResultLimit, setFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
+  const [sectionResultLimits, setSectionResultLimits] = useState<Record<string, number>>({});
   const [showFoodForm, setShowFoodForm] = useState(false);
   const [editingFood, setEditingFood] = useState<Food | null>(null);
   const [foodForm, setFoodForm] = useState<FoodForm>(emptyForm);
@@ -422,6 +424,7 @@ export default function SearchScreen() {
   function handleQueryChange(value: string) {
     setQuery(value);
     setFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
+    setSectionResultLimits({});
     setRevealedSourceFoodId(null);
     ++searchRun.current;
     if (value.trim()) {
@@ -468,12 +471,6 @@ export default function SearchScreen() {
   const resultCount =
     (hasSearchQuery ? 0 : myFoodsSection.foods.length) +
     networkSections.reduce((sum, section) => sum + section.foods.length, 0);
-  const searchResultSections = networkSections.filter(isSearchResultSection);
-  const searchResultCount = searchResultSections.reduce(
-    (sum, section) => sum + section.foods.length,
-    0
-  );
-  const lastSearchResultSectionId = searchResultSections[searchResultSections.length - 1]?.sourceId;
   const showSearchEmptyState =
     hasSearchQuery && !searchLoading && !searchError && resultCount === 0;
 
@@ -886,67 +883,74 @@ export default function SearchScreen() {
                 <Text className="text-gray-400 text-sm mt-2">Searching food databases…</Text>
               </View>
             )}
-            {networkSections.map((section) => (
-              <View className="mb-4" key={section.sourceId}>
-                <View className="flex-row items-center justify-between mb-2 px-1">
-                  <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                    {section.title}
-                  </Text>
-                  {section.status === 'ready' && (
-                    <Text className="text-xs text-gray-400">{section.foods.length} items</Text>
-                  )}
-                </View>
+            {networkSections.map((section) => {
+              const sectionLimit =
+                sectionResultLimits[section.sourceId] ?? FOOD_SEARCH_SECTION_PAGE_SIZE;
+              const visibleFoods = section.foods.slice(0, sectionLimit);
 
-                {section.message ? (
-                  <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                    <Text className="text-amber-500 text-sm text-center">{section.message}</Text>
-                  </View>
-                ) : section.foods.length === 0 && !searchLoading && !showSearchEmptyState ? (
-                  <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                    <Text className="text-gray-400 text-sm text-center">
-                      {`No ${section.title} results for "${query}"`}
+              return (
+                <View className="mb-4" key={section.sourceId}>
+                  <View className="flex-row items-center justify-between mb-2 px-1">
+                    <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                      {section.title}
                     </Text>
+                    {section.status === 'ready' && (
+                      <Text className="text-xs text-gray-400">{section.foods.length} items</Text>
+                    )}
                   </View>
-                ) : section.foods.length > 0 ? (
-                  <>
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                      {section.foods.map((food, idx) => (
-                        <SourceFoodRow
-                          key={food.id}
-                          food={food}
-                          isLast={idx === section.foods.length - 1}
-                          alreadySaved={!!findSavedFoodMatch(food, foods)}
-                          showSource={revealedSourceFoodId === food.id}
-                          onRevealSource={(foodToReveal) =>
-                            setRevealedSourceFoodId(foodToReveal.id)
-                          }
-                          onImport={handleImportSourceFood}
-                          onDismissRecent={
-                            section.sourceId === 'recent-foods' ? dismissRecentFood : undefined
-                          }
-                        />
-                      ))}
+
+                  {section.message ? (
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                      <Text className="text-amber-500 text-sm text-center">{section.message}</Text>
                     </View>
-                    {section.sourceId === lastSearchResultSectionId &&
-                      query.trim() &&
-                      searchResultCount >= foodResultLimit && (
+                  ) : section.foods.length === 0 && !searchLoading && !showSearchEmptyState ? (
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                      <Text className="text-gray-400 text-sm text-center">
+                        {`No ${section.title} results for "${query}"`}
+                      </Text>
+                    </View>
+                  ) : section.foods.length > 0 ? (
+                    <>
+                      <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                        {visibleFoods.map((food, idx) => (
+                          <SourceFoodRow
+                            key={food.id}
+                            food={food}
+                            isLast={idx === visibleFoods.length - 1}
+                            alreadySaved={!!findSavedFoodMatch(food, foods)}
+                            showSource={revealedSourceFoodId === food.id}
+                            onRevealSource={(foodToReveal) =>
+                              setRevealedSourceFoodId(foodToReveal.id)
+                            }
+                            onImport={handleImportSourceFood}
+                            onDismissRecent={
+                              section.sourceId === 'recent-foods' ? dismissRecentFood : undefined
+                            }
+                          />
+                        ))}
+                      </View>
+                      {query.trim() && section.foods.length > visibleFoods.length && (
                         <TouchableOpacity
                           onPress={() =>
-                            setFoodResultLimit((limit) => limit + FOOD_SEARCH_PAGE_SIZE)
+                            setSectionResultLimits((limits) => ({
+                              ...limits,
+                              [section.sourceId]: sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
+                            }))
                           }
                           className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
                           accessibilityRole="button"
-                          accessibilityLabel="Show more food search results"
+                          accessibilityLabel={`Show more ${section.title}`}
                         >
                           <Text className="text-gray-700 dark:text-gray-200 font-semibold">
                             Show more
                           </Text>
                         </TouchableOpacity>
                       )}
-                  </>
-                ) : null}
-              </View>
-            ))}
+                    </>
+                  ) : null}
+                </View>
+              );
+            })}
             {showSearchEmptyState && (
               <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                 <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
