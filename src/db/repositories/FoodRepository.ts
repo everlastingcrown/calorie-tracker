@@ -29,6 +29,7 @@ interface FoodRow {
   serving_unit: string | null;
   serving_description: string | null;
   serving_weights_g: string | null;
+  serving_sizes: string | null;
   barcode: string | null;
   source: string;
   country_code: string | null;
@@ -89,6 +90,16 @@ function stringifyServingWeights(weights: Food['servingWeightsG']): string | nul
   return Object.keys(validWeights).length ? JSON.stringify(validWeights) : null;
 }
 
+function parseServingSizes(value: string | null): Food['servingSizes'] {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Food['servingSizes'];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function rowToFood(row: FoodRow): Food {
   return {
     id: row.id,
@@ -102,6 +113,7 @@ function rowToFood(row: FoodRow): Food {
     servingUnit: (row.serving_unit ?? 'g') as Food['servingUnit'],
     servingDescription: row.serving_description,
     servingWeightsG: parseServingWeights(row.serving_weights_g),
+    servingSizes: parseServingSizes(row.serving_sizes),
     barcode: row.barcode,
     source: row.source as Food['source'],
     countryCode: row.country_code ?? null,
@@ -148,9 +160,9 @@ export class FoodRepository {
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
          fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
-         serving_weights_g, barcode, source, country_code, brand_name, image_url, license,
+         serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
          source_updated_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
@@ -163,6 +175,7 @@ export class FoodRepository {
           food.servingUnit ?? 'g',
           food.servingDescription ?? null,
           stringifyServingWeights(food.servingWeightsG),
+          food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
           food.barcode,
           food.source,
           food.countryCode ?? null,
@@ -248,7 +261,7 @@ export class FoodRepository {
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
            fat_per_100g=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
-           serving_description=?, serving_weights_g=?, barcode=?, source=?,
+           serving_description=?, serving_weights_g=?, serving_sizes=?, barcode=?, source=?,
            country_code=?, brand_name=?, image_url=?, license=?, source_updated_at=?
        WHERE id=?`,
         [
@@ -262,6 +275,7 @@ export class FoodRepository {
           food.servingUnit ?? 'g',
           food.servingDescription ?? null,
           stringifyServingWeights(food.servingWeightsG),
+          food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
           food.barcode,
           food.source,
           food.countryCode ?? null,

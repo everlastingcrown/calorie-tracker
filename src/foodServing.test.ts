@@ -171,9 +171,58 @@ describe('availableServingUnitOptions', () => {
         servingWeightsG: { serving: 45 },
       })
     ).toEqual([
-      { unit: 'serving', label: '1 bar (45 g)', quality: 'source', qualityLabel: 'Source serving' },
-      { unit: 'g', label: 'g', quality: 'weighed', qualityLabel: 'By weight' },
+      {
+        key: 'serving',
+        unit: 'serving',
+        label: '1 bar (45 g)',
+        quality: 'source',
+        qualityLabel: 'Source serving',
+      },
+      { key: 'g', unit: 'g', label: 'g', quality: 'weighed', qualityLabel: 'By weight' },
     ]);
+  });
+
+  it('keeps distinct source servings and ranks higher-quality descriptions first', () => {
+    const options = availableServingUnitOptions({
+      source: 'afcd',
+      servingSizes: [
+        {
+          grams: 6.5,
+          quantity: 1,
+          unit: null,
+          description: '1 square',
+          quality: 'medium',
+          confidence: 0.75,
+        },
+        {
+          grams: 14,
+          quantity: 1,
+          unit: 'bar',
+          description: '1 bar mini',
+          quality: 'high',
+          confidence: 0.95,
+        },
+        {
+          grams: 50,
+          quantity: 1,
+          unit: 'bar',
+          description: '1 bar regular',
+          quality: 'high',
+          confidence: 0.95,
+        },
+      ],
+    });
+
+    expect(options.map((option) => option.label)).toEqual([
+      '1 bar mini',
+      '1 bar regular',
+      '1 square',
+      'g',
+    ]);
+    expect(options[0]).toMatchObject({
+      gramsPerUnit: 14,
+      qualityLabel: 'High confidence · 95%',
+    });
   });
 
   it('marks user-created conversion units by their estimated quality', () => {

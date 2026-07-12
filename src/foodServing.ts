@@ -1,4 +1,4 @@
-import type { Food, ServingUnit } from './types';
+import type { Food, FoodServingSize, ServingUnit } from './types';
 
 export const DEFAULT_SERVING_SIZE_G = 100;
 export const DEFAULT_SERVING_UNIT: ServingUnit = 'g';
@@ -23,10 +23,22 @@ interface ServingReference {
 export type ServingQuality = 'weighed' | 'source' | 'estimated' | 'fallback';
 
 export interface ServingUnitOption {
+  key: string;
   unit: ServingUnit;
   label: string;
   quality: ServingQuality;
   qualityLabel: string;
+  gramsPerUnit?: number;
+}
+
+function sourceServingQuality(serving: FoodServingSize): ServingQuality {
+  return serving.quality === 'low' ? 'estimated' : 'source';
+}
+
+function sourceServingQualityLabel(serving: FoodServingSize): string {
+  const confidence =
+    serving.confidence != null ? ` · ${Math.round(serving.confidence * 100)}%` : '';
+  return `${serving.quality === 'high' ? 'High confidence' : serving.quality === 'medium' ? 'Medium confidence' : 'Estimated'}${confidence}`;
 }
 
 export const SERVING_CONVERSION_REFERENCES: ServingReference[] = [
@@ -255,7 +267,12 @@ export function availableServingUnitOptions(
         Partial<
           Pick<
             Food,
-            'name' | 'servingUnit' | 'servingSizeG' | 'servingDescription' | 'servingWeightsG'
+            | 'name'
+            | 'servingUnit'
+            | 'servingSizeG'
+            | 'servingDescription'
+            | 'servingWeightsG'
+            | 'servingSizes'
           >
         >)
     | null
@@ -264,9 +281,41 @@ export function availableServingUnitOptions(
   if (!food || food.source === 'user') {
     return SERVING_UNIT_OPTIONS.map((option) => ({
       ...option,
+      key: option.unit,
       quality: servingQualityForUnit(food, option.unit),
       qualityLabel: servingQualityLabelForUnit(food, option.unit),
     }));
+  }
+
+  const sourceOptions = (food.servingSizes ?? [])
+    .filter(
+      (serving) =>
+        Number.isFinite(serving.grams) &&
+        serving.grams > 0 &&
+        Number.isFinite(serving.quantity) &&
+        serving.quantity > 0 &&
+        serving.description.trim().length > 0
+    )
+    .sort((a, b) => {
+      const rank = { high: 0, medium: 1, low: 2 };
+      return (rank[a.quality ?? 'low'] ?? 2) - (rank[b.quality ?? 'low'] ?? 2);
+    })
+    .map(
+      (serving, index): ServingUnitOption => ({
+        key: `source-${index}-${serving.description}-${serving.grams}`,
+        unit: serving.unit === 'g' ? 'g' : 'serving',
+        label: serving.description,
+        quality: sourceServingQuality(serving),
+        qualityLabel: sourceServingQualityLabel(serving),
+        gramsPerUnit: serving.grams / serving.quantity,
+      })
+    );
+
+  if (sourceOptions.length) {
+    return [
+      ...sourceOptions,
+      { key: 'g', unit: 'g', label: 'g', quality: 'weighed', qualityLabel: 'By weight' },
+    ];
   }
 
   const availableUnits = new Set<ServingUnit>(['g']);
@@ -280,6 +329,7 @@ export function availableServingUnitOptions(
   const options = SERVING_UNIT_OPTIONS.filter((option) => availableUnits.has(option.unit)).map(
     (option) => ({
       ...option,
+      key: option.unit,
       label: servingUnitDisplayLabel(food, option.unit),
       quality: servingQualityForUnit(food, option.unit),
       qualityLabel: servingQualityLabelForUnit(food, option.unit),

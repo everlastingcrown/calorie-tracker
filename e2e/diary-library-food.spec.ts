@@ -55,4 +55,26 @@ test.describe('Diary library foods', () => {
     await expect(page.getByText('190 kcal').first()).toBeVisible();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
   });
+
+  test('shows every stored serving description and resets its quantity to one', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /add food from library to breakfast/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('Chocolate, milk');
+    await page
+      .getByRole('button', { name: /select chocolate, milk/i })
+      .first()
+      .click();
+
+    await expect(page.getByText('1 bar mini', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 bar regular', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 egg medium', { exact: true })).toBeVisible();
+    await expect(page.getByText('High confidence · 95%').first()).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+
+    await page.getByRole('button', { name: /library food unit 1 bar regular/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+  });
 });

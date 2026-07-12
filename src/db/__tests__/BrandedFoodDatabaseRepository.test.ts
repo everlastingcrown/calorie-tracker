@@ -61,6 +61,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       'g',
       null,
       null,
+      null,
       food.barcode,
       food.source,
       food.countryCode,
