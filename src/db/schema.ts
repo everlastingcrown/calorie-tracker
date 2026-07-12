@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 interface TableInfoRow {
   name: string;
@@ -93,6 +93,7 @@ function addServingUnitColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'serving_unit', "serving_unit TEXT NOT NULL DEFAULT 'g'");
   addColumnIfMissing(db, 'foods', 'serving_description', 'serving_description TEXT');
   addColumnIfMissing(db, 'foods', 'serving_weights_g', 'serving_weights_g TEXT');
+  addColumnIfMissing(db, 'foods', 'serving_sizes', 'serving_sizes TEXT');
   addColumnIfMissing(db, 'diary_entries', 'serving_quantity', 'serving_quantity REAL');
   addColumnIfMissing(db, 'diary_entries', 'serving_unit', 'serving_unit TEXT');
   addColumnIfMissing(db, 'meal_combo_items', 'serving_quantity', 'serving_quantity REAL');
@@ -250,6 +251,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       serving_unit TEXT NOT NULL DEFAULT 'g',
       serving_description TEXT,
       serving_weights_g TEXT,
+      serving_sizes TEXT,
       barcode TEXT,
       source TEXT NOT NULL DEFAULT 'user',
       country_code TEXT,

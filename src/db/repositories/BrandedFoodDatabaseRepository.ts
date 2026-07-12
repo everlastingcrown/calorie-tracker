@@ -56,9 +56,9 @@ export class BrandedFoodDatabaseRepository {
             `INSERT INTO foods
               (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
                fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
-               serving_weights_g, barcode, source, country_code, brand_name, image_url, license,
+               serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
                source_updated_at, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
                name=excluded.name,
                calories_per_100g=excluded.calories_per_100g,
@@ -70,6 +70,7 @@ export class BrandedFoodDatabaseRepository {
                serving_unit=excluded.serving_unit,
                serving_description=excluded.serving_description,
                serving_weights_g=excluded.serving_weights_g,
+               serving_sizes=excluded.serving_sizes,
                barcode=excluded.barcode,
                source=excluded.source,
                country_code=excluded.country_code,
@@ -89,6 +90,7 @@ export class BrandedFoodDatabaseRepository {
               food.servingUnit ?? 'g',
               food.servingDescription ?? null,
               stringifyServingWeights(food.servingWeightsG),
+              food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
               food.barcode,
               food.source,
               food.countryCode ?? database.countryCode,

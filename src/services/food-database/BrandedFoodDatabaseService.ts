@@ -68,6 +68,20 @@ const foodSchema = z.object({
   servingUnit: z.string().min(1).nullable().optional(),
   servingDescription: z.string().nullable().optional(),
   servingWeightsG: z.record(z.string().min(1), z.number()).nullable().optional(),
+  servingSizes: z
+    .array(
+      z.object({
+        grams: z.number().positive(),
+        quantity: z.number().positive(),
+        unit: z.string().nullable(),
+        description: z.string().min(1),
+        source: z.string().optional(),
+        quality: z.enum(['high', 'medium', 'low']).optional(),
+        confidence: z.number().min(0).max(1).optional(),
+      })
+    )
+    .nullable()
+    .optional(),
   barcode: z.string().nullable(),
   source: z
     .enum(['user', 'openfoodfacts', 'usda', 'ausnut', 'afcd', 'branded_database', 'quick_add'])

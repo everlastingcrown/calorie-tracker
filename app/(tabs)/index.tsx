@@ -685,6 +685,8 @@ export default function DiaryScreen() {
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
   const [libraryFoodUnit, setLibraryFoodUnit] = useState<ServingUnit>('g');
+  const [libraryServingOptionKey, setLibraryServingOptionKey] = useState('g');
+  const [libraryServingGramsPerUnit, setLibraryServingGramsPerUnit] = useState<number | null>(null);
   const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
@@ -1181,7 +1183,14 @@ export default function DiaryScreen() {
     trimmedLibraryFoodQuery.length > 0 && libraryFoodSourceFilter !== 'bundled';
   const libraryFoodPreviewCalories =
     selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
-      ? servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
+      ? libraryServingGramsPerUnit != null
+        ? Math.round(
+            (selectedLibraryFood.caloriesPer100g *
+              parseFloat(libraryFoodQuantity) *
+              libraryServingGramsPerUnit) /
+              100
+          )
+        : servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
       : null;
 
   const filteredPickerFoods = useMemo(
@@ -1957,9 +1966,22 @@ export default function DiaryScreen() {
     const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
     const foodForServing = savedFood ?? food;
     const lastServing = getLastServingForFood(foodForServing.id);
+    const sourceServing = availableServingUnitOptions(foodForServing).find(
+      (option) => option.gramsPerUnit != null
+    );
+    if (sourceServing) {
+      setSelectedLibraryFood(foodForServing);
+      setLibraryFoodUnit(sourceServing.unit);
+      setLibraryServingOptionKey(sourceServing.key);
+      setLibraryServingGramsPerUnit(sourceServing.gramsPerUnit ?? null);
+      setLibraryFoodQuantity('1');
+      return;
+    }
     const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(foodForServing);
     setSelectedLibraryFood(food);
     setLibraryFoodUnit(servingUnit);
+    setLibraryServingOptionKey(servingUnit);
+    setLibraryServingGramsPerUnit(null);
     setLibraryFoodQuantity(
       lastServing?.servingQuantity != null && lastServing.servingQuantity > 0
         ? formatServingQuantity(lastServing.servingQuantity)
@@ -1991,14 +2013,17 @@ export default function DiaryScreen() {
         foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
       const foodToLog = savedFood ?? selectedLibraryFood;
       if (!savedFood) addFood(selectedLibraryFood);
-      const quantityG = servingQuantityToGrams({
-        foodName: foodToLog.name,
-        quantity: servingQuantity,
-        unit: libraryFoodUnit,
-        servingSizeG: foodToLog.servingSizeG,
-        servingUnit: foodToLog.servingUnit,
-        servingWeightsG: foodToLog.servingWeightsG,
-      });
+      const quantityG =
+        libraryServingGramsPerUnit != null
+          ? servingQuantity * libraryServingGramsPerUnit
+          : servingQuantityToGrams({
+              foodName: foodToLog.name,
+              quantity: servingQuantity,
+              unit: libraryFoodUnit,
+              servingSizeG: foodToLog.servingSizeG,
+              servingUnit: foodToLog.servingUnit,
+              servingWeightsG: foodToLog.servingWeightsG,
+            });
 
       const entry: DiaryEntry = {
         id: generateId(),
@@ -4537,22 +4562,26 @@ export default function DiaryScreen() {
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
                   {availableServingUnitOptions(selectedLibraryFood).map(
-                    ({ unit, label, qualityLabel }, idx) => (
+                    ({ key, unit, label, qualityLabel, gramsPerUnit }, idx) => (
                       <TouchableOpacity
-                        key={unit}
+                        key={key}
                         onPress={() => {
-                          setLibraryFoodQuantity((quantity) =>
-                            convertServingQuantityInputForUnit({
-                              food: selectedLibraryFood,
-                              quantity,
-                              unit: libraryFoodUnit,
-                              nextUnit: unit,
-                            })
+                          setLibraryFoodQuantity(
+                            gramsPerUnit != null
+                              ? '1'
+                              : convertServingQuantityInputForUnit({
+                                  food: selectedLibraryFood,
+                                  quantity: libraryFoodQuantity,
+                                  unit: libraryFoodUnit,
+                                  nextUnit: unit,
+                                })
                           );
                           setLibraryFoodUnit(unit);
+                          setLibraryServingOptionKey(key);
+                          setLibraryServingGramsPerUnit(gramsPerUnit ?? null);
                         }}
                         className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                          libraryFoodUnit === unit
+                          libraryServingOptionKey === key
                             ? ' bg-emerald-500 border-emerald-500'
                             : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                         }`}
@@ -4561,7 +4590,7 @@ export default function DiaryScreen() {
                       >
                         <Text
                           className={`text-sm font-semibold${
-                            libraryFoodUnit === unit
+                            libraryServingOptionKey === key
                               ? ' text-white'
                               : ' text-gray-700 dark:text-gray-200'
                           }`}
@@ -4571,7 +4600,7 @@ export default function DiaryScreen() {
                         </Text>
                         <Text
                           className={`text-[10px] font-medium${
-                            libraryFoodUnit === unit ? ' text-emerald-50' : ' text-gray-400'
+                            libraryServingOptionKey === key ? ' text-emerald-50' : ' text-gray-400'
                           }`}
                           numberOfLines={1}
                         >

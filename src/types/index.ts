@@ -17,6 +17,16 @@ export type ServingUnit =
   | 'medium'
   | 'large';
 
+export interface FoodServingSize {
+  grams: number;
+  quantity: number;
+  unit: string | null;
+  description: string;
+  source?: string;
+  quality?: 'high' | 'medium' | 'low';
+  confidence?: number;
+}
+
 export interface Food {
   id: string;
   name: string;
@@ -29,6 +39,7 @@ export interface Food {
   servingUnit?: ServingUnit;
   servingDescription?: string | null;
   servingWeightsG?: Partial<Record<ServingUnit, number>> | null;
+  servingSizes?: FoodServingSize[] | null;
   barcode: string | null;
   barcodes?: string[] | null;
   source: FoodSource;
