@@ -45,4 +45,14 @@ describe('CalorieWidget native SQL', () => {
     expect(queriedFoodColumns.length).toBeGreaterThan(0);
     expect(queriedFoodColumns.filter((column) => !foodColumns.has(column))).toEqual([]);
   });
+
+  it('matches the diary calorie total by rounding each entry before summing', () => {
+    const repositorySource = readProjectFile('src/db/repositories/DiaryRepository.ts');
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(repositorySource).toContain('SUM(ROUND((f.calories_per_100g * d.quantity_g) / 100))');
+    expect(providerSource).toContain('SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0))');
+  });
 });

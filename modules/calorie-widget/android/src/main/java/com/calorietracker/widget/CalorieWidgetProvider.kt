@@ -107,7 +107,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
           val intake = db.rawQuery(
             """
               SELECT
-                COALESCE(SUM(f.calories_per_100g * d.quantity_g / 100.0), 0),
+                COALESCE(SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0)), 0),
                 COALESCE(SUM(f.protein_per_100g * d.quantity_g / 100.0), 0),
                 COALESCE(SUM(f.carbs_per_100g * d.quantity_g / 100.0), 0),
                 COALESCE(SUM(f.fat_per_100g * d.quantity_g / 100.0), 0)
