@@ -55,4 +55,20 @@ describe('CalorieWidget native SQL', () => {
     expect(repositorySource).toContain('SUM(ROUND((f.calories_per_100g * d.quantity_g) / 100))');
     expect(providerSource).toContain('SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0))');
   });
+
+  it('shows diary intake as the primary count and uses exercise for budget progress', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(providerSource).toContain(
+      'views.setTextViewText(R.id.widget_calories, "${stats.intake.calories} kcal")'
+    );
+    expect(providerSource).toContain('it + exerciseAdjustment');
+    expect(providerSource).toContain('intake.calories.coerceAtLeast(0).toDouble() / it');
+    expect(providerSource).toContain('" after exercise"');
+    expect(providerSource).not.toContain(
+      'views.setTextViewText(R.id.widget_calories, "${stats.netCalories} kcal")'
+    );
+  });
 });
