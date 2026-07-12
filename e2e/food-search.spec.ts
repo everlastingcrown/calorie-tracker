@@ -431,6 +431,51 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Hidden Generic Brand')).toHaveCount(0);
   });
 
+  test('limits and expands generic and branded search categories independently', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const makeFood = (index: number, branded: boolean) => ({
+        id: `${branded ? 'branded' : 'generic'}-paperclip-snack-${index}`,
+        name: `${branded ? 'Branded' : 'Generic'} Paperclip Snack ${index}`,
+        caloriesPer100g: 100 + index,
+        proteinPer100g: 3,
+        carbsPer100g: 20,
+        fatPer100g: 2,
+        servingSizeG: 100,
+        barcode: null,
+        source: branded ? 'branded_database' : 'usda',
+        countryCode: 'US',
+        brandName: branded ? 'Paperclip Foods' : null,
+        createdAt,
+      });
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          ...Array.from({ length: 6 }, (_, index) => makeFood(index + 1, false)),
+          ...Array.from({ length: 6 }, (_, index) => makeFood(index + 1, true)),
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip snack');
+
+    const showMoreGeneric = page.getByRole('button', { name: 'Show more Generic foods' });
+    const showMoreBranded = page.getByRole('button', { name: 'Show more Branded foods' });
+    await expect(showMoreGeneric).toBeVisible();
+    await expect(showMoreBranded).toBeVisible();
+    await expect(page.getByText('Generic Paperclip Snack 6', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Branded Paperclip Snack 6', { exact: true })).toHaveCount(0);
+
+    await showMoreGeneric.click();
+
+    await expect(page.getByText('Generic Paperclip Snack 6', { exact: true })).toBeVisible();
+    await expect(page.getByText('Branded Paperclip Snack 6', { exact: true })).toHaveCount(0);
+    await expect(showMoreBranded).toBeVisible();
+  });
+
   test('filters food library results by category and source and sorts them', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';

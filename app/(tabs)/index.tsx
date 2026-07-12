@@ -162,6 +162,7 @@ const DAY_SWIPE_SETTLE_MS = 120;
 const DAY_SWIPE_ENTER_MS = 110;
 const DAY_SWIPE_ENTER_DISTANCE = 32;
 const FOOD_SEARCH_PAGE_SIZE = 40;
+const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const EDIT_SIMILAR_FOOD_LIMIT = 8;
 const DELETE_UNDO_MS = 6000;
@@ -686,6 +687,9 @@ export default function DiaryScreen() {
   const [libraryFoodQuery, setLibraryFoodQuery] = useState('');
   const [debouncedLibraryFoodQuery, setDebouncedLibraryFoodQuery] = useState('');
   const [libraryFoodResultLimit, setLibraryFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
+  const [librarySectionResultLimits, setLibrarySectionResultLimits] = useState<
+    Record<string, number>
+  >({});
   const [selectedLibraryFood, setSelectedLibraryFood] = useState<Food | null>(null);
   const [libraryFoodQuantity, setLibraryFoodQuantity] = useState('100');
   const [libraryFoodUnit, setLibraryFoodUnit] = useState<ServingUnit>('g');
@@ -1116,16 +1120,6 @@ export default function DiaryScreen() {
     () => filteredLibrarySearchSections.reduce((sum, section) => sum + section.foods.length, 0),
     [filteredLibrarySearchSections]
   );
-  const librarySearchResultSections = useMemo(
-    () => filteredLibrarySearchSections.filter(isSearchResultSection),
-    [filteredLibrarySearchSections]
-  );
-  const librarySearchResultCount = useMemo(
-    () => librarySearchResultSections.reduce((sum, section) => sum + section.foods.length, 0),
-    [librarySearchResultSections]
-  );
-  const lastLibrarySearchResultSectionId =
-    librarySearchResultSections[librarySearchResultSections.length - 1]?.sourceId;
   const trimmedLibraryFoodQuery = libraryFoodQuery.trim();
   const isLibrarySearchSettling = trimmedLibraryFoodQuery !== debouncedLibraryFoodQuery.trim();
   const showLibrarySearchEmptyState =
@@ -1766,6 +1760,7 @@ export default function DiaryScreen() {
   function handleLibraryFoodQueryChange(value: string) {
     setLibraryFoodQuery(value);
     setLibraryFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
+    setLibrarySectionResultLimits({});
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
     ++librarySearchRun.current;
@@ -4694,70 +4689,80 @@ export default function DiaryScreen() {
                     </View>
                   )}
 
-                  {filteredLibrarySearchSections.map((section) => (
-                    <View className="mb-4" key={section.sourceId}>
-                      <View className="flex-row items-center justify-between mb-2 px-1">
-                        <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                          {section.title}
-                        </Text>
-                        {section.status === 'ready' && (
-                          <Text className="text-xs text-gray-400">
-                            {section.foods.length} items
-                          </Text>
-                        )}
-                      </View>
+                  {filteredLibrarySearchSections.map((section) => {
+                    const sectionLimit =
+                      librarySectionResultLimits[section.sourceId] ?? FOOD_SEARCH_SECTION_PAGE_SIZE;
+                    const visibleFoods = libraryFoodQuery.trim()
+                      ? section.foods.slice(0, sectionLimit)
+                      : section.foods;
 
-                      {section.message ? (
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                          <Text className="text-amber-500 text-sm text-center">
-                            {section.message}
+                    return (
+                      <View className="mb-4" key={section.sourceId}>
+                        <View className="flex-row items-center justify-between mb-2 px-1">
+                          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                            {section.title}
                           </Text>
+                          {section.status === 'ready' && (
+                            <Text className="text-xs text-gray-400">
+                              {section.foods.length} items
+                            </Text>
+                          )}
                         </View>
-                      ) : section.foods.length === 0 &&
-                        !librarySearchLoading &&
-                        !showLibrarySearchEmptyState ? (
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                          <Text className="text-gray-400 text-sm text-center">
-                            {libraryFoodQuery.trim()
-                              ? `No ${section.title} results for "${libraryFoodQuery}"`
-                              : section.sourceId === 'my-foods'
-                                ? 'No recent or frequent foods yet.'
-                                : `No ${section.title} results.`}
-                          </Text>
-                        </View>
-                      ) : section.foods.length > 0 ? (
-                        <>
-                          <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                            {section.foods.map((food, idx) =>
-                              renderLibraryFoodSearchRow(food, idx, {
-                                canDismissRecent:
-                                  section.sourceId === 'recent-foods' ||
-                                  (section.sourceId === 'my-foods' && recentFoodIdSet.has(food.id)),
-                              })
-                            )}
+
+                        {section.message ? (
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                            <Text className="text-amber-500 text-sm text-center">
+                              {section.message}
+                            </Text>
                           </View>
-                          {section.sourceId === lastLibrarySearchResultSectionId &&
-                            libraryFoodQuery.trim() &&
-                            librarySearchResultCount >= libraryFoodResultLimit && (
-                              <TouchableOpacity
-                                onPress={() =>
-                                  setLibraryFoodResultLimit(
-                                    (limit) => limit + FOOD_SEARCH_PAGE_SIZE
-                                  )
-                                }
-                                className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
-                                accessibilityRole="button"
-                                accessibilityLabel="Show more food search results"
-                              >
-                                <Text className="text-gray-700 dark:text-gray-200 font-semibold">
-                                  Show more
-                                </Text>
-                              </TouchableOpacity>
-                            )}
-                        </>
-                      ) : null}
-                    </View>
-                  ))}
+                        ) : section.foods.length === 0 &&
+                          !librarySearchLoading &&
+                          !showLibrarySearchEmptyState ? (
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                            <Text className="text-gray-400 text-sm text-center">
+                              {libraryFoodQuery.trim()
+                                ? `No ${section.title} results for "${libraryFoodQuery}"`
+                                : section.sourceId === 'my-foods'
+                                  ? 'No recent or frequent foods yet.'
+                                  : `No ${section.title} results.`}
+                            </Text>
+                          </View>
+                        ) : section.foods.length > 0 ? (
+                          <>
+                            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                              {visibleFoods.map((food, idx) =>
+                                renderLibraryFoodSearchRow(food, idx, {
+                                  canDismissRecent:
+                                    section.sourceId === 'recent-foods' ||
+                                    (section.sourceId === 'my-foods' &&
+                                      recentFoodIdSet.has(food.id)),
+                                })
+                              )}
+                            </View>
+                            {libraryFoodQuery.trim() &&
+                              section.foods.length > visibleFoods.length && (
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    setLibrarySectionResultLimits((limits) => ({
+                                      ...limits,
+                                      [section.sourceId]:
+                                        sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
+                                    }))
+                                  }
+                                  className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Show more ${section.title}`}
+                                >
+                                  <Text className="text-gray-700 dark:text-gray-200 font-semibold">
+                                    Show more
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                          </>
+                        ) : null}
+                      </View>
+                    );
+                  })}
 
                   {showLibrarySearchEmptyState && (
                     <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
