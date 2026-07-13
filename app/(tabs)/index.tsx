@@ -165,6 +165,7 @@ const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const EDIT_SIMILAR_FOOD_LIMIT = 8;
+const EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT = EDIT_SIMILAR_FOOD_LIMIT * 12;
 const DELETE_UNDO_MS = 6000;
 const FOOD_LIBRARY_SOURCE_FILTER_LABELS: Record<FoodLibrarySourceFilter, string> = {
   all: 'All',
@@ -558,7 +559,7 @@ export default function DiaryScreen() {
     recentFoods,
     hiddenRecentFoodIds,
     usageStats,
-    loadFoods,
+    loadFoodsByIds,
     searchFoods,
     addFood,
     loadFrequentAndRecent,
@@ -790,10 +791,21 @@ export default function DiaryScreen() {
         loadWeeklyBurnData(date);
         loadCurrentTarget(date);
         if (includeStaticData) {
-          loadFoods();
           loadFrequentAndRecent();
           loadFavorites();
           loadCombos();
+          const diaryState = useDiaryStore.getState();
+          const favoriteState = useFavoriteFoodStore.getState();
+          const comboState = useMealComboStore.getState();
+          const foodState = useFoodStore.getState();
+          loadFoodsByIds([
+            ...diaryState.entries.map((entry) => entry.foodId),
+            ...diaryState.weeklyEntries.map((entry) => entry.foodId),
+            ...favoriteState.favoriteFoodIds,
+            ...comboState.comboItems.map((item) => item.foodId),
+            ...foodState.frequentFoods.map((food) => food.id),
+            ...foodState.recentFoods.map((food) => food.id),
+          ]);
         }
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
@@ -808,7 +820,7 @@ export default function DiaryScreen() {
       loadWeeklyBurnData,
       loadCurrentTarget,
       loadFavorites,
-      loadFoods,
+      loadFoodsByIds,
       loadFrequentAndRecent,
       loadCombos,
     ]
@@ -1205,8 +1217,8 @@ export default function DiaryScreen() {
       : null;
 
   const filteredPickerFoods = useMemo(
-    () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
-    [foods, pickerQuery]
+    () => searchFoods(pickerQuery, FOOD_SEARCH_PAGE_SIZE),
+    [pickerQuery, searchFoods]
   );
 
   function handleAddEntry() {
@@ -1877,7 +1889,10 @@ export default function DiaryScreen() {
     setBarcodeLookupLoading(true);
     setBarcodeScannerError(null);
     try {
-      const result = await unifiedFoodSearchService.findByBarcode(code, foods);
+      const result = await unifiedFoodSearchService.findByBarcode(
+        code,
+        searchFoods(code, FOOD_SEARCH_PAGE_SIZE)
+      );
       if (!result) {
         setBarcodeScannerError('No food found for that barcode.');
         setBarcodeScanned(false);
@@ -1975,7 +1990,9 @@ export default function DiaryScreen() {
     setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
-    const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
+    const savedFood =
+      foodMap.get(food.id) ??
+      findSavedFoodMatch(food, searchFoods(food.name, FOOD_SEARCH_PAGE_SIZE));
     const foodForServing = savedFood ?? food;
     const lastServing = getLastServingForFood(foodForServing.id);
     const sourceServing = availableServingUnitOptions(foodForServing).find(
@@ -2022,7 +2039,11 @@ export default function DiaryScreen() {
 
     try {
       const savedFood =
-        foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
+        foodMap.get(selectedLibraryFood.id) ??
+        findSavedFoodMatch(
+          selectedLibraryFood,
+          searchFoods(selectedLibraryFood.name, FOOD_SEARCH_PAGE_SIZE)
+        );
       const foodToLog = savedFood ?? selectedLibraryFood;
       if (!savedFood) addFood(selectedLibraryFood);
       const quantityG =
@@ -2225,9 +2246,27 @@ export default function DiaryScreen() {
   const filteredEditFoods = useMemo(() => {
     if (!editingEntry) return [];
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
-    const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
     if (!normalizedQuery && editFood) {
-      return rankSimilarFoods(selectableFoods, editFood, usageStats, countryCode, {
+      const nameSearchTerm = editFood.name
+        .split(/[^a-z0-9]+/i)
+        .filter((token) => token.length >= 3)
+        .sort((a, b) => b.length - a.length)[0];
+      const candidatesById = new Map(
+        allFoods.filter((food) => food.source !== 'quick_add').map((food) => [food.id, food])
+      );
+      for (const query of [nameSearchTerm, editFood.brandName].filter((value): value is string =>
+        Boolean(value)
+      )) {
+        for (const food of searchFoods(query, EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT)) {
+          candidatesById.set(food.id, food);
+        }
+      }
+      if (candidatesById.size < EDIT_SIMILAR_FOOD_LIMIT) {
+        for (const food of searchFoods('', EDIT_SIMILAR_FOOD_LIMIT)) {
+          candidatesById.set(food.id, food);
+        }
+      }
+      return rankSimilarFoods([...candidatesById.values()], editFood, usageStats, countryCode, {
         limit: EDIT_SIMILAR_FOOD_LIMIT,
       });
     }
@@ -4968,6 +5007,7 @@ export default function DiaryScreen() {
                   <TouchableOpacity
                     key={food.id}
                     onPress={() => {
+                      loadFoodsByIds([food.id]);
                       setEditFoodId(food.id);
                       setEditFoodQuery('');
                       setEditUnit(defaultServingUnit(food));

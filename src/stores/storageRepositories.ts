@@ -30,6 +30,7 @@ import {
   addWebFood,
   findAllWebFoods,
   findAllWebFoodsIncludingQuickAdd,
+  findWebFoodsByIds,
   removeWebFood,
   updateWebFood,
 } from '@/stores/webFoods';
@@ -90,6 +91,7 @@ export interface FoodStorage {
   create(food: Food): void;
   findAll(): Food[];
   findAllIncludingQuickAdd(): Food[];
+  findByIds(ids: string[]): Food[];
   search(query: string, limit?: number, offset?: number): Food[];
   update(food: Food): void;
   delete(id: string): void;
@@ -403,6 +405,10 @@ class WebFoodStorage implements FoodStorage {
     return findAllWebFoodsIncludingQuickAdd();
   }
 
+  findByIds(ids: string[]): Food[] {
+    return findWebFoodsByIds(ids);
+  }
+
   search(query: string, limit: number = 40, offset: number = 0): Food[] {
     const q = query.trim();
     const usageStats = this.getUsageStats();
@@ -472,6 +478,10 @@ class NativeFoodStorage implements FoodStorage {
 
   findAllIncludingQuickAdd(): Food[] {
     return this.repository().findAllIncludingQuickAdd();
+  }
+
+  findByIds(ids: string[]): Food[] {
+    return this.repository().findByIds(ids);
   }
 
   search(query: string, limit?: number, offset?: number): Food[] {

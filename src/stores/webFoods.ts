@@ -23,6 +23,11 @@ export function findAllWebFoodsIncludingQuickAdd(): Food[] {
   return sortFoodsByName(readStoredWebFoods());
 }
 
+export function findWebFoodsByIds(ids: string[]): Food[] {
+  const idSet = new Set(ids);
+  return sortFoodsByName(readStoredWebFoods().filter((food) => idSet.has(food.id)));
+}
+
 export function addWebFood(food: Food): void {
   const byId = new Map(readStoredWebFoods().map((storedFood) => [storedFood.id, storedFood]));
   byId.set(food.id, food);

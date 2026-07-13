@@ -8,6 +8,7 @@ const mockFoodRepository = {
   delete: jest.fn(),
   findAll: jest.fn(),
   findAllIncludingQuickAdd: jest.fn(),
+  findByIds: jest.fn(),
   findFrequent: jest.fn(),
   getHiddenRecentFoodIds: jest.fn(),
   hideRecentFood: jest.fn(),
@@ -59,6 +60,7 @@ describe('foodStore library foods', () => {
     globalThis.localStorage.clear();
     mockFoodRepository.findAll.mockReturnValue([]);
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
+    mockFoodRepository.findByIds.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
     mockFoodRepository.getHiddenRecentFoodIds.mockReturnValue([]);
     mockFoodRepository.hideRecentFood.mockImplementation((foodId: string) => [foodId]);
@@ -111,6 +113,21 @@ describe('foodStore library foods', () => {
 
     expect(mockFoodRepository.search).toHaveBeenCalledWith('oats', 20, 40);
     expect(results).toEqual([libraryFood]);
+  });
+
+  it('loads only referenced foods and merges them into the cache', () => {
+    const useFoodStore = loadFoodStore('android');
+    const existingFood = { ...food('user'), id: 'existing', name: 'Apple' };
+    const referencedFood = { ...food('user'), id: 'referenced', name: 'Oats' };
+    mockFoodRepository.findByIds.mockReturnValue([referencedFood]);
+    useFoodStore.setState({ foods: [existingFood], allFoods: [existingFood] });
+
+    useFoodStore.getState().loadFoodsByIds(['referenced']);
+
+    expect(mockFoodRepository.findByIds).toHaveBeenCalledWith(['referenced']);
+    expect(useFoodStore.getState().allFoods).toEqual([existingFood, referencedFood]);
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
   });
 
   it('removes a cached food without deleting storage', () => {

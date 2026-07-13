@@ -11,6 +11,7 @@ interface FoodState {
   hiddenRecentFoodIds: string[];
   usageStats: Map<string, FoodUsageStat>;
   loadFoods: () => void;
+  loadFoodsByIds: (ids: string[]) => void;
   searchFoods: (query: string, limit?: number, offset?: number) => Food[];
   addFood: (food: Food) => void;
   updateFood: (food: Food) => void;
@@ -56,6 +57,18 @@ export const useFoodStore = create<FoodState>((set) => ({
   usageStats: new Map(),
   loadFoods: () => {
     set({ foods: foodStorage.findAll(), allFoods: foodStorage.findAllIncludingQuickAdd() });
+  },
+  loadFoodsByIds: (ids) => {
+    const loadedFoods = foodStorage.findByIds(ids);
+    set((state) => {
+      const allFoodsById = new Map(state.allFoods.map((food) => [food.id, food]));
+      for (const food of loadedFoods) allFoodsById.set(food.id, food);
+      const allFoods = [...allFoodsById.values()].sort((a, b) => a.name.localeCompare(b.name));
+      return {
+        allFoods,
+        foods: allFoods.filter((food) => food.source !== 'quick_add'),
+      };
+    });
   },
   searchFoods: (query, limit = 40, offset = 0) => {
     return foodStorage.search(query, limit, offset);

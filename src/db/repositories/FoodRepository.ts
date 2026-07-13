@@ -196,6 +196,27 @@ export class FoodRepository {
     });
   }
 
+  findByIds(ids: string[]): Food[] {
+    return withDatabaseErrorHandling('load foods', () => {
+      const uniqueIds = [...new Set(ids.filter(Boolean))];
+      if (uniqueIds.length === 0) return [];
+
+      const foods: Food[] = [];
+      const chunkSize = 500;
+      for (let offset = 0; offset < uniqueIds.length; offset += chunkSize) {
+        const chunk = uniqueIds.slice(offset, offset + chunkSize);
+        const placeholders = chunk.map(() => '?').join(', ');
+        const rows = this.db.getAllSync<FoodRow>(
+          `SELECT * FROM foods WHERE id IN (${placeholders})`,
+          chunk
+        );
+        foods.push(...rows.map(rowToFood));
+      }
+
+      return foods.sort((a, b) => a.name.localeCompare(b.name));
+    });
+  }
+
   findAll(): Food[] {
     return withDatabaseErrorHandling('load foods', () => {
       const rows = this.db.getAllSync<FoodRow>(
