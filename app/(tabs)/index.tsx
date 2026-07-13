@@ -165,6 +165,7 @@ const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const EDIT_SIMILAR_FOOD_LIMIT = 8;
+const EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT = EDIT_SIMILAR_FOOD_LIMIT * 12;
 const DELETE_UNDO_MS = 6000;
 const FOOD_LIBRARY_SOURCE_FILTER_LABELS: Record<FoodLibrarySourceFilter, string> = {
   all: 'All',
@@ -2245,9 +2246,27 @@ export default function DiaryScreen() {
   const filteredEditFoods = useMemo(() => {
     if (!editingEntry) return [];
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
-    const selectableFoods = allFoods.filter((food) => food.source !== 'quick_add');
     if (!normalizedQuery && editFood) {
-      return rankSimilarFoods(selectableFoods, editFood, usageStats, countryCode, {
+      const nameSearchTerm = editFood.name
+        .split(/[^a-z0-9]+/i)
+        .filter((token) => token.length >= 3)
+        .sort((a, b) => b.length - a.length)[0];
+      const candidatesById = new Map(
+        allFoods.filter((food) => food.source !== 'quick_add').map((food) => [food.id, food])
+      );
+      for (const query of [nameSearchTerm, editFood.brandName].filter((value): value is string =>
+        Boolean(value)
+      )) {
+        for (const food of searchFoods(query, EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT)) {
+          candidatesById.set(food.id, food);
+        }
+      }
+      if (candidatesById.size < EDIT_SIMILAR_FOOD_LIMIT) {
+        for (const food of searchFoods('', EDIT_SIMILAR_FOOD_LIMIT)) {
+          candidatesById.set(food.id, food);
+        }
+      }
+      return rankSimilarFoods([...candidatesById.values()], editFood, usageStats, countryCode, {
         limit: EDIT_SIMILAR_FOOD_LIMIT,
       });
     }
@@ -4988,6 +5007,7 @@ export default function DiaryScreen() {
                   <TouchableOpacity
                     key={food.id}
                     onPress={() => {
+                      loadFoodsByIds([food.id]);
                       setEditFoodId(food.id);
                       setEditFoodQuery('');
                       setEditUnit(defaultServingUnit(food));
