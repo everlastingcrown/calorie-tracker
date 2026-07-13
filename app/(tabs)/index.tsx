@@ -558,7 +558,7 @@ export default function DiaryScreen() {
     recentFoods,
     hiddenRecentFoodIds,
     usageStats,
-    loadFoods,
+    loadFoodsByIds,
     searchFoods,
     addFood,
     loadFrequentAndRecent,
@@ -790,10 +790,21 @@ export default function DiaryScreen() {
         loadWeeklyBurnData(date);
         loadCurrentTarget(date);
         if (includeStaticData) {
-          loadFoods();
           loadFrequentAndRecent();
           loadFavorites();
           loadCombos();
+          const diaryState = useDiaryStore.getState();
+          const favoriteState = useFavoriteFoodStore.getState();
+          const comboState = useMealComboStore.getState();
+          const foodState = useFoodStore.getState();
+          loadFoodsByIds([
+            ...diaryState.entries.map((entry) => entry.foodId),
+            ...diaryState.weeklyEntries.map((entry) => entry.foodId),
+            ...favoriteState.favoriteFoodIds,
+            ...comboState.comboItems.map((item) => item.foodId),
+            ...foodState.frequentFoods.map((food) => food.id),
+            ...foodState.recentFoods.map((food) => food.id),
+          ]);
         }
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
@@ -808,7 +819,7 @@ export default function DiaryScreen() {
       loadWeeklyBurnData,
       loadCurrentTarget,
       loadFavorites,
-      loadFoods,
+      loadFoodsByIds,
       loadFrequentAndRecent,
       loadCombos,
     ]
@@ -1205,8 +1216,8 @@ export default function DiaryScreen() {
       : null;
 
   const filteredPickerFoods = useMemo(
-    () => foods.filter((food) => food.name.toLowerCase().includes(pickerQuery.toLowerCase())),
-    [foods, pickerQuery]
+    () => searchFoods(pickerQuery, FOOD_SEARCH_PAGE_SIZE),
+    [pickerQuery, searchFoods]
   );
 
   function handleAddEntry() {
@@ -1877,7 +1888,10 @@ export default function DiaryScreen() {
     setBarcodeLookupLoading(true);
     setBarcodeScannerError(null);
     try {
-      const result = await unifiedFoodSearchService.findByBarcode(code, foods);
+      const result = await unifiedFoodSearchService.findByBarcode(
+        code,
+        searchFoods(code, FOOD_SEARCH_PAGE_SIZE)
+      );
       if (!result) {
         setBarcodeScannerError('No food found for that barcode.');
         setBarcodeScanned(false);
@@ -1975,7 +1989,9 @@ export default function DiaryScreen() {
     setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
-    const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
+    const savedFood =
+      foodMap.get(food.id) ??
+      findSavedFoodMatch(food, searchFoods(food.name, FOOD_SEARCH_PAGE_SIZE));
     const foodForServing = savedFood ?? food;
     const lastServing = getLastServingForFood(foodForServing.id);
     const sourceServing = availableServingUnitOptions(foodForServing).find(
@@ -2022,7 +2038,11 @@ export default function DiaryScreen() {
 
     try {
       const savedFood =
-        foodMap.get(selectedLibraryFood.id) ?? findSavedFoodMatch(selectedLibraryFood, foods);
+        foodMap.get(selectedLibraryFood.id) ??
+        findSavedFoodMatch(
+          selectedLibraryFood,
+          searchFoods(selectedLibraryFood.name, FOOD_SEARCH_PAGE_SIZE)
+        );
       const foodToLog = savedFood ?? selectedLibraryFood;
       if (!savedFood) addFood(selectedLibraryFood);
       const quantityG =
