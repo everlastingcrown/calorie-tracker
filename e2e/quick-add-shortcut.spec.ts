@@ -14,7 +14,7 @@ test.describe('Quick-add food shortcut', () => {
         JSON.stringify([
           {
             id: 'shortcut-oats',
-            name: 'Shortcut Oats',
+            name: 'Shortcut Oats With A Deliberately Long Food Name',
             caloriesPer100g: 200,
             proteinPer100g: 6,
             carbsPer100g: 32,
@@ -69,19 +69,29 @@ test.describe('Quick-add food shortcut', () => {
 
     const strip = page.getByTestId('quick-add-food-strip');
     await expect(strip.getByText('Quick Add', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toBeVisible();
+    const oatsShortcut = page.getByRole('button', { name: /quick-add shortcut oats/i });
+    await expect(oatsShortcut).toBeVisible();
+    await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
+
+    await oatsShortcut.click({ delay: 600 });
+    const fullNameSheet = page.getByTestId('quick-add-full-food-name');
+    await expect(fullNameSheet).toContainText('Shortcut Oats With A Deliberately Long Food Name');
+    await fullNameSheet.getByRole('button', { name: /close full food name/i }).click();
 
     await page.getByRole('button', { name: /collapse quick add/i }).click();
     await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toHaveCount(0);
     await page.getByRole('button', { name: /expand quick add/i }).click();
-    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toBeVisible();
+    await expect(oatsShortcut).toBeVisible();
 
-    await page.getByRole('button', { name: /quick-add shortcut oats/i }).click();
+    await page.getByRole('radio', { name: /quick-add to lunch/i }).click();
+    await oatsShortcut.click();
 
-    const breakfastSection = page.getByTestId('meal-section-breakfast');
-    await expect(breakfastSection.getByText('Shortcut Oats')).toBeVisible();
-    await expect(breakfastSection.getByText(/150 g/)).toBeVisible();
-    await expect(breakfastSection.getByText('300 kcal').first()).toBeVisible();
+    const lunchSection = page.getByTestId('meal-section-lunch');
+    await expect(
+      lunchSection.getByText('Shortcut Oats With A Deliberately Long Food Name')
+    ).toBeVisible();
+    await expect(lunchSection.getByText(/150 g/)).toBeVisible();
+    await expect(lunchSection.getByText('300 kcal').first()).toBeVisible();
   });
 });
