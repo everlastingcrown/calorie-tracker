@@ -21,13 +21,12 @@ test.describe('Diary information density', () => {
       breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
     ).toBeVisible();
 
-    await page.getByTestId('meal-action-menu-backdrop-breakfast').click({
-      position: { x: 0, y: 0 },
-    });
+    await page.getByRole('button', { name: /previous day/i }).click();
 
     await expect(
       breakfastSection.getByRole('button', { name: /quick add calories to breakfast/i })
     ).toHaveCount(0);
+    await expect(page.getByTestId('diary-date-label')).toHaveText('Yesterday');
 
     await breakfastSection.getByRole('button', { name: /more actions for breakfast/i }).click();
     await breakfastSection
