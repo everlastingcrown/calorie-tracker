@@ -596,6 +596,8 @@ export default function DiaryScreen() {
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
+  const [quickAddFoodMealType, setQuickAddFoodMealType] = useState<MealType>('snack');
+  const [revealedQuickAddFood, setRevealedQuickAddFood] = useState<Food | null>(null);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
 
   useEffect(() => {
@@ -2084,12 +2086,11 @@ export default function DiaryScreen() {
         servingUnit: food.servingUnit,
         servingWeightsG: food.servingWeightsG,
       });
-    const mealType = lastServing?.mealType ?? 'snack';
     const entry: DiaryEntry = {
       id: generateId(),
       foodId: food.id,
       date: selectedDate,
-      mealType,
+      mealType: quickAddFoodMealType,
       quantityG,
       servingQuantity,
       servingUnit,
@@ -3128,52 +3129,110 @@ export default function DiaryScreen() {
                 </Text>
               </TouchableOpacity>
               {showQuickAddFoodStrip && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingRight: 8 }}
-                >
-                  {quickAddFoods.map((food, idx) => {
-                    const isFavorite = favoriteFoodIdSet.has(food.id);
-                    return (
-                      <View
-                        key={food.id}
-                        className={`flex-row items-center bg-white dark:bg-gray-800 rounded-full border border-gray-100 dark:border-gray-700 overflow-hidden${idx > 0 ? ' ml-2' : ''}`}
-                        style={{ maxWidth: 132, minHeight: 34 }}
+                <>
+                  <View className="flex-row mb-2" accessibilityRole="radiogroup">
+                    {MEAL_TYPES.map((mealType, idx) => (
+                      <TouchableOpacity
+                        key={mealType}
+                        onPress={() => setQuickAddFoodMealType(mealType)}
+                        className={`flex-1 py-1.5 rounded-lg items-center${idx > 0 ? ' ml-1.5' : ''}${quickAddFoodMealType === mealType ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-800'}`}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Quick-add to ${MEAL_LABELS[mealType]}`}
+                        accessibilityState={{ checked: quickAddFoodMealType === mealType }}
                       >
-                        <TouchableOpacity
-                          onPress={() => handleQuickAddFood(food)}
-                          className="px-3 py-1.5"
-                          activeOpacity={0.6}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Quick-add ${food.name}`}
+                        <Text
+                          className={`text-xs font-semibold${quickAddFoodMealType === mealType ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
+                          numberOfLines={1}
                         >
-                          <Text
-                            className="text-xs text-gray-900 dark:text-gray-50 font-semibold"
-                            numberOfLines={1}
-                          >
-                            {food.name}
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => toggleFavoriteFood(food.id)}
-                          className="px-2 py-1.5 border-l border-gray-100 dark:border-gray-700"
-                          accessibilityRole="button"
-                          accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
+                          {MEAL_LABELS[mealType]}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ paddingRight: 8 }}
+                  >
+                    {quickAddFoods.map((food, idx) => {
+                      const isFavorite = favoriteFoodIdSet.has(food.id);
+                      return (
+                        <View
+                          key={food.id}
+                          className={`flex-row items-center bg-white dark:bg-gray-800 rounded-full border border-gray-100 dark:border-gray-700 overflow-hidden${idx > 0 ? ' ml-2' : ''}`}
+                          style={{ maxWidth: 180, minHeight: 34 }}
                         >
-                          <Text
-                            className={`text-sm font-bold${isFavorite ? ' text-amber-500' : ' text-gray-300 dark:text-gray-500'}`}
+                          <TouchableOpacity
+                            onPress={() => handleQuickAddFood(food)}
+                            onLongPress={() => setRevealedQuickAddFood(food)}
+                            className="px-3 py-1.5"
+                            style={{ flexShrink: 1 }}
+                            activeOpacity={0.6}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Quick-add ${food.name}`}
+                            accessibilityHint="Long press to show the full food name"
                           >
-                            {isFavorite ? '★' : '☆'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })}
-                </ScrollView>
+                            <Text
+                              className="text-xs text-gray-900 dark:text-gray-50 font-semibold"
+                              numberOfLines={1}
+                            >
+                              {food.name}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => toggleFavoriteFood(food.id)}
+                            className="px-2 py-1.5 border-l border-gray-100 dark:border-gray-700"
+                            style={{ flexShrink: 0 }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
+                          >
+                            <Text
+                              className={`text-sm font-bold${isFavorite ? ' text-amber-500' : ' text-gray-300 dark:text-gray-500'}`}
+                            >
+                              {isFavorite ? '★' : '☆'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </>
               )}
             </View>
           )}
+
+          <Modal
+            visible={revealedQuickAddFood !== null}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setRevealedQuickAddFood(null)}
+          >
+            <Pressable
+              className="flex-1 bg-black/40 items-center justify-center px-6"
+              onPress={() => setRevealedQuickAddFood(null)}
+            >
+              <Pressable
+                className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl p-5"
+                onPress={(event) => event.stopPropagation()}
+                testID="quick-add-full-food-name"
+              >
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">
+                  Food name
+                </Text>
+                <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
+                  {revealedQuickAddFood?.name}
+                </Text>
+                <TouchableOpacity
+                  className="self-end mt-4 px-4 py-2 rounded-xl bg-emerald-500"
+                  onPress={() => setRevealedQuickAddFood(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close full food name"
+                >
+                  <Text className="text-white font-semibold">Close</Text>
+                </TouchableOpacity>
+              </Pressable>
+            </Pressable>
+          </Modal>
 
           {MEAL_TYPES.map((mealType) => {
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
