@@ -560,6 +560,7 @@ export default function DiaryScreen() {
     hiddenRecentFoodIds,
     usageStats,
     loadFoodsByIds,
+    findFoodByBarcode,
     searchFoods,
     addFood,
     loadFrequentAndRecent,
@@ -1889,10 +1890,7 @@ export default function DiaryScreen() {
     setBarcodeLookupLoading(true);
     setBarcodeScannerError(null);
     try {
-      const result = await unifiedFoodSearchService.findByBarcode(
-        code,
-        searchFoods(code, FOOD_SEARCH_PAGE_SIZE)
-      );
+      const result = await unifiedFoodSearchService.findByBarcode(code, findFoodByBarcode);
       if (!result) {
         setBarcodeScannerError('No food found for that barcode.');
         setBarcodeScanned(false);

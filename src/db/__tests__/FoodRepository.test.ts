@@ -102,6 +102,45 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('findByBarcode', () => {
+    it('loads a library food by its normalized barcode', () => {
+      const barcodeFood = { ...mockFood, barcode: '012345678905' };
+      (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+        id: barcodeFood.id,
+        name: barcodeFood.name,
+        calories_per_100g: barcodeFood.caloriesPer100g,
+        protein_per_100g: barcodeFood.proteinPer100g,
+        carbs_per_100g: barcodeFood.carbsPer100g,
+        fat_per_100g: barcodeFood.fatPer100g,
+        serving_size_g: barcodeFood.servingSizeG,
+        serving_quantity: barcodeFood.servingQuantity,
+        serving_unit: barcodeFood.servingUnit,
+        serving_description: barcodeFood.servingDescription,
+        serving_weights_g: JSON.stringify(barcodeFood.servingWeightsG),
+        serving_sizes: null,
+        barcode: barcodeFood.barcode,
+        source: barcodeFood.source,
+        country_code: barcodeFood.countryCode,
+        brand_name: barcodeFood.brandName,
+        image_url: barcodeFood.imageUrl,
+        license: barcodeFood.license,
+        source_updated_at: barcodeFood.sourceUpdatedAt,
+        created_at: barcodeFood.createdAt,
+      });
+
+      expect(repo.findByBarcode('0123 4567 8905')).toEqual(barcodeFood);
+      expect(mockDb.getFirstSync).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE barcode = ?'),
+        ['012345678905']
+      );
+    });
+
+    it('does not query the database for an empty barcode', () => {
+      expect(repo.findByBarcode('---')).toBeNull();
+      expect(mockDb.getFirstSync).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findAll', () => {
     it('returns library food records mapped to Food objects', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([
