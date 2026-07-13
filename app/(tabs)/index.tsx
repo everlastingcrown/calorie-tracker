@@ -597,6 +597,17 @@ export default function DiaryScreen() {
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || openMealActionMenu === null || typeof document === 'undefined') {
+      return;
+    }
+
+    const dismissMealActionMenu = () => setTimeout(() => setOpenMealActionMenu(null), 0);
+    document.addEventListener('click', dismissMealActionMenu, true);
+    return () => document.removeEventListener('click', dismissMealActionMenu, true);
+  }, [openMealActionMenu]);
+
   useEffect(() => {
     return () => {
       if (webAddRadialLongPressTimeoutRef.current) {
@@ -2684,6 +2695,9 @@ export default function DiaryScreen() {
       className="flex-1"
       style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}
       testID="diary-screen"
+      {...(Platform.OS === 'web'
+        ? {}
+        : { onTouchEndCapture: () => setTimeout(() => setOpenMealActionMenu(null), 0) })}
     >
       {/* Header: date nav + calorie summary + progress bar */}
       <View
@@ -3330,23 +3344,6 @@ export default function DiaryScreen() {
                     ))
                   )}
                 </View>
-
-                {openMealActionMenu === mealType && (
-                  <Pressable
-                    onPress={() => setOpenMealActionMenu(null)}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                    testID={`meal-action-menu-backdrop-${mealType}`}
-                    style={{
-                      position: Platform.OS === 'web' ? ('fixed' as 'absolute') : 'absolute',
-                      top: Platform.OS === 'web' ? 0 : -10000,
-                      right: Platform.OS === 'web' ? 0 : -10000,
-                      bottom: Platform.OS === 'web' ? 0 : -10000,
-                      left: Platform.OS === 'web' ? 0 : -10000,
-                      zIndex: 20,
-                    }}
-                  />
-                )}
 
                 {openMealActionMenu === mealType && (
                   <View
