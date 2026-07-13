@@ -379,12 +379,15 @@ export class UnifiedFoodSearchService {
     };
   }
 
-  async findByBarcode(barcode: string, personalFoods: Food[]): Promise<Food | null> {
+  async findByBarcode(
+    barcode: string,
+    findPersonalFoodByBarcode: (barcode: string) => Food | null
+  ): Promise<Food | null> {
     const code = normaliseBarcode(barcode);
     if (!code) return null;
 
-    const localMatch = personalFoods.find((food) => foodMatchesBarcode(food, code));
-    if (localMatch) return localMatch;
+    const personalFood = findPersonalFoodByBarcode(code);
+    if (personalFood) return personalFood;
 
     const bundledMatch = this.bundledFoods.find((food) => foodMatchesBarcode(food, code));
     if (bundledMatch) return bundledMatch;

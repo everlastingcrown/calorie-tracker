@@ -732,7 +732,7 @@ describe('UnifiedFoodSearchService', () => {
     ]);
   });
 
-  it('finds personal foods by any barcode in their barcode array', async () => {
+  it('returns a repository-matched personal food before remote lookup', async () => {
     const localFood: Food = {
       ...apple,
       id: 'local-milk',
@@ -741,8 +741,12 @@ describe('UnifiedFoodSearchService', () => {
       barcodes: ['0001112223334', '0001112223335'],
     };
     const service = new UnifiedFoodSearchService();
+    const findPersonalFoodByBarcode = jest.fn().mockReturnValue(localFood);
 
-    await expect(service.findByBarcode('0001112223335', [localFood])).resolves.toBe(localFood);
+    await expect(service.findByBarcode('000111222-3335', findPersonalFoodByBarcode)).resolves.toBe(
+      localFood
+    );
+    expect(findPersonalFoodByBarcode).toHaveBeenCalledWith('0001112223335');
     expect(openFoodFactsService.findByBarcode).not.toHaveBeenCalled();
   });
 
@@ -757,7 +761,7 @@ describe('UnifiedFoodSearchService', () => {
     };
     const service = new UnifiedFoodSearchService([], [seedFood]);
 
-    await expect(service.findByBarcode('9300000000011', [])).resolves.toBe(seedFood);
+    await expect(service.findByBarcode('9300000000011', () => null)).resolves.toBe(seedFood);
     expect(openFoodFactsService.findByBarcode).not.toHaveBeenCalled();
   });
 
@@ -778,8 +782,8 @@ describe('UnifiedFoodSearchService', () => {
     };
     const service = new UnifiedFoodSearchService([], [seedFood]);
 
-    await expect(service.findByBarcode('9300000000020', [])).resolves.toBe(seedFood);
-    await expect(service.findByBarcode('123', [])).resolves.toBe(remoteFood);
+    await expect(service.findByBarcode('9300000000020', () => null)).resolves.toBe(seedFood);
+    await expect(service.findByBarcode('123', () => null)).resolves.toBe(remoteFood);
     expect(openFoodFactsService.findByBarcode).toHaveBeenCalledWith('123');
   });
 });

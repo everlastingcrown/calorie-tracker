@@ -304,6 +304,7 @@ export default function SearchScreen() {
     addFood,
     updateFood,
     removeFood,
+    findFoodByBarcode,
     searchFoods,
     frequentFoods,
     recentFoods,
@@ -612,7 +613,7 @@ export default function SearchScreen() {
     setBarcodeLoading(true);
     setBarcodeError(null);
     try {
-      const result = await unifiedFoodSearchService.findByBarcode(code, foods);
+      const result = await unifiedFoodSearchService.findByBarcode(code, findFoodByBarcode);
       if (!result) {
         setBarcodeError('No food found for that barcode.');
         return;

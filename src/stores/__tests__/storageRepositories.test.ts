@@ -28,6 +28,8 @@ const mockWebFoodRepository = {
   addWebFood: jest.fn(),
   findAllWebFoods: jest.fn<Food[], []>(() => []),
   findAllWebFoodsIncludingQuickAdd: jest.fn<Food[], []>(() => []),
+  findWebFoodByBarcode: jest.fn<Food | null, [string]>(() => null),
+  findWebFoodsByIds: jest.fn<Food[], [string[]]>(() => []),
   removeWebFood: jest.fn(),
   updateWebFood: jest.fn(),
 };
@@ -98,6 +100,7 @@ describe('store storage repository factories', () => {
     Object.values(mockWebDiaryEntryRepository).forEach((mock) => mock.mockReset());
     mockWebFoodRepository.findAllWebFoods.mockReturnValue([]);
     mockWebFoodRepository.findAllWebFoodsIncludingQuickAdd.mockReturnValue([]);
+    mockWebFoodRepository.findWebFoodByBarcode.mockReturnValue(null);
     mockWebDiaryEntryRepository.findAllWebEntries.mockReturnValue([]);
   });
 

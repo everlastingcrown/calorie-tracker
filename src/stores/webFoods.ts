@@ -28,6 +28,17 @@ export function findWebFoodsByIds(ids: string[]): Food[] {
   return sortFoodsByName(readStoredWebFoods().filter((food) => idSet.has(food.id)));
 }
 
+export function findWebFoodByBarcode(barcode: string): Food | null {
+  const code = barcode.replace(/\D/g, '');
+  if (!code) return null;
+
+  return (
+    readStoredWebFoods().find(
+      (food) => food.source !== 'quick_add' && food.barcode?.replace(/\D/g, '') === code
+    ) ?? null
+  );
+}
+
 export function addWebFood(food: Food): void {
   const byId = new Map(readStoredWebFoods().map((storedFood) => [storedFood.id, storedFood]));
   byId.set(food.id, food);

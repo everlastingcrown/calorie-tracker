@@ -8,6 +8,7 @@ const mockFoodRepository = {
   delete: jest.fn(),
   findAll: jest.fn(),
   findAllIncludingQuickAdd: jest.fn(),
+  findByBarcode: jest.fn(),
   findByIds: jest.fn(),
   findFrequent: jest.fn(),
   getHiddenRecentFoodIds: jest.fn(),
@@ -60,6 +61,7 @@ describe('foodStore library foods', () => {
     globalThis.localStorage.clear();
     mockFoodRepository.findAll.mockReturnValue([]);
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
+    mockFoodRepository.findByBarcode.mockReturnValue(null);
     mockFoodRepository.findByIds.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
     mockFoodRepository.getHiddenRecentFoodIds.mockReturnValue([]);
@@ -68,6 +70,16 @@ describe('foodStore library foods', () => {
     mockFoodRepository.getUsageStat.mockReturnValue(null);
     mockFoodRepository.getUsageStats.mockReturnValue(new Map());
     mockFoodRepository.search.mockReturnValue([]);
+  });
+
+  it('finds a food by barcode without loading the food library', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = { ...food('user'), barcode: '012345678905' };
+    mockFoodRepository.findByBarcode.mockReturnValue(libraryFood);
+
+    expect(useFoodStore.getState().findFoodByBarcode('012345678905')).toBe(libraryFood);
+    expect(mockFoodRepository.findByBarcode).toHaveBeenCalledWith('012345678905');
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
   });
 
   it('does not append quick-add foods to the in-memory food library', () => {
@@ -213,7 +225,7 @@ describe('foodStore library foods', () => {
   });
 
   it('persists web foods and reloads them into a fresh store module', () => {
-    const libraryFood = food('user');
+    const libraryFood = { ...food('user'), barcode: '012345678905' };
     const quickAddFood = food('quick_add');
 
     clearWebFoodsForTests();
@@ -231,6 +243,7 @@ describe('foodStore library foods', () => {
     expect(reloaded.findAllWebFoodsIncludingQuickAdd()).toEqual(
       expect.arrayContaining([libraryFood, quickAddFood])
     );
+    expect(reloaded.findWebFoodByBarcode('0123 4567 8905')).toEqual(libraryFood);
   });
 
   it('does not load bundled seed foods into the web food library', () => {

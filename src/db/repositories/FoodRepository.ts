@@ -196,6 +196,19 @@ export class FoodRepository {
     });
   }
 
+  findByBarcode(barcode: string): Food | null {
+    return withDatabaseErrorHandling('load food by barcode', () => {
+      const code = barcode.replace(/\D/g, '');
+      if (!code) return null;
+
+      const row = this.db.getFirstSync<FoodRow>(
+        "SELECT * FROM foods WHERE barcode = ? AND source != 'quick_add' LIMIT 1",
+        [code]
+      );
+      return row ? rowToFood(row) : null;
+    });
+  }
+
   findByIds(ids: string[]): Food[] {
     return withDatabaseErrorHandling('load foods', () => {
       const uniqueIds = [...new Set(ids.filter(Boolean))];
