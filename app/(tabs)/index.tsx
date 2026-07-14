@@ -2735,7 +2735,13 @@ export default function DiaryScreen() {
       testID="diary-screen"
       {...(Platform.OS === 'web'
         ? {}
-        : { onTouchEndCapture: () => setTimeout(() => setOpenMealActionMenu(null), 0) })}
+        : {
+            onTouchEndCapture: () => {
+              if (openMealActionMenu !== null) {
+                setTimeout(() => setOpenMealActionMenu(null), 0);
+              }
+            },
+          })}
     >
       {/* Header: date nav + calorie summary + progress bar */}
       <View
