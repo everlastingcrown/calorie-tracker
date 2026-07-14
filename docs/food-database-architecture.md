@@ -76,6 +76,12 @@ Install flow:
 7. Upsert foods into local storage.
 8. Record install metadata in `installed_food_databases`.
 
+The payload validator mirrors the data pipeline's release contract. In
+particular, weight-only `servingSizes` observations may have a null quantity;
+the installer accepts these records but omits those observations from selectable
+serving conversions. Regression fixtures should include real release shapes when
+the producer contract changes.
+
 Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
 `WebBrandedFoodDatabaseRepository`.
 

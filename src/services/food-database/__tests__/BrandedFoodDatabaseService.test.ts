@@ -56,6 +56,38 @@ const currentReleasePayload = JSON.stringify([
 
 const currentAuReleasePayload = JSON.stringify([
   {
+    id: 'off-9300830059188',
+    name: '- Continental',
+    caloriesPer100g: 407.14285714285717,
+    proteinPer100g: 11.000000000000002,
+    carbsPer100g: 69.85714285714286,
+    fatPer100g: 8.428571428571429,
+    servingSizeG: 70,
+    servingQuantity: null,
+    servingUnit: null,
+    servingDescription: '70.0g',
+    servingWeightsG: {},
+    servingSizes: [
+      {
+        grams: 70,
+        quantity: null,
+        unit: null,
+        description: '70.0g',
+        source: 'off_label',
+        quality: 'low',
+        confidence: 0.5,
+      },
+    ],
+    barcode: '9300830059188',
+    barcodes: ['9300830059188'],
+    source: 'openfoodfacts',
+    countryCode: 'au',
+    brandName: null,
+    license: 'ODbL',
+    sourceUpdatedAt: null,
+    createdAt: '2026-07-13T08:42:13.800Z',
+  },
+  {
     id: 'off-9316417008654',
     name: '-196 double peach',
     caloriesPer100g: 33.8,
@@ -628,7 +660,7 @@ describe('BrandedFoodDatabaseService', () => {
     );
   });
 
-  it('accepts AU release records with source-specific serving units', async () => {
+  it('accepts AU release records with nullable source serving quantities', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(currentAuReleasePayload));
     const service = new BrandedFoodDatabaseService({
@@ -648,11 +680,16 @@ describe('BrandedFoodDatabaseService', () => {
         source: 'Open Food Facts',
         license: 'ODbL 1.0',
       })
-    ).resolves.toMatchObject({ id: 'off-au', foodCount: 1 });
+    ).resolves.toMatchObject({ id: 'off-au', foodCount: 2 });
 
     expect(repository.install).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'off-au', foodCount: 1 }),
+      expect.objectContaining({ id: 'off-au', foodCount: 2 }),
       [
+        expect.objectContaining({
+          id: 'off-9300830059188',
+          barcodes: ['9300830059188'],
+          servingSizes: [],
+        }),
         expect.objectContaining({
           id: 'off-9316417008654',
           source: 'branded_database',
