@@ -2245,18 +2245,17 @@ export default function DiaryScreen() {
     if (!editingEntry) return [];
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
     if (!normalizedQuery && editFood) {
-      const nameSearchTerm = editFood.name
+      const nameSearchTerms = editFood.name
         .split(/[^a-z0-9]+/i)
         .filter((token) => token.length >= 3)
-        .sort((a, b) => b.length - a.length)[0];
-      const candidatesById = new Map(
-        allFoods.filter((food) => food.source !== 'quick_add').map((food) => [food.id, food])
-      );
-      for (const query of [nameSearchTerm, editFood.brandName].filter((value): value is string =>
-        Boolean(value)
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 3);
+      const candidatesById = new Map([[editFood.id, editFood]]);
+      for (const query of [...nameSearchTerms, editFood.brandName].filter(
+        (value): value is string => Boolean(value)
       )) {
         for (const food of searchFoods(query, EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT)) {
-          candidatesById.set(food.id, food);
+          if (food.source !== 'quick_add') candidatesById.set(food.id, food);
         }
       }
       if (candidatesById.size < EDIT_SIMILAR_FOOD_LIMIT) {
@@ -2270,7 +2269,7 @@ export default function DiaryScreen() {
     }
     if (!normalizedQuery) return searchFoods('', EDIT_SIMILAR_FOOD_LIMIT);
     return searchFoods(editFoodQuery, EDIT_SIMILAR_FOOD_LIMIT);
-  }, [allFoods, countryCode, editFood, editFoodQuery, editingEntry, searchFoods, usageStats]);
+  }, [countryCode, editFood, editFoodQuery, editingEntry, searchFoods, usageStats]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');

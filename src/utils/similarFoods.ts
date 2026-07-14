@@ -1,10 +1,6 @@
 import type { Food } from '@/types';
-import {
-  computeCountryBoost,
-  computeFoodScore,
-  computeKeywordRelevance,
-  type FoodUsageStat,
-} from '@/utils/searchRanking';
+import { computeCountryBoost, computeFoodScore, type FoodUsageStat } from '@/utils/searchRanking';
+import { foodNameSimilarity, normaliseFoodName } from '@/utils/foodDeduplication';
 
 function normalized(value: string | null | undefined): string {
   return value?.trim().toLowerCase() ?? '';
@@ -33,42 +29,43 @@ function calorieSimilarityScore(food: Food, referenceFood: Food): number {
   return Math.max(0, 60 - differenceRatio * 120);
 }
 
-function cheapCandidateScore(
-  food: Food,
-  referenceFood: Food,
-  referenceTokens: Set<string>,
-  usageStats: Map<string, FoodUsageStat>,
-  userCountryCode?: string | null
-): number {
-  if (food.id === referenceFood.id) return Number.MAX_SAFE_INTEGER;
+function nameSimilarityScore(food: Food, referenceFood: Food): number {
+  const foodTokens = new Set(nameTokens(normaliseFoodName(food.name)));
+  const referenceTokens = new Set(nameTokens(normaliseFoodName(referenceFood.name)));
+  const sharedTokenCount = [...foodTokens].filter((token) => referenceTokens.has(token)).length;
+  const tokenCount = new Set([...foodTokens, ...referenceTokens]).size;
+  const tokenSimilarity = tokenCount === 0 ? 0 : sharedTokenCount / tokenCount;
 
-  let score = brandSimilarityScore(food, referenceFood);
-  const foodName = normalized(food.name);
-  for (const token of referenceTokens) {
-    if (foodName.includes(token)) score += 40;
-  }
-
-  score += calorieSimilarityScore(food, referenceFood);
-  score += computeCountryBoost(food, userCountryCode);
-  score += computeFoodScore(usageStats.get(food.id));
-  return score;
+  return Math.max(tokenSimilarity, foodNameSimilarity(food.name, referenceFood.name));
 }
 
-function similarFoodScore(
+interface SimilarFoodRank {
+  food: Food;
+  selected: boolean;
+  nameSimilarity: number;
+  nutritionSimilarity: number;
+  brandSimilarity: number;
+  countryBoost: number;
+  usageScore: number;
+}
+
+const MIN_LIMITED_NAME_SIMILARITY = 0.25;
+
+function similarFoodRank(
   food: Food,
   referenceFood: Food,
   usageStats: Map<string, FoodUsageStat>,
   userCountryCode?: string | null
-): number {
-  const selectedFoodBonus = food.id === referenceFood.id ? 500 : 0;
-  return (
-    selectedFoodBonus +
-    brandSimilarityScore(food, referenceFood) +
-    computeKeywordRelevance(food, referenceFood.name) +
-    calorieSimilarityScore(food, referenceFood) +
-    computeCountryBoost(food, userCountryCode) +
-    computeFoodScore(usageStats.get(food.id))
-  );
+): SimilarFoodRank {
+  return {
+    food,
+    selected: food.id === referenceFood.id,
+    nameSimilarity: nameSimilarityScore(food, referenceFood),
+    nutritionSimilarity: calorieSimilarityScore(food, referenceFood),
+    brandSimilarity: brandSimilarityScore(food, referenceFood),
+    countryBoost: computeCountryBoost(food, userCountryCode),
+    usageScore: computeFoodScore(usageStats.get(food.id)),
+  };
 }
 
 export function rankSimilarFoods(
@@ -82,59 +79,26 @@ export function rankSimilarFoods(
     typeof options.limit === 'number' && Number.isFinite(options.limit)
       ? Math.max(0, Math.floor(options.limit))
       : null;
-  const candidateLimit = limit === null ? null : Math.max(limit * 12, 48);
-  const ranked: { food: Food; score: number }[] = [];
+  const ranked: SimilarFoodRank[] = [];
 
-  const compareRanked = (
-    a: { food: Food; score: number },
-    b: { food: Food; score: number }
-  ): number => {
-    const scoreDifference = b.score - a.score;
-    return scoreDifference !== 0 ? scoreDifference : a.food.name.localeCompare(b.food.name);
-  };
+  const compareRanked = (a: SimilarFoodRank, b: SimilarFoodRank): number => {
+    if (a.selected !== b.selected) return a.selected ? -1 : 1;
 
-  const scoreCandidates = (): Food[] => {
-    if (candidateLimit === null) return foods;
-    if (candidateLimit === 0) return [];
-
-    const referenceTokens = new Set(nameTokens(referenceFood.name));
-    const candidates: { food: Food; score: number }[] = [];
-    const compareCandidates = (
-      a: { food: Food; score: number },
-      b: { food: Food; score: number }
-    ): number => {
-      const scoreDifference = b.score - a.score;
-      return scoreDifference !== 0 ? scoreDifference : a.food.name.localeCompare(b.food.name);
-    };
-
-    for (const food of foods) {
-      const score = cheapCandidateScore(
-        food,
-        referenceFood,
-        referenceTokens,
-        usageStats,
-        userCountryCode
-      );
-      if (score <= 0) continue;
-
-      const candidate = { food, score };
-      const insertAt = candidates.findIndex((current) => compareCandidates(candidate, current) < 0);
-      if (insertAt === -1) {
-        if (candidates.length < candidateLimit) candidates.push(candidate);
-      } else {
-        candidates.splice(insertAt, 0, candidate);
-        if (candidates.length > candidateLimit) candidates.pop();
-      }
+    for (const difference of [
+      b.nameSimilarity - a.nameSimilarity,
+      b.nutritionSimilarity - a.nutritionSimilarity,
+      b.brandSimilarity - a.brandSimilarity,
+      b.countryBoost - a.countryBoost,
+      b.usageScore - a.usageScore,
+    ]) {
+      if (difference !== 0) return difference;
     }
 
-    return candidates.map(({ food }) => food);
+    return a.food.name.localeCompare(b.food.name);
   };
 
-  for (const food of scoreCandidates()) {
-    const candidate = {
-      food,
-      score: similarFoodScore(food, referenceFood, usageStats, userCountryCode),
-    };
+  for (const food of foods) {
+    const candidate = similarFoodRank(food, referenceFood, usageStats, userCountryCode);
 
     if (limit === null) {
       ranked.push(candidate);
@@ -142,6 +106,16 @@ export function rankSimilarFoods(
     }
 
     if (limit === 0) continue;
+    if (
+      !candidate.selected &&
+      candidate.nameSimilarity < MIN_LIMITED_NAME_SIMILARITY &&
+      candidate.nutritionSimilarity <= 0 &&
+      candidate.brandSimilarity <= 0 &&
+      candidate.countryBoost <= 0 &&
+      candidate.usageScore <= 0
+    ) {
+      continue;
+    }
 
     const insertAt = ranked.findIndex((current) => compareRanked(candidate, current) < 0);
     if (insertAt === -1) {
