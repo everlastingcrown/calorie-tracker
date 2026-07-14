@@ -72,7 +72,7 @@ const foodSchema = z.object({
     .array(
       z.object({
         grams: z.number().positive(),
-        quantity: z.number().positive(),
+        quantity: z.number().positive().nullable(),
         unit: z.string().nullable(),
         description: z.string().min(1),
         source: z.string().optional(),
@@ -83,6 +83,7 @@ const foodSchema = z.object({
     .nullable()
     .optional(),
   barcode: z.string().nullable(),
+  barcodes: z.array(z.string()).nullable().optional(),
   source: z
     .enum(['user', 'openfoodfacts', 'usda', 'ausnut', 'afcd', 'branded_database', 'quick_add'])
     .default('branded_database'),
@@ -271,10 +272,25 @@ function normalizeFood(
     servingQuantity,
     servingUnit,
     servingWeightsG,
+    servingSizes: normalizeServingSizes(food.servingSizes),
     source: 'branded_database',
     countryCode: food.countryCode ?? item.countryCode,
     license: food.license ?? item.license ?? null,
   };
+}
+
+function normalizeServingSizes(
+  sizes: z.output<typeof foodSchema>['servingSizes']
+): Food['servingSizes'] {
+  if (sizes == null) return sizes;
+
+  // The data pipeline retains weight-only observations with a null quantity for
+  // traceability. They cannot form a user-selectable conversion, so accept the
+  // producer contract but omit them from the app's serving choices.
+  return sizes.filter(
+    (size): size is typeof size & { quantity: number } =>
+      typeof size.quantity === 'number' && Number.isFinite(size.quantity) && size.quantity > 0
+  );
 }
 
 function normalizeServingUnit(unit: string | null | undefined): ServingUnit | undefined {
