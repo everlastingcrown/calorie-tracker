@@ -29,7 +29,7 @@ describe('rankSimilarFoods', () => {
     expect(ranked.map((food) => food.id)).toEqual(['selected', 'variant', 'unrelated']);
   });
 
-  it('prioritizes same-brand alternatives when the original food has a brand', () => {
+  it('prioritizes name similarity over brand and nutrition similarity', () => {
     const selected = makeFood('selected', 'Chocolate Protein Bar', {
       brandName: 'Fuel Co',
       caloriesPer100g: 380,
@@ -39,12 +39,26 @@ describe('rankSimilarFoods', () => {
       caloriesPer100g: 390,
     });
     const genericNameMatch = makeFood('generic', 'Chocolate Protein Bar Mini', {
-      caloriesPer100g: 380,
+      caloriesPer100g: 120,
     });
 
     const ranked = rankSimilarFoods([genericNameMatch, sameBrand], selected, new Map());
 
-    expect(ranked[0].id).toBe('same-brand');
+    expect(ranked.map((food) => food.id)).toEqual(['generic', 'same-brand']);
+  });
+
+  it('uses nutrition similarity after name similarity', () => {
+    const selected = makeFood('selected', 'Greek Yogurt Vanilla', { caloriesPer100g: 95 });
+    const closerNutrition = makeFood('closer-nutrition', 'Greek Yogurt Vanilla Pot', {
+      caloriesPer100g: 97,
+    });
+    const fartherNutrition = makeFood('farther-nutrition', 'Greek Yogurt Vanilla Cup', {
+      caloriesPer100g: 180,
+    });
+
+    const ranked = rankSimilarFoods([fartherNutrition, closerNutrition], selected, new Map());
+
+    expect(ranked.map((food) => food.id)).toEqual(['closer-nutrition', 'farther-nutrition']);
   });
 
   it('uses usage and country as tie breakers for otherwise similar foods', () => {
@@ -62,8 +76,8 @@ describe('rankSimilarFoods', () => {
 
   it('returns only the requested number of top similar foods', () => {
     const selected = makeFood('selected', 'Greek Yogurt Vanilla', { caloriesPer100g: 95 });
-    const closeVariant = makeFood('close', 'Greek Yogurt Strawberry', { caloriesPer100g: 96 });
-    const farVariant = makeFood('far', 'Greek Yogurt Honey', { caloriesPer100g: 240 });
+    const closeVariant = makeFood('close', 'Greek Yogurt Alternative', { caloriesPer100g: 96 });
+    const farVariant = makeFood('far', 'Greek Yogurt Alternative', { caloriesPer100g: 240 });
     const unrelated = makeFood('unrelated', 'Brown Rice', { caloriesPer100g: 110 });
 
     const ranked = rankSimilarFoods(
