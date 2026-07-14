@@ -2005,7 +2005,7 @@ export default function DiaryScreen() {
       return;
     }
     const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(foodForServing);
-    setSelectedLibraryFood(food);
+    setSelectedLibraryFood(foodForServing);
     setLibraryFoodUnit(servingUnit);
     setLibraryServingOptionKey(servingUnit);
     setLibraryServingGramsPerUnit(null);
