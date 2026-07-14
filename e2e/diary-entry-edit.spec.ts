@@ -273,6 +273,12 @@ test.describe('Diary entry editing', () => {
     });
 
     await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
     await page.getByRole('button', { name: /edit chocolate protein bar diary entry/i }).click();
 
     await expect(page.getByText('Atlas Nutrition')).toBeVisible();
