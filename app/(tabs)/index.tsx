@@ -5006,6 +5006,7 @@ export default function DiaryScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
               {filteredEditFoods.map((food, idx) => {
                 const selected = food.id === editFoodId;
+                const displayBrand = brandedFoodDisplayBrand(food);
                 return (
                   <TouchableOpacity
                     key={food.id}
@@ -5030,6 +5031,14 @@ export default function DiaryScreen() {
                     >
                       {food.name}
                     </Text>
+                    {displayBrand && (
+                      <Text
+                        className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-500 dark:text-gray-400'}`}
+                        numberOfLines={1}
+                      >
+                        {displayBrand}
+                      </Text>
+                    )}
                     <Text className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-400'}`}>
                       {formatEnergyPer100g(food.caloriesPer100g, units)}
                     </Text>
