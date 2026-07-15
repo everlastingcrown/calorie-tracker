@@ -65,6 +65,9 @@ describe('CalorieWidget native SQL', () => {
       'views.setTextViewText(R.id.widget_calories, "${stats.intake.calories} kcal")'
     );
     expect(providerSource).toContain('it + exerciseAdjustment');
+    expect(providerSource).toContain(
+      'readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories)'
+    );
     expect(providerSource).toContain('intake.calories.coerceAtLeast(0).toDouble() / it');
     expect(providerSource).toContain('" after exercise"');
     expect(providerSource).not.toContain(

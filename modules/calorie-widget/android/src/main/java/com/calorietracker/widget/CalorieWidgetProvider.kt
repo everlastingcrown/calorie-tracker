@@ -131,7 +131,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
 
           val target = db.rawQuery(
             """
-              SELECT calories, protein_g, carbs_g, fat_g
+              SELECT calories, maintenance_calories, protein_g, carbs_g, fat_g
               FROM targets
               WHERE effective_from <= ?
               ORDER BY effective_from DESC, rowid DESC
@@ -142,16 +142,21 @@ class CalorieWidgetProvider : AppWidgetProvider() {
             if (cursor.moveToFirst()) {
               TargetStats(
                 calories = cursor.getDouble(0).roundToInt(),
-                protein = if (cursor.isNull(1)) null else cursor.getDouble(1),
-                carbs = if (cursor.isNull(2)) null else cursor.getDouble(2),
-                fat = if (cursor.isNull(3)) null else cursor.getDouble(3)
+                maintenanceCalories = if (cursor.isNull(1)) null else cursor.getDouble(1).roundToInt(),
+                protein = if (cursor.isNull(2)) null else cursor.getDouble(2),
+                carbs = if (cursor.isNull(3)) null else cursor.getDouble(3),
+                fat = if (cursor.isNull(4)) null else cursor.getDouble(4)
               )
             } else {
               null
             }
           }
 
-          WidgetStats(intake, readBurnCalories(db, today, target?.calories), target)
+          WidgetStats(
+            intake,
+            readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories),
+            target
+          )
         }
       } catch (_: Exception) {
         WidgetStats()
@@ -240,6 +245,7 @@ private data class IntakeStats(
 
 private data class TargetStats(
   val calories: Int,
+  val maintenanceCalories: Int?,
   val protein: Double?,
   val carbs: Double?,
   val fat: Double?

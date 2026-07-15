@@ -945,13 +945,14 @@ export default function DiaryScreen() {
     [enrichedEntries]
   );
   const targetCalories = currentTarget?.calories ?? null;
+  const maintenanceCalories = currentTarget?.maintenanceCalories ?? targetCalories;
   const totalBurnCalories = useMemo(
     () =>
       burnEntries.reduce(
-        (sum, entry) => sum + Math.round(getDisplayBurnCalories(entry, targetCalories)),
+        (sum, entry) => sum + Math.round(getDisplayBurnCalories(entry, maintenanceCalories)),
         0
       ),
-    [burnEntries, targetCalories]
+    [burnEntries, maintenanceCalories]
   );
   const targetProgress =
     targetCalories !== null
@@ -999,14 +1000,15 @@ export default function DiaryScreen() {
     for (const entry of weeklyBurnEntries) {
       burnMap.set(
         entry.date,
-        (burnMap.get(entry.date) ?? 0) + Math.round(getDisplayBurnCalories(entry, targetCalories))
+        (burnMap.get(entry.date) ?? 0) +
+          Math.round(getDisplayBurnCalories(entry, maintenanceCalories))
       );
     }
     return weeklyTotals.map(({ date, calories }) => ({
       date,
       calories: calories - (burnMap.get(date) ?? 0),
     }));
-  }, [weeklyBurnEntries, weeklyTotals, weekDates, targetCalories]);
+  }, [weeklyBurnEntries, weeklyTotals, weekDates, maintenanceCalories]);
 
   const dailyMacroSummary = useMemo(
     () =>
@@ -3651,7 +3653,7 @@ export default function DiaryScreen() {
                   .slice()
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
                   .map((entry, idx) => {
-                    const burnDetails = getBurnDisplayDetails(entry, targetCalories, units);
+                    const burnDetails = getBurnDisplayDetails(entry, maintenanceCalories, units);
                     const canEditBurn = !burnDetails.isSyncedTotal;
 
                     return (

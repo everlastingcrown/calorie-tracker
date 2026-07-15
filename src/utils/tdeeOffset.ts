@@ -71,7 +71,7 @@ export function interpolateTdeeToSyncTime(
 
 export function getBurnDisplayDetails(
   entry: BurnEntry,
-  dailyTdee: number | null,
+  maintenanceCalories: number | null,
   units: UnitPreference = 'imperial'
 ): BurnDisplayDetails {
   const rawCalories = Math.round(entry.caloriesBurned);
@@ -99,7 +99,7 @@ export function getBurnDisplayDetails(
   }
 
   const syncedAt = entry.syncedAt ?? fallbackSyncTime(entry);
-  if (dailyTdee === null || dailyTdee <= 0) {
+  if (maintenanceCalories === null || maintenanceCalories <= 0) {
     return {
       displayCalories: rawCalories,
       rawCalories,
@@ -109,19 +109,20 @@ export function getBurnDisplayDetails(
       syncedAt,
       calculationDate: entry.date,
       sourceName: entry.sourceName ?? null,
-      explanation: 'Set a daily target to compare synced total burn against estimated TDEE.',
+      explanation:
+        'Set a calorie target to compare synced total burn against estimated maintenance.',
       breakdown: [
         { label: 'Source', value: entry.sourceName ?? 'Health sync' },
         { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
         { label: 'Calculation date', value: entry.date },
         { label: 'Source sync time', value: syncedAt },
-        { label: 'Daily target', value: 'Not set' },
+        { label: 'Maintenance baseline', value: 'Not set' },
         ...syncDetailBreakdown(entry, units),
       ],
     };
   }
 
-  const displayCalories = Math.max(0, rawCalories - Math.round(dailyTdee));
+  const displayCalories = Math.max(0, rawCalories - Math.round(maintenanceCalories));
 
   return {
     displayCalories,
@@ -133,22 +134,25 @@ export function getBurnDisplayDetails(
     calculationDate: entry.date,
     sourceName: entry.sourceName ?? null,
     explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
-      dailyTdee,
+      maintenanceCalories,
       units
-    )} daily target = ${formatEnergy(displayCalories, units)} offset.`,
+    )} maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
     breakdown: [
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
       { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
-      { label: 'Daily target', value: formatEnergy(dailyTdee, units) },
+      { label: 'Maintenance baseline', value: formatEnergy(maintenanceCalories, units) },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
-      { label: 'Calories above target', value: formatEnergy(displayCalories, units) },
+      { label: 'Calories above baseline', value: formatEnergy(displayCalories, units) },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
       ...syncDetailBreakdown(entry, units),
     ],
   };
 }
 
-export function getDisplayBurnCalories(entry: BurnEntry, dailyTdee: number | null): number {
-  return getBurnDisplayDetails(entry, dailyTdee).displayCalories;
+export function getDisplayBurnCalories(
+  entry: BurnEntry,
+  maintenanceCalories: number | null
+): number {
+  return getBurnDisplayDetails(entry, maintenanceCalories).displayCalories;
 }

@@ -5,6 +5,7 @@ import type { MacroTargetMode, Target } from '@/types';
 interface TargetRow {
   id: string;
   calories: number;
+  maintenance_calories?: number | null;
   macro_target_mode?: MacroTargetMode | null;
   protein_g: number | null;
   carbs_g: number | null;
@@ -19,6 +20,7 @@ function rowToTarget(row: TargetRow): Target {
   return {
     id: row.id,
     calories: row.calories,
+    maintenanceCalories: row.maintenance_calories ?? null,
     macroTargetMode: row.macro_target_mode ?? 'grams',
     proteinG: row.protein_g,
     carbsG: row.carbs_g,
@@ -37,11 +39,12 @@ export class TargetsRepository {
     withDatabaseErrorHandling('save calorie target', () => {
       this.db.runSync(
         `INSERT INTO targets
-        (id, calories, macro_target_mode, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, calories, maintenance_calories, macro_target_mode, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           target.id,
           target.calories,
+          target.maintenanceCalories ?? null,
           target.macroTargetMode ?? 'grams',
           target.proteinG,
           target.carbsG,

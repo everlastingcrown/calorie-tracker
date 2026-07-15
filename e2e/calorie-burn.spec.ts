@@ -69,7 +69,8 @@ test.describe('Calorie burn manual entry', () => {
         JSON.stringify([
           {
             id: 'target-1',
-            calories: 2400,
+            calories: 1900,
+            maintenanceCalories: 2400,
             proteinG: null,
             carbsG: null,
             fatG: null,
@@ -99,17 +100,17 @@ test.describe('Calorie burn manual entry', () => {
 
     await expect(page.getByText('Google Fit TDEE offset')).toBeVisible();
     await expect(
-      page.getByText('2600 kcal synced total - 2400 kcal daily target = 200 kcal offset.')
+      page.getByText('2600 kcal synced total - 2400 kcal maintenance baseline = 200 kcal offset.')
     ).toBeVisible();
     await expect(page.getByText(/200 kcal\s+exercise/)).toBeVisible();
-    await expect(page.getByText('2600 kcal remaining after exercise')).toBeVisible();
+    await expect(page.getByText('2100 kcal remaining after exercise')).toBeVisible();
 
     await page.getByRole('button', { name: /Google Fit TDEE offset details/i }).click();
 
     await expect(page.getByText('TDEE offset calculation')).toBeVisible();
     await expect(page.getByText('Source sync time', { exact: true })).toBeVisible();
-    await expect(page.getByText('Daily target', { exact: true })).toBeVisible();
-    await expect(page.getByText('Calories above target', { exact: true })).toBeVisible();
+    await expect(page.getByText('Maintenance baseline', { exact: true })).toBeVisible();
+    await expect(page.getByText('Calories above baseline', { exact: true })).toBeVisible();
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
 

@@ -5,6 +5,7 @@ import type { Target } from '@/types';
 const mockTarget: Target = {
   id: 'target-1',
   calories: 2000,
+  maintenanceCalories: 2400,
   proteinG: 150,
   carbsG: 200,
   fatG: 65,
@@ -23,6 +24,7 @@ function createTargetsDb() {
     rowid: number;
     id: string;
     calories: number;
+    maintenance_calories: number | null;
     protein_g: number | null;
     carbs_g: number | null;
     fat_g: number | null;
@@ -43,14 +45,15 @@ function createTargetsDb() {
         rowid: rows.length + 1,
         id: params[0] as string,
         calories: params[1] as number,
-        macro_target_mode: params[2] as string,
-        protein_g: params[3] as number | null,
-        carbs_g: params[4] as number | null,
-        fat_g: params[5] as number | null,
-        protein_percent: params[6] as number | null,
-        carbs_percent: params[7] as number | null,
-        fat_percent: params[8] as number | null,
-        effective_from: params[9] as string,
+        maintenance_calories: params[2] as number | null,
+        macro_target_mode: params[3] as string,
+        protein_g: params[4] as number | null,
+        carbs_g: params[5] as number | null,
+        fat_g: params[6] as number | null,
+        protein_percent: params[7] as number | null,
+        carbs_percent: params[8] as number | null,
+        fat_percent: params[9] as number | null,
+        effective_from: params[10] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -89,6 +92,7 @@ describe('TargetsRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         mockTarget.id,
         mockTarget.calories,
+        mockTarget.maintenanceCalories,
         'grams',
         mockTarget.proteinG,
         mockTarget.carbsG,
@@ -117,6 +121,7 @@ describe('TargetsRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         target.id,
         target.calories,
+        target.maintenanceCalories,
         'percentage',
         null,
         null,
@@ -134,6 +139,7 @@ describe('TargetsRepository', () => {
       (mockDb.getFirstSync as jest.Mock).mockReturnValue({
         id: mockTarget.id,
         calories: mockTarget.calories,
+        maintenance_calories: mockTarget.maintenanceCalories,
         macro_target_mode: 'grams',
         protein_g: mockTarget.proteinG,
         carbs_g: mockTarget.carbsG,
