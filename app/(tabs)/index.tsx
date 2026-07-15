@@ -2444,6 +2444,19 @@ export default function DiaryScreen() {
     });
   }
 
+  function removeComboEditItem(index: number) {
+    setEditComboItems((items) => items.filter((_, itemIndex) => itemIndex !== index));
+    setEditComboQuantityDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).flatMap(([draftIndex, value]) => {
+          const itemIndex = Number(draftIndex);
+          if (itemIndex === index) return [];
+          return [[itemIndex > index ? itemIndex - 1 : itemIndex, value]];
+        })
+      )
+    );
+  }
+
   function handleSaveCombo() {
     const name = editComboName.trim();
     if (!name || editComboItems.length === 0) return;
@@ -5847,38 +5860,17 @@ export default function DiaryScreen() {
                             accessibilityLabel={`Meal item quantity for ${item.food.name}`}
                           />
                           <TouchableOpacity
-                            onPress={() =>
-                              setEditComboItems((prev) =>
-                                prev.map((prevItem, i) =>
-                                  i === idx
-                                    ? {
-                                        ...prevItem,
-                                        quantityStr:
-                                          prevItem.quantityStr === '0'
-                                            ? includedQuantityForFood(prevItem.food)
-                                            : '0',
-                                      }
-                                    : prevItem
-                                )
-                              )
-                            }
+                            onPress={() => removeComboEditItem(idx)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className={`ml-2 rounded-xl px-3 py-2 ${item.quantityStr === '0' ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'}`}
+                            className="ml-2 rounded-xl px-3 py-2 bg-red-50 dark:bg-red-950"
                             accessibilityRole="button"
-                            accessibilityLabel={`${item.quantityStr === '0' ? `Include ${item.food.name} in` : `Remove ${item.food.name} from`} meal template`}
+                            accessibilityLabel={`Remove ${item.food.name} from meal template`}
                           >
-                            <Text
-                              className={`text-sm font-semibold ${item.quantityStr === '0' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
-                            >
-                              {item.quantityStr === '0' ? 'Include' : 'Remove'}
+                            <Text className="text-sm font-semibold text-red-500 dark:text-red-400">
+                              Remove
                             </Text>
                           </TouchableOpacity>
                         </View>
-                        {item.quantityStr === '0' && (
-                          <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Not included · 0 servings
-                          </Text>
-                        )}
                         <View className="flex-row flex-wrap mt-2">
                           {availableServingUnitOptions(item.food).map(
                             ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
