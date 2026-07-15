@@ -392,6 +392,116 @@ test.describe('Meal templates', () => {
     await expect(page.getByText('150 kcal').first()).toBeVisible();
   });
 
+  test('selects and saves one source serving when a food has several', async ({ page }) => {
+    await page.addInitScript(() => {
+      const now = new Date();
+      const localDate = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
+      const createdAt = now.toISOString();
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'multi-serving-chocolate',
+            name: 'Multi Serving Chocolate',
+            caloriesPer100g: 500,
+            proteinPer100g: 5,
+            carbsPer100g: 60,
+            fatPer100g: 30,
+            servingSizeG: 50,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 regular bar',
+            servingWeightsG: { serving: 50 },
+            servingSizes: [
+              {
+                grams: 14,
+                quantity: 1,
+                unit: 'bar',
+                description: '1 mini bar',
+                quality: 'high',
+                confidence: 0.95,
+              },
+              {
+                grams: 50,
+                quantity: 1,
+                unit: 'bar',
+                description: '1 regular bar',
+                quality: 'high',
+                confidence: 0.95,
+              },
+            ],
+            barcode: null,
+            source: 'afcd',
+            countryCode: 'AU',
+            brandName: null,
+            createdAt,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'multi-serving-entry',
+            foodId: 'multi-serving-chocolate',
+            date: localDate,
+            mealType: 'breakfast',
+            quantityG: 50,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /save breakfast as template/i }).click();
+
+    const miniServing = page.getByRole('button', {
+      name: /meal item quantity unit 1 mini bar/i,
+    });
+    const regularServing = page.getByRole('button', {
+      name: /meal item quantity unit 1 regular bar/i,
+    });
+    await expect(regularServing).toHaveClass(/bg-emerald-500/);
+    await expect(miniServing).not.toHaveClass(/bg-emerald-500/);
+
+    await miniServing.click();
+    await expect(miniServing).toHaveClass(/bg-emerald-500/);
+    await expect(regularServing).not.toHaveClass(/bg-emerald-500/);
+    await page
+      .getByRole('textbox', { name: /meal item quantity for multi serving chocolate/i })
+      .fill('2');
+    await page.getByRole('textbox', { name: /meal name input/i }).fill('Mini Chocolate');
+    await page.getByRole('button', { name: /save meal/i }).click();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const [item] = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:meal-combo-items') ?? '[]'
+          );
+          return item
+            ? {
+                quantityG: item.quantityG,
+                servingQuantity: item.servingQuantity,
+                servingUnit: item.servingUnit,
+              }
+            : null;
+        })
+      )
+      .toEqual({ quantityG: 28, servingQuantity: 2, servingUnit: 'serving' });
+  });
+
   test('removes items when editing a template', async ({ page }) => {
     await page.addInitScript(() => {
       const food = (id: string, name: string) => ({
