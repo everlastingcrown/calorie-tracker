@@ -330,12 +330,24 @@ test.describe('Meal templates', () => {
     await page.getByText('Add to diary').last().click();
 
     await expect(page.getByText('Template Oats').first()).toBeVisible();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /create new food manually/i }).click();
+    await page.getByPlaceholder(/chicken breast/i).fill('Template Toast');
+    await page.getByPlaceholder(/e.g. 350/i).fill('100');
+    await page.getByPlaceholder('100').last().fill('100');
+    await page.getByText('Add to diary').last().click();
+
+    await expect(page.getByText('Template Toast').first()).toBeVisible();
     await page
       .getByTestId('meal-section-breakfast')
       .getByRole('button', { name: /more actions/i })
       .click();
     await page.getByRole('button', { name: /save breakfast as template/i }).click();
     await page.getByRole('textbox', { name: /meal name input/i }).fill('Regular Breakfast');
+    await page.getByRole('button', { name: /remove template toast from meal template/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for template toast/i })
+    ).toHaveCount(0);
     const itemQuantityInput = page.getByRole('textbox', {
       name: /meal item quantity for template oats/i,
     });
@@ -352,6 +364,16 @@ test.describe('Meal templates', () => {
     await expect(itemQuantityInput).toHaveValue('50');
     await page.getByText('Save Meal').click();
     await expect(page.getByText('Regular Breakfast').first()).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const items = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:meal-combo-items') ?? '[]'
+          );
+          return items.some((item: { foodId: string }) => item.foodId === 'template-toast');
+        })
+      )
+      .toBe(false);
     await page.getByText('Close').click();
 
     await page.getByRole('button', { name: /previous day/i }).click();
@@ -370,9 +392,7 @@ test.describe('Meal templates', () => {
     await expect(page.getByText('150 kcal').first()).toBeVisible();
   });
 
-  test('keeps excluded template items visible and persists their zero servings', async ({
-    page,
-  }) => {
+  test('removes items when editing a template', async ({ page }) => {
     await page.addInitScript(() => {
       const food = (id: string, name: string) => ({
         id,
@@ -440,10 +460,10 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /breakfast templates/i }).click();
     await page.getByRole('button', { name: /edit breakfast pair/i }).click();
     await page.getByRole('button', { name: /remove template toast from meal template/i }).click();
-    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
+    await expect(page.getByText(/not included · 0 servings/i)).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: /include template toast in meal template/i })
-    ).toBeVisible();
+      page.getByRole('textbox', { name: /meal item quantity for template toast/i })
+    ).toHaveCount(0);
     await page.getByRole('button', { name: /save meal/i }).click();
     await expect
       .poll(() =>
@@ -451,18 +471,13 @@ test.describe('Meal templates', () => {
           const items = JSON.parse(
             window.localStorage.getItem('calorie-tracker:meal-combo-items') ?? '[]'
           );
-          return items.find((item: { foodId: string }) => item.foodId === 'template-toast')
-            ?.servingQuantity;
+          return items.some((item: { foodId: string }) => item.foodId === 'template-toast');
         })
       )
-      .toBe(0);
+      .toBe(false);
     await page.getByRole('button', { name: /edit breakfast pair/i }).click();
     await expect(
       page.getByRole('textbox', { name: /meal item quantity for template toast/i })
-    ).toHaveValue('0');
-    await page.getByRole('button', { name: /include template toast in meal template/i }).click();
-    await expect(
-      page.getByRole('textbox', { name: /meal item quantity for template toast/i })
-    ).toHaveValue('1');
+    ).toHaveCount(0);
   });
 });
