@@ -151,6 +151,7 @@ import {
   servingQuantityToGrams,
   servingUnitDisplayLabel,
   servingUnitLabel,
+  type ServingUnitOption,
 } from '@/foodServing';
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
@@ -388,6 +389,8 @@ interface AdjustableMealItem {
   food: Food;
   quantityStr: string;
   unit: ServingUnit;
+  servingOptionKey: string;
+  gramsPerUnit: number | null;
 }
 
 interface AddForm {
@@ -414,29 +417,49 @@ function adjustableMealItemFromFood(
   servingQuantity?: number | null
 ): AdjustableMealItem {
   const unit = servingUnit ?? defaultServingUnit(food);
+  const options = availableServingUnitOptions(food);
+  const gramsPerUnit =
+    quantityG != null && servingQuantity != null && servingQuantity > 0
+      ? quantityG / servingQuantity
+      : null;
+  const servingOption =
+    options.find(
+      (option) =>
+        option.unit === unit &&
+        option.gramsPerUnit != null &&
+        gramsPerUnit != null &&
+        Math.abs(option.gramsPerUnit - gramsPerUnit) < 0.001
+    ) ??
+    options.find((option) => option.key === unit) ??
+    options.find((option) => option.unit === unit);
   const quantity =
     servingQuantity != null && servingQuantity > 0
       ? servingQuantity
-      : quantityG != null
-        ? servingQuantityFromGrams({
-            foodName: food.name,
-            quantityG,
-            unit,
-            servingSizeG: food.servingSizeG,
-            servingUnit: food.servingUnit,
-            servingWeightsG: food.servingWeightsG,
-          })
-        : parseFloat(defaultServingInputString(food));
+      : quantityG != null && servingOption?.gramsPerUnit != null
+        ? quantityG / servingOption.gramsPerUnit
+        : quantityG != null
+          ? servingQuantityFromGrams({
+              foodName: food.name,
+              quantityG,
+              unit,
+              servingSizeG: food.servingSizeG,
+              servingUnit: food.servingUnit,
+              servingWeightsG: food.servingWeightsG,
+            })
+          : parseFloat(defaultServingInputString(food));
   return {
     food,
     quantityStr: formatServingQuantity(quantity),
     unit,
+    servingOptionKey: servingOption?.key ?? unit,
+    gramsPerUnit: servingOption?.gramsPerUnit ?? null,
   };
 }
 
 function adjustableMealItemToGrams(item: AdjustableMealItem): number | null {
   const servingQuantity = parseFloat(item.quantityStr);
   if (isNaN(servingQuantity) || servingQuantity < 0) return null;
+  if (item.gramsPerUnit != null) return servingQuantity * item.gramsPerUnit;
   return servingQuantityToGrams({
     foodName: item.food.name,
     quantity: servingQuantity,
@@ -456,32 +479,46 @@ function scaleAdjustableMealItems(
   multiplier: number
 ): AdjustableMealItem[] {
   return scaleMealTemplateItems(items, multiplier).map((item) =>
-    adjustableMealItemFromFood(item.food, item.quantityG, item.servingUnit)
+    adjustableMealItemFromFood(
+      item.food,
+      item.quantityG,
+      item.servingUnit,
+      item.servingQuantity != null ? item.servingQuantity * multiplier : null
+    )
   );
 }
 
 function convertAdjustableMealItemUnit(
   item: AdjustableMealItem,
-  unit: ServingUnit
+  option: ServingUnitOption
 ): AdjustableMealItem {
-  if (item.unit === unit) return item;
+  if (item.servingOptionKey === option.key) return item;
   const currentQuantityG = adjustableMealItemToGrams(item);
   if (currentQuantityG == null) {
-    return { ...item, unit };
+    return {
+      ...item,
+      unit: option.unit,
+      servingOptionKey: option.key,
+      gramsPerUnit: option.gramsPerUnit ?? null,
+    };
   }
   return {
     ...item,
     quantityStr: formatServingQuantity(
-      servingQuantityFromGrams({
-        foodName: item.food.name,
-        quantityG: currentQuantityG,
-        unit,
-        servingSizeG: item.food.servingSizeG,
-        servingUnit: item.food.servingUnit,
-        servingWeightsG: item.food.servingWeightsG,
-      })
+      option.gramsPerUnit != null
+        ? currentQuantityG / option.gramsPerUnit
+        : servingQuantityFromGrams({
+            foodName: item.food.name,
+            quantityG: currentQuantityG,
+            unit: option.unit,
+            servingSizeG: item.food.servingSizeG,
+            servingUnit: item.food.servingUnit,
+            servingWeightsG: item.food.servingWeightsG,
+          })
     ),
-    unit,
+    unit: option.unit,
+    servingOptionKey: option.key,
+    gramsPerUnit: option.gramsPerUnit ?? null,
   };
 }
 
@@ -2335,23 +2372,14 @@ export default function DiaryScreen() {
       `${formatDateLabel(selectedDate, today)} ${MEAL_LABELS[mealType].toLowerCase()}`
     );
     setEditComboItems(
-      mealEntries.map((entry) => ({
-        food: entry.food,
-        quantityStr:
-          entry.servingQuantity != null && entry.servingQuantity > 0
-            ? formatServingQuantity(entry.servingQuantity)
-            : formatServingQuantity(
-                servingQuantityFromGrams({
-                  foodName: entry.food.name,
-                  quantityG: entry.quantityG,
-                  unit: defaultServingUnit(entry.food),
-                  servingSizeG: entry.food.servingSizeG,
-                  servingUnit: entry.food.servingUnit,
-                  servingWeightsG: entry.food.servingWeightsG,
-                })
-              ),
-        unit: entry.servingUnit ?? defaultServingUnit(entry.food),
-      }))
+      mealEntries.map((entry) =>
+        adjustableMealItemFromFood(
+          entry.food,
+          entry.quantityG,
+          entry.servingUnit,
+          entry.servingQuantity
+        )
+      )
     );
     setEditComboQuantityDrafts({});
     setMealCombosStep('edit');
@@ -5684,39 +5712,37 @@ export default function DiaryScreen() {
                         </Text>
                       )}
                       <View className="flex-row flex-wrap mt-2">
-                        {availableServingUnitOptions(item.food).map(
-                          ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
-                            <TouchableOpacity
-                              key={optionUnit}
-                              onPress={() =>
-                                setLogComboItems((prev) =>
-                                  prev.map((prevItem, i) =>
-                                    i === idx
-                                      ? convertAdjustableMealItemUnit(prevItem, optionUnit)
-                                      : prevItem
-                                  )
+                        {availableServingUnitOptions(item.food).map((option, unitIdx) => (
+                          <TouchableOpacity
+                            key={option.key}
+                            onPress={() =>
+                              setLogComboItems((prev) =>
+                                prev.map((prevItem, i) =>
+                                  i === idx
+                                    ? convertAdjustableMealItemUnit(prevItem, option)
+                                    : prevItem
                                 )
-                              }
-                              className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
-                                item.unit === optionUnit
-                                  ? ' bg-emerald-500'
-                                  : ' bg-gray-100 dark:bg-gray-700'
+                              )
+                            }
+                            className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
+                              item.servingOptionKey === option.key
+                                ? ' bg-emerald-500'
+                                : ' bg-gray-100 dark:bg-gray-700'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Saved meal quantity unit ${option.label}, ${option.qualityLabel}`}
+                          >
+                            <Text
+                              className={`text-xs font-semibold${
+                                item.servingOptionKey === option.key
+                                  ? ' text-white'
+                                  : ' text-gray-600 dark:text-gray-300'
                               }`}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Saved meal quantity unit ${label}, ${qualityLabel}`}
                             >
-                              <Text
-                                className={`text-xs font-semibold${
-                                  item.unit === optionUnit
-                                    ? ' text-white'
-                                    : ' text-gray-600 dark:text-gray-300'
-                                }`}
-                              >
-                                {label}
-                              </Text>
-                            </TouchableOpacity>
-                          )
-                        )}
+                              {option.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
                       </View>
                     </View>
                   ))}
@@ -5872,39 +5898,37 @@ export default function DiaryScreen() {
                           </TouchableOpacity>
                         </View>
                         <View className="flex-row flex-wrap mt-2">
-                          {availableServingUnitOptions(item.food).map(
-                            ({ unit: optionUnit, label, qualityLabel }, unitIdx) => (
-                              <TouchableOpacity
-                                key={optionUnit}
-                                onPress={() =>
-                                  setEditComboItems((prev) =>
-                                    prev.map((prevItem, i) =>
-                                      i === idx
-                                        ? convertAdjustableMealItemUnit(prevItem, optionUnit)
-                                        : prevItem
-                                    )
+                          {availableServingUnitOptions(item.food).map((option, unitIdx) => (
+                            <TouchableOpacity
+                              key={option.key}
+                              onPress={() =>
+                                setEditComboItems((prev) =>
+                                  prev.map((prevItem, i) =>
+                                    i === idx
+                                      ? convertAdjustableMealItemUnit(prevItem, option)
+                                      : prevItem
                                   )
-                                }
-                                className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
-                                  item.unit === optionUnit
-                                    ? ' bg-emerald-500'
-                                    : ' bg-gray-100 dark:bg-gray-700'
+                                )
+                              }
+                              className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
+                                item.servingOptionKey === option.key
+                                  ? ' bg-emerald-500'
+                                  : ' bg-gray-100 dark:bg-gray-700'
+                              }`}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Meal item quantity unit ${option.label}, ${option.qualityLabel}`}
+                            >
+                              <Text
+                                className={`text-xs font-semibold${
+                                  item.servingOptionKey === option.key
+                                    ? ' text-white'
+                                    : ' text-gray-600 dark:text-gray-300'
                                 }`}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Meal item quantity unit ${label}, ${qualityLabel}`}
                               >
-                                <Text
-                                  className={`text-xs font-semibold${
-                                    item.unit === optionUnit
-                                      ? ' text-white'
-                                      : ' text-gray-600 dark:text-gray-300'
-                                  }`}
-                                >
-                                  {label}
-                                </Text>
-                              </TouchableOpacity>
-                            )
-                          )}
+                                {option.label}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
                         </View>
                       </View>
                     ))}
