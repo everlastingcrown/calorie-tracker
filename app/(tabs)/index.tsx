@@ -749,6 +749,9 @@ export default function DiaryScreen() {
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
   const [editComboName, setEditComboName] = useState('');
   const [editComboItems, setEditComboItems] = useState<AdjustableMealItem[]>([]);
+  const [editComboQuantityDrafts, setEditComboQuantityDrafts] = useState<Record<number, string>>(
+    {}
+  );
   const [pickerQuery, setPickerQuery] = useState('');
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
@@ -2313,6 +2316,7 @@ export default function DiaryScreen() {
       setEditingComboId(null);
       setEditComboName('');
       setEditComboItems([]);
+      setEditComboQuantityDrafts({});
     }
     setMealCombosStep(initialStep);
     setShowMealCombosModal(true);
@@ -2349,6 +2353,7 @@ export default function DiaryScreen() {
         unit: entry.servingUnit ?? defaultServingUnit(entry.food),
       }))
     );
+    setEditComboQuantityDrafts({});
     setMealCombosStep('edit');
     setShowMealCombosModal(true);
   }
@@ -2422,7 +2427,21 @@ export default function DiaryScreen() {
         adjustableMealItemFromFood(i.food, i.quantityG, i.servingUnit, i.servingQuantity)
       ) ?? []
     );
+    setEditComboQuantityDrafts({});
     setMealCombosStep('edit');
+  }
+
+  function commitEditComboQuantity(index: number) {
+    const draft = editComboQuantityDrafts[index];
+    if (draft == null) return;
+    setEditComboItems((items) =>
+      items.map((item, itemIndex) => (itemIndex === index ? { ...item, quantityStr: draft } : item))
+    );
+    setEditComboQuantityDrafts((drafts) => {
+      const nextDrafts = { ...drafts };
+      delete nextDrafts[index];
+      return nextDrafts;
+    });
   }
 
   function handleSaveCombo() {
@@ -5815,12 +5834,14 @@ export default function DiaryScreen() {
                           <TextInput
                             className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                             style={{ width: 64 }}
-                            value={item.quantityStr}
-                            onChangeText={(v) =>
-                              setEditComboItems((prev) =>
-                                prev.map((it, i) => (i === idx ? { ...it, quantityStr: v } : it))
-                              )
+                            value={editComboQuantityDrafts[idx] ?? item.quantityStr}
+                            onChangeText={(value) =>
+                              setEditComboQuantityDrafts((drafts) => ({
+                                ...drafts,
+                                [idx]: value,
+                              }))
                             }
+                            onBlur={() => commitEditComboQuantity(idx)}
                             keyboardType="numeric"
                             returnKeyType="done"
                             accessibilityLabel={`Meal item quantity for ${item.food.name}`}

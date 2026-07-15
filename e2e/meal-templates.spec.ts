@@ -344,7 +344,11 @@ test.describe('Meal templates', () => {
     expect(itemQuantityBox).not.toBeNull();
     expect(itemQuantityBox!.y).toBeGreaterThanOrEqual(0);
     expect(itemQuantityBox!.y + itemQuantityBox!.height).toBeLessThanOrEqual(640);
-    await itemQuantityInput.fill('50');
+    await itemQuantityInput.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await itemQuantityInput.press('Backspace');
+    await expect(itemQuantityInput).toHaveValue('');
+    await expect(page.getByRole('button', { name: /save meal/i })).toBeEnabled();
+    await itemQuantityInput.pressSequentially('50');
     await expect(itemQuantityInput).toHaveValue('50');
     await page.getByText('Save Meal').click();
     await expect(page.getByText('Regular Breakfast').first()).toBeVisible();
