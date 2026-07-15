@@ -2,7 +2,9 @@ appId: com.calorietracker.app
 ---
 - runFlow: ../shared/complete-onboarding.yaml
 - assertVisible: 'Diary'
-- tapOn: 'More actions for Breakfast'
+- tapOn:
+    text: 'More actions for Breakfast'
+    retryTapIfNoChange: true
 - assertVisible: 'Quick add calories to Breakfast'
 - tapOn: 'Diary'
 - assertNotVisible: 'Quick add calories to Breakfast'
