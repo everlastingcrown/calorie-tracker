@@ -626,6 +626,7 @@ export default function SettingsScreen() {
     saveTarget({
       id: generateId(),
       calories: calculatorResult.targetCalories,
+      maintenanceCalories: calculatorResult.tdee,
       ...macroTargets,
       effectiveFrom: localDateString(),
     });

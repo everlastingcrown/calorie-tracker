@@ -8,14 +8,15 @@ jest.mock('@/db/database', () => ({
       mockTargetRows.push({
         id: params[0] as string,
         calories: params[1] as number,
-        macroTargetMode: params[2] as Target['macroTargetMode'],
-        proteinG: params[3] as number | null,
-        carbsG: params[4] as number | null,
-        fatG: params[5] as number | null,
-        proteinPercent: params[6] as number | null,
-        carbsPercent: params[7] as number | null,
-        fatPercent: params[8] as number | null,
-        effectiveFrom: params[9] as string,
+        maintenanceCalories: params[2] as number | null,
+        macroTargetMode: params[3] as Target['macroTargetMode'],
+        proteinG: params[4] as number | null,
+        carbsG: params[5] as number | null,
+        fatG: params[6] as number | null,
+        proteinPercent: params[7] as number | null,
+        carbsPercent: params[8] as number | null,
+        fatPercent: params[9] as number | null,
+        effectiveFrom: params[10] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params: unknown[]) => {
@@ -31,6 +32,7 @@ jest.mock('@/db/database', () => ({
         ? {
             id: target.id,
             calories: target.calories,
+            maintenance_calories: target.maintenanceCalories ?? null,
             macro_target_mode: target.macroTargetMode ?? 'grams',
             protein_g: target.proteinG,
             carbs_g: target.carbsG,
@@ -46,6 +48,7 @@ jest.mock('@/db/database', () => ({
       mockTargetRows.map((target) => ({
         id: target.id,
         calories: target.calories,
+        maintenance_calories: target.maintenanceCalories ?? null,
         macro_target_mode: target.macroTargetMode ?? 'grams',
         protein_g: target.proteinG,
         carbs_g: target.carbsG,
@@ -71,6 +74,7 @@ function target(id: string, effectiveFrom: string, calories = 2100): Target {
   return {
     id,
     calories,
+    maintenanceCalories: null,
     macroTargetMode: 'grams',
     proteinG: null,
     carbsG: null,

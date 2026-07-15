@@ -111,6 +111,8 @@ export type MacroTargetMode = 'grams' | 'percentage';
 export interface Target {
   id: string;
   calories: number;
+  /** Estimated maintenance calories before any weight-goal adjustment. */
+  maintenanceCalories?: number | null;
   macroTargetMode?: MacroTargetMode;
   proteinG: number | null;
   carbsG: number | null;

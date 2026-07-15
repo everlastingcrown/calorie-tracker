@@ -65,6 +65,16 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /apply calculated target/i }).click();
 
     await expect(page.getByText('Current goal: 1913 kcal/day')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as Array<{ maintenanceCalories?: number }>;
+          return targets.at(-1)?.maintenanceCalories;
+        })
+      )
+      .toBe(2463);
   });
 
   test('supports imperial body measurements when selected', async ({ page }) => {

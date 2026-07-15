@@ -28,7 +28,7 @@ describe('tdeeOffset', () => {
     });
   });
 
-  it('uses synced total calories above the daily target as the displayed offset', () => {
+  it('uses synced total calories above the maintenance baseline as the displayed offset', () => {
     const details = getBurnDisplayDetails(syncedTotalBurn({ caloriesBurned: 2600 }), 2400);
 
     expect(details).toMatchObject({
@@ -39,15 +39,15 @@ describe('tdeeOffset', () => {
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '2600 kcal synced total - 2400 kcal daily target = 200 kcal offset.'
+      '2600 kcal synced total - 2400 kcal maintenance baseline = 200 kcal offset.'
     );
     expect(details.breakdown).toEqual([
       { label: 'Source', value: 'Google Fit' },
       { label: 'Synced total burn', value: '2600 kcal' },
-      { label: 'Daily target', value: '2400 kcal' },
+      { label: 'Maintenance baseline', value: '2400 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },
       { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
-      { label: 'Calories above target', value: '200 kcal' },
+      { label: 'Calories above baseline', value: '200 kcal' },
       { label: 'Displayed offset', value: '200 kcal' },
     ]);
   });
@@ -63,7 +63,7 @@ describe('tdeeOffset', () => {
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1300 kcal synced total - 2400 kcal daily target = 0 kcal offset.'
+      '1300 kcal synced total - 2400 kcal maintenance baseline = 0 kcal offset.'
     );
   });
 
@@ -75,7 +75,7 @@ describe('tdeeOffset', () => {
     );
 
     expect(details.explanation).toBe(
-      '10878 kJ synced total - 10042 kJ daily target = 837 kJ offset.'
+      '10878 kJ synced total - 10042 kJ maintenance baseline = 837 kJ offset.'
     );
   });
 
@@ -140,7 +140,7 @@ describe('tdeeOffset', () => {
     expect(details.displayCalories).toBe(1300);
     expect(details.interpolatedTdee).toBeNull();
     expect(details.explanation).toBe(
-      'Set a daily target to compare synced total burn against estimated TDEE.'
+      'Set a calorie target to compare synced total burn against estimated maintenance.'
     );
   });
 });

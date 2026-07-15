@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 interface TableInfoRow {
   name: string;
@@ -130,6 +130,10 @@ function addMacroTargetModeColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'targets', 'protein_percent', 'protein_percent REAL');
   addColumnIfMissing(db, 'targets', 'carbs_percent', 'carbs_percent REAL');
   addColumnIfMissing(db, 'targets', 'fat_percent', 'fat_percent REAL');
+}
+
+function addTargetMaintenanceCaloriesColumn(db: SQLiteDatabase): void {
+  addColumnIfMissing(db, 'targets', 'maintenance_calories', 'maintenance_calories REAL');
 }
 
 function ensureInstalledFoodDatabasesTable(db: SQLiteDatabase): void {
@@ -294,6 +298,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
     CREATE TABLE IF NOT EXISTS targets (
       id TEXT PRIMARY KEY NOT NULL,
       calories REAL NOT NULL,
+      maintenance_calories REAL,
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
       protein_g REAL,
       carbs_g REAL,
@@ -406,6 +411,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   addBurnSourceColumns(db);
   addFoodSeedMetadataColumns(db);
   addMacroTargetModeColumns(db);
+  addTargetMaintenanceCaloriesColumn(db);
   ensureInstalledFoodDatabasesTable(db);
   ensureAppPreferencesValueAllowsNull(db);
   ensureFoodSearchIndex(db);
