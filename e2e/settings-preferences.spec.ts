@@ -16,6 +16,8 @@ test.describe('Settings preferences', () => {
     await expect(page.getByText('Data and privacy', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
+    await expect(page.getByText('AI-assisted development', { exact: true })).toBeVisible();
+    await expect(page.getByText(/AI tools were used to help develop this app/)).toBeVisible();
     await expect(page.getByRole('button', { name: /open data sources/i })).toHaveCount(1);
   });
 
