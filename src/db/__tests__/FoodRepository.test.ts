@@ -293,6 +293,10 @@ describe('FoodRepository', () => {
         expect.any(Array)
       );
       expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        expect.stringContaining("lower(replace(f.name, ',', ''))"),
+        expect.any(Array)
+      );
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
         expect.stringContaining('LIMIT 20'),
         expect.any(Array)
       );

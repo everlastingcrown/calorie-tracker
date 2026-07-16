@@ -234,6 +234,10 @@ describe('computeKeywordRelevance', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('treats comma-separated food names as exact phrase matches', () => {
+    expect(computeKeywordRelevance(makeFood('a', 'Chicken, breast'), 'chicken breast')).toBe(300);
+  });
+
   it('matches minor typos in name tokens', () => {
     expect(computeKeywordRelevance(makeFood('a', 'Greek yoghurt'), 'grek yogrt')).toBeGreaterThan(
       0
