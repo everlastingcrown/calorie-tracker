@@ -2037,6 +2037,13 @@ export default function SettingsScreen() {
         </Text>
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            AI-assisted development
+          </Text>
+          <Text className="text-xs text-gray-400 mb-4">
+            AI tools were used to help develop this app. All contributions remain subject to human
+            review and testing.
+          </Text>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
             Open source
           </Text>
           <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>

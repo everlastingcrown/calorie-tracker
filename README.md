@@ -2,6 +2,10 @@
 
 A local-first calorie tracking app for Android (web and iOS planned). All data is stored on-device — no account required.
 
+## AI-assisted development
+
+AI tools were used to help develop this app. All contributions remain subject to human review, testing, and the project's contribution standards.
+
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) 18+
