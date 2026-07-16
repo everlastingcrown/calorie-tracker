@@ -264,7 +264,7 @@ export class FoodRepository {
          WHERE foods_fts MATCH ?
            AND f.source != 'quick_add'
          ORDER BY
-           CASE WHEN lower(f.name) = lower(?) THEN 0 ELSE 1 END,
+           CASE WHEN lower(replace(f.name, ',', '')) = lower(replace(?, ',', '')) THEN 0 ELSE 1 END,
            CASE WHEN f.id IN (
              SELECT food_id
              FROM diary_entries
@@ -272,7 +272,7 @@ export class FoodRepository {
              ORDER BY MAX(created_at) DESC
              LIMIT 20
            ) THEN 0 ELSE 1 END,
-           CASE WHEN lower(f.name) LIKE lower(?) THEN 0 ELSE 1 END,
+           CASE WHEN lower(replace(f.name, ',', '')) LIKE lower(replace(?, ',', '')) THEN 0 ELSE 1 END,
            CASE f.source
              WHEN 'user' THEN 0
              WHEN 'ausnut' THEN 1
