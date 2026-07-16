@@ -782,6 +782,7 @@ export default function DiaryScreen() {
   const [logComboId, setLogComboId] = useState<string | null>(null);
   const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
   const [logComboItems, setLogComboItems] = useState<AdjustableMealItem[]>([]);
+  const [logComboQuantityDrafts, setLogComboQuantityDrafts] = useState<Record<number, string>>({});
   const [logComboServings, setLogComboServings] = useState('1');
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
   const [editComboName, setEditComboName] = useState('');
@@ -2418,6 +2419,7 @@ export default function DiaryScreen() {
     setLogComboId(combo.id);
     setLogComboServings('1');
     setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
+    setLogComboQuantityDrafts({});
     setLogComboMealType('breakfast');
     setMealCombosStep('log');
     setShowMealCombosModal(true);
@@ -2427,15 +2429,20 @@ export default function DiaryScreen() {
     setLogComboId(combo.id);
     setLogComboServings('1');
     setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
+    setLogComboQuantityDrafts({});
     setLogComboMealType(mealType);
     setMealCombosStep('log');
   }
 
   function handleLogCombo() {
     if (!logCombo) return;
-    if (!isLogComboServingsValid() || !areLogComboItemsValid()) return;
+    const itemsToLog = logComboItems.map((item, index) => ({
+      ...item,
+      quantityStr: logComboQuantityDrafts[index] ?? item.quantityStr,
+    }));
+    if (!isLogComboServingsValid() || !hasValidMealTemplateItemQuantities(itemsToLog)) return;
     const now = new Date().toISOString();
-    for (const item of logComboItems) {
+    for (const item of itemsToLog) {
       const quantityG = adjustableMealItemToGrams(item);
       if (quantityG == null || quantityG === 0) continue;
       try {
@@ -2464,6 +2471,7 @@ export default function DiaryScreen() {
     const servings = parseFloat(value);
     if (!logCombo || isNaN(servings) || servings <= 0) return;
     setLogComboItems(scaleAdjustableMealItems(logCombo.items, servings));
+    setLogComboQuantityDrafts({});
   }
 
   function isLogComboServingsValid() {
@@ -2472,6 +2480,19 @@ export default function DiaryScreen() {
 
   function areLogComboItemsValid() {
     return hasValidMealTemplateItemQuantities(logComboItems);
+  }
+
+  function commitLogComboQuantity(index: number) {
+    const draft = logComboQuantityDrafts[index];
+    if (draft == null) return;
+    setLogComboItems((items) =>
+      items.map((item, itemIndex) => (itemIndex === index ? { ...item, quantityStr: draft } : item))
+    );
+    setLogComboQuantityDrafts((drafts) => {
+      const nextDrafts = { ...drafts };
+      delete nextDrafts[index];
+      return nextDrafts;
+    });
   }
 
   function openEditCombo(combo: EnrichedCombo | null) {
@@ -5694,14 +5715,14 @@ export default function DiaryScreen() {
                         <TextInput
                           className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
                           style={{ width: 72 }}
-                          value={item.quantityStr}
-                          onChangeText={(v) =>
-                            setLogComboItems((prev) =>
-                              prev.map((prevItem, i) =>
-                                i === idx ? { ...prevItem, quantityStr: v } : prevItem
-                              )
-                            )
+                          value={logComboQuantityDrafts[idx] ?? item.quantityStr}
+                          onChangeText={(value) =>
+                            setLogComboQuantityDrafts((drafts) => ({
+                              ...drafts,
+                              [idx]: value,
+                            }))
                           }
+                          onBlur={() => commitLogComboQuantity(idx)}
                           keyboardType="numeric"
                           returnKeyType="done"
                           accessibilityLabel={`Saved meal quantity for ${item.food.name}`}
@@ -5779,8 +5800,8 @@ export default function DiaryScreen() {
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {formatEnergy(
-                      logComboItems.reduce((sum, item) => {
-                        const qty = parseFloat(item.quantityStr);
+                      logComboItems.reduce((sum, item, index) => {
+                        const qty = parseFloat(logComboQuantityDrafts[index] ?? item.quantityStr);
                         return sum + (isNaN(qty) ? 0 : servingCalories(item.food, qty, item.unit));
                       }, 0),
                       units
