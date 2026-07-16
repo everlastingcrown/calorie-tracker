@@ -381,6 +381,79 @@ test.describe('Diary food database search', () => {
       .toBe(true);
   });
 
+  test('restores the last selected source serving and quantity for a food', async ({ page }) => {
+    await page.addInitScript(() => {
+      const today = new Date().toISOString().slice(0, 10);
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'remembered-serving-snack',
+            name: 'Remembered Serving Snack',
+            caloriesPer100g: 200,
+            proteinPer100g: 4,
+            carbsPer100g: 30,
+            fatPer100g: 6,
+            servingSizeG: 50,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: 'large bar',
+            servingSizes: [
+              {
+                description: 'large bar',
+                grams: 50,
+                quantity: 1,
+                unit: 'serving',
+                quality: 'high',
+              },
+              {
+                description: 'small bar',
+                grams: 30,
+                quantity: 1,
+                unit: 'serving',
+                quality: 'medium',
+              },
+            ],
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'previous-serving-snack',
+            foodId: 'remembered-serving-snack',
+            date: today,
+            mealType: 'breakfast',
+            quantityG: 60,
+            servingQuantity: 2,
+            servingUnit: 'serving',
+            createdAt: '2026-07-16T08:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('remembered serving');
+    await page.getByRole('button', { name: /select remembered serving snack/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+    await expect(page.getByRole('button', { name: /library food unit small bar/i })).toHaveClass(
+      /bg-emerald-500/
+    );
+
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+
+    const breakfastSection = page.getByTestId('meal-section-breakfast');
+    await expect(breakfastSection.getByText('Remembered Serving Snack')).toHaveCount(2);
+    await expect(breakfastSection.getByText('120 kcal').last()).toBeVisible();
+  });
+
   test('shows brand names for branded food search results only', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';

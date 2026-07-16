@@ -2035,15 +2035,40 @@ export default function DiaryScreen() {
       findSavedFoodMatch(food, searchFoods(food.name, FOOD_SEARCH_PAGE_SIZE));
     const foodForServing = savedFood ?? food;
     const lastServing = getLastServingForFood(foodForServing.id);
-    const sourceServing = availableServingUnitOptions(foodForServing).find(
-      (option) => option.gramsPerUnit != null
-    );
-    if (sourceServing) {
+    const servingOptions = availableServingUnitOptions(foodForServing);
+    const rememberedGramsPerUnit =
+      lastServing?.servingQuantity != null && lastServing.servingQuantity > 0
+        ? lastServing.quantityG / lastServing.servingQuantity
+        : null;
+    const rememberedOption = lastServing
+      ? servingOptions.find(
+          (option) =>
+            option.unit === lastServing.servingUnit &&
+            (option.gramsPerUnit == null ||
+              (rememberedGramsPerUnit != null &&
+                Math.abs(option.gramsPerUnit - rememberedGramsPerUnit) < 0.001))
+        )
+      : undefined;
+    const sourceServing = servingOptions.find((option) => option.gramsPerUnit != null);
+    const selectedOption =
+      rememberedOption ??
+      (lastServing ? servingOptions.find((option) => option.unit === 'g') : sourceServing);
+    if (selectedOption) {
       setSelectedLibraryFood(foodForServing);
-      setLibraryFoodUnit(sourceServing.unit);
-      setLibraryServingOptionKey(sourceServing.key);
-      setLibraryServingGramsPerUnit(sourceServing.gramsPerUnit ?? null);
-      setLibraryFoodQuantity('1');
+      setLibraryFoodUnit(selectedOption.unit);
+      setLibraryServingOptionKey(selectedOption.key);
+      setLibraryServingGramsPerUnit(selectedOption.gramsPerUnit ?? null);
+      setLibraryFoodQuantity(
+        rememberedOption && lastServing?.servingQuantity != null
+          ? formatServingQuantity(lastServing.servingQuantity)
+          : lastServing
+            ? formatServingQuantity(
+                selectedOption.gramsPerUnit != null
+                  ? lastServing.quantityG / selectedOption.gramsPerUnit
+                  : lastServing.quantityG
+              )
+            : '1'
+      );
       return;
     }
     const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(foodForServing);
