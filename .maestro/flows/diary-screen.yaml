@@ -2,21 +2,35 @@ appId: com.calorietracker.app
 ---
 - runFlow: ../shared/complete-onboarding.yaml
 - assertVisible: 'Diary'
+- extendedWaitUntil:
+    visible:
+      id: 'meal-action-trigger-breakfast'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
 - runFlow:
     when:
-      notVisible: 'Quick add calories to Breakfast'
+      notVisible:
+        id: 'meal-action-menu-breakfast'
     commands:
-      - tapOn: 'More actions for Breakfast'
+      - tapOn:
+          id: 'meal-action-trigger-breakfast'
 - runFlow:
     when:
-      notVisible: 'Quick add calories to Breakfast'
+      notVisible:
+        id: 'meal-action-menu-breakfast'
     commands:
-      - tapOn: 'More actions for Breakfast'
+      - tapOn:
+          id: 'meal-action-trigger-breakfast'
 - runFlow:
     when:
-      notVisible: 'Quick add calories to Breakfast'
+      notVisible:
+        id: 'meal-action-menu-breakfast'
     commands:
-      - tapOn: 'More actions for Breakfast'
+      - tapOn:
+          id: 'meal-action-trigger-breakfast'
+- assertVisible:
+    id: 'meal-action-menu-breakfast'
 - assertVisible: 'Quick add calories to Breakfast'
 - tapOn: 'Diary'
 - assertNotVisible: 'Quick add calories to Breakfast'

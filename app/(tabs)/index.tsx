@@ -3402,6 +3402,7 @@ export default function DiaryScreen() {
                       onPress={() =>
                         setOpenMealActionMenu((current) => (current === mealType ? null : mealType))
                       }
+                      testID={`meal-action-trigger-${mealType}`}
                       className="ml-2 w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 items-center justify-center"
                       accessibilityRole="button"
                       accessibilityLabel={`More actions for ${MEAL_LABELS[mealType]}`}

@@ -139,7 +139,7 @@ test.describe('Quick Add Calories', () => {
     const lunchBefore = await lunchSection.boundingBox();
     if (!breakfastBefore || !lunchBefore) throw new Error('Meal sections were not measurable');
 
-    await breakfastSection.getByRole('button', { name: /more actions/i }).click();
+    await page.getByTestId('meal-action-trigger-breakfast').click();
     await expect(page.getByTestId('meal-action-menu-breakfast')).toBeVisible();
     await expect(
       page.getByRole('button', { name: /quick add calories to breakfast/i })
