@@ -321,7 +321,8 @@ To add new tests, create `.spec.ts` files in `e2e/`. The Playwright config lives
 
 ### Maestro (Android)
 
-Maestro flows live in `.maestro/flows/`. Each YAML file is an independent test flow.
+The Maestro smoke test lives at `.maestro/flows/app-launch.yaml` and verifies that
+the Android app opens to its initial screen.
 
 **Run locally** (requires a connected device or running emulator):
 
@@ -329,14 +330,12 @@ Maestro flows live in `.maestro/flows/`. Each YAML file is an independent test f
 # Install Maestro once
 curl -Ls "https://get.maestro.mobile.dev" | bash
 
-# Run all flows
+# Run the smoke test
 maestro test .maestro/flows/
 
-# Run a single flow
-maestro test .maestro/flows/tab-navigation.yaml
+# Run the flow directly
+maestro test .maestro/flows/app-launch.yaml
 ```
-
-To add new flows, create `.yaml` files in `.maestro/flows/`. Each file must start with `appId: com.calorietracker.app`.
 
 **CI**: runs after the Android build workflow completes for relevant pushes to `main`, on manual dispatch, and on the nightly `12:00am AEST` (`14:00 UTC`) schedule only when `main` received relevant Android or Maestro changes during the previous 24 hours. Flow changes in `.maestro/` and Android build config changes such as `eas.json` also trigger the Android build workflow on `main`. It does not run on PRs due to build time.
 

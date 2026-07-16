@@ -10,6 +10,10 @@ on:
         description: 'Build Android APK workflow run ID to download the APK artifact from. Defaults to the latest successful main run.'
         required: false
         type: string
+      checkout-ref:
+        description: 'Git ref containing the Maestro flows to test. Defaults to the APK build commit.'
+        required: false
+        type: string
 
 jobs:
   inspect-upstream-build:
@@ -26,6 +30,9 @@ jobs:
       - name: Resolve Android build run
         id: inspect
         uses: actions/github-script@v7
+        env:
+          REQUESTED_RUN_ID: ${{ inputs.run-id }}
+          REQUESTED_CHECKOUT_REF: ${{ inputs.checkout-ref }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -53,7 +60,8 @@ jobs:
               runId = context.payload.workflow_run.id;
               checkoutRef = context.payload.workflow_run.head_sha;
             } else {
-              const requestedRunId = core.getInput('run-id');
+              const requestedRunId = process.env.REQUESTED_RUN_ID?.trim();
+              const requestedCheckoutRef = process.env.REQUESTED_CHECKOUT_REF?.trim();
 
               if (requestedRunId) {
                 runId = Number(requestedRunId);
@@ -110,7 +118,7 @@ jobs:
                 return;
               }
 
-              checkoutRef = run.data.head_sha;
+              checkoutRef = requestedCheckoutRef || run.data.head_sha;
             }
 
             jobs ??= await github.paginate(
