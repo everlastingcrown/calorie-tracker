@@ -160,6 +160,23 @@ describe('historyTrends', () => {
     ]);
   });
 
+  it('does not double-count a synced activity included in its daily total', () => {
+    const dailyTotal: BurnEntry = {
+      ...burnEntry('health-garmin-2026-04-07', '2026-04-07', 500),
+      sourceType: 'synced_total_calories',
+      sourceName: 'Garmin',
+    };
+    const activity: BurnEntry = {
+      ...burnEntry('garmin-activity-run-1', '2026-04-07', 125),
+      sourceType: 'synced_active_calories',
+      sourceName: 'Garmin',
+    };
+
+    const [total] = calculateDailyTotals([], foods, [dailyTotal, activity], ['2026-04-07']);
+
+    expect(total.burnedCalories).toBe(500);
+  });
+
   it('calculates daily totals from aggregate rows', () => {
     expect(
       calculateDailyTotalsFromAggregates(

@@ -50,6 +50,7 @@ const garminService = {
   getStatus: jest.fn(),
   getStoredToken: jest.fn(),
   getCaloriesBurned: jest.fn(),
+  getActivityBurnEntries: jest.fn(),
   markSynced: jest.fn(),
   markError: jest.fn(),
 };
@@ -69,6 +70,7 @@ describe('HealthAutoSyncService', () => {
     (getExistingGoogleNativeAccessToken as jest.Mock).mockResolvedValue(null);
     (useBurnStore.getState as jest.Mock).mockReturnValue({
       importHealthReadings: jest.fn(() => ({ id: 'health-google-fit-2026-06-02' })),
+      importHealthBurnEntries: jest.fn(() => []),
     });
     googleFitService.getCaloriesBurned.mockResolvedValue([
       { type: 'total_calories', value: 100, date: '2026-06-02', source: 'Google Fit' },
@@ -82,6 +84,7 @@ describe('HealthAutoSyncService', () => {
     garminService.getCaloriesBurned.mockResolvedValue([
       { type: 'total_calories', value: 200, date: '2026-06-02', source: 'Garmin' },
     ]);
+    garminService.getActivityBurnEntries.mockResolvedValue([]);
     garminService.markSynced.mockResolvedValue({
       connected: true,
       lastSyncedAt: '2026-06-02T12:00:00.000Z',
@@ -232,6 +235,38 @@ describe('HealthAutoSyncService', () => {
     ).syncConnectedHealthApps();
 
     expect(garminService.getCaloriesBurned).toHaveBeenCalledWith('garmin-token', '2026-06-02');
+    expect(garminService.getActivityBurnEntries).toHaveBeenCalledWith('garmin-token', '2026-06-02');
     expect(garminService.markSynced).toHaveBeenCalled();
+  });
+
+  it('imports individual Garmin activities alongside the daily total', async () => {
+    Platform.OS = 'ios';
+    garminService.getStoredToken.mockResolvedValue({ accessToken: 'garmin-token' });
+    const activity = {
+      id: 'garmin-activity-run-1',
+      name: 'Morning run',
+      date: '2026-06-02',
+      durationMinutes: 30,
+      caloriesBurned: 320,
+      createdAt: '2026-06-02T07:00:00.000Z',
+      sourceType: 'synced_active_calories',
+      sourceName: 'Garmin',
+    };
+    garminService.getActivityBurnEntries.mockResolvedValue([activity]);
+    const importHealthBurnEntries = jest.fn(() => [activity]);
+    (useBurnStore.getState as jest.Mock).mockReturnValue({
+      importHealthReadings: jest.fn(() => ({ id: 'health-garmin-2026-06-02' })),
+      importHealthBurnEntries,
+    });
+
+    const result = await new HealthAutoSyncService(
+      googleFitService as never,
+      garminService as never,
+      nativeHealthService,
+      'ios'
+    ).syncConnectedHealthApps();
+
+    expect(importHealthBurnEntries).toHaveBeenCalledWith([activity], { force: false });
+    expect(result.results[0]).toMatchObject({ imported: true });
   });
 });

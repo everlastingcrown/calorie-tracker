@@ -407,8 +407,7 @@ export default function SettingsScreen() {
     setCountryCodePreference,
   } = usePreferencesStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
-  const addEntry = useBurnStore((state) => state.addEntry);
-  const removeEntry = useBurnStore((state) => state.removeEntry);
+  const importHealthBurnEntries = useBurnStore((state) => state.importHealthBurnEntries);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [macroTargetModeOverride, setMacroTargetModeOverride] = useState<MacroTargetMode | null>(
     null
@@ -1006,12 +1005,7 @@ export default function SettingsScreen() {
         const importedDaily = importHealthReadings(date, readings, {
           force: options.force ?? true,
         });
-        if (!importedDaily) {
-          activities.forEach((activity) => {
-            removeEntry(activity.id);
-            addEntry(activity);
-          });
-        }
+        importHealthBurnEntries(activities, { force: options.force ?? true });
         const status = await garminService.markSynced();
         setGarminLastSyncedAt(status.lastSyncedAt);
         setGarminLastError(
@@ -1026,14 +1020,13 @@ export default function SettingsScreen() {
     },
     [
       activateHealthProvider,
-      addEntry,
       canSwitchToHealthProvider,
       garminAccessToken,
       garminService,
       importHealthReadings,
+      importHealthBurnEntries,
       isGarminOAuthConfigured,
       promptGarminSignIn,
-      removeEntry,
     ]
   );
 

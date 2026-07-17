@@ -320,14 +320,25 @@ export class GarminHealthService {
           activity.startTimeInSeconds
       ) ?? date;
     if (entryDate !== date) return null;
+    const durationMinutes = Math.round((activity.durationInSeconds ?? 0) / 60);
+    if (durationMinutes <= 0) return null;
+    const startedAtSeconds =
+      activity.activityStartTimeInSeconds ??
+      activity.summaryStartTimeInSeconds ??
+      activity.startTimeInSeconds;
 
     return {
       id: buildActivityId(activity, date),
       name: activityLabel(activity),
       date,
-      durationMinutes: Math.round((activity.durationInSeconds ?? 0) / 60),
+      durationMinutes,
       caloriesBurned,
-      createdAt: `${date}T23:59:59.000Z`,
+      createdAt: startedAtSeconds
+        ? new Date(startedAtSeconds * 1000).toISOString()
+        : `${date}T23:59:59.000Z`,
+      sourceType: 'synced_active_calories',
+      sourceName: 'Garmin',
+      syncedAt: new Date().toISOString(),
     };
   }
 

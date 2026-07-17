@@ -8,7 +8,7 @@ import { GoogleFitWebService } from './GoogleFitWebService';
 import { GarminHealthService, type GarminOAuthConfig } from './GarminHealthService';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
-import type { HealthReading } from '@/types';
+import type { BurnEntry, HealthReading } from '@/types';
 
 const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
@@ -78,6 +78,10 @@ async function importReadings(
   force: boolean
 ): Promise<boolean> {
   return Boolean(useBurnStore.getState().importHealthReadings(date, readings, { force }));
+}
+
+function importActivityEntries(entries: BurnEntry[], force: boolean): boolean {
+  return useBurnStore.getState().importHealthBurnEntries(entries, { force }).length > 0;
 }
 
 export class HealthAutoSyncService {
@@ -179,10 +183,19 @@ export class HealthAutoSyncService {
         return { provider: 'garmin', attempted: false, imported: false, error: null };
       }
 
-      const readings = await this.garminService.getCaloriesBurned(token, date);
-      const imported = await importReadings(date, readings, force);
+      const [readings, activities] = await Promise.all([
+        this.garminService.getCaloriesBurned(token, date),
+        this.garminService.getActivityBurnEntries(token, date),
+      ]);
+      const importedDaily = await importReadings(date, readings, force);
+      const importedActivities = importActivityEntries(activities, force);
       await this.garminService.markSynced();
-      return { provider: 'garmin', attempted: true, imported, error: null };
+      return {
+        provider: 'garmin',
+        attempted: true,
+        imported: importedDaily || importedActivities,
+        error: null,
+      };
     } catch (error) {
       await this.garminService.markError(error);
       return {
