@@ -146,10 +146,14 @@ describe('BurnRepository', () => {
     expect(repo.findDailyCaloriesByDateRange('2026-04-01', '2026-04-30')).toEqual([
       { date: '2026-04-08', caloriesBurned: 320 },
     ]);
-    expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY date'), [
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY entry.date'), [
       '2026-04-01',
       '2026-04-30',
     ]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining("entry.source_type = 'synced_active_calories'"),
+      expect.any(Array)
+    );
   });
 
   it('returns the earliest and latest burn dates', () => {

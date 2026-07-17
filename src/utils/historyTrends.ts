@@ -1,5 +1,6 @@
 import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food } from '@/types';
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
+import { isSyncedBurnChild } from '@/utils/burnEntries';
 
 export { dateOffset } from '@/utils/date';
 
@@ -129,6 +130,7 @@ export function calculateDailyTotals(
 
   for (const entry of burnEntries) {
     if (!burnedTotals.has(entry.date)) continue;
+    if (isSyncedBurnChild(entry, burnEntries)) continue;
     burnedTotals.set(
       entry.date,
       (burnedTotals.get(entry.date) ?? 0) + Math.round(entry.caloriesBurned)

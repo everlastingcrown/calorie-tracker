@@ -25,6 +25,10 @@ interface BurnState {
     readings: HealthReading[],
     options?: ImportHealthReadingsOptions
   ) => BurnEntry | null;
+  importHealthBurnEntries: (
+    entries: BurnEntry[],
+    options?: ImportHealthReadingsOptions
+  ) => BurnEntry[];
   removeEntry: (id: string) => void;
   loadWeeklyData: (endDate: string) => void;
   prefetchWeeklyData: (endDate: string) => void;
@@ -105,6 +109,13 @@ function findAllCalorieTotals(): DailyBurnTotal[] {
   const bounds = burnEntryStorage.findDateBounds();
   if (!bounds) return [];
   return burnEntryStorage.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
+}
+
+function mergeBurnEntries(existing: BurnEntry[], imported: BurnEntry[]): BurnEntry[] {
+  const importedIds = new Set(imported.map((entry) => entry.id));
+  return [...existing.filter((entry) => !importedIds.has(entry.id)), ...imported].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+  );
 }
 
 export const useBurnStore = create<BurnState>((set, get) => ({
@@ -221,6 +232,46 @@ export const useBurnStore = create<BurnState>((set, get) => ({
         : state.historyCalorieTotals,
     }));
     return entry;
+  },
+  importHealthBurnEntries: (entries, options = {}) => {
+    const imported = entries.filter((entry) => {
+      if (!isAutomaticHealthBurnEntryId(entry.id)) return false;
+      if (options.force) {
+        clearDeletedHealthBurnEntry(entry.id);
+        return true;
+      }
+      return !isDeletedHealthBurnEntry(entry.id);
+    });
+    if (!imported.length) return [];
+
+    for (const entry of imported) {
+      burnEntryStorage.delete(entry.id);
+      burnEntryStorage.create(entry);
+    }
+    refreshAndroidCalorieWidget();
+    set((state) => ({
+      entryCache: {},
+      weeklyEntryCache: {},
+      entries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDate(state.selectedDate)
+        : mergeBurnEntries(
+            state.entries ?? [],
+            imported.filter((entry) => entry.date === state.selectedDate)
+          ),
+      weeklyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+        : mergeBurnEntries(
+            state.weeklyEntries ?? [],
+            imported.filter((entry) => isInWeek(entry.date, state.selectedDate))
+          ),
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : mergeBurnEntries(state.historyEntries ?? [], imported),
+      historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+        ? findAllCalorieTotals()
+        : state.historyCalorieTotals,
+    }));
+    return imported;
   },
   removeEntry: (id) => {
     markHealthBurnEntryDeleted(id);

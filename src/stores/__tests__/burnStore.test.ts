@@ -455,6 +455,32 @@ describe('burnStore', () => {
     expect(useBurnStore.getState().entries).toHaveLength(1);
   });
 
+  it('upserts individual Garmin activity entries without recreating deleted activities', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+    const activity = {
+      ...entry('garmin-activity-run-1'),
+      name: 'Morning run',
+      caloriesBurned: 320,
+      sourceType: 'synced_active_calories' as const,
+      sourceName: 'Garmin',
+    };
+
+    expect(useBurnStore.getState().importHealthBurnEntries([activity])).toEqual([activity]);
+    expect(useBurnStore.getState().entries).toMatchObject([
+      { id: 'garmin-activity-run-1', name: 'Morning run', caloriesBurned: 320 },
+    ]);
+
+    useBurnStore.getState().removeEntry(activity.id);
+    expect(useBurnStore.getState().importHealthBurnEntries([activity])).toEqual([]);
+    expect(useBurnStore.getState().entries).toEqual([]);
+
+    expect(useBurnStore.getState().importHealthBurnEntries([activity], { force: true })).toEqual([
+      activity,
+    ]);
+  });
+
   it('records deleted native health entries before removing them', () => {
     const { useBurnStore } = loadBurnModules('android');
 

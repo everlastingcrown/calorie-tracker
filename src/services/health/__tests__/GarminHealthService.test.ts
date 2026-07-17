@@ -111,7 +111,10 @@ describe('GarminHealthService', () => {
         date: '2026-05-30',
         durationMinutes: 30,
         caloriesBurned: 320,
-        createdAt: '2026-05-30T23:59:59.000Z',
+        createdAt: '2026-05-30T07:00:00.000Z',
+        sourceType: 'synced_active_calories',
+        sourceName: 'Garmin',
+        syncedAt: expect.any(String),
       },
     ]);
   });
