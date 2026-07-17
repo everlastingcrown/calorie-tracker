@@ -1,0 +1,12 @@
+appId: com.calorietracker.app
+---
+- launchApp
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Open help & guides'
+    direction: DOWN
+- tapOn: 'Open help & guides'
+- assertVisible: 'Help & guides'
+- assertVisible: 'How Calorie Tracker works'
+- assertVisible: 'Log food and drinks'
