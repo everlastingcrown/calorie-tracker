@@ -1,3 +1,5 @@
+import type { HealthAutoSyncResult } from '@/services/health/HealthAutoSyncService';
+
 const HEALTH_SYNC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   year: 'numeric',
   month: 'short',
@@ -19,4 +21,19 @@ export function formatHealthSyncStatus(
   if (!connected) return 'Not connected.';
   if (lastSyncedAt) return `Synced ${formatHealthSyncDateTime(lastSyncedAt)}.`;
   return 'Ready to sync.';
+}
+
+export function formatManualHealthSyncResult(result: HealthAutoSyncResult): string {
+  const errors = result.results
+    .map((providerResult) => providerResult.error)
+    .filter((error): error is string => Boolean(error));
+
+  if (errors.length > 0) return `Health sync failed: ${errors.join(' ')}`;
+  if (result.results.some((providerResult) => providerResult.imported)) {
+    return 'Health data synced successfully.';
+  }
+  if (result.results.some((providerResult) => providerResult.attempted)) {
+    return 'Health sync complete. No new calorie burn data found for today.';
+  }
+  return 'No connected health app is ready to sync.';
 }
