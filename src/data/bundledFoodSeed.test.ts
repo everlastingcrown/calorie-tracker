@@ -33,6 +33,17 @@ describe('bundledFoodSeed', () => {
     expect(australianFood?.countryCode).toBe('AU');
   });
 
+  it('populates quality and confidence for every source serving', () => {
+    const servingSizes = bundledFoodSeed.flatMap((food) => food.servingSizes ?? []);
+
+    expect(servingSizes.length).toBeGreaterThan(0);
+    for (const serving of servingSizes) {
+      expect(['high', 'medium', 'low']).toContain(serving.quality);
+      expect(serving.confidence).toBeGreaterThanOrEqual(0);
+      expect(serving.confidence).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('does not duplicate food ids', () => {
     const ids = bundledFoodSeed.map((food) => food.id);
     expect(new Set(ids).size).toBe(ids.length);

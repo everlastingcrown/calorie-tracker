@@ -23,6 +23,8 @@ interface OpenFoodFactsProduct {
   serving_size?: string;
   countries?: string;
   countries_tags?: string[];
+  nutrition_grade?: string;
+  nutrition_grades?: string;
   nutriments?: OpenFoodFactsNutriments;
 }
 
@@ -90,6 +92,28 @@ function productCountryCode(product: OpenFoodFactsProduct): string | null {
   return null;
 }
 
+function servingDataQuality(product: OpenFoodFactsProduct): {
+  quality: 'high' | 'medium' | 'low';
+  confidence: number;
+} {
+  const nutriments = product.nutriments ?? {};
+  const macroValues = [
+    nutriments.proteins_100g,
+    nutriments.carbohydrates_100g,
+    nutriments.fat_100g,
+  ];
+  const populatedMacros = macroValues.filter(
+    (value) => typeof value === 'number' && Number.isFinite(value)
+  ).length;
+  const nutritionGrade = product.nutrition_grade?.trim() || product.nutrition_grades?.trim();
+
+  if (nutritionGrade || populatedMacros === macroValues.length) {
+    return { quality: 'high', confidence: 0.9 };
+  }
+  if (populatedMacros >= 2) return { quality: 'medium', confidence: 0.7 };
+  return { quality: 'low', confidence: 0.5 };
+}
+
 export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food | null {
   const barcode = product.code?.trim();
   const nutriments = product.nutriments ?? {};
@@ -114,6 +138,7 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
       : hasSourceServing
         ? { serving: servingQuantity }
         : null;
+  const servingQuality = servingDataQuality(product);
 
   return {
     id: `openfoodfacts-${barcode}`,
@@ -127,6 +152,18 @@ export function openFoodFactsProductToFood(product: OpenFoodFactsProduct): Food 
     servingUnit: normalizedServingUnit,
     servingDescription: product.serving_size?.trim() || null,
     servingWeightsG,
+    servingSizes: hasSourceServing
+      ? [
+          {
+            grams: servingQuantity,
+            quantity: servingUnit?.quantity ?? 1,
+            unit: servingUnit?.unit ?? null,
+            description: product.serving_size!.trim(),
+            source: 'openfoodfacts',
+            ...servingQuality,
+          },
+        ]
+      : null,
     barcode,
     source: 'openfoodfacts',
     countryCode: productCountryCode(product),
@@ -148,6 +185,8 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'serving_size',
       'countries',
       'countries_tags',
+      'nutrition_grade',
+      'nutrition_grades',
       'nutriments',
     ].join(',');
     const params = new URLSearchParams({
@@ -181,6 +220,8 @@ export class OpenFoodFactsService implements IFoodSearchService {
       'serving_size',
       'countries',
       'countries_tags',
+      'nutrition_grade',
+      'nutrition_grades',
       'nutriments',
     ].join(',');
     const response = await this.fetchJson<OpenFoodFactsProductResponse>(

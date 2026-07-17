@@ -31,6 +31,17 @@ describe('openFoodFactsProductToFood', () => {
       servingQuantity: 0.5,
       servingUnit: 'cup',
       servingWeightsG: { cup: 260 },
+      servingSizes: [
+        {
+          grams: 130,
+          quantity: 0.5,
+          unit: 'cup',
+          description: '0.5 cup (130 g)',
+          source: 'openfoodfacts',
+          quality: 'high',
+          confidence: 0.9,
+        },
+      ],
       barcode: '737628064502',
       source: 'openfoodfacts',
       countryCode: 'AU',
@@ -59,6 +70,37 @@ describe('openFoodFactsProductToFood', () => {
       servingUnit: 'serving',
       servingDescription: '1 bar (45 g)',
       servingWeightsG: { serving: 45 },
+      servingSizes: [
+        expect.objectContaining({
+          grams: 45,
+          quantity: 1,
+          unit: null,
+          quality: 'high',
+          confidence: 0.9,
+        }),
+      ],
+    });
+  });
+
+  it('uses nutrition grade and macro completeness to score serving quality', () => {
+    const gradedFood = openFoodFactsProductToFood({
+      ...mockProduct,
+      nutrition_grade: 'b',
+      nutriments: { 'energy-kcal_100g': 92 },
+    });
+    const partialMacroFood = openFoodFactsProductToFood({
+      ...mockProduct,
+      nutriments: {
+        'energy-kcal_100g': 92,
+        proteins_100g: 6,
+        carbohydrates_100g: 16,
+      },
+    });
+
+    expect(gradedFood?.servingSizes?.[0]).toMatchObject({ quality: 'high', confidence: 0.9 });
+    expect(partialMacroFood?.servingSizes?.[0]).toMatchObject({
+      quality: 'medium',
+      confidence: 0.7,
     });
   });
 });
