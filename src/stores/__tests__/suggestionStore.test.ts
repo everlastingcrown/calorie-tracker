@@ -1,9 +1,14 @@
 const mockDb = {};
 const mockFindByDate = jest.fn();
 const mockGetSuggestions = jest.fn();
+let mockPlatformOS = 'ios';
 
 jest.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: {
+    get OS() {
+      return mockPlatformOS;
+    },
+  },
 }));
 
 jest.mock('@/db/database', () => ({
@@ -22,12 +27,27 @@ jest.mock('@/db/repositories/PairingRepository', () => ({
   })),
 }));
 
+import { getDatabase } from '@/db/database';
 import { useSuggestionStore } from '../suggestionStore';
 
 describe('suggestionStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPlatformOS = 'ios';
     useSuggestionStore.setState({
+      activeMealType: null,
+      suggestions: [],
+      dismissedIds: [],
+    });
+  });
+
+  it('does not load suggestions on web', () => {
+    mockPlatformOS = 'web';
+
+    useSuggestionStore.getState().loadSuggestionsForMeal('usda-2090362', 'breakfast', '2026-05-17');
+
+    expect(getDatabase).not.toHaveBeenCalled();
+    expect(useSuggestionStore.getState()).toMatchObject({
       activeMealType: null,
       suggestions: [],
       dismissedIds: [],

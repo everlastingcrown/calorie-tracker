@@ -5,6 +5,8 @@ import { PairingRepository } from '@/db/repositories/PairingRepository';
 import { getDatabase } from '@/db/database';
 import type { FoodSuggestion } from '@/types';
 
+const platformOSKey: keyof typeof Platform = 'OS';
+
 interface SuggestionState {
   activeMealType: string | null;
   suggestions: FoodSuggestion[];
@@ -20,7 +22,7 @@ export const useSuggestionStore = create<SuggestionState>((set) => ({
   dismissedIds: [],
 
   loadSuggestionsForMeal: (foodId, mealType, date) => {
-    if (Platform.OS === 'web') return;
+    if (Platform[platformOSKey] === 'web') return;
     const db = getDatabase();
     const diaryRepo = new DiaryRepository(db);
     const existingFoodIds = diaryRepo
