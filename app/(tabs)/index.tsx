@@ -145,6 +145,7 @@ import {
   defaultServingUnit,
   formatServingAmount,
   formatServingQuantity,
+  foodDataQualityLabel,
   servingCalories,
   servingDescription,
   servingDescriptionQualityLabel,
@@ -1256,6 +1257,9 @@ export default function DiaryScreen() {
   const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
   const showLibraryOnlineSearchButton =
     trimmedLibraryFoodQuery.length > 0 && libraryFoodSourceFilter !== 'bundled';
+  const selectedLibraryFoodDataQuality = selectedLibraryFood
+    ? foodDataQualityLabel(selectedLibraryFood)
+    : null;
   const libraryFoodPreviewCalories =
     selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
       ? libraryServingGramsPerUnit != null
@@ -4740,6 +4744,18 @@ export default function DiaryScreen() {
                 <Text className="text-gray-400 text-sm mb-5">
                   {formatEnergy(selectedLibraryFood.caloriesPer100g, units)} per 100g
                 </Text>
+
+                {selectedLibraryFoodDataQuality && (
+                  <View
+                    className="self-start flex-row items-center bg-emerald-50 dark:bg-emerald-950 rounded-full px-3 py-1.5 mb-5"
+                    accessibilityLabel={`Data quality: ${selectedLibraryFoodDataQuality}`}
+                    testID="food-data-quality-indicator"
+                  >
+                    <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      Data quality: {selectedLibraryFoodDataQuality}
+                    </Text>
+                  </View>
+                )}
 
                 <TouchableOpacity
                   onPress={() => toggleFavoriteFood(selectedLibraryFood.id)}

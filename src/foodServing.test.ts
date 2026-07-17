@@ -7,6 +7,7 @@ import {
   servingCalories,
   servingDescription,
   servingDescriptionQualityLabel,
+  foodDataQualityLabel,
   servingQualityLabelForUnit,
   servingQuantityFromGrams,
   servingQuantityToGrams,
@@ -237,6 +238,25 @@ describe('availableServingUnitOptions', () => {
 });
 
 describe('serving display helpers', () => {
+  it('describes the best available food data quality', () => {
+    expect(
+      foodDataQualityLabel({
+        servingSizes: [
+          { grams: 30, quantity: 1, unit: null, description: '1 piece', quality: 'medium' },
+          {
+            grams: 60,
+            quantity: 1,
+            unit: null,
+            description: '1 serving',
+            quality: 'high',
+            confidence: 0.9,
+          },
+        ],
+      })
+    ).toBe('High · 90% confidence');
+    expect(foodDataQualityLabel({ servingSizes: null })).toBeNull();
+  });
+
   it('formats diary entries in the selected serving unit when present', () => {
     expect(formatServingAmount({ servingQuantity: 1.5, servingUnit: 'cup', quantityG: 180 })).toBe(
       '1.5 cup'

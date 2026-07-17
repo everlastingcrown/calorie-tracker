@@ -12,4 +12,9 @@ function countryCodeForSeedFood(food: Food): string | null {
 export const bundledFoodSeed: Food[] = (seedFoods as Food[]).map((food) => ({
   ...food,
   countryCode: countryCodeForSeedFood(food),
+  servingSizes: food.servingSizes?.map((serving) => ({
+    ...serving,
+    quality: serving.quality ?? 'high',
+    confidence: serving.confidence ?? 0.95,
+  })),
 }));

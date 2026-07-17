@@ -41,6 +41,25 @@ function sourceServingQualityLabel(serving: FoodServingSize): string {
   return `${serving.quality === 'high' ? 'High confidence' : serving.quality === 'medium' ? 'Medium confidence' : 'Estimated'}${confidence}`;
 }
 
+export function foodDataQualityLabel(food: Pick<Food, 'servingSizes'>): string | null {
+  const qualityRank = { high: 3, medium: 2, low: 1 };
+  const bestServing = (food.servingSizes ?? [])
+    .filter((serving) => serving.quality != null)
+    .sort((a, b) => {
+      const rankDifference = qualityRank[b.quality!] - qualityRank[a.quality!];
+      if (rankDifference !== 0) return rankDifference;
+      return (b.confidence ?? 0) - (a.confidence ?? 0);
+    })[0];
+
+  if (!bestServing?.quality) return null;
+  const quality = bestServing.quality[0].toUpperCase() + bestServing.quality.slice(1);
+  const confidence =
+    bestServing.confidence != null
+      ? ` · ${Math.round(bestServing.confidence * 100)}% confidence`
+      : '';
+  return `${quality}${confidence}`;
+}
+
 export const SERVING_CONVERSION_REFERENCES: ServingReference[] = [
   { patterns: [/flour/], grams: { cup: 120, tbsp: 7.5, tsp: 2.5 } },
   { patterns: [/sugar/], grams: { cup: 200, tbsp: 12.5, tsp: 4.2 } },
