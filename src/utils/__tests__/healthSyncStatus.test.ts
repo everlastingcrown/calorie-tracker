@@ -1,4 +1,8 @@
-import { formatHealthSyncDateTime, formatHealthSyncStatus } from '../healthSyncStatus';
+import {
+  formatHealthSyncDateTime,
+  formatHealthSyncStatus,
+  formatManualHealthSyncResult,
+} from '../healthSyncStatus';
 
 describe('health sync status formatting', () => {
   afterEach(() => {
@@ -34,5 +38,31 @@ describe('health sync status formatting', () => {
     );
     expect(formatHealthSyncStatus(false, '2026-06-08T09:45:12.000Z', null)).toBe('Not connected.');
     expect(formatHealthSyncStatus(true, null, null)).toBe('Ready to sync.');
+  });
+
+  it('summarizes manual health sync results for the user', () => {
+    expect(
+      formatManualHealthSyncResult({
+        skipped: false,
+        results: [{ provider: 'google_fit', attempted: true, imported: true, error: null }],
+      })
+    ).toBe('Health data synced successfully.');
+    expect(
+      formatManualHealthSyncResult({
+        skipped: false,
+        results: [{ provider: 'garmin', attempted: true, imported: false, error: null }],
+      })
+    ).toBe('Health sync complete. No new calorie burn data found for today.');
+    expect(formatManualHealthSyncResult({ skipped: false, results: [] })).toBe(
+      'No connected health app is ready to sync.'
+    );
+    expect(
+      formatManualHealthSyncResult({
+        skipped: false,
+        results: [
+          { provider: 'google_fit', attempted: true, imported: false, error: 'Permission denied.' },
+        ],
+      })
+    ).toBe('Health sync failed: Permission denied.');
   });
 });

@@ -120,6 +120,19 @@ describe('HealthAutoSyncService', () => {
     expect(getExistingGoogleNativeAccessToken).not.toHaveBeenCalled();
   });
 
+  it('returns safely without native credential storage on web', async () => {
+    const result = await new HealthAutoSyncService(
+      googleFitService as never,
+      garminService as never,
+      nativeHealthService,
+      'web'
+    ).syncConnectedHealthApps({ force: true });
+
+    expect(result).toEqual({ skipped: false, results: [] });
+    expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+    expect(garminService.getStatus).not.toHaveBeenCalled();
+  });
+
   it('imports Google Fit calories with an existing native token', async () => {
     (getExistingGoogleNativeAccessToken as jest.Mock).mockResolvedValue({
       accessToken: 'fit-token',

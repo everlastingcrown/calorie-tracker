@@ -95,6 +95,10 @@ export class HealthAutoSyncService {
   async syncConnectedHealthApps(
     options: HealthAutoSyncOptions = {}
   ): Promise<HealthAutoSyncResult> {
+    if (this.platform === 'web') {
+      return { skipped: false, results: [] };
+    }
+
     const now = new Date();
     const status = await readAutoSyncStatus();
     if (!options.force && !shouldSync(status, now)) {

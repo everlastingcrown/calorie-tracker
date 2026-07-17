@@ -36,6 +36,7 @@ import {
 } from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
+import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService, type ImportMode } from '@/services/import/ImportService';
@@ -61,7 +62,7 @@ import {
   type TargetCalculatorResult,
   type TargetCalculatorSex,
 } from '@/utils/calorieTargets';
-import { formatHealthSyncStatus } from '@/utils/healthSyncStatus';
+import { formatHealthSyncStatus, formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
 import {
   FOOD_COUNTRY_OPTIONS,
@@ -461,6 +462,8 @@ export default function SettingsScreen() {
   const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
   const [garminLastError, setGarminLastError] = useState<string | null>(null);
   const [garminSyncing, setGarminSyncing] = useState(false);
+  const [manualHealthSyncing, setManualHealthSyncing] = useState(false);
+  const [manualHealthSyncMessage, setManualHealthSyncMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(getInitialOnlineState);
   const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
     null
@@ -1056,6 +1059,21 @@ export default function SettingsScreen() {
     },
     [driveStatus.lastSyncedAt, handleGoogleSignIn]
   );
+
+  const handleManualHealthSync = useCallback(async () => {
+    setManualHealthSyncing(true);
+    setManualHealthSyncMessage(null);
+    try {
+      const result = await new HealthAutoSyncService().syncConnectedHealthApps({ force: true });
+      setManualHealthSyncMessage(formatManualHealthSyncResult(result));
+    } catch (error) {
+      setManualHealthSyncMessage(
+        `Health sync failed: ${error instanceof Error ? error.message : 'Please try again.'}`
+      );
+    } finally {
+      setManualHealthSyncing(false);
+    }
+  }, []);
 
   const handleDriveSignOut = useCallback(async () => {
     const service = new GoogleDriveSyncService(getDatabase());
@@ -1903,6 +1921,40 @@ export default function SettingsScreen() {
           Active health sync provider:{' '}
           {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
         </Text>
+
+        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Health data sync
+          </Text>
+          <Text className="text-xs text-gray-400 mb-3">
+            Fetch today&apos;s calorie burn from your active health provider.
+          </Text>
+          {manualHealthSyncMessage ? (
+            <Text
+              className="text-xs text-gray-400 mb-3"
+              accessibilityLiveRegion="polite"
+              testID="manual-health-sync-status"
+            >
+              {manualHealthSyncMessage}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={handleManualHealthSync}
+            disabled={manualHealthSyncing}
+            className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="button"
+            accessibilityLabel="Sync health data now"
+          >
+            <View className="flex-row items-center justify-center">
+              {manualHealthSyncing ? (
+                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+              ) : null}
+              <Text className="text-white font-semibold text-base">
+                {manualHealthSyncing ? 'Syncing...' : 'Sync Now'}
+              </Text>
+            </View>
+          </Pressable>
+        </View>
 
         {(Platform.OS === 'android' || Platform.OS === 'web') && (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
