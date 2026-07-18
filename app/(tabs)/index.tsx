@@ -88,6 +88,7 @@ import {
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   getAddRadialActionFromFabPoint,
   getAddRadialActionFromPoint,
+  getAddRadialReleaseAction,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
 import {
@@ -1629,15 +1630,12 @@ export default function DiaryScreen() {
     [updateAddRadialHover]
   );
 
-  const handleAddButtonPressOut = useCallback(
-    (event: GestureResponderEvent) => {
-      if (Platform.OS === 'web') return;
-      if (!addRadialMenuOpenRef.current) return;
+  const handleAddButtonPressOut = useCallback(() => {
+    if (Platform.OS === 'web') return;
+    if (!addRadialMenuOpenRef.current) return;
 
-      performAddRadialAction(updateAddRadialHover(event));
-    },
-    [performAddRadialAction, updateAddRadialHover]
-  );
+    performAddRadialAction(getAddRadialReleaseAction(addRadialActiveActionRef.current));
+  }, [performAddRadialAction]);
 
   const handleAddRadialOptionPress = useCallback(
     (action: AddRadialAction) => {
@@ -3824,11 +3822,12 @@ export default function DiaryScreen() {
       <Pressable
         onPress={handleAddButtonPress}
         onLongPress={handleAddButtonLongPress}
-        onResponderMove={handleAddButtonPressMove}
         onPressOut={handleAddButtonPressOut}
         {...(Platform.OS === 'web'
           ? ({ onMouseDown: handleAddButtonWebMouseDown } as Record<string, unknown>)
-          : {})}
+          : // Pressable replaces onResponderMove internally. Its onPressMove hook runs before
+            // press-retention checks, so an outside move clears the active action before onPressOut.
+            ({ onPressMove: handleAddButtonPressMove } as Record<string, unknown>))}
         delayLongPress={350}
         pressRetentionOffset={{
           top: ADD_RADIAL_PRESS_RETENTION_OFFSET,
