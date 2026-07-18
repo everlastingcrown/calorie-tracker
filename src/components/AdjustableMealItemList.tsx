@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { AdjustableMealItem } from '@/adjustableMealItems';
 import {
@@ -25,8 +26,21 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
   unitLabelPrefix,
   excludedContext,
 }: Props<T>) {
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
+  const itemKey = (item: T, index: number) => `${item.food.id}-${index}`;
   const updateItem = (index: number, update: (item: T) => T) =>
     onChange(items.map((item, itemIndex) => (itemIndex === index ? update(item) : item)));
+  const commitQuantityDraft = (item: T, index: number) => {
+    const key = itemKey(item, index);
+    const quantityStr = quantityDrafts[key];
+    if (quantityStr == null) return;
+    updateItem(index, (current) => ({ ...current, quantityStr }));
+    setQuantityDrafts((drafts) => {
+      const nextDrafts = { ...drafts };
+      delete nextDrafts[key];
+      return nextDrafts;
+    });
+  };
 
   return (
     <View>
@@ -47,10 +61,14 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
             <TextInput
               className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
               style={{ width: 72 }}
-              value={item.quantityStr}
+              value={quantityDrafts[itemKey(item, index)] ?? item.quantityStr}
               onChangeText={(quantityStr) =>
-                updateItem(index, (current) => ({ ...current, quantityStr }))
+                setQuantityDrafts((drafts) => ({
+                  ...drafts,
+                  [itemKey(item, index)]: quantityStr,
+                }))
               }
+              onBlur={() => commitQuantityDraft(item, index)}
               keyboardType="numeric"
               returnKeyType="done"
               accessibilityLabel={quantityLabel(item)}

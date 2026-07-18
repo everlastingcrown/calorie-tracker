@@ -104,6 +104,24 @@ test.describe('Quick Add Meal', () => {
     await twoSlices.click();
     await expect(oneSlice).not.toHaveClass(/bg-emerald-500/);
     await expect(twoSlices).toHaveClass(/bg-emerald-500/);
+    const toastQuantity = page.getByRole('textbox', {
+      name: /repeat quantity for quick meal toast/i,
+    });
+    await expect(toastQuantity).toHaveValue('0.5');
+    await toastQuantity.click();
+    await toastQuantity.press('End');
+    await toastQuantity.press('Backspace');
+    await toastQuantity.press('Backspace');
+    await expect(toastQuantity).toHaveValue('0');
+    await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
+    await toastQuantity.pressSequentially('.5');
+    await toastQuantity.press('Backspace');
+    await toastQuantity.press('Backspace');
+    await toastQuantity.press('Backspace');
+    await expect(toastQuantity).toHaveValue('');
+    await toastQuantity.pressSequentially('0.5');
+    await toastQuantity.press('Tab');
+    await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
     await page.getByRole('button', { name: /remove quick meal toast from repeated meal/i }).click();
     await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
     await expect(
