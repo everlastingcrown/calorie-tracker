@@ -109,6 +109,13 @@ test.describe('Quick Add Meal', () => {
     await expect(
       page.getByRole('button', { name: /include quick meal toast in repeated meal/i })
     ).toBeVisible();
+    await page.getByRole('button', { name: /include quick meal toast in repeated meal/i }).click();
+    await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /repeat quantity for quick meal toast/i })
+    ).toHaveValue('1');
+    await page.getByRole('button', { name: /remove quick meal toast from repeated meal/i }).click();
+    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
     await page.getByRole('button', { name: /add repeated meal to diary/i }).click();
 
     const breakfastSection = page.getByTestId('meal-section-breakfast');

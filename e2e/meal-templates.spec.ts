@@ -217,15 +217,19 @@ test.describe('Meal templates', () => {
     await itemQuantityInput.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await itemQuantityInput.press('0');
     await expect(itemQuantityInput).toHaveValue('0');
-    await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
-    await expect(page.getByRole('button', { name: /^add to diary$/i })).toBeEnabled();
+    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /include template protein bar in saved meal/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^add to diary$/i })).toBeDisabled();
     await itemQuantityInput.pressSequentially('.5');
     await expect(itemQuantityInput).toHaveValue('0.5');
+    await expect(page.getByRole('button', { name: /^add to diary$/i })).toBeEnabled();
     await expect(page.getByText('Total: 90 kcal')).toBeVisible();
     await itemQuantityInput.press('Backspace');
     await itemQuantityInput.press('Backspace');
     await expect(itemQuantityInput).toHaveValue('0');
-    await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
+    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
     await itemQuantityInput.pressSequentially('.5');
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
