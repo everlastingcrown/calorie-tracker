@@ -74,6 +74,14 @@ export function getAddRadialActionFromFabPoint({
   );
 }
 
+export function getAddRadialReleaseAction(
+  activeAction: AddRadialAction | null
+): AddRadialAction | null {
+  // Android Pressable release events can report coordinates at the original press target.
+  // onPressMove keeps this action current, so the visible highlight is the release contract.
+  return activeAction;
+}
+
 export function getAddRadialActionFromPoint({
   pageX,
   pageY,

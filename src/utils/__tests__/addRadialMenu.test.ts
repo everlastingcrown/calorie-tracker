@@ -7,6 +7,7 @@ import {
   ADD_RADIAL_OPTIONS,
   getAddRadialActionFromFabPoint,
   getAddRadialActionFromPoint,
+  getAddRadialReleaseAction,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
 
@@ -98,6 +99,11 @@ describe('add radial menu hit testing', () => {
         locationY: ADD_RADIAL_FAB_SIZE / 2,
       })
     ).toBeNull();
+  });
+
+  it('releases the currently highlighted Android action', () => {
+    expect(getAddRadialReleaseAction('scan')).toBe('scan');
+    expect(getAddRadialReleaseAction(null)).toBeNull();
   });
 
   it('selects an option at the edge of its release radius', () => {
