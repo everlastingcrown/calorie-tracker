@@ -1,5 +1,12 @@
 import type { DiaryEntry, Food } from './types';
-import { handleConfirmEatAgain, recentMealGroups, selectGroupToRepeat } from './eatAgain';
+import {
+  handleConfirmEatAgain,
+  recentMealGroups,
+  selectEatAgainServingOption,
+  selectGroupToRepeat,
+  toggleEatAgainItemIncluded,
+} from './eatAgain';
+import { availableServingUnitOptions } from './foodServing';
 
 function food(
   id: string,
@@ -115,10 +122,10 @@ describe('selectGroupToRepeat', () => {
       '2026-05-10'
     );
 
-    expect(selectGroupToRepeat(group)).toEqual({
+    expect(selectGroupToRepeat(group)).toMatchObject({
       items: [
-        { entry: group.entries[0], quantityStr: '100', unit: 'g' },
-        { entry: group.entries[1], quantityStr: '100', unit: 'g' },
+        { entry: group.entries[0], quantityStr: '100', unit: 'g', servingOptionKey: 'g' },
+        { entry: group.entries[1], quantityStr: '100', unit: 'g', servingOptionKey: 'g' },
       ],
       targetMealType: 'breakfast',
       step: 'confirm',
@@ -160,8 +167,13 @@ describe('selectGroupToRepeat', () => {
       '2026-05-10'
     );
 
-    expect(selectGroupToRepeat(group).items).toEqual([
-      { entry: group.entries[0], quantityStr: '1.5', unit: 'serving' },
+    expect(selectGroupToRepeat(group).items).toMatchObject([
+      {
+        entry: group.entries[0],
+        quantityStr: '1.5',
+        unit: 'serving',
+        servingOptionKey: 'serving',
+      },
     ]);
   });
 
@@ -184,6 +196,56 @@ describe('selectGroupToRepeat', () => {
 
     expect(selectGroupToRepeat(group).items[0].quantityStr).toBe(expected);
   });
+
+  it('selects exactly one named non-gram serving option', () => {
+    const portionFood: Food = {
+      ...food('portions', 200, 'Portions'),
+      source: 'branded_database',
+      servingSizes: [
+        { description: '1 small bowl', grams: 30, quantity: 1, unit: 'serving' },
+        { description: '1 large bowl', grams: 60, quantity: 1, unit: 'serving' },
+      ],
+    };
+    const [group] = recentMealGroups(
+      [
+        {
+          ...entry('portion-entry', '2026-05-09', 'breakfast', 'portions', 30),
+          servingQuantity: 1,
+          servingUnit: 'serving',
+        },
+      ],
+      new Map([['portions', portionFood]]),
+      '2026-05-10'
+    );
+    const item = selectGroupToRepeat(group).items[0];
+    const options = availableServingUnitOptions(portionFood);
+
+    expect(options.filter((option) => option.key === item.servingOptionKey)).toHaveLength(1);
+    expect(options.find((option) => option.key === item.servingOptionKey)?.label).toBe(
+      '1 small bowl'
+    );
+
+    const changed = selectEatAgainServingOption(item, options[1]);
+    expect(changed.servingOptionKey).toBe(options[1].key);
+    expect(options.filter((option) => option.key === changed.servingOptionKey)).toHaveLength(1);
+    expect(changed.quantityStr).toBe('0.5');
+  });
+
+  it('keeps a zero-amount item available to include again', () => {
+    const [group] = recentMealGroups(
+      [entry('eggs-entry', '2026-05-09', 'breakfast', 'eggs', 100)],
+      new Map([['eggs', food('eggs', 150)]]),
+      '2026-05-10'
+    );
+    const item = selectGroupToRepeat(group).items[0];
+
+    const excluded = toggleEatAgainItemIncluded(item);
+    expect(excluded).toMatchObject({ entry: item.entry, quantityStr: '0' });
+    expect(toggleEatAgainItemIncluded(excluded)).toMatchObject({
+      entry: item.entry,
+      quantityStr: '100',
+    });
+  });
 });
 
 describe('handleConfirmEatAgain', () => {
@@ -202,10 +264,10 @@ describe('handleConfirmEatAgain', () => {
   it('creates new diary entries for valid repeated items', () => {
     let nextId = 1;
     const entries = handleConfirmEatAgain({
-      items: [
-        { entry: group.entries[0], quantityStr: '130.5', unit: 'g' },
-        { entry: group.entries[1], quantityStr: '80', unit: 'g' },
-      ],
+      items: selectGroupToRepeat(group).items.map((item, index) => ({
+        ...item,
+        quantityStr: index === 0 ? '130.5' : '80',
+      })),
       selectedDate: '2026-05-10',
       targetMealType: 'lunch',
       now: '2026-05-10T12:00:00.000Z',
@@ -250,7 +312,10 @@ describe('handleConfirmEatAgain', () => {
     );
 
     const [repeatedEntry] = handleConfirmEatAgain({
-      items: [{ entry: servingGroup.entries[0], quantityStr: '1.5', unit: 'serving' }],
+      items: selectGroupToRepeat(servingGroup).items.map((item) => ({
+        ...item,
+        quantityStr: '1.5',
+      })),
       selectedDate: '2026-05-10',
       targetMealType: 'snack',
       now: '2026-05-10T12:00:00.000Z',
@@ -296,10 +361,10 @@ describe('handleConfirmEatAgain', () => {
 
     expect(
       handleConfirmEatAgain({
-        items: [
-          { entry: group.entries[0], quantityStr: '0', unit: 'g' },
-          { entry: group.entries[1], quantityStr: 'not-a-number', unit: 'g' },
-        ],
+        items: selectGroupToRepeat(group).items.map((item, index) => ({
+          ...item,
+          quantityStr: index === 0 ? '0' : 'not-a-number',
+        })),
         selectedDate: '2026-05-10',
         targetMealType: 'dinner',
         now: '2026-05-10T12:00:00.000Z',
