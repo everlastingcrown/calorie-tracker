@@ -1,10 +1,12 @@
-import type { DiaryEntry, Food, ServingUnit } from './types';
+import type { DiaryEntry, Food } from './types';
 import {
-  defaultServingQuantity,
-  defaultServingUnit,
-  formatServingQuantity,
-  servingQuantityToGrams,
-} from './foodServing';
+  adjustableMealItemFromFood,
+  adjustableMealItemToGrams,
+  convertAdjustableMealItemUnit,
+  toggleAdjustableMealItemIncluded,
+  type AdjustableMealItem,
+} from './adjustableMealItems';
+import type { ServingUnitOption } from './foodServing';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -18,21 +20,8 @@ export interface RecentMealGroup {
   totalCalories: number;
 }
 
-export interface EatAgainItem {
+export interface EatAgainItem extends AdjustableMealItem {
   entry: EnrichedEntry;
-  quantityStr: string;
-  unit: ServingUnit;
-}
-
-function servingQuantityStringForEntry(entry: EnrichedEntry): string {
-  if (entry.servingQuantity != null && entry.servingQuantity > 0) {
-    return formatServingQuantity(entry.servingQuantity);
-  }
-  return formatServingQuantity(defaultServingQuantity(entry.food));
-}
-
-function servingUnitForEntry(entry: EnrichedEntry): ServingUnit {
-  return entry.servingUnit ?? defaultServingUnit(entry.food);
 }
 
 export function recentMealGroups(
@@ -75,8 +64,12 @@ export function selectGroupToRepeat(group: RecentMealGroup): {
   return {
     items: group.entries.map((entry) => ({
       entry,
-      quantityStr: servingQuantityStringForEntry(entry),
-      unit: servingUnitForEntry(entry),
+      ...adjustableMealItemFromFood(
+        entry.food,
+        entry.servingQuantity != null ? entry.quantityG : undefined,
+        entry.servingUnit,
+        entry.servingQuantity
+      ),
     })),
     targetMealType: group.mealType,
     step: 'confirm',
@@ -100,25 +93,30 @@ export function handleConfirmEatAgain({
     const servingQuantity = parseFloat(quantityStr);
     return !isNaN(servingQuantity) && servingQuantity > 0;
   });
-  return validItems.map(({ entry, quantityStr, unit }) => {
+  return validItems.map((item) => {
+    const { entry, quantityStr, unit } = item;
     const servingQuantity = parseFloat(quantityStr);
-    const servingUnit = unit ?? defaultServingUnit(entry.food);
+    const quantityG = adjustableMealItemToGrams(item);
     return {
       id: generateId(),
       foodId: entry.foodId,
       date: selectedDate,
       mealType: targetMealType,
-      quantityG: servingQuantityToGrams({
-        foodName: entry.food.name,
-        quantity: servingQuantity,
-        unit: servingUnit,
-        servingSizeG: entry.food.servingSizeG,
-        servingUnit: entry.food.servingUnit,
-        servingWeightsG: entry.food.servingWeightsG,
-      }),
+      quantityG: quantityG!,
       servingQuantity,
-      servingUnit,
+      servingUnit: unit,
       createdAt: now,
     };
   });
+}
+
+export function selectEatAgainServingOption(
+  item: EatAgainItem,
+  option: ServingUnitOption
+): EatAgainItem {
+  return convertAdjustableMealItemUnit(item, option);
+}
+
+export function toggleEatAgainItemIncluded(item: EatAgainItem): EatAgainItem {
+  return toggleAdjustableMealItemIncluded(item);
 }

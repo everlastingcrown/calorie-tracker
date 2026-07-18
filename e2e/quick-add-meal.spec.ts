@@ -38,8 +38,26 @@ test.describe('Quick Add Meal', () => {
               servingSizeG: 40,
               servingQuantity: 1,
               servingUnit: 'serving',
+              servingSizes: [
+                {
+                  description: '1 slice (40 g)',
+                  grams: 40,
+                  quantity: 1,
+                  unit: 'serving',
+                  quality: 'high',
+                  confidence: 1,
+                },
+                {
+                  description: '2 slices (80 g)',
+                  grams: 80,
+                  quantity: 1,
+                  unit: 'serving',
+                  quality: 'high',
+                  confidence: 1,
+                },
+              ],
               barcode: null,
-              source: 'user',
+              source: 'branded_database',
               createdAt: `${previousDate}T07:00:00.000Z`,
             },
           ])
@@ -79,6 +97,13 @@ test.describe('Quick Add Meal', () => {
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
     await page.getByText(/Quick Meal Oats \(150 g\).*Quick Meal Toast \(1 serving\)/).click();
     await expect(page.getByText('Confirm', { exact: true })).toBeVisible();
+    const oneSlice = page.getByRole('button', { name: /repeat quantity unit 1 slice/i });
+    const twoSlices = page.getByRole('button', { name: /repeat quantity unit 2 slices/i });
+    await expect(oneSlice).toHaveClass(/bg-emerald-500/);
+    await expect(twoSlices).not.toHaveClass(/bg-emerald-500/);
+    await twoSlices.click();
+    await expect(oneSlice).not.toHaveClass(/bg-emerald-500/);
+    await expect(twoSlices).toHaveClass(/bg-emerald-500/);
     await page.getByRole('button', { name: /remove quick meal toast from repeated meal/i }).click();
     await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
     await expect(
