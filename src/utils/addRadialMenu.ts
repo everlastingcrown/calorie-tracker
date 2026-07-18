@@ -38,12 +38,12 @@ type AddRadialPoint = {
   height: number;
 };
 
-export function getAddRadialActionFromPoint({
-  pageX,
-  pageY,
-  width,
-  height,
-}: AddRadialPoint): AddRadialAction | null {
+type AddRadialFabPoint = {
+  locationX: number;
+  locationY: number;
+};
+
+function getNearestAddRadialAction(pointX: number, pointY: number): AddRadialAction | null {
   let nearestAction: AddRadialAction | null = null;
   let nearestDistance = Number.POSITIVE_INFINITY;
 
@@ -51,9 +51,9 @@ export function getAddRadialActionFromPoint({
     AddRadialAction,
     (typeof ADD_RADIAL_OPTIONS)[AddRadialAction],
   ][]) {
-    const centerX = width - position.right - ADD_RADIAL_FAB_SIZE / 2;
-    const centerY = height - position.bottom - ADD_RADIAL_FAB_SIZE / 2;
-    const distance = Math.hypot(pageX - centerX, pageY - centerY);
+    const centerX = ADD_RADIAL_FAB_EDGE_OFFSET - position.right;
+    const centerY = ADD_RADIAL_FAB_EDGE_OFFSET - position.bottom;
+    const distance = Math.hypot(pointX - centerX, pointY - centerY);
 
     if (distance <= ADD_RADIAL_OPTION_RADIUS && distance < nearestDistance) {
       nearestAction = action;
@@ -62,4 +62,26 @@ export function getAddRadialActionFromPoint({
   }
 
   return nearestAction;
+}
+
+export function getAddRadialActionFromFabPoint({
+  locationX,
+  locationY,
+}: AddRadialFabPoint): AddRadialAction | null {
+  return getNearestAddRadialAction(
+    locationX - ADD_RADIAL_FAB_SIZE / 2,
+    locationY - ADD_RADIAL_FAB_SIZE / 2
+  );
+}
+
+export function getAddRadialActionFromPoint({
+  pageX,
+  pageY,
+  width,
+  height,
+}: AddRadialPoint): AddRadialAction | null {
+  const fabCenterX = width - ADD_RADIAL_FAB_EDGE_OFFSET - ADD_RADIAL_FAB_SIZE / 2;
+  const fabCenterY = height - ADD_RADIAL_FAB_EDGE_OFFSET - ADD_RADIAL_FAB_SIZE / 2;
+
+  return getNearestAddRadialAction(pageX - fabCenterX, pageY - fabCenterY);
 }

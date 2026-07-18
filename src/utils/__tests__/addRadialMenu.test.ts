@@ -5,6 +5,7 @@ import {
   ADD_RADIAL_OPTION_RADIUS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_OPTIONS,
+  getAddRadialActionFromFabPoint,
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
@@ -27,6 +28,15 @@ function optionCenter(action: AddRadialAction) {
     height,
     pageX: width - position.right - ADD_RADIAL_FAB_SIZE / 2,
     pageY: height - position.bottom - ADD_RADIAL_FAB_SIZE / 2,
+  };
+}
+
+function optionCenterFromFab(action: AddRadialAction) {
+  const position = ADD_RADIAL_OPTIONS[action];
+
+  return {
+    locationX: ADD_RADIAL_FAB_SIZE / 2 + ADD_RADIAL_FAB_EDGE_OFFSET - position.right,
+    locationY: ADD_RADIAL_FAB_SIZE / 2 + ADD_RADIAL_FAB_EDGE_OFFSET - position.bottom,
   };
 }
 
@@ -72,6 +82,22 @@ describe('add radial menu hit testing', () => {
 
   it('selects scan at the scan option center', () => {
     expect(getAddRadialActionFromPoint(optionCenter('scan'))).toBe('scan');
+  });
+
+  it.each<AddRadialAction>(['quick_add', 'quick_add_meal', 'scan', 'exercise'])(
+    'selects %s from Android touch coordinates relative to the add button',
+    (action) => {
+      expect(getAddRadialActionFromFabPoint(optionCenterFromFab(action))).toBe(action);
+    }
+  );
+
+  it('clears the Android hover when the touch moves off an option', () => {
+    expect(
+      getAddRadialActionFromFabPoint({
+        locationX: ADD_RADIAL_FAB_SIZE / 2,
+        locationY: ADD_RADIAL_FAB_SIZE / 2,
+      })
+    ).toBeNull();
   });
 
   it('selects an option at the edge of its release radius', () => {

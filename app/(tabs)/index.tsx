@@ -85,6 +85,7 @@ import {
 import {
   ADD_RADIAL_OPTIONS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
+  getAddRadialActionFromFabPoint,
   getAddRadialActionFromPoint,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
@@ -293,6 +294,21 @@ function getGesturePagePoint(event: GestureResponderEvent) {
   }
 
   return { pageX: nextPageX, pageY: nextPageY };
+}
+
+function getGestureLocalPoint(event: GestureResponderEvent) {
+  const { changedTouches, locationX, locationY, touches } = event.nativeEvent;
+  const touchPoint = touches?.[0] ?? changedTouches?.[0];
+  const nextLocationX =
+    typeof touchPoint?.locationX === 'number' ? touchPoint.locationX : locationX;
+  const nextLocationY =
+    typeof touchPoint?.locationY === 'number' ? touchPoint.locationY : locationY;
+
+  if (typeof nextLocationX !== 'number' || typeof nextLocationY !== 'number') {
+    return null;
+  }
+
+  return { locationX: nextLocationX, locationY: nextLocationY };
 }
 
 function formatDateLabel(date: string, today: string): string {
@@ -1552,10 +1568,8 @@ export default function DiaryScreen() {
   }, [openFoodSearchModal, params.quickAdd]);
 
   const updateAddRadialHover = useCallback((event: GestureResponderEvent) => {
-    const point = getGesturePagePoint(event);
-    const windowSize = Dimensions.get('window');
-    const nextAction =
-      point !== null ? getAddRadialActionFromPoint({ ...point, ...windowSize }) : null;
+    const localPoint = getGestureLocalPoint(event);
+    const nextAction = localPoint ? getAddRadialActionFromFabPoint(localPoint) : null;
 
     addRadialActiveActionRef.current = nextAction;
     setAddRadialActiveAction(nextAction);
@@ -1617,6 +1631,14 @@ export default function DiaryScreen() {
   const handleAddButtonLongPress = useCallback(
     (event: GestureResponderEvent) => {
       if (Platform.OS === 'web' && addRadialMenuOpenRef.current) return;
+
+      if (Platform.OS !== 'web') {
+        suppressNextAddButtonPressRef.current = true;
+        addRadialMenuOpenRef.current = true;
+        setShowAddRadialMenu(true);
+        updateAddRadialHover(event);
+        return;
+      }
 
       const point = getGesturePagePoint(event);
       if (point) {
