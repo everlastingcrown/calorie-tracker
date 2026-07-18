@@ -447,6 +447,24 @@ test.describe('Diary food database search', () => {
       /bg-emerald-500/
     );
 
+    await page.getByRole('button', { name: /library food unit large bar/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+    await page.getByRole('textbox', { name: /library food quantity/i }).fill('3');
+
+    await page.getByRole('button', { name: /library food unit small bar/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+
+    await page.getByRole('button', { name: /library food unit large bar/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('3');
+
+    await page.getByText('‹ Back').click();
+    await page.getByRole('button', { name: /select remembered serving snack/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+    await page.getByRole('button', { name: /library food unit large bar/i }).click();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+
+    await page.getByRole('button', { name: /library food unit small bar/i }).click();
+
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
     const breakfastSection = page.getByTestId('meal-section-breakfast');
