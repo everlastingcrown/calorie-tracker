@@ -161,6 +161,7 @@ import {
   servingQuantityToGrams,
   servingUnitDisplayLabel,
   servingUnitLabel,
+  type ServingUnitOption,
 } from '@/foodServing';
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
@@ -637,6 +638,9 @@ export default function DiaryScreen() {
   const [libraryFoodUnit, setLibraryFoodUnit] = useState<ServingUnit>('g');
   const [libraryServingOptionKey, setLibraryServingOptionKey] = useState('g');
   const [libraryServingGramsPerUnit, setLibraryServingGramsPerUnit] = useState<number | null>(null);
+  const [libraryServingQuantities, setLibraryServingQuantities] = useState<Record<string, string>>(
+    {}
+  );
   const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
   const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
@@ -1958,11 +1962,7 @@ export default function DiaryScreen() {
       rememberedOption ??
       (lastServing ? servingOptions.find((option) => option.unit === 'g') : sourceServing);
     if (selectedOption) {
-      setSelectedLibraryFood(foodForServing);
-      setLibraryFoodUnit(selectedOption.unit);
-      setLibraryServingOptionKey(selectedOption.key);
-      setLibraryServingGramsPerUnit(selectedOption.gramsPerUnit ?? null);
-      setLibraryFoodQuantity(
+      const quantity =
         rememberedOption && lastServing?.servingQuantity != null
           ? formatServingQuantity(lastServing.servingQuantity)
           : lastServing
@@ -1971,8 +1971,13 @@ export default function DiaryScreen() {
                   ? lastServing.quantityG / selectedOption.gramsPerUnit
                   : lastServing.quantityG
               )
-            : '1'
-      );
+            : '1';
+      setSelectedLibraryFood(foodForServing);
+      setLibraryFoodUnit(selectedOption.unit);
+      setLibraryServingOptionKey(selectedOption.key);
+      setLibraryServingGramsPerUnit(selectedOption.gramsPerUnit ?? null);
+      setLibraryFoodQuantity(quantity);
+      setLibraryServingQuantities({ [selectedOption.key]: quantity });
       return;
     }
     const servingUnit = lastServing?.servingUnit ?? defaultServingUnit(foodForServing);
@@ -1980,7 +1985,7 @@ export default function DiaryScreen() {
     setLibraryFoodUnit(servingUnit);
     setLibraryServingOptionKey(servingUnit);
     setLibraryServingGramsPerUnit(null);
-    setLibraryFoodQuantity(
+    const quantity =
       lastServing?.servingQuantity != null && lastServing.servingQuantity > 0
         ? formatServingQuantity(lastServing.servingQuantity)
         : lastServing
@@ -1994,8 +1999,36 @@ export default function DiaryScreen() {
                 servingWeightsG: foodForServing.servingWeightsG,
               })
             )
-          : defaultServingInputString(foodForServing)
-    );
+          : defaultServingInputString(foodForServing);
+    setLibraryFoodQuantity(quantity);
+    setLibraryServingQuantities({ [servingUnit]: quantity });
+  }
+
+  function handleLibraryServingOptionChange({
+    key,
+    unit,
+    gramsPerUnit,
+  }: Pick<ServingUnitOption, 'key' | 'unit' | 'gramsPerUnit'>) {
+    const nextQuantity =
+      libraryServingQuantities[key] ??
+      (gramsPerUnit != null
+        ? '1'
+        : convertServingQuantityInputForUnit({
+            food: selectedLibraryFood,
+            quantity: libraryFoodQuantity,
+            unit: libraryFoodUnit,
+            nextUnit: unit,
+          }));
+
+    setLibraryServingQuantities((quantities) => ({
+      ...quantities,
+      [libraryServingOptionKey]: libraryFoodQuantity,
+      [key]: nextQuantity,
+    }));
+    setLibraryFoodQuantity(nextQuantity);
+    setLibraryFoodUnit(unit);
+    setLibraryServingOptionKey(key);
+    setLibraryServingGramsPerUnit(gramsPerUnit ?? null);
   }
 
   function handleAddLibraryFood() {
@@ -4663,21 +4696,9 @@ export default function DiaryScreen() {
                     ({ key, unit, label, qualityLabel, gramsPerUnit }, idx) => (
                       <TouchableOpacity
                         key={key}
-                        onPress={() => {
-                          setLibraryFoodQuantity(
-                            gramsPerUnit != null
-                              ? '1'
-                              : convertServingQuantityInputForUnit({
-                                  food: selectedLibraryFood,
-                                  quantity: libraryFoodQuantity,
-                                  unit: libraryFoodUnit,
-                                  nextUnit: unit,
-                                })
-                          );
-                          setLibraryFoodUnit(unit);
-                          setLibraryServingOptionKey(key);
-                          setLibraryServingGramsPerUnit(gramsPerUnit ?? null);
-                        }}
+                        onPress={() =>
+                          handleLibraryServingOptionChange({ key, unit, gramsPerUnit })
+                        }
                         className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                           libraryServingOptionKey === key
                             ? ' bg-emerald-500 border-emerald-500'
