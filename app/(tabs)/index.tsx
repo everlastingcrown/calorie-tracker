@@ -1286,6 +1286,7 @@ export default function DiaryScreen() {
     try {
       addFood(food);
       addEntry(entry);
+      refreshUsageForFood(foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not save quick add. Please try again.');
       return;
@@ -2300,6 +2301,7 @@ export default function DiaryScreen() {
     try {
       for (const newEntry of entriesToAdd) {
         addEntry(newEntry);
+        refreshUsageForFood(newEntry.foodId);
       }
       clearSuggestions();
     } catch (error) {
@@ -2375,7 +2377,7 @@ export default function DiaryScreen() {
       const quantityG = adjustableMealItemToGrams(item);
       if (quantityG == null || quantityG === 0) continue;
       try {
-        addEntry({
+        const entry: DiaryEntry = {
           id: generateId(),
           foodId: item.food.id,
           date: selectedDate,
@@ -2384,7 +2386,9 @@ export default function DiaryScreen() {
           servingQuantity: parseFloat(item.quantityStr),
           servingUnit: item.unit,
           createdAt: now,
-        });
+        };
+        addEntry(entry);
+        refreshUsageForFood(entry.foodId);
       } catch (error) {
         showDatabaseError(error, 'Could not log saved meal. Please try again.');
         return;
@@ -2523,6 +2527,7 @@ export default function DiaryScreen() {
     try {
       addEntry(entry);
       loadSuggestionsForMeal(foodId, mealType, selectedDate);
+      refreshUsageForFood(foodId);
     } catch (error) {
       showDatabaseError(error, 'Could not save suggestion. Please try again.');
     }

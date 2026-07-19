@@ -187,6 +187,28 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().recentFoods).toEqual([libraryFood]);
   });
 
+  it('loads an uncached food while refreshing its usage', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFood = food('usda');
+    mockFoodRepository.findByIds.mockReturnValue([libraryFood]);
+    mockFoodRepository.getUsageStat.mockReturnValue({
+      useCount: 1,
+      lastUsed: '2026-06-12T08:00:00.000Z',
+    });
+
+    useFoodStore.getState().refreshUsageForFood(libraryFood.id);
+
+    expect(mockFoodRepository.findByIds).toHaveBeenCalledWith([libraryFood.id]);
+    expect(useFoodStore.getState().allFoods).toEqual([libraryFood]);
+    expect(useFoodStore.getState().recentFoods).toEqual([libraryFood]);
+
+    useFoodStore.getState().refreshUsageForFood(libraryFood.id);
+
+    expect(mockFoodRepository.findByIds).toHaveBeenCalledTimes(1);
+    expect(useFoodStore.getState().allFoods).toEqual([libraryFood]);
+    expect(useFoodStore.getState().recentFoods).toEqual([libraryFood]);
+  });
+
   it('clears one food usage stat when no diary entries remain', () => {
     const useFoodStore = loadFoodStore('android');
     const libraryFood = food('user');
