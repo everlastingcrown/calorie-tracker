@@ -49,7 +49,13 @@ function listsForUsage(
   );
 }
 
-export const useFoodStore = create<FoodState>((set) => ({
+function mergeFoodCache(currentFoods: Food[], loadedFoods: Food[]): Food[] {
+  const foodsById = new Map(currentFoods.map((food) => [food.id, food]));
+  for (const food of loadedFoods) foodsById.set(food.id, food);
+  return [...foodsById.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const useFoodStore = create<FoodState>((set, get) => ({
   foods: [],
   allFoods: [],
   frequentFoods: [],
@@ -62,9 +68,7 @@ export const useFoodStore = create<FoodState>((set) => ({
   loadFoodsByIds: (ids) => {
     const loadedFoods = foodStorage.findByIds(ids);
     set((state) => {
-      const allFoodsById = new Map(state.allFoods.map((food) => [food.id, food]));
-      for (const food of loadedFoods) allFoodsById.set(food.id, food);
-      const allFoods = [...allFoodsById.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const allFoods = mergeFoodCache(state.allFoods, loadedFoods);
       return {
         allFoods,
         foods: allFoods.filter((food) => food.source !== 'quick_add'),
@@ -119,6 +123,9 @@ export const useFoodStore = create<FoodState>((set) => ({
   },
   refreshUsageForFood: (foodId) => {
     const nextStat = foodStorage.getUsageStat(foodId);
+    const loadedFoods = get().allFoods.some((food) => food.id === foodId)
+      ? []
+      : foodStorage.findByIds([foodId]);
     set((state) => {
       const usageStats = new Map(state.usageStats);
       if (nextStat) {
@@ -126,12 +133,19 @@ export const useFoodStore = create<FoodState>((set) => ({
       } else {
         usageStats.delete(foodId);
       }
+      const allFoods = mergeFoodCache(state.allFoods, loadedFoods);
       const { frequentFoods, recentFoods } = listsForUsage(
-        state.allFoods,
+        allFoods,
         usageStats,
         state.hiddenRecentFoodIds
       );
-      return { usageStats, frequentFoods, recentFoods };
+      return {
+        foods: allFoods.filter((food) => food.source !== 'quick_add'),
+        allFoods,
+        usageStats,
+        frequentFoods,
+        recentFoods,
+      };
     });
   },
   loadFrequentAndRecent: () => {

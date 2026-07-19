@@ -56,6 +56,46 @@ test.describe('Diary library foods', () => {
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
   });
 
+  test('shows a previously uncached food in the diary and recent foods immediately', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'uncached-library-food',
+            name: 'Uncached Library Lentils',
+            caloriesPer100g: 116,
+            proteinPer100g: 9,
+            carbsPer100g: 20,
+            fatPer100g: 0.4,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-07-19T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /add food from library to breakfast/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('uncached library');
+    await page.getByRole('button', { name: /select uncached library lentils/i }).click();
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+
+    await expect(
+      page.getByTestId('meal-section-breakfast').getByText('Uncached Library Lentils')
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /add food from library to breakfast/i }).click();
+    await expect(page.getByText('Recent and frequent foods', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /select uncached library lentils/i })
+    ).toBeVisible();
+  });
+
   test('uses the saved food when an online result matches in the fallback serving path', async ({
     page,
   }) => {
