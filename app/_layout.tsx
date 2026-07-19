@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colorScheme } from 'nativewind';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
@@ -9,6 +8,7 @@ import { createAndroidNotificationChannel } from '@/services/notifications/Notif
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import { applyNativeWindThemePreference } from '@/utils/theme';
 import '../global.css';
 
 // React Native Web: useLayoutEffect is a no-op during server rendering and
@@ -19,7 +19,7 @@ if (typeof document === 'undefined') {
 }
 
 export default function RootLayout() {
-  const { isDark, resolvedTheme } = useResolvedTheme();
+  const { isDark, resolvedTheme, themePreference } = useResolvedTheme();
   const pathname = usePathname();
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
   const {
@@ -39,14 +39,14 @@ export default function RootLayout() {
   useEffect(() => startHealthAutoSync(), []);
 
   useEffect(() => {
-    colorScheme.set(resolvedTheme);
+    applyNativeWindThemePreference(themePreference);
     if (Platform.OS === 'web') {
       document.documentElement.classList.toggle('dark', isDark);
       document.documentElement.dataset.theme = resolvedTheme;
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
       document.body.style.backgroundColor = isDark ? '#111827' : '#f9fafb';
     }
-  }, [isDark, resolvedTheme]);
+  }, [isDark, resolvedTheme, themePreference]);
 
   const setupPath = pathname === '/setup';
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
