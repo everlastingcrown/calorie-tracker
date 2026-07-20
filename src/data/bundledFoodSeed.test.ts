@@ -1,4 +1,6 @@
-import { bundledFoodSeed } from './foodSeed';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { bundledFoodSeed, loadBundledFoodSeed } from './foodSeed';
 
 describe('bundledFoodSeed', () => {
   it('includes a generated generic food seed for offline search', () => {
@@ -47,5 +49,24 @@ describe('bundledFoodSeed', () => {
   it('does not duplicate food ids', () => {
     const ids = bundledFoodSeed.map((food) => food.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('loads the same foods from a compressed seed', () => {
+    const foods = [bundledFoodSeed[0]];
+    const compressed = gzipSync(JSON.stringify(foods));
+    const sha256 = createHash('sha256').update(compressed).digest('hex');
+
+    expect(loadBundledFoodSeed(compressed.toString('base64'), sha256)).toEqual(foods);
+  });
+
+  it('fails cleanly when the bundled seed is corrupt', () => {
+    const validCompressed = gzipSync(JSON.stringify([bundledFoodSeed[0]]));
+    const sha256 = createHash('sha256').update(validCompressed).digest('hex');
+    const corrupted = Uint8Array.from(validCompressed);
+    corrupted[corrupted.length - 1] ^= 0xff;
+
+    expect(() => loadBundledFoodSeed(Buffer.from(corrupted).toString('base64'), sha256)).toThrow(
+      'Bundled food seed failed to load.'
+    );
   });
 });
