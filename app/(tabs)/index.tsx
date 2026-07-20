@@ -500,6 +500,10 @@ export default function DiaryScreen() {
   } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
+  const collapsedDiarySections = usePreferencesStore(
+    (state) => state.preferences.collapsedDiarySections
+  );
+  const setDiarySectionCollapsed = usePreferencesStore((state) => state.setDiarySectionCollapsed);
 
   const quickAddLabelRef = useRef<TextInput>(null);
   const addRadialMenuOpenRef = useRef(false);
@@ -543,6 +547,14 @@ export default function DiaryScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShowDiaryDetails((current) => (nextVisibility === 'toggle' ? !current : nextVisibility));
   }, []);
+  const toggleDiarySection = useCallback(
+    (section: MealType | 'exercise') => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setOpenMealActionMenu(null);
+      setDiarySectionCollapsed(section, !collapsedDiarySections.includes(section));
+    },
+    [collapsedDiarySections, setDiarySectionCollapsed]
+  );
   const handleDiaryDetailsWebMouseDown = useCallback(
     (event: { nativeEvent?: { clientY?: number; pageY?: number } }) => {
       if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -3145,6 +3157,7 @@ export default function DiaryScreen() {
           {MEAL_TYPES.map((mealType) => {
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
             const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
+            const isMealCollapsed = collapsedDiarySections.includes(mealType);
             const mealMacroSummary = getMacroSummaryForEntries(
               mealEntries.map((entry) => ({
                 totalCalories: entry.totalCalories,
@@ -3167,152 +3180,172 @@ export default function DiaryScreen() {
                 }}
               >
                 <View className="mb-1.5 px-1">
-                  <View className="flex-row items-center justify-between">
+                  <TouchableOpacity
+                    onPress={() => toggleDiarySection(mealType)}
+                    className="flex-row items-center justify-between py-1"
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isMealCollapsed ? 'Expand' : 'Collapse'} ${MEAL_LABELS[mealType]}`}
+                    accessibilityState={{ expanded: !isMealCollapsed }}
+                  >
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                       {MEAL_LABELS[mealType]}
                     </Text>
                     <View className="flex-row items-center justify-end flex-1 ml-3">
-                      {mealMacroSummary.knownEntries > 0 && (
+                      {isMealCollapsed && (
+                        <Text className="text-xs text-gray-400 mr-3" numberOfLines={1}>
+                          {mealEntries.length} item{mealEntries.length === 1 ? '' : 's'}
+                        </Text>
+                      )}
+                      {!isMealCollapsed && mealMacroSummary.knownEntries > 0 && (
                         <Text className="text-xs text-gray-400 mr-3" numberOfLines={1}>
                           {formatMacroLine(mealMacroSummary.totals)}
                         </Text>
                       )}
-                      {mealCalories > 0 && (
-                        <Text className="text-xs text-gray-400">
+                      {(mealCalories > 0 || isMealCollapsed) && (
+                        <Text className="text-xs text-gray-400 mr-2">
                           {formatEnergy(mealCalories, units)}
                         </Text>
                       )}
-                    </View>
-                  </View>
-                  <View
-                    className="flex-row items-center justify-end mt-2"
-                    style={{
-                      position: 'relative',
-                      zIndex: openMealActionMenu === mealType ? 30 : 0,
-                    }}
-                  >
-                    <TouchableOpacity
-                      onPress={() => {
-                        setOpenMealActionMenu(null);
-                        openFoodSearchModal(mealType);
-                      }}
-                      className="bg-emerald-500 rounded-full px-3 py-1.5"
-                      accessibilityRole="button"
-                      accessibilityLabel={formatLibraryMealActionLabel(MEAL_LABELS[mealType])}
-                    >
-                      <Text className="text-xs text-white font-bold">+ Add food</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() =>
-                        setOpenMealActionMenu((current) => (current === mealType ? null : mealType))
-                      }
-                      className="ml-2 w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 items-center justify-center"
-                      accessibilityRole="button"
-                      accessibilityLabel={`More actions for ${MEAL_LABELS[mealType]}`}
-                      accessibilityState={{ expanded: openMealActionMenu === mealType }}
-                    >
-                      <Text className="text-base text-gray-500 dark:text-gray-200 font-bold">
-                        ...
+                      <Text className="text-xs text-emerald-500 font-semibold">
+                        {isMealCollapsed ? 'Show' : 'Hide'}
                       </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                  {mealEntries.length === 0 ? (
-                    <View className="px-4 py-3">
-                      {recentGroupsForType.length === 0 ? (
-                        <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
-                          No entries yet
-                        </Text>
-                      ) : (
-                        <>
-                          <Text className="text-gray-300 dark:text-gray-500 text-sm text-center mb-3">
-                            No entries yet
-                          </Text>
-                          {recentGroupsForType.slice(0, 2).map((group) => (
-                            <TouchableOpacity
-                              key={`${group.date}|${group.mealType}`}
-                              onPress={() => selectGroupToRepeat(group)}
-                              className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-100 dark:border-gray-700"
-                              activeOpacity={0.6}
-                              accessibilityLabel="Repeat this meal"
-                            >
-                              <View className="flex-1 mr-2">
-                                <Text className="text-xs text-gray-400 mb-0.5">
-                                  {formatDateLabel(group.date, today)}
-                                </Text>
-                                <Text
-                                  className="text-sm text-gray-700 dark:text-gray-200"
-                                  numberOfLines={1}
-                                >
-                                  {group.entries.map((e) => e.food.name).join(', ')}
-                                </Text>
-                              </View>
-                              <Text className="text-xs text-gray-400 mr-2">
-                                {formatEnergy(group.totalCalories, units)}
-                              </Text>
-                              <Text className="text-emerald-500 text-sm">↺</Text>
-                            </TouchableOpacity>
-                          ))}
-                          {recentGroupsForType.length > 2 && (
-                            <TouchableOpacity
-                              onPress={() => openEatAgainModal(mealType)}
-                              className="py-1"
-                            >
-                              <Text className="text-xs text-emerald-500 text-center">
-                                {recentGroupsForType.length - 2} more recent{' '}
-                                {MEAL_LABELS[mealType].toLowerCase()}s
-                              </Text>
-                            </TouchableOpacity>
-                          )}
-                        </>
-                      )}
                     </View>
-                  ) : (
-                    mealEntries.map((e, idx) => (
-                      <View
-                        key={e.id}
-                        className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
+                  </TouchableOpacity>
+                  {!isMealCollapsed && (
+                    <View
+                      className="flex-row items-center justify-end mt-2"
+                      style={{
+                        position: 'relative',
+                        zIndex: openMealActionMenu === mealType ? 30 : 0,
+                      }}
+                    >
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openFoodSearchModal(mealType);
+                        }}
+                        className="bg-emerald-500 rounded-full px-3 py-1.5"
+                        accessibilityRole="button"
+                        accessibilityLabel={formatLibraryMealActionLabel(MEAL_LABELS[mealType])}
                       >
-                        <TouchableOpacity
-                          className="flex-1 flex-row items-center"
-                          onPress={() => openEditModal(e)}
-                          activeOpacity={0.6}
-                          accessibilityLabel={`Edit ${e.food.name} diary entry`}
-                          accessibilityRole="button"
-                        >
-                          <View className="flex-1 mr-3">
-                            <Text
-                              className="text-gray-900 dark:text-gray-50 font-medium"
-                              numberOfLines={1}
-                            >
-                              {e.food.name}
-                            </Text>
-                            <Text className="text-gray-400 text-xs mt-0.5">
-                              {formatServingAmount(e)} ·{' '}
-                              {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
-                            </Text>
-                          </View>
-                          <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
-                            {formatEnergy(e.totalCalories, units)}
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => handleDeleteEntry(e)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          accessibilityLabel={`Remove ${e.food.name} diary entry`}
-                          accessibilityRole="button"
-                          style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
-                        >
-                          <Text className="text-red-400 text-base">✕</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))
+                        <Text className="text-xs text-white font-bold">+ Add food</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setOpenMealActionMenu((current) =>
+                            current === mealType ? null : mealType
+                          )
+                        }
+                        className="ml-2 w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 items-center justify-center"
+                        accessibilityRole="button"
+                        accessibilityLabel={`More actions for ${MEAL_LABELS[mealType]}`}
+                        accessibilityState={{ expanded: openMealActionMenu === mealType }}
+                      >
+                        <Text className="text-base text-gray-500 dark:text-gray-200 font-bold">
+                          ...
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
 
-                {openMealActionMenu === mealType && (
+                {!isMealCollapsed && (
+                  <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                    {mealEntries.length === 0 ? (
+                      <View className="px-4 py-3">
+                        {recentGroupsForType.length === 0 ? (
+                          <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
+                            No entries yet
+                          </Text>
+                        ) : (
+                          <>
+                            <Text className="text-gray-300 dark:text-gray-500 text-sm text-center mb-3">
+                              No entries yet
+                            </Text>
+                            {recentGroupsForType.slice(0, 2).map((group) => (
+                              <TouchableOpacity
+                                key={`${group.date}|${group.mealType}`}
+                                onPress={() => selectGroupToRepeat(group)}
+                                className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-100 dark:border-gray-700"
+                                activeOpacity={0.6}
+                                accessibilityLabel="Repeat this meal"
+                              >
+                                <View className="flex-1 mr-2">
+                                  <Text className="text-xs text-gray-400 mb-0.5">
+                                    {formatDateLabel(group.date, today)}
+                                  </Text>
+                                  <Text
+                                    className="text-sm text-gray-700 dark:text-gray-200"
+                                    numberOfLines={1}
+                                  >
+                                    {group.entries.map((e) => e.food.name).join(', ')}
+                                  </Text>
+                                </View>
+                                <Text className="text-xs text-gray-400 mr-2">
+                                  {formatEnergy(group.totalCalories, units)}
+                                </Text>
+                                <Text className="text-emerald-500 text-sm">↺</Text>
+                              </TouchableOpacity>
+                            ))}
+                            {recentGroupsForType.length > 2 && (
+                              <TouchableOpacity
+                                onPress={() => openEatAgainModal(mealType)}
+                                className="py-1"
+                              >
+                                <Text className="text-xs text-emerald-500 text-center">
+                                  {recentGroupsForType.length - 2} more recent{' '}
+                                  {MEAL_LABELS[mealType].toLowerCase()}s
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </>
+                        )}
+                      </View>
+                    ) : (
+                      mealEntries.map((e, idx) => (
+                        <View
+                          key={e.id}
+                          className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
+                        >
+                          <TouchableOpacity
+                            className="flex-1 flex-row items-center"
+                            onPress={() => openEditModal(e)}
+                            activeOpacity={0.6}
+                            accessibilityLabel={`Edit ${e.food.name} diary entry`}
+                            accessibilityRole="button"
+                          >
+                            <View className="flex-1 mr-3">
+                              <Text
+                                className="text-gray-900 dark:text-gray-50 font-medium"
+                                numberOfLines={1}
+                              >
+                                {e.food.name}
+                              </Text>
+                              <Text className="text-gray-400 text-xs mt-0.5">
+                                {formatServingAmount(e)} ·{' '}
+                                {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
+                              </Text>
+                            </View>
+                            <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
+                              {formatEnergy(e.totalCalories, units)}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteEntry(e)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            accessibilityLabel={`Remove ${e.food.name} diary entry`}
+                            accessibilityRole="button"
+                            style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
+                          >
+                            <Text className="text-red-400 text-base">✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                )}
+
+                {!isMealCollapsed && openMealActionMenu === mealType && (
                   <View
                     className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
                     testID={`meal-action-menu-${mealType}`}
@@ -3390,7 +3423,7 @@ export default function DiaryScreen() {
                   </View>
                 )}
 
-                {visibleSuggestions.length > 0 && (
+                {!isMealCollapsed && visibleSuggestions.length > 0 && (
                   <View className="mt-2">
                     <Text className="text-xs text-gray-400 px-1 mb-1.5">
                       You usually also have…
@@ -3428,87 +3461,107 @@ export default function DiaryScreen() {
           })}
 
           {/* Exercise */}
-          <View className="mb-4">
-            <View className="flex-row items-center justify-between mb-1.5 px-1">
+          <View className="mb-4" testID="exercise-section">
+            <TouchableOpacity
+              onPress={() => toggleDiarySection('exercise')}
+              className="flex-row items-center justify-between mb-1.5 px-1 py-1"
+              accessibilityRole="button"
+              accessibilityLabel={`${collapsedDiarySections.includes('exercise') ? 'Expand' : 'Collapse'} Exercise`}
+              accessibilityState={{ expanded: !collapsedDiarySections.includes('exercise') }}
+            >
               <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Exercise
               </Text>
-              {totalBurnCalories !== 0 && (
-                <Text className="text-xs text-blue-500 font-medium">
-                  {formatSignedEnergy(totalBurnCalories, units)}
-                </Text>
-              )}
-            </View>
-            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-              {burnEntries.length === 0 ? (
-                <TouchableOpacity
-                  onPress={() => openExerciseModal()}
-                  className="px-4 py-3"
-                  activeOpacity={0.6}
-                  accessibilityLabel="Add exercise"
-                  accessibilityRole="button"
-                >
-                  <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
-                    No exercise logged
+              <View className="flex-row items-center justify-end flex-1 ml-3">
+                {collapsedDiarySections.includes('exercise') && (
+                  <Text className="text-xs text-gray-400 mr-3">
+                    {burnEntries.length} item{burnEntries.length === 1 ? '' : 's'}
                   </Text>
-                </TouchableOpacity>
-              ) : (
-                orderBurnEntriesWithSyncedChildren(burnEntries).map((entry, idx) => {
-                  const burnDetails = getBurnDisplayDetails(entry, maintenanceCalories, units);
-                  const canEditBurn = !burnDetails.isSyncedTotal;
-                  const isChild = isSyncedBurnChild(entry, burnEntries);
+                )}
+                {(totalBurnCalories !== 0 || collapsedDiarySections.includes('exercise')) && (
+                  <Text className="text-xs text-blue-500 font-medium mr-2">
+                    {formatSignedEnergy(totalBurnCalories, units)}
+                  </Text>
+                )}
+                <Text className="text-xs text-blue-500 font-semibold">
+                  {collapsedDiarySections.includes('exercise') ? 'Show' : 'Hide'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            {!collapsedDiarySections.includes('exercise') && (
+              <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                {burnEntries.length === 0 ? (
+                  <TouchableOpacity
+                    onPress={() => openExerciseModal()}
+                    className="px-4 py-3"
+                    activeOpacity={0.6}
+                    accessibilityLabel="Add exercise"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
+                      No exercise logged
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  orderBurnEntriesWithSyncedChildren(burnEntries).map((entry, idx) => {
+                    const burnDetails = getBurnDisplayDetails(entry, maintenanceCalories, units);
+                    const canEditBurn = !burnDetails.isSyncedTotal;
+                    const isChild = isSyncedBurnChild(entry, burnEntries);
 
-                  return (
-                    <View
-                      key={entry.id}
-                      className={`flex-row items-center py-3 ${isChild ? 'pl-10 pr-4' : 'px-4'} ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
-                    >
-                      <TouchableOpacity
-                        className="flex-1 flex-row items-center"
-                        onPress={() => {
-                          if (canEditBurn) {
-                            openExerciseModal(entry);
-                          } else {
-                            setSelectedBurnDetails({ entry, details: burnDetails });
+                    return (
+                      <View
+                        key={entry.id}
+                        className={`flex-row items-center py-3 ${isChild ? 'pl-10 pr-4' : 'px-4'} ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
+                      >
+                        <TouchableOpacity
+                          className="flex-1 flex-row items-center"
+                          onPress={() => {
+                            if (canEditBurn) {
+                              openExerciseModal(entry);
+                            } else {
+                              setSelectedBurnDetails({ entry, details: burnDetails });
+                            }
+                          }}
+                          onLongPress={() =>
+                            setSelectedBurnDetails({ entry, details: burnDetails })
                           }
-                        }}
-                        onLongPress={() => setSelectedBurnDetails({ entry, details: burnDetails })}
-                        activeOpacity={canEditBurn ? 0.6 : 1}
-                        accessibilityLabel={
-                          canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
-                        }
-                        accessibilityRole="button"
-                      >
-                        <View className="flex-1 mr-3">
-                          <Text
-                            className="text-gray-900 dark:text-gray-50 font-medium"
-                            numberOfLines={1}
-                          >
-                            {entry.name}
+                          activeOpacity={canEditBurn ? 0.6 : 1}
+                          accessibilityLabel={
+                            canEditBurn ? `Edit ${entry.name} exercise` : `${entry.name} details`
+                          }
+                          accessibilityRole="button"
+                        >
+                          <View className="flex-1 mr-3">
+                            <Text
+                              className="text-gray-900 dark:text-gray-50 font-medium"
+                              numberOfLines={1}
+                            >
+                              {entry.name}
+                            </Text>
+                            <Text className="text-gray-400 text-xs mt-0.5">
+                              {burnEntrySubtitle(entry, burnDetails)}
+                              {isChild ? ' · Included in daily total' : ''}
+                            </Text>
+                          </View>
+                          <Text className="text-blue-500 font-semibold text-sm mr-3">
+                            {formatSignedEnergy(Math.round(burnDetails.displayCalories), units)}
                           </Text>
-                          <Text className="text-gray-400 text-xs mt-0.5">
-                            {burnEntrySubtitle(entry, burnDetails)}
-                            {isChild ? ' · Included in daily total' : ''}
-                          </Text>
-                        </View>
-                        <Text className="text-blue-500 font-semibold text-sm mr-3">
-                          {formatSignedEnergy(Math.round(burnDetails.displayCalories), units)}
-                        </Text>
-                        {canEditBurn && (
-                          <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
-                        )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteBurnEntry(entry.id)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Text className="text-red-400 text-base">✕</Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })
-              )}
-            </View>
+                          {canEditBurn && (
+                            <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
+                          )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleDeleteBurnEntry(entry.id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text className="text-red-400 text-base">✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            )}
           </View>
         </ScrollView>
       </Animated.View>

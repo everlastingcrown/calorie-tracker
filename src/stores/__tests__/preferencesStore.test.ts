@@ -51,6 +51,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'system',
       countryCode: 'AU',
       foodSeedVersionId: null,
+      collapsedDiarySections: [],
     });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -60,6 +61,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'system',
       countryCode: 'AU',
       foodSeedVersionId: null,
+      collapsedDiarySections: [],
     });
   });
 
@@ -97,6 +99,8 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setThemePreference('dark');
     usePreferencesStore.getState().setCountryCodePreference('AU');
     usePreferencesStore.getState().setFoodSeedVersionPreference('2.0.0+20260719T091437Z');
+    usePreferencesStore.getState().setDiarySectionCollapsed('breakfast', true);
+    usePreferencesStore.getState().setDiarySectionCollapsed('exercise', true);
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -106,6 +110,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'dark',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
+      collapsedDiarySections: ['breakfast', 'exercise'],
     });
 
     jest.resetModules();
@@ -118,7 +123,21 @@ describe('preferencesStore web persistence', () => {
       theme: 'dark',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
+      collapsedDiarySections: ['breakfast', 'exercise'],
     });
+  });
+
+  it('ignores unknown persisted diary sections and expands a section when requested', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({ collapsedDiarySections: ['lunch', 'unknown'] })
+    );
+    const { usePreferencesStore } = loadPreferencesModule();
+
+    usePreferencesStore.getState().loadPreferences();
+    usePreferencesStore.getState().setDiarySectionCollapsed('lunch', false);
+
+    expect(usePreferencesStore.getState().preferences.collapsedDiarySections).toEqual([]);
   });
 
   it('formats energy in the selected unit', () => {
@@ -176,6 +195,34 @@ describe('preferencesStore web persistence', () => {
       'countryCode',
       null,
       expect.any(String),
+    ]);
+  });
+
+  it('persists collapsed diary sections to native app preferences', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'ios' });
+
+    usePreferencesStore.getState().setDiarySectionCollapsed('dinner', true);
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'collapsedDiarySections',
+      '["dinner"]',
+      expect.any(String),
+    ]);
+  });
+
+  it('restores collapsed diary sections from native app preferences', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockImplementation((_sql: string, [key]: [string]) =>
+      key === 'collapsedDiarySections' ? { value: '["breakfast","exercise"]' } : null
+    );
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.collapsedDiarySections).toEqual([
+      'breakfast',
+      'exercise',
     ]);
   });
 
