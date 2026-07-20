@@ -8,12 +8,14 @@ export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type CountryCodePreference = string | null;
+export type FoodSeedVersionPreference = string | null;
 
 export interface AppPreferences {
   units: UnitPreference;
   measurementSystem: MeasurementSystemPreference;
   theme: ThemePreference;
   countryCode: CountryCodePreference;
+  foodSeedVersionId: FoodSeedVersionPreference;
 }
 
 interface PreferenceRow {
@@ -32,6 +34,7 @@ interface PreferencesState {
   setMeasurementSystemPreference: (measurementSystem: MeasurementSystemPreference) => void;
   setThemePreference: (theme: ThemePreference) => void;
   setCountryCodePreference: (countryCode: CountryCodePreference) => void;
+  setFoodSeedVersionPreference: (versionId: FoodSeedVersionPreference) => void;
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
@@ -41,6 +44,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   measurementSystem: 'metric',
   theme: 'system',
   countryCode: null,
+  foodSeedVersionId: null,
 };
 
 function shouldUseWebStorage(): boolean {
@@ -103,6 +107,10 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(raw?.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
     countryCode: normalizeCountryCodePreference(raw?.countryCode),
+    foodSeedVersionId:
+      typeof raw?.foodSeedVersionId === 'string' && raw.foodSeedVersionId.length > 0
+        ? raw.foodSeedVersionId
+        : null,
   };
 }
 
@@ -169,6 +177,7 @@ function readPreferences(): AppPreferences {
   const measurementSystem = readNativePreference('measurementSystem');
   const theme = readNativePreference('theme');
   const countryCode = readNativePreferenceValue('countryCode');
+  const foodSeedVersionId = readNativePreference('foodSeedVersionId');
   const detectedCountryCode = countryCode.exists ? null : detectCountryCodeFromDeviceLocale();
   if (!countryCode.exists && detectedCountryCode) {
     writeNativePreference('countryCode', detectedCountryCode);
@@ -182,6 +191,7 @@ function readPreferences(): AppPreferences {
     countryCode: countryCode.exists
       ? normalizeCountryCodePreference(countryCode.value)
       : detectedCountryCode,
+    foodSeedVersionId: foodSeedVersionId || null,
   };
 }
 
@@ -253,5 +263,9 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setCountryCodePreference: (countryCode) => {
     writePreference('countryCode', countryCode);
     set({ preferences: { ...get().preferences, countryCode } });
+  },
+  setFoodSeedVersionPreference: (foodSeedVersionId) => {
+    writePreference('foodSeedVersionId', foodSeedVersionId);
+    set({ preferences: { ...get().preferences, foodSeedVersionId } });
   },
 }));

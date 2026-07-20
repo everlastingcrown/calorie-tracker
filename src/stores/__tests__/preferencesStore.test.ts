@@ -50,6 +50,7 @@ describe('preferencesStore web persistence', () => {
       measurementSystem: 'metric',
       theme: 'system',
       countryCode: 'AU',
+      foodSeedVersionId: null,
     });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -58,6 +59,7 @@ describe('preferencesStore web persistence', () => {
       measurementSystem: 'metric',
       theme: 'system',
       countryCode: 'AU',
+      foodSeedVersionId: null,
     });
   });
 
@@ -77,6 +79,7 @@ describe('preferencesStore web persistence', () => {
         measurementSystem: 'metric',
         theme: 'system',
         countryCode: null,
+        foodSeedVersionId: null,
       })
     );
     const { usePreferencesStore } = loadPreferencesModule();
@@ -93,6 +96,7 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setMeasurementSystemPreference('imperial');
     usePreferencesStore.getState().setThemePreference('dark');
     usePreferencesStore.getState().setCountryCodePreference('AU');
+    usePreferencesStore.getState().setFoodSeedVersionPreference('2.0.0+20260719T091437Z');
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -101,6 +105,7 @@ describe('preferencesStore web persistence', () => {
       measurementSystem: 'imperial',
       theme: 'dark',
       countryCode: 'AU',
+      foodSeedVersionId: '2.0.0+20260719T091437Z',
     });
 
     jest.resetModules();
@@ -112,6 +117,7 @@ describe('preferencesStore web persistence', () => {
       measurementSystem: 'imperial',
       theme: 'dark',
       countryCode: 'AU',
+      foodSeedVersionId: '2.0.0+20260719T091437Z',
     });
   });
 
