@@ -30,19 +30,13 @@ describe('library food filters', () => {
     expect(foodLibraryCategoryForFood(food({ id: 'rice', name: 'Brown rice' }))).toBe('Grains');
   });
 
-  it('combines category and source filters', () => {
-    const bundledChicken = food({ id: 'bundled-chicken', name: 'Chicken breast', source: 'usda' });
-    const offChicken = food({
-      id: 'off-chicken',
-      name: 'Chicken sandwich',
-      source: 'openfoodfacts',
-    });
-    const bundledApple = food({ id: 'apple', name: 'Apple', source: 'ausnut' });
+  it('filters installed foods by category', () => {
+    const chicken = food({ id: 'chicken', name: 'Chicken breast', source: 'usda' });
+    const apple = food({ id: 'apple', name: 'Apple', source: 'ausnut' });
 
-    expect(foodMatchesLibraryFilters(bundledChicken, 'Meat', 'bundled')).toBe(true);
-    expect(foodMatchesLibraryFilters(offChicken, 'Meat', 'bundled')).toBe(false);
-    expect(foodMatchesLibraryFilters(offChicken, 'Meat', 'openfoodfacts')).toBe(true);
-    expect(foodMatchesLibraryFilters(bundledApple, 'Meat', 'all')).toBe(false);
+    expect(foodMatchesLibraryFilters(chicken, 'Meat')).toBe(true);
+    expect(foodMatchesLibraryFilters(apple, 'Meat')).toBe(false);
+    expect(foodMatchesLibraryFilters(apple, null)).toBe(true);
   });
 
   it('sorts library foods by name, calories, and recent usage', () => {

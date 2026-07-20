@@ -34,7 +34,7 @@ const attributions: FoodSourceAttribution[] = [
     foodCount: 0,
     usage: 'on_demand',
     attribution:
-      'Open Food Facts product data is available under ODbL 1.0 and selected foods are stored locally.',
+      'Open Food Facts product data is available under ODbL 1.0 and optional branded databases are stored locally.',
     foodCountLabel: '0 foods bundled; fetched on demand',
     sourceLinkLabel: 'Open Open Food Facts source',
     derivedLinkLabel: 'Open Open Food Facts derived database',

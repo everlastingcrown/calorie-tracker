@@ -4,7 +4,6 @@ import type { FoodUsageStat } from '@/utils/searchRanking';
 export const FOOD_LIBRARY_CATEGORIES = ['Fruits', 'Vegetables', 'Dairy', 'Meat', 'Grains'] as const;
 
 export type FoodLibraryCategory = (typeof FOOD_LIBRARY_CATEGORIES)[number];
-export type FoodLibrarySourceFilter = 'all' | 'bundled' | 'openfoodfacts';
 export type FoodLibrarySort = 'best' | 'recent' | 'name' | 'calories';
 
 const CATEGORY_KEYWORDS: Record<FoodLibraryCategory, string[]> = {
@@ -119,24 +118,11 @@ export function foodLibraryCategoryForFood(food: Food): FoodLibraryCategory | nu
   return null;
 }
 
-export function foodMatchesLibrarySourceFilter(
-  food: Pick<Food, 'source'>,
-  sourceFilter: FoodLibrarySourceFilter
-): boolean {
-  if (sourceFilter === 'all') return true;
-  if (sourceFilter === 'openfoodfacts') return food.source === 'openfoodfacts';
-  return food.source !== 'openfoodfacts';
-}
-
 export function foodMatchesLibraryFilters(
   food: Food,
-  category: FoodLibraryCategory | null,
-  sourceFilter: FoodLibrarySourceFilter
+  category: FoodLibraryCategory | null
 ): boolean {
-  return (
-    foodMatchesLibrarySourceFilter(food, sourceFilter) &&
-    (!category || foodLibraryCategoryForFood(food) === category)
-  );
+  return !category || foodLibraryCategoryForFood(food) === category;
 }
 
 export function sortLibraryFoods(
