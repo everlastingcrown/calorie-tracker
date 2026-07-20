@@ -39,6 +39,7 @@ interface DataSourcesScreenContentProps {
   installingDatabaseId: string | null;
   loadingDatabases: boolean;
   loadingSeedVersions?: boolean;
+  installingSeedVersionId?: string | null;
   seedVersionError?: string | null;
   seedVersions?: FoodSeedVersion[];
   selectedSeedVersionId?: string | null;
@@ -102,6 +103,7 @@ export function DataSourcesScreenContent({
   installingDatabaseId,
   loadingDatabases,
   loadingSeedVersions = false,
+  installingSeedVersionId = null,
   seedVersionError = null,
   seedVersions = [],
   selectedSeedVersionId = null,
@@ -190,6 +192,7 @@ export function DataSourcesScreenContent({
           {seedVersions.map((version) => {
             const selected = version.versionId === selectedSeedVersionId;
             const supported = isFoodSeedVersionSupported(version);
+            const installing = version.versionId === installingSeedVersionId;
             return (
               <View
                 key={version.versionId}
@@ -217,7 +220,7 @@ export function DataSourcesScreenContent({
                 </Text>
                 <Pressable
                   onPress={() => onSelectSeedVersion?.(version)}
-                  disabled={selected || !supported}
+                  disabled={selected || !supported || installingSeedVersionId !== null}
                   className="rounded-xl px-3 py-2 items-center border"
                   style={{
                     borderColor: supported ? '#10b981' : cardStyle.borderColor,
@@ -225,13 +228,22 @@ export function DataSourcesScreenContent({
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Use food seed ${version.versionId}`}
-                  accessibilityState={{ disabled: selected || !supported, selected }}
+                  accessibilityState={{
+                    disabled: selected || !supported || installingSeedVersionId !== null,
+                    selected,
+                  }}
                 >
                   <Text
                     className="text-sm font-semibold"
                     style={{ color: selected ? '#ffffff' : supported ? '#059669' : mutedColor }}
                   >
-                    {selected ? 'Selected' : supported ? 'Use this version' : 'Unavailable'}
+                    {installing
+                      ? 'Applying...'
+                      : selected
+                        ? 'Selected'
+                        : supported
+                          ? 'Use this version'
+                          : 'Unavailable'}
                   </Text>
                 </Pressable>
               </View>
@@ -584,6 +596,7 @@ export function DataSourcesScreen({
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
   const [loadingSeedVersions, setLoadingSeedVersions] = useState(true);
+  const [installingSeedVersionId, setInstallingSeedVersionId] = useState<string | null>(null);
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
 
@@ -612,12 +625,16 @@ export function DataSourcesScreen({
       const versions = verifiedFoodSeedVersions(index);
       const resolved = resolveFoodSeedVersion(index, selectedSeedVersionId);
       setSeedVersions(versions);
-      if (resolved && resolved.versionId !== selectedSeedVersionId) {
+      if (resolved && isFoodSeedVersionSupported(resolved)) {
+        setInstallingSeedVersionId(resolved.versionId);
+        await seedService.installVersion(resolved);
         setFoodSeedVersionPreference(resolved.versionId);
+        refreshFoodLibraryAfterDatabaseInstall();
       }
     } catch (error) {
       setSeedVersionError(error instanceof Error ? error.message : 'Could not load seed versions.');
     } finally {
+      setInstallingSeedVersionId(null);
       setLoadingSeedVersions(false);
     }
   }, [seedService, selectedSeedVersionId, setFoodSeedVersionPreference]);
@@ -691,6 +708,7 @@ export function DataSourcesScreen({
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
       loadingSeedVersions={loadingSeedVersions}
+      installingSeedVersionId={installingSeedVersionId}
       seedVersionError={seedVersionError}
       seedVersions={seedVersions}
       selectedSeedVersionId={selectedSeedVersionId}
@@ -708,8 +726,21 @@ export function DataSourcesScreen({
           );
           return;
         }
-        setSeedVersionError(null);
-        setFoodSeedVersionPreference(version.versionId);
+        void (async () => {
+          setSeedVersionError(null);
+          setInstallingSeedVersionId(version.versionId);
+          try {
+            await seedService.installVersion(version);
+            setFoodSeedVersionPreference(version.versionId);
+            refreshFoodLibraryAfterDatabaseInstall();
+          } catch (error) {
+            setSeedVersionError(
+              error instanceof Error ? error.message : 'Could not apply the selected food seed.'
+            );
+          } finally {
+            setInstallingSeedVersionId(null);
+          }
+        })();
       }}
       onShowAllDatabasesChange={setShowAllDatabases}
     />

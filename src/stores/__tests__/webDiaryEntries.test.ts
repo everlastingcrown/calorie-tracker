@@ -10,7 +10,12 @@ import {
 } from '../webDiaryEntries';
 import type { DiaryEntry } from '@/types';
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
-import { addWebFood, clearWebFoodsForTests, findAllWebFoodsIncludingQuickAdd } from '../webFoods';
+import {
+  addWebFood,
+  clearWebFoodsForTests,
+  findAllWebFoodsIncludingQuickAdd,
+  replaceWebBundledFoods,
+} from '../webFoods';
 import type { Food } from '@/types';
 
 function entry(id: string, date: string, createdAt: string): DiaryEntry {
@@ -160,5 +165,23 @@ describe('webDiaryEntries', () => {
     removeWebDiaryEntry('entry-1');
 
     expect(fixtureFoodIds()).toEqual(['library-food']);
+  });
+
+  it('replaces stale web seed foods while retaining rows used by diary history', () => {
+    addWebFood(food('referenced-seed', 'usda'));
+    addWebFood(food('stale-seed', 'afcd'));
+    addWebFood(food('user-food', 'user'));
+    addWebDiaryEntry({
+      ...entry('entry-1', '2026-04-14', '2026-04-14T12:00:00.000Z'),
+      foodId: 'referenced-seed',
+    });
+
+    replaceWebBundledFoods([food('new-seed', 'usda')]);
+
+    expect(
+      findAllWebFoodsIncludingQuickAdd()
+        .map((currentFood) => currentFood.id)
+        .sort()
+    ).toEqual(['new-seed', 'referenced-seed', 'user-food']);
   });
 });

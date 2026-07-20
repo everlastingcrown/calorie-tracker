@@ -93,4 +93,99 @@ describe('FoodSeedVersionService', () => {
 
     await expect(service.fetchIndex()).rejects.toThrow('index is invalid');
   });
+
+  it('downloads, decompresses, validates, and installs the selected verified seed', async () => {
+    const foods = [
+      {
+        id: 'usda-versioned-oats',
+        name: 'Versioned oats',
+        caloriesPer100g: 71,
+        proteinPer100g: 2.5,
+        carbsPer100g: 12,
+        fatPer100g: 1.5,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'usda',
+        createdAt: '2026-07-19T09:14:37.000Z',
+      },
+    ];
+    const compressed = gzipSync(JSON.stringify(foods));
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          release: {
+            versionId: index.versions[1].versionId,
+            semver: index.versions[1].semver,
+            verified: true,
+            releaseTag: index.versions[1].releaseTag,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => String(compressed.byteLength) },
+        arrayBuffer: async () =>
+          compressed.buffer.slice(
+            compressed.byteOffset,
+            compressed.byteOffset + compressed.byteLength
+          ),
+      });
+    const installFoods = jest.fn();
+    const service = new FoodSeedVersionService({
+      fetcher,
+      getInstalledVersionId: () => null,
+      installFoods,
+    });
+
+    await expect(service.installVersion(index.versions[1])).resolves.toBe(true);
+    expect(installFoods).toHaveBeenCalledWith(index.versions[1].versionId, [
+      expect.objectContaining({ id: 'usda-versioned-oats', countryCode: 'US' }),
+    ]);
+  });
+
+  it('keeps the installed seed when a selected download is corrupt', async () => {
+    const installFoods = jest.fn();
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          release: {
+            versionId: index.versions[1].versionId,
+            semver: index.versions[1].semver,
+            verified: true,
+            releaseTag: index.versions[1].releaseTag,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => '4' },
+        arrayBuffer: async () => Uint8Array.from([1, 2, 3, 4]).buffer,
+      });
+    const service = new FoodSeedVersionService({
+      fetcher,
+      getInstalledVersionId: () => null,
+      installFoods,
+    });
+
+    await expect(service.installVersion(index.versions[1])).rejects.toThrow(
+      'current seed was kept'
+    );
+    expect(installFoods).not.toHaveBeenCalled();
+  });
+
+  it('does not download a version that is already installed', async () => {
+    const fetcher = jest.fn();
+    const service = new FoodSeedVersionService({
+      fetcher,
+      getInstalledVersionId: () => index.versions[1].versionId,
+    });
+
+    await expect(service.installVersion(index.versions[1])).resolves.toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });
+import { gzipSync } from 'node:zlib';

@@ -105,6 +105,7 @@ test.describe('Settings preferences', () => {
       measurementSystem: 'metric',
       theme: 'dark',
       countryCode: 'AU',
+      foodSeedVersionId: null,
     });
     expect(
       await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))
