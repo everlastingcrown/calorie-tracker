@@ -4,9 +4,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
 import { getDatabase } from '@/db/database';
 import type { Food, InstalledFoodDatabase, ServingUnit } from '@/types';
+import {
+  decodeBase64Bytes,
+  decompressFoodSeedText,
+  type FoodSeedCompression,
+} from '../food-seed/compression';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
-import { byteLength, sha256Hex } from './sha256';
+import { sha256HexBytes } from './sha256';
 
 const DEFAULT_MANIFEST_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
@@ -35,6 +40,7 @@ const manifestDatabaseSchema = z.object({
   source: z.string().min(1).default('Open Food Facts'),
   license: z.string().nullable().optional(),
   updatedAt: z.string().optional(),
+  compression: z.enum(['gzip', 'none']).optional(),
 });
 
 const manifestSchema = z.object({
@@ -137,8 +143,8 @@ export interface BrandedFoodDatabaseStorage {
   remove: (database: InstalledFoodDatabase) => void;
 }
 
-interface DownloadTextResult {
-  text: string;
+interface DownloadBytesResult {
+  bytes: Uint8Array;
   receivedBytes: number;
   expectedBytes: number | null;
 }
@@ -183,7 +189,7 @@ function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
   const release = parseJson(text, githubReleaseSchema, 'Branded food database release');
   const databases = release.assets
     .map((asset): BrandedFoodDatabaseManifestItem | null => {
-      const match = /^foods-([a-z]{2})\.branded\.json$/i.exec(asset.name);
+      const match = /^foods-([a-z]{2})\.branded\.json(\.gz)?$/i.exec(asset.name);
       const sha256 = asset.digest?.replace(/^sha256:/i, '');
       if (!match || !sha256 || !/^[a-f0-9]{64}$/i.test(sha256)) return null;
 
@@ -199,6 +205,7 @@ function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
         source: 'Open Food Facts',
         license: 'ODbL 1.0',
         updatedAt: release.published_at ?? undefined,
+        compression: match[2] ? 'gzip' : 'none',
       };
     })
     .filter((database): database is BrandedFoodDatabaseManifestItem => database !== null)
@@ -313,24 +320,36 @@ function normalizeServingWeights(
   return normalized;
 }
 
-async function readResponseText(
+function concatenateBytes(chunks: Uint8Array[], byteLength: number): Uint8Array {
+  const result = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+async function readResponseBytes(
   response: Response,
   expectedBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   signal?: AbortSignal
-): Promise<DownloadTextResult> {
+): Promise<DownloadBytesResult> {
   if (!response.body) {
     throwIfInstallCancelled(signal);
-    const text = await response.text();
+    const bytes =
+      typeof response.arrayBuffer === 'function'
+        ? new Uint8Array(await response.arrayBuffer())
+        : new TextEncoder().encode(await response.text());
     throwIfInstallCancelled(signal);
-    const receivedBytes = byteLength(text);
+    const receivedBytes = bytes.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes);
-    return { text, receivedBytes, expectedBytes };
+    return { bytes, receivedBytes, expectedBytes };
   }
 
   const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const chunks: string[] = [];
+  const chunks: Uint8Array[] = [];
   let receivedBytes = 0;
 
   while (true) {
@@ -341,22 +360,20 @@ async function readResponseText(
 
     receivedBytes += value.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes);
-    chunks.push(decoder.decode(value, { stream: true }));
+    chunks.push(value);
   }
 
-  chunks.push(decoder.decode());
   throwIfInstallCancelled(signal);
-  const text = chunks.join('');
-  return { text, receivedBytes: byteLength(text), expectedBytes };
+  return { bytes: concatenateBytes(chunks, receivedBytes), receivedBytes, expectedBytes };
 }
 
-async function downloadTextWithFetch(
+async function downloadBytesWithFetch(
   fetcher: typeof fetch,
   url: string,
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   signal?: AbortSignal
-): Promise<DownloadTextResult> {
+): Promise<DownloadBytesResult> {
   throwIfInstallCancelled(signal);
   const response = await fetcher(url, { signal });
   if (!response.ok) throw new Error('download failed');
@@ -365,15 +382,15 @@ async function downloadTextWithFetch(
   const expectedBytes =
     Number.isFinite(contentLength) && contentLength > 0 ? contentLength : manifestSizeBytes;
 
-  return readResponseText(response, expectedBytes ?? null, onDownloadProgress, signal);
+  return readResponseBytes(response, expectedBytes ?? null, onDownloadProgress, signal);
 }
 
-function downloadTextWithXmlHttpRequest(
+function downloadBytesWithXmlHttpRequest(
   url: string,
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   signal?: AbortSignal
-): Promise<DownloadTextResult> {
+): Promise<DownloadBytesResult> {
   return new Promise((resolve, reject) => {
     throwIfInstallCancelled(signal);
     const xhr = new XMLHttpRequest();
@@ -385,7 +402,7 @@ function downloadTextWithXmlHttpRequest(
     };
 
     xhr.open('GET', url);
-    xhr.responseType = 'text';
+    xhr.responseType = 'arraybuffer';
     signal?.addEventListener('abort', cancel, { once: true });
     xhr.onprogress = (event) => {
       lastLoadedBytes = event.loaded;
@@ -406,17 +423,15 @@ function downloadTextWithXmlHttpRequest(
       const contentLength = Number(xhr.getResponseHeader('content-length'));
       const expectedBytes =
         Number.isFinite(contentLength) && contentLength > 0 ? contentLength : lastTotalBytes;
-      const text =
-        typeof xhr.responseText === 'string'
-          ? xhr.responseText
-          : typeof xhr.response === 'string'
-            ? xhr.response
-            : '';
-      const receivedBytes = byteLength(text);
+      const bytes =
+        xhr.response instanceof ArrayBuffer
+          ? new Uint8Array(xhr.response)
+          : new TextEncoder().encode(xhr.responseText ?? '');
+      const receivedBytes = bytes.byteLength;
       if (receivedBytes !== lastLoadedBytes) {
         onDownloadProgress(receivedBytes, expectedBytes ?? null);
       }
-      resolve({ text, receivedBytes, expectedBytes: expectedBytes ?? null });
+      resolve({ bytes, receivedBytes, expectedBytes: expectedBytes ?? null });
     };
     xhr.onerror = () => {
       signal?.removeEventListener('abort', cancel);
@@ -438,18 +453,18 @@ function downloadTextWithXmlHttpRequest(
   });
 }
 
-async function downloadTextWithFileSystem(
+async function downloadBytesWithFileSystem(
   url: string,
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   signal?: AbortSignal
-): Promise<DownloadTextResult> {
+): Promise<DownloadBytesResult> {
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
   throwIfInstallCancelled(signal);
 
   const fileUri = `${FileSystem.cacheDirectory}branded-food-${Date.now()}-${Math.random()
     .toString(36)
-    .slice(2)}.json`;
+    .slice(2)}.json.gz`;
   let expectedBytes = manifestSizeBytes;
 
   try {
@@ -481,11 +496,14 @@ async function downloadTextWithFileSystem(
       expectedBytes = contentLength;
     }
 
-    const text = await FileSystem.readAsStringAsync(result.uri);
+    const base64 = await FileSystem.readAsStringAsync(result.uri, {
+      encoding: 'base64',
+    });
+    const bytes = decodeBase64Bytes(base64);
     throwIfInstallCancelled(signal);
-    const receivedBytes = byteLength(text);
+    const receivedBytes = bytes.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
-    return { text, receivedBytes, expectedBytes: expectedBytes ?? null };
+    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null };
   } catch (error) {
     throwIfInstallCancelled(signal);
     throw error;
@@ -542,14 +560,14 @@ export class BrandedFoodDatabaseService {
     }
 
     onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
-    let download: DownloadTextResult;
+    let download: DownloadBytesResult;
     try {
       download =
         this.usesDefaultFetcher &&
         Platform.OS !== 'web' &&
         FileSystem.cacheDirectory &&
         typeof FileSystem.createDownloadResumable === 'function'
-          ? await downloadTextWithFileSystem(
+          ? await downloadBytesWithFileSystem(
               item.url,
               item.sizeBytes ?? null,
               (receivedBytes, totalBytes) => {
@@ -560,7 +578,7 @@ export class BrandedFoodDatabaseService {
           : this.usesDefaultFetcher &&
               Platform.OS !== 'web' &&
               typeof XMLHttpRequest !== 'undefined'
-            ? await downloadTextWithXmlHttpRequest(
+            ? await downloadBytesWithXmlHttpRequest(
                 item.url,
                 item.sizeBytes ?? null,
                 (receivedBytes, totalBytes) => {
@@ -568,7 +586,7 @@ export class BrandedFoodDatabaseService {
                 },
                 signal
               )
-            : await downloadTextWithFetch(
+            : await downloadBytesWithFetch(
                 this.fetcher,
                 item.url,
                 item.sizeBytes ?? null,
@@ -590,7 +608,7 @@ export class BrandedFoodDatabaseService {
       throw new Error('Database is larger than the configured storage limit.');
     }
 
-    const { text, receivedBytes } = download;
+    const { bytes, receivedBytes } = download;
     if (receivedBytes > this.maxDownloadBytes) {
       throw new Error('Database is larger than the configured storage limit.');
     }
@@ -601,11 +619,14 @@ export class BrandedFoodDatabaseService {
     });
 
     throwIfInstallCancelled(signal);
-    const actualHash = sha256Hex(text);
+    const actualHash = sha256HexBytes(bytes);
     if (actualHash.toLowerCase() !== item.sha256.toLowerCase()) {
       throw new Error('Downloaded database did not match its manifest hash.');
     }
 
+    const compression: FoodSeedCompression =
+      item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
+    const text = decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
     const payload = parseJson(text, databasePayloadSchema, 'Branded food database');
     const rawFoods = extractFoods(payload);
     if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {

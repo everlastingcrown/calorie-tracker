@@ -38,8 +38,7 @@ export function byteLength(value: string): number {
   return utf8Bytes(value).byteLength;
 }
 
-export function sha256Hex(value: string): string {
-  const bytes = utf8Bytes(value);
+export function sha256HexBytes(bytes: Uint8Array): string {
   const bitLength = bytes.length * 8;
   const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLength);
@@ -118,4 +117,8 @@ export function sha256Hex(value: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7]
     .map((value) => value.toString(16).padStart(8, '0'))
     .join('');
+}
+
+export function sha256Hex(value: string): string {
+  return sha256HexBytes(utf8Bytes(value));
 }

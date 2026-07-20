@@ -1,10 +1,11 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import { gzipSync } from 'node:zlib';
 import {
   BrandedFoodDatabaseService,
   BrandedFoodDatabaseInstallCancelledError,
 } from '../BrandedFoodDatabaseService';
-import { sha256Hex } from '../sha256';
+import { sha256Hex, sha256HexBytes } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -121,6 +122,18 @@ function response(text: string, ok = true): Response {
   } as Response;
 }
 
+function binaryResponse(bytes: Uint8Array, ok = true): Response {
+  return {
+    ok,
+    arrayBuffer: async () =>
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    headers: {
+      get: (name: string) =>
+        name.toLowerCase() === 'content-length' ? String(bytes.byteLength) : null,
+    },
+  } as Response;
+}
+
 function streamedResponse(chunks: string[]): Response {
   const encoder = new TextEncoder();
   const encodedChunks = chunks.map((chunk) => encoder.encode(chunk));
@@ -213,11 +226,11 @@ describe('BrandedFoodDatabaseService', () => {
           published_at: '2026-06-11T06:30:48Z',
           assets: [
             {
-              name: 'foods-us.branded.json',
-              size: 184885495,
+              name: 'foods-us.branded.json.gz',
+              size: 18488549,
               digest: `sha256:${sha256Hex(databasePayload)}`,
               browser_download_url:
-                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods-us.branded.json',
+                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods-us.branded.json.gz',
             },
             {
               name: 'foods.manifest.json',
@@ -243,7 +256,8 @@ describe('BrandedFoodDatabaseService', () => {
           countryCode: 'US',
           countryName: 'United States',
           version: 'food-seed-2026-04-30',
-          sizeBytes: 184885495,
+          sizeBytes: 18488549,
+          compression: 'gzip',
           source: 'Open Food Facts',
           license: 'ODbL 1.0',
         },
@@ -539,7 +553,7 @@ describe('BrandedFoodDatabaseService', () => {
         },
       };
     });
-    readAsStringAsync.mockResolvedValue(databasePayload);
+    readAsStringAsync.mockResolvedValue(Buffer.from(databasePayload).toString('base64'));
     const service = new AndroidBrandedFoodDatabaseService({
       repository,
       clock: () => new Date('2026-06-10T01:00:00.000Z'),
@@ -721,6 +735,70 @@ describe('BrandedFoodDatabaseService', () => {
         source: 'Open Food Facts',
       })
     ).rejects.toThrow('manifest hash');
+    expect(repository.install).not.toHaveBeenCalled();
+  });
+
+  it('installs a gzip database with the same rows as the uncompressed payload', async () => {
+    const compressed = gzipSync(databasePayload);
+    const compressedRepository = storage();
+    const plainRepository = storage();
+    const item = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-07',
+      foodCount: 1,
+      source: 'Open Food Facts',
+    } as const;
+
+    await new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(binaryResponse(compressed)),
+      repository: compressedRepository,
+      clock: () => new Date('2026-07-20T00:00:00.000Z'),
+    }).install({
+      ...item,
+      url: 'https://example.com/us.json.gz',
+      sha256: sha256HexBytes(compressed),
+      compression: 'gzip',
+    });
+    await new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository: plainRepository,
+      clock: () => new Date('2026-07-20T00:00:00.000Z'),
+    }).install({
+      ...item,
+      url: 'https://example.com/us.json',
+      sha256: sha256Hex(databasePayload),
+      compression: 'none',
+    });
+
+    expect(compressedRepository.install.mock.calls[0][1]).toEqual(
+      plainRepository.install.mock.calls[0][1]
+    );
+  });
+
+  it('rejects a corrupt gzip database without changing repository state', async () => {
+    const validCompressed = Uint8Array.from(gzipSync(databasePayload));
+    const corrupted = validCompressed.subarray(0, Math.floor(validCompressed.length / 2));
+    const repository = storage();
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(binaryResponse(corrupted)),
+      repository,
+    });
+
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-07',
+        foodCount: 1,
+        url: 'https://example.com/us.json.gz',
+        sha256: sha256HexBytes(corrupted),
+        compression: 'gzip',
+        source: 'Open Food Facts',
+      })
+    ).rejects.toThrow('Branded food database is invalid.');
     expect(repository.install).not.toHaveBeenCalled();
   });
 });

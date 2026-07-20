@@ -1,6 +1,7 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const { githubAuthHeaders, syncFoodSeedAssets } = require('./sync-food-seed-assets') as {
   githubAuthHeaders: (url: string, env?: NodeJS.ProcessEnv) => HeadersInit;
@@ -40,6 +41,7 @@ describe('syncFoodSeedAssets', () => {
 
   it('uses GitHub auth headers when a token is available', async () => {
     const fetchMock = global.fetch as jest.Mock;
+    const compressedSeed = gzipSync('[]');
     fetchMock
       .mockResolvedValueOnce({
         ok: true,
@@ -48,9 +50,9 @@ describe('syncFoodSeedAssets', () => {
             tag_name: 'food-seed-test',
             assets: [
               {
-                name: 'foods.seed.json',
+                name: 'foods.seed.json.gz',
                 browser_download_url:
-                  'https://github.com/example/data/releases/download/test/foods.seed.json',
+                  'https://github.com/example/data/releases/download/test/foods.seed.json.gz',
               },
               {
                 name: 'foods.manifest.json',
@@ -60,9 +62,17 @@ describe('syncFoodSeedAssets', () => {
             ],
           }),
       })
-      .mockResolvedValue({
+      .mockResolvedValueOnce({
         ok: true,
-        text: async () => '[]',
+        arrayBuffer: async () =>
+          compressedSeed.buffer.slice(
+            compressedSeed.byteOffset,
+            compressedSeed.byteOffset + compressedSeed.byteLength
+          ),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => '{}',
       });
 
     await syncFoodSeedAssets({
@@ -80,6 +90,42 @@ describe('syncFoodSeedAssets', () => {
         }),
       })
     );
+    expect(await readFile(path.join(outputDir, 'foods.seed.json.gz'))).toEqual(compressedSeed);
+    expect(await readFile(path.join(outputDir, 'foods.seed.ts'), 'utf8')).toContain(
+      compressedSeed.toString('base64')
+    );
+  });
+
+  it('rejects a corrupt compressed release asset before generating the module', async () => {
+    const validCompressed = gzipSync('[]');
+    const corrupted = validCompressed.subarray(0, Math.floor(validCompressed.length / 2));
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            tag_name: 'food-seed-test',
+            assets: [
+              {
+                name: 'foods.seed.json.gz',
+                browser_download_url: 'https://example.com/foods.seed.json.gz',
+              },
+              {
+                name: 'foods.manifest.json',
+                browser_download_url: 'https://example.com/foods.manifest.json',
+              },
+            ],
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () =>
+          corrupted.buffer.slice(corrupted.byteOffset, corrupted.byteOffset + corrupted.byteLength),
+      });
+
+    await expect(syncFoodSeedAssets({ outputDir, force: true })).rejects.toThrow();
+    await expect(readFile(path.join(outputDir, 'foods.seed.ts'))).rejects.toThrow();
   });
 });
 
