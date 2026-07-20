@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import {
   FoodSeedVersionService,
   isFoodSeedVersionSupported,
@@ -93,7 +94,6 @@ describe('FoodSeedVersionService', () => {
 
     await expect(service.fetchIndex()).rejects.toThrow('index is invalid');
   });
-
   it('downloads, decompresses, validates, and installs the selected verified seed', async () => {
     const foods = [
       {
@@ -188,4 +188,3 @@ describe('FoodSeedVersionService', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
-import { gzipSync } from 'node:zlib';

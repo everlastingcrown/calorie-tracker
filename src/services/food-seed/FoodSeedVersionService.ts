@@ -64,7 +64,6 @@ const foodSchema = z
   })
   .passthrough();
 const foodSeedSchema = z.array(foodSchema);
-
 export type FoodSeedVersion = z.output<typeof versionSchema>;
 export type FoodSeedVersionIndex = z.output<typeof indexSchema>;
 
