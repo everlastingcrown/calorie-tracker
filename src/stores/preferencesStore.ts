@@ -9,6 +9,7 @@ export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type CountryCodePreference = string | null;
 export type FoodSeedVersionPreference = string | null;
+export type DiarySectionPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
 
 export interface AppPreferences {
   units: UnitPreference;
@@ -16,6 +17,7 @@ export interface AppPreferences {
   theme: ThemePreference;
   countryCode: CountryCodePreference;
   foodSeedVersionId: FoodSeedVersionPreference;
+  collapsedDiarySections: DiarySectionPreference[];
 }
 
 interface PreferenceRow {
@@ -35,16 +37,25 @@ interface PreferencesState {
   setThemePreference: (theme: ThemePreference) => void;
   setCountryCodePreference: (countryCode: CountryCodePreference) => void;
   setFoodSeedVersionPreference: (versionId: FoodSeedVersionPreference) => void;
+  setDiarySectionCollapsed: (section: DiarySectionPreference, collapsed: boolean) => void;
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
+const DIARY_SECTIONS: DiarySectionPreference[] = [
+  'breakfast',
+  'lunch',
+  'dinner',
+  'snack',
+  'exercise',
+];
 const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
   measurementSystem: 'metric',
   theme: 'system',
   countryCode: null,
   foodSeedVersionId: null,
+  collapsedDiarySections: [],
 };
 
 function shouldUseWebStorage(): boolean {
@@ -61,6 +72,11 @@ function isMeasurementSystemPreference(value: unknown): value is MeasurementSyst
 
 function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
+}
+
+function normalizeCollapsedDiarySections(value: unknown): DiarySectionPreference[] {
+  if (!Array.isArray(value)) return [];
+  return DIARY_SECTIONS.filter((section) => value.includes(section));
 }
 
 function normalizeCountryCodePreference(
@@ -111,6 +127,7 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       typeof raw?.foodSeedVersionId === 'string' && raw.foodSeedVersionId.length > 0
         ? raw.foodSeedVersionId
         : null,
+    collapsedDiarySections: normalizeCollapsedDiarySections(raw?.collapsedDiarySections),
   };
 }
 
@@ -178,6 +195,7 @@ function readPreferences(): AppPreferences {
   const theme = readNativePreference('theme');
   const countryCode = readNativePreferenceValue('countryCode');
   const foodSeedVersionId = readNativePreference('foodSeedVersionId');
+  const collapsedDiarySections = readNativePreference('collapsedDiarySections');
   const detectedCountryCode = countryCode.exists ? null : detectCountryCodeFromDeviceLocale();
   if (!countryCode.exists && detectedCountryCode) {
     writeNativePreference('countryCode', detectedCountryCode);
@@ -192,6 +210,13 @@ function readPreferences(): AppPreferences {
       ? normalizeCountryCodePreference(countryCode.value)
       : detectedCountryCode,
     foodSeedVersionId: foodSeedVersionId || null,
+    collapsedDiarySections: (() => {
+      try {
+        return normalizeCollapsedDiarySections(JSON.parse(collapsedDiarySections ?? '[]'));
+      } catch {
+        return [];
+      }
+    })(),
   };
 }
 
@@ -267,5 +292,18 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setFoodSeedVersionPreference: (foodSeedVersionId) => {
     writePreference('foodSeedVersionId', foodSeedVersionId);
     set({ preferences: { ...get().preferences, foodSeedVersionId } });
+  },
+  setDiarySectionCollapsed: (section, collapsed) => {
+    const current = get().preferences.collapsedDiarySections;
+    const collapsedDiarySections = collapsed
+      ? DIARY_SECTIONS.filter((candidate) => candidate === section || current.includes(candidate))
+      : current.filter((candidate) => candidate !== section);
+
+    if (shouldUseWebStorage()) {
+      writeWebPreferences({ ...readWebPreferences(), collapsedDiarySections });
+    } else {
+      writeNativePreference('collapsedDiarySections', JSON.stringify(collapsedDiarySections));
+    }
+    set({ preferences: { ...get().preferences, collapsedDiarySections } });
   },
 }));
