@@ -1,6 +1,3 @@
-import { openFoodFactsService } from './index';
-import { NetworkSearchError, RateLimitError } from './SearchErrors';
-import type { IFoodSearchService } from './FoodSearchService';
 import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
 import { computeKeywordRelevance, rankFoods, type FoodUsageStat } from '@/utils/searchRanking';
@@ -11,8 +8,7 @@ export type FoodSearchSourceId =
   | 'generic-foods'
   | 'branded-foods'
   | 'my-foods'
-  | 'bundled-foods'
-  | 'openfoodfacts';
+  | 'bundled-foods';
 
 export interface FoodSearchSection {
   sourceId: FoodSearchSourceId;
@@ -28,57 +24,9 @@ export interface UnifiedFoodSearchOptions {
   usageStats: Map<string, FoodUsageStat>;
   userCountryCode?: string | null;
   countryFilterCode?: string | null;
-  includeNetworkSources?: boolean;
   maxLocalResults?: number;
 }
-
-export interface UnifiedFoodSearchResult {
-  sections: FoodSearchSection[];
-  networkSkipped: boolean;
-}
-
-type NetworkSource = {
-  sourceId: Exclude<
-    FoodSearchSourceId,
-    | 'search-results'
-    | 'recent-foods'
-    | 'generic-foods'
-    | 'branded-foods'
-    | 'my-foods'
-    | 'bundled-foods'
-  >;
-  title: string;
-  service: IFoodSearchService;
-};
-
-const DEFAULT_NETWORK_SOURCES: NetworkSource[] = [
-  { sourceId: 'openfoodfacts', title: 'Open Food Facts', service: openFoodFactsService },
-];
 const RECENT_USAGE_WINDOW_MS = 7 * 86_400_000;
-
-function isProbablyOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
-function messageForError(error: unknown, title: string): string {
-  if (error instanceof RateLimitError) {
-    return `${title} rate limit reached. Please wait a moment before searching again.`;
-  }
-  if (error instanceof NetworkSearchError) {
-    return `${title} is unavailable. Check your connection.`;
-  }
-  return `${title} is unavailable right now.`;
-}
-
-export function getFoodSearchRetryMessage(sections: FoodSearchSection[]): string | null {
-  const unavailableSection = sections.find((section) => section.status === 'unavailable');
-  if (!unavailableSection) return null;
-
-  return (
-    unavailableSection.message ??
-    'Some food databases could not load. Check your connection and retry.'
-  );
-}
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
@@ -225,10 +173,7 @@ function limitFoods(foods: Food[], limit: number | undefined): Food[] {
 }
 
 export class UnifiedFoodSearchService {
-  constructor(
-    private networkSources: NetworkSource[] = DEFAULT_NETWORK_SOURCES,
-    private bundledFoods: Food[] = []
-  ) {}
+  constructor(private bundledFoods: Food[] = []) {}
 
   setBundledFoods(foods: Food[]): void {
     this.bundledFoods = foods;
@@ -241,7 +186,7 @@ export class UnifiedFoodSearchService {
     userCountryCode,
     countryFilterCode,
     maxLocalResults,
-  }: Omit<UnifiedFoodSearchOptions, 'includeNetworkSources'>): FoodSearchSection[] {
+  }: UnifiedFoodSearchOptions): FoodSearchSection[] {
     const q = query.trim();
     const personalMatches = q
       ? personalFoods.filter((food) => computeKeywordRelevance(food, q) > 0)
@@ -283,110 +228,10 @@ export class UnifiedFoodSearchService {
     );
   }
 
-  async searchNetworkSections(
-    query: string,
-    includeNetworkSources = true,
-    existingFoods: Food[] = [],
-    usageStats: Map<string, FoodUsageStat> = new Map(),
-    userCountryCode?: string | null,
-    countryFilterCode?: string | null
-  ): Promise<{ sections: FoodSearchSection[]; networkSkipped: boolean }> {
-    const q = query.trim();
-    const networkSkipped = !includeNetworkSources || isProbablyOffline();
-    if (!q || networkSkipped) {
-      const sections =
-        q && networkSkipped
-          ? this.networkSources.map((source) => ({
-              sourceId: source.sourceId,
-              title: source.title,
-              foods: [],
-              status: 'unavailable' as const,
-              message: 'Offline. Connect to search this source.',
-            }))
-          : [];
-      return {
-        sections,
-        networkSkipped,
-      };
-    }
-
-    const rawSections = await Promise.all(
-      this.networkSources.map(async (source): Promise<FoodSearchSection> => {
-        try {
-          const foods = await source.service.search(query);
-          return {
-            sourceId: source.sourceId,
-            title: source.title,
-            foods,
-            status: 'ready',
-            message: null,
-          };
-        } catch (error) {
-          return {
-            sourceId: source.sourceId,
-            title: source.title,
-            foods: [],
-            status: 'unavailable',
-            message: messageForError(error, source.title),
-          };
-        }
-      })
-    );
-
-    const foods = uniqueFoodsById([
-      ...filterFoodsByCountry(existingFoods, countryFilterCode),
-      ...rawSections.flatMap((section) =>
-        section.status === 'ready' ? filterFoodsByCountry(section.foods, countryFilterCode) : []
-      ),
-    ]);
-    const unavailableSections = rawSections.filter((section) => section.status === 'unavailable');
-
-    return {
-      sections: [
-        ...splitSearchResultSections(rankFoods(foods, usageStats, q, userCountryCode), usageStats),
-        ...unavailableSections,
-      ],
-      networkSkipped,
-    };
-  }
-
-  async search({
-    query,
-    personalFoods,
-    usageStats,
-    userCountryCode,
-    countryFilterCode,
-    includeNetworkSources = true,
-    maxLocalResults,
-  }: UnifiedFoodSearchOptions): Promise<UnifiedFoodSearchResult> {
-    const localSections = this.getLocalSections({
-      query,
-      personalFoods,
-      usageStats,
-      userCountryCode,
-      countryFilterCode,
-      maxLocalResults,
-    });
-    const networkResult = await this.searchNetworkSections(
-      query,
-      includeNetworkSources,
-      localSections.flatMap((section) => section.foods),
-      usageStats,
-      userCountryCode,
-      countryFilterCode
-    );
-    return {
-      sections: networkResult.sections.some(isSearchResultSection)
-        ? networkResult.sections
-        : [...localSections, ...networkResult.sections],
-      networkSkipped: networkResult.networkSkipped,
-    };
-  }
-
-  async findByBarcode(
+  findByBarcode(
     barcode: string,
     findPersonalFoodByBarcode: (barcode: string) => Food | null
-  ): Promise<Food | null> {
+  ): Food | null {
     const code = normaliseBarcode(barcode);
     if (!code) return null;
 
@@ -396,11 +241,8 @@ export class UnifiedFoodSearchService {
     const bundledMatch = this.bundledFoods.find((food) => foodMatchesBarcode(food, code));
     if (bundledMatch) return bundledMatch;
 
-    return openFoodFactsService.findByBarcode(code);
+    return null;
   }
 }
 
-export const unifiedFoodSearchService = new UnifiedFoodSearchService(
-  DEFAULT_NETWORK_SOURCES,
-  bundledFoodSeed
-);
+export const unifiedFoodSearchService = new UnifiedFoodSearchService(bundledFoodSeed);

@@ -153,7 +153,7 @@ function generatedManifestToFoodManifest(
         foodCount: counts.get('openfoodfacts') ?? 0,
         usage: 'on_demand',
         attribution:
-          'Open Food Facts product data is available under ODbL 1.0. The app does not bundle an Open Food Facts-derived branded database; selected foods are stored locally on the user device.',
+          'Open Food Facts product data is available under ODbL 1.0. Optional branded databases are downloaded and searched locally on the user device.',
       },
     ],
   };

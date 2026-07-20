@@ -96,58 +96,6 @@ test.describe('Diary library foods', () => {
     ).toBeVisible();
   });
 
-  test('uses the saved food when an online result matches in the fallback serving path', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'calorie-tracker:foods',
-        JSON.stringify([
-          {
-            id: 'saved-fallback-match',
-            name: 'Fallback Match Food',
-            caloriesPer100g: 200,
-            proteinPer100g: 10,
-            carbsPer100g: 20,
-            fatPer100g: 5,
-            servingSizeG: 40,
-            servingUnit: 'g',
-            barcode: '123450000705',
-            source: 'user',
-            countryCode: 'US',
-            createdAt: '2026-01-01T00:00:00.000Z',
-          },
-        ])
-      );
-    });
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '123450000705',
-              product_name: 'Fallback Match Food',
-              nutriments: { 'energy-kcal_100g': 50 },
-            },
-          ],
-        }),
-      })
-    );
-
-    await page.goto('/');
-    await page.getByRole('button', { name: /add food to diary/i }).click();
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('fallback match');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-    await page
-      .getByRole('button', { name: /select fallback match food/i })
-      .filter({ hasText: /50 kcal/ })
-      .click();
-
-    await expect(page.getByText('200 kcal per 100g')).toBeVisible();
-  });
-
   test('shows every stored serving description and resets its quantity to one', async ({
     page,
   }) => {

@@ -63,7 +63,6 @@ import {
 } from '@/utils/tdeeOffset';
 import { formatHealthSyncDateTime } from '@/utils/healthSyncStatus';
 import { isSyncedBurnChild, orderBurnEntriesWithSyncedChildren } from '@/utils/burnEntries';
-import { submittedFoodSearchQuery } from '@/utils/foodSearchSubmit';
 import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import { promotedRecentAndFrequentFoods } from '@/utils/promotedFoods';
 import {
@@ -72,7 +71,6 @@ import {
   sortLibraryFoods,
   type FoodLibraryCategory,
   type FoodLibrarySort,
-  type FoodLibrarySourceFilter,
 } from '@/utils/libraryFoodFilters';
 import {
   EXERCISE_PRESETS,
@@ -97,9 +95,6 @@ import {
   scaleMealTemplateItems,
 } from '@/mealTemplateServings';
 import {
-  foodMatchesCountryFilter,
-  getFoodSearchRetryMessage,
-  isSearchResultSection,
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
@@ -179,11 +174,6 @@ const FOOD_SEARCH_DEBOUNCE_MS = 180;
 const EDIT_SIMILAR_FOOD_LIMIT = 8;
 const EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT = EDIT_SIMILAR_FOOD_LIMIT * 12;
 const DELETE_UNDO_MS = 6000;
-const FOOD_LIBRARY_SOURCE_FILTER_LABELS: Record<FoodLibrarySourceFilter, string> = {
-  all: 'All',
-  bundled: 'Bundled',
-  openfoodfacts: 'Open Food Facts',
-};
 const FOOD_LIBRARY_SORT_LABELS: Record<FoodLibrarySort, string> = {
   best: 'Best match',
   recent: 'Recently used',
@@ -643,25 +633,18 @@ export default function DiaryScreen() {
     {}
   );
   const [libraryFoodMealType, setLibraryFoodMealType] = useState<MealType>('breakfast');
-  const [libraryNetworkSections, setLibraryNetworkSections] = useState<FoodSearchSection[]>([]);
-  const [librarySearchLoading, setLibrarySearchLoading] = useState(false);
-  const [librarySearchError, setLibrarySearchError] = useState<string | null>(null);
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
   const [manualBarcodeInput, setManualBarcodeInput] = useState('');
   const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false);
   const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
   const [barcodeScanned, setBarcodeScanned] = useState(false);
-  const [libraryCountryFilterEnabled, setLibraryCountryFilterEnabled] = useState(false);
   const [libraryFoodCategoryFilter, setLibraryFoodCategoryFilter] =
     useState<FoodLibraryCategory | null>(null);
-  const [libraryFoodSourceFilter, setLibraryFoodSourceFilter] =
-    useState<FoodLibrarySourceFilter>('all');
   const [libraryFoodSort, setLibraryFoodSort] = useState<FoodLibrarySort>('best');
   const [showLibrarySortMenu, setShowLibrarySortMenu] = useState(false);
   const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
     null
   );
-  const librarySearchRun = useRef(0);
   const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deletedDiaryEntryUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -999,7 +982,6 @@ export default function DiaryScreen() {
 
   const logCombo = enrichedCombos.find((c) => c.id === logComboId) ?? null;
 
-  const activeLibraryCountryFilterCode = libraryCountryFilterEnabled ? countryCode : null;
   const visibleRecentUsageStats = useMemo(() => {
     const nextUsageStats = new Map(usageStats);
     for (const foodId of hiddenRecentFoodIds) {
@@ -1025,11 +1007,7 @@ export default function DiaryScreen() {
         {
           sourceId: 'my-foods' as const,
           title: 'Recent and frequent foods',
-          foods: promotedFoods.filter(
-            (food) =>
-              !hiddenRecentFoodIdSet.has(food.id) &&
-              foodMatchesCountryFilter(food, activeLibraryCountryFilterCode)
-          ),
+          foods: promotedFoods.filter((food) => !hiddenRecentFoodIdSet.has(food.id)),
           status: 'ready' as const,
           message: null,
         },
@@ -1041,11 +1019,9 @@ export default function DiaryScreen() {
       personalFoods: searchFoods(localQuery, libraryFoodResultLimit),
       usageStats: visibleRecentUsageStats,
       userCountryCode: countryCode,
-      countryFilterCode: activeLibraryCountryFilterCode,
       maxLocalResults: libraryFoodResultLimit,
     });
   }, [
-    activeLibraryCountryFilterCode,
     debouncedLibraryFoodQuery,
     countryCode,
     frequentFoods,
@@ -1057,32 +1033,19 @@ export default function DiaryScreen() {
     searchFoods,
     visibleRecentUsageStats,
   ]);
-  const librarySearchSections = useMemo(
-    () =>
-      libraryNetworkSections.some(isSearchResultSection)
-        ? libraryNetworkSections
-        : [...libraryLocalSections, ...libraryNetworkSections],
-    [libraryLocalSections, libraryNetworkSections]
-  );
   const filteredLibrarySearchSections = useMemo<FoodSearchSection[]>(
     () =>
-      librarySearchSections.map((section) => ({
+      libraryLocalSections.map((section) => ({
         ...section,
         foods: sortLibraryFoods(
           section.foods.filter((food) =>
-            foodMatchesLibraryFilters(food, libraryFoodCategoryFilter, libraryFoodSourceFilter)
+            foodMatchesLibraryFilters(food, libraryFoodCategoryFilter)
           ),
           libraryFoodSort,
           visibleRecentUsageStats
         ),
       })),
-    [
-      libraryFoodCategoryFilter,
-      libraryFoodSort,
-      libraryFoodSourceFilter,
-      librarySearchSections,
-      visibleRecentUsageStats,
-    ]
+    [libraryFoodCategoryFilter, libraryFoodSort, libraryLocalSections, visibleRecentUsageStats]
   );
   const libraryResultCount = useMemo(
     () => filteredLibrarySearchSections.reduce((sum, section) => sum + section.foods.length, 0),
@@ -1091,11 +1054,7 @@ export default function DiaryScreen() {
   const trimmedLibraryFoodQuery = libraryFoodQuery.trim();
   const isLibrarySearchSettling = trimmedLibraryFoodQuery !== debouncedLibraryFoodQuery.trim();
   const showLibrarySearchEmptyState =
-    trimmedLibraryFoodQuery.length > 0 &&
-    !isLibrarySearchSettling &&
-    !librarySearchLoading &&
-    !librarySearchError &&
-    libraryResultCount === 0;
+    trimmedLibraryFoodQuery.length > 0 && !isLibrarySearchSettling && libraryResultCount === 0;
   const libraryActiveFilterChips = useMemo(
     () => [
       ...(libraryFoodCategoryFilter
@@ -1104,24 +1063,6 @@ export default function DiaryScreen() {
               id: 'category',
               label: libraryFoodCategoryFilter,
               onClear: () => setLibraryFoodCategoryFilter(null),
-            },
-          ]
-        : []),
-      ...(libraryFoodSourceFilter !== 'all'
-        ? [
-            {
-              id: 'source',
-              label: FOOD_LIBRARY_SOURCE_FILTER_LABELS[libraryFoodSourceFilter],
-              onClear: () => setLibraryFoodSourceFilter('all' as const),
-            },
-          ]
-        : []),
-      ...(libraryCountryFilterEnabled && countryCode
-        ? [
-            {
-              id: 'country',
-              label: `${countryCode} only`,
-              onClear: () => setLibraryCountryFilterEnabled(false),
             },
           ]
         : []),
@@ -1135,18 +1076,10 @@ export default function DiaryScreen() {
           ]
         : []),
     ],
-    [
-      countryCode,
-      libraryCountryFilterEnabled,
-      libraryFoodCategoryFilter,
-      libraryFoodSort,
-      libraryFoodSourceFilter,
-    ]
+    [libraryFoodCategoryFilter, libraryFoodSort]
   );
   const libraryActiveFilterCount = libraryActiveFilterChips.length;
   const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
-  const showLibraryOnlineSearchButton =
-    trimmedLibraryFoodQuery.length > 0 && libraryFoodSourceFilter !== 'bundled';
   const selectedLibraryFoodDataQuality = selectedLibraryFood
     ? foodDataQualityLabel(selectedLibraryFood)
     : null;
@@ -1417,12 +1350,7 @@ export default function DiaryScreen() {
     setLibraryFoodMealType(mealType);
     setLibraryFoodQuery('');
     setDebouncedLibraryFoodQuery('');
-    setLibraryNetworkSections([]);
-    setLibrarySearchLoading(false);
-    setLibrarySearchError(null);
-    setLibraryCountryFilterEnabled(false);
     setLibraryFoodCategoryFilter(null);
-    setLibraryFoodSourceFilter('all');
     setLibraryFoodSort('best');
     setShowLibrarySortMenu(false);
     setShowLibraryFilters(false);
@@ -1654,60 +1582,8 @@ export default function DiaryScreen() {
     openFoodSearchModal();
   }, [openFoodSearchModal]);
 
-  async function searchLibraryNetworkFoods(searchTerm: string, runId = ++librarySearchRun.current) {
-    setLibrarySearchLoading(true);
-    setLibrarySearchError(null);
-    const existingLocalSections = unifiedFoodSearchService.getLocalSections({
-      query: searchTerm,
-      personalFoods: searchFoods(searchTerm, libraryFoodResultLimit),
-      usageStats,
-      userCountryCode: countryCode,
-      countryFilterCode: activeLibraryCountryFilterCode,
-      maxLocalResults: libraryFoodResultLimit,
-    });
-    try {
-      const result = await unifiedFoodSearchService.searchNetworkSections(
-        searchTerm,
-        true,
-        existingLocalSections.flatMap((section) => section.foods),
-        usageStats,
-        countryCode,
-        activeLibraryCountryFilterCode
-      );
-      if (runId === librarySearchRun.current) {
-        setLibraryNetworkSections(result.sections);
-        setLibrarySearchError(getFoodSearchRetryMessage(result.sections));
-      }
-    } catch {
-      if (runId === librarySearchRun.current) {
-        setLibraryNetworkSections([]);
-        setLibrarySearchError(
-          'Food search is unavailable right now. Check your connection and retry.'
-        );
-      }
-    } finally {
-      if (runId === librarySearchRun.current) {
-        setLibrarySearchLoading(false);
-      }
-    }
-  }
-
-  function handleLibraryCountryFilterChange(enabled: boolean) {
-    setLibraryCountryFilterEnabled(enabled);
-    setSelectedLibraryFood(null);
-    setRevealedLibrarySourceFoodId(null);
-    setLibraryNetworkSections([]);
-    ++librarySearchRun.current;
-  }
-
   function handleLibraryCategoryFilterChange(category: FoodLibraryCategory) {
     setLibraryFoodCategoryFilter((current) => (current === category ? null : category));
-    setSelectedLibraryFood(null);
-    setRevealedLibrarySourceFoodId(null);
-  }
-
-  function handleLibrarySourceFilterChange(sourceFilter: FoodLibrarySourceFilter) {
-    setLibraryFoodSourceFilter(sourceFilter);
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
   }
@@ -1719,9 +1595,7 @@ export default function DiaryScreen() {
 
   function clearLibraryFoodFilters() {
     setLibraryFoodCategoryFilter(null);
-    setLibraryFoodSourceFilter('all');
     setLibraryFoodSort('best');
-    setLibraryCountryFilterEnabled(false);
     setShowLibrarySortMenu(false);
   }
 
@@ -1738,29 +1612,6 @@ export default function DiaryScreen() {
     setLibrarySectionResultLimits({});
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
-    ++librarySearchRun.current;
-    if (value.trim()) {
-      setLibrarySearchLoading(false);
-      setLibrarySearchError(null);
-      setLibraryNetworkSections([]);
-    } else {
-      setLibrarySearchLoading(false);
-      setLibrarySearchError(null);
-      setLibraryNetworkSections([]);
-    }
-  }
-
-  function submitLibraryFoodSearch() {
-    const submittedQuery = submittedFoodSearchQuery(libraryFoodQuery);
-    if (
-      !submittedQuery ||
-      selectedLibraryFood ||
-      !showLibraryFoodModal ||
-      libraryFoodSourceFilter === 'bundled'
-    ) {
-      return;
-    }
-    searchLibraryNetworkFoods(submittedQuery);
   }
 
   function dismissRecentFood(food: Food) {
@@ -1809,23 +1660,11 @@ export default function DiaryScreen() {
   }
 
   function showBarcodeLookupResult(food: Food, barcode: string) {
-    const isBranded = food.source === 'branded_database' || food.source === 'openfoodfacts';
-    setSelectedLibraryFood(null);
     setLibraryFoodQuery(barcode);
     setDebouncedLibraryFoodQuery(barcode);
-    setLibraryFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
-    setLibrarySearchError(null);
-    setLibrarySearchLoading(false);
-    setLibraryNetworkSections([
-      {
-        sourceId: isBranded ? 'branded-foods' : 'generic-foods',
-        title: isBranded ? 'Branded foods' : 'Generic foods',
-        foods: [food],
-        status: 'ready',
-        message: null,
-      },
-    ]);
     setShowBarcodeScanner(false);
+    setShowLibraryFoodModal(true);
+    selectLibraryFood(food);
   }
 
   async function lookupBarcode(barcode: string) {
@@ -1849,7 +1688,7 @@ export default function DiaryScreen() {
       showBarcodeLookupResult(result, code);
       setManualBarcodeInput('');
     } catch {
-      setBarcodeScannerError('Barcode lookup is unavailable. Check your connection and try again.');
+      setBarcodeScannerError('Barcode lookup failed. Please try again.');
       setBarcodeScanned(false);
     } finally {
       setBarcodeLookupLoading(false);
@@ -1934,7 +1773,6 @@ export default function DiaryScreen() {
 
   function selectLibraryFood(food: Food) {
     Keyboard.dismiss();
-    setLibrarySearchLoading(false);
     clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
     const savedFood =
@@ -4437,22 +4275,9 @@ export default function DiaryScreen() {
                 </TouchableOpacity>
                 {showLibraryFilters && (
                   <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
-                    <View className="flex-row items-center mb-2">
-                      <Text className="text-xs text-gray-500 dark:text-gray-400 flex-1 mr-2">
-                        Local results appear first.
-                      </Text>
-                      {showLibraryOnlineSearchButton && (
-                        <TouchableOpacity
-                          onPress={submitLibraryFoodSearch}
-                          disabled={librarySearchLoading}
-                          className={`rounded-lg px-3 py-1${librarySearchLoading ? ' bg-gray-300 dark:bg-gray-700' : ' bg-emerald-500'}`}
-                          accessibilityRole="button"
-                          accessibilityLabel="Search online food databases"
-                        >
-                          <Text className="text-white text-xs font-semibold">Search online</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
+                    <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                      Searches installed food databases on this device.
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -4461,29 +4286,6 @@ export default function DiaryScreen() {
                       contentContainerStyle={libraryFoodFilterStripContentStyle()}
                       testID="food-library-filter-strip"
                     >
-                      {(['all'] as const).map((sourceFilter) => {
-                        const selected = libraryFoodSourceFilter === sourceFilter;
-                        return (
-                          <TouchableOpacity
-                            key={sourceFilter}
-                            onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                            className={`rounded-full px-3 py-1 border${
-                              selected
-                                ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                            }`}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                              numberOfLines={1}
-                            >
-                              {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
                       {FOOD_LIBRARY_CATEGORIES.map((category) => {
                         const selected = libraryFoodCategoryFilter === category;
                         return (
@@ -4508,29 +4310,6 @@ export default function DiaryScreen() {
                           </TouchableOpacity>
                         );
                       })}
-                      {(['bundled', 'openfoodfacts'] as const).map((sourceFilter) => {
-                        const selected = libraryFoodSourceFilter === sourceFilter;
-                        return (
-                          <TouchableOpacity
-                            key={sourceFilter}
-                            onPress={() => handleLibrarySourceFilterChange(sourceFilter)}
-                            className={`rounded-full px-3 py-1 border ml-2${
-                              selected
-                                ? ' bg-gray-900 dark:bg-gray-50 border-gray-900 dark:border-gray-50'
-                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                            }`}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Show ${FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]} foods`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold${selected ? ' text-white dark:text-gray-900' : ' text-gray-700 dark:text-gray-200'}`}
-                              numberOfLines={1}
-                            >
-                              {FOOD_LIBRARY_SOURCE_FILTER_LABELS[sourceFilter]}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
                       <TouchableOpacity
                         onPress={() => setShowLibrarySortMenu((visible) => !visible)}
                         className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
@@ -4542,36 +4321,6 @@ export default function DiaryScreen() {
                         </Text>
                       </TouchableOpacity>
                     </ScrollView>
-                    {countryCode && (
-                      <View className="flex-row bg-white dark:bg-gray-700 rounded-lg p-1">
-                        <TouchableOpacity
-                          onPress={() => handleLibraryCountryFilterChange(false)}
-                          className={`flex-1 rounded-md py-1.5 items-center${!libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
-                          accessibilityRole="button"
-                          accessibilityLabel="Show foods from all countries"
-                        >
-                          <Text
-                            className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-500 dark:text-gray-300' : ' text-gray-900 dark:text-gray-50'}`}
-                            numberOfLines={1}
-                          >
-                            All countries
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => handleLibraryCountryFilterChange(true)}
-                          className={`flex-1 rounded-md py-1.5 items-center${libraryCountryFilterEnabled ? ' bg-gray-100 dark:bg-gray-800' : ''}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Show ${countryCode} foods only`}
-                        >
-                          <Text
-                            className={`text-xs font-semibold${libraryCountryFilterEnabled ? ' text-gray-900 dark:text-gray-50' : ' text-gray-500 dark:text-gray-300'}`}
-                            numberOfLines={1}
-                          >
-                            {countryCode} only
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
                   </View>
                 )}
                 {showLibrarySortMenu && (
@@ -4785,34 +4534,6 @@ export default function DiaryScreen() {
                   nestedScrollEnabled
                   keyboardShouldPersistTaps="handled"
                 >
-                  {librarySearchError && (
-                    <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
-                      <Text className="text-amber-700 text-sm font-semibold mb-2">
-                        Food search needs a retry
-                      </Text>
-                      <View className="flex-row items-center">
-                        <Text className="text-amber-700 text-sm flex-1 mr-3">
-                          {librarySearchError}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => searchLibraryNetworkFoods(libraryFoodQuery.trim())}
-                          className="bg-amber-500 rounded-xl px-3 py-2"
-                          accessibilityRole="button"
-                          accessibilityLabel="Retry food database search"
-                        >
-                          <Text className="text-white text-sm font-semibold">Retry</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-
-                  {librarySearchLoading && (
-                    <View className="py-4 items-center">
-                      <ActivityIndicator size="small" color="#10b981" />
-                      <Text className="text-gray-400 text-sm mt-2">Searching food databases…</Text>
-                    </View>
-                  )}
-
                   {filteredLibrarySearchSections.map((section) => {
                     const sectionLimit =
                       librarySectionResultLimits[section.sourceId] ?? FOOD_SEARCH_SECTION_PAGE_SIZE;
@@ -4839,9 +4560,7 @@ export default function DiaryScreen() {
                               {section.message}
                             </Text>
                           </View>
-                        ) : section.foods.length === 0 &&
-                          !librarySearchLoading &&
-                          !showLibrarySearchEmptyState ? (
+                        ) : section.foods.length === 0 && !showLibrarySearchEmptyState ? (
                           <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
                             <Text className="text-gray-400 text-sm text-center">
                               {libraryFoodQuery.trim()

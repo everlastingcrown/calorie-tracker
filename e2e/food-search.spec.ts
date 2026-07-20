@@ -325,12 +325,6 @@ test.describe('Diary food database search', () => {
   });
 
   test('keeps seeded search results visible after pressing Enter', async ({ page }) => {
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
-      })
-    );
     await finishOnboardingWithSeedFoods(page);
     await openFoodSearch(page);
 
@@ -567,111 +561,6 @@ test.describe('Diary food database search', () => {
     await expect(showMoreBranded).toBeVisible();
   });
 
-  test('filters food library results by category and source and sorts them', async ({ page }) => {
-    await page.addInitScript(() => {
-      const createdAt = '2026-01-01T00:00:00.000Z';
-      window.localStorage.setItem(
-        'calorie-tracker:foods',
-        JSON.stringify([
-          {
-            id: 'bundled-chicken',
-            name: 'Paperclip Chicken breast',
-            caloriesPer100g: 300,
-            proteinPer100g: 31,
-            carbsPer100g: 0,
-            fatPer100g: 4,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'usda',
-            countryCode: 'US',
-            createdAt,
-          },
-          {
-            id: 'open-food-facts-chicken',
-            name: 'Paperclip Chicken sandwich',
-            caloriesPer100g: 200,
-            proteinPer100g: 18,
-            carbsPer100g: 20,
-            fatPer100g: 7,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'openfoodfacts',
-            countryCode: 'US',
-            createdAt,
-          },
-          {
-            id: 'bundled-chicken-thigh',
-            name: 'Paperclip Chicken thigh',
-            caloriesPer100g: 200,
-            proteinPer100g: 26,
-            carbsPer100g: 0,
-            fatPer100g: 10,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'usda',
-            countryCode: 'US',
-            createdAt,
-          },
-          {
-            id: 'bundled-apple',
-            name: 'Apple slices',
-            caloriesPer100g: 52,
-            proteinPer100g: 0,
-            carbsPer100g: 14,
-            fatPer100g: 0,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'ausnut',
-            countryCode: 'AU',
-            createdAt,
-          },
-        ])
-      );
-    });
-
-    await openFoodSearch(page);
-
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options');
-    await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
-    await page.getByRole('button', { name: /show food search options/i }).click();
-
-    const allFilterBox = await page.getByRole('button', { name: /show all foods/i }).boundingBox();
-    const meatFilterBox = await page.getByRole('button', { name: /filter by meat/i }).boundingBox();
-    if (!allFilterBox || !meatFilterBox) {
-      throw new Error('Expected food library filter buttons to be visible');
-    }
-    expect(allFilterBox.x).toBeLessThan(meatFilterBox.x);
-
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
-    await page.getByRole('button', { name: /filter by meat/i }).click();
-    await page.getByRole('button', { name: /show open food facts foods/i }).click();
-
-    await expect(
-      page.getByRole('button', { name: /select paperclip chicken sandwich/i })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /select paperclip chicken breast/i })
-    ).toHaveCount(0);
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options (2)');
-    await expect(page.getByRole('button', { name: /clear open food facts filter/i })).toBeVisible();
-
-    await page.getByRole('button', { name: /clear open food facts filter/i }).click();
-    await page.getByRole('button', { name: /sort food library by best match/i }).click();
-    await page.getByRole('button', { name: /sort by calories/i }).click();
-
-    const chickenResults = page.getByRole('button', { name: /select paperclip chicken/i });
-    await expect(chickenResults.nth(0)).toHaveAccessibleName(/select paperclip chicken thigh/i);
-    await expect(chickenResults.nth(1)).toHaveAccessibleName(/select paperclip chicken breast/i);
-
-    await page.getByRole('button', { name: /clear meat filter/i }).click();
-    await expect(page.getByRole('button', { name: /filter by meat/i })).toBeVisible();
-
-    await page.getByRole('button', { name: /close food library/i }).click();
-    await page.getByRole('button', { name: /add food to diary/i }).click();
-    await expect(page.getByTestId('food-library-filter-toggle')).toHaveText('Options');
-    await expect(page.getByRole('button', { name: /filter by meat/i })).toHaveCount(0);
-  });
-
   test('keeps more food results visible in a compact add food search viewport', async ({
     page,
   }) => {
@@ -699,311 +588,6 @@ test.describe('Diary food database search', () => {
     });
     await honeycrispResult.scrollIntoViewIfNeeded();
     await expect(honeycrispResult).toBeInViewport();
-  });
-
-  test('keeps active food library filter labels from taking over the modal', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 520 });
-    await page.addInitScript(() => {
-      const createdAt = '2026-01-01T00:00:00.000Z';
-      window.localStorage.setItem(
-        'calorie-tracker:foods',
-        JSON.stringify([
-          {
-            id: 'open-food-facts-chicken',
-            name: 'Paperclip Chicken sandwich',
-            caloriesPer100g: 200,
-            proteinPer100g: 18,
-            carbsPer100g: 20,
-            fatPer100g: 7,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'openfoodfacts',
-            countryCode: 'US',
-            createdAt,
-          },
-        ])
-      );
-      window.localStorage.setItem(
-        'calorie-tracker:app-preferences',
-        JSON.stringify({
-          units: 'imperial',
-          measurementSystem: 'metric',
-          theme: 'system',
-          countryCode: 'US',
-        })
-      );
-    });
-    await openFoodSearch(page);
-
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('paperclip chicken');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /filter by meat/i }).click();
-    await page.getByRole('button', { name: /show open food facts foods/i }).click();
-    await page.getByRole('button', { name: /show US foods only/i }).click();
-    await page.getByRole('button', { name: /sort food library by best match/i }).click();
-    await page.getByRole('button', { name: /sort by name/i }).click();
-
-    const activeFilterStripBox = await page
-      .getByTestId('food-library-active-filter-strip')
-      .boundingBox();
-    expect(activeFilterStripBox?.height).toBeLessThanOrEqual(40);
-    await expect(
-      page.getByRole('button', { name: /select paperclip chicken sandwich/i })
-    ).toBeInViewport();
-  });
-
-  test('waits for explicit action before searching online food databases', async ({ page }) => {
-    let usdaSearchRequests = 0;
-    let openFoodFactsSearchRequests = 0;
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => {
-      usdaSearchRequests += 1;
-      return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ foods: [] }),
-      });
-    });
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) => {
-      openFoodFactsSearchRequests += 1;
-      return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
-      });
-    });
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('test pear slices');
-    await searchInput.press('Enter');
-    await page.waitForTimeout(600);
-    expect(usdaSearchRequests).toBe(0);
-    expect(openFoodFactsSearchRequests).toBe(0);
-
-    await expect(page.getByRole('button', { name: /search online food databases/i })).toHaveCount(
-      0
-    );
-    await expect(page.getByText('Searching food databases…')).toHaveCount(0);
-    await expect(page.getByText('No foods found')).toBeVisible();
-    await expect(page.getByText('Try a different search term.')).toBeVisible();
-
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await expect(page.getByText('Local results appear first.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /search online food databases/i })).toBeVisible();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    await expect(page.getByText('No foods found')).toBeVisible();
-    await expect(page.getByText('Try a different search term.')).toBeVisible();
-    expect(usdaSearchRequests).toBe(0);
-    expect(openFoodFactsSearchRequests).toBeGreaterThan(0);
-  });
-
-  test('shows rate limit guidance with retry for online food database searches', async ({
-    page,
-  }) => {
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        status: 429,
-        contentType: 'application/json',
-        body: JSON.stringify({}),
-      })
-    );
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('rate limited cereal');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    await expect(page.getByText('Food search needs a retry')).toBeVisible();
-    await expect(
-      page.getByText(
-        'Open Food Facts rate limit reached. Please wait a moment before searching again.'
-      )
-    ).toHaveCount(2);
-    await expect(page.getByRole('button', { name: /retry food database search/i })).toBeVisible();
-    await expect(page.getByText('No foods found')).toHaveCount(0);
-  });
-
-  test('imports an Open Food Facts result and logs it to the diary', async ({ page }) => {
-    await page.route('https://api.nal.usda.gov/fdc/v1/foods/search?*', (route) => route.abort());
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '12345',
-              product_name: 'Test Pear Slices',
-              serving_quantity: 120,
-              serving_size: '120 g',
-              nutriments: {
-                'energy-kcal_100g': 57,
-                proteins_100g: 0.4,
-                carbohydrates_100g: 15,
-                fat_100g: 0.1,
-              },
-            },
-          ],
-        }),
-      })
-    );
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('test pear slices');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /select test pear slices/i }).click();
-    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
-    await expect(page.getByRole('button', { name: /library food unit 120 g/i })).toBeVisible();
-    await page.getByRole('button', { name: /library food unit g/i }).click();
-    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('120');
-    await page.getByRole('button', { name: /add selected food to diary/i }).click();
-
-    await expect(page.getByText('Test Pear Slices').first()).toBeVisible();
-    await expect(page.getByText('68 kcal').first()).toBeVisible();
-  });
-
-  test('searches product database by barcode from food search', async ({ page }) => {
-    await page.route(
-      'https://world.openfoodfacts.org/api/v2/product/737628064502.json?*',
-      (route) =>
-        route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify({
-            status: 1,
-            code: '737628064502',
-            product: {
-              code: '737628064502',
-              product_name: 'Barcode Test Cereal',
-              serving_quantity: 50,
-              serving_size: '50 g',
-              nutriments: {
-                'energy-kcal_100g': 120,
-                proteins_100g: 4,
-                carbohydrates_100g: 20,
-                fat_100g: 2,
-              },
-            },
-          }),
-        })
-    );
-
-    await openFoodSearch(page);
-
-    await page.getByRole('button', { name: /scan product barcode/i }).click();
-    await expect(page.getByText('Scan barcode')).toBeVisible();
-    await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
-
-    await page.getByRole('textbox', { name: /manual barcode number/i }).fill('737628064502');
-    await page.getByRole('button', { name: /search scanned barcode/i }).click();
-
-    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /select barcode test cereal/i })).toBeVisible();
-  });
-
-  test('reveals an Open Food Facts contribution link from the result row', async ({ page }) => {
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '737628064502',
-              product_name: 'OFF Test Cereal',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              nutriments: { 'energy-kcal_100g': 90 },
-            },
-          ],
-        }),
-      })
-    );
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('off test cereal');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-    const result = page.getByRole('button', { name: /select OFF Test Cereal/i });
-    await expect(result).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: /open off test cereal on open food facts/i })
-    ).toHaveCount(0);
-
-    await result.focus();
-
-    const sourceLink = page.getByRole('link', {
-      name: /open off test cereal on open food facts/i,
-    });
-    await expect(sourceLink).toBeVisible();
-  });
-
-  test('shows same food results separately without merged sources', async ({ page }) => {
-    await page.addInitScript(() => {
-      const createdAt = '2026-01-01T00:00:00.000Z';
-      window.localStorage.setItem(
-        'calorie-tracker:foods',
-        JSON.stringify([
-          {
-            id: 'local-merged-cereal',
-            name: 'Merged Test Cereal',
-            caloriesPer100g: 90,
-            proteinPer100g: 2,
-            carbsPer100g: 18,
-            fatPer100g: 1,
-            servingSizeG: 100,
-            barcode: null,
-            source: 'usda',
-            countryCode: 'US',
-            createdAt,
-          },
-        ])
-      );
-    });
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '737628064502',
-              product_name: 'Merged Test Cereal',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              countries_tags: ['en:united-states'],
-              nutriments: {
-                'energy-kcal_100g': 90,
-                proteins_100g: 2,
-                carbohydrates_100g: 18,
-                fat_100g: 1,
-              },
-            },
-          ],
-        }),
-      })
-    );
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('merged test cereal');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    const result = page.getByRole('button', { name: /select merged test cereal/i });
-    await expect(result).toHaveCount(2);
-
-    await result.first().focus();
-
-    await expect(page.getByText(/Sources: .*USDA FoodData Central.*Open Food Facts/)).toHaveCount(
-      0
-    );
   });
 
   test('shows near-matching local food names separately', async ({ page }) => {
@@ -1049,130 +633,56 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /select banana - raw/i })).toHaveCount(1);
   });
 
-  test('orders search results by keyword relevance across food databases', async ({ page }) => {
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '12345',
-              product_name: 'Ranktest Apple slices',
-              serving_quantity: 120,
-              serving_size: '120 g',
-              nutriments: { 'energy-kcal_100g': 57 },
-            },
-            {
-              code: '67890',
-              product_name: 'Ranktest Apple',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              nutriments: { 'energy-kcal_100g': 52 },
-            },
-          ],
-        }),
-      })
-    );
-
-    await openFoodSearch(page);
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('ranktest apple');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-    await expect(page.getByText('Branded foods', { exact: true })).toBeVisible();
-    await expect(page.locator('[aria-label="Select Ranktest Apple"]')).toBeVisible();
-
-    const resultLabels = await page
-      .locator('[aria-label^="Select "]')
-      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
-
-    expect(resultLabels[0]).toBe('Select Ranktest Apple');
-  });
-
-  test('filters food database results by the selected food country', async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'calorie-tracker:app-preferences',
-        JSON.stringify({
-          units: 'imperial',
-          measurementSystem: 'metric',
-          theme: 'system',
-          countryCode: 'AU',
-        })
-      );
+  test('never exposes or calls online food search', async ({ page }) => {
+    let onlineFoodRequests = 0;
+    await page.route('https://world.openfoodfacts.org/**', (route) => {
+      onlineFoodRequests += 1;
+      return route.abort();
     });
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          products: [
-            {
-              code: '000',
-              product_name: 'Countryless Test Cereal',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              nutriments: { 'energy-kcal_100g': 57 },
-            },
-            {
-              code: '111',
-              product_name: 'AU Test Cereal',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              countries_tags: ['en:australia'],
-              nutriments: { 'energy-kcal_100g': 90 },
-            },
-            {
-              code: '222',
-              product_name: 'US Test Cereal',
-              serving_quantity: 100,
-              serving_size: '100 g',
-              countries_tags: ['en:united-states'],
-              nutriments: { 'energy-kcal_100g': 100 },
-            },
-          ],
-        }),
-      })
-    );
 
     await openFoodSearch(page);
+    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
+    await searchInput.fill('zzzzzz-no-local-food-191');
+    await searchInput.press('Enter');
 
+    await expect(page.getByRole('button', { name: /search online food databases/i })).toHaveCount(
+      0
+    );
+    await expect(page.getByRole('button', { name: /show open food facts foods/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /show foods from all countries/i })).toHaveCount(
       0
     );
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await expect(
-      page.getByRole('button', { name: /show foods from all countries/i })
-    ).toBeVisible();
-    await page.getByRole('button', { name: /show AU foods only/i }).click();
-
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('test cereal');
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    await expect(page.getByRole('button', { name: /select AU Test Cereal/i })).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /select Countryless Test Cereal/i })
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /select US Test Cereal/i })).toHaveCount(0);
+    await expect(page.getByText('No foods found')).toBeVisible();
+    expect(onlineFoodRequests).toBe(0);
   });
 
-  test('shows an empty state when all databases return no results', async ({ page }) => {
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl?*', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ products: [] }),
-      })
-    );
+  test('looks up a barcode from an installed local food', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'local-barcode-cereal',
+            name: 'Local Barcode Cereal',
+            caloriesPer100g: 120,
+            proteinPer100g: 4,
+            carbsPer100g: 20,
+            fatPer100g: 2,
+            servingSizeG: 50,
+            barcode: '737628064502',
+            source: 'user',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
 
     await openFoodSearch(page);
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+    await page.getByRole('textbox', { name: /manual barcode number/i }).fill('737628064502');
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
 
-    const searchInput = page.getByRole('textbox', { name: /search food databases/i });
-    await searchInput.fill('zzzzzz-no-food-191');
-    await page.getByRole('button', { name: /show food search options/i }).click();
-    await page.getByRole('button', { name: /search online food databases/i }).click();
-
-    await expect(page.getByText('No foods found')).toBeVisible();
-    await expect(page.getByText('Try a different search term.')).toBeVisible();
+    await expect(page.getByText('Local Barcode Cereal', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
   });
 });
