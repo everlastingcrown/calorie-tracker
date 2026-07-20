@@ -230,6 +230,10 @@ export class UnifiedFoodSearchService {
     private bundledFoods: Food[] = []
   ) {}
 
+  setBundledFoods(foods: Food[]): void {
+    this.bundledFoods = foods;
+  }
+
   getLocalSections({
     query,
     personalFoods,

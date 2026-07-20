@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
+import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useOnboardingStore } from '@/stores/onboardingStore';
@@ -34,6 +35,9 @@ export default function RootLayout() {
     }
     loadPreferences();
     loadOnboardingStatus();
+    void synchronizeFoodSeedVersion().catch(() => {
+      // The bundled seed remains the known-good offline fallback. Settings exposes retry/errors.
+    });
   }, [loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);

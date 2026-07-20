@@ -11,6 +11,13 @@ import {
   type BrandedFoodDatabaseManifestItem,
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
+import {
+  FoodSeedVersionService,
+  isFoodSeedVersionSupported,
+  resolveFoodSeedVersion,
+  verifiedFoodSeedVersions,
+  type FoodSeedVersion,
+} from '@/services/food-seed/FoodSeedVersionService';
 import { useFoodStore } from '@/stores/foodStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
@@ -19,6 +26,7 @@ import { formatInstallProgressLabel, progressPercent } from '@/utils/brandedFood
 interface DataSourcesScreenProps {
   attributions?: FoodSourceAttribution[];
   brandedDatabaseService?: BrandedFoodDatabaseService;
+  foodSeedVersionService?: FoodSeedVersionService;
   onBack?: () => void;
 }
 
@@ -30,6 +38,11 @@ interface DataSourcesScreenContentProps {
   installedDatabases: InstalledFoodDatabase[];
   installingDatabaseId: string | null;
   loadingDatabases: boolean;
+  loadingSeedVersions?: boolean;
+  installingSeedVersionId?: string | null;
+  seedVersionError?: string | null;
+  seedVersions?: FoodSeedVersion[];
+  selectedSeedVersionId?: string | null;
   showAllDatabases?: boolean;
   userCountryCode?: string | null;
   onBack?: () => void;
@@ -37,7 +50,15 @@ interface DataSourcesScreenContentProps {
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRemoveDatabase: (database: InstalledFoodDatabase) => void;
   onRetryDatabases: () => void;
+  onSelectSeedVersion?: (version: FoodSeedVersion) => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
+}
+
+function formatSeedRunAt(runAt: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(runAt));
 }
 
 function formatBytes(sizeBytes?: number): string | null {
@@ -81,6 +102,11 @@ export function DataSourcesScreenContent({
   installedDatabases,
   installingDatabaseId,
   loadingDatabases,
+  loadingSeedVersions = false,
+  installingSeedVersionId = null,
+  seedVersionError = null,
+  seedVersions = [],
+  selectedSeedVersionId = null,
   showAllDatabases = false,
   userCountryCode,
   onBack,
@@ -88,6 +114,7 @@ export function DataSourcesScreenContent({
   onInstallDatabase,
   onRemoveDatabase,
   onRetryDatabases,
+  onSelectSeedVersion,
   onShowAllDatabasesChange,
 }: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
@@ -144,6 +171,90 @@ export function DataSourcesScreenContent({
         <Text className="text-sm mb-4" style={{ color: labelColor }}>
           Food search and bundled foods use these source databases and licenses.
         </Text>
+
+        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+          <Text className="text-base font-semibold mb-1" style={{ color: titleColor }}>
+            Bundled food seed
+          </Text>
+          <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+            Pin the built-in food library to a verified release.
+          </Text>
+          {loadingSeedVersions ? (
+            <Text className="text-sm" style={{ color: labelColor }}>
+              Loading verified versions...
+            </Text>
+          ) : null}
+          {!loadingSeedVersions && seedVersions.length === 0 && !seedVersionError ? (
+            <Text className="text-sm" style={{ color: labelColor }}>
+              No verified seed versions are available right now.
+            </Text>
+          ) : null}
+          {seedVersions.map((version) => {
+            const selected = version.versionId === selectedSeedVersionId;
+            const supported = isFoodSeedVersionSupported(version);
+            const installing = version.versionId === installingSeedVersionId;
+            return (
+              <View
+                key={version.versionId}
+                className="border-t py-3"
+                style={{ borderColor: cardStyle.borderColor }}
+              >
+                <View className="flex-row items-start justify-between">
+                  <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                    Version {version.semver}
+                  </Text>
+                  <Text
+                    className="text-xs font-semibold"
+                    style={{ color: supported ? '#059669' : '#dc2626' }}
+                  >
+                    {supported ? 'Compatible' : 'Requires newer app'}
+                  </Text>
+                </View>
+                <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+                  Run {formatSeedRunAt(version.runAt)}
+                </Text>
+                <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
+                  {version.compatibility === 'non-backward-compatible'
+                    ? 'Breaking schema release'
+                    : 'Backward-compatible schema'}
+                </Text>
+                <Pressable
+                  onPress={() => onSelectSeedVersion?.(version)}
+                  disabled={selected || !supported || installingSeedVersionId !== null}
+                  className="rounded-xl px-3 py-2 items-center border"
+                  style={{
+                    borderColor: supported ? '#10b981' : cardStyle.borderColor,
+                    backgroundColor: selected ? '#059669' : 'transparent',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use food seed ${version.versionId}`}
+                  accessibilityState={{
+                    disabled: selected || !supported || installingSeedVersionId !== null,
+                    selected,
+                  }}
+                >
+                  <Text
+                    className="text-sm font-semibold"
+                    style={{ color: selected ? '#ffffff' : supported ? '#059669' : mutedColor }}
+                  >
+                    {installing
+                      ? 'Applying...'
+                      : selected
+                        ? 'Selected'
+                        : supported
+                          ? 'Use this version'
+                          : 'Unavailable'}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+          {seedVersionError ? (
+            <Text className="text-sm mt-2" style={{ color: '#dc2626' }}>
+              {seedVersionError}
+            </Text>
+          ) : null}
+        </View>
 
         <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
           <View className="flex-row items-start justify-between mb-2">
@@ -458,13 +569,22 @@ export function DataSourcesScreenContent({
 export function DataSourcesScreen({
   attributions = foodSourceAttributions,
   brandedDatabaseService,
+  foodSeedVersionService,
   onBack,
 }: DataSourcesScreenProps) {
   const service = useMemo(
     () => brandedDatabaseService ?? new BrandedFoodDatabaseService(),
     [brandedDatabaseService]
   );
+  const seedService = useMemo(
+    () => foodSeedVersionService ?? new FoodSeedVersionService(),
+    [foodSeedVersionService]
+  );
   const userCountryCode = usePreferencesStore((state) => state.preferences.countryCode);
+  const selectedSeedVersionId = usePreferencesStore((state) => state.preferences.foodSeedVersionId);
+  const setFoodSeedVersionPreference = usePreferencesStore(
+    (state) => state.setFoodSeedVersionPreference
+  );
   const [availableDatabases, setAvailableDatabases] = useState<BrandedFoodDatabaseManifestItem[]>(
     []
   );
@@ -474,6 +594,10 @@ export function DataSourcesScreen({
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const [showAllDatabases, setShowAllDatabases] = useState(false);
+  const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
+  const [loadingSeedVersions, setLoadingSeedVersions] = useState(true);
+  const [installingSeedVersionId, setInstallingSeedVersionId] = useState<string | null>(null);
+  const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
 
   const loadBrandedDatabases = useCallback(async () => {
@@ -493,6 +617,28 @@ export function DataSourcesScreen({
     }
   }, [service]);
 
+  const loadSeedVersions = useCallback(async () => {
+    setLoadingSeedVersions(true);
+    setSeedVersionError(null);
+    try {
+      const index = await seedService.fetchIndex();
+      const versions = verifiedFoodSeedVersions(index);
+      const resolved = resolveFoodSeedVersion(index, selectedSeedVersionId);
+      setSeedVersions(versions);
+      if (resolved && isFoodSeedVersionSupported(resolved)) {
+        setInstallingSeedVersionId(resolved.versionId);
+        await seedService.installVersion(resolved);
+        setFoodSeedVersionPreference(resolved.versionId);
+        refreshFoodLibraryAfterDatabaseInstall();
+      }
+    } catch (error) {
+      setSeedVersionError(error instanceof Error ? error.message : 'Could not load seed versions.');
+    } finally {
+      setInstallingSeedVersionId(null);
+      setLoadingSeedVersions(false);
+    }
+  }, [seedService, selectedSeedVersionId, setFoodSeedVersionPreference]);
+
   useEffect(() => {
     let isMounted = true;
     void Promise.resolve().then(() => {
@@ -502,6 +648,16 @@ export function DataSourcesScreen({
       isMounted = false;
     };
   }, [loadBrandedDatabases]);
+
+  useEffect(() => {
+    let isMounted = true;
+    void Promise.resolve().then(() => {
+      if (isMounted) void loadSeedVersions();
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [loadSeedVersions]);
 
   const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
     const abortController = new AbortController();
@@ -551,6 +707,11 @@ export function DataSourcesScreen({
       installingDatabaseId={installingDatabaseId}
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
+      loadingSeedVersions={loadingSeedVersions}
+      installingSeedVersionId={installingSeedVersionId}
+      seedVersionError={seedVersionError}
+      seedVersions={seedVersions}
+      selectedSeedVersionId={selectedSeedVersionId}
       showAllDatabases={showAllDatabases}
       userCountryCode={userCountryCode}
       onBack={onBack}
@@ -558,6 +719,29 @@ export function DataSourcesScreen({
       onInstallDatabase={(database) => void installDatabase(database)}
       onRemoveDatabase={removeDatabase}
       onRetryDatabases={() => void loadBrandedDatabases()}
+      onSelectSeedVersion={(version) => {
+        if (!isFoodSeedVersionSupported(version)) {
+          setSeedVersionError(
+            `Food seed ${version.semver} is not compatible with this app. Pick another version.`
+          );
+          return;
+        }
+        void (async () => {
+          setSeedVersionError(null);
+          setInstallingSeedVersionId(version.versionId);
+          try {
+            await seedService.installVersion(version);
+            setFoodSeedVersionPreference(version.versionId);
+            refreshFoodLibraryAfterDatabaseInstall();
+          } catch (error) {
+            setSeedVersionError(
+              error instanceof Error ? error.message : 'Could not apply the selected food seed.'
+            );
+          } finally {
+            setInstallingSeedVersionId(null);
+          }
+        })();
+      }}
       onShowAllDatabasesChange={setShowAllDatabases}
     />
   );

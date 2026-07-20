@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { seedBundledFoods } from '../seedFoods';
+import { replaceBundledFoods, seedBundledFoods } from '../seedFoods';
 
 jest.mock('@/data/foodSeed', () => ({
   bundledFoodSeed: [
@@ -43,6 +43,7 @@ jest.mock('@/data/foodSeed', () => ({
 function createMockDb(seedVersion: string | null = null): SQLiteDatabase {
   return {
     getFirstSync: jest.fn(() => (seedVersion ? { value: seedVersion } : null)),
+    execSync: jest.fn(),
     runSync: jest.fn(),
     withTransactionSync: jest.fn((callback: () => void) => callback()),
   } as unknown as SQLiteDatabase;
@@ -68,9 +69,9 @@ describe('seedBundledFoods', () => {
     seedBundledFoods(db, 4);
 
     expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
-    expect(db.runSync).toHaveBeenCalledTimes(3);
+    expect(db.runSync).toHaveBeenCalledTimes(6);
     expect(db.runSync).toHaveBeenNthCalledWith(
-      1,
+      2,
       expect.stringContaining('ON CONFLICT(id) DO UPDATE SET'),
       [
         'usda-seed-oatmeal',
@@ -98,6 +99,36 @@ describe('seedBundledFoods', () => {
     expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
       'foods_seed_schema_version',
       '4',
+      expect.any(String),
+    ]);
+  });
+
+  it('replaces stale seed rows without deleting foods referenced by user history', () => {
+    const db = createMockDb('2.0.0+old');
+    const foods = [
+      {
+        id: 'usda-seed-new',
+        name: 'New seed food',
+        caloriesPer100g: 100,
+        proteinPer100g: 1,
+        carbsPer100g: 2,
+        fatPer100g: 3,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'usda' as const,
+        createdAt: '2026-07-20T00:00:00.000Z',
+      },
+    ];
+
+    replaceBundledFoods(db, '2.0.0+new', foods);
+
+    expect(db.execSync).toHaveBeenCalledWith(expect.stringContaining('next_bundled_food_ids'));
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringMatching(/DELETE FROM foods[\s\S]*diary_entries[\s\S]*meal_combo_items/)
+    );
+    expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_seed_schema_version',
+      '2.0.0+new',
       expect.any(String),
     ]);
   });

@@ -121,6 +121,85 @@ describe('DataSourcesScreen', () => {
     ).toBeTruthy();
   });
 
+  it('lists verified seed versions and allows an explicit compatible pick', () => {
+    const onSelectSeedVersion = jest.fn();
+    const version = {
+      versionId: '2.0.0+20260719T091437Z',
+      semver: '2.0.0',
+      compatibility: 'non-backward-compatible' as const,
+      runAt: '2026-07-19T09:14:37.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260719T091437Z',
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: 'https://example.com/foods.seed.json.gz',
+        brandedTemplate: 'https://example.com/foods-{country}.branded.json.gz',
+        manifest: 'https://example.com/foods.manifest.json',
+      },
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedVersions: [version],
+      selectedSeedVersionId: null,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onSelectSeedVersion,
+    });
+
+    const text = normaliseText(collectText(screen).join(' '));
+    expect(text).toContain('Version 2.0.0');
+    expect(text).toContain('Compatible');
+    expect(text).toContain('Breaking schema release');
+
+    const button = findByAccessibilityLabel(screen, `Use food seed ${version.versionId}`);
+    (button?.props as { onPress: () => void }).onPress();
+    expect(onSelectSeedVersion).toHaveBeenCalledWith(version);
+  });
+
+  it('clearly refuses a seed schema this app cannot load', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedVersions: [
+        {
+          versionId: '3.0.0+20260720T000000Z',
+          semver: '3.0.0',
+          compatibility: 'non-backward-compatible',
+          runAt: '2026-07-20T00:00:00.000Z',
+          verified: true,
+          releaseTag: 'food-seed-v3.0.0-20260720T000000Z',
+          compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+          assets: {
+            generic: 'https://example.com/v3.json.gz',
+            brandedTemplate: 'https://example.com/foods-{country}.json.gz',
+            manifest: 'https://example.com/v3-manifest.json',
+          },
+        },
+      ],
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    const text = normaliseText(collectText(screen).join(' '));
+    expect(text).toContain('Requires newer app');
+    expect(text).toContain('Unavailable');
+  });
+
   it('orders the branded database matching the user country first', () => {
     expect(
       orderSuggestedBrandedDatabases(brandedDatabases, 'au').map((database) => database.id)

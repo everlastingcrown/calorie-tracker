@@ -9,17 +9,29 @@ function stringifyServingWeights(weights: Food['servingWeightsG']): string | nul
 }
 
 export function seedBundledFoods(db: SQLiteDatabase, schemaVersion: number): void {
+  replaceBundledFoods(db, String(schemaVersion), bundledFoodSeed);
+}
+
+export function replaceBundledFoods(db: SQLiteDatabase, seedVersion: string, foods: Food[]): void {
   const previousSeedVersion = db.getFirstSync<{ value: string }>(
     'SELECT value FROM app_preferences WHERE key = ?',
     [FOOD_SEED_SCHEMA_VERSION_KEY]
   );
 
-  if (previousSeedVersion?.value === String(schemaVersion)) return;
+  if (previousSeedVersion?.value === seedVersion) return;
 
   const seededAt = new Date().toISOString();
 
   db.withTransactionSync(() => {
-    for (const food of bundledFoodSeed) {
+    db.execSync(
+      `CREATE TEMP TABLE IF NOT EXISTS next_bundled_food_ids (
+        id TEXT PRIMARY KEY NOT NULL
+      );
+      DELETE FROM next_bundled_food_ids;`
+    );
+
+    for (const food of foods) {
+      db.runSync('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [food.id]);
       db.runSync(
         `INSERT INTO foods
           (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
@@ -71,13 +83,21 @@ export function seedBundledFoods(db: SQLiteDatabase, schemaVersion: number): voi
       );
     }
 
+    // Keep removed seed rows that are referenced by diary entries or meal combos. This preserves
+    // user history while allowing unreferenced rows from the previous release to be cleaned up.
+    db.runSync(`DELETE FROM foods
+      WHERE source IN ('usda', 'afcd', 'ausnut')
+        AND NOT EXISTS (SELECT 1 FROM next_bundled_food_ids next WHERE next.id = foods.id)
+        AND NOT EXISTS (SELECT 1 FROM diary_entries diary WHERE diary.food_id = foods.id)
+        AND NOT EXISTS (SELECT 1 FROM meal_combo_items item WHERE item.food_id = foods.id)`);
+
     db.runSync(
       `INSERT INTO app_preferences (key, value, updated_at)
        VALUES (?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET
          value=excluded.value,
          updated_at=excluded.updated_at`,
-      [FOOD_SEED_SCHEMA_VERSION_KEY, String(schemaVersion), seededAt]
+      [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]
     );
   });
 }

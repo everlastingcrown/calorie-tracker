@@ -1,7 +1,117 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'crypto';
+import { gzipSync } from 'zlib';
 
 test.describe('Data sources attribution', () => {
+  test('defaults to the latest verified seed and persists an older verified pin', async ({
+    page,
+  }) => {
+    const latestVersionId = '2.1.0+20260720T080000Z';
+    const olderVersionId = '2.0.0+20260719T091437Z';
+    const version = (versionId: string, semver: string, runAt: string) => ({
+      versionId,
+      semver,
+      compatibility: 'compatible',
+      runAt,
+      verified: true,
+      releaseTag: `food-seed-v${semver}-${runAt.replace(/[-:.]/g, '').replace('000Z', 'Z')}`,
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: `https://example.test/${versionId}.seed.json.gz`,
+        brandedTemplate: 'https://example.test/foods-{country}.json.gz',
+        manifest: `https://example.test/${versionId}.manifest.json`,
+      },
+    });
+    const latest = version(latestVersionId, '2.1.0', '2026-07-20T08:00:00.000Z');
+    const older = version(olderVersionId, '2.0.0', '2026-07-19T09:14:37.000Z');
+    const seedFood = (id: string, name: string) => ({
+      id,
+      name,
+      caloriesPer100g: 100,
+      proteinPer100g: 4,
+      carbsPer100g: 16,
+      fatPer100g: 2,
+      servingSizeG: 100,
+      barcode: null,
+      source: 'usda',
+      createdAt: '2026-07-20T08:00:00.000Z',
+    });
+    const assets = new Map([
+      [latestVersionId, gzipSync(JSON.stringify([seedFood('latest-seed', 'Latest seed food')]))],
+      [olderVersionId, gzipSync(JSON.stringify([seedFood('older-seed', 'Older seed food')]))],
+    ]);
+
+    await page.route(
+      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            schemaVersion: 1,
+            updatedAt: latest.runAt,
+            latestVerified: latestVersionId,
+            versions: [latest, older, { ...latest, versionId: 'unverified', verified: false }],
+          }),
+        })
+    );
+    await page.route(/https:\/\/example\.test\/(.+)\.manifest\.json/, (route) => {
+      const versionId = route
+        .request()
+        .url()
+        .match(/example\.test\/(.+)\.manifest/)?.[1];
+      const selected = versionId === olderVersionId ? older : latest;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ release: selected }),
+      });
+    });
+    await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, (route) => {
+      const versionId =
+        route
+          .request()
+          .url()
+          .match(/example\.test\/(.+)\.seed/)?.[1] ?? '';
+      const body = assets.get(versionId);
+      if (!body) return route.abort();
+      return route.fulfill({ body, headers: { 'content-length': String(body.byteLength) } });
+    });
+    await page.route(
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({ tag_name: 'empty', published_at: null, assets: [] }),
+        })
+    );
+
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /open data sources/i }).click();
+
+    const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
+    const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
+    await expect(latestButton).toContainText('Selected');
+    await olderButton.click();
+    await expect(olderButton).toContainText('Selected');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(window.localStorage.getItem('calorie-tracker:app-preferences') ?? '{}')
+              .foodSeedVersionId
+        )
+      )
+      .toBe(olderVersionId);
+
+    await page.reload();
+    await expect(
+      page.getByRole('button', { name: `Use food seed ${olderVersionId}` })
+    ).toContainText('Selected');
+  });
+
   test('opens the Settings About data sources screen', async ({ page }) => {
     const foods = Array.from({ length: 6001 }, (_, index) => ({
       id: index === 0 ? 'e2e-branded-food' : `e2e-branded-food-${index}`,

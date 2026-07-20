@@ -60,6 +60,20 @@ export function removeWebFood(id: string): void {
   );
 }
 
+export function replaceWebBundledFoods(foods: Food[]): void {
+  const bundledSources = new Set(['usda', 'afcd', 'ausnut']);
+  const referencedFoodIds = new Set([
+    ...readWebStorageArray<{ foodId: string }>('diary-entries').map((entry) => entry.foodId),
+    ...readWebStorageArray<{ foodId: string }>('meal-combo-items').map((item) => item.foodId),
+  ]);
+  const retained = readStoredWebFoods().filter(
+    (food) => !bundledSources.has(food.source) || referencedFoodIds.has(food.id)
+  );
+  const byId = new Map(retained.map((food) => [food.id, food]));
+  for (const food of foods) byId.set(food.id, food);
+  writeWebStorageArray(STORAGE_KEY, sortFoodsByName([...byId.values()]));
+}
+
 export function clearWebFoodsForTests(): void {
   clearWebStorageKeyForTests(STORAGE_KEY);
 }
