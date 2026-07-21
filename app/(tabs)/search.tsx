@@ -18,6 +18,7 @@ import {
   modalKeyboardSheetStyle,
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
+import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -115,9 +116,15 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }
       className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100 dark:border-gray-700' : ''}`}
     >
       <View className="flex-1 mr-3">
-        <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-          {food.name}
-        </Text>
+        <View className="flex-row items-center">
+          <Text
+            className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
+            numberOfLines={1}
+          >
+            {food.name}
+          </Text>
+          <FoodQualityIndicator quality={food.quality} className="ml-1" />
+        </View>
         <Text className="text-gray-400 text-xs mt-0.5">
           {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
           {' · '}
@@ -245,9 +252,15 @@ function SourceFoodRow({
       accessibilityLabel={`Reveal source for ${food.name}`}
     >
       <View className="flex-1 mr-3">
-        <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-          {food.name}
-        </Text>
+        <View className="flex-row items-center">
+          <Text
+            className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
+            numberOfLines={1}
+          >
+            {food.name}
+          </Text>
+          <FoodQualityIndicator quality={food.quality} className="ml-1" />
+        </View>
         {displayBrand && (
           <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
             {displayBrand}
@@ -863,9 +876,12 @@ export default function SearchScreen() {
             style={modalKeyboardSheetStyle}
           >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-5">
-              {editingFood ? 'Edit Food' : 'New Food Item'}
-            </Text>
+            <View className="flex-row items-center mb-5">
+              <Text className="text-xl font-bold text-gray-900 dark:text-gray-50">
+                {editingFood ? 'Edit Food' : 'New Food Item'}
+              </Text>
+              <FoodQualityIndicator quality={editingFood?.quality} className="ml-2" />
+            </View>
 
             <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
               Food name *
@@ -1092,12 +1108,15 @@ export default function SearchScreen() {
           />
           <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text
-              className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
-              numberOfLines={1}
-            >
-              {quickAddFood?.name ?? ''}
-            </Text>
+            <View className="flex-row items-center mb-1">
+              <Text
+                className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-shrink"
+                numberOfLines={1}
+              >
+                {quickAddFood?.name ?? ''}
+              </Text>
+              <FoodQualityIndicator quality={quickAddFood?.quality} className="ml-2" />
+            </View>
             {quickAddFood && (
               <Text className="text-gray-400 text-sm mb-5">
                 {formatEnergy(quickAddFood.caloriesPer100g, units)} per 100g

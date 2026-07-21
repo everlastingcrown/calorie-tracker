@@ -70,6 +70,7 @@ test.describe('Diary library foods', () => {
             proteinPer100g: 9,
             carbsPer100g: 20,
             fatPer100g: 0.4,
+            quality: 'high',
             servingSizeG: 100,
             barcode: null,
             source: 'user',
@@ -83,6 +84,20 @@ test.describe('Diary library foods', () => {
     await page.getByRole('button', { name: /add food from library to breakfast/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('uncached library');
     await page.getByRole('button', { name: /select uncached library lentils/i }).click();
+    await expect(page.getByRole('button', { name: 'High food data quality' })).toBeVisible();
+
+    const explanation = new Promise<void>((resolve) => {
+      page.once('dialog', async (dialog) => {
+        expect(dialog.message()).toContain(
+          'High: the food data is the most complete and reliable.'
+        );
+        await dialog.dismiss();
+        resolve();
+      });
+    });
+    await page.getByRole('button', { name: 'High food data quality' }).click();
+    await explanation;
+
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
     await expect(
@@ -111,10 +126,8 @@ test.describe('Diary library foods', () => {
     await expect(page.getByText('1 bar mini', { exact: true })).toBeVisible();
     await expect(page.getByText('1 bar regular', { exact: true })).toBeVisible();
     await expect(page.getByText('1 egg medium', { exact: true })).toBeVisible();
-    await expect(page.getByText('High confidence · 95%').first()).toBeVisible();
-    await expect(page.getByTestId('food-data-quality-indicator')).toContainText(
-      'Data quality: Not available'
-    );
+    await expect(page.getByText('High').first()).toBeVisible();
+    await expect(page.getByTestId('food-data-quality-indicator')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
 
     await page.getByRole('button', { name: /library food unit 1 bar regular/i }).click();

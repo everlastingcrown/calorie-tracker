@@ -37,9 +37,7 @@ function sourceServingQuality(serving: FoodServingSize): ServingQuality {
 }
 
 function sourceServingQualityLabel(serving: FoodServingSize): string {
-  const confidence =
-    serving.confidence != null ? ` · ${Math.round(serving.confidence * 100)}%` : '';
-  return `${serving.quality === 'high' ? 'High confidence' : serving.quality === 'medium' ? 'Medium confidence' : 'Estimated'}${confidence}`;
+  return foodQualityLabel(serving.quality);
 }
 
 export function foodDataQualityLabel(food: Pick<Food, 'quality'>): string {
