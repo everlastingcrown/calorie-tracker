@@ -116,6 +116,17 @@ first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
 - Keep Playwright specs aligned when user-visible screen names, tabs, labels, or
   flows change.
 
+### Diary Add Radial Menu
+
+- The radial menu UI/gesture lives in `app/(tabs)/index.tsx`; its geometry and
+  hit testing live in `src/utils/addRadialMenu.ts`.
+- On Android, touch `locationX`/`locationY` can be relative to a nested native
+  target (such as the FAB's `+` text), not the surrounding `Pressable`. Keep
+  radial drag hit testing based on `pageX`/`pageY` and the measured FAB frame.
+- Coordinate unit tests do not reproduce native responder targeting. After any
+  radial gesture change, verify hold, drag-to-highlight, and release-to-activate
+  for all actions on Android; Expo-bundled Android is a valid quick check.
+
 ## Dependency Management
 
 Always use `npm install --include=dev` when adding or regenerating dependencies.

@@ -85,7 +85,7 @@ import {
 import {
   ADD_RADIAL_OPTIONS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
-  getAddRadialActionFromFabPoint,
+  getAddRadialActionFromFabPagePoint,
   getAddRadialActionFromPoint,
   getAddRadialReleaseAction,
   type AddRadialAction,
@@ -294,21 +294,6 @@ function getGesturePagePoint(event: GestureResponderEvent) {
   return { pageX: nextPageX, pageY: nextPageY };
 }
 
-function getGestureLocalPoint(event: GestureResponderEvent) {
-  const { changedTouches, locationX, locationY, touches } = event.nativeEvent;
-  const touchPoint = touches?.[0] ?? changedTouches?.[0];
-  const nextLocationX =
-    typeof touchPoint?.locationX === 'number' ? touchPoint.locationX : locationX;
-  const nextLocationY =
-    typeof touchPoint?.locationY === 'number' ? touchPoint.locationY : locationY;
-
-  if (typeof nextLocationX !== 'number' || typeof nextLocationY !== 'number') {
-    return null;
-  }
-
-  return { locationX: nextLocationX, locationY: nextLocationY };
-}
-
 function formatDateLabel(date: string, today: string): string {
   if (date === today) return 'Today';
   const yesterday = dateOffset(today, -1);
@@ -506,6 +491,13 @@ export default function DiaryScreen() {
   const setDiarySectionCollapsed = usePreferencesStore((state) => state.setDiarySectionCollapsed);
 
   const quickAddLabelRef = useRef<TextInput>(null);
+  const addButtonRef = useRef<View>(null);
+  const addButtonPageFrameRef = useRef<{
+    pageX: number;
+    pageY: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const addRadialMenuOpenRef = useRef(false);
   const addRadialActiveActionRef = useRef<AddRadialAction | null>(null);
   const suppressNextAddButtonPressRef = useRef(false);
@@ -1444,9 +1436,26 @@ export default function DiaryScreen() {
     }
   }, [openFoodSearchModal, params.quickAdd]);
 
+  const measureAddButtonPageFrame = useCallback((onMeasured?: () => void) => {
+    addButtonRef.current?.measure((_x, _y, width, height, pageX, pageY) => {
+      addButtonPageFrameRef.current = { pageX, pageY, width, height };
+      onMeasured?.();
+    });
+  }, []);
+
   const updateAddRadialHover = useCallback((event: GestureResponderEvent) => {
-    const localPoint = getGestureLocalPoint(event);
-    const nextAction = localPoint ? getAddRadialActionFromFabPoint(localPoint) : null;
+    const point = getGesturePagePoint(event);
+    const frame = addButtonPageFrameRef.current;
+    const nextAction =
+      point && frame
+        ? getAddRadialActionFromFabPagePoint({
+            ...point,
+            fabPageX: frame.pageX,
+            fabPageY: frame.pageY,
+            fabWidth: frame.width,
+            fabHeight: frame.height,
+          })
+        : null;
 
     addRadialActiveActionRef.current = nextAction;
     setAddRadialActiveAction(nextAction);
@@ -1513,7 +1522,25 @@ export default function DiaryScreen() {
         suppressNextAddButtonPressRef.current = true;
         addRadialMenuOpenRef.current = true;
         setShowAddRadialMenu(true);
-        updateAddRadialHover(event);
+        const point = getGesturePagePoint(event);
+        if (point && addButtonPageFrameRef.current) {
+          updateAddRadialHover(event);
+        } else if (point) {
+          measureAddButtonPageFrame(() => {
+            const frame = addButtonPageFrameRef.current;
+            if (!frame || !addRadialMenuOpenRef.current) return;
+
+            const nextAction = getAddRadialActionFromFabPagePoint({
+              ...point,
+              fabPageX: frame.pageX,
+              fabPageY: frame.pageY,
+              fabWidth: frame.width,
+              fabHeight: frame.height,
+            });
+            addRadialActiveActionRef.current = nextAction;
+            setAddRadialActiveAction(nextAction);
+          });
+        }
         return;
       }
 
@@ -1556,6 +1583,7 @@ export default function DiaryScreen() {
     [
       openAddRadialMenuAtPoint,
       performAddRadialAction,
+      measureAddButtonPageFrame,
       updateAddRadialHover,
       updateAddRadialHoverAtPoint,
     ]
@@ -3828,6 +3856,8 @@ export default function DiaryScreen() {
 
       {/* Floating add button */}
       <Pressable
+        ref={addButtonRef}
+        onPressIn={() => measureAddButtonPageFrame()}
         onPress={handleAddButtonPress}
         onLongPress={handleAddButtonLongPress}
         onPressOut={handleAddButtonPressOut}

@@ -5,7 +5,7 @@ import {
   ADD_RADIAL_OPTION_RADIUS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_OPTIONS,
-  getAddRadialActionFromFabPoint,
+  getAddRadialActionFromFabPagePoint,
   getAddRadialActionFromPoint,
   getAddRadialReleaseAction,
   type AddRadialAction,
@@ -86,17 +86,32 @@ describe('add radial menu hit testing', () => {
   });
 
   it.each<AddRadialAction>(['quick_add', 'quick_add_meal', 'scan', 'exercise'])(
-    'selects %s from Android touch coordinates relative to the add button',
+    'selects %s from page coordinates measured against the add button',
     (action) => {
-      expect(getAddRadialActionFromFabPoint(optionCenterFromFab(action))).toBe(action);
+      const localCenter = optionCenterFromFab(action);
+
+      expect(
+        getAddRadialActionFromFabPagePoint({
+          pageX: 306 + localCenter.locationX,
+          pageY: 702 + localCenter.locationY,
+          fabPageX: 306,
+          fabPageY: 702,
+          fabWidth: ADD_RADIAL_FAB_SIZE,
+          fabHeight: ADD_RADIAL_FAB_SIZE,
+        })
+      ).toBe(action);
     }
   );
 
   it('clears the Android hover when the touch moves off an option', () => {
     expect(
-      getAddRadialActionFromFabPoint({
-        locationX: ADD_RADIAL_FAB_SIZE / 2,
-        locationY: ADD_RADIAL_FAB_SIZE / 2,
+      getAddRadialActionFromFabPagePoint({
+        pageX: 306 + ADD_RADIAL_FAB_SIZE / 2,
+        pageY: 702 + ADD_RADIAL_FAB_SIZE / 2,
+        fabPageX: 306,
+        fabPageY: 702,
+        fabWidth: ADD_RADIAL_FAB_SIZE,
+        fabHeight: ADD_RADIAL_FAB_SIZE,
       })
     ).toBeNull();
   });

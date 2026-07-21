@@ -38,9 +38,13 @@ type AddRadialPoint = {
   height: number;
 };
 
-type AddRadialFabPoint = {
-  locationX: number;
-  locationY: number;
+type AddRadialFabPagePoint = {
+  pageX: number;
+  pageY: number;
+  fabPageX: number;
+  fabPageY: number;
+  fabWidth: number;
+  fabHeight: number;
 };
 
 function getNearestAddRadialAction(pointX: number, pointY: number): AddRadialAction | null {
@@ -64,13 +68,17 @@ function getNearestAddRadialAction(pointX: number, pointY: number): AddRadialAct
   return nearestAction;
 }
 
-export function getAddRadialActionFromFabPoint({
-  locationX,
-  locationY,
-}: AddRadialFabPoint): AddRadialAction | null {
+export function getAddRadialActionFromFabPagePoint({
+  pageX,
+  pageY,
+  fabPageX,
+  fabPageY,
+  fabWidth,
+  fabHeight,
+}: AddRadialFabPagePoint): AddRadialAction | null {
   return getNearestAddRadialAction(
-    locationX - ADD_RADIAL_FAB_SIZE / 2,
-    locationY - ADD_RADIAL_FAB_SIZE / 2
+    pageX - fabPageX - fabWidth / 2,
+    pageY - fabPageY - fabHeight / 2
   );
 }
 
