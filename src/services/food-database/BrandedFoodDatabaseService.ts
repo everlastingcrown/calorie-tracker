@@ -12,6 +12,7 @@ import {
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { sha256HexBytes } from './sha256';
+import { normalizeFoodQuality } from '@/utils/foodQuality';
 
 const DEFAULT_MANIFEST_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
@@ -69,6 +70,7 @@ const foodSchema = z.object({
   proteinPer100g: z.number().nonnegative(),
   carbsPer100g: z.number().nonnegative(),
   fatPer100g: z.number().nonnegative(),
+  quality: z.enum(['high', 'medium', 'low']).nullable().optional(),
   servingSizeG: z.number().positive().nullable(),
   servingQuantity: z.number().positive().nullable().optional(),
   servingUnit: z.string().min(1).nullable().optional(),
@@ -276,6 +278,7 @@ function normalizeFood(
   }
   return {
     ...food,
+    quality: normalizeFoodQuality(food.quality),
     servingQuantity,
     servingUnit,
     servingWeightsG,

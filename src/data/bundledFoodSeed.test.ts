@@ -18,6 +18,12 @@ describe('bundledFoodSeed', () => {
     }
   });
 
+  it('preserves only source-authored quality values and marks absence explicitly', () => {
+    for (const food of bundledFoodSeed) {
+      expect(['high', 'medium', 'low', null]).toContain(food.quality);
+    }
+  });
+
   it('spans USDA and Australian reference sources', () => {
     const sources = new Set(bundledFoodSeed.map((food) => food.source));
 
@@ -56,7 +62,9 @@ describe('bundledFoodSeed', () => {
     const compressed = gzipSync(JSON.stringify(foods));
     const sha256 = createHash('sha256').update(compressed).digest('hex');
 
-    expect(loadBundledFoodSeed(compressed.toString('base64'), sha256)).toEqual(foods);
+    expect(loadBundledFoodSeed(compressed.toString('base64'), sha256)).toEqual(
+      foods.map((food) => ({ ...food, quality: food.quality ?? null }))
+    );
   });
 
   it('fails cleanly when the bundled seed is corrupt', () => {

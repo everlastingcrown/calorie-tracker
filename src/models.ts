@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const FoodQualitySchema = z.enum(['high', 'medium', 'low']);
+
 export const FoodItemSchema = z.object({
   id: z.string().uuid(),
   version: z.number().int().positive(),
@@ -7,6 +9,7 @@ export const FoodItemSchema = z.object({
   caloriesPer100g: z.number().nonnegative(),
   servingSize: z.number().positive(),
   servingUnit: z.string().min(1),
+  quality: FoodQualitySchema.nullish(),
   macros: z.object({
     proteinG: z.number().nonnegative(),
     carbsG: z.number().nonnegative(),

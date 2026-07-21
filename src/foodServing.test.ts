@@ -238,23 +238,11 @@ describe('availableServingUnitOptions', () => {
 });
 
 describe('serving display helpers', () => {
-  it('describes the best available food data quality', () => {
-    expect(
-      foodDataQualityLabel({
-        servingSizes: [
-          { grams: 30, quantity: 1, unit: null, description: '1 piece', quality: 'medium' },
-          {
-            grams: 60,
-            quantity: 1,
-            unit: null,
-            description: '1 serving',
-            quality: 'high',
-            confidence: 0.9,
-          },
-        ],
-      })
-    ).toBe('High · 90% confidence');
-    expect(foodDataQualityLabel({ servingSizes: null })).toBeNull();
+  it('describes source-authored food quality without guessing a missing value', () => {
+    expect(foodDataQualityLabel({ quality: 'high' })).toBe('High');
+    expect(foodDataQualityLabel({ quality: 'medium' })).toBe('Medium');
+    expect(foodDataQualityLabel({ quality: null })).toBe('Not available');
+    expect(foodDataQualityLabel({})).toBe('Not available');
   });
 
   it('formats diary entries in the selected serving unit when present', () => {

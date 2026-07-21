@@ -1,4 +1,5 @@
 import type { Food, FoodServingSize, ServingUnit } from './types';
+import { foodQualityLabel } from './utils/foodQuality';
 
 export const DEFAULT_SERVING_SIZE_G = 100;
 export const DEFAULT_SERVING_UNIT: ServingUnit = 'g';
@@ -41,23 +42,8 @@ function sourceServingQualityLabel(serving: FoodServingSize): string {
   return `${serving.quality === 'high' ? 'High confidence' : serving.quality === 'medium' ? 'Medium confidence' : 'Estimated'}${confidence}`;
 }
 
-export function foodDataQualityLabel(food: Pick<Food, 'servingSizes'>): string | null {
-  const qualityRank = { high: 3, medium: 2, low: 1 };
-  const bestServing = (food.servingSizes ?? [])
-    .filter((serving) => serving.quality != null)
-    .sort((a, b) => {
-      const rankDifference = qualityRank[b.quality!] - qualityRank[a.quality!];
-      if (rankDifference !== 0) return rankDifference;
-      return (b.confidence ?? 0) - (a.confidence ?? 0);
-    })[0];
-
-  if (!bestServing?.quality) return null;
-  const quality = bestServing.quality[0].toUpperCase() + bestServing.quality.slice(1);
-  const confidence =
-    bestServing.confidence != null
-      ? ` · ${Math.round(bestServing.confidence * 100)}% confidence`
-      : '';
-  return `${quality}${confidence}`;
+export function foodDataQualityLabel(food: Pick<Food, 'quality'>): string {
+  return foodQualityLabel(food.quality);
 }
 
 export const SERVING_CONVERSION_REFERENCES: ServingReference[] = [

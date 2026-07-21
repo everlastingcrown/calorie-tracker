@@ -5,6 +5,7 @@ import { replaceBundledFoods } from '@/db/seedFoods';
 import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSearchService';
 import { replaceWebBundledFoods } from '@/stores/webFoods';
 import type { Food } from '@/types';
+import { normalizeFoodQuality } from '@/utils/foodQuality';
 import { decompressFoodSeedText, type FoodSeedCompression } from './compression';
 
 export const FOOD_SEED_VERSION_INDEX_URL =
@@ -57,6 +58,7 @@ const foodSchema = z
     proteinPer100g: z.number().nonnegative(),
     carbsPer100g: z.number().nonnegative(),
     fatPer100g: z.number().nonnegative(),
+    quality: z.enum(['high', 'medium', 'low']).nullable().optional(),
     servingSizeG: z.number().positive().nullable(),
     barcode: z.string().nullable(),
     source: z.enum(['usda', 'ausnut', 'afcd']),
@@ -97,6 +99,7 @@ function defaultInstallFoods(versionId: string, foods: Food[]): void {
 function normalizeDownloadedFoods(foods: Food[]): Food[] {
   return foods.map((food) => ({
     ...food,
+    quality: normalizeFoodQuality(food.quality),
     countryCode:
       food.countryCode ??
       (food.source === 'usda'
@@ -104,11 +107,6 @@ function normalizeDownloadedFoods(foods: Food[]): Food[] {
         : food.source === 'afcd' || food.source === 'ausnut'
           ? 'AU'
           : null),
-    servingSizes: food.servingSizes?.map((serving) => ({
-      ...serving,
-      quality: serving.quality ?? 'high',
-      confidence: serving.confidence ?? 0.95,
-    })),
   }));
 }
 

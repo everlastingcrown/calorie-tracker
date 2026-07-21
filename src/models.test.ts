@@ -30,6 +30,14 @@ describe('FoodItemSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts only known food quality values or an explicit missing value', () => {
+    expect(FoodItemSchema.safeParse({ ...validFoodItem, quality: 'high' }).success).toBe(true);
+    expect(FoodItemSchema.safeParse({ ...validFoodItem, quality: null }).success).toBe(true);
+    expect(FoodItemSchema.safeParse({ ...validFoodItem, quality: 'excellent' }).success).toBe(
+      false
+    );
+  });
+
   it('rejects a non-UUID id', () => {
     const result = FoodItemSchema.safeParse({
       ...validFoodItem,

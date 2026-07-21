@@ -6,6 +6,7 @@ export type FoodSource =
   | 'afcd'
   | 'branded_database'
   | 'quick_add';
+export type FoodQuality = 'high' | 'medium' | 'low';
 export type ServingUnit =
   | 'g'
   | 'serving'
@@ -34,6 +35,7 @@ export interface Food {
   proteinPer100g: number;
   carbsPer100g: number;
   fatPer100g: number;
+  quality?: FoodQuality | null;
   servingSizeG: number | null;
   servingQuantity?: number | null;
   servingUnit?: ServingUnit;
