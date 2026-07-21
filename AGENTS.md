@@ -65,6 +65,9 @@ Principles:
   and payload schema, then normalize in chunks to avoid blocking the UI thread.
 - Diary and burn history queries should use repository date-range aggregate
   methods where available instead of keeping large histories in component state.
+- Diary add, edit, and delete actions have a <500 ms SLA with 100,000 foods
+  installed. Mutation refreshes must use bounded repository queries and must not
+  rebuild, sort, or filter the full in-memory food library.
 - Keep migrations additive unless there is a strong product reason. Preserve local
   user data and `ON DELETE RESTRICT` food references from diary entries.
 

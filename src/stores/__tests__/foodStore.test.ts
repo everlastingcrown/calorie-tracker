@@ -168,6 +168,8 @@ describe('foodStore library foods', () => {
       useCount: 2,
       lastUsed: '2026-06-12T08:00:00.000Z',
     });
+    mockFoodRepository.findFrequent.mockReturnValue([libraryFood]);
+    mockFoodRepository.findRecent.mockReturnValue([libraryFood]);
     useFoodStore.setState({
       foods: [libraryFood],
       allFoods: [libraryFood, quickAddFood],
@@ -180,6 +182,8 @@ describe('foodStore library foods', () => {
     expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
     expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
     expect(mockFoodRepository.getUsageStats).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findFrequent).toHaveBeenCalledWith(undefined);
+    expect(mockFoodRepository.findRecent).toHaveBeenCalledWith(undefined);
     expect(useFoodStore.getState().usageStats.get(libraryFood.id)).toEqual({
       useCount: 2,
       lastUsed: '2026-06-12T08:00:00.000Z',
@@ -195,6 +199,8 @@ describe('foodStore library foods', () => {
       useCount: 1,
       lastUsed: '2026-06-12T08:00:00.000Z',
     });
+    mockFoodRepository.findFrequent.mockReturnValue([libraryFood]);
+    mockFoodRepository.findRecent.mockReturnValue([libraryFood]);
 
     useFoodStore.getState().refreshUsageForFood(libraryFood.id);
 
@@ -225,6 +231,40 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().usageStats.has(libraryFood.id)).toBe(false);
     expect(useFoodStore.getState().recentFoods).toEqual([]);
     expect(useFoodStore.getState().frequentFoods).toEqual([]);
+  });
+
+  it('keeps diary usage refresh independent of a 100,000-food cache', () => {
+    const useFoodStore = loadFoodStore('android');
+    const libraryFoods = Array.from({ length: 100_000 }, (_, index) => ({
+      ...food('usda'),
+      id: `food-${index}`,
+      name: `Food ${index}`,
+    }));
+    const originalAllFoods = libraryFoods;
+    const originalFoods = libraryFoods;
+    const affectedFood = libraryFoods[50_000];
+    mockFoodRepository.getUsageStat.mockReturnValue({
+      useCount: 3,
+      lastUsed: '2026-06-12T08:00:00.000Z',
+    });
+    mockFoodRepository.findFrequent.mockReturnValue([affectedFood]);
+    mockFoodRepository.findRecent.mockReturnValue([affectedFood]);
+    useFoodStore.setState({
+      foods: originalFoods,
+      allFoods: originalAllFoods,
+      usageStats: new Map(),
+    });
+
+    const startedAt = performance.now();
+    useFoodStore.getState().refreshUsageForFood(affectedFood.id);
+    const durationMs = performance.now() - startedAt;
+
+    expect(durationMs).toBeLessThan(500);
+    expect(useFoodStore.getState().allFoods).toBe(originalAllFoods);
+    expect(useFoodStore.getState().foods).toBe(originalFoods);
+    expect(mockFoodRepository.findByIds).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().frequentFoods).toEqual([affectedFood]);
+    expect(useFoodStore.getState().recentFoods).toEqual([affectedFood]);
   });
 
   it('hides a recent food without deleting it from native storage', () => {
