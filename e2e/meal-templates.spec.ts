@@ -1,6 +1,89 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Meal templates', () => {
+  test('uses food library search filters and sorting when adding template items', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const food = (id: string, name: string, caloriesPer100g: number) => ({
+        id,
+        name,
+        caloriesPer100g,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingSizeG: 100,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingWeightsG: { serving: 100 },
+        barcode: null,
+        source: 'user',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          food('template-oats', 'Template Oats', 380),
+          food('template-apple', 'Template Apple', 52),
+          food('template-chicken', 'Template Chicken', 165),
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'searchable-breakfast',
+            name: 'Searchable Breakfast',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'template-oats-item',
+            comboId: 'searchable-breakfast',
+            foodId: 'template-oats',
+            quantityG: 100,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page
+      .getByTestId('meal-section-breakfast')
+      .getByRole('button', { name: /more actions/i })
+      .click();
+    await page.getByRole('button', { name: /breakfast templates/i }).click();
+    await page.getByRole('button', { name: /edit searchable breakfast/i }).click();
+    await page.getByText('+ Add item').click();
+    await page.getByRole('textbox', { name: /^search foods$/i }).fill('Template');
+
+    const resultButtons = page.getByRole('button', { name: /^add template/i });
+    await expect(resultButtons).toHaveCount(3);
+
+    await page.getByRole('button', { name: /show template food search options/i }).click();
+    await page.getByRole('button', { name: /filter template foods by meat/i }).click();
+    await expect(page.getByRole('button', { name: /add template chicken/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /add template apple/i })).toHaveCount(0);
+
+    await page.getByRole('button', { name: /clear meat/i }).click();
+    await page.getByRole('button', { name: /sort template foods by best match/i }).click();
+    await page.getByRole('button', { name: /sort template foods by calories/i }).click();
+    await expect(resultButtons).toHaveText([/Template Apple/, /Template Chicken/, /Template Oats/]);
+
+    await page.getByRole('button', { name: /add template chicken/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for template chicken/i })
+    ).toBeVisible();
+  });
+
   test('logs a saved meal with serving-based quantity adjustments', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
