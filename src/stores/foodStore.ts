@@ -37,18 +37,6 @@ export function getFrequentAndRecentFoods(
 
 const foodStorage = createFoodStorage();
 
-function listsForUsage(
-  foods: Food[],
-  usageStats: Map<string, FoodUsageStat>,
-  hiddenRecentFoodIds: string[] = []
-) {
-  return getFrequentAndRecentFoods(
-    foods.filter((food) => food.source !== 'quick_add'),
-    usageStats,
-    hiddenRecentFoodIds
-  );
-}
-
 function mergeFoodCache(currentFoods: Food[], loadedFoods: Food[]): Food[] {
   const foodsById = new Map(currentFoods.map((food) => [food.id, food]));
   for (const food of loadedFoods) foodsById.set(food.id, food);
@@ -126,6 +114,8 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     const loadedFoods = get().allFoods.some((food) => food.id === foodId)
       ? []
       : foodStorage.findByIds([foodId]);
+    const frequentFoods = foodStorage.findFrequent();
+    const recentFoods = foodStorage.findRecent();
     set((state) => {
       const usageStats = new Map(state.usageStats);
       if (nextStat) {
@@ -133,14 +123,21 @@ export const useFoodStore = create<FoodState>((set, get) => ({
       } else {
         usageStats.delete(foodId);
       }
-      const allFoods = mergeFoodCache(state.allFoods, loadedFoods);
-      const { frequentFoods, recentFoods } = listsForUsage(
-        allFoods,
-        usageStats,
-        state.hiddenRecentFoodIds
-      );
+
+      // Diary mutations must not rebuild, sort, or filter the full food library.
+      // Native repositories return bounded recent/frequent lists, so this path
+      // stays independent of a 100,000+ row library's size.
+      const allFoods = loadedFoods.length
+        ? mergeFoodCache(state.allFoods, loadedFoods)
+        : state.allFoods;
+      const foods = loadedFoods.length
+        ? mergeFoodCache(
+            state.foods,
+            loadedFoods.filter((food) => food.source !== 'quick_add')
+          )
+        : state.foods;
       return {
-        foods: allFoods.filter((food) => food.source !== 'quick_add'),
+        foods,
         allFoods,
         usageStats,
         frequentFoods,
