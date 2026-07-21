@@ -222,7 +222,7 @@ describe('availableServingUnitOptions', () => {
     ]);
     expect(options[0]).toMatchObject({
       gramsPerUnit: 14,
-      qualityLabel: 'High confidence · 95%',
+      qualityLabel: 'High',
     });
   });
 

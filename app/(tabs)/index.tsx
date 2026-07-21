@@ -32,6 +32,7 @@ import {
   modalKeyboardSheetStyle,
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
+import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
@@ -149,7 +150,6 @@ import {
   defaultServingUnit,
   formatServingAmount,
   formatServingQuantity,
-  foodDataQualityLabel,
   servingCalories,
   servingDescription,
   servingDescriptionQualityLabel,
@@ -1102,9 +1102,6 @@ export default function DiaryScreen() {
   );
   const libraryActiveFilterCount = libraryActiveFilterChips.length;
   const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
-  const selectedLibraryFoodDataQuality = selectedLibraryFood
-    ? foodDataQualityLabel(selectedLibraryFood)
-    : null;
   const libraryFoodPreviewCalories =
     selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
       ? libraryServingGramsPerUnit != null
@@ -1843,9 +1840,15 @@ export default function DiaryScreen() {
         accessibilityRole="button"
       >
         <View className="flex-1 mr-3">
-          <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-            {food.name}
-          </Text>
+          <View className="flex-row items-center">
+            <Text
+              className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
+              numberOfLines={1}
+            >
+              {food.name}
+            </Text>
+            <FoodQualityIndicator quality={food.quality} className="ml-1" />
+          </View>
           {displayBrand && (
             <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
               {displayBrand}
@@ -3194,12 +3197,15 @@ export default function DiaryScreen() {
                             accessibilityLabel={`Quick-add ${food.name}`}
                             accessibilityHint="Long press to show the full food name"
                           >
-                            <Text
-                              className="text-xs text-gray-900 dark:text-gray-50 font-semibold"
-                              numberOfLines={1}
-                            >
-                              {food.name}
-                            </Text>
+                            <View className="flex-row items-center">
+                              <Text
+                                className="text-xs text-gray-900 dark:text-gray-50 font-semibold flex-shrink"
+                                numberOfLines={1}
+                              >
+                                {food.name}
+                              </Text>
+                              <FoodQualityIndicator quality={food.quality} className="ml-1" />
+                            </View>
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => toggleFavoriteFood(food.id)}
@@ -3244,6 +3250,7 @@ export default function DiaryScreen() {
                 <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
                   {revealedQuickAddFood?.name}
                 </Text>
+                <FoodQualityIndicator quality={revealedQuickAddFood?.quality} className="mt-1" />
                 <TouchableOpacity
                   className="self-end mt-4 px-4 py-2 rounded-xl bg-emerald-500"
                   onPress={() => setRevealedQuickAddFood(null)}
@@ -3417,12 +3424,15 @@ export default function DiaryScreen() {
                             accessibilityRole="button"
                           >
                             <View className="flex-1 mr-3">
-                              <Text
-                                className="text-gray-900 dark:text-gray-50 font-medium"
-                                numberOfLines={1}
-                              >
-                                {e.food.name}
-                              </Text>
+                              <View className="flex-row items-center">
+                                <Text
+                                  className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
+                                  numberOfLines={1}
+                                >
+                                  {e.food.name}
+                                </Text>
+                                <FoodQualityIndicator quality={e.food.quality} className="ml-1" />
+                              </View>
                               <Text className="text-gray-400 text-xs mt-0.5">
                                 {formatServingAmount(e)} ·{' '}
                                 {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
@@ -4546,29 +4556,24 @@ export default function DiaryScreen() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text
-                    className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-1"
-                    numberOfLines={1}
-                  >
-                    {selectedLibraryFood.name}
-                  </Text>
+                  <View className="flex-1 flex-row items-center">
+                    <Text
+                      className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-shrink"
+                      numberOfLines={1}
+                    >
+                      {selectedLibraryFood.name}
+                    </Text>
+                    <FoodQualityIndicator
+                      quality={selectedLibraryFood.quality}
+                      className="ml-2"
+                      testID="food-data-quality-indicator"
+                    />
+                  </View>
                 </View>
 
                 <Text className="text-gray-400 text-sm mb-5">
                   {formatEnergy(selectedLibraryFood.caloriesPer100g, units)} per 100g
                 </Text>
-
-                {selectedLibraryFoodDataQuality && (
-                  <View
-                    className="self-start flex-row items-center bg-emerald-50 dark:bg-emerald-950 rounded-full px-3 py-1.5 mb-5"
-                    accessibilityLabel={`Data quality: ${selectedLibraryFoodDataQuality}`}
-                    testID="food-data-quality-indicator"
-                  >
-                    <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      Data quality: {selectedLibraryFoodDataQuality}
-                    </Text>
-                  </View>
-                )}
 
                 <TouchableOpacity
                   onPress={() => toggleFavoriteFood(selectedLibraryFood.id)}
@@ -4880,12 +4885,15 @@ export default function DiaryScreen() {
           />
           <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text
-              className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
-              numberOfLines={1}
-            >
-              {editFood?.name ?? 'Edit entry'}
-            </Text>
+            <View className="flex-row items-center mb-1">
+              <Text
+                className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-shrink"
+                numberOfLines={1}
+              >
+                {editFood?.name ?? 'Edit entry'}
+              </Text>
+              <FoodQualityIndicator quality={editFood?.quality} className="ml-2" />
+            </View>
             {editFood && (
               <Text className="text-gray-400 text-sm mb-5">
                 {formatEnergy(editFood.caloriesPer100g, units)} per 100g
