@@ -515,6 +515,7 @@ export default function DiaryScreen() {
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showLibraryFilters, setShowLibraryFilters] = useState(false);
+  const [showPickerFilters, setShowPickerFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showAddRadialMenu, setShowAddRadialMenu] = useState(false);
   const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
@@ -680,6 +681,15 @@ export default function DiaryScreen() {
     {}
   );
   const [pickerQuery, setPickerQuery] = useState('');
+  const [debouncedPickerQuery, setDebouncedPickerQuery] = useState('');
+  const [pickerFoodResultLimit, setPickerFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
+  const [pickerSectionResultLimits, setPickerSectionResultLimits] = useState<
+    Record<string, number>
+  >({});
+  const [pickerFoodCategoryFilter, setPickerFoodCategoryFilter] =
+    useState<FoodLibraryCategory | null>(null);
+  const [pickerFoodSort, setPickerFoodSort] = useState<FoodLibrarySort>('best');
+  const [showPickerSortMenu, setShowPickerSortMenu] = useState(false);
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
   const loadedDiaryDate = useRef<string | null>(null);
@@ -1107,10 +1117,65 @@ export default function DiaryScreen() {
         : servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
       : null;
 
-  const filteredPickerFoods = useMemo(
-    () => searchFoods(pickerQuery, FOOD_SEARCH_PAGE_SIZE),
-    [pickerQuery, searchFoods]
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedPickerQuery(pickerQuery), FOOD_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [pickerQuery]);
+
+  const pickerLocalSections = useMemo(() => {
+    const localQuery = debouncedPickerQuery;
+    if (!localQuery.trim()) {
+      const promotedFoods = promotedRecentAndFrequentFoods(recentFoods, frequentFoods);
+      return [
+        {
+          sourceId: 'my-foods' as const,
+          title: 'Recent and frequent foods',
+          foods: promotedFoods.filter((food) => !hiddenRecentFoodIdSet.has(food.id)),
+          status: 'ready' as const,
+          message: null,
+        },
+      ];
+    }
+
+    return unifiedFoodSearchService.getLocalSections({
+      query: localQuery,
+      personalFoods: searchFoods(localQuery, pickerFoodResultLimit),
+      usageStats: visibleRecentUsageStats,
+      userCountryCode: countryCode,
+      maxLocalResults: pickerFoodResultLimit,
+    });
+  }, [
+    countryCode,
+    debouncedPickerQuery,
+    frequentFoods,
+    hiddenRecentFoodIdSet,
+    pickerFoodResultLimit,
+    recentFoods,
+    searchFoods,
+    visibleRecentUsageStats,
+  ]);
+  const filteredPickerSearchSections = useMemo<FoodSearchSection[]>(
+    () =>
+      pickerLocalSections.map((section) => ({
+        ...section,
+        foods: sortLibraryFoods(
+          section.foods.filter((food) => foodMatchesLibraryFilters(food, pickerFoodCategoryFilter)),
+          pickerFoodSort,
+          visibleRecentUsageStats
+        ),
+      })),
+    [pickerFoodCategoryFilter, pickerFoodSort, pickerLocalSections, visibleRecentUsageStats]
   );
+  const pickerResultCount = useMemo(
+    () => filteredPickerSearchSections.reduce((sum, section) => sum + section.foods.length, 0),
+    [filteredPickerSearchSections]
+  );
+  const trimmedPickerQuery = pickerQuery.trim();
+  const isPickerSearchSettling = trimmedPickerQuery !== debouncedPickerQuery.trim();
+  const showPickerSearchEmptyState =
+    trimmedPickerQuery.length > 0 && !isPickerSearchSettling && pickerResultCount === 0;
+  const pickerActiveFilterCount =
+    (pickerFoodCategoryFilter ? 1 : 0) + (pickerFoodSort === 'best' ? 0 : 1);
 
   function handleAddEntry() {
     const name = form.name.trim();
@@ -1624,6 +1689,35 @@ export default function DiaryScreen() {
     setLibrarySectionResultLimits({});
     setSelectedLibraryFood(null);
     setRevealedLibrarySourceFoodId(null);
+  }
+
+  function handlePickerFoodQueryChange(value: string) {
+    setPickerQuery(value);
+    setPickerFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
+    setPickerSectionResultLimits({});
+  }
+
+  function handlePickerCategoryFilterChange(category: FoodLibraryCategory) {
+    setPickerFoodCategoryFilter((current) => (current === category ? null : category));
+    setPickerSectionResultLimits({});
+  }
+
+  function handlePickerSortChange(sort: FoodLibrarySort) {
+    setPickerFoodSort(sort);
+    setShowPickerSortMenu(false);
+  }
+
+  function clearPickerFoodFilters() {
+    setPickerFoodCategoryFilter(null);
+    setPickerFoodSort('best');
+    setShowPickerSortMenu(false);
+  }
+
+  function togglePickerFilters() {
+    if (showPickerFilters) {
+      setShowPickerSortMenu(false);
+    }
+    setShowPickerFilters((visible) => !visible);
   }
 
   function dismissRecentFood(food: Food) {
@@ -2274,6 +2368,14 @@ export default function DiaryScreen() {
     );
     setEditComboQuantityDrafts({});
     setMealCombosStep('edit');
+  }
+
+  function openComboFoodPicker() {
+    setPickerQuery('');
+    setDebouncedPickerQuery('');
+    setPickerFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
+    setPickerSectionResultLimits({});
+    setMealCombosStep('picker');
   }
 
   function commitEditComboQuantity(index: number) {
@@ -5373,10 +5475,7 @@ export default function DiaryScreen() {
                     Items
                   </Text>
                   <TouchableOpacity
-                    onPress={() => {
-                      setPickerQuery('');
-                      setMealCombosStep('picker');
-                    }}
+                    onPress={openComboFoodPicker}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     <Text className="text-emerald-500 font-medium text-sm">+ Add item</Text>
@@ -5385,10 +5484,7 @@ export default function DiaryScreen() {
 
                 {editComboItems.length === 0 ? (
                   <TouchableOpacity
-                    onPress={() => {
-                      setPickerQuery('');
-                      setMealCombosStep('picker');
-                    }}
+                    onPress={openComboFoodPicker}
                     className="bg-gray-50 dark:bg-gray-900 border border-dashed border-gray-200 dark:border-gray-700 rounded-xl py-6 items-center mb-4"
                     activeOpacity={0.6}
                   >
@@ -5525,48 +5621,196 @@ export default function DiaryScreen() {
                   </Text>
                 </View>
 
-                <TextInput
-                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-4"
+                <ClearableSearchInput
+                  containerClassName="relative mb-1"
+                  inputClassName="bg-gray-100 dark:bg-gray-700 rounded-xl pl-4 pr-11 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="Search foods…"
                   placeholderTextColor="#9ca3af"
                   value={pickerQuery}
-                  onChangeText={setPickerQuery}
+                  onChangeText={handlePickerFoodQueryChange}
                   autoFocus
                   returnKeyType="search"
                   autoCapitalize="none"
                   accessibilityLabel="Search foods"
+                  clearAccessibilityLabel="Clear template food search"
+                  clearIconColor={isDark ? '#d1d5db' : '#6b7280'}
                 />
 
-                <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                  {filteredPickerFoods.length === 0 ? (
-                    <Text className="text-gray-400 text-sm text-center py-8">
-                      {foods.length === 0
-                        ? 'No foods in your library yet.\nAdd foods from the diary first.'
-                        : 'No foods match your search.'}
+                <TouchableOpacity
+                  onPress={togglePickerFilters}
+                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${showPickerFilters ? 'Hide' : 'Show'} template food search options`}
+                  testID="template-food-filter-toggle"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                    {libraryFoodFilterToggleLabel(pickerActiveFilterCount)}
+                  </Text>
+                </TouchableOpacity>
+
+                {showPickerFilters && (
+                  <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
+                    <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                      Searches installed food databases on this device.
                     </Text>
-                  ) : (
-                    filteredPickerFoods.map((food) => (
-                      <TouchableOpacity
-                        key={food.id}
-                        onPress={() => addFoodToComboEdit(food)}
-                        className="flex-row items-center py-3 border-b border-gray-100 dark:border-gray-700"
-                        activeOpacity={0.6}
-                        accessibilityLabel={`Add ${food.name}`}
-                      >
-                        <View className="flex-1">
-                          <Text
-                            className="text-gray-900 dark:text-gray-50 font-medium"
-                            numberOfLines={1}
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      className="mb-2"
+                      style={libraryFoodFilterStripStyle()}
+                      contentContainerStyle={libraryFoodFilterStripContentStyle()}
+                      testID="template-food-filter-strip"
+                    >
+                      {FOOD_LIBRARY_CATEGORIES.map((category) => {
+                        const selected = pickerFoodCategoryFilter === category;
+                        return (
+                          <TouchableOpacity
+                            key={category}
+                            onPress={() => handlePickerCategoryFilterChange(category)}
+                            className={`rounded-full px-3 py-1 border ml-2${
+                              selected
+                                ? ' bg-emerald-500 border-emerald-500'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${selected ? 'Clear' : 'Filter template foods by'} ${category}`}
                           >
-                            {food.name}
+                            <Text
+                              className={`text-xs font-semibold${
+                                selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'
+                              }`}
+                            >
+                              {category}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      <TouchableOpacity
+                        onPress={() => setShowPickerSortMenu((visible) => !visible)}
+                        className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sort template foods by ${FOOD_LIBRARY_SORT_LABELS[pickerFoodSort]}`}
+                      >
+                        <Text className="text-gray-700 dark:text-gray-200 text-xs font-semibold">
+                          Sort: {FOOD_LIBRARY_SORT_LABELS[pickerFoodSort]}
+                        </Text>
+                      </TouchableOpacity>
+                    </ScrollView>
+                  </View>
+                )}
+
+                {showPickerSortMenu && (
+                  <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+                    {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (
+                      <TouchableOpacity
+                        key={sort}
+                        onPress={() => handlePickerSortChange(sort)}
+                        className={`px-3 py-2.5${pickerFoodSort === sort ? ' bg-emerald-50 dark:bg-gray-700' : ' bg-white dark:bg-gray-800'}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sort template foods by ${FOOD_LIBRARY_SORT_LABELS[sort]}`}
+                      >
+                        <Text
+                          className={`text-sm font-semibold${pickerFoodSort === sort ? ' text-emerald-600' : ' text-gray-700 dark:text-gray-200'}`}
+                        >
+                          {FOOD_LIBRARY_SORT_LABELS[sort]}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {pickerActiveFilterCount > 0 && (
+                  <TouchableOpacity
+                    onPress={clearPickerFoodFilters}
+                    className="self-start px-3 py-1.5 mb-2"
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear all template food filters"
+                  >
+                    <Text className="text-gray-500 dark:text-gray-300 text-xs font-semibold">
+                      Clear all filters
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {filteredPickerSearchSections.map((section) => {
+                    const sectionLimit =
+                      pickerSectionResultLimits[section.sourceId] ?? FOOD_SEARCH_SECTION_PAGE_SIZE;
+                    const visibleFoods = pickerQuery.trim()
+                      ? section.foods.slice(0, sectionLimit)
+                      : section.foods;
+
+                    if (section.foods.length === 0) return null;
+
+                    return (
+                      <View className="mb-4" key={section.sourceId}>
+                        <View className="flex-row items-center justify-between mb-2 px-1">
+                          <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                            {section.title}
                           </Text>
                           <Text className="text-xs text-gray-400">
-                            {formatEnergyPer100g(food.caloriesPer100g, units)}
+                            {section.foods.length} items
                           </Text>
                         </View>
-                        <Text className="text-emerald-500 text-lg ml-2">+</Text>
-                      </TouchableOpacity>
-                    ))
+                        <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                          {visibleFoods.map((food) => (
+                            <TouchableOpacity
+                              key={food.id}
+                              onPress={() => addFoodToComboEdit(food)}
+                              className="flex-row items-center px-3 py-3 border-b border-gray-100 dark:border-gray-700"
+                              activeOpacity={0.6}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Add ${food.name}`}
+                            >
+                              <View className="flex-1">
+                                <Text
+                                  className="text-gray-900 dark:text-gray-50 font-medium"
+                                  numberOfLines={1}
+                                >
+                                  {food.name}
+                                </Text>
+                                <Text className="text-xs text-gray-400">
+                                  {formatEnergyPer100g(food.caloriesPer100g, units)}
+                                </Text>
+                              </View>
+                              <Text className="text-emerald-500 text-lg ml-2">+</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        {pickerQuery.trim() && section.foods.length > visibleFoods.length && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              setPickerSectionResultLimits((limits) => ({
+                                ...limits,
+                                [section.sourceId]: sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
+                              }))
+                            }
+                            className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show more ${section.title}`}
+                          >
+                            <Text className="text-gray-700 dark:text-gray-200 font-semibold">
+                              Show more
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    );
+                  })}
+
+                  {showPickerSearchEmptyState && (
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
+                      <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
+                        {FOOD_SEARCH_EMPTY_TITLE}
+                      </Text>
+                      <Text className="text-gray-400 dark:text-gray-300 text-sm text-center mt-2">
+                        {FOOD_SEARCH_EMPTY_MESSAGE}
+                      </Text>
+                    </View>
                   )}
                 </ScrollView>
               </>
