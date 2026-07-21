@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 interface TableInfoRow {
   name: string;
@@ -118,6 +118,7 @@ function addFoodSeedMetadataColumns(db: SQLiteDatabase): void {
   addColumnIfMissing(db, 'foods', 'image_url', 'image_url TEXT');
   addColumnIfMissing(db, 'foods', 'license', 'license TEXT');
   addColumnIfMissing(db, 'foods', 'source_updated_at', 'source_updated_at TEXT');
+  addColumnIfMissing(db, 'foods', 'quality', 'quality TEXT');
 }
 
 function addMacroTargetModeColumns(db: SQLiteDatabase): void {
@@ -250,6 +251,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       protein_per_100g REAL NOT NULL,
       carbs_per_100g REAL NOT NULL,
       fat_per_100g REAL NOT NULL,
+      quality TEXT,
       serving_size_g REAL,
       serving_quantity REAL,
       serving_unit TEXT NOT NULL DEFAULT 'g',

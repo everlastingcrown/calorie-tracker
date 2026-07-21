@@ -4,6 +4,7 @@ import {
   readWebStorageArray,
   writeWebStorageArray,
 } from '@/stores/webStorage';
+import { normalizeFoodQuality } from '@/utils/foodQuality';
 
 const STORAGE_KEY = 'foods';
 
@@ -12,7 +13,9 @@ function sortFoodsByName(foods: Food[]): Food[] {
 }
 
 function readStoredWebFoods(): Food[] {
-  return readWebStorageArray<Food>(STORAGE_KEY);
+  return readWebStorageArray<Food>(STORAGE_KEY).map((food) =>
+    food.quality === undefined ? food : { ...food, quality: normalizeFoodQuality(food.quality) }
+  );
 }
 
 export function findAllWebFoods(): Food[] {

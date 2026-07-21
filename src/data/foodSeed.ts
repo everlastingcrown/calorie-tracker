@@ -1,6 +1,7 @@
 import type { Food } from '@/types';
 import { decodeBase64Bytes, decompressFoodSeedText } from '@/services/food-seed/compression';
 import { sha256HexBytes } from '@/services/food-database/sha256';
+import { normalizeFoodQuality } from '@/utils/foodQuality';
 
 import {
   compressedFoodSeedBase64,
@@ -15,7 +16,10 @@ export function loadBundledFoodSeed(compressedBase64: string, expectedSha256: st
     if (sha256HexBytes(compressed) !== expectedSha256.toLowerCase()) {
       throw new Error('Bundled food seed hash mismatch.');
     }
-    return JSON.parse(decompressFoodSeedText(compressed, 'gzip', MAX_BUNDLED_SEED_BYTES)) as Food[];
+    const foods = JSON.parse(
+      decompressFoodSeedText(compressed, 'gzip', MAX_BUNDLED_SEED_BYTES)
+    ) as Food[];
+    return foods.map((food) => ({ ...food, quality: normalizeFoodQuality(food.quality) }));
   } catch {
     throw new Error('Bundled food seed failed to load.');
   }
@@ -34,9 +38,4 @@ export const bundledFoodSeed: Food[] = loadBundledFoodSeed(
 ).map((food) => ({
   ...food,
   countryCode: countryCodeForSeedFood(food),
-  servingSizes: food.servingSizes?.map((serving) => ({
-    ...serving,
-    quality: serving.quality ?? 'high',
-    confidence: serving.confidence ?? 0.95,
-  })),
 }));

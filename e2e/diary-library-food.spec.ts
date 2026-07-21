@@ -113,7 +113,7 @@ test.describe('Diary library foods', () => {
     await expect(page.getByText('1 egg medium', { exact: true })).toBeVisible();
     await expect(page.getByText('High confidence · 95%').first()).toBeVisible();
     await expect(page.getByTestId('food-data-quality-indicator')).toContainText(
-      'Data quality: High · 95% confidence'
+      'Data quality: Not available'
     );
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
 

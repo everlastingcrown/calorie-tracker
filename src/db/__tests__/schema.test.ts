@@ -95,6 +95,18 @@ describe('initialiseSchema', () => {
     );
   });
 
+  it('stores nullable source-authored food quality', () => {
+    const db = createMockDb({
+      userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],
+    });
+
+    initialiseSchema(db);
+
+    const createSchemaSql = (db.execSync as jest.Mock).mock.calls[1][0] as string;
+    expect(createSchemaSql).toContain('quality TEXT');
+    expect(db.execSync).toHaveBeenCalledWith('ALTER TABLE foods ADD COLUMN quality TEXT');
+  });
+
   it('creates tombstones for deleted automatic health burn entries', () => {
     const db = createMockDb({
       userProfileColumns: ['id', 'preferred_units', 'dietary_preferences'],

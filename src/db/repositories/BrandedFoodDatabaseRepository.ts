@@ -55,16 +55,17 @@ export class BrandedFoodDatabaseRepository {
           this.db.runSync(
             `INSERT INTO foods
               (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-               fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
+               fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
                serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
                source_updated_at, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
                name=excluded.name,
                calories_per_100g=excluded.calories_per_100g,
                protein_per_100g=excluded.protein_per_100g,
                carbs_per_100g=excluded.carbs_per_100g,
                fat_per_100g=excluded.fat_per_100g,
+               quality=excluded.quality,
                serving_size_g=excluded.serving_size_g,
                serving_quantity=excluded.serving_quantity,
                serving_unit=excluded.serving_unit,
@@ -85,6 +86,7 @@ export class BrandedFoodDatabaseRepository {
               food.proteinPer100g,
               food.carbsPer100g,
               food.fatPer100g,
+              food.quality ?? null,
               food.servingSizeG,
               food.servingQuantity ?? food.servingSizeG,
               food.servingUnit ?? 'g',

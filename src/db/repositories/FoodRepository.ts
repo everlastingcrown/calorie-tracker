@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
 import type { Food, ServingUnit } from '@/types';
 import type { FoodUsageStat } from '@/utils/searchRanking';
+import { normalizeFoodQuality } from '@/utils/foodQuality';
 
 const HIDDEN_RECENT_FOOD_IDS_KEY = 'hiddenRecentFoodIds';
 
@@ -24,6 +25,7 @@ interface FoodRow {
   protein_per_100g: number;
   carbs_per_100g: number;
   fat_per_100g: number;
+  quality: Food['quality'];
   serving_size_g: number | null;
   serving_quantity: number | null;
   serving_unit: string | null;
@@ -108,6 +110,7 @@ function rowToFood(row: FoodRow): Food {
     proteinPer100g: row.protein_per_100g,
     carbsPer100g: row.carbs_per_100g,
     fatPer100g: row.fat_per_100g,
+    quality: normalizeFoodQuality(row.quality),
     servingSizeG: row.serving_size_g,
     servingQuantity: row.serving_quantity ?? row.serving_size_g,
     servingUnit: (row.serving_unit ?? 'g') as Food['servingUnit'],
@@ -159,10 +162,10 @@ export class FoodRepository {
       this.db.runSync(
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-         fat_per_100g, serving_size_g, serving_quantity, serving_unit, serving_description,
+         fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
          serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
          source_updated_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
@@ -170,6 +173,7 @@ export class FoodRepository {
           food.proteinPer100g,
           food.carbsPer100g,
           food.fatPer100g,
+          food.quality ?? null,
           food.servingSizeG,
           food.servingQuantity ?? food.servingSizeG,
           food.servingUnit ?? 'g',
@@ -294,7 +298,7 @@ export class FoodRepository {
       this.db.runSync(
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
-           fat_per_100g=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
+           fat_per_100g=?, quality=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
            serving_description=?, serving_weights_g=?, serving_sizes=?, barcode=?, source=?,
            country_code=?, brand_name=?, image_url=?, license=?, source_updated_at=?
        WHERE id=?`,
@@ -304,6 +308,7 @@ export class FoodRepository {
           food.proteinPer100g,
           food.carbsPer100g,
           food.fatPer100g,
+          food.quality ?? null,
           food.servingSizeG,
           food.servingQuantity ?? food.servingSizeG,
           food.servingUnit ?? 'g',
