@@ -1,0 +1,11 @@
+appId: com.calorietracker.app
+---
+- clearState
+- launchApp
+- assertVisible: 'Calorie Tracker'
+- swipe:
+    start: '87%, 84%'
+    end: '61%, 72%'
+    duration: 1000
+- assertVisible: 'Saved Meals'
+- assertVisible: '+ New'

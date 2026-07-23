@@ -32,6 +32,10 @@ export async function openQuickAddMealFromRadial(page: Page): Promise<void> {
   await releaseAddRadialAction(page, /^quick add meal$/i);
 }
 
+export async function openTemplatesFromRadial(page: Page): Promise<void> {
+  await releaseAddRadialAction(page, /^templates$/i);
+}
+
 export async function openScanFromRadial(page: Page): Promise<void> {
   await releaseAddRadialAction(page, /scan product barcode/i);
 }
