@@ -19,6 +19,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -1159,7 +1160,10 @@ export default function SearchScreen() {
                         : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
                     accessibilityRole="button"
-                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}`}
+                    accessibilityState={{ selected: quickAddUnit === unit }}
+                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}${
+                      quickAddUnit === unit ? ', selected' : ''
+                    }`}
                   >
                     <Text
                       className={`text-sm font-semibold${
@@ -1169,14 +1173,10 @@ export default function SearchScreen() {
                     >
                       {label}
                     </Text>
-                    <Text
-                      className={`text-[10px] font-medium${
-                        quickAddUnit === unit ? ' text-emerald-50' : ' text-gray-400'
-                      }`}
-                      numberOfLines={1}
-                    >
-                      {qualityLabel}
-                    </Text>
+                    <ServingQualityIndicator
+                      label={qualityLabel}
+                      selected={quickAddUnit === unit}
+                    />
                   </TouchableOpacity>
                 )
               )}

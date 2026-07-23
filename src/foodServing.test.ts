@@ -177,7 +177,7 @@ describe('availableServingUnitOptions', () => {
         unit: 'serving',
         label: '1 bar (45 g)',
         quality: 'source',
-        qualityLabel: 'Source serving',
+        qualityLabel: 'High',
       },
       { key: 'g', unit: 'g', label: 'g', quality: 'weighed', qualityLabel: 'By weight' },
     ]);
@@ -233,7 +233,7 @@ describe('availableServingUnitOptions', () => {
         name: 'Apple',
         servingUnit: 'g',
       }).find((o) => o.unit === 'medium')
-    ).toMatchObject({ unit: 'medium', quality: 'estimated', qualityLabel: 'Estimated' });
+    ).toMatchObject({ unit: 'medium', quality: 'estimated', qualityLabel: 'Medium' });
   });
 });
 
@@ -290,9 +290,9 @@ describe('serving display helpers', () => {
       servingWeightsG: { cup: 50 },
     };
 
-    expect(servingDescriptionQualityLabel(food)).toBe('Source serving');
+    expect(servingDescriptionQualityLabel(food)).toBe('High');
     expect(servingQualityLabelForUnit(food, 'g')).toBe('By weight');
-    expect(servingQualityLabelForUnit({ name: 'Chicken breast' }, 'large')).toBe('Estimated');
-    expect(servingQualityLabelForUnit({ name: 'Mystery food' }, 'cup')).toBe('Default estimate');
+    expect(servingQualityLabelForUnit({ name: 'Chicken breast' }, 'large')).toBe('Medium');
+    expect(servingQualityLabelForUnit({ name: 'Mystery food' }, 'cup')).toBe('Low');
   });
 });

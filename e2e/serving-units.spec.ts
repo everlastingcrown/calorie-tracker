@@ -1,6 +1,53 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Serving units', () => {
+  test('explains by-weight and high, medium, and low serving quality', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /create new food manually/i }).click();
+    await page.getByPlaceholder(/chicken breast/i).fill('Apple');
+    await page.getByRole('textbox', { name: /calories/i }).fill('52');
+    await page.getByRole('button', { name: /serving unit cup/i }).click();
+    await page.getByRole('textbox', { name: /quantity/i }).fill('1');
+    await page.getByText('Add to diary').click();
+
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('button', { name: /select apple/i }).click();
+
+    await expect(
+      page.getByRole('button', { name: /library food unit g, by weight/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /library food unit cup, high/i })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /library food unit medium, medium/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /library food unit tbsp, low/i })).toBeVisible();
+
+    let dialogMessage = '';
+    page.once('dialog', async (dialog) => {
+      dialogMessage = dialog.message();
+      await dialog.accept();
+    });
+    await page
+      .getByRole('button', { name: /library food unit medium, medium/i })
+      .getByRole('button', { name: 'Medium serving quality help' })
+      .click();
+    expect(dialogMessage).toContain('By weight:');
+    expect(dialogMessage).toContain('High:');
+    expect(dialogMessage).toContain('Medium:');
+    expect(dialogMessage).toContain('Low:');
+    await expect(page.getByText('Quantity (cup)')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+  });
+
   test('logs a diary entry with a selected serving unit', async ({ page }) => {
     await page.goto('/');
 

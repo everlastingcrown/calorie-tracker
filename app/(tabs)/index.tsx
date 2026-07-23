@@ -33,6 +33,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
@@ -4648,7 +4649,10 @@ export default function DiaryScreen() {
                             : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                         }`}
                         accessibilityRole="button"
-                        accessibilityLabel={`Library food unit ${label}, ${qualityLabel}`}
+                        accessibilityState={{ selected: libraryServingOptionKey === key }}
+                        accessibilityLabel={`Library food unit ${label}, ${qualityLabel}${
+                          libraryServingOptionKey === key ? ', selected' : ''
+                        }`}
                       >
                         <Text
                           className={`text-sm font-semibold${
@@ -4660,14 +4664,10 @@ export default function DiaryScreen() {
                         >
                           {label}
                         </Text>
-                        <Text
-                          className={`text-[10px] font-medium${
-                            libraryServingOptionKey === key ? ' text-emerald-50' : ' text-gray-400'
-                          }`}
-                          numberOfLines={1}
-                        >
-                          {qualityLabel}
-                        </Text>
+                        <ServingQualityIndicator
+                          label={qualityLabel}
+                          selected={libraryServingOptionKey === key}
+                        />
                       </TouchableOpacity>
                     )
                   )}
@@ -5042,7 +5042,10 @@ export default function DiaryScreen() {
                       : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}`}
+                  accessibilityState={{ selected: editUnit === unit }}
+                  accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}${
+                    editUnit === unit ? ', selected' : ''
+                  }`}
                 >
                   <Text
                     className={`text-sm font-semibold${
@@ -5052,14 +5055,7 @@ export default function DiaryScreen() {
                   >
                     {label}
                   </Text>
-                  <Text
-                    className={`text-[10px] font-medium${
-                      editUnit === unit ? ' text-emerald-50' : ' text-gray-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {qualityLabel}
-                  </Text>
+                  <ServingQualityIndicator label={qualityLabel} selected={editUnit === unit} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -5593,7 +5589,12 @@ export default function DiaryScreen() {
                                   : ' bg-gray-100 dark:bg-gray-700'
                               }`}
                               accessibilityRole="button"
-                              accessibilityLabel={`Meal item quantity unit ${option.label}, ${option.qualityLabel}`}
+                              accessibilityState={{
+                                selected: item.servingOptionKey === option.key,
+                              }}
+                              accessibilityLabel={`Meal item quantity unit ${option.label}, ${option.qualityLabel}${
+                                item.servingOptionKey === option.key ? ', selected' : ''
+                              }`}
                             >
                               <Text
                                 className={`text-xs font-semibold${
@@ -5604,6 +5605,10 @@ export default function DiaryScreen() {
                               >
                                 {option.label}
                               </Text>
+                              <ServingQualityIndicator
+                                label={option.qualityLabel}
+                                selected={item.servingOptionKey === option.key}
+                              />
                             </TouchableOpacity>
                           ))}
                         </View>
