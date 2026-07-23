@@ -33,6 +33,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
@@ -4660,14 +4661,10 @@ export default function DiaryScreen() {
                         >
                           {label}
                         </Text>
-                        <Text
-                          className={`text-[10px] font-medium${
-                            libraryServingOptionKey === key ? ' text-emerald-50' : ' text-gray-400'
-                          }`}
-                          numberOfLines={1}
-                        >
-                          {qualityLabel}
-                        </Text>
+                        <ServingQualityIndicator
+                          label={qualityLabel}
+                          selected={libraryServingOptionKey === key}
+                        />
                       </TouchableOpacity>
                     )
                   )}
@@ -5052,14 +5049,7 @@ export default function DiaryScreen() {
                   >
                     {label}
                   </Text>
-                  <Text
-                    className={`text-[10px] font-medium${
-                      editUnit === unit ? ' text-emerald-50' : ' text-gray-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {qualityLabel}
-                  </Text>
+                  <ServingQualityIndicator label={qualityLabel} selected={editUnit === unit} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -5604,6 +5594,10 @@ export default function DiaryScreen() {
                               >
                                 {option.label}
                               </Text>
+                              <ServingQualityIndicator
+                                label={option.qualityLabel}
+                                selected={item.servingOptionKey === option.key}
+                              />
                             </TouchableOpacity>
                           ))}
                         </View>

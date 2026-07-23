@@ -9,6 +9,7 @@ import { availableServingUnitOptions } from '@/foodServing';
 import { formatEnergyPer100g } from '@/stores/preferencesStore';
 import type { UnitPreference } from '@/stores/preferencesStore';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 
 interface Props<T extends AdjustableMealItem> {
   items: T[];
@@ -123,6 +124,10 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
                 >
                   {option.label}
                 </Text>
+                <ServingQualityIndicator
+                  label={option.qualityLabel}
+                  selected={item.servingOptionKey === option.key}
+                />
               </TouchableOpacity>
             ))}
           </View>

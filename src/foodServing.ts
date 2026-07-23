@@ -371,11 +371,11 @@ export function servingQualityLabel(quality: ServingQuality): string {
     case 'weighed':
       return 'By weight';
     case 'source':
-      return 'Source serving';
+      return 'High';
     case 'estimated':
-      return 'Estimated';
+      return 'Medium';
     case 'fallback':
-      return 'Default estimate';
+      return 'Low';
   }
 }
 
