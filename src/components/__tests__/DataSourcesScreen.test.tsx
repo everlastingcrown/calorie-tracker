@@ -1,9 +1,12 @@
 import React from 'react';
+import { InteractionManager } from 'react-native';
 
 import {
   DataSourcesScreenContent,
+  loadFoodSeedVersionOptions,
   orderSuggestedBrandedDatabases,
   refreshFoodLibraryAfterDatabaseInstall,
+  scheduleDataSourcesLoad,
 } from '../DataSourcesScreen';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import type { BrandedFoodDatabaseManifestItem } from '@/services/food-database';
@@ -119,6 +122,42 @@ describe('DataSourcesScreen', () => {
     expect(
       findByAccessibilityLabel(screen, 'Download United States branded food database')
     ).toBeTruthy();
+  });
+
+  it('waits for navigation interactions before starting data source work', () => {
+    let scheduledLoad: (() => void) | undefined;
+    const cancel = jest.fn();
+    const interactionSpy = jest
+      .spyOn(InteractionManager, 'runAfterInteractions')
+      .mockImplementation((load) => {
+        if (typeof load === 'function') scheduledLoad = load;
+        return { cancel } as never;
+      });
+    const load = jest.fn();
+
+    const task = scheduleDataSourcesLoad(load);
+
+    expect(load).not.toHaveBeenCalled();
+    scheduledLoad?.();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    task.cancel();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    interactionSpy.mockRestore();
+  });
+
+  it('loads seed version metadata without installing a database implicitly', async () => {
+    const fetchIndex = jest.fn().mockResolvedValue({
+      schemaVersion: 1,
+      updatedAt: '2026-07-22T08:46:42.000Z',
+      latestVerified: null,
+      versions: [],
+    });
+    const installVersion = jest.fn();
+
+    await loadFoodSeedVersionOptions({ fetchIndex, installVersion } as never);
+
+    expect(installVersion).not.toHaveBeenCalled();
   });
 
   it('lists verified seed versions and allows an explicit compatible pick', () => {

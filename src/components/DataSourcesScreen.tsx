@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import {
+  InteractionManager,
+  Linking,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
@@ -14,7 +22,6 @@ import {
 import {
   FoodSeedVersionService,
   isFoodSeedVersionSupported,
-  resolveFoodSeedVersion,
   verifiedFoodSeedVersions,
   type FoodSeedVersion,
 } from '@/services/food-seed/FoodSeedVersionService';
@@ -54,11 +61,13 @@ interface DataSourcesScreenContentProps {
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
 }
 
+const seedRunAtFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
 function formatSeedRunAt(runAt: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(runAt));
+  return seedRunAtFormatter.format(new Date(runAt));
 }
 
 function formatBytes(sizeBytes?: number): string | null {
@@ -73,6 +82,16 @@ function formatBytes(sizeBytes?: number): string | null {
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
   return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
+}
+
+export function scheduleDataSourcesLoad(load: () => void) {
+  return InteractionManager.runAfterInteractions(load);
+}
+
+export async function loadFoodSeedVersionOptions(
+  service: Pick<FoodSeedVersionService, 'fetchIndex'>
+): Promise<FoodSeedVersion[]> {
+  return verifiedFoodSeedVersions(await service.fetchIndex());
 }
 
 export function orderSuggestedBrandedDatabases(
@@ -621,41 +640,33 @@ export function DataSourcesScreen({
     setLoadingSeedVersions(true);
     setSeedVersionError(null);
     try {
-      const index = await seedService.fetchIndex();
-      const versions = verifiedFoodSeedVersions(index);
-      const resolved = resolveFoodSeedVersion(index, selectedSeedVersionId);
-      setSeedVersions(versions);
-      if (resolved && isFoodSeedVersionSupported(resolved)) {
-        setInstallingSeedVersionId(resolved.versionId);
-        await seedService.installVersion(resolved);
-        setFoodSeedVersionPreference(resolved.versionId);
-        refreshFoodLibraryAfterDatabaseInstall();
-      }
+      setSeedVersions(await loadFoodSeedVersionOptions(seedService));
     } catch (error) {
       setSeedVersionError(error instanceof Error ? error.message : 'Could not load seed versions.');
     } finally {
-      setInstallingSeedVersionId(null);
       setLoadingSeedVersions(false);
     }
-  }, [seedService, selectedSeedVersionId, setFoodSeedVersionPreference]);
+  }, [seedService]);
 
   useEffect(() => {
     let isMounted = true;
-    void Promise.resolve().then(() => {
+    const task = scheduleDataSourcesLoad(() => {
       if (isMounted) void loadBrandedDatabases();
     });
     return () => {
       isMounted = false;
+      task.cancel();
     };
   }, [loadBrandedDatabases]);
 
   useEffect(() => {
     let isMounted = true;
-    void Promise.resolve().then(() => {
+    const task = scheduleDataSourcesLoad(() => {
       if (isMounted) void loadSeedVersions();
     });
     return () => {
       isMounted = false;
+      task.cancel();
     };
   }, [loadSeedVersions]);
 
