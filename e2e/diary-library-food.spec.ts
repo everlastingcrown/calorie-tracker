@@ -123,14 +123,28 @@ test.describe('Diary library foods', () => {
       .first()
       .click();
 
-    await expect(page.getByText('1 bar mini', { exact: true })).toBeVisible();
-    await expect(page.getByText('1 bar regular', { exact: true })).toBeVisible();
-    await expect(page.getByText('1 egg medium', { exact: true })).toBeVisible();
-    await expect(page.getByText('High').first()).toBeVisible();
-    await expect(page.getByTestId('food-data-quality-indicator')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 bar mini, high/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 bar regular, high/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 egg medium, high/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 square, medium/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /library food unit g, by weight/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'High food data quality' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
 
-    await page.getByRole('button', { name: /library food unit 1 bar regular/i }).click();
+    await page.getByRole('button', { name: /library food unit 1 bar regular, high/i }).click();
+    await expect(
+      page.getByRole('button', { name: /library food unit 1 bar regular, high, selected/i })
+    ).toBeVisible();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
   });
 });

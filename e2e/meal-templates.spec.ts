@@ -586,12 +586,12 @@ test.describe('Meal templates', () => {
     const regularServing = page.getByRole('button', {
       name: /meal item quantity unit 1 regular bar/i,
     });
-    await expect(regularServing).toHaveClass(/bg-emerald-500/);
-    await expect(miniServing).not.toHaveClass(/bg-emerald-500/);
+    await expect(regularServing).toHaveAccessibleName(/1 regular bar, high, selected/i);
+    await expect(miniServing).toHaveAccessibleName(/1 mini bar, high$/i);
 
     await miniServing.click();
-    await expect(miniServing).toHaveClass(/bg-emerald-500/);
-    await expect(regularServing).not.toHaveClass(/bg-emerald-500/);
+    await expect(miniServing).toHaveAccessibleName(/1 mini bar, high, selected/i);
+    await expect(regularServing).toHaveAccessibleName(/1 regular bar, high$/i);
     await page
       .getByRole('textbox', { name: /meal item quantity for multi serving chocolate/i })
       .fill('2');

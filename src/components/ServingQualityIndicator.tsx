@@ -40,14 +40,14 @@ export function ServingQualityIndicator({
   const textClass = selected ? 'text-emerald-50' : 'text-gray-400 dark:text-gray-400';
 
   return (
-    <View className="flex-row items-center self-start">
+    <View className="flex-row items-center">
       <Text className={`text-[10px] font-medium ${textClass}`} numberOfLines={1}>
         {label}
       </Text>
       <TouchableOpacity
         onPress={handleHelpPress}
         hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
-        className="ml-1"
+        className="ml-auto pl-1"
         accessibilityRole="button"
         accessibilityLabel={`${label} serving quality help`}
         accessibilityHint="Explains by weight and the high, medium, and low serving quality levels"

@@ -13,6 +13,7 @@ describe('ServingQualityIndicator', () => {
     expect(help.props.accessibilityRole).toBe('button');
     expect(help.props.accessibilityLabel).toBe('Medium serving quality help');
     expect(help.props.accessibilityHint).toContain('high, medium, and low');
+    expect(help.props.className).toContain('ml-auto');
   });
 
   it('explains by weight and every quality level without selecting the serving', () => {

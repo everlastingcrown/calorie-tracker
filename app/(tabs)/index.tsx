@@ -4649,7 +4649,10 @@ export default function DiaryScreen() {
                             : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                         }`}
                         accessibilityRole="button"
-                        accessibilityLabel={`Library food unit ${label}, ${qualityLabel}`}
+                        accessibilityState={{ selected: libraryServingOptionKey === key }}
+                        accessibilityLabel={`Library food unit ${label}, ${qualityLabel}${
+                          libraryServingOptionKey === key ? ', selected' : ''
+                        }`}
                       >
                         <Text
                           className={`text-sm font-semibold${
@@ -5039,7 +5042,10 @@ export default function DiaryScreen() {
                       : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}`}
+                  accessibilityState={{ selected: editUnit === unit }}
+                  accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}${
+                    editUnit === unit ? ', selected' : ''
+                  }`}
                 >
                   <Text
                     className={`text-sm font-semibold${
@@ -5583,7 +5589,12 @@ export default function DiaryScreen() {
                                   : ' bg-gray-100 dark:bg-gray-700'
                               }`}
                               accessibilityRole="button"
-                              accessibilityLabel={`Meal item quantity unit ${option.label}, ${option.qualityLabel}`}
+                              accessibilityState={{
+                                selected: item.servingOptionKey === option.key,
+                              }}
+                              accessibilityLabel={`Meal item quantity unit ${option.label}, ${option.qualityLabel}${
+                                item.servingOptionKey === option.key ? ', selected' : ''
+                              }`}
                             >
                               <Text
                                 className={`text-xs font-semibold${

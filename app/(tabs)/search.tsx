@@ -1160,7 +1160,10 @@ export default function SearchScreen() {
                         : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
                     accessibilityRole="button"
-                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}`}
+                    accessibilityState={{ selected: quickAddUnit === unit }}
+                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}${
+                      quickAddUnit === unit ? ', selected' : ''
+                    }`}
                   >
                     <Text
                       className={`text-sm font-semibold${

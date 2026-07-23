@@ -113,7 +113,9 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
                 }`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: item.servingOptionKey === option.key }}
-                accessibilityLabel={`${unitLabelPrefix} ${option.label}, ${option.qualityLabel}`}
+                accessibilityLabel={`${unitLabelPrefix} ${option.label}, ${option.qualityLabel}${
+                  item.servingOptionKey === option.key ? ', selected' : ''
+                }`}
               >
                 <Text
                   className={`text-xs font-semibold${
