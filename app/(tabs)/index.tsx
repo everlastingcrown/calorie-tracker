@@ -272,6 +272,9 @@ function getWebAddRadialActionFromPoint(pageX: number, pageY: number): AddRadial
   if (element?.closest('[data-testid="add-radial-quick-add-meal"]')) {
     return 'quick_add_meal';
   }
+  if (element?.closest('[data-testid="add-radial-templates"]')) {
+    return 'templates';
+  }
   if (element?.closest('[data-testid="add-radial-scan"]')) {
     return 'scan';
   }
@@ -1500,6 +1503,10 @@ export default function DiaryScreen() {
         openQuickAddModal();
       } else if (action === 'quick_add_meal') {
         openEatAgainModal();
+      } else if (action === 'templates') {
+        setTemplateTargetMealType(null);
+        setMealCombosStep('list');
+        setShowMealCombosModal(true);
       } else if (action === 'scan') {
         void openBarcodeScanner();
       } else if (action === 'exercise') {
@@ -3795,6 +3802,33 @@ export default function DiaryScreen() {
             >
               ↺
             </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('templates')}
+            accessibilityLabel="Templates"
+            accessibilityRole="button"
+            testID="add-radial-templates"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'templates'
+                ? 'bg-violet-500 border-violet-500'
+                : 'bg-white dark:bg-gray-800 border-violet-500'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.templates.right,
+              bottom: ADD_RADIAL_OPTIONS.templates.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Ionicons
+              name="albums-outline"
+              size={25}
+              color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity

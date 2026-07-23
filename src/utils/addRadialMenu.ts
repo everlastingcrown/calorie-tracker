@@ -1,15 +1,16 @@
-export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'scan' | 'exercise';
+export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'templates' | 'scan' | 'exercise';
 
 export const ADD_RADIAL_FAB_SIZE = 56;
 export const ADD_RADIAL_FAB_EDGE_OFFSET = 24;
-export const ADD_RADIAL_MENU_RADIUS = 120;
+export const ADD_RADIAL_MENU_RADIUS = 144;
 export const ADD_RADIAL_OPTION_RADIUS = 36;
 export const ADD_RADIAL_PRESS_RETENTION_OFFSET = ADD_RADIAL_MENU_RADIUS + ADD_RADIAL_OPTION_RADIUS;
 
 const ADD_RADIAL_OPTION_ANGLES: Record<AddRadialAction, number> = {
   quick_add: -90,
-  quick_add_meal: -120,
-  scan: -150,
+  quick_add_meal: -112.5,
+  templates: -135,
+  scan: -157.5,
   exercise: 180,
 };
 
@@ -27,6 +28,7 @@ function getOptionPosition(angleDegrees: number) {
 export const ADD_RADIAL_OPTIONS: Record<AddRadialAction, { right: number; bottom: number }> = {
   quick_add: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.quick_add),
   quick_add_meal: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.quick_add_meal),
+  templates: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.templates),
   scan: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.scan),
   exercise: getOptionPosition(ADD_RADIAL_OPTION_ANGLES.exercise),
 };

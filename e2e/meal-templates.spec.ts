@@ -1,6 +1,66 @@
 import { test, expect } from '@playwright/test';
+import { openTemplatesFromRadial } from './helpers/diaryActions';
 
 test.describe('Meal templates', () => {
+  test('opens and logs a saved meal from the add radial', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'radial-template-food',
+            name: 'Radial Template Toast',
+            caloriesPer100g: 250,
+            proteinPer100g: 8,
+            carbsPer100g: 45,
+            fatPer100g: 3,
+            servingSizeG: 40,
+            servingQuantity: 1,
+            servingUnit: 'slice',
+            servingWeightsG: { slice: 40 },
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'radial-template',
+            name: 'Radial Breakfast',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'radial-template-item',
+            comboId: 'radial-template',
+            foodId: 'radial-template-food',
+            quantityG: 40,
+            servingQuantity: 1,
+            servingUnit: 'slice',
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await openTemplatesFromRadial(page);
+    await expect(page.getByText('Saved Meals')).toBeVisible();
+    await page.getByRole('button', { name: /^log radial breakfast$/i }).click();
+    await page.getByRole('button', { name: /^add to diary$/i }).click();
+
+    await expect(page.getByText('Radial Template Toast').first()).toBeVisible();
+    await expect(page.getByText('100 kcal intake')).toBeVisible();
+  });
+
   test('uses food library search filters and sorting when adding template items', async ({
     page,
   }) => {

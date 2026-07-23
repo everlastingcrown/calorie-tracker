@@ -56,16 +56,21 @@ describe('add radial menu hit testing', () => {
     expect(distanceBetween(center, optionCenter('quick_add_meal'))).toBeCloseTo(
       ADD_RADIAL_MENU_RADIUS
     );
+    expect(distanceBetween(center, optionCenter('templates'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
     expect(distanceBetween(center, optionCenter('scan'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
     expect(distanceBetween(center, optionCenter('exercise'))).toBeCloseTo(ADD_RADIAL_MENU_RADIUS);
   });
 
   it('spaces neighboring actions evenly around the radial arc', () => {
     expect(distanceBetween(optionCenter('quick_add'), optionCenter('quick_add_meal'))).toBeCloseTo(
-      distanceBetween(optionCenter('quick_add_meal'), optionCenter('scan'))
+      distanceBetween(optionCenter('quick_add_meal'), optionCenter('templates'))
     );
-    expect(distanceBetween(optionCenter('quick_add_meal'), optionCenter('scan'))).toBeCloseTo(
-      distanceBetween(optionCenter('scan'), optionCenter('exercise'))
+    expect(distanceBetween(optionCenter('quick_add_meal'), optionCenter('templates'))).toBeCloseTo(
+      distanceBetween(optionCenter('templates'), optionCenter('scan'))
+    );
+    expect(distanceBetween(optionCenter('templates'), optionCenter('scan'))).toBeCloseTo(
+      distanceBetween(optionCenter('scan'), optionCenter('exercise')),
+      0
     );
   });
 
@@ -85,7 +90,11 @@ describe('add radial menu hit testing', () => {
     expect(getAddRadialActionFromPoint(optionCenter('scan'))).toBe('scan');
   });
 
-  it.each<AddRadialAction>(['quick_add', 'quick_add_meal', 'scan', 'exercise'])(
+  it('selects templates at the templates option center', () => {
+    expect(getAddRadialActionFromPoint(optionCenter('templates'))).toBe('templates');
+  });
+
+  it.each<AddRadialAction>(['quick_add', 'quick_add_meal', 'templates', 'scan', 'exercise'])(
     'selects %s from page coordinates measured against the add button',
     (action) => {
       const localCenter = optionCenterFromFab(action);
