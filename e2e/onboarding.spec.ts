@@ -25,6 +25,12 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page
+      .getByRole('button', {
+        name: /tip: press and hold add food for quick actions\. tap to dismiss\./i,
+      })
+      .click();
+    await page.getByRole('button', { name: /add food to diary/i }).click();
     await expect(page.getByRole('button', { name: /select banana, cavendish/i })).toHaveCount(0);
     await page.getByRole('textbox', { name: /search food databases/i }).fill('banana cavendish');
     await expect(
