@@ -41,6 +41,7 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { useAddFoodTooltipStore } from '@/stores/addFoodTooltipStore';
 import {
   energyUnitLabel,
   formatEnergy,
@@ -493,6 +494,10 @@ export default function DiaryScreen() {
     (state) => state.preferences.collapsedDiarySections
   );
   const setDiarySectionCollapsed = usePreferencesStore((state) => state.setDiarySectionCollapsed);
+  const addFoodTooltipDismissed = useAddFoodTooltipStore((state) => state.dismissed);
+  const addFoodTooltipHydrated = useAddFoodTooltipStore((state) => state.hydrated);
+  const loadAddFoodTooltipStatus = useAddFoodTooltipStore((state) => state.loadDismissedStatus);
+  const dismissAddFoodTooltip = useAddFoodTooltipStore((state) => state.dismiss);
 
   const quickAddLabelRef = useRef<TextInput>(null);
   const addButtonRef = useRef<View>(null);
@@ -515,12 +520,17 @@ export default function DiaryScreen() {
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showAddRadialMenu, setShowAddRadialMenu] = useState(false);
   const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
+  const [showAddFoodTooltip, setShowAddFoodTooltip] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showDiaryDetails, setShowDiaryDetails] = useState(false);
   const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
   const [quickAddFoodMealType, setQuickAddFoodMealType] = useState<MealType>('snack');
   const [revealedQuickAddFood, setRevealedQuickAddFood] = useState<Food | null>(null);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
+
+  useEffect(() => {
+    void loadAddFoodTooltipStatus();
+  }, [loadAddFoodTooltipStatus]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || openMealActionMenu === null || typeof document === 'undefined') {
@@ -1689,8 +1699,18 @@ export default function DiaryScreen() {
       return;
     }
 
+    if (addFoodTooltipHydrated && !addFoodTooltipDismissed) {
+      setShowAddFoodTooltip(true);
+      return;
+    }
+
     openFoodSearchModal();
-  }, [openFoodSearchModal]);
+  }, [addFoodTooltipDismissed, addFoodTooltipHydrated, openFoodSearchModal]);
+
+  const handleDismissAddFoodTooltip = useCallback(() => {
+    setShowAddFoodTooltip(false);
+    void dismissAddFoodTooltip();
+  }, [dismissAddFoodTooltip]);
 
   function handleLibraryCategoryFilterChange(category: FoodLibraryCategory) {
     setLibraryFoodCategoryFilter((current) => (current === category ? null : category));
@@ -3889,6 +3909,33 @@ export default function DiaryScreen() {
         </View>
       )}
 
+      {showAddFoodTooltip && (
+        <Pressable
+          onPress={handleDismissAddFoodTooltip}
+          accessibilityLabel="Tip: Press and hold Add food for quick actions. Tap to dismiss."
+          accessibilityRole="button"
+          accessibilityLiveRegion="polite"
+          testID="add-food-hold-tooltip"
+          className="absolute bottom-24 right-4 w-64 rounded-2xl bg-gray-900 dark:bg-gray-100 px-4 py-3"
+          style={{
+            elevation: 8,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.24,
+            shadowRadius: 6,
+          }}
+        >
+          <Text className="text-white dark:text-gray-900 font-semibold">More ways to add</Text>
+          <Text className="text-gray-200 dark:text-gray-700 text-sm mt-1">
+            Press and hold Add food for quick add, templates, scanning, and exercise.
+          </Text>
+          <Text className="text-emerald-300 dark:text-emerald-700 text-xs font-semibold mt-2">
+            Tap to dismiss
+          </Text>
+          <View className="absolute -bottom-2 right-8 w-4 h-4 bg-gray-900 dark:bg-gray-100 rotate-45" />
+        </Pressable>
+      )}
+
       {/* Floating add button */}
       <Pressable
         ref={addButtonRef}
@@ -3923,10 +3970,12 @@ export default function DiaryScreen() {
         <Text className="text-white text-3xl font-light" style={{ lineHeight: 36 }}>
           +
         </Text>
-        <View className="absolute top-2 right-2 flex-row">
-          <View className="w-1 h-1 rounded-full bg-white opacity-90" />
-          <View className="w-1 h-1 rounded-full bg-white opacity-90 ml-0.5" />
-          <View className="w-1 h-1 rounded-full bg-white opacity-90 ml-0.5" />
+        <View
+          className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-700 items-center justify-center"
+          testID="add-food-hold-affordance"
+          pointerEvents="none"
+        >
+          <Ionicons name="chevron-up" size={11} color="#ffffff" />
         </View>
       </Pressable>
 
