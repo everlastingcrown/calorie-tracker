@@ -118,7 +118,8 @@ describe('FoodSeedVersionService', () => {
           release: {
             versionId: index.versions[1].versionId,
             semver: index.versions[1].semver,
-            verified: true,
+            // Release assets are immutable, so this remains the pre-promotion value.
+            verified: false,
             releaseTag: index.versions[1].releaseTag,
           },
         }),

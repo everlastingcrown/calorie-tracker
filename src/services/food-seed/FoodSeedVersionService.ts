@@ -45,7 +45,8 @@ const releaseManifestSchema = z.object({
   release: z.object({
     versionId: z.string().min(1),
     semver: z.string().min(1),
-    verified: z.literal(true),
+    // This immutable snapshot can predate promotion; the version index is authoritative.
+    verified: z.boolean(),
     releaseTag: z.string().min(1),
   }),
 });
