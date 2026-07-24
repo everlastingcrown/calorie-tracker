@@ -27,7 +27,10 @@ module.exports = defineConfig({
       origins: [
         {
           origin: baseURL,
-          localStorage: [{ name: 'calorie-tracker:onboarding-completed', value: '1' }],
+          localStorage: [
+            { name: 'calorie-tracker:onboarding-completed', value: '1' },
+            { name: 'calorie-tracker:add-food-hold-tooltip-dismissed', value: '1' },
+          ],
         },
       ],
     },
