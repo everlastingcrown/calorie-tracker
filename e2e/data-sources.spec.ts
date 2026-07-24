@@ -54,6 +54,20 @@ test.describe('Data sources attribution', () => {
           }),
         })
     );
+    await page.route(
+      /https:\/\/api\.github\.com\/repos\/everlastingcrown\/calorie-tracker-data\/releases\/tags\//,
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            tag_name: route.request().url().includes(older.releaseTag)
+              ? older.releaseTag
+              : latest.releaseTag,
+            published_at: null,
+            assets: [],
+          }),
+        })
+    );
     await page.route(/https:\/\/example\.test\/(.+)\.manifest\.json/, (route) => {
       const versionId = route
         .request()
@@ -190,14 +204,51 @@ test.describe('Data sources attribution', () => {
         downloadUrl: 'https://example.test/e2e-us-branded-foods.json',
       }
     );
+    const brandedVersion = {
+      versionId: '2.0.0+20260610T000000Z',
+      semver: '2.0.0',
+      compatibility: 'compatible',
+      runAt: '2026-06-10T00:00:00.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260610T000000Z',
+      compression: { codec: 'none', mediaType: 'application/json', fileExtension: '.json' },
+      assets: {
+        generic: 'https://example.test/unused.seed.json',
+        brandedTemplate: 'https://example.test/foods-{country}.branded.json',
+        manifest: 'https://example.test/unused.manifest.json',
+      },
+    };
+    const olderBrandedVersion = {
+      ...brandedVersion,
+      versionId: '2.0.0+20260601T000000Z',
+      runAt: '2026-06-01T00:00:00.000Z',
+      releaseTag: 'food-seed-v2.0.0-20260601T000000Z',
+    };
     await page.route(
-      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            schemaVersion: 1,
+            updatedAt: brandedVersion.runAt,
+            latestVerified: brandedVersion.versionId,
+            versions: [brandedVersion, olderBrandedVersion],
+          }),
+        })
+    );
+    await page.route(
+      /https:\/\/api\.github\.com\/repos\/everlastingcrown\/calorie-tracker-data\/releases\/tags\//,
       async (route) => {
         await route.fulfill({
           contentType: 'application/json',
           body: JSON.stringify({
-            tag_name: 'food-seed-2026-06-10',
-            published_at: '2026-06-10T00:00:00.000Z',
+            tag_name: route.request().url().includes(olderBrandedVersion.releaseTag)
+              ? olderBrandedVersion.releaseTag
+              : brandedVersion.releaseTag,
+            published_at: route.request().url().includes(olderBrandedVersion.releaseTag)
+              ? olderBrandedVersion.runAt
+              : brandedVersion.runAt,
             assets: [
               {
                 name: 'foods-us.branded.json',
@@ -250,16 +301,20 @@ test.describe('Data sources attribution', () => {
       page.getByTestId('data-sources-screen').getByText('Branded food databases')
     ).toBeVisible();
     await expect(page.getByText('Suggested for US')).toBeVisible();
-    await expect(page.getByText('Suggested', { exact: true })).toBeVisible();
+    await expect(page.getByText('Suggested', { exact: true }).first()).toBeVisible();
     const dataSourcesScreen = page.getByTestId('data-sources-screen');
-    await expect(dataSourcesScreen.getByText('United States', { exact: true })).toBeVisible();
-    await expect(dataSourcesScreen.getByText('Australia', { exact: true })).toBeHidden();
+    await expect(
+      dataSourcesScreen.getByText('United States', { exact: true }).first()
+    ).toBeVisible();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeHidden();
 
     await page.getByLabel(/show all branded databases/i).click();
-    await expect(dataSourcesScreen.getByText('Australia', { exact: true })).toBeVisible();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeVisible();
 
     await page
-      .getByRole('button', { name: /download united states branded food database/i })
+      .getByRole('button', {
+        name: `Download United States branded food database version ${brandedVersion.versionId}`,
+      })
       .click();
 
     await expect(page.getByTestId('download-progress-off-us')).toBeVisible();
@@ -268,7 +323,26 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('extraction-progress-off-us')).toBeVisible();
     await expect(page.getByText(/Extracting .* of 6,001 foods/)).toBeVisible();
 
-    await expect(page.getByText('Installed food-seed-2026-06-10 (6,001 foods)')).toBeVisible();
+    await expect(
+      page.getByText(`Installed ${brandedVersion.versionId} (6,001 foods)`)
+    ).toBeVisible();
+
+    const downgradeDialog = new Promise<void>((resolve) => {
+      page.once('dialog', async (dialog) => {
+        expect(dialog.message()).toContain('older than installed version');
+        await dialog.accept();
+        resolve();
+      });
+    });
+    await page
+      .getByRole('button', {
+        name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
+      })
+      .click();
+    await downgradeDialog;
+    await expect(
+      page.getByText(`Installed ${olderBrandedVersion.versionId} (6,001 foods)`)
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('tab', { name: /diary/i }).first().click();
@@ -285,9 +359,11 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /open data sources/i }).click();
     await page.getByRole('button', { name: /remove united states branded food database/i }).click();
 
-    await expect(page.getByText('Installed food-seed-2026-06-10 (6,001 foods)')).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: /download united states branded food database/i })
+      page.getByText(`Installed ${olderBrandedVersion.versionId} (6,001 foods)`)
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /download united states branded food database/i }).first()
     ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();

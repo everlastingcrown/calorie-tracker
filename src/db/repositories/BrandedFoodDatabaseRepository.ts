@@ -51,6 +51,18 @@ export class BrandedFoodDatabaseRepository {
   install(database: InstalledFoodDatabase, foods: Food[]): void {
     withDatabaseErrorHandling('install branded food database', () => {
       this.db.withTransactionSync(() => {
+        this.db.runSync(
+          `DELETE FROM foods
+           WHERE source = 'branded_database'
+             AND UPPER(country_code) = UPPER(?)
+             AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
+             AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+             AND NOT EXISTS (
+               SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+             )`,
+          [database.countryCode, database.id]
+        );
+
         for (const food of foods) {
           this.db.runSync(
             `INSERT INTO foods

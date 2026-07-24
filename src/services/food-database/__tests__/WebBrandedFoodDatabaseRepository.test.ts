@@ -105,6 +105,24 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
+  it('removes stale foods when switching versions but keeps diary references', () => {
+    const repository = new WebBrandedFoodDatabaseRepository();
+    repository.install(database('off-us', 'United States', { version: '2026-05' }), [
+      food('retained', 'Diary Food'),
+      food('stale', 'Stale Food'),
+    ]);
+    writeWebStorageArray('diary-entries', [{ foodId: 'retained' }]);
+
+    repository.install(database('off-us', 'United States', { version: '2026-06' }), [
+      food('new', 'New Food'),
+    ]);
+
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
+      'retained',
+      'new',
+    ]);
+  });
+
   it('keeps installs from concurrent callers using separate repository instances', async () => {
     const firstRepository = new WebBrandedFoodDatabaseRepository();
     const secondRepository = new WebBrandedFoodDatabaseRepository();

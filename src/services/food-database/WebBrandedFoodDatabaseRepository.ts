@@ -16,11 +16,24 @@ export class WebBrandedFoodDatabaseRepository {
   }
 
   install(database: InstalledFoodDatabase, foods: Food[]): void {
-    const installed = this.findInstalled().filter((item) => item.id !== database.id);
+    const currentInstalled = this.findInstalled();
+    const installed = currentInstalled.filter((item) => item.id !== database.id);
     writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
 
-    const existingFoods = readWebStorageArray<Food>(FOODS_STORAGE_KEY);
-    const byId = new Map(existingFoods.map((food) => [food.id, food]));
+    const referencedFoodIds = new Set([
+      ...readWebStorageArray<{ foodId: string }>('diary-entries').map((entry) => entry.foodId),
+      ...readWebStorageArray<{ foodId: string }>('meal-combo-items').map((item) => item.foodId),
+    ]);
+    const isVersionChange = currentInstalled.some((item) => item.id === database.id);
+    const countryCode = database.countryCode.toUpperCase();
+    const retainedFoods = readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
+      (food) =>
+        !isVersionChange ||
+        food.source !== 'branded_database' ||
+        food.countryCode?.toUpperCase() !== countryCode ||
+        referencedFoodIds.has(food.id)
+    );
+    const byId = new Map(retainedFoods.map((food) => [food.id, food]));
     for (const food of foods) byId.set(food.id, food);
     writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
   }
