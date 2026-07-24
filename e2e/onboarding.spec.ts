@@ -62,6 +62,12 @@ test.describe('First-run onboarding', () => {
       releaseCancelledDownload = resolve;
     });
     let downloadRequests = 0;
+    const brandedVersion = {
+      versionId: '2.0.0+20260610T000000Z',
+      runAt: '2026-06-10T00:00:00.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260610T000000Z',
+    };
     const databasePayload = JSON.stringify({
       foods: [
         {
@@ -93,13 +99,27 @@ test.describe('First-run onboarding', () => {
       );
     });
     await page.route(
-      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
       async (route) => {
         await route.fulfill({
           contentType: 'application/json',
           body: JSON.stringify({
-            tag_name: 'food-seed-2026-06-10',
-            published_at: '2026-06-10T00:00:00.000Z',
+            schemaVersion: 1,
+            updatedAt: brandedVersion.runAt,
+            latestVerified: brandedVersion.versionId,
+            versions: [brandedVersion],
+          }),
+        });
+      }
+    );
+    await page.route(
+      `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${brandedVersion.releaseTag}`,
+      async (route) => {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            tag_name: brandedVersion.releaseTag,
+            published_at: brandedVersion.runAt,
             assets: [
               {
                 name: 'foods-us.branded.json',

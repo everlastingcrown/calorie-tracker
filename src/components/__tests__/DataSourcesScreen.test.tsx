@@ -3,6 +3,7 @@ import { InteractionManager } from 'react-native';
 
 import {
   DataSourcesScreenContent,
+  isBrandedDatabaseDowngrade,
   loadFoodSeedVersionOptions,
   orderSuggestedBrandedDatabases,
   refreshFoodLibraryAfterDatabaseInstall,
@@ -120,7 +121,10 @@ describe('DataSourcesScreen', () => {
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts license')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts source')).toBeTruthy();
     expect(
-      findByAccessibilityLabel(screen, 'Download United States branded food database')
+      findByAccessibilityLabel(
+        screen,
+        'Download United States branded food database version 2026-06'
+      )
     ).toBeTruthy();
   });
 
@@ -343,7 +347,10 @@ describe('DataSourcesScreen', () => {
       onRetryDatabases: jest.fn(),
     });
 
-    const button = findByAccessibilityLabel(screen, 'Download Australia branded food database');
+    const button = findByAccessibilityLabel(
+      screen,
+      'Download Australia branded food database version 2026-06'
+    );
     (button?.props as { onPress: () => void }).onPress();
 
     expect(onInstallDatabase).toHaveBeenCalledWith(database);
@@ -367,7 +374,7 @@ describe('DataSourcesScreen', () => {
       ],
       databaseError: null,
       installedDatabases: [],
-      installingDatabaseId: 'off-us',
+      installingDatabaseId: 'off-us:2026-06',
       installProgress: {
         stage: 'downloading',
         receivedBytes: 50,
@@ -419,7 +426,7 @@ describe('DataSourcesScreen', () => {
       ],
       databaseError: null,
       installedDatabases: [],
-      installingDatabaseId: 'off-us',
+      installingDatabaseId: 'off-us:2026-06',
       installProgress: {
         stage: 'extracting',
         completedItems: 5,
@@ -490,6 +497,85 @@ describe('DataSourcesScreen', () => {
 
     expect(collectText(screen).join(' ')).toContain('Remove database');
     expect(onRemoveDatabase).toHaveBeenCalledWith(installedDatabase);
+  });
+
+  it('shows installed and alternate versions with release metadata', () => {
+    const installedDatabase = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2.0.0+20260724T043155Z',
+      foodCount: 1250,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 4096,
+      installedAt: '2026-07-24T05:00:00.000Z',
+      updatedAt: '2026-07-24T04:31:55.000Z',
+    };
+    const older = {
+      ...brandedDatabases[0],
+      version: '2.0.0+20260722T084642Z',
+      updatedAt: '2026-07-22T08:46:42.000Z',
+    };
+    const current = {
+      ...brandedDatabases[0],
+      version: installedDatabase.version,
+      updatedAt: installedDatabase.updatedAt,
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [current, older],
+      databaseError: null,
+      installedDatabases: [installedDatabase],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const text = normaliseText(collectText(screen).join(' '));
+
+    expect(text).toContain(`Installed ${installedDatabase.version}`);
+    expect(text).toContain(`Version ${older.version}`);
+    expect(text).toContain('Released');
+    expect(
+      findByAccessibilityLabel(
+        screen,
+        `Use United States branded food database version ${older.version}`
+      )
+    ).toBeTruthy();
+  });
+
+  it('identifies an older branded database release as a downgrade', () => {
+    const installed = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: 'new',
+      foodCount: 1,
+      source: 'Open Food Facts',
+      license: null,
+      sha256: 'a'.repeat(64),
+      sizeBytes: 100,
+      installedAt: '2026-07-24T05:00:00.000Z',
+      updatedAt: '2026-07-24T04:31:55.000Z',
+    };
+
+    expect(
+      isBrandedDatabaseDowngrade(
+        { ...brandedDatabases[0], version: 'old', updatedAt: '2026-07-22T08:46:42.000Z' },
+        installed
+      )
+    ).toBe(true);
+    expect(
+      isBrandedDatabaseDowngrade(
+        { ...brandedDatabases[0], version: 'newer', updatedAt: '2026-07-25T08:46:42.000Z' },
+        installed
+      )
+    ).toBe(false);
   });
 });
 

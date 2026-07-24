@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   InteractionManager,
   Linking,
   Pressable,
@@ -66,6 +67,10 @@ const seedRunAtFormatter = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 });
 
+const databaseReleaseDateFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+});
+
 function formatSeedRunAt(runAt: string): string {
   return seedRunAtFormatter.format(new Date(runAt));
 }
@@ -77,6 +82,41 @@ function formatBytes(sizeBytes?: number): string | null {
   if (kb < 1024) return `${kb.toFixed(kb >= 10 ? 0 : 1)} KB`;
   const mb = kb / 1024;
   return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+}
+
+export function isBrandedDatabaseDowngrade(
+  selected: BrandedFoodDatabaseManifestItem,
+  installed: InstalledFoodDatabase | undefined
+): boolean {
+  if (!installed || selected.version === installed.version) return false;
+  const selectedTime = selected.updatedAt ? Date.parse(selected.updatedAt) : Number.NaN;
+  const installedTime = Date.parse(installed.updatedAt);
+  if (Number.isFinite(selectedTime) && Number.isFinite(installedTime)) {
+    return selectedTime < installedTime;
+  }
+  return selected.version.localeCompare(installed.version, undefined, { numeric: true }) < 0;
+}
+
+function brandedDatabaseOptionId(
+  database: Pick<BrandedFoodDatabaseManifestItem, 'id' | 'version'>
+) {
+  return `${database.id}:${database.version}`;
+}
+
+function confirmBrandedDatabaseDowngrade(
+  selected: BrandedFoodDatabaseManifestItem,
+  installed: InstalledFoodDatabase
+): Promise<boolean> {
+  const message = `Version ${selected.version} is older than installed version ${installed.version}. Your diary, custom foods, and settings will be kept. Continue?`;
+  if (typeof globalThis.confirm === 'function') {
+    return Promise.resolve(globalThis.confirm(message));
+  }
+  return new Promise((resolve) => {
+    Alert.alert('Use older database version?', message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Use older version', style: 'destructive', onPress: () => resolve(true) },
+    ]);
+  });
 }
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
@@ -147,20 +187,18 @@ export function DataSourcesScreenContent({
   const mutedColor = '#9ca3af';
   const installedById = new Map(installedDatabases.map((database) => [database.id, database]));
   const normalisedUserCountryCode = normaliseCountryCode(userCountryCode);
-  const suggestedDatabase = normalisedUserCountryCode
-    ? availableDatabases.find(
+  const suggestedDatabases = normalisedUserCountryCode
+    ? availableDatabases.filter(
         (database) => normaliseCountryCode(database.countryCode) === normalisedUserCountryCode
       )
-    : undefined;
-  const canFilterDatabases = Boolean(suggestedDatabase);
+    : [];
+  const canFilterDatabases = suggestedDatabases.length > 0;
   const orderedDatabases = orderSuggestedBrandedDatabases(
     availableDatabases,
     normalisedUserCountryCode
   );
   const visibleDatabases =
-    canFilterDatabases && !showAllDatabases && suggestedDatabase
-      ? [suggestedDatabase]
-      : orderedDatabases;
+    canFilterDatabases && !showAllDatabases ? suggestedDatabases : orderedDatabases;
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor }} testID="data-sources-screen">
@@ -305,7 +343,7 @@ export function DataSourcesScreenContent({
                       Suggested for {normalisedUserCountryCode}
                     </Text>
                     <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-                      Showing {suggestedDatabase?.countryName} first
+                      Showing {suggestedDatabases[0]?.countryName} first
                     </Text>
                   </View>
                   <View className="items-end">
@@ -323,7 +361,8 @@ export function DataSourcesScreenContent({
               ) : null}
               {visibleDatabases.map((database) => {
                 const installed = installedById.get(database.id);
-                const isInstalling = installingDatabaseId === database.id;
+                const isInstalling = installingDatabaseId === brandedDatabaseOptionId(database);
+                const isInstalledVersion = installed?.version === database.version;
                 const isSuggested =
                   normaliseCountryCode(database.countryCode) === normalisedUserCountryCode;
                 let progressLabel =
@@ -331,7 +370,7 @@ export function DataSourcesScreenContent({
                     ? 'Food count calculated after download'
                     : `${database.foodCount.toLocaleString()} foods`;
                 const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
-                if (installed) {
+                if (isInstalledVersion && installed) {
                   progressLabel = `Installed ${installed.version} (${installed.foodCount.toLocaleString()} foods)`;
                 }
                 if (isInstalling) {
@@ -346,7 +385,7 @@ export function DataSourcesScreenContent({
                 const progressText = progressLabel;
                 return (
                   <View
-                    key={database.id}
+                    key={`${database.id}:${database.version}`}
                     className="border-t py-3"
                     style={{
                       borderColor: isSuggested ? '#10b981' : cardStyle.borderColor,
@@ -373,9 +412,20 @@ export function DataSourcesScreenContent({
                       ) : null}
                     </View>
                     <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
-                      {sizeLabel && !installed && !isInstalling
-                        ? `${progressLabel} - ${sizeLabel}`
-                        : progressText}
+                      {isInstalling
+                        ? progressText
+                        : [
+                            `Version ${database.version}`,
+                            database.updatedAt
+                              ? `Released ${databaseReleaseDateFormatter.format(
+                                  new Date(database.updatedAt)
+                                )}`
+                              : null,
+                            sizeLabel,
+                            progressLabel,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </Text>
                     {isInstalling ? (
                       <View className="mb-3">
@@ -450,20 +500,28 @@ export function DataSourcesScreenContent({
                     <View className={`${isInstalling ? 'mt-2' : ''} flex-row`}>
                       <Pressable
                         onPress={() => onInstallDatabase(database)}
-                        disabled={isInstalling}
+                        disabled={isInstalling || isInstalledVersion}
                         className="rounded-xl px-3 py-2 items-center border flex-1"
                         style={{
                           borderColor: '#10b981',
-                          backgroundColor: isInstalling ? '#d1d5db' : '#059669',
+                          backgroundColor:
+                            isInstalling || isInstalledVersion ? '#d1d5db' : '#059669',
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Download ${database.countryName} branded food database`}
+                        accessibilityLabel={`${
+                          installed ? 'Use' : 'Download'
+                        } ${database.countryName} branded food database version ${database.version}`}
+                        accessibilityState={{ disabled: isInstalling || isInstalledVersion }}
                       >
                         <Text className="text-sm font-semibold text-white">
-                          {installed ? 'Update database' : 'Download database'}
+                          {isInstalledVersion
+                            ? 'Installed'
+                            : installed
+                              ? 'Use this version'
+                              : 'Download database'}
                         </Text>
                       </Pressable>
-                      {installed ? (
+                      {isInstalledVersion && installed ? (
                         <Pressable
                           onPress={() => onRemoveDatabase(installed)}
                           disabled={isInstalling}
@@ -671,9 +729,17 @@ export function DataSourcesScreen({
   }, [loadSeedVersions]);
 
   const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
+    const installed = installedDatabases.find((item) => item.id === database.id);
+    if (
+      installed &&
+      isBrandedDatabaseDowngrade(database, installed) &&
+      !(await confirmBrandedDatabaseDowngrade(database, installed))
+    ) {
+      return;
+    }
     const abortController = new AbortController();
     installAbortController.current = abortController;
-    setInstallingDatabaseId(database.id);
+    setInstallingDatabaseId(brandedDatabaseOptionId(database));
     setDatabaseError(null);
     setInstallProgress(null);
     try {

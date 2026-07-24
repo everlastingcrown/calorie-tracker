@@ -9,13 +9,14 @@ import {
   decompressFoodSeedText,
   type FoodSeedCompression,
 } from '../food-seed/compression';
+import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { sha256HexBytes } from './sha256';
 import { normalizeFoodQuality } from '@/utils/foodQuality';
 
-const DEFAULT_MANIFEST_URL =
-  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
+const GITHUB_RELEASE_BY_TAG_URL =
+  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/';
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
 const SERVING_UNITS = [
   'g',
@@ -48,6 +49,20 @@ const manifestSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),
   databases: z.array(manifestDatabaseSchema),
+});
+
+const versionIndexSchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: z.string(),
+  latestVerified: z.string().nullable(),
+  versions: z.array(
+    z.object({
+      versionId: z.string().min(1),
+      runAt: z.string(),
+      verified: z.boolean(),
+      releaseTag: z.string().min(1),
+    })
+  ),
 });
 
 const githubReleaseSchema = z.object({
@@ -166,7 +181,7 @@ function getManifestUrl(): string {
   if (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL) {
     return process.env.EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL;
   }
-  return DEFAULT_MANIFEST_URL;
+  return FOOD_SEED_VERSION_INDEX_URL;
 }
 
 function parseJson<Schema extends z.ZodTypeAny>(
@@ -187,8 +202,14 @@ function throwIfInstallCancelled(signal?: AbortSignal): void {
   }
 }
 
-function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
+function manifestFromGithubRelease(
+  text: string,
+  version?: { versionId: string; releaseTag: string; runAt: string }
+): BrandedFoodDatabaseManifest {
   const release = parseJson(text, githubReleaseSchema, 'Branded food database release');
+  if (version && release.tag_name !== version.releaseTag) {
+    throw new Error('Branded food database release did not match its verified version.');
+  }
   const databases = release.assets
     .map((asset): BrandedFoodDatabaseManifestItem | null => {
       const match = /^foods-([a-z]{2})\.branded\.json(\.gz)?$/i.exec(asset.name);
@@ -200,13 +221,13 @@ function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
         id: `off-${countryCode.toLowerCase()}`,
         countryCode,
         countryName: countryNameForCode(countryCode),
-        version: release.tag_name,
+        version: version?.versionId ?? release.tag_name,
         url: asset.browser_download_url,
         sha256,
         sizeBytes: asset.size,
         source: 'Open Food Facts',
         license: 'ODbL 1.0',
-        updatedAt: release.published_at ?? undefined,
+        updatedAt: version?.runAt ?? release.published_at ?? undefined,
         compression: match[2] ? 'gzip' : 'none',
       };
     })
@@ -215,7 +236,7 @@ function manifestFromGithubRelease(text: string): BrandedFoodDatabaseManifest {
 
   return {
     schemaVersion: 1,
-    generatedAt: release.published_at ?? new Date(0).toISOString(),
+    generatedAt: version?.runAt ?? release.published_at ?? new Date(0).toISOString(),
     databases,
   };
 }
@@ -547,7 +568,31 @@ export class BrandedFoodDatabaseService {
     try {
       return parseJson(text, manifestSchema, 'Branded food database manifest');
     } catch {
-      return manifestFromGithubRelease(text);
+      try {
+        const index = parseJson(text, versionIndexSchema, 'Food seed version index');
+        const verifiedVersions = index.versions
+          .filter((version) => version.verified)
+          .sort((a, b) => Date.parse(b.runAt) - Date.parse(a.runAt));
+        const releases = await Promise.all(
+          verifiedVersions.map(async (version) => {
+            const releaseResponse = await this.fetcher(
+              `${GITHUB_RELEASE_BY_TAG_URL}${encodeURIComponent(version.releaseTag)}`
+            );
+            if (!releaseResponse.ok) {
+              throw new Error('Could not load a verified branded food database release.');
+            }
+            return manifestFromGithubRelease(await releaseResponse.text(), version);
+          })
+        );
+        return {
+          schemaVersion: 1,
+          generatedAt: index.updatedAt,
+          databases: releases.flatMap((release) => release.databases),
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('verified branded')) throw error;
+        return manifestFromGithubRelease(text);
+      }
     }
   }
 

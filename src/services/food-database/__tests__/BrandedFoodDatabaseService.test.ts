@@ -265,6 +265,70 @@ describe('BrandedFoodDatabaseService', () => {
     });
   });
 
+  it('offers branded assets from every verified release and excludes unverified releases', async () => {
+    const verifiedRelease = {
+      versionId: '2.0.0+20260724T043155Z',
+      runAt: '2026-07-24T04:31:55.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260724T043155Z',
+    };
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            schemaVersion: 1,
+            updatedAt: '2026-07-24T05:31:45.000Z',
+            latestVerified: verifiedRelease.versionId,
+            versions: [
+              verifiedRelease,
+              {
+                versionId: '2.0.0+20260725T043155Z',
+                runAt: '2026-07-25T04:31:55.000Z',
+                verified: false,
+                releaseTag: 'food-seed-v2.0.0-20260725T043155Z',
+              },
+            ],
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            tag_name: verifiedRelease.releaseTag,
+            published_at: '2026-07-24T05:29:01Z',
+            assets: [
+              {
+                name: 'foods-us.branded.json.gz',
+                size: 4096,
+                digest: `sha256:${sha256Hex(databasePayload)}`,
+                browser_download_url: 'https://example.com/verified-us.json.gz',
+              },
+            ],
+          })
+        )
+      );
+    const service = new BrandedFoodDatabaseService({
+      manifestUrl: 'https://example.com/foods.versions.json',
+      fetcher,
+      repository: storage(),
+    });
+
+    await expect(service.fetchManifest()).resolves.toMatchObject({
+      generatedAt: '2026-07-24T05:31:45.000Z',
+      databases: [
+        {
+          id: 'off-us',
+          version: verifiedRelease.versionId,
+          updatedAt: verifiedRelease.runAt,
+          sizeBytes: 4096,
+        },
+      ],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1][0]).toContain(encodeURIComponent(verifiedRelease.releaseTag));
+  });
+
   it('validates the download hash before installing foods and metadata', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));

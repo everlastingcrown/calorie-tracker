@@ -50,6 +50,10 @@ describe('BrandedFoodDatabaseRepository', () => {
     new BrandedFoodDatabaseRepository(db).install(database, [food]);
 
     expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
+      [database.countryCode, database.id]
+    );
     expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'), [
       food.id,
       food.name,

@@ -51,15 +51,18 @@ are not committed to the app repository.
 
 ## Branded Database Download Flow
 
-`BrandedFoodDatabaseService` loads the branded database manifest from:
+`BrandedFoodDatabaseService` loads the promoted food database version index from:
 
 ```text
-https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest
+https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json
 ```
 
 The URL can be overridden with `EXPO_PUBLIC_BRANDED_FOOD_DB_MANIFEST_URL`.
 
-The service accepts either:
+For every version marked `verified`, the service loads its GitHub release
+metadata and exposes country assets with their version, release date, size, and
+SHA256 digest. Unverified releases are not offered. The service also accepts the
+legacy override formats:
 
 - a first-party manifest with `schemaVersion: 1` and `databases`, or
 - a GitHub release payload containing assets named
@@ -67,14 +70,16 @@ The service accepts either:
 
 Install flow:
 
-1. Fetch the manifest or latest GitHub release.
-2. Show available country databases in Settings.
-3. Download the selected country asset.
-4. Enforce the configured max download size.
-5. Verify SHA256 before parsing.
-6. Validate the food payload schema.
-7. Upsert foods into local storage.
-8. Record install metadata in `installed_food_databases`.
+1. Fetch the verified version index and release metadata.
+2. Show available country and version choices in Settings.
+3. Warn before switching to an older release.
+4. Download the selected country asset.
+5. Enforce the configured max download size.
+6. Verify SHA256 before parsing.
+7. Validate the food payload schema.
+8. Replace unreferenced foods from the previous country version and upsert the
+   selected version. Foods used by diary entries or saved meals are retained.
+9. Record install metadata in `installed_food_databases`.
 
 The payload validator mirrors the data pipeline's release contract. In
 particular, weight-only `servingSizes` observations may have a null quantity;
