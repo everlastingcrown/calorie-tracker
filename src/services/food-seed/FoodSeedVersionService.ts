@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Platform } from 'react-native';
 import { getDatabase } from '@/db/database';
-import { replaceBundledFoods } from '@/db/seedFoods';
+import { replaceBundledFoodsAsync } from '@/db/seedFoods';
 import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSearchService';
 import { replaceWebBundledFoods } from '@/stores/webFoods';
 import type { Food } from '@/types';
@@ -74,7 +74,7 @@ export interface FoodSeedVersionServiceOptions {
   indexUrl?: string;
   fetcher?: typeof fetch;
   getInstalledVersionId?: () => string | null;
-  installFoods?: (versionId: string, foods: Food[]) => void;
+  installFoods?: (versionId: string, foods: Food[]) => void | Promise<void>;
 }
 
 function defaultInstalledVersionId(): string | null {
@@ -88,12 +88,12 @@ function defaultInstalledVersionId(): string | null {
   );
 }
 
-function defaultInstallFoods(versionId: string, foods: Food[]): void {
+async function defaultInstallFoods(versionId: string, foods: Food[]): Promise<void> {
   if (Platform.OS === 'web' || typeof globalThis.localStorage !== 'undefined') {
     replaceWebBundledFoods(foods);
     globalThis.localStorage?.setItem('calorie-tracker:food-seed-installed-version', versionId);
   } else {
-    replaceBundledFoods(getDatabase(), versionId, foods);
+    await replaceBundledFoodsAsync(getDatabase(), versionId, foods);
   }
 }
 
@@ -148,7 +148,7 @@ export class FoodSeedVersionService {
   private readonly indexUrl: string;
   private readonly fetcher: typeof fetch;
   private readonly getInstalledVersionId: () => string | null;
-  private readonly installFoods: (versionId: string, foods: Food[]) => void;
+  private readonly installFoods: (versionId: string, foods: Food[]) => void | Promise<void>;
 
   constructor(options: FoodSeedVersionServiceOptions = {}) {
     this.indexUrl = options.indexUrl ?? FOOD_SEED_VERSION_INDEX_URL;
@@ -212,7 +212,7 @@ export class FoodSeedVersionService {
     }
 
     const foods = normalizeDownloadedFoods(parsedFoods as Food[]);
-    this.installFoods(version.versionId, foods);
+    await this.installFoods(version.versionId, foods);
     unifiedFoodSearchService.setBundledFoods([]);
     return true;
   }

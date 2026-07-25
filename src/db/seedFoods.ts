@@ -3,9 +3,75 @@ import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
 
 const FOOD_SEED_SCHEMA_VERSION_KEY = 'foods_seed_schema_version';
+const PREPARE_SEED_TABLE_SQL = `CREATE TEMP TABLE IF NOT EXISTS next_bundled_food_ids (
+  id TEXT PRIMARY KEY NOT NULL
+);
+DELETE FROM next_bundled_food_ids;`;
+const UPSERT_FOOD_SQL = `INSERT INTO foods
+  (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
+   fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
+   serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
+   source_updated_at, created_at)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ ON CONFLICT(id) DO UPDATE SET
+   name=excluded.name,
+   calories_per_100g=excluded.calories_per_100g,
+   protein_per_100g=excluded.protein_per_100g,
+   carbs_per_100g=excluded.carbs_per_100g,
+   fat_per_100g=excluded.fat_per_100g,
+   quality=excluded.quality,
+   serving_size_g=excluded.serving_size_g,
+   serving_quantity=excluded.serving_quantity,
+   serving_unit=excluded.serving_unit,
+   serving_description=excluded.serving_description,
+   serving_weights_g=excluded.serving_weights_g,
+   serving_sizes=excluded.serving_sizes,
+   barcode=excluded.barcode,
+   source=excluded.source,
+   country_code=excluded.country_code,
+   brand_name=excluded.brand_name,
+   image_url=excluded.image_url,
+   license=excluded.license,
+   source_updated_at=excluded.source_updated_at`;
+const DELETE_STALE_SEED_FOODS_SQL = `DELETE FROM foods
+  WHERE source IN ('usda', 'afcd', 'ausnut')
+    AND NOT EXISTS (SELECT 1 FROM next_bundled_food_ids next WHERE next.id = foods.id)
+    AND NOT EXISTS (SELECT 1 FROM diary_entries diary WHERE diary.food_id = foods.id)
+    AND NOT EXISTS (SELECT 1 FROM meal_combo_items item WHERE item.food_id = foods.id)`;
+const RECORD_SEED_VERSION_SQL = `INSERT INTO app_preferences (key, value, updated_at)
+  VALUES (?, ?, ?)
+  ON CONFLICT(key) DO UPDATE SET
+    value=excluded.value,
+    updated_at=excluded.updated_at`;
 
 function stringifyServingWeights(weights: Food['servingWeightsG']): string | null {
   return weights ? JSON.stringify(weights) : null;
+}
+
+function foodBindParams(food: Food): (string | number | null)[] {
+  return [
+    food.id,
+    food.name,
+    food.caloriesPer100g,
+    food.proteinPer100g,
+    food.carbsPer100g,
+    food.fatPer100g,
+    food.quality ?? null,
+    food.servingSizeG,
+    food.servingQuantity ?? food.servingSizeG,
+    food.servingUnit ?? 'g',
+    food.servingDescription ?? null,
+    stringifyServingWeights(food.servingWeightsG),
+    food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
+    food.barcode,
+    food.source,
+    food.countryCode ?? null,
+    food.brandName ?? null,
+    food.imageUrl ?? null,
+    food.license ?? null,
+    food.sourceUpdatedAt ?? null,
+    food.createdAt,
+  ];
 }
 
 export function seedBundledFoods(db: SQLiteDatabase, schemaVersion: number): void {
@@ -23,83 +89,57 @@ export function replaceBundledFoods(db: SQLiteDatabase, seedVersion: string, foo
   const seededAt = new Date().toISOString();
 
   db.withTransactionSync(() => {
-    db.execSync(
-      `CREATE TEMP TABLE IF NOT EXISTS next_bundled_food_ids (
-        id TEXT PRIMARY KEY NOT NULL
-      );
-      DELETE FROM next_bundled_food_ids;`
-    );
+    db.execSync(PREPARE_SEED_TABLE_SQL);
 
     for (const food of foods) {
       db.runSync('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [food.id]);
-      db.runSync(
-        `INSERT INTO foods
-          (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-           fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
-           serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
-           source_updated_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           name=excluded.name,
-           calories_per_100g=excluded.calories_per_100g,
-           protein_per_100g=excluded.protein_per_100g,
-           carbs_per_100g=excluded.carbs_per_100g,
-           fat_per_100g=excluded.fat_per_100g,
-           quality=excluded.quality,
-           serving_size_g=excluded.serving_size_g,
-           serving_quantity=excluded.serving_quantity,
-           serving_unit=excluded.serving_unit,
-           serving_description=excluded.serving_description,
-           serving_weights_g=excluded.serving_weights_g,
-           serving_sizes=excluded.serving_sizes,
-           barcode=excluded.barcode,
-           source=excluded.source,
-           country_code=excluded.country_code,
-           brand_name=excluded.brand_name,
-           image_url=excluded.image_url,
-           license=excluded.license,
-           source_updated_at=excluded.source_updated_at`,
-        [
-          food.id,
-          food.name,
-          food.caloriesPer100g,
-          food.proteinPer100g,
-          food.carbsPer100g,
-          food.fatPer100g,
-          food.quality ?? null,
-          food.servingSizeG,
-          food.servingQuantity ?? food.servingSizeG,
-          food.servingUnit ?? 'g',
-          food.servingDescription ?? null,
-          stringifyServingWeights(food.servingWeightsG),
-          food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
-          food.barcode,
-          food.source,
-          food.countryCode ?? null,
-          food.brandName ?? null,
-          food.imageUrl ?? null,
-          food.license ?? null,
-          food.sourceUpdatedAt ?? null,
-          food.createdAt,
-        ]
-      );
+      db.runSync(UPSERT_FOOD_SQL, foodBindParams(food));
     }
 
     // Keep removed seed rows that are referenced by diary entries or meal combos. This preserves
     // user history while allowing unreferenced rows from the previous release to be cleaned up.
-    db.runSync(`DELETE FROM foods
-      WHERE source IN ('usda', 'afcd', 'ausnut')
-        AND NOT EXISTS (SELECT 1 FROM next_bundled_food_ids next WHERE next.id = foods.id)
-        AND NOT EXISTS (SELECT 1 FROM diary_entries diary WHERE diary.food_id = foods.id)
-        AND NOT EXISTS (SELECT 1 FROM meal_combo_items item WHERE item.food_id = foods.id)`);
+    db.runSync(DELETE_STALE_SEED_FOODS_SQL);
 
-    db.runSync(
-      `INSERT INTO app_preferences (key, value, updated_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET
-         value=excluded.value,
-         updated_at=excluded.updated_at`,
-      [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]
+    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]);
+  });
+}
+
+export async function replaceBundledFoodsAsync(
+  db: SQLiteDatabase,
+  seedVersion: string,
+  foods: Food[]
+): Promise<void> {
+  const previousSeedVersion = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_preferences WHERE key = ?',
+    [FOOD_SEED_SCHEMA_VERSION_KEY]
+  );
+
+  if (previousSeedVersion?.value === seedVersion) return;
+
+  const seededAt = new Date().toISOString();
+
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.execAsync(PREPARE_SEED_TABLE_SQL);
+    const idStatement = await transaction.prepareAsync(
+      'INSERT INTO next_bundled_food_ids (id) VALUES (?)'
     );
+    const foodStatement = await transaction.prepareAsync(UPSERT_FOOD_SQL);
+
+    try {
+      for (const food of foods) {
+        await idStatement.executeAsync([food.id]);
+        await foodStatement.executeAsync(foodBindParams(food));
+      }
+    } finally {
+      await idStatement.finalizeAsync();
+      await foodStatement.finalizeAsync();
+    }
+
+    await transaction.runAsync(DELETE_STALE_SEED_FOODS_SQL);
+    await transaction.runAsync(RECORD_SEED_VERSION_SQL, [
+      FOOD_SEED_SCHEMA_VERSION_KEY,
+      seedVersion,
+      seededAt,
+    ]);
   });
 }

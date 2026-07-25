@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { replaceBundledFoods, seedBundledFoods } from '../seedFoods';
+import { replaceBundledFoods, replaceBundledFoodsAsync, seedBundledFoods } from '../seedFoods';
 
 jest.mock('@/data/foodSeed', () => ({
   bundledFoodSeed: [
@@ -133,5 +133,53 @@ describe('seedBundledFoods', () => {
       '2.0.0+new',
       expect.any(String),
     ]);
+  });
+
+  it('replaces downloaded seed foods through asynchronous SQLite operations', async () => {
+    const executeId = jest.fn().mockResolvedValue(undefined);
+    const executeFood = jest.fn().mockResolvedValue(undefined);
+    const finalizeId = jest.fn().mockResolvedValue(undefined);
+    const finalizeFood = jest.fn().mockResolvedValue(undefined);
+    const transaction = {
+      execAsync: jest.fn().mockResolvedValue(undefined),
+      prepareAsync: jest
+        .fn()
+        .mockResolvedValueOnce({ executeAsync: executeId, finalizeAsync: finalizeId })
+        .mockResolvedValueOnce({ executeAsync: executeFood, finalizeAsync: finalizeFood }),
+      runAsync: jest.fn().mockResolvedValue(undefined),
+    };
+    const db = {
+      getFirstAsync: jest.fn().mockResolvedValue({ value: '2.0.0+old' }),
+      withExclusiveTransactionAsync: jest.fn(async (callback) => callback(transaction)),
+    } as unknown as SQLiteDatabase;
+    const foods = [
+      {
+        id: 'usda-seed-new',
+        name: 'New seed food',
+        caloriesPer100g: 100,
+        proteinPer100g: 1,
+        carbsPer100g: 2,
+        fatPer100g: 3,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'usda' as const,
+        createdAt: '2026-07-20T00:00:00.000Z',
+      },
+    ];
+
+    await replaceBundledFoodsAsync(db, '2.0.0+new', foods);
+
+    expect(db.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(executeId).toHaveBeenCalledWith(['usda-seed-new']);
+    expect(executeFood).toHaveBeenCalledWith(expect.arrayContaining(['usda-seed-new']));
+    expect(transaction.runAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/DELETE FROM foods[\s\S]*diary_entries[\s\S]*meal_combo_items/)
+    );
+    expect(transaction.runAsync).toHaveBeenLastCalledWith(
+      expect.stringContaining('app_preferences'),
+      ['foods_seed_schema_version', '2.0.0+new', expect.any(String)]
+    );
+    expect(finalizeId).toHaveBeenCalledTimes(1);
+    expect(finalizeFood).toHaveBeenCalledTimes(1);
   });
 });

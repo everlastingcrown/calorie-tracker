@@ -14,7 +14,9 @@ export async function synchronizeFoodSeedVersion(
   const version = resolveFoodSeedVersion(index, preferences.preferences.foodSeedVersionId);
   if (!version || !isFoodSeedVersionSupported(version)) return;
 
-  await service.installVersion(version);
+  const installed = await service.installVersion(version);
   preferences.setFoodSeedVersionPreference(version.versionId);
-  useFoodStore.getState().loadFoods();
+  if (installed) {
+    useFoodStore.getState().loadFrequentAndRecent();
+  }
 }
