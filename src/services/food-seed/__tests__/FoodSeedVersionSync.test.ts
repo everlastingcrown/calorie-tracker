@@ -1,7 +1,7 @@
 const mockFetchIndex = jest.fn();
 const mockInstallVersion = jest.fn();
 const mockSetFoodSeedVersionPreference = jest.fn();
-const mockLoadFoods = jest.fn();
+const mockLoadFrequentAndRecent = jest.fn();
 
 jest.mock('@/stores/preferencesStore', () => ({
   usePreferencesStore: {
@@ -13,7 +13,7 @@ jest.mock('@/stores/preferencesStore', () => ({
 }));
 
 jest.mock('@/stores/foodStore', () => ({
-  useFoodStore: { getState: () => ({ loadFoods: mockLoadFoods }) },
+  useFoodStore: { getState: () => ({ loadFrequentAndRecent: mockLoadFrequentAndRecent }) },
 }));
 
 import { synchronizeFoodSeedVersion } from '../FoodSeedVersionSync';
@@ -51,6 +51,38 @@ describe('synchronizeFoodSeedVersion', () => {
 
     expect(mockInstallVersion).toHaveBeenCalledWith(latest);
     expect(mockSetFoodSeedVersionPreference).toHaveBeenCalledWith(latest.versionId);
-    expect(mockLoadFoods).toHaveBeenCalledTimes(1);
+    expect(mockLoadFrequentAndRecent).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refresh food state when the selected seed is already installed', async () => {
+    const latest = {
+      versionId: '2.0.0+20260719T091437Z',
+      semver: '2.0.0',
+      compatibility: 'non-backward-compatible' as const,
+      runAt: '2026-07-19T09:14:37.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260719T091437Z',
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: 'https://example.com/seed.gz',
+        brandedTemplate: 'https://example.com/foods-{country}.gz',
+        manifest: 'https://example.com/manifest.json',
+      },
+    };
+    mockFetchIndex.mockResolvedValue({
+      schemaVersion: 1,
+      updatedAt: latest.runAt,
+      latestVerified: latest.versionId,
+      versions: [latest],
+    });
+    mockInstallVersion.mockResolvedValue(false);
+
+    await synchronizeFoodSeedVersion({
+      fetchIndex: mockFetchIndex,
+      installVersion: mockInstallVersion,
+    } as never);
+
+    expect(mockSetFoodSeedVersionPreference).toHaveBeenCalledWith(latest.versionId);
+    expect(mockLoadFrequentAndRecent).not.toHaveBeenCalled();
   });
 });
