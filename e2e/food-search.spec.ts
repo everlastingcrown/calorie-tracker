@@ -338,7 +338,7 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText(/1 cup · high/i)).toBeVisible();
     await page.getByRole('button', { name: /quick add quick add oats, 1 cup/i }).click();
 
-    await expect(page.getByText('Quick Add Oats', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /edit quick add oats diary/i })).toBeVisible();
     await expect
       .poll(() =>
         page.evaluate(() => {

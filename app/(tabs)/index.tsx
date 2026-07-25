@@ -1030,6 +1030,10 @@ export default function DiaryScreen() {
     return () => clearTimeout(timer);
   }, [libraryFoodQuery]);
 
+  const libraryPersonalFoods = useMemo(
+    () => searchFoods(debouncedLibraryFoodQuery, libraryFoodResultLimit),
+    [debouncedLibraryFoodQuery, foods, libraryFoodResultLimit, searchFoods]
+  );
   const libraryLocalSections = useMemo(() => {
     const localQuery = debouncedLibraryFoodQuery;
     if (!localQuery.trim()) {
@@ -1047,7 +1051,7 @@ export default function DiaryScreen() {
 
     return unifiedFoodSearchService.getLocalSections({
       query: localQuery,
-      personalFoods: searchFoods(localQuery, libraryFoodResultLimit),
+      personalFoods: libraryPersonalFoods,
       usageStats: visibleRecentUsageStats,
       userCountryCode: countryCode,
       maxLocalResults: libraryFoodResultLimit,
@@ -1056,12 +1060,11 @@ export default function DiaryScreen() {
     debouncedLibraryFoodQuery,
     countryCode,
     frequentFoods,
-    foods,
     hiddenRecentFoodIds,
     hiddenRecentFoodIdSet,
     libraryFoodResultLimit,
+    libraryPersonalFoods,
     recentFoods,
-    searchFoods,
     visibleRecentUsageStats,
   ]);
   const filteredLibrarySearchSections = useMemo<FoodSearchSection[]>(
@@ -1884,7 +1887,10 @@ export default function DiaryScreen() {
     options: { canDismissRecent?: boolean } = {}
   ) {
     const displayBrand = brandedFoodDisplayBrand(food);
-    const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
+    const savedFood =
+      foodMap.get(food.id) ??
+      findSavedFoodMatch(food, libraryPersonalFoods) ??
+      findSavedFoodMatch(food, foods);
     const foodForServing = savedFood ?? food;
     return (
       <TouchableOpacity
