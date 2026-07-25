@@ -306,6 +306,120 @@ test.describe('Diary food database search', () => {
     expect(recentBox?.y).toBeLessThan(genericBox?.y ?? 0);
   });
 
+  test('quick adds the serving and quantity shown in the search result', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'quick-add-oats',
+            name: 'Quick Add Oats',
+            caloriesPer100g: 380,
+            proteinPer100g: 13,
+            carbsPer100g: 68,
+            fatPer100g: 7,
+            servingSizeG: 80,
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            servingDescription: '1 cup',
+            servingWeightsG: { cup: 80 },
+            barcode: null,
+            source: 'user',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('quick add oats');
+
+    await expect(page.getByText(/1 cup · high/i)).toBeVisible();
+    await page.getByRole('button', { name: /quick add quick add oats, 1 cup/i }).click();
+
+    await expect(page.getByRole('button', { name: /edit quick add oats diary/i })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const entries = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:diary-entries') ?? '[]'
+          );
+          return entries.find((entry: { foodId: string }) => entry.foodId === 'quick-add-oats');
+        })
+      )
+      .toMatchObject({
+        quantityG: 80,
+        servingQuantity: 1,
+        servingUnit: 'cup',
+      });
+  });
+
+  test('derives quick add from a real selectable serving when the description is stale', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'source-serving-yogurt',
+            name: 'Source Serving Yogurt',
+            caloriesPer100g: 100,
+            proteinPer100g: 5,
+            carbsPer100g: 12,
+            fatPer100g: 3,
+            servingSizeG: 99,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: 'a stale serving',
+            servingSizes: [
+              {
+                grams: 150,
+                quantity: 1,
+                unit: 'bowl',
+                description: '1 small bowl',
+                quality: 'high',
+              },
+            ],
+            barcode: null,
+            source: 'usda',
+            countryCode: 'US',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page
+      .getByRole('textbox', { name: /search food databases/i })
+      .fill('source serving yogurt');
+
+    await expect(page.getByText(/1 small bowl · high/i)).toBeVisible();
+    await expect(page.getByText(/a stale serving/i)).toHaveCount(0);
+    await page
+      .getByRole('button', { name: /quick add source serving yogurt, 1 small bowl/i })
+      .click();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const entries = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:diary-entries') ?? '[]'
+          );
+          return entries.find(
+            (entry: { foodId: string }) => entry.foodId === 'source-serving-yogurt'
+          );
+        })
+      )
+      .toMatchObject({
+        quantityG: 150,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+      });
+  });
+
   test('clears the add food search box', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openFoodSearch(page);

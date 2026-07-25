@@ -3,6 +3,7 @@ import {
   convertServingQuantityInputForUnit,
   defaultServingQuantityG,
   defaultServingQuantityString,
+  foodSearchServing,
   formatServingAmount,
   servingCalories,
   servingDescription,
@@ -238,6 +239,68 @@ describe('availableServingUnitOptions', () => {
 });
 
 describe('serving display helpers', () => {
+  it('uses the displayed default serving for food search quick add', () => {
+    expect(
+      foodSearchServing({
+        id: 'oats',
+        name: 'Oats',
+        caloriesPer100g: 380,
+        proteinPer100g: 13,
+        carbsPer100g: 68,
+        fatPer100g: 7,
+        servingSizeG: 80,
+        servingQuantity: 1,
+        servingUnit: 'cup',
+        servingDescription: '1 cup',
+        servingWeightsG: { cup: 80 },
+        barcode: null,
+        source: 'user',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      })
+    ).toEqual({
+      description: '1 cup',
+      servingQuantity: 1,
+      servingUnit: 'cup',
+      quantityG: 80,
+      qualityLabel: 'High',
+    });
+  });
+
+  it('derives the food search serving from a real selectable source serving', () => {
+    expect(
+      foodSearchServing({
+        id: 'yogurt',
+        name: 'Yogurt',
+        caloriesPer100g: 100,
+        proteinPer100g: 5,
+        carbsPer100g: 12,
+        fatPer100g: 3,
+        servingSizeG: 99,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingDescription: 'a stale serving',
+        servingSizes: [
+          {
+            grams: 150,
+            quantity: 1,
+            unit: 'bowl',
+            description: '1 small bowl',
+            quality: 'high',
+          },
+        ],
+        barcode: null,
+        source: 'usda',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      })
+    ).toEqual({
+      description: '1 small bowl',
+      servingQuantity: 1,
+      servingUnit: 'serving',
+      quantityG: 150,
+      qualityLabel: 'High',
+    });
+  });
+
   it('describes source-authored food quality without guessing a missing value', () => {
     expect(foodDataQualityLabel({ quality: 'high' })).toBe('High');
     expect(foodDataQualityLabel({ quality: 'medium' })).toBe('Medium');

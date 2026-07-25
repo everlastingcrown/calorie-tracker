@@ -32,6 +32,14 @@ export interface ServingUnitOption {
   gramsPerUnit?: number;
 }
 
+export interface FoodSearchServing {
+  description: string;
+  servingQuantity: number;
+  servingUnit: ServingUnit;
+  quantityG: number;
+  qualityLabel: string;
+}
+
 function sourceServingQuality(serving: FoodServingSize): ServingQuality {
   return serving.quality === 'low' ? 'estimated' : 'source';
 }
@@ -290,29 +298,16 @@ export function availableServingUnitOptions(
     }));
   }
 
-  const sourceOptions = (food.servingSizes ?? [])
-    .filter(
-      (serving) =>
-        Number.isFinite(serving.grams) &&
-        serving.grams > 0 &&
-        Number.isFinite(serving.quantity) &&
-        serving.quantity > 0 &&
-        serving.description.trim().length > 0
-    )
-    .sort((a, b) => {
-      const rank = { high: 0, medium: 1, low: 2 };
-      return (rank[a.quality ?? 'low'] ?? 2) - (rank[b.quality ?? 'low'] ?? 2);
+  const sourceOptions = validSourceServings(food).map(
+    (serving, index): ServingUnitOption => ({
+      key: `source-${index}-${serving.description}-${serving.grams}`,
+      unit: serving.unit === 'g' ? 'g' : 'serving',
+      label: serving.description,
+      quality: sourceServingQuality(serving),
+      qualityLabel: sourceServingQualityLabel(serving),
+      gramsPerUnit: serving.grams / serving.quantity,
     })
-    .map(
-      (serving, index): ServingUnitOption => ({
-        key: `source-${index}-${serving.description}-${serving.grams}`,
-        unit: serving.unit === 'g' ? 'g' : 'serving',
-        label: serving.description,
-        quality: sourceServingQuality(serving),
-        qualityLabel: sourceServingQualityLabel(serving),
-        gramsPerUnit: serving.grams / serving.quantity,
-      })
-    );
+  );
 
   if (sourceOptions.length) {
     return [
@@ -347,6 +342,77 @@ export function availableServingUnitOptions(
     if (b.unit === 'g') return 1;
     return 0;
   });
+}
+
+function validSourceServings(
+  food: Pick<Food, 'servingSizes'> | null | undefined
+): FoodServingSize[] {
+  return (food?.servingSizes ?? [])
+    .filter(
+      (serving) =>
+        Number.isFinite(serving.grams) &&
+        serving.grams > 0 &&
+        Number.isFinite(serving.quantity) &&
+        serving.quantity > 0 &&
+        serving.description.trim().length > 0
+    )
+    .sort((a, b) => {
+      const rank = { high: 0, medium: 1, low: 2 };
+      return (rank[a.quality ?? 'low'] ?? 2) - (rank[b.quality ?? 'low'] ?? 2);
+    });
+}
+
+export function foodSearchServing(food: Food): FoodSearchServing {
+  const sourceServings = validSourceServings(food);
+  if (sourceServings.length > 0) {
+    const describedServing = food.servingDescription?.trim().toLocaleLowerCase();
+    const sourceServing =
+      sourceServings.find(
+        (serving) => serving.description.trim().toLocaleLowerCase() === describedServing
+      ) ??
+      sourceServings.find(
+        (serving) =>
+          food.servingSizeG != null && Math.abs(serving.grams - food.servingSizeG) < 0.001
+      ) ??
+      sourceServings[0];
+
+    return {
+      description: sourceServing.description,
+      servingQuantity: sourceServing.quantity,
+      servingUnit: sourceServing.unit === 'g' ? 'g' : 'serving',
+      quantityG: sourceServing.grams,
+      qualityLabel: sourceServingQualityLabel(sourceServing),
+    };
+  }
+
+  const servingOptions = availableServingUnitOptions(food);
+  const servingUnit = defaultServingUnit(food);
+  const servingOption =
+    servingOptions.find((option) => option.unit === servingUnit) ?? servingOptions[0];
+  const servingQuantity = defaultServingQuantityForUnit(food, servingOption.unit);
+  const quantityG =
+    servingOption.gramsPerUnit != null
+      ? servingQuantity * servingOption.gramsPerUnit
+      : servingQuantityToGrams({
+          foodName: food.name,
+          quantity: servingQuantity,
+          unit: servingOption.unit,
+          servingSizeG: food.servingSizeG,
+          servingUnit: food.servingUnit,
+          servingWeightsG: food.servingWeightsG,
+        });
+  const description =
+    servingOption.unit === servingUnit && food.servingDescription?.trim()
+      ? food.servingDescription.trim()
+      : `${formatServingQuantity(servingQuantity)} ${servingOption.label}`;
+
+  return {
+    description,
+    servingQuantity,
+    servingUnit: servingOption.unit,
+    quantityG,
+    qualityLabel: servingOption.qualityLabel,
+  };
 }
 
 export function servingQualityForUnit(
