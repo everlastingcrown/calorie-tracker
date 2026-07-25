@@ -153,9 +153,8 @@ import {
   defaultServingUnit,
   formatServingAmount,
   formatServingQuantity,
+  foodSearchServing,
   servingCalories,
-  servingDescription,
-  servingDescriptionQualityLabel,
   servingQuantityFromGrams,
   servingQuantityToGrams,
   servingUnitDisplayLabel,
@@ -336,6 +335,7 @@ function burnEntrySubtitle(entry: BurnEntry, details: BurnDisplayDetails): strin
 }
 
 function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
+  const searchServing = foodSearchServing(food);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -344,7 +344,7 @@ function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
     .filter(Boolean)
     .join(' · ');
 
-  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${servingDescription(food)} · ${servingDescriptionQualityLabel(food)}${
+  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${searchServing.description} · ${searchServing.qualityLabel}${
     macros ? ` · ${macros}` : ''
   }`;
 }
@@ -1884,6 +1884,8 @@ export default function DiaryScreen() {
     options: { canDismissRecent?: boolean } = {}
   ) {
     const displayBrand = brandedFoodDisplayBrand(food);
+    const savedFood = foodMap.get(food.id) ?? findSavedFoodMatch(food, foods);
+    const foodForServing = savedFood ?? food;
     return (
       <TouchableOpacity
         key={food.id}
@@ -1914,13 +1916,29 @@ export default function DiaryScreen() {
             </Text>
           )}
           <Text className="text-xs text-gray-400 mt-0.5" numberOfLines={1}>
-            {foodSearchNutritionSummary(food, units)}
+            {foodSearchNutritionSummary(foodForServing, units)}
           </Text>
           <FoodSourceReveal food={food} visible={revealedLibrarySourceFoodId === food.id} />
         </View>
-        <Text className="text-emerald-500 text-sm">
-          {foodMap.has(food.id) || findSavedFoodMatch(food, foods) ? 'Add' : 'Import'}
-        </Text>
+        <TouchableOpacity
+          onPress={(event) => {
+            event.stopPropagation();
+            if (savedFood) {
+              handleQuickAddLibraryFood(savedFood);
+            } else {
+              selectLibraryFood(food);
+            }
+          }}
+          className="px-2 py-2"
+          accessibilityRole="button"
+          accessibilityLabel={
+            savedFood
+              ? `Quick add ${food.name}, ${foodSearchServing(foodForServing).description}`
+              : `Import ${food.name}`
+          }
+        >
+          <Text className="text-emerald-500 text-sm">{savedFood ? 'Quick Add' : 'Import'}</Text>
+        </TouchableOpacity>
         {options.canDismissRecent && (
           <TouchableOpacity
             onPress={(event) => {
@@ -2086,6 +2104,32 @@ export default function DiaryScreen() {
     Keyboard.dismiss();
     setShowLibraryFoodModal(false);
     setSelectedLibraryFood(null);
+  }
+
+  function handleQuickAddLibraryFood(food: Food) {
+    const serving = foodSearchServing(food);
+    const entry: DiaryEntry = {
+      id: generateId(),
+      foodId: food.id,
+      date: selectedDate,
+      mealType: libraryFoodMealType,
+      quantityG: serving.quantityG,
+      servingQuantity: serving.servingQuantity,
+      servingUnit: serving.servingUnit,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      addEntry(entry);
+      loadSuggestionsForMeal(entry.foodId, entry.mealType, selectedDate);
+      refreshUsageForFood(entry.foodId);
+    } catch (error) {
+      showDatabaseError(error, 'Could not quick-add this food. Please try again.');
+      return;
+    }
+
+    Keyboard.dismiss();
+    setShowLibraryFoodModal(false);
   }
 
   function handleQuickAddFood(food: Food) {
