@@ -79,9 +79,23 @@ test.describe('Diary entry editing', () => {
     });
     await expect(page.getByRole('button', { name: /^use /i })).toHaveCount(8);
 
+    const editFoodSearch = page.getByRole('textbox', { name: /edit food search/i });
+    const typingStartedAt = Date.now();
+    await editFoodSearch.fill('Candidate 3999');
+    await expect(editFoodSearch).toHaveValue('Candidate 3999');
+    expect(Date.now() - typingStartedAt).toBeLessThan(1_000);
+    await expect(
+      page.getByRole('button', { name: /use edit large library candidate 3999/i })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /use edit large library candidate 3999/i })
+    ).toBeVisible({ timeout: 1_000 });
+
+    await editFoodSearch.fill('');
     const alternative = page.getByRole('button', {
       name: /use edit large library candidate 020/i,
     });
+    await expect(alternative).toBeVisible({ timeout: 1_000 });
     const selectionStartedAt = Date.now();
     await alternative.click();
     await expect(alternative).toHaveClass(/bg-emerald-500/, { timeout: 750 });
