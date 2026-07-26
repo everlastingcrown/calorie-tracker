@@ -827,6 +827,8 @@ export default function SettingsScreen() {
         return;
       }
 
+      if (provider === 'health_connect') return;
+
       await garminService.disconnect();
       setGarminConnected(false);
       setGarminAccessToken(null);
@@ -1033,6 +1035,28 @@ export default function SettingsScreen() {
     ]
   );
 
+  const handleHealthConnectConnect = useCallback(async () => {
+    if (!(await canSwitchToHealthProvider('health_connect'))) return;
+    if (Platform.OS !== 'android' || !healthService || !(await healthService.isAvailable())) {
+      Alert.alert(
+        'Health Connect is unavailable',
+        'Health Connect calorie sync requires a supported Android device.'
+      );
+      return;
+    }
+
+    const granted = await healthService.requestPermissions();
+    if (!granted) {
+      Alert.alert(
+        'Permission required',
+        'Allow active and total calorie access in Health Connect to enable sync.'
+      );
+      return;
+    }
+    await activateHealthProvider('health_connect');
+    setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
+  }, [activateHealthProvider, canSwitchToHealthProvider]);
+
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
       const service = new GoogleDriveSyncService(getDatabase());
@@ -1091,6 +1115,21 @@ export default function SettingsScreen() {
     setGarminLastSyncedAt(null);
     setGarminLastError(null);
   }, [garminService]);
+
+  const handleFitDisconnect = useCallback(async () => {
+    await clearActiveHealthProvider('google_fit');
+    setActiveHealthProviderState((provider) => (provider === 'google_fit' ? null : provider));
+    setFitSignedIn(false);
+    setFitAccessToken(null);
+    setFitLastError(null);
+    setManualHealthSyncMessage(null);
+  }, []);
+
+  const handleHealthConnectDisconnect = useCallback(async () => {
+    await clearActiveHealthProvider('health_connect');
+    setActiveHealthProviderState((provider) => (provider === 'health_connect' ? null : provider));
+    setManualHealthSyncMessage(null);
+  }, []);
 
   useEffect(() => {
     if (driveGoogleResponse?.type !== 'success') return;
@@ -1917,18 +1956,134 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <Text className="text-xs font-semibold text-gray-400 mb-2">
-          Active health sync provider:{' '}
-          {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
-        </Text>
-
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Health data sync
+            Health sync
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            Fetch today&apos;s calorie burn from your active health provider.
+            Choose one source for calorie burn, then use the single sync button below.
           </Text>
+          <Text className="text-xs font-semibold mb-4" style={cardTitleStyle}>
+            Active provider:{' '}
+            {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
+          </Text>
+
+          {(Platform.OS === 'android' || Platform.OS === 'web') && (
+            <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
+              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+                Google Fit
+              </Text>
+              <Text className="text-xs text-gray-400 mb-2">
+                {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
+              </Text>
+              {fitSignedIn && activeHealthProvider === 'google_fit' ? (
+                <Pressable
+                  onPress={handleFitDisconnect}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Disconnect Google Fit"
+                >
+                  <Text className="text-white font-semibold">Disconnect</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleFitSignIn}
+                  disabled={fitSyncing || (Platform.OS === 'web' && !fitGoogleRequest)}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    activeHealthProvider && activeHealthProvider !== 'google_fit'
+                      ? 'Switch to Google Fit'
+                      : 'Connect Google Fit'
+                  }
+                >
+                  <Text className="text-white font-semibold">
+                    {fitSyncing
+                      ? 'Connecting...'
+                      : activeHealthProvider && activeHealthProvider !== 'google_fit'
+                        ? 'Switch provider'
+                        : 'Connect'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
+            <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+              Health Connect
+            </Text>
+            <Text className="text-xs text-gray-400 mb-2">
+              {Platform.OS === 'android'
+                ? 'Import calories from Samsung Health, Fitbit, and other Health Connect apps.'
+                : 'Available on supported Android devices.'}
+            </Text>
+            {activeHealthProvider === 'health_connect' ? (
+              <Pressable
+                onPress={handleHealthConnectDisconnect}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Disconnect Health Connect"
+              >
+                <Text className="text-white font-semibold">Disconnect</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleHealthConnectConnect}
+                disabled={Platform.OS !== 'android'}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  activeHealthProvider ? 'Switch to Health Connect' : 'Connect Health Connect'
+                }
+              >
+                <Text className="text-white font-semibold">
+                  {activeHealthProvider ? 'Switch provider' : 'Connect'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
+          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
+            <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+              Garmin
+            </Text>
+            <Text className="text-xs text-gray-400 mb-2">
+              {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
+            </Text>
+            {garminConnected && activeHealthProvider === 'garmin' ? (
+              <Pressable
+                onPress={handleGarminDisconnect}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Disconnect Garmin"
+              >
+                <Text className="text-white font-semibold">Disconnect</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => handleGarminSync()}
+                disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  activeHealthProvider && activeHealthProvider !== 'garmin'
+                    ? 'Switch to Garmin'
+                    : 'Connect Garmin'
+                }
+              >
+                <Text className="text-white font-semibold">
+                  {garminSyncing
+                    ? 'Connecting...'
+                    : activeHealthProvider && activeHealthProvider !== 'garmin'
+                      ? 'Switch provider'
+                      : 'Connect'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
           {manualHealthSyncMessage ? (
             <Text
               className="text-xs text-gray-400 mb-3"
@@ -1954,127 +2109,6 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </Pressable>
-        </View>
-
-        {(Platform.OS === 'android' || Platform.OS === 'web') && (
-          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-              Google Fit sync
-            </Text>
-            {activeHealthProvider === 'google_fit' && (
-              <Text className="text-xs font-semibold text-emerald-500 mb-1">
-                Active health sync provider
-              </Text>
-            )}
-            <Text className="text-xs text-gray-400 mb-3">
-              {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
-            </Text>
-            {fitLastError ? (
-              <SyncMessageBanner
-                title="Google Fit sync needs a retry"
-                message={`${fitLastError} Check your connection and permissions, then try again.`}
-                actionLabel="Retry Google Fit sync"
-                onAction={() => handleFitSync()}
-                isDark={isDark}
-                testID="fit-sync-error-banner"
-              />
-            ) : null}
-            <Pressable
-              onPress={() => handleFitSync()}
-              disabled={fitSyncing || (Platform.OS === 'web' && !fitGoogleRequest)}
-              className="bg-blue-600 rounded-xl py-3 px-5 items-center"
-              accessibilityRole="button"
-              accessibilityLabel={fitSignedIn ? 'Sync Google Fit calories' : 'Connect Google Fit'}
-            >
-              <View className="flex-row items-center justify-center">
-                {fitSyncing ? (
-                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
-                ) : null}
-                <Text className="text-white font-semibold text-base">
-                  {fitSyncing
-                    ? 'Syncing...'
-                    : fitSignedIn
-                      ? 'Sync Google Fit calories'
-                      : activeHealthProvider && activeHealthProvider !== 'google_fit'
-                        ? 'Switch to Google Fit'
-                        : 'Connect Google Fit'}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-        )}
-
-        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Garmin sync
-          </Text>
-          {activeHealthProvider === 'garmin' && (
-            <Text className="text-xs font-semibold text-emerald-500 mb-1">
-              Active health sync provider
-            </Text>
-          )}
-          <Text className="text-xs text-gray-400 mb-3">
-            {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
-          </Text>
-          {garminLastError ? (
-            <SyncMessageBanner
-              title="Garmin sync needs a retry"
-              message={`${garminLastError} Check your connection and permissions, then try again.`}
-              actionLabel="Retry Garmin sync"
-              onAction={() => handleGarminSync()}
-              isDark={isDark}
-              testID="garmin-sync-error-banner"
-            />
-          ) : null}
-          {!garminConnected ? (
-            <Pressable
-              onPress={() => handleGarminSync()}
-              disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
-              className="bg-blue-600 rounded-xl py-3 px-5 items-center"
-              accessibilityRole="button"
-              accessibilityLabel="Connect Garmin"
-            >
-              <View className="flex-row items-center justify-center">
-                {garminSyncing ? (
-                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
-                ) : null}
-                <Text className="text-white font-semibold text-base">
-                  {garminSyncing
-                    ? 'Connecting...'
-                    : activeHealthProvider && activeHealthProvider !== 'garmin'
-                      ? 'Switch to Garmin'
-                      : 'Connect Garmin'}
-                </Text>
-              </View>
-            </Pressable>
-          ) : (
-            <View>
-              <Pressable
-                onPress={() => handleGarminSync()}
-                disabled={garminSyncing}
-                className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
-                accessibilityRole="button"
-                accessibilityLabel="Sync Garmin calories"
-              >
-                <View className="flex-row items-center justify-center">
-                  {garminSyncing ? (
-                    <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
-                  ) : null}
-                  <Text className="text-white font-semibold text-base">
-                    {garminSyncing ? 'Syncing...' : 'Sync Garmin calories'}
-                  </Text>
-                </View>
-              </Pressable>
-              <Pressable
-                onPress={handleGarminDisconnect}
-                className="bg-gray-700 rounded-xl py-3 px-5 items-center"
-                accessibilityRole="button"
-                accessibilityLabel="Disconnect Garmin"
-              >
-                <Text className="text-white font-semibold text-base">Disconnect Garmin</Text>
-              </Pressable>
-            </View>
-          )}
         </View>
 
         <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>

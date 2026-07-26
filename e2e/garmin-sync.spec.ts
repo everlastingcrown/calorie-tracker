@@ -9,7 +9,7 @@ test.describe('Garmin sync settings', () => {
       .first()
       .click();
 
-    await expect(page.getByText('Garmin sync')).toBeVisible();
+    await expect(page.getByText('Garmin', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Garmin/i })).toBeEnabled();
   });
 });

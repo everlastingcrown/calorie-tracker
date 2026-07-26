@@ -58,7 +58,7 @@ test.describe('Tab navigation', () => {
       .first()
       .click();
 
-    const garminSection = page.getByText('Garmin sync');
+    const garminSection = page.getByText('Garmin', { exact: true });
     await expect(garminSection).not.toBeInViewport();
     await garminSection.scrollIntoViewIfNeeded();
     await expect(garminSection).toBeInViewport();
