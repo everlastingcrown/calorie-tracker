@@ -24,7 +24,7 @@ interface HealthAutoSyncStatus {
 }
 
 interface SyncProviderResult {
-  provider: 'google_fit' | 'garmin';
+  provider: HealthSyncProvider;
   attempted: boolean;
   imported: boolean;
   error: string | null;
@@ -107,10 +107,13 @@ export class HealthAutoSyncService {
 
     const date = localDateString(now);
     const activeProvider = await this.resolveActiveProvider();
+    const force = Boolean(options.force);
     const results =
       activeProvider === 'garmin'
-        ? [await this.syncGarmin(date, Boolean(options.force))]
-        : [await this.syncGoogleFit(date, Boolean(options.force))];
+        ? [await this.syncGarmin(date, force)]
+        : activeProvider === 'health_connect'
+          ? [await this.syncHealthConnect(date, force)]
+          : [await this.syncGoogleFit(date, force)];
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
@@ -207,6 +210,42 @@ export class HealthAutoSyncService {
         attempted: true,
         imported: false,
         error: error instanceof Error ? error.message : 'Garmin auto sync failed.',
+      };
+    }
+  }
+
+  private async syncHealthConnect(date: string, force: boolean): Promise<SyncProviderResult> {
+    if (this.platform !== 'android' || !this.nativeHealthService) {
+      return {
+        provider: 'health_connect',
+        attempted: true,
+        imported: false,
+        error: 'Health Connect is only available on Android.',
+      };
+    }
+
+    try {
+      if (!(await this.nativeHealthService.isAvailable())) {
+        return {
+          provider: 'health_connect',
+          attempted: true,
+          imported: false,
+          error: 'Health Connect is unavailable on this device.',
+        };
+      }
+      const readings = await this.nativeHealthService.getCaloriesBurned(date);
+      return {
+        provider: 'health_connect',
+        attempted: true,
+        imported: await importReadings(date, readings, force),
+        error: null,
+      };
+    } catch (error) {
+      return {
+        provider: 'health_connect',
+        attempted: true,
+        imported: false,
+        error: error instanceof Error ? error.message : 'Health Connect sync failed.',
       };
     }
   }

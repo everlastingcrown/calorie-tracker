@@ -2,14 +2,16 @@ import * as SecureStore from 'expo-secure-store';
 
 const ACTIVE_HEALTH_PROVIDER_KEY = 'active-health-sync-provider';
 
-export type HealthSyncProvider = 'google_fit' | 'garmin';
+export type HealthSyncProvider = 'google_fit' | 'health_connect' | 'garmin';
 
 export function healthSyncProviderLabel(provider: HealthSyncProvider): string {
-  return provider === 'google_fit' ? 'Google Fit' : 'Garmin';
+  if (provider === 'google_fit') return 'Google Fit';
+  if (provider === 'health_connect') return 'Health Connect';
+  return 'Garmin';
 }
 
 function isHealthSyncProvider(value: unknown): value is HealthSyncProvider {
-  return value === 'google_fit' || value === 'garmin';
+  return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
 }
 
 export async function getActiveHealthProvider(): Promise<HealthSyncProvider | null> {
