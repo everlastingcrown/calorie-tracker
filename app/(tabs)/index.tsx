@@ -173,6 +173,7 @@ const DAY_SWIPE_ENTER_DISTANCE = 32;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
+const EDIT_FOOD_SEARCH_DEBOUNCE_MS = 350;
 const EDIT_SIMILAR_FOOD_LIMIT = 8;
 const EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT = EDIT_SIMILAR_FOOD_LIMIT * 12;
 const DELETE_UNDO_MS = 6000;
@@ -621,6 +622,7 @@ export default function DiaryScreen() {
   const [selectedEditFood, setSelectedEditFood] = useState<Food | null>(null);
   const [editSuggestionReferenceFood, setEditSuggestionReferenceFood] = useState<Food | null>(null);
   const [editFoodQuery, setEditFoodQuery] = useState('');
+  const [debouncedEditFoodQuery, setDebouncedEditFoodQuery] = useState('');
   const [form, setForm] = useState<AddForm>({
     name: '',
     calories: '',
@@ -1031,6 +1033,14 @@ export default function DiaryScreen() {
     );
     return () => clearTimeout(timer);
   }, [libraryFoodQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedEditFoodQuery(editFoodQuery),
+      EDIT_FOOD_SEARCH_DEBOUNCE_MS
+    );
+    return () => clearTimeout(timer);
+  }, [editFoodQuery]);
 
   const libraryPersonalFoods = useMemo(
     () => searchFoods(debouncedLibraryFoodQuery, libraryFoodResultLimit),
@@ -2275,6 +2285,7 @@ export default function DiaryScreen() {
     setSelectedEditFood(food ?? null);
     setEditSuggestionReferenceFood(food ?? null);
     setEditFoodQuery('');
+    setDebouncedEditFoodQuery('');
   }
 
   function closeEditModal() {
@@ -2283,6 +2294,7 @@ export default function DiaryScreen() {
     setSelectedEditFood(null);
     setEditSuggestionReferenceFood(null);
     setEditFoodQuery('');
+    setDebouncedEditFoodQuery('');
   }
 
   function handleSaveEdit() {
@@ -2346,7 +2358,7 @@ export default function DiaryScreen() {
       : null;
   const editFoodCandidates = useMemo(() => {
     if (!editingEntry) return [];
-    const normalizedQuery = editFoodQuery.trim().toLowerCase();
+    const normalizedQuery = debouncedEditFoodQuery.trim().toLowerCase();
     if (!normalizedQuery && editSuggestionReferenceFood) {
       const nameSearchTerms = editSuggestionReferenceFood.name
         .split(/[^a-z0-9]+/i)
@@ -2379,10 +2391,10 @@ export default function DiaryScreen() {
       );
     }
     if (!normalizedQuery) return searchFoods('', EDIT_SIMILAR_FOOD_LIMIT);
-    return searchFoods(editFoodQuery, EDIT_SIMILAR_FOOD_LIMIT);
+    return searchFoods(debouncedEditFoodQuery, EDIT_SIMILAR_FOOD_LIMIT);
   }, [
     countryCode,
-    editFoodQuery,
+    debouncedEditFoodQuery,
     editSuggestionReferenceFood,
     editingEntry,
     searchFoods,
@@ -5153,6 +5165,7 @@ export default function DiaryScreen() {
                       setEditFoodId(food.id);
                       setSelectedEditFood(food);
                       setEditFoodQuery('');
+                      setDebouncedEditFoodQuery('');
                       const servingOptions = availableServingUnitOptions(food);
                       const servingOption =
                         servingOptions.find(
