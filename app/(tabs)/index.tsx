@@ -618,6 +618,8 @@ export default function DiaryScreen() {
   const [editServingGramsPerUnit, setEditServingGramsPerUnit] = useState<number | null>(null);
   const [editMealType, setEditMealType] = useState<MealType>('breakfast');
   const [editFoodId, setEditFoodId] = useState<string | null>(null);
+  const [selectedEditFood, setSelectedEditFood] = useState<Food | null>(null);
+  const [editSuggestionReferenceFood, setEditSuggestionReferenceFood] = useState<Food | null>(null);
   const [editFoodQuery, setEditFoodQuery] = useState('');
   const [form, setForm] = useState<AddForm>({
     name: '',
@@ -2270,12 +2272,16 @@ export default function DiaryScreen() {
     setEditServingGramsPerUnit(servingOption?.gramsPerUnit ?? null);
     setEditMealType(entry.mealType);
     setEditFoodId(entry.foodId);
+    setSelectedEditFood(food ?? null);
+    setEditSuggestionReferenceFood(food ?? null);
     setEditFoodQuery('');
   }
 
   function closeEditModal() {
     setEditingEntry(null);
     setEditFoodId(null);
+    setSelectedEditFood(null);
+    setEditSuggestionReferenceFood(null);
     setEditFoodQuery('');
   }
 
@@ -2284,8 +2290,9 @@ export default function DiaryScreen() {
     const servingQuantity = parseFloat(editQuantity);
     const foodId = editFoodId;
     if (isNaN(servingQuantity) || servingQuantity <= 0) return;
-    if (!foodId || !foodMap.has(foodId)) return;
-    const food = foodMap.get(foodId)!;
+    if (!foodId) return;
+    const food = selectedEditFood?.id === foodId ? selectedEditFood : foodMap.get(foodId);
+    if (!food) return;
     const quantityG =
       editServingGramsPerUnit != null
         ? servingQuantity * editServingGramsPerUnit
@@ -2314,7 +2321,12 @@ export default function DiaryScreen() {
     closeEditModal();
   }
 
-  const editFood = editFoodId ? foodMap.get(editFoodId) : undefined;
+  const editFood =
+    selectedEditFood?.id === editFoodId
+      ? selectedEditFood
+      : editFoodId
+        ? foodMap.get(editFoodId)
+        : undefined;
   const editPreviewCalories =
     editFood && editQuantity && !isNaN(parseFloat(editQuantity))
       ? Math.round(
@@ -2332,17 +2344,19 @@ export default function DiaryScreen() {
             100
         )
       : null;
-  const filteredEditFoods = useMemo(() => {
+  const editFoodCandidates = useMemo(() => {
     if (!editingEntry) return [];
     const normalizedQuery = editFoodQuery.trim().toLowerCase();
-    if (!normalizedQuery && editFood) {
-      const nameSearchTerms = editFood.name
+    if (!normalizedQuery && editSuggestionReferenceFood) {
+      const nameSearchTerms = editSuggestionReferenceFood.name
         .split(/[^a-z0-9]+/i)
         .filter((token) => token.length >= 3)
         .sort((a, b) => b.length - a.length)
         .slice(0, 3);
-      const candidatesById = new Map([[editFood.id, editFood]]);
-      for (const query of [...nameSearchTerms, editFood.brandName].filter(
+      const candidatesById = new Map([
+        [editSuggestionReferenceFood.id, editSuggestionReferenceFood],
+      ]);
+      for (const query of [...nameSearchTerms, editSuggestionReferenceFood.brandName].filter(
         (value): value is string => Boolean(value)
       )) {
         for (const food of searchFoods(query, EDIT_SIMILAR_FOOD_CANDIDATE_LIMIT)) {
@@ -2354,13 +2368,32 @@ export default function DiaryScreen() {
           candidatesById.set(food.id, food);
         }
       }
-      return rankSimilarFoods([...candidatesById.values()], editFood, usageStats, countryCode, {
-        limit: EDIT_SIMILAR_FOOD_LIMIT,
-      });
+      return rankSimilarFoods(
+        [...candidatesById.values()],
+        editSuggestionReferenceFood,
+        usageStats,
+        countryCode,
+        {
+          limit: EDIT_SIMILAR_FOOD_LIMIT,
+        }
+      );
     }
     if (!normalizedQuery) return searchFoods('', EDIT_SIMILAR_FOOD_LIMIT);
     return searchFoods(editFoodQuery, EDIT_SIMILAR_FOOD_LIMIT);
-  }, [countryCode, editFood, editFoodQuery, editingEntry, searchFoods, usageStats]);
+  }, [
+    countryCode,
+    editFoodQuery,
+    editSuggestionReferenceFood,
+    editingEntry,
+    searchFoods,
+    usageStats,
+  ]);
+  const filteredEditFoods = useMemo(() => {
+    if (!editFood || editFoodCandidates.some((food) => food.id === editFood.id)) {
+      return editFoodCandidates;
+    }
+    return [editFood, ...editFoodCandidates].slice(0, EDIT_SIMILAR_FOOD_LIMIT);
+  }, [editFood, editFoodCandidates]);
 
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');
@@ -5117,8 +5150,8 @@ export default function DiaryScreen() {
                   <TouchableOpacity
                     key={food.id}
                     onPress={() => {
-                      loadFoodsByIds([food.id]);
                       setEditFoodId(food.id);
+                      setSelectedEditFood(food);
                       setEditFoodQuery('');
                       const servingOptions = availableServingUnitOptions(food);
                       const servingOption =
@@ -5139,6 +5172,7 @@ export default function DiaryScreen() {
                     }}
                     accessibilityLabel={`Use ${food.name}`}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                       selected
                         ? ' bg-emerald-500 border-emerald-500'

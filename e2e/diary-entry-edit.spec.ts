@@ -15,7 +15,9 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
-  test('opens the edit modal quickly with a large food library', async ({ page }) => {
+  test('opens and selects an edit suggestion quickly with a large food library', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
       const today = new Date();
@@ -34,7 +36,7 @@ test.describe('Diary entry editing', () => {
       };
       const foods = [
         targetFood,
-        ...Array.from({ length: 600 }, (_, index) => ({
+        ...Array.from({ length: 4_000 }, (_, index) => ({
           id: `edit-large-library-food-${index}`,
           name: `Edit Large Library Candidate ${String(index).padStart(3, '0')}`,
           caloriesPer100g: 80 + (index % 180),
@@ -76,6 +78,15 @@ test.describe('Diary entry editing', () => {
       timeout: 2000,
     });
     await expect(page.getByRole('button', { name: /^use /i })).toHaveCount(8);
+
+    const alternative = page.getByRole('button', {
+      name: /use edit large library candidate 020/i,
+    });
+    const selectionStartedAt = Date.now();
+    await alternative.click();
+    await expect(alternative).toHaveClass(/bg-emerald-500/, { timeout: 750 });
+    const selectionElapsedMs = Date.now() - selectionStartedAt;
+    expect(selectionElapsedMs).toBeLessThan(1_000);
   });
 
   test('keeps a diary entry when delete confirmation is cancelled', async ({ page }) => {
