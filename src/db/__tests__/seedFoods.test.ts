@@ -136,21 +136,12 @@ describe('seedBundledFoods', () => {
   });
 
   it('replaces downloaded seed foods through asynchronous SQLite operations', async () => {
-    const executeId = jest.fn().mockResolvedValue(undefined);
-    const executeFood = jest.fn().mockResolvedValue(undefined);
-    const finalizeId = jest.fn().mockResolvedValue(undefined);
-    const finalizeFood = jest.fn().mockResolvedValue(undefined);
-    const transaction = {
-      execAsync: jest.fn().mockResolvedValue(undefined),
-      prepareAsync: jest
-        .fn()
-        .mockResolvedValueOnce({ executeAsync: executeId, finalizeAsync: finalizeId })
-        .mockResolvedValueOnce({ executeAsync: executeFood, finalizeAsync: finalizeFood }),
-      runAsync: jest.fn().mockResolvedValue(undefined),
-    };
     const db = {
       getFirstAsync: jest.fn().mockResolvedValue({ value: '2.0.0+old' }),
-      withExclusiveTransactionAsync: jest.fn(async (callback) => callback(transaction)),
+      execSync: jest.fn(),
+      runSync: jest.fn(),
+      withTransactionSync: jest.fn((callback) => callback()),
+      withExclusiveTransactionAsync: jest.fn(),
     } as unknown as SQLiteDatabase;
     const foods = [
       {
@@ -169,17 +160,22 @@ describe('seedBundledFoods', () => {
 
     await replaceBundledFoodsAsync(db, '2.0.0+new', foods);
 
-    expect(db.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
-    expect(executeId).toHaveBeenCalledWith(['usda-seed-new']);
-    expect(executeFood).toHaveBeenCalledWith(expect.arrayContaining(['usda-seed-new']));
-    expect(transaction.runAsync).toHaveBeenCalledWith(
+    expect(db.withExclusiveTransactionAsync).not.toHaveBeenCalled();
+    expect(db.withTransactionSync).toHaveBeenCalledTimes(3);
+    expect(db.runSync).toHaveBeenCalledWith('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [
+      'usda-seed-new',
+    ]);
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO foods'),
+      expect.arrayContaining(['usda-seed-new'])
+    );
+    expect(db.runSync).toHaveBeenCalledWith(
       expect.stringMatching(/DELETE FROM foods[\s\S]*diary_entries[\s\S]*meal_combo_items/)
     );
-    expect(transaction.runAsync).toHaveBeenLastCalledWith(
-      expect.stringContaining('app_preferences'),
-      ['foods_seed_schema_version', '2.0.0+new', expect.any(String)]
-    );
-    expect(finalizeId).toHaveBeenCalledTimes(1);
-    expect(finalizeFood).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_seed_schema_version',
+      '2.0.0+new',
+      expect.any(String),
+    ]);
   });
 });
