@@ -3,6 +3,7 @@ import { bundledFoodSeed } from '@/data/foodSeed';
 import type { Food } from '@/types';
 
 const FOOD_SEED_SCHEMA_VERSION_KEY = 'foods_seed_schema_version';
+const ASYNC_SEED_BATCH_SIZE = 100;
 const PREPARE_SEED_TABLE_SQL = `CREATE TEMP TABLE IF NOT EXISTS next_bundled_food_ids (
   id TEXT PRIMARY KEY NOT NULL
 );
@@ -74,6 +75,10 @@ function foodBindParams(food: Food): (string | number | null)[] {
   ];
 }
 
+function yieldToUserActions(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export function seedBundledFoods(db: SQLiteDatabase, schemaVersion: number): void {
   replaceBundledFoods(db, String(schemaVersion), bundledFoodSeed);
 }
@@ -118,28 +123,27 @@ export async function replaceBundledFoodsAsync(
 
   const seededAt = new Date().toISOString();
 
-  await db.withExclusiveTransactionAsync(async (transaction) => {
-    await transaction.execAsync(PREPARE_SEED_TABLE_SQL);
-    const idStatement = await transaction.prepareAsync(
-      'INSERT INTO next_bundled_food_ids (id) VALUES (?)'
-    );
-    const foodStatement = await transaction.prepareAsync(UPSERT_FOOD_SQL);
+  // A long exclusive async transaction uses a second SQLite connection and rejects diary writes
+  // for the duration of the seed install. Keep each synchronous transaction small instead: user
+  // actions run between batches, while an interrupted install safely retries because the version
+  // marker is only written after every batch succeeds.
+  db.withTransactionSync(() => {
+    db.execSync(PREPARE_SEED_TABLE_SQL);
+  });
 
-    try {
-      for (const food of foods) {
-        await idStatement.executeAsync([food.id]);
-        await foodStatement.executeAsync(foodBindParams(food));
+  for (let offset = 0; offset < foods.length; offset += ASYNC_SEED_BATCH_SIZE) {
+    const batch = foods.slice(offset, offset + ASYNC_SEED_BATCH_SIZE);
+    db.withTransactionSync(() => {
+      for (const food of batch) {
+        db.runSync('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [food.id]);
+        db.runSync(UPSERT_FOOD_SQL, foodBindParams(food));
       }
-    } finally {
-      await idStatement.finalizeAsync();
-      await foodStatement.finalizeAsync();
-    }
+    });
+    await yieldToUserActions();
+  }
 
-    await transaction.runAsync(DELETE_STALE_SEED_FOODS_SQL);
-    await transaction.runAsync(RECORD_SEED_VERSION_SQL, [
-      FOOD_SEED_SCHEMA_VERSION_KEY,
-      seedVersion,
-      seededAt,
-    ]);
+  db.withTransactionSync(() => {
+    db.runSync(DELETE_STALE_SEED_FOODS_SQL);
+    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]);
   });
 }
