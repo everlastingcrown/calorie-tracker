@@ -301,6 +301,56 @@ describe('DataSourcesScreen', () => {
     expect(text).toContain('United States');
   });
 
+  it('keeps installed databases and their version actions visible when the toggle is disabled', () => {
+    const installedDatabase = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 1250,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 4096,
+      installedAt: '2026-06-10T00:00:00.000Z',
+      updatedAt: '2026-06-10T00:00:00.000Z',
+    };
+    const olderVersion = {
+      ...brandedDatabases[0],
+      version: '2026-05',
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [...brandedDatabases, olderVersion],
+      databaseError: null,
+      installedDatabases: [installedDatabase],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      showAllDatabases: false,
+      userCountryCode: 'AU',
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onShowAllDatabasesChange: jest.fn(),
+    });
+    const text = normaliseText(collectText(screen).join(' '));
+
+    expect(text).toContain('Australia');
+    expect(text).toContain('United States');
+    expect(text).toContain(`Installed ${installedDatabase.version}`);
+    expect(
+      findByAccessibilityLabel(screen, 'Remove United States branded food database')
+    ).toBeTruthy();
+    expect(
+      findByAccessibilityLabel(
+        screen,
+        `Use United States branded food database version ${olderVersion.version}`
+      )
+    ).toBeTruthy();
+  });
+
   it('shows all branded databases as before when no user country is set', () => {
     const screen = DataSourcesScreenContent({
       attributions: [],

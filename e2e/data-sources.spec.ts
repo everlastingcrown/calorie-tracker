@@ -339,6 +339,20 @@ test.describe('Data sources attribution', () => {
       page.getByText(`Installed ${brandedVersion.versionId} (6,001 foods)`)
     ).toBeVisible();
 
+    await page.getByLabel(/show all branded databases/i).click();
+    await expect(
+      dataSourcesScreen.getByText('United States', { exact: true }).first()
+    ).toBeVisible();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeHidden();
+    await expect(
+      page.getByRole('button', {
+        name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
+      })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /remove united states branded food database/i })
+    ).toBeVisible();
+
     const downgradeDialog = new Promise<void>((resolve) => {
       page.once('dialog', async (dialog) => {
         expect(dialog.message()).toContain('older than installed version');
