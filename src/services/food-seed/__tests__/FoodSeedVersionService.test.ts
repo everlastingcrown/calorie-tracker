@@ -1,4 +1,5 @@
 import { gzipSync } from 'node:zlib';
+import { sha256HexBytes } from '@/services/food-database/sha256';
 import {
   FoodSeedVersionService,
   isFoodSeedVersionSupported,
@@ -25,6 +26,7 @@ const index: FoodSeedVersionIndex = {
         generic: 'https://example.com/new.json.gz',
         brandedTemplate: 'https://example.com/foods-{country}.json.gz',
         manifest: 'https://example.com/new-manifest.json',
+        sha256: 'a'.repeat(64),
       },
     },
     {
@@ -39,6 +41,7 @@ const index: FoodSeedVersionIndex = {
         generic: 'https://example.com/stable.json.gz',
         brandedTemplate: 'https://example.com/foods-{country}.json.gz',
         manifest: 'https://example.com/stable-manifest.json',
+        sha256: 'b'.repeat(64),
       },
     },
     {
@@ -53,6 +56,7 @@ const index: FoodSeedVersionIndex = {
         generic: 'https://example.com/old.json.gz',
         brandedTemplate: 'https://example.com/foods-{country}.json.gz',
         manifest: 'https://example.com/old-manifest.json',
+        sha256: 'c'.repeat(64),
       },
     },
   ],
@@ -94,6 +98,24 @@ describe('FoodSeedVersionService', () => {
 
     await expect(service.fetchIndex()).rejects.toThrow('index is invalid');
   });
+
+  it('rejects indexes without a valid generic seed hash', async () => {
+    const malformedIndex = {
+      ...index,
+      versions: [
+        {
+          ...index.versions[0],
+          assets: { ...index.versions[0].assets, sha256: 'not-a-sha256-digest' },
+        },
+      ],
+    };
+    const service = new FoodSeedVersionService({
+      fetcher: jest.fn().mockResolvedValue({ ok: true, json: async () => malformedIndex }),
+    });
+
+    await expect(service.fetchIndex()).rejects.toThrow('index is invalid');
+  });
+
   it('downloads, decompresses, validates, and installs the selected verified seed', async () => {
     const foods = [
       {
@@ -110,17 +132,24 @@ describe('FoodSeedVersionService', () => {
       },
     ];
     const compressed = gzipSync(JSON.stringify(foods));
+    const version = {
+      ...index.versions[1],
+      assets: {
+        ...index.versions[1].assets,
+        sha256: sha256HexBytes(compressed),
+      },
+    };
     const fetcher = jest
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           release: {
-            versionId: index.versions[1].versionId,
-            semver: index.versions[1].semver,
+            versionId: version.versionId,
+            semver: version.semver,
             // Release assets are immutable, so this remains the pre-promotion value.
             verified: false,
-            releaseTag: index.versions[1].releaseTag,
+            releaseTag: version.releaseTag,
           },
         }),
       })
@@ -140,13 +169,14 @@ describe('FoodSeedVersionService', () => {
       installFoods,
     });
 
-    await expect(service.installVersion(index.versions[1])).resolves.toBe(true);
-    expect(installFoods).toHaveBeenCalledWith(index.versions[1].versionId, [
+    await expect(service.installVersion(version)).resolves.toBe(true);
+    expect(installFoods).toHaveBeenCalledWith(version.versionId, [
       expect.objectContaining({ id: 'usda-versioned-oats', countryCode: 'US' }),
     ]);
   });
 
-  it('keeps the installed seed when a selected download is corrupt', async () => {
+  it('keeps the installed seed when downloaded bytes do not match the index hash', async () => {
+    const compressed = gzipSync('[]');
     const installFoods = jest.fn();
     const fetcher = jest
       .fn()
@@ -163,8 +193,12 @@ describe('FoodSeedVersionService', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        headers: { get: () => '4' },
-        arrayBuffer: async () => Uint8Array.from([1, 2, 3, 4]).buffer,
+        headers: { get: () => String(compressed.byteLength) },
+        arrayBuffer: async () =>
+          compressed.buffer.slice(
+            compressed.byteOffset,
+            compressed.byteOffset + compressed.byteLength
+          ),
       });
     const service = new FoodSeedVersionService({
       fetcher,
@@ -173,8 +207,46 @@ describe('FoodSeedVersionService', () => {
     });
 
     await expect(service.installVersion(index.versions[1])).rejects.toThrow(
-      'current seed was kept'
+      'did not match its version index hash'
     );
+    expect(installFoods).not.toHaveBeenCalled();
+  });
+
+  it('keeps the installed seed when a selected download is corrupt', async () => {
+    const corruptBytes = Uint8Array.from([1, 2, 3, 4]);
+    const version = {
+      ...index.versions[1],
+      assets: {
+        ...index.versions[1].assets,
+        sha256: sha256HexBytes(corruptBytes),
+      },
+    };
+    const installFoods = jest.fn();
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          release: {
+            versionId: version.versionId,
+            semver: version.semver,
+            verified: true,
+            releaseTag: version.releaseTag,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => '4' },
+        arrayBuffer: async () => corruptBytes.buffer,
+      });
+    const service = new FoodSeedVersionService({
+      fetcher,
+      getInstalledVersionId: () => null,
+      installFoods,
+    });
+
+    await expect(service.installVersion(version)).rejects.toThrow('current seed was kept');
     expect(installFoods).not.toHaveBeenCalled();
   });
 

@@ -178,6 +178,7 @@ describe('DataSourcesScreen', () => {
         generic: 'https://example.com/foods.seed.json.gz',
         brandedTemplate: 'https://example.com/foods-{country}.branded.json.gz',
         manifest: 'https://example.com/foods.manifest.json',
+        sha256: 'a'.repeat(64),
       },
     };
     const screen = DataSourcesScreenContent({
@@ -229,6 +230,7 @@ describe('DataSourcesScreen', () => {
             generic: 'https://example.com/v3.json.gz',
             brandedTemplate: 'https://example.com/foods-{country}.json.gz',
             manifest: 'https://example.com/v3-manifest.json',
+            sha256: 'b'.repeat(64),
           },
         },
       ],
