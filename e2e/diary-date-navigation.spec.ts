@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 const DAY_SWITCH_TIMEOUT_MS = 500;
 
@@ -16,66 +16,41 @@ function diaryDateLabel(date: Date): string {
   return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-async function swipe(page: Page, target: Locator, direction: 'left' | 'right') {
-  const box = await target.boundingBox();
-  if (!box) throw new Error('Diary swipe area was not measurable');
-
-  const startX = direction === 'left' ? box.x + box.width * 0.78 : box.x + box.width * 0.22;
-  const endX = direction === 'left' ? box.x + box.width * 0.22 : box.x + box.width * 0.78;
-  const y = box.y + Math.min(box.height * 0.35, 180);
-
-  await page.mouse.move(startX, y);
-  await page.mouse.down();
-  await page.mouse.move(endX, y, { steps: 8 });
-  await page.mouse.up();
-}
-
-test.describe('Diary swipe navigation', () => {
-  test('moves the diary page with the pointer before changing days', async ({ page }) => {
+test.describe('Diary date navigation', () => {
+  test('ignores horizontal drags and keeps vertical scrolling available', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
     await page.goto('/');
 
-    const swipeArea = page.getByTestId('diary-day-swipe-area');
+    const diaryContent = page.getByTestId('diary-day-content');
+    const diaryScrollView = page.getByTestId('diary-scroll-view');
     const dateLabel = page.getByTestId('diary-date-label');
-    const box = await swipeArea.boundingBox();
-    if (!box) throw new Error('Diary swipe area was not measurable');
+    const box = await diaryContent.boundingBox();
+    if (!box) throw new Error('Diary content was not measurable');
 
     const startX = box.x + box.width * 0.78;
-    const midX = box.x + box.width * 0.5;
+    const endX = box.x + box.width * 0.22;
     const y = box.y + Math.min(box.height * 0.35, 180);
+    const initialTransform = await diaryContent.evaluate(
+      (element) => window.getComputedStyle(element).transform
+    );
 
     await expect(dateLabel).toHaveText('Today');
     await page.mouse.move(startX, y);
     await page.mouse.down();
-    await page.mouse.move(midX, y, { steps: 4 });
-
-    await expect
-      .poll(async () => swipeArea.evaluate((element) => window.getComputedStyle(element).transform))
-      .not.toBe('none');
-    await expect(dateLabel).toHaveText('Today');
-
+    await page.mouse.move(endX, y, { steps: 8 });
     await page.mouse.up();
-    await expect(dateLabel).toHaveText(diaryDateLabel(dateOffset(1)), {
-      timeout: DAY_SWITCH_TIMEOUT_MS,
-    });
-  });
-
-  test('switches adjacent days with horizontal swipes, including future days', async ({ page }) => {
-    await page.goto('/');
-
-    const swipeArea = page.getByTestId('diary-day-swipe-area');
-    const dateLabel = page.getByTestId('diary-date-label');
-    const tomorrowLabel = diaryDateLabel(dateOffset(1));
 
     await expect(dateLabel).toHaveText('Today');
+    await expect
+      .poll(async () =>
+        diaryContent.evaluate((element) => window.getComputedStyle(element).transform)
+      )
+      .toBe(initialTransform);
 
-    await swipe(page, swipeArea, 'right');
-    await expect(dateLabel).toHaveText('Yesterday', { timeout: DAY_SWITCH_TIMEOUT_MS });
-
-    await swipe(page, swipeArea, 'left');
-    await expect(dateLabel).toHaveText('Today', { timeout: DAY_SWITCH_TIMEOUT_MS });
-
-    await swipe(page, swipeArea, 'left');
-    await expect(dateLabel).toHaveText(tomorrowLabel, { timeout: DAY_SWITCH_TIMEOUT_MS });
+    await expect(diaryScrollView).toHaveCSS('overflow-y', 'auto');
+    await diaryScrollView.hover();
+    await page.mouse.wheel(0, 500);
+    await expect(dateLabel).toHaveText('Today');
   });
 
   test('jumps to a picked date and keeps it after tab navigation', async ({ page }) => {
