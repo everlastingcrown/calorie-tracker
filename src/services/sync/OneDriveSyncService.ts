@@ -1,0 +1,18 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import {
+  CloudBackupSyncService,
+  type CloudBackupSyncState,
+  type CloudBackupSyncStatus,
+  type CloudBackupToken,
+} from './CloudBackupSyncService';
+import { OneDriveStorageProvider } from './OneDriveStorageProvider';
+
+export type OneDriveToken = CloudBackupToken;
+export type OneDriveSyncState = CloudBackupSyncState;
+export type OneDriveSyncStatus = CloudBackupSyncStatus;
+
+export class OneDriveSyncService extends CloudBackupSyncService {
+  constructor(db: SQLiteDatabase) {
+    super(db, new OneDriveStorageProvider());
+  }
+}

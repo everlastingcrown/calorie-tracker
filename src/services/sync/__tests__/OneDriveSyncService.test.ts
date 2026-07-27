@@ -1,0 +1,100 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import * as SecureStore from 'expo-secure-store';
+import { ExportService } from '@/services/export/ExportService';
+import { ImportService } from '@/services/import/ImportService';
+import { OneDriveSyncService } from '../OneDriveSyncService';
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(),
+  setItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(),
+}));
+jest.mock('@/services/export/ExportService', () => ({ ExportService: jest.fn() }));
+jest.mock('@/services/import/ImportService', () => ({ ImportService: jest.fn() }));
+
+const mockDb = {} as SQLiteDatabase;
+
+function response(overrides: Partial<Response> = {}): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: jest.fn().mockResolvedValue({}),
+    text: jest.fn().mockResolvedValue(''),
+    ...overrides,
+  } as unknown as Response;
+}
+
+describe('OneDriveSyncService', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn();
+    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
+    (ExportService as jest.Mock).mockImplementation(() => ({
+      exportAsJson: jest.fn().mockReturnValue('{"version":3}'),
+    }));
+    (ImportService as jest.Mock).mockImplementation(() => ({
+      parse: jest.fn().mockReturnValue({ version: 3 }),
+      importData: jest.fn(),
+    }));
+  });
+
+  it('creates a backup in the OneDrive app folder when none exists', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(response({ ok: false, status: 404 }))
+      .mockResolvedValueOnce(response());
+
+    const status = await new OneDriveSyncService(mockDb).syncNow('token-1');
+
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/me/drive/special/approot:/calorie-tracker-backup.json'),
+      expect.objectContaining({ headers: { Authorization: 'Bearer token-1' } })
+    );
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('/me/drive/special/approot:/calorie-tracker-backup.json:/content'),
+      expect.objectContaining({
+        method: 'PUT',
+        body: '{"version":3}',
+      })
+    );
+    expect(status.state).toBe('synced');
+    expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith(
+      'onedrive-sync-status',
+      expect.stringContaining('"state":"synced"')
+    );
+  });
+
+  it('merges an existing OneDrive backup before uploading the combined export', async () => {
+    const importData = jest.fn();
+    (ImportService as jest.Mock).mockImplementation(() => ({
+      parse: jest.fn().mockReturnValue({ version: 3 }),
+      importData,
+    }));
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ id: 'file-1' }) }))
+      .mockResolvedValueOnce(response({ text: jest.fn().mockResolvedValue('{"version":3}') }))
+      .mockResolvedValueOnce(response());
+
+    const status = await new OneDriveSyncService(mockDb).syncNow('token-1');
+
+    expect(importData).toHaveBeenCalledWith({ version: 3 }, 'merge');
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(status.state).toBe('synced');
+  });
+
+  it('preserves the last successful sync time when a OneDrive request fails', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
+      JSON.stringify({ state: 'synced', lastSyncedAt: '2026-07-20T10:00:00.000Z' })
+    );
+    (global.fetch as jest.Mock).mockResolvedValueOnce(response({ ok: false, status: 401 }));
+
+    const status = await new OneDriveSyncService(mockDb).syncNow('expired-token');
+
+    expect(status).toEqual({
+      state: 'error',
+      lastSyncedAt: '2026-07-20T10:00:00.000Z',
+      lastError: 'OneDrive backup lookup failed (401)',
+    });
+  });
+});
