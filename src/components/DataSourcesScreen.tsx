@@ -198,7 +198,13 @@ export function DataSourcesScreenContent({
     normalisedUserCountryCode
   );
   const visibleDatabases =
-    canFilterDatabases && !showAllDatabases ? suggestedDatabases : orderedDatabases;
+    canFilterDatabases && !showAllDatabases
+      ? orderedDatabases.filter(
+          (database) =>
+            normaliseCountryCode(database.countryCode) === normalisedUserCountryCode ||
+            installedById.has(database.id)
+        )
+      : orderedDatabases;
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor }} testID="data-sources-screen">
