@@ -34,6 +34,7 @@ describe('synchronizeFoodSeedVersion', () => {
         generic: 'https://example.com/seed.gz',
         brandedTemplate: 'https://example.com/foods-{country}.gz',
         manifest: 'https://example.com/manifest.json',
+        sha256: 'a'.repeat(64),
       },
     };
     mockFetchIndex.mockResolvedValue({
@@ -67,6 +68,7 @@ describe('synchronizeFoodSeedVersion', () => {
         generic: 'https://example.com/seed.gz',
         brandedTemplate: 'https://example.com/foods-{country}.gz',
         manifest: 'https://example.com/manifest.json',
+        sha256: 'a'.repeat(64),
       },
     };
     mockFetchIndex.mockResolvedValue({

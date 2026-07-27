@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Platform } from 'react-native';
 import { getDatabase } from '@/db/database';
 import { replaceBundledFoodsAsync } from '@/db/seedFoods';
+import { sha256HexBytes } from '@/services/food-database/sha256';
 import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSearchService';
 import { replaceWebBundledFoods } from '@/stores/webFoods';
 import type { Food } from '@/types';
@@ -31,6 +32,7 @@ const versionSchema = z.object({
     generic: z.string().url(),
     brandedTemplate: z.string().url(),
     manifest: z.string().url(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/i),
   }),
 });
 
@@ -197,6 +199,11 @@ export class FoodSeedVersionService {
     const bytes = new Uint8Array(await assetResponse.arrayBuffer());
     if (bytes.byteLength > MAX_COMPRESSED_SEED_BYTES) {
       throw new Error('Selected food seed is larger than the app storage limit.');
+    }
+    if (sha256HexBytes(bytes).toLowerCase() !== version.assets.sha256.toLowerCase()) {
+      throw new Error(
+        'Downloaded food seed did not match its version index hash. The current seed was kept.'
+      );
     }
 
     let parsedFoods: z.output<typeof foodSeedSchema>;

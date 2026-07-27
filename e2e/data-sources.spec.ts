@@ -8,7 +8,7 @@ test.describe('Data sources attribution', () => {
   }) => {
     const latestVersionId = '2.1.0+20260720T080000Z';
     const olderVersionId = '2.0.0+20260719T091437Z';
-    const version = (versionId: string, semver: string, runAt: string) => ({
+    const version = (versionId: string, semver: string, runAt: string, sha256: string) => ({
       versionId,
       semver,
       compatibility: 'compatible',
@@ -20,10 +20,9 @@ test.describe('Data sources attribution', () => {
         generic: `https://example.test/${versionId}.seed.json.gz`,
         brandedTemplate: 'https://example.test/foods-{country}.json.gz',
         manifest: `https://example.test/${versionId}.manifest.json`,
+        sha256,
       },
     });
-    const latest = version(latestVersionId, '2.1.0', '2026-07-20T08:00:00.000Z');
-    const older = version(olderVersionId, '2.0.0', '2026-07-19T09:14:37.000Z');
     const seedFood = (id: string, name: string) => ({
       id,
       name,
@@ -40,6 +39,18 @@ test.describe('Data sources attribution', () => {
       [latestVersionId, gzipSync(JSON.stringify([seedFood('latest-seed', 'Latest seed food')]))],
       [olderVersionId, gzipSync(JSON.stringify([seedFood('older-seed', 'Older seed food')]))],
     ]);
+    const latest = version(
+      latestVersionId,
+      '2.1.0',
+      '2026-07-20T08:00:00.000Z',
+      createHash('sha256').update(assets.get(latestVersionId)!).digest('hex')
+    );
+    const older = version(
+      olderVersionId,
+      '2.0.0',
+      '2026-07-19T09:14:37.000Z',
+      createHash('sha256').update(assets.get(olderVersionId)!).digest('hex')
+    );
 
     await page.route(
       'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
@@ -216,6 +227,7 @@ test.describe('Data sources attribution', () => {
         generic: 'https://example.test/unused.seed.json',
         brandedTemplate: 'https://example.test/foods-{country}.branded.json',
         manifest: 'https://example.test/unused.manifest.json',
+        sha256: 'a'.repeat(64),
       },
     };
     const olderBrandedVersion = {
