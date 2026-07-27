@@ -72,6 +72,7 @@ import {
   GoogleDriveSyncService,
   type GoogleDriveSyncStatus,
 } from '@/services/sync/GoogleDriveSyncService';
+import { OneDriveSyncService, type OneDriveSyncStatus } from '@/services/sync/OneDriveSyncService';
 import {
   cancelDailyReminder,
   getDailyReminderTime,
@@ -87,6 +88,12 @@ const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.rea
 const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.calorietracker.app';
 const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
 const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
+const ONEDRIVE_SCOPES = ['openid', 'offline_access', 'Files.ReadWrite.AppFolder'];
+const MICROSOFT_AUTH_DISCOVERY = {
+  authorizationEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+  tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+};
+const ONEDRIVE_AUTH_REDIRECT_PATH = 'onedrive-oauth';
 const FIT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
 const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracker';
@@ -126,6 +133,10 @@ interface GoogleOAuthConfig {
   androidClientId?: string;
 }
 
+interface MicrosoftOAuthConfig {
+  clientId?: string;
+}
+
 function getGoogleOAuthConfig(): GoogleOAuthConfig {
   const extra = Constants.expoConfig?.extra as { googleOAuth?: GoogleOAuthConfig } | undefined;
   const config = extra?.googleOAuth ?? {};
@@ -140,6 +151,13 @@ function hasGoogleOAuthConfig(config: GoogleOAuthConfig): boolean {
   if (Platform.OS === 'web') return Boolean(config.webClientId);
   if (Platform.OS === 'ios') return Boolean(config.iosClientId);
   return Boolean(config.androidClientId);
+}
+
+function getMicrosoftOAuthConfig(): MicrosoftOAuthConfig {
+  const extra = Constants.expoConfig?.extra as
+    | { microsoftOAuth?: MicrosoftOAuthConfig }
+    | undefined;
+  return { clientId: extra?.microsoftOAuth?.clientId || undefined };
 }
 
 function getGarminOAuthConfig(): GarminOAuthConfig {
@@ -168,7 +186,10 @@ function formatExportDate(isoString: string): string {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-function formatSyncStatus(status: GoogleDriveSyncStatus, signedIn: boolean): string {
+function formatSyncStatus(
+  status: GoogleDriveSyncStatus | OneDriveSyncStatus,
+  signedIn: boolean
+): string {
   if (!signedIn) return 'Not connected.';
   if (status.state === 'pending') return 'Sync pending.';
   if (status.state === 'error') return status.lastError ?? 'Sync error.';
@@ -346,6 +367,8 @@ export default function SettingsScreen() {
   const { isDark } = useResolvedTheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
+  const microsoftOAuthConfig = getMicrosoftOAuthConfig();
+  const isMicrosoftOAuthConfigured = Boolean(microsoftOAuthConfig.clientId);
   const garminOAuthConfig = useMemo(() => getGarminOAuthConfig(), []);
   const garminService = useMemo(
     () => new GarminHealthService(garminOAuthConfig),
@@ -396,6 +419,20 @@ export default function SettingsScreen() {
       selectAccount: true,
     },
     GOOGLE_AUTH_REDIRECT_OPTIONS
+  );
+  const oneDriveRedirectUri = AuthSession.makeRedirectUri({
+    scheme: GOOGLE_AUTH_REDIRECT_SCHEME,
+    path: ONEDRIVE_AUTH_REDIRECT_PATH,
+  });
+  const [oneDriveRequest, oneDriveResponse, promptOneDriveSignIn] = AuthSession.useAuthRequest(
+    {
+      clientId: microsoftOAuthConfig.clientId ?? 'missing-microsoft-oauth-client-id',
+      redirectUri: oneDriveRedirectUri,
+      responseType: AuthSession.ResponseType.Code,
+      scopes: ONEDRIVE_SCOPES,
+      usePKCE: true,
+    },
+    MICROSOFT_AUTH_DISCOVERY
   );
   const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
   const clearAllDiaryEntries = useDiaryStore((state) => state.clearAllEntries);
@@ -452,6 +489,13 @@ export default function SettingsScreen() {
   });
   const [driveSignedIn, setDriveSignedIn] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
+  const [oneDriveStatus, setOneDriveStatus] = useState<OneDriveSyncStatus>({
+    state: 'signed_out',
+    lastSyncedAt: null,
+    lastError: null,
+  });
+  const [oneDriveSignedIn, setOneDriveSignedIn] = useState(false);
+  const [oneDriveSyncing, setOneDriveSyncing] = useState(false);
   const [fitSignedIn, setFitSignedIn] = useState(false);
   const [fitAccessToken, setFitAccessToken] = useState<string | null>(null);
   const [fitLastSyncedAt, setFitLastSyncedAt] = useState<string | null>(null);
@@ -469,6 +513,7 @@ export default function SettingsScreen() {
     null
   );
   const confirmedHealthProviderSwitchRef = useRef<HealthSyncProvider | null>(null);
+  const handledOneDriveCodeRef = useRef<string | null>(null);
   useEffect(() => {
     loadPreferences();
     loadCurrentTarget(localDateString());
@@ -485,6 +530,9 @@ export default function SettingsScreen() {
       const service = new GoogleDriveSyncService(getDatabase());
       service.getStatus().then(setDriveStatus);
       service.getStoredToken().then((token) => setDriveSignedIn(Boolean(token)));
+      const oneDriveService = new OneDriveSyncService(getDatabase());
+      oneDriveService.getStatus().then(setOneDriveStatus);
+      oneDriveService.getStoredToken().then((token) => setOneDriveSignedIn(Boolean(token)));
     }
     garminService.getStatus().then((status) => {
       setGarminConnected(status.connected);
@@ -818,6 +866,17 @@ export default function SettingsScreen() {
     await promptDriveGoogleSignIn();
   }, [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
 
+  const handleOneDriveSignIn = useCallback(async () => {
+    if (!isMicrosoftOAuthConfigured) {
+      Alert.alert(
+        'OneDrive is not configured',
+        'Add a Microsoft OAuth client ID to app config before enabling OneDrive sync.'
+      );
+      return;
+    }
+    await promptOneDriveSignIn();
+  }, [isMicrosoftOAuthConfigured, promptOneDriveSignIn]);
+
   const deactivateHealthProvider = useCallback(
     async (provider: HealthSyncProvider): Promise<void> => {
       if (provider === 'google_fit') {
@@ -1084,6 +1143,33 @@ export default function SettingsScreen() {
     [driveStatus.lastSyncedAt, handleGoogleSignIn]
   );
 
+  const handleOneDriveSync = useCallback(
+    async (providedAccessToken?: string) => {
+      const service = new OneDriveSyncService(getDatabase());
+      const token = providedAccessToken ?? (await service.getStoredToken())?.accessToken;
+      if (!token) {
+        await handleOneDriveSignIn();
+        return;
+      }
+
+      setOneDriveSyncing(true);
+      try {
+        const status = await service.syncNow(token);
+        setOneDriveStatus(status);
+        setOneDriveSignedIn(status.state !== 'signed_out');
+      } catch (error) {
+        setOneDriveStatus({
+          state: 'error',
+          lastSyncedAt: oneDriveStatus.lastSyncedAt,
+          lastError: error instanceof Error ? error.message : 'Unable to sync.',
+        });
+      } finally {
+        setOneDriveSyncing(false);
+      }
+    },
+    [handleOneDriveSignIn, oneDriveStatus.lastSyncedAt]
+  );
+
   const handleManualHealthSync = useCallback(async () => {
     setManualHealthSyncing(true);
     setManualHealthSyncMessage(null);
@@ -1104,6 +1190,13 @@ export default function SettingsScreen() {
     await service.signOut();
     setDriveSignedIn(false);
     setDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
+  }, []);
+
+  const handleOneDriveSignOut = useCallback(async () => {
+    const service = new OneDriveSyncService(getDatabase());
+    await service.signOut();
+    setOneDriveSignedIn(false);
+    setOneDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
   }, []);
 
   const handleGarminDisconnect = useCallback(async () => {
@@ -1158,6 +1251,53 @@ export default function SettingsScreen() {
         );
       });
   }, [driveGoogleResponse, handleDriveSync]);
+
+  useEffect(() => {
+    if (oneDriveResponse?.type !== 'success') return;
+    const code = oneDriveResponse.params.code;
+    if (!code || !oneDriveRequest?.codeVerifier) {
+      Alert.alert('Microsoft sign-in failed', 'No authorization code was returned.');
+      return;
+    }
+    if (handledOneDriveCodeRef.current === code) return;
+    handledOneDriveCodeRef.current = code;
+
+    AuthSession.exchangeCodeAsync(
+      {
+        clientId: microsoftOAuthConfig.clientId ?? '',
+        code,
+        redirectUri: oneDriveRedirectUri,
+        extraParams: { code_verifier: oneDriveRequest.codeVerifier },
+      },
+      MICROSOFT_AUTH_DISCOVERY
+    )
+      .then(async (authentication) => {
+        const expiresAt =
+          authentication.expiresIn != null
+            ? new Date((authentication.issuedAt + authentication.expiresIn) * 1000).toISOString()
+            : null;
+        const service = new OneDriveSyncService(getDatabase());
+        await service.saveToken({
+          accessToken: authentication.accessToken,
+          refreshToken: authentication.refreshToken ?? null,
+          expiresAt,
+        });
+        setOneDriveSignedIn(true);
+        await handleOneDriveSync(authentication.accessToken);
+      })
+      .catch((error) => {
+        Alert.alert(
+          'OneDrive sync failed',
+          error instanceof Error ? error.message : 'Unable to complete Microsoft sign-in.'
+        );
+      });
+  }, [
+    handleOneDriveSync,
+    microsoftOAuthConfig.clientId,
+    oneDriveRedirectUri,
+    oneDriveRequest,
+    oneDriveResponse,
+  ]);
 
   useEffect(() => {
     if (fitGoogleResponse?.type !== 'success') return;
@@ -1737,6 +1877,74 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-down" size={20} color={isDark ? '#d1d5db' : '#4b5563'} />
           </Pressable>
         </View>
+
+        {Platform.OS !== 'web' ? (
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              OneDrive sync
+            </Text>
+            <Text className="text-xs text-gray-400 mb-3">
+              {formatSyncStatus(oneDriveStatus, oneDriveSignedIn)}
+            </Text>
+            {oneDriveStatus.state === 'error' ? (
+              <SyncMessageBanner
+                title="OneDrive sync needs a retry"
+                message={`${oneDriveStatus.lastError ?? 'Unable to sync.'} Check your connection, then try again.`}
+                actionLabel="Retry OneDrive sync"
+                onAction={() => handleOneDriveSync()}
+                isDark={isDark}
+                testID="onedrive-sync-error-banner"
+              />
+            ) : null}
+            {!oneDriveSignedIn ? (
+              <Pressable
+                onPress={handleOneDriveSignIn}
+                disabled={!oneDriveRequest}
+                className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Sign in with Microsoft"
+              >
+                <Text className="text-white font-semibold text-base">Sign in with Microsoft</Text>
+              </Pressable>
+            ) : (
+              <View>
+                <Pressable
+                  onPress={() => handleOneDriveSync()}
+                  disabled={oneDriveSyncing}
+                  className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+                  accessibilityRole="button"
+                  accessibilityLabel="Sync with OneDrive"
+                >
+                  <View className="flex-row items-center justify-center">
+                    {oneDriveSyncing ? (
+                      <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                    ) : null}
+                    <Text className="text-white font-semibold text-base">
+                      {oneDriveSyncing ? 'Syncing...' : 'Sync now'}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={handleOneDriveSignOut}
+                  className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Disconnect OneDrive"
+                >
+                  <Text className="text-white font-semibold text-base">Disconnect OneDrive</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        ) : (
+          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+              OneDrive sync
+            </Text>
+            <Text className="text-xs text-gray-400">
+              Available on Android and iOS. Web still works without sync.
+            </Text>
+          </View>
+        )}
 
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>

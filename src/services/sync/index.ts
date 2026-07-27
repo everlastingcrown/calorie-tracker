@@ -6,6 +6,16 @@ export type {
   GoogleDriveSyncStatus,
   GoogleDriveToken,
 } from './GoogleDriveSyncService';
+export { OneDriveSyncService } from './OneDriveSyncService';
+export type { OneDriveSyncState, OneDriveSyncStatus, OneDriveToken } from './OneDriveSyncService';
+export { CloudBackupSyncService } from './CloudBackupSyncService';
+export type {
+  CloudBackupFile,
+  CloudBackupStorageProvider,
+  CloudBackupSyncState,
+  CloudBackupSyncStatus,
+  CloudBackupToken,
+} from './CloudBackupSyncService';
 export { SyncRepository } from './SyncRepository';
 export type { RecordConflictInput, RecordLocalChangeInput } from './SyncRepository';
 export type {
