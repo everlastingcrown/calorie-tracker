@@ -164,12 +164,6 @@ import {
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
-const DAY_SWIPE_MIN_DISTANCE = 64;
-const DAY_SWIPE_MAX_VERTICAL_DRIFT = 48;
-const DAY_SWIPE_HORIZONTAL_RATIO = 1.6;
-const DAY_SWIPE_SETTLE_MS = 120;
-const DAY_SWIPE_ENTER_MS = 110;
-const DAY_SWIPE_ENTER_DISTANCE = 32;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
@@ -708,7 +702,6 @@ export default function DiaryScreen() {
   const loadedDiaryDate = useRef<string | null>(null);
   const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
   const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
-  const daySwipeInProgress = useRef(false);
   const [today, setToday] = useState(() => localDateString());
 
   // Auto-update today at midnight
@@ -2674,18 +2667,6 @@ export default function DiaryScreen() {
     }
   }
 
-  const isDiarySwipeBlocked =
-    showAddModal ||
-    showExerciseModal ||
-    showLibraryFoodModal ||
-    showQuickAddModal ||
-    showDatePickerModal ||
-    showEatAgainModal ||
-    showMealCombosModal ||
-    selectedBurnDetails !== null ||
-    editingEntry !== null ||
-    editingBurnEntry !== null;
-
   const animateProgrammaticDayTransition = useCallback(
     (offset: -1 | 1) => {
       dayTransitionOpacity.stopAnimation();
@@ -2709,71 +2690,15 @@ export default function DiaryScreen() {
     [dayTransitionOpacity, dayTransitionTranslateX]
   );
 
-  const resetDayDragAnimation = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(dayTransitionOpacity, {
-        toValue: 1,
-        duration: DAY_SWIPE_ENTER_MS,
-        useNativeDriver: true,
-      }),
-      Animated.timing(dayTransitionTranslateX, {
-        toValue: 0,
-        duration: DAY_SWIPE_ENTER_MS,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      daySwipeInProgress.current = false;
-    });
-  }, [dayTransitionOpacity, dayTransitionTranslateX]);
-
-  const completeDaySwipeTransition = useCallback(
-    (offset: -1 | 1) => {
-      if (daySwipeInProgress.current) return;
-      daySwipeInProgress.current = true;
-
-      const exitDistance = Math.min(360, Math.max(180, Dimensions.get('window').width * 0.55));
-      const exitX = offset > 0 ? -exitDistance : exitDistance;
-      const enterX = offset > 0 ? DAY_SWIPE_ENTER_DISTANCE : -DAY_SWIPE_ENTER_DISTANCE;
-      const nextDate = dateOffset(selectedDate, offset);
-
-      Animated.timing(dayTransitionTranslateX, {
-        toValue: exitX,
-        duration: DAY_SWIPE_SETTLE_MS,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (!finished) {
-          daySwipeInProgress.current = false;
-          return;
-        }
-
-        navigateToDate(nextDate, { showLoading: false });
-        dayTransitionTranslateX.setValue(enterX);
-        dayTransitionOpacity.setValue(0.92);
-
-        Animated.parallel([
-          Animated.timing(dayTransitionOpacity, {
-            toValue: 1,
-            duration: DAY_SWIPE_ENTER_MS,
-            useNativeDriver: true,
-          }),
-          Animated.timing(dayTransitionTranslateX, {
-            toValue: 0,
-            duration: DAY_SWIPE_ENTER_MS,
-            useNativeDriver: true,
-          }),
-        ]).start(() => {
-          daySwipeInProgress.current = false;
-        });
-      });
-    },
-    [dayTransitionOpacity, dayTransitionTranslateX, navigateToDate, selectedDate]
-  );
-
   const navigateToAdjacentDate = useCallback(
     (offset: -1 | 1) => {
-      completeDaySwipeTransition(offset);
+      const nextDate = dateOffset(selectedDate, offset);
+
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      navigateToDate(nextDate, { showLoading: false });
+      animateProgrammaticDayTransition(offset);
     },
-    [completeDaySwipeTransition]
+    [animateProgrammaticDayTransition, navigateToDate, selectedDate]
   );
 
   const navigateBackToToday = useCallback(() => {
@@ -2801,101 +2726,6 @@ export default function DiaryScreen() {
     [animateProgrammaticDayTransition, navigateToDate, prefetchDiaryScreenData, selectedDate]
   );
 
-  const handleDaySwipe = useCallback(
-    (dx: number, dy: number) => {
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-      if (daySwipeInProgress.current) return;
-
-      if (
-        isDiarySwipeBlocked ||
-        absDx < DAY_SWIPE_MIN_DISTANCE ||
-        absDy > DAY_SWIPE_MAX_VERTICAL_DRIFT ||
-        absDx < absDy * DAY_SWIPE_HORIZONTAL_RATIO
-      ) {
-        resetDayDragAnimation();
-        return;
-      }
-
-      if (dx < 0) {
-        completeDaySwipeTransition(1);
-      } else {
-        completeDaySwipeTransition(-1);
-      }
-    },
-    [completeDaySwipeTransition, isDiarySwipeBlocked, resetDayDragAnimation]
-  );
-
-  const daySwipeResponder = useMemo(
-    () =>
-      // eslint-disable-next-line react-hooks/refs -- PanResponder keeps internal refs; this factory does not read app refs during render.
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_event, gestureState) => {
-          const absDx = Math.abs(gestureState.dx);
-          const absDy = Math.abs(gestureState.dy);
-          return (
-            !isDiarySwipeBlocked &&
-            !daySwipeInProgress.current &&
-            absDx > 24 &&
-            absDy <= DAY_SWIPE_MAX_VERTICAL_DRIFT &&
-            absDx >= absDy * DAY_SWIPE_HORIZONTAL_RATIO
-          );
-        },
-        onPanResponderGrant: () => {
-          dayTransitionTranslateX.stopAnimation();
-          dayTransitionOpacity.stopAnimation();
-          dayTransitionOpacity.setValue(1);
-        },
-        onPanResponderMove: (_event, gestureState) => {
-          dayTransitionTranslateX.setValue(gestureState.dx);
-        },
-        onPanResponderRelease: (_event, gestureState) => {
-          handleDaySwipe(gestureState.dx, gestureState.dy);
-        },
-        onPanResponderTerminate: resetDayDragAnimation,
-      }),
-    [
-      dayTransitionOpacity,
-      dayTransitionTranslateX,
-      handleDaySwipe,
-      isDiarySwipeBlocked,
-      resetDayDragAnimation,
-    ]
-  );
-
-  const handleDaySwipeWebMouseDown = useCallback(
-    (event: {
-      nativeEvent?: { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
-    }) => {
-      if (Platform.OS !== 'web' || typeof document === 'undefined' || isDiarySwipeBlocked) return;
-
-      const startX = event.nativeEvent?.clientX ?? event.nativeEvent?.pageX;
-      const startY = event.nativeEvent?.clientY ?? event.nativeEvent?.pageY;
-      if (typeof startX !== 'number' || typeof startY !== 'number') return;
-
-      dayTransitionTranslateX.stopAnimation();
-      dayTransitionOpacity.stopAnimation();
-      dayTransitionOpacity.setValue(1);
-
-      const handleMouseMove = (mouseEvent: MouseEvent) => {
-        dayTransitionTranslateX.setValue(mouseEvent.clientX - startX);
-      };
-
-      const handleMouseUp = (mouseEvent: MouseEvent) => {
-        document.removeEventListener('mousemove', handleMouseMove);
-        handleDaySwipe(mouseEvent.clientX - startX, mouseEvent.clientY - startY);
-      };
-
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp, { once: true });
-    },
-    [dayTransitionOpacity, dayTransitionTranslateX, handleDaySwipe, isDiarySwipeBlocked]
-  );
-
-  const daySwipeWebMouseHandlers = useMemo<Record<string, unknown>>(
-    () => (Platform.OS === 'web' ? { onMouseDown: handleDaySwipeWebMouseDown } : {}),
-    [handleDaySwipeWebMouseDown]
-  );
   return (
     <SafeAreaView
       className="flex-1"
@@ -3240,18 +3070,17 @@ export default function DiaryScreen() {
       {/* Meal sections */}
       <Animated.View
         className="flex-1"
-        testID="diary-day-swipe-area"
+        testID="diary-day-content"
         style={{
           opacity: dayTransitionOpacity,
           transform: [{ translateX: dayTransitionTranslateX }],
         }}
-        {...daySwipeResponder.panHandlers}
-        {...daySwipeWebMouseHandlers}
       >
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
           keyboardShouldPersistTaps="handled"
+          testID="diary-scroll-view"
         >
           {diaryLoading && (
             <View className="py-4 items-center">
