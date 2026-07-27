@@ -418,13 +418,14 @@ class WebFoodStorage implements FoodStorage {
   search(query: string, limit: number = 40, offset: number = 0): Food[] {
     const q = query.trim();
     const usageStats = this.getUsageStats();
+    const searchableFoods = findAllWebFoods().filter((food) => food.source !== 'quick_add');
     const rankedFoods = q
       ? rankFoods(
-          findAllWebFoods().filter((food) => computeKeywordRelevance(food, q) > 0),
+          searchableFoods.filter((food) => computeKeywordRelevance(food, q) > 0),
           usageStats,
           q
         )
-      : rankFoods(findAllWebFoods(), usageStats, q);
+      : rankFoods(searchableFoods, usageStats, q);
 
     return rankedFoods.slice(offset, offset + limit);
   }

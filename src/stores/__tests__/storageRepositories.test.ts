@@ -56,7 +56,12 @@ function diaryEntry(id: string): DiaryEntry {
   };
 }
 
-function food(id: string, name: string, createdAt = '2026-06-21T12:00:00.000Z'): Food {
+function food(
+  id: string,
+  name: string,
+  createdAt = '2026-06-21T12:00:00.000Z',
+  source: Food['source'] = 'user'
+): Food {
   return {
     id,
     name,
@@ -66,7 +71,7 @@ function food(id: string, name: string, createdAt = '2026-06-21T12:00:00.000Z'):
     fatPer100g: 1,
     servingSizeG: 100,
     barcode: null,
-    source: 'user',
+    source,
     createdAt,
   };
 }
@@ -156,5 +161,22 @@ describe('store storage repository factories', () => {
     expect(results).toHaveLength(40);
     expect(results[0].id).toBe('recent-apple');
     expect(results.some((result) => result.id === 'food-0')).toBe(true);
+  });
+
+  it('excludes quick-add foods from web search results', () => {
+    const { storeStorageTestUtils } = loadStorageRepositories('web');
+    const libraryFood = food('library', 'Searchable oats');
+    const quickAddFood = food(
+      'quick-add',
+      'Hidden quick-add oats',
+      '2026-06-21T12:00:00.000Z',
+      'quick_add'
+    );
+    mockWebFoodRepository.findAllWebFoods.mockReturnValue([libraryFood, quickAddFood]);
+
+    const storage = storeStorageTestUtils.createWebFoodStorage();
+
+    expect(storage.search('')).toEqual([libraryFood]);
+    expect(storage.search('oats')).toEqual([libraryFood]);
   });
 });

@@ -15,6 +15,61 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
+  test('does not show quick-add foods as edit suggestions', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const editableFood = {
+        id: 'editable-library-food',
+        name: 'Editable library food',
+        caloriesPer100g: 100,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'user',
+        createdAt,
+      };
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          editableFood,
+          {
+            ...editableFood,
+            id: 'hidden-quick-add-food',
+            name: 'Hidden quick-add food',
+            source: 'quick_add',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'editable-library-entry',
+            foodId: editableFood.id,
+            date: localDate,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /edit editable library food diary entry/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /edit food search/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /use hidden quick-add food/i })).toHaveCount(0);
+
+    await page.getByRole('textbox', { name: /edit food search/i }).fill('Hidden quick-add');
+    await expect(page.getByRole('button', { name: /use hidden quick-add food/i })).toHaveCount(0);
+  });
+
   test('opens and selects an edit suggestion quickly with a large food library', async ({
     page,
   }) => {
