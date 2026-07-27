@@ -33,7 +33,7 @@ function normaliseCountryCode(countryCode: string | null | undefined): string | 
   return normalised || null;
 }
 
-export function foodMatchesCountryFilter(
+function foodMatchesCountryFilter(
   food: Pick<Food, 'countryCode'>,
   countryFilterCode?: string | null
 ): boolean {
@@ -157,15 +157,6 @@ function splitSearchResultSections(
 
   if (sections.length > 0) return sections;
   return [searchResultsSection([])];
-}
-
-export function isSearchResultSection(section: Pick<FoodSearchSection, 'sourceId'>): boolean {
-  return (
-    section.sourceId === 'search-results' ||
-    section.sourceId === 'recent-foods' ||
-    section.sourceId === 'generic-foods' ||
-    section.sourceId === 'branded-foods'
-  );
 }
 
 function limitFoods(foods: Food[], limit: number | undefined): Food[] {
