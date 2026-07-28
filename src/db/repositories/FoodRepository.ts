@@ -284,6 +284,13 @@ export class FoodRepository {
              WHEN 'usda' THEN 1
              ELSE 2
            END,
+           CASE f.quality
+             WHEN 'high' THEN 0
+             WHEN 'medium' THEN 1
+             WHEN 'low' THEN 2
+             ELSE 3
+           END,
+           CASE WHEN trim(COALESCE(f.brand_name, '')) != '' THEN 0 ELSE 1 END,
            bm25(foods_fts),
            f.name ASC
          LIMIT ? OFFSET ?`,

@@ -13,6 +13,23 @@ type SearchableFood = Pick<
   'name' | 'brandName' | 'barcode' | 'servingDescription' | 'servingUnit'
 >;
 
+function foodQualityRank(food: Pick<Food, 'quality'>): number {
+  switch (food.quality) {
+    case 'high':
+      return 0;
+    case 'medium':
+      return 1;
+    case 'low':
+      return 2;
+    default:
+      return 3;
+  }
+}
+
+function hasBrand(food: Pick<Food, 'brandName'>): boolean {
+  return !!food.brandName?.trim();
+}
+
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
   return normalised || null;
@@ -165,6 +182,13 @@ export function rankFoods(
       computeCountryBoost(b, userCountryCode) -
       (aRelevance + computeCountryBoost(a, userCountryCode));
     if (relevanceDiff !== 0) return relevanceDiff;
+
+    const qualityDiff = foodQualityRank(a) - foodQualityRank(b);
+    if (qualityDiff !== 0) return qualityDiff;
+
+    const aHasBrand = hasBrand(a);
+    const bHasBrand = hasBrand(b);
+    if (aHasBrand !== bHasBrand) return aHasBrand ? -1 : 1;
 
     const usageDiff =
       computeFoodScore(usageStats.get(b.id)) - computeFoodScore(usageStats.get(a.id));
