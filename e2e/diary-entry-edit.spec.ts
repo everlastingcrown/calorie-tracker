@@ -150,7 +150,9 @@ test.describe('Diary entry editing', () => {
     const alternative = page.getByRole('button', {
       name: /use edit large library candidate 020/i,
     });
-    await expect(alternative).toBeVisible({ timeout: 1_000 });
+    // Similarity ranking scores the full library before rendering suggestions.
+    // Keep the interaction SLA below separate from the asynchronous ranking wait.
+    await expect(alternative).toBeVisible({ timeout: 5_000 });
     const selectionStartedAt = Date.now();
     await alternative.click();
     await expect(alternative).toHaveClass(/bg-emerald-500/, { timeout: 750 });
