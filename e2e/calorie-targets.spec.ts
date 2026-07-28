@@ -26,13 +26,14 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Approaching')).toBeVisible();
     await expect(page.getByText('50 kcal remaining')).toBeVisible();
     await expect(page.getByText('90% of 500 kcal')).toBeVisible();
-    await page.getByRole('button', { name: /show diary details/i }).click();
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
 
     await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('100');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
+    await page.getByRole('button', { name: /show calories diary summary/i }).click();
     await expect(page.getByText('Over target')).toBeVisible();
     await expect(page.getByText('50 kcal over').first()).toBeVisible();
     await expect(page.getByText('110% of 500 kcal')).toBeVisible();
@@ -121,7 +122,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    await page.getByRole('button', { name: /show diary details/i }).click();
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
 
     await expect(page.getByText(/100 kcal\/day/)).toBeVisible();
 

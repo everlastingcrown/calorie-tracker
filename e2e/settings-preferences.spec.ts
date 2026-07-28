@@ -52,11 +52,12 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
-    await page.getByRole('button', { name: /show diary details/i }).click();
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
     );
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByTestId('diary-macro-details')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
@@ -143,7 +144,6 @@ test.describe('Settings preferences', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('350');
     await page.getByRole('textbox', { name: /label input/i }).fill('clearing test snack');
     await page.getByRole('button', { name: /add to diary/i }).click();
-    await page.getByRole('button', { name: /show diary details/i }).click();
     await expect(page.getByText('clearing test snack')).toBeVisible();
     await expect(page.getByText('350 kcal').first()).toBeVisible();
 
@@ -175,11 +175,12 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
-    await page.getByRole('button', { name: /show diary details/i }).click();
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
     );
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByTestId('diary-macro-details')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'

@@ -68,7 +68,7 @@ test.describe('Quick-add food shortcut', () => {
     await page.goto('/');
 
     const strip = page.getByTestId('quick-add-food-strip');
-    await expect(strip.getByText('Quick Add', { exact: true })).toBeVisible();
+    await expect(strip.getByText('Foods', { exact: true })).toBeVisible();
     const oatsShortcut = page.getByRole('button', { name: /quick-add shortcut oats/i });
     await expect(oatsShortcut).toBeVisible();
     await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();
@@ -79,9 +79,9 @@ test.describe('Quick-add food shortcut', () => {
     await expect(fullNameSheet).toContainText('Shortcut Oats With A Deliberately Long Food Name');
     await fullNameSheet.getByRole('button', { name: /close full food name/i }).click();
 
-    await page.getByRole('button', { name: /collapse quick add/i }).click();
+    await page.getByRole('button', { name: /collapse quick add foods/i }).click();
     await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toHaveCount(0);
-    await page.getByRole('button', { name: /expand quick add/i }).click();
+    await page.getByRole('button', { name: /expand quick add foods/i }).click();
     await expect(oatsShortcut).toBeVisible();
 
     await page.getByRole('radio', { name: /quick-add to lunch/i }).click();

@@ -164,6 +164,10 @@ import {
 
 const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
+const DIARY_SUMMARY_PAGES = ['calories', 'weekly', 'macros'] as const;
+type DiarySummaryPage = (typeof DIARY_SUMMARY_PAGES)[number];
+const DIARY_SUMMARY_SWIPE_DISTANCE = 44;
+const DIARY_SUMMARY_SWIPE_RATIO = 1.4;
 const FOOD_SEARCH_PAGE_SIZE = 40;
 const FOOD_SEARCH_SECTION_PAGE_SIZE = 5;
 const FOOD_SEARCH_DEBOUNCE_MS = 180;
@@ -518,8 +522,9 @@ export default function DiaryScreen() {
   const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
   const [showAddFoodTooltip, setShowAddFoodTooltip] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
-  const [showDiaryDetails, setShowDiaryDetails] = useState(false);
+  const [diarySummaryPage, setDiarySummaryPage] = useState<DiarySummaryPage>('calories');
   const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
+  const [showSavedMealsStrip, setShowSavedMealsStrip] = useState(false);
   const [quickAddFoodMealType, setQuickAddFoodMealType] = useState<MealType>('snack');
   const [revealedQuickAddFood, setRevealedQuickAddFood] = useState<Food | null>(null);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
@@ -546,10 +551,6 @@ export default function DiaryScreen() {
     };
   }, []);
 
-  const updateDiaryDetailsVisibility = useCallback((nextVisibility: boolean | 'toggle') => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setShowDiaryDetails((current) => (nextVisibility === 'toggle' ? !current : nextVisibility));
-  }, []);
   const toggleDiarySection = useCallback(
     (section: MealType | 'exercise') => {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -557,45 +558,6 @@ export default function DiaryScreen() {
       setDiarySectionCollapsed(section, !collapsedDiarySections.includes(section));
     },
     [collapsedDiarySections, setDiarySectionCollapsed]
-  );
-  const handleDiaryDetailsWebMouseDown = useCallback(
-    (event: { nativeEvent?: { clientY?: number; pageY?: number } }) => {
-      if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-
-      const startY = event.nativeEvent?.clientY ?? event.nativeEvent?.pageY;
-      if (typeof startY !== 'number') return;
-
-      const handleMouseUp = (mouseEvent: MouseEvent) => {
-        const deltaY = mouseEvent.clientY - startY;
-        if (deltaY > 12) {
-          updateDiaryDetailsVisibility(true);
-        } else if (deltaY < -12) {
-          updateDiaryDetailsVisibility(false);
-        }
-      };
-
-      document.addEventListener('mouseup', handleMouseUp, { once: true });
-    },
-    [updateDiaryDetailsVisibility]
-  );
-  const diaryDetailsWebMouseHandlers = useMemo<Record<string, unknown>>(
-    () => (Platform.OS === 'web' ? { onMouseDown: handleDiaryDetailsWebMouseDown } : {}),
-    [handleDiaryDetailsWebMouseDown]
-  );
-  const diaryDetailsDragResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_event, gestureState) =>
-          Math.abs(gestureState.dy) > 8 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
-        onPanResponderRelease: (_event, gestureState) => {
-          if (gestureState.dy > 12) {
-            updateDiaryDetailsVisibility(true);
-          } else if (gestureState.dy < -12) {
-            updateDiaryDetailsVisibility(false);
-          }
-        },
-      }),
-    [updateDiaryDetailsVisibility]
   );
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
@@ -2726,6 +2688,69 @@ export default function DiaryScreen() {
     [animateProgrammaticDayTransition, navigateToDate, prefetchDiaryScreenData, selectedDate]
   );
 
+  const moveDiarySummaryPage = useCallback((direction: -1 | 1) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setDiarySummaryPage((current) => {
+      const currentIndex = DIARY_SUMMARY_PAGES.indexOf(current);
+      const nextIndex = Math.max(
+        0,
+        Math.min(DIARY_SUMMARY_PAGES.length - 1, currentIndex + direction)
+      );
+      return DIARY_SUMMARY_PAGES[nextIndex];
+    });
+  }, []);
+
+  const handleDiarySummarySwipe = useCallback(
+    (dx: number, dy: number) => {
+      const absDx = Math.abs(dx);
+      if (
+        absDx < DIARY_SUMMARY_SWIPE_DISTANCE ||
+        absDx < Math.abs(dy) * DIARY_SUMMARY_SWIPE_RATIO
+      ) {
+        return;
+      }
+      moveDiarySummaryPage(dx < 0 ? 1 : -1);
+    },
+    [moveDiarySummaryPage]
+  );
+
+  const diarySummarySwipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gestureState) => {
+          const absDx = Math.abs(gestureState.dx);
+          return absDx > 12 && absDx >= Math.abs(gestureState.dy) * DIARY_SUMMARY_SWIPE_RATIO;
+        },
+        onPanResponderRelease: (_event, gestureState) => {
+          handleDiarySummarySwipe(gestureState.dx, gestureState.dy);
+        },
+      }),
+    [handleDiarySummarySwipe]
+  );
+
+  const handleDiarySummaryWebMouseDown = useCallback(
+    (event: {
+      nativeEvent?: { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
+    }) => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+      const startX = event.nativeEvent?.clientX ?? event.nativeEvent?.pageX;
+      const startY = event.nativeEvent?.clientY ?? event.nativeEvent?.pageY;
+      if (typeof startX !== 'number' || typeof startY !== 'number') return;
+
+      const handleMouseUp = (mouseEvent: MouseEvent) => {
+        handleDiarySummarySwipe(mouseEvent.clientX - startX, mouseEvent.clientY - startY);
+      };
+      document.addEventListener('mouseup', handleMouseUp, { once: true });
+    },
+    [handleDiarySummarySwipe]
+  );
+
+  const diarySummaryWebMouseHandlers = useMemo<Record<string, unknown>>(
+    () => (Platform.OS === 'web' ? { onMouseDown: handleDiarySummaryWebMouseDown } : {}),
+    [handleDiarySummaryWebMouseDown]
+  );
+
   return (
     <SafeAreaView
       className="flex-1"
@@ -2784,79 +2809,93 @@ export default function DiaryScreen() {
           </TouchableOpacity>
         </View>
 
-        <View className="flex-row items-baseline">
-          <Text
-            className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}
-            testID="diary-current-energy-value"
-          >
-            {formatEnergyInputValue(totalCalories, units)}
-          </Text>
-          <Text className="text-base text-gray-400 ml-1" testID="diary-current-energy-unit">
-            {energyUnitLabel(units)}
-          </Text>
-          <Text className="text-sm text-gray-400 ml-2">current</Text>
-          {remainingStatusLabel !== null && targetStyle !== null && (
-            <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>{remainingStatusLabel}</Text>
-          )}
-        </View>
-        <View className="flex-row items-center mt-1">
-          <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
-            {formatEnergy(totalCalories, units)} intake
-          </Text>
-          <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">+</Text>
-          <Text className="text-xs text-blue-500">
-            {formatEnergy(totalBurnCalories, units)} exercise
-          </Text>
-          {hasExerciseRemainingAdjustment && (
-            <Text className="text-xs text-blue-500 ml-2">adjusts remaining</Text>
+        <View
+          testID="diary-summary-swipe-area"
+          accessibilityLabel={`${diarySummaryPage} diary summary, swipe left or right for more`}
+          {...(Platform.OS === 'web' ? {} : diarySummarySwipeResponder.panHandlers)}
+          {...diarySummaryWebMouseHandlers}
+        >
+          {diarySummaryPage === 'calories' && (
+            <>
+              <View className="flex-row items-baseline">
+                <Text
+                  className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}
+                  testID="diary-current-energy-value"
+                >
+                  {formatEnergyInputValue(totalCalories, units)}
+                </Text>
+                <Text className="text-base text-gray-400 ml-1" testID="diary-current-energy-unit">
+                  {energyUnitLabel(units)}
+                </Text>
+                <Text className="text-sm text-gray-400 ml-2">current</Text>
+                {remainingStatusLabel !== null && targetStyle !== null && (
+                  <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
+                    {remainingStatusLabel}
+                  </Text>
+                )}
+              </View>
+              <View className="flex-row items-center mt-1">
+                <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
+                  {formatEnergy(totalCalories, units)} intake
+                </Text>
+                <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">+</Text>
+                <Text className="text-xs text-blue-500">
+                  {formatEnergy(totalBurnCalories, units)} exercise
+                </Text>
+                {hasExerciseRemainingAdjustment && (
+                  <Text className="text-xs text-blue-500 ml-2">adjusts remaining</Text>
+                )}
+              </View>
+
+              {targetProgressBudgetLabel !== null &&
+                targetProgress !== null &&
+                targetStyle !== null && (
+                  <View className="mt-2">
+                    <View
+                      className="h-2 rounded-full overflow-hidden"
+                      style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
+                    >
+                      <View
+                        className={`h-full rounded-full ${targetStyle.bar}`}
+                        style={{ width: `${Math.min(progress * 100, 100)}%` }}
+                      />
+                    </View>
+                    <View className="flex-row items-center justify-between mt-1">
+                      <View className={`border rounded-full px-2 py-0.5 ${targetStyle.badge}`}>
+                        <Text className={`text-xs font-semibold ${targetStyle.mutedText}`}>
+                          {targetStyle.label}
+                        </Text>
+                      </View>
+                      <Text className="text-xs text-gray-400">
+                        {targetProgress.percent}% of {targetProgressBudgetLabel}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+            </>
           )}
         </View>
 
-        {targetProgressBudgetLabel !== null && targetProgress !== null && targetStyle !== null && (
-          <View className="mt-2">
-            <View
-              className="h-2 rounded-full overflow-hidden"
-              style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
+        <View className="flex-row items-center justify-center mt-3">
+          {DIARY_SUMMARY_PAGES.map((page) => (
+            <TouchableOpacity
+              key={page}
+              onPress={() => setDiarySummaryPage(page)}
+              className="px-2 py-1"
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${page} diary summary`}
+              accessibilityState={{ selected: diarySummaryPage === page }}
             >
               <View
-                className={`h-full rounded-full ${targetStyle.bar}`}
-                style={{ width: `${Math.min(progress * 100, 100)}%` }}
+                className={`h-1.5 rounded-full ${
+                  diarySummaryPage === page
+                    ? 'w-6 bg-emerald-500'
+                    : 'w-1.5 bg-gray-300 dark:bg-gray-600'
+                }`}
               />
-            </View>
-            <View className="flex-row items-center justify-between mt-1">
-              <View className={`border rounded-full px-2 py-0.5 ${targetStyle.badge}`}>
-                <Text className={`text-xs font-semibold ${targetStyle.mutedText}`}>
-                  {targetStyle.label}
-                </Text>
-              </View>
-              <Text className="text-xs text-gray-400">
-                {targetProgress.percent}% of {targetProgressBudgetLabel}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        <TouchableOpacity
-          onPress={() => updateDiaryDetailsVisibility('toggle')}
-          className="mt-3 items-center justify-center py-2"
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={showDiaryDetails ? 'Hide diary details' : 'Show diary details'}
-          accessibilityHint={
-            showDiaryDetails
-              ? 'Drag up or tap to collapse diary details'
-              : 'Drag down or tap to expand diary details'
-          }
-          accessibilityState={{ expanded: showDiaryDetails }}
-          testID="diary-details-drag-bar"
-          {...diaryDetailsDragResponder.panHandlers}
-          {...diaryDetailsWebMouseHandlers}
-        >
-          <View
-            className="h-1.5 w-20 rounded-full"
-            style={{ backgroundColor: isDark ? '#4b5563' : '#d1d5db' }}
-          />
-        </TouchableOpacity>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
       {diaryLoadError && (
@@ -2876,195 +2915,203 @@ export default function DiaryScreen() {
         </View>
       )}
 
-      {showDiaryDetails && (
-        <>
-          {/* Weekly overview strip */}
-          <View
-            className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-3 py-2"
-            testID="diary-weekly-details"
-          >
-            <View className="flex-row items-center justify-between px-1 mb-2">
-              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                Weekly average
-              </Text>
-              <Text className="text-xs text-gray-500 dark:text-gray-400">
-                {formatEnergy(weeklyAverage, units)}/day
-                {targetCalories !== null && (
-                  <>
-                    {' · '}
-                    <Text
-                      className={
-                        weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                          ? 'text-red-500'
-                          : 'text-emerald-600'
-                      }
-                    >
-                      {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                        ? `${formatEnergy(weeklyTargetDelta, units)} over`
-                        : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
-                    </Text>
-                  </>
-                )}
-              </Text>
-            </View>
-            <View className="flex-row">
-              {weeklyNetTotals.map(({ date, calories }) => {
-                const isSelected = date === selectedDate;
-                const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
-                const dailyTargetProgress =
-                  targetCalories !== null
-                    ? getCalorieTargetProgress(calories, targetCalories)
-                    : null;
-                const dailyBarClass =
-                  dailyTargetProgress !== null
-                    ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
-                    : isSelected
-                      ? 'bg-emerald-500'
-                      : 'bg-emerald-200';
-                const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
-                  weekday: 'narrow',
-                });
-                return (
-                  <TouchableOpacity
-                    key={date}
-                    className="flex-1 items-center"
-                    onPress={() => navigateToDate(date)}
-                    activeOpacity={0.6}
-                  >
-                    <Text
-                      className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
-                    >
-                      {dayLetter}
-                    </Text>
-                    <View
-                      style={{ height: 28, width: 16 }}
-                      className="bg-gray-100 dark:bg-gray-700 rounded-sm my-1 justify-end overflow-hidden"
-                    >
-                      {barHeight > 0 && (
-                        <View
-                          style={{ height: barHeight, width: '100%' }}
-                          className={dailyBarClass}
-                        />
-                      )}
-                    </View>
-                    <Text
-                      className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300 dark:text-gray-500'}`}
-                      numberOfLines={1}
-                    >
-                      {calories > 0 ? `${calories}` : '–'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Daily macro breakdown */}
-          <View
-            className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-3"
-            testID="diary-macro-details"
-          >
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                Macros
-              </Text>
-              {dailyMacroSummary.unknownEntries > 0 ? (
-                <Text className="text-xs text-amber-600 dark:text-amber-300">
-                  {formatMacroValue(dailyMacroSummary.unknownGrams)}g unknown
+      {diarySummaryPage !== 'calories' && (
+        <View
+          testID="diary-summary-detail-swipe-area"
+          {...(Platform.OS === 'web' ? {} : diarySummarySwipeResponder.panHandlers)}
+          {...diarySummaryWebMouseHandlers}
+        >
+          {diarySummaryPage === 'weekly' && (
+            /* Weekly overview strip */
+            <View
+              className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-3 py-2"
+              testID="diary-weekly-details"
+            >
+              <View className="flex-row items-center justify-between px-1 mb-2">
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                  Weekly average
                 </Text>
-              ) : (
-                <Text className="text-xs text-gray-400">
-                  7-day avg {formatMacroLine(weeklyMacroAverages)}
-                </Text>
-              )}
-            </View>
-
-            {dailyMacroSummary.knownEntries === 0 ? (
-              <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-3">
-                <Text className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                  Unknown
-                </Text>
-                <Text className="text-xs text-amber-700 dark:text-amber-200 mt-0.5">
-                  {formatMacroValue(dailyMacroSummary.unknownGrams)}g logged without macro data.
-                </Text>
-                <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Add foods with protein, carbs, and fat to see known macros.
+                <Text className="text-xs text-gray-500 dark:text-gray-400">
+                  {formatEnergy(weeklyAverage, units)}/day
+                  {targetCalories !== null && (
+                    <>
+                      {' · '}
+                      <Text
+                        className={
+                          weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                            ? 'text-red-500'
+                            : 'text-emerald-600'
+                        }
+                      >
+                        {weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                          ? `${formatEnergy(weeklyTargetDelta, units)} over`
+                          : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
+                      </Text>
+                    </>
+                  )}
                 </Text>
               </View>
-            ) : (
-              <>
-                <View className="h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row mb-3">
-                  {MACRO_CONFIG.map((macro) => (
-                    <View
-                      key={macro.key}
-                      className={macro.bg}
-                      style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
-                    />
-                  ))}
-                </View>
-                <View className="flex-row">
-                  {MACRO_CONFIG.map((macro, idx) => {
-                    const target = currentTarget?.[macro.targetKey] ?? null;
-                    const targetPct = macroTargetPercentages?.[macro.key] ?? null;
-                    const targetMode = currentTarget?.macroTargetMode ?? 'grams';
-                    const comparisonValue =
-                      targetMode === 'grams'
-                        ? comparableMacroTotals[macro.key]
-                        : dailyMacroSummary.percentages[macro.key];
-                    return (
-                      <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
-                        <View className="flex-row items-center mb-0.5">
+              <View className="flex-row">
+                {weeklyNetTotals.map(({ date, calories }) => {
+                  const isSelected = date === selectedDate;
+                  const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
+                  const dailyTargetProgress =
+                    targetCalories !== null
+                      ? getCalorieTargetProgress(calories, targetCalories)
+                      : null;
+                  const dailyBarClass =
+                    dailyTargetProgress !== null
+                      ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
+                      : isSelected
+                        ? 'bg-emerald-500'
+                        : 'bg-emerald-200';
+                  const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+                    weekday: 'narrow',
+                  });
+                  return (
+                    <TouchableOpacity
+                      key={date}
+                      className="flex-1 items-center"
+                      onPress={() => navigateToDate(date)}
+                      activeOpacity={0.6}
+                    >
+                      <Text
+                        className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
+                      >
+                        {dayLetter}
+                      </Text>
+                      <View
+                        style={{ height: 28, width: 16 }}
+                        className="bg-gray-100 dark:bg-gray-700 rounded-sm my-1 justify-end overflow-hidden"
+                      >
+                        {barHeight > 0 && (
                           <View
-                            className="w-2 h-2 rounded-full mr-1.5"
-                            style={{ backgroundColor: macro.color }}
+                            style={{ height: barHeight, width: '100%' }}
+                            className={dailyBarClass}
                           />
-                          <Text className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                            {macro.label}
+                        )}
+                      </View>
+                      <Text
+                        className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300 dark:text-gray-500'}`}
+                        numberOfLines={1}
+                      >
+                        {calories > 0 ? `${calories}` : '–'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {diarySummaryPage === 'macros' && (
+            /* Daily macro breakdown */
+            <View
+              className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-3"
+              testID="diary-macro-details"
+            >
+              <View className="flex-row items-center justify-between mb-2">
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                  Macros
+                </Text>
+                {dailyMacroSummary.unknownEntries > 0 ? (
+                  <Text className="text-xs text-amber-600 dark:text-amber-300">
+                    {formatMacroValue(dailyMacroSummary.unknownGrams)}g unknown
+                  </Text>
+                ) : (
+                  <Text className="text-xs text-gray-400">
+                    7-day avg {formatMacroLine(weeklyMacroAverages)}
+                  </Text>
+                )}
+              </View>
+
+              {dailyMacroSummary.knownEntries === 0 ? (
+                <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-3">
+                  <Text className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                    Unknown
+                  </Text>
+                  <Text className="text-xs text-amber-700 dark:text-amber-200 mt-0.5">
+                    {formatMacroValue(dailyMacroSummary.unknownGrams)}g logged without macro data.
+                  </Text>
+                  <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Add foods with protein, carbs, and fat to see known macros.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <View className="h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row mb-3">
+                    {MACRO_CONFIG.map((macro) => (
+                      <View
+                        key={macro.key}
+                        className={macro.bg}
+                        style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
+                      />
+                    ))}
+                  </View>
+                  <View className="flex-row">
+                    {MACRO_CONFIG.map((macro, idx) => {
+                      const target = currentTarget?.[macro.targetKey] ?? null;
+                      const targetPct = macroTargetPercentages?.[macro.key] ?? null;
+                      const targetMode = currentTarget?.macroTargetMode ?? 'grams';
+                      const comparisonValue =
+                        targetMode === 'grams'
+                          ? comparableMacroTotals[macro.key]
+                          : dailyMacroSummary.percentages[macro.key];
+                      return (
+                        <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
+                          <View className="flex-row items-center mb-0.5">
+                            <View
+                              className="w-2 h-2 rounded-full mr-1.5"
+                              style={{ backgroundColor: macro.color }}
+                            />
+                            <Text className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                              {macro.label}
+                            </Text>
+                          </View>
+                          <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
+                            {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
+                          </Text>
+                          <Text className="text-xs text-gray-400">
+                            {dailyMacroSummary.percentages[macro.key]}%
+                            {targetMode === 'percentage' && targetPct !== null
+                              ? ` · ${comparisonValue}% of ${targetPct}% target`
+                              : target !== null
+                                ? ` · ${formatMacroValue(comparisonValue)}/${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
+                                : ''}
                           </Text>
                         </View>
-                        <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
-                          {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
-                        </Text>
-                        <Text className="text-xs text-gray-400">
-                          {dailyMacroSummary.percentages[macro.key]}%
-                          {targetMode === 'percentage' && targetPct !== null
-                            ? ` · ${comparisonValue}% of ${targetPct}% target`
-                            : target !== null
-                              ? ` · ${formatMacroValue(comparisonValue)}/${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
-                              : ''}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-                {dailyMacroSummary.unknownEntries > 0 && (
-                  <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-2.5 mt-3">
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center">
-                        <View className="w-2 h-2 rounded-full mr-1.5 bg-amber-500" />
-                        <Text className="text-xs text-amber-700 dark:text-amber-200 font-semibold">
-                          Unknown
+                      );
+                    })}
+                  </View>
+                  {dailyMacroSummary.unknownEntries > 0 && (
+                    <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-2.5 mt-3">
+                      <View className="flex-row items-center justify-between">
+                        <View className="flex-row items-center">
+                          <View className="w-2 h-2 rounded-full mr-1.5 bg-amber-500" />
+                          <Text className="text-xs text-amber-700 dark:text-amber-200 font-semibold">
+                            Unknown
+                          </Text>
+                        </View>
+                        <Text className="text-sm text-amber-800 dark:text-amber-100 font-semibold">
+                          {formatMacroValue(dailyMacroSummary.unknownGrams)}g
                         </Text>
                       </View>
-                      <Text className="text-sm text-amber-800 dark:text-amber-100 font-semibold">
-                        {formatMacroValue(dailyMacroSummary.unknownGrams)}g
+                      <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        Excluded from macro totals
+                        {currentTarget?.macroTargetMode === 'grams'
+                          ? ' and split evenly for gram target comparison.'
+                          : '.'}
                       </Text>
                     </View>
-                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Excluded from macro totals
-                      {currentTarget?.macroTargetMode === 'grams'
-                        ? ' and split evenly for gram target comparison.'
-                        : '.'}
-                    </Text>
-                  </View>
-                )}
-                <Text className="text-xs text-gray-400 mt-2">
-                  7-day avg {formatMacroLine(weeklyMacroAverages)}
-                </Text>
-              </>
-            )}
-          </View>
-        </>
+                  )}
+                  <Text className="text-xs text-gray-400 mt-2">
+                    7-day avg {formatMacroLine(weeklyMacroAverages)}
+                  </Text>
+                </>
+              )}
+            </View>
+          )}
+        </View>
       )}
 
       {/* Meal sections */}
@@ -3089,68 +3136,87 @@ export default function DiaryScreen() {
             </View>
           )}
 
-          {showDiaryDetails && (
-            <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-1.5 px-1">
-                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                  Saved Meals
-                </Text>
-                <TouchableOpacity
-                  onPress={() => openMealCombosModal('edit')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text className="text-xs text-emerald-500 font-medium">+ New</Text>
-                </TouchableOpacity>
-              </View>
-              {enrichedCombos.length === 0 ? (
-                <TouchableOpacity
-                  onPress={() => openMealCombosModal('edit')}
-                  className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-4 items-center"
-                  activeOpacity={0.6}
-                >
-                  <Text className="text-gray-300 dark:text-gray-500 text-sm">
-                    Save a meal combo for one-tap logging
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {enrichedCombos.map((combo) => (
-                      <TouchableOpacity
-                        key={combo.id}
-                        onPress={() => openLogCombo(combo)}
-                        className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-3 py-2.5 mr-2"
-                        style={{ width: 148 }}
-                        activeOpacity={0.6}
-                        accessibilityLabel={`Log ${combo.name}`}
-                      >
-                        <Text
-                          className="text-gray-900 dark:text-gray-50 font-semibold text-sm"
-                          numberOfLines={1}
-                        >
-                          {combo.name}
-                        </Text>
-                        <Text className="text-gray-400 text-xs mt-0.5">
-                          {formatEnergy(combo.totalCalories, units)} · {combo.items.length} item
-                          {combo.items.length !== 1 ? 's' : ''}
-                        </Text>
-                        <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
-                          Tap to log ↗
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+          <Text className="text-sm font-bold text-gray-700 dark:text-gray-200 mb-1 px-1">
+            Quick Add
+          </Text>
+
+          <View className="mb-3" testID="quick-add-saved-meals-category">
+            <TouchableOpacity
+              onPress={() => setShowSavedMealsStrip((visible) => !visible)}
+              className="flex-row items-center justify-between mb-1.5 px-1 py-1"
+              accessibilityRole="button"
+              accessibilityLabel={`${showSavedMealsStrip ? 'Collapse' : 'Expand'} Saved Meals`}
+              accessibilityState={{ expanded: showSavedMealsStrip }}
+            >
+              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                Saved Meals
+              </Text>
+              <Text className="text-xs text-emerald-500 font-semibold">
+                {showSavedMealsStrip ? 'Hide' : 'Show'}
+              </Text>
+            </TouchableOpacity>
+            {showSavedMealsStrip && (
+              <>
+                <View className="flex-row justify-end mb-1.5 px-1">
                   <TouchableOpacity
-                    onPress={() => openMealCombosModal('list')}
-                    className="mt-2"
+                    onPress={() => openMealCombosModal('edit')}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Create saved meal"
                   >
-                    <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
+                    <Text className="text-xs text-emerald-500 font-medium">+ New</Text>
                   </TouchableOpacity>
-                </>
-              )}
-            </View>
-          )}
+                </View>
+                {enrichedCombos.length === 0 ? (
+                  <TouchableOpacity
+                    onPress={() => openMealCombosModal('edit')}
+                    className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-4 items-center"
+                    activeOpacity={0.6}
+                  >
+                    <Text className="text-gray-300 dark:text-gray-500 text-sm">
+                      Save a meal combo for one-tap logging
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      {enrichedCombos.map((combo) => (
+                        <TouchableOpacity
+                          key={combo.id}
+                          onPress={() => openLogCombo(combo)}
+                          className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-3 py-2.5 mr-2"
+                          style={{ width: 148 }}
+                          activeOpacity={0.6}
+                          accessibilityLabel={`Log ${combo.name}`}
+                        >
+                          <Text
+                            className="text-gray-900 dark:text-gray-50 font-semibold text-sm"
+                            numberOfLines={1}
+                          >
+                            {combo.name}
+                          </Text>
+                          <Text className="text-gray-400 text-xs mt-0.5">
+                            {formatEnergy(combo.totalCalories, units)} · {combo.items.length} item
+                            {combo.items.length !== 1 ? 's' : ''}
+                          </Text>
+                          <Text className="text-emerald-500 text-xs mt-1.5 font-medium">
+                            Tap to log ↗
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                    <TouchableOpacity
+                      onPress={() => openMealCombosModal('list')}
+                      className="mt-2"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </>
+            )}
+          </View>
 
           {quickAddFoods.length > 0 && (
             <View className="mb-3" testID="quick-add-food-strip">
@@ -3158,11 +3224,11 @@ export default function DiaryScreen() {
                 onPress={() => setShowQuickAddFoodStrip((visible) => !visible)}
                 className="flex-row items-center justify-between mb-1.5 px-1 py-1"
                 accessibilityRole="button"
-                accessibilityLabel={`${showQuickAddFoodStrip ? 'Collapse' : 'Expand'} Quick Add`}
+                accessibilityLabel={`${showQuickAddFoodStrip ? 'Collapse' : 'Expand'} Quick Add foods`}
                 accessibilityState={{ expanded: showQuickAddFoodStrip }}
               >
                 <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                  Quick Add
+                  Foods
                 </Text>
                 <Text className="text-xs text-emerald-500 font-semibold">
                   {showQuickAddFoodStrip ? 'Hide' : 'Show'}

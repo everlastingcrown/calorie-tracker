@@ -51,10 +51,10 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Review progress',
     description:
-      'Diary details show daily and seven-day energy and macro information. History provides weekly summaries and longer trends based on entries stored on your device.',
+      'Diary summary pages show daily and seven-day energy and macro information. History provides weekly summaries and longer trends based on entries stored on your device.',
     steps: [
       'Use the date controls in Diary to review or log another day.',
-      'Open Diary details for the weekly average and nutrition breakdown.',
+      'Swipe the calorie summary on Diary for the weekly average and nutrition breakdown.',
       'Open History to compare days, move between weeks, and review trends.',
     ],
   },

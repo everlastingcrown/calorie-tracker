@@ -1,0 +1,19 @@
+appId: com.calorietracker.app
+---
+- clearState
+- launchApp
+- assertVisible: 'Quick Add'
+- assertVisible: 'Saved Meals'
+- tapOn: 'Expand Saved Meals'
+- assertVisible: '+ New'
+- tapOn: 'Collapse Saved Meals'
+- swipe:
+    start: '80%, 18%'
+    end: '20%, 18%'
+    duration: 500
+- assertVisible: 'Weekly average'
+- swipe:
+    start: '80%, 20%'
+    end: '20%, 20%'
+    duration: 500
+- assertVisible: 'Macros'
