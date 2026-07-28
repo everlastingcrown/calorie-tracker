@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { sha256HexBytes } from '@/services/food-database/sha256';
 import {
+  foodSeedVersionsNewestFirst,
   FoodSeedVersionService,
   isFoodSeedVersionSupported,
   latestVerifiedFoodSeedVersion,
@@ -68,6 +69,14 @@ describe('FoodSeedVersionService', () => {
     expect(verifiedFoodSeedVersions(index).map((version) => version.versionId)).not.toContain(
       '2.0.0+20260719T102949Z'
     );
+  });
+
+  it('keeps unverified releases visible when listing all versions', () => {
+    expect(foodSeedVersionsNewestFirst(index).map((version) => version.versionId)).toEqual([
+      '2.0.0+20260719T102949Z',
+      '2.0.0+20260719T091437Z',
+      '1.4.0+20260701T080000Z',
+    ]);
   });
 
   it('keeps an explicit verified selection and falls back when it disappears', () => {

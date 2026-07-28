@@ -119,8 +119,12 @@ function compareVersionsNewestFirst(a: FoodSeedVersion, b: FoodSeedVersion): num
   return b.versionId.localeCompare(a.versionId);
 }
 
+export function foodSeedVersionsNewestFirst(index: FoodSeedVersionIndex): FoodSeedVersion[] {
+  return [...index.versions].sort(compareVersionsNewestFirst);
+}
+
 export function verifiedFoodSeedVersions(index: FoodSeedVersionIndex): FoodSeedVersion[] {
-  return index.versions.filter((version) => version.verified).sort(compareVersionsNewestFirst);
+  return foodSeedVersionsNewestFirst(index).filter((version) => version.verified);
 }
 
 export function latestVerifiedFoodSeedVersion(index: FoodSeedVersionIndex): FoodSeedVersion | null {
