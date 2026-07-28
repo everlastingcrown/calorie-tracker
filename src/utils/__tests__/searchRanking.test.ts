@@ -207,6 +207,75 @@ describe('rankFoods', () => {
 
     expect(ranked.map((food) => food.id)).toEqual(['exact', 'local-prefix']);
   });
+
+  it('ranks the higher-quality branded Open Food Facts nut bar first without hiding either row', () => {
+    const hillcrest = makeFood(
+      'openfoodfacts-4088700238523',
+      'NUT BARS ALMONDS, CASHEWS & CRANBERRIES',
+      {
+        source: 'openfoodfacts',
+        brandName: 'Hillcrest',
+        barcode: '4088700238523',
+        quality: 'high',
+      }
+    );
+    const unbranded = makeFood(
+      'openfoodfacts-26329260',
+      'NUT BARS ALMONDS, CASHEWS & CRANBERRIES',
+      {
+        source: 'openfoodfacts',
+        brandName: null,
+        barcode: '26329260',
+        quality: 'low',
+      }
+    );
+
+    const ranked = rankFoods(
+      [unbranded, hillcrest],
+      new Map(),
+      'NUT BARS ALMONDS, CASHEWS & CRANBERRIES'
+    );
+
+    expect(ranked.map((food) => food.id)).toEqual([
+      'openfoodfacts-4088700238523',
+      'openfoodfacts-26329260',
+    ]);
+    expect(ranked).toHaveLength(2);
+  });
+
+  it('uses source-authored quality generically for another duplicate pair', () => {
+    const lowQuality = makeFood('low', 'Fruit and nut bar', {
+      source: 'openfoodfacts',
+      brandName: 'Value Foods',
+      quality: 'low',
+    });
+    const highQuality = makeFood('high', 'Fruit and nut bar', {
+      source: 'openfoodfacts',
+      brandName: 'Orchard Foods',
+      quality: 'high',
+    });
+
+    const ranked = rankFoods([lowQuality, highQuality], new Map(), 'fruit and nut bar');
+
+    expect(ranked.map((food) => food.id)).toEqual(['high', 'low']);
+  });
+
+  it('prefers a populated brand when relevance and quality are otherwise equal', () => {
+    const unbranded = makeFood('unbranded', 'Crunchy peanut bar', {
+      source: 'openfoodfacts',
+      quality: 'medium',
+    });
+    const branded = makeFood('branded', 'Crunchy peanut bar', {
+      source: 'openfoodfacts',
+      brandName: 'Acme',
+      quality: 'medium',
+    });
+
+    expect(rankFoods([unbranded, branded], new Map(), 'crunchy peanut bar')).toEqual([
+      branded,
+      unbranded,
+    ]);
+  });
 });
 
 describe('computeCountryBoost', () => {

@@ -291,6 +291,13 @@ describe('FoodRepository', () => {
         expect.stringContaining("WHEN 'user' THEN 0"),
         expect.any(Array)
       );
+      const searchSql = (mockDb.getAllSync as jest.Mock).mock.calls[0][0] as string;
+      expect(searchSql).toContain("WHEN 'high' THEN 0");
+      expect(searchSql).toContain("trim(COALESCE(f.brand_name, '')) != ''");
+      expect(searchSql.indexOf("WHEN 'high' THEN 0")).toBeLessThan(searchSql.indexOf('bm25'));
+      expect(searchSql.indexOf("trim(COALESCE(f.brand_name, '')) != ''")).toBeLessThan(
+        searchSql.indexOf('bm25')
+      );
       expect(mockDb.getAllSync).toHaveBeenCalledWith(
         expect.stringContaining('ORDER BY MAX(created_at) DESC'),
         expect.any(Array)

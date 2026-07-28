@@ -148,7 +148,7 @@ test.describe('Diary entry editing', () => {
 
     await editFoodSearch.fill('');
     const alternative = page.getByRole('button', {
-      name: /use edit large library candidate 020/i,
+      name: /use edit large library candidate 021/i,
     });
     // Similarity ranking scores the full library before rendering suggestions.
     // Keep the interaction SLA below separate from the asynchronous ranking wait.
