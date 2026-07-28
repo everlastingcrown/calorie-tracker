@@ -53,7 +53,7 @@ test.describe('Meal templates', () => {
 
     await page.goto('/');
     await openTemplatesFromRadial(page);
-    await expect(page.getByText('Saved Meals')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Saved Meals', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^log radial breakfast$/i }).click();
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 

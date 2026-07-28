@@ -38,7 +38,9 @@ test.describe('Diary information density', () => {
     ).toBeVisible();
   });
 
-  test('keeps secondary diary details collapsed until requested', async ({ page }) => {
+  test('swipes through calorie summaries and keeps saved meals under Quick Add', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     await expect(page.getByText('Today').first()).toBeVisible();
@@ -69,39 +71,42 @@ test.describe('Diary information density', () => {
 
     await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Saved Meals')).toHaveCount(0);
+    await expect(page.getByText('Saved Meals')).toBeVisible();
+    await expect(page.getByRole('button', { name: /expand saved meals/i })).toBeVisible();
     await expect(page.getByTestId('home-nutrition-summary-card')).toHaveCount(0);
     await expect(page.getByText(/^Details$/)).toHaveCount(0);
 
-    const detailsBar = page.getByTestId('diary-details-drag-bar');
-    await expect(detailsBar).toBeVisible();
+    const summary = page.getByTestId('diary-summary-swipe-area');
+    const summaryBox = await summary.boundingBox();
+    if (!summaryBox) throw new Error('Diary summary was not measurable');
 
-    const dragBox = await detailsBar.boundingBox();
-    if (!dragBox) throw new Error('Diary details drag bar was not measurable');
-
-    const dragX = dragBox.x + dragBox.width / 2;
-    const dragY = dragBox.y + dragBox.height / 2;
-    await page.mouse.move(dragX, dragY);
+    const summaryY = summaryBox.y + summaryBox.height / 2;
+    await page.mouse.move(summaryBox.x + summaryBox.width * 0.8, summaryY);
     await page.mouse.down();
-    await page.mouse.move(dragX, dragY + 56, { steps: 6 });
+    await page.mouse.move(summaryBox.x + summaryBox.width * 0.2, summaryY, { steps: 6 });
     await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toBeVisible();
-    await expect(page.getByText('Macros', { exact: true })).toBeVisible();
-    await expect(page.getByText('Saved Meals')).toBeVisible();
+    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveCount(0);
 
-    const expandedDragBox = await detailsBar.boundingBox();
-    if (!expandedDragBox) throw new Error('Expanded diary details drag bar was not measurable');
+    const detail = page.getByTestId('diary-summary-detail-swipe-area');
+    const detailBox = await detail.boundingBox();
+    if (!detailBox) throw new Error('Diary summary detail was not measurable');
 
-    const expandedDragX = expandedDragBox.x + expandedDragBox.width / 2;
-    const expandedDragY = expandedDragBox.y + expandedDragBox.height / 2;
-    await page.mouse.move(expandedDragX, expandedDragY);
+    const detailY = detailBox.y + detailBox.height / 2;
+    await page.mouse.move(detailBox.x + detailBox.width * 0.8, detailY);
     await page.mouse.down();
-    await page.mouse.move(expandedDragX, expandedDragY - 56, { steps: 6 });
+    await page.mouse.move(detailBox.x + detailBox.width * 0.2, detailY, { steps: 6 });
     await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toHaveCount(0);
-    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Saved Meals')).toHaveCount(0);
+    await expect(page.getByText('Macros', { exact: true })).toBeVisible();
+
+    const savedMeals = page.getByTestId('quick-add-saved-meals-category');
+    await savedMeals.getByRole('button', { name: /expand saved meals/i }).click();
+    await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toBeVisible();
+    await savedMeals.getByRole('button', { name: /collapse saved meals/i }).click();
+    await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toHaveCount(0);
   });
 });
