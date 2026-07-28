@@ -21,9 +21,9 @@ import {
   type BrandedFoodDatabaseProgress,
 } from '@/services/food-database';
 import {
+  foodSeedVersionsNewestFirst,
   FoodSeedVersionService,
   isFoodSeedVersionSupported,
-  verifiedFoodSeedVersions,
   type FoodSeedVersion,
 } from '@/services/food-seed/FoodSeedVersionService';
 import { useFoodStore } from '@/stores/foodStore';
@@ -50,6 +50,7 @@ interface DataSourcesScreenContentProps {
   installingSeedVersionId?: string | null;
   seedVersionError?: string | null;
   seedVersions?: FoodSeedVersion[];
+  latestVerifiedSeedVersionId?: string | null;
   selectedSeedVersionId?: string | null;
   showAllDatabases?: boolean;
   userCountryCode?: string | null;
@@ -130,8 +131,12 @@ export function scheduleDataSourcesLoad(load: () => void) {
 
 export async function loadFoodSeedVersionOptions(
   service: Pick<FoodSeedVersionService, 'fetchIndex'>
-): Promise<FoodSeedVersion[]> {
-  return verifiedFoodSeedVersions(await service.fetchIndex());
+): Promise<{ versions: FoodSeedVersion[]; latestVerifiedVersionId: string | null }> {
+  const index = await service.fetchIndex();
+  return {
+    versions: foodSeedVersionsNewestFirst(index),
+    latestVerifiedVersionId: index.latestVerified,
+  };
 }
 
 export function orderSuggestedBrandedDatabases(
@@ -165,6 +170,7 @@ export function DataSourcesScreenContent({
   installingSeedVersionId = null,
   seedVersionError = null,
   seedVersions = [],
+  latestVerifiedSeedVersionId = null,
   selectedSeedVersionId = null,
   showAllDatabases = false,
   userCountryCode,
@@ -185,6 +191,17 @@ export function DataSourcesScreenContent({
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = '#9ca3af';
+  const activeSeedVersion = seedVersions.find(
+    (version) => version.versionId === selectedSeedVersionId
+  );
+  const latestVerifiedSeedVersion = seedVersions.find(
+    (version) => version.versionId === latestVerifiedSeedVersionId && version.verified
+  );
+  const hasSeedUpdate =
+    !!activeSeedVersion &&
+    !!latestVerifiedSeedVersion &&
+    activeSeedVersion.versionId !== latestVerifiedSeedVersion.versionId &&
+    Date.parse(latestVerifiedSeedVersion.runAt) > Date.parse(activeSeedVersion.runAt);
   const installedById = new Map(installedDatabases.map((database) => [database.id, database]));
   const normalisedUserCountryCode = normaliseCountryCode(userCountryCode);
   const suggestedDatabases = normalisedUserCountryCode
@@ -242,6 +259,65 @@ export function DataSourcesScreenContent({
           <Text className="text-xs mb-2" style={{ color: mutedColor }}>
             Pin the built-in food library to a verified release.
           </Text>
+          {!loadingSeedVersions && activeSeedVersion ? (
+            <View
+              className="rounded-xl border px-3 py-3 mb-3"
+              style={{
+                borderColor: isDark ? '#047857' : '#a7f3d0',
+                backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+              }}
+              accessibilityLabel={`Active food seed version ${activeSeedVersion.versionId}`}
+            >
+              <Text
+                className="text-xs font-semibold uppercase"
+                style={{ color: isDark ? '#6ee7b7' : '#047857' }}
+              >
+                Active version
+              </Text>
+              <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
+                {activeSeedVersion.semver}
+              </Text>
+              <Text
+                className="text-xs mt-1"
+                style={{ color: labelColor }}
+                numberOfLines={2}
+                ellipsizeMode="middle"
+              >
+                {activeSeedVersion.versionId}
+              </Text>
+              <Text
+                className="text-xs font-semibold mt-2"
+                style={{ color: activeSeedVersion.verified ? '#10b981' : '#f59e0b' }}
+              >
+                {activeSeedVersion.verified ? 'Verified release' : 'Unverified release'}
+              </Text>
+            </View>
+          ) : null}
+          {!loadingSeedVersions && !activeSeedVersion && seedVersions.length > 0 ? (
+            <Text className="text-sm mb-3" style={{ color: labelColor }}>
+              Active version details are unavailable.
+            </Text>
+          ) : null}
+          {hasSeedUpdate ? (
+            <View
+              className="rounded-xl border px-3 py-3 mb-3"
+              style={{
+                borderColor: isDark ? '#1d4ed8' : '#bfdbfe',
+                backgroundColor: isDark ? '#172554' : '#eff6ff',
+              }}
+              accessibilityLabel={`Verified food seed update available ${latestVerifiedSeedVersion.versionId}`}
+            >
+              <Text
+                className="text-sm font-semibold"
+                style={{ color: isDark ? '#93c5fd' : '#1d4ed8' }}
+              >
+                Verified update available
+              </Text>
+              <Text className="text-xs mt-1" style={{ color: labelColor }}>
+                Version {latestVerifiedSeedVersion.semver} is ready to use.
+              </Text>
+            </View>
+          ) : null}
           {loadingSeedVersions ? (
             <Text className="text-sm" style={{ color: labelColor }}>
               Loading verified versions...
@@ -256,22 +332,41 @@ export function DataSourcesScreenContent({
             const selected = version.versionId === selectedSeedVersionId;
             const supported = isFoodSeedVersionSupported(version);
             const installing = version.versionId === installingSeedVersionId;
+            const selectable = version.verified && supported;
             return (
               <View
                 key={version.versionId}
                 className="border-t py-3"
                 style={{ borderColor: cardStyle.borderColor }}
               >
-                <View className="flex-row items-start justify-between">
-                  <Text className="text-sm font-semibold" style={{ color: titleColor }}>
-                    Version {version.semver}
-                  </Text>
-                  <Text
-                    className="text-xs font-semibold"
-                    style={{ color: supported ? '#059669' : '#dc2626' }}
-                  >
-                    {supported ? 'Compatible' : 'Requires newer app'}
-                  </Text>
+                <View className="flex-row items-start justify-between gap-2">
+                  <View className="flex-1">
+                    <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                      Version {version.semver}
+                    </Text>
+                    <Text
+                      className="text-xs mt-1"
+                      style={{ color: mutedColor }}
+                      numberOfLines={2}
+                      ellipsizeMode="middle"
+                    >
+                      {version.versionId}
+                    </Text>
+                  </View>
+                  <View className="items-end">
+                    <Text
+                      className="text-xs font-semibold"
+                      style={{ color: version.verified ? '#059669' : '#d97706' }}
+                    >
+                      {version.verified ? 'Verified' : 'Unverified'}
+                    </Text>
+                    <Text
+                      className="text-xs font-semibold mt-1"
+                      style={{ color: supported ? '#059669' : '#dc2626' }}
+                    >
+                      {supported ? 'Compatible' : 'Requires newer app'}
+                    </Text>
+                  </View>
                 </View>
                 <Text className="text-xs mt-1" style={{ color: mutedColor }}>
                   Run {formatSeedRunAt(version.runAt)}
@@ -283,7 +378,7 @@ export function DataSourcesScreenContent({
                 </Text>
                 <Pressable
                   onPress={() => onSelectSeedVersion?.(version)}
-                  disabled={selected || !supported || installingSeedVersionId !== null}
+                  disabled={selected || !selectable || installingSeedVersionId !== null}
                   className="rounded-xl px-3 py-2 items-center border"
                   style={{
                     borderColor: supported ? '#10b981' : cardStyle.borderColor,
@@ -292,19 +387,19 @@ export function DataSourcesScreenContent({
                   accessibilityRole="button"
                   accessibilityLabel={`Use food seed ${version.versionId}`}
                   accessibilityState={{
-                    disabled: selected || !supported || installingSeedVersionId !== null,
+                    disabled: selected || !selectable || installingSeedVersionId !== null,
                     selected,
                   }}
                 >
                   <Text
                     className="text-sm font-semibold"
-                    style={{ color: selected ? '#ffffff' : supported ? '#059669' : mutedColor }}
+                    style={{ color: selected ? '#ffffff' : selectable ? '#059669' : mutedColor }}
                   >
                     {installing
                       ? 'Applying...'
                       : selected
                         ? 'Selected'
-                        : supported
+                        : selectable
                           ? 'Use this version'
                           : 'Unavailable'}
                   </Text>
@@ -678,6 +773,9 @@ export function DataSourcesScreen({
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
+  const [latestVerifiedSeedVersionId, setLatestVerifiedSeedVersionId] = useState<string | null>(
+    null
+  );
   const [loadingSeedVersions, setLoadingSeedVersions] = useState(true);
   const [installingSeedVersionId, setInstallingSeedVersionId] = useState<string | null>(null);
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
@@ -704,7 +802,9 @@ export function DataSourcesScreen({
     setLoadingSeedVersions(true);
     setSeedVersionError(null);
     try {
-      setSeedVersions(await loadFoodSeedVersionOptions(seedService));
+      const options = await loadFoodSeedVersionOptions(seedService);
+      setSeedVersions(options.versions);
+      setLatestVerifiedSeedVersionId(options.latestVerifiedVersionId);
     } catch (error) {
       setSeedVersionError(error instanceof Error ? error.message : 'Could not load seed versions.');
     } finally {
@@ -794,6 +894,7 @@ export function DataSourcesScreen({
       installingSeedVersionId={installingSeedVersionId}
       seedVersionError={seedVersionError}
       seedVersions={seedVersions}
+      latestVerifiedSeedVersionId={latestVerifiedSeedVersionId}
       selectedSeedVersionId={selectedSeedVersionId}
       showAllDatabases={showAllDatabases}
       userCountryCode={userCountryCode}

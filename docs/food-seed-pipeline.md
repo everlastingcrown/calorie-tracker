@@ -88,6 +88,15 @@ The pipeline publishes generated files as GitHub Release assets:
 The app bundles the small base seed and downloads optional branded databases at
 runtime through the Settings data-sources flow.
 
+### Version display
+
+Settings → Data Sources presents the active bundled seed in a prominent summary,
+shows an inline callout when the promoted verified release is newer, and labels
+every indexed release as verified or unverified. Full version identifiers remain
+available to assistive technology while visible identifiers are limited to two
+lines so long semver/build/hash values cannot break the row layout. Unverified or
+incompatible releases are visible for traceability but cannot be selected.
+
 ## Normalization Rules
 
 The pipeline emits app-ready `Food` records:

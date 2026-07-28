@@ -118,9 +118,14 @@ test.describe('Data sources attribution', () => {
 
     const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
     const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
+    await expect(page.getByLabel(`Active food seed version ${latestVersionId}`)).toBeVisible();
+    await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();
     await expect(latestButton).toContainText('Selected');
     await olderButton.click();
     await expect(olderButton).toContainText('Selected');
+    await expect(page.getByLabel(`Active food seed version ${olderVersionId}`)).toBeVisible();
+    await expect(page.getByText('Verified update available')).toBeVisible();
     await expect
       .poll(() =>
         page.evaluate(

@@ -159,9 +159,10 @@ describe('DataSourcesScreen', () => {
     });
     const installVersion = jest.fn();
 
-    await loadFoodSeedVersionOptions({ fetchIndex, installVersion } as never);
+    const options = await loadFoodSeedVersionOptions({ fetchIndex, installVersion } as never);
 
     expect(installVersion).not.toHaveBeenCalled();
+    expect(options).toEqual({ versions: [], latestVerifiedVersionId: null });
   });
 
   it('lists verified seed versions and allows an explicit compatible pick', () => {
@@ -243,6 +244,60 @@ describe('DataSourcesScreen', () => {
     const text = normaliseText(collectText(screen).join(' '));
     expect(text).toContain('Requires newer app');
     expect(text).toContain('Unavailable');
+  });
+
+  it('highlights the active seed, update availability, and verification of every row', () => {
+    const version = (versionId: string, semver: string, runAt: string, verified: boolean) => ({
+      versionId,
+      semver,
+      compatibility: 'compatible' as const,
+      runAt,
+      verified,
+      releaseTag: `food-seed-${versionId}`,
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: `https://example.com/${versionId}.json.gz`,
+        brandedTemplate: 'https://example.com/foods-{country}.json.gz',
+        manifest: `https://example.com/${versionId}-manifest.json`,
+        sha256: 'c'.repeat(64),
+      },
+    });
+    const latest = version('2.1.0+20260720T080000Z', '2.1.0', '2026-07-20T08:00:00.000Z', true);
+    const active = version('2.0.0+20260719T091437Z', '2.0.0', '2026-07-19T09:14:37.000Z', true);
+    const pending = version(
+      '2.2.0+sha.1234567890abcdef1234567890abcdef',
+      '2.2.0',
+      '2026-07-21T08:00:00.000Z',
+      false
+    );
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedVersions: [pending, latest, active],
+      latestVerifiedSeedVersionId: latest.versionId,
+      selectedSeedVersionId: active.versionId,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    const text = normaliseText(collectText(screen).join(' '));
+    expect(text).toContain('Active version 2.0.0');
+    expect(text).toContain('Verified update available');
+    expect(text).toContain('Version 2.1.0 is ready to use.');
+    expect(text).toContain('Unverified');
+    expect(
+      findByAccessibilityLabel(screen, `Active food seed version ${active.versionId}`)
+    ).toBeTruthy();
+
+    const pendingButton = findByAccessibilityLabel(screen, `Use food seed ${pending.versionId}`);
+    expect((pendingButton?.props as { disabled: boolean }).disabled).toBe(true);
   });
 
   it('orders the branded database matching the user country first', () => {
