@@ -439,14 +439,11 @@ export default function DiaryScreen() {
   const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
     entries: burnEntries,
-    weeklyEntries: weeklyBurnEntries,
     loadEntriesForDate: loadBurnEntriesForDate,
     prefetchEntriesForDate: prefetchBurnEntriesForDate,
     addEntry: addBurnEntry,
     updateEntry: updateBurnEntry,
     removeEntry: removeBurnEntry,
-    loadWeeklyData: loadWeeklyBurnData,
-    prefetchWeeklyData: prefetchWeeklyBurnData,
   } = useBurnStore();
   const {
     entries,
@@ -697,7 +694,6 @@ export default function DiaryScreen() {
         loadEntriesForDate(date);
         loadBurnEntriesForDate(date);
         loadWeeklyData(date);
-        loadWeeklyBurnData(date);
         loadCurrentTarget(date);
         if (includeStaticData) {
           loadFrequentAndRecent();
@@ -726,7 +722,6 @@ export default function DiaryScreen() {
       loadEntriesForDate,
       loadBurnEntriesForDate,
       loadWeeklyData,
-      loadWeeklyBurnData,
       loadCurrentTarget,
       loadFavorites,
       loadFoodsByIds,
@@ -761,16 +756,9 @@ export default function DiaryScreen() {
       prefetchEntriesForDate(date);
       prefetchBurnEntriesForDate(date);
       prefetchWeeklyData(date);
-      prefetchWeeklyBurnData(date);
       prefetchCurrentTarget(date);
     },
-    [
-      prefetchBurnEntriesForDate,
-      prefetchCurrentTarget,
-      prefetchEntriesForDate,
-      prefetchWeeklyBurnData,
-      prefetchWeeklyData,
-    ]
+    [prefetchBurnEntriesForDate, prefetchCurrentTarget, prefetchEntriesForDate, prefetchWeeklyData]
   );
 
   useEffect(() => {
@@ -866,23 +854,6 @@ export default function DiaryScreen() {
     return weekDates.map((d) => ({ date: d, calories: calMap.get(d) ?? 0 }));
   }, [weeklyEntries, foodMap, weekDates]);
 
-  const weeklyNetTotals = useMemo(() => {
-    const burnMap = new Map<string, number>();
-    for (const d of weekDates) burnMap.set(d, 0);
-    for (const entry of weeklyBurnEntries) {
-      if (isSyncedBurnChild(entry, weeklyBurnEntries)) continue;
-      burnMap.set(
-        entry.date,
-        (burnMap.get(entry.date) ?? 0) +
-          Math.round(getDisplayBurnCalories(entry, maintenanceCalories))
-      );
-    }
-    return weeklyTotals.map(({ date, calories }) => ({
-      date,
-      calories: calories - (burnMap.get(date) ?? 0),
-    }));
-  }, [weeklyBurnEntries, weeklyTotals, weekDates, maintenanceCalories]);
-
   const dailyMacroSummary = useMemo(
     () =>
       getMacroSummaryForEntries(
@@ -911,13 +882,15 @@ export default function DiaryScreen() {
   );
 
   const maxWeeklyCal = useMemo(
-    () => Math.max(...weeklyNetTotals.map((w) => Math.max(w.calories, 0)), targetCalories ?? 0, 1),
-    [weeklyNetTotals, targetCalories]
+    () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
+    [weeklyTotals, targetCalories]
   );
 
   const weeklyAverage = useMemo(
-    () => getWeeklyAverageCalories(weeklyNetTotals.map((w) => w.calories)),
-    [weeklyNetTotals]
+    // Include all seven local calendar days, including missing days as zero,
+    // so this average is the arithmetic mean of the intake totals shown in the diary.
+    () => getWeeklyAverageCalories(weeklyTotals.map((w) => w.calories)),
+    [weeklyTotals]
   );
   const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
   const hasDiaryEntries = enrichedEntries.length > 0;
@@ -1345,7 +1318,6 @@ export default function DiaryScreen() {
       } else {
         addBurnEntry(entry);
       }
-      loadWeeklyBurnData(selectedDate);
     } catch (error) {
       showDatabaseError(error, 'Could not save exercise. Please try again.');
       return;
@@ -1380,7 +1352,6 @@ export default function DiaryScreen() {
     const doDelete = () => {
       try {
         removeBurnEntry(id);
-        loadWeeklyBurnData(selectedDate);
       } catch (error) {
         showDatabaseError(error, 'Could not delete exercise. Please try again.');
       }
@@ -2952,7 +2923,7 @@ export default function DiaryScreen() {
                 </Text>
               </View>
               <View className="flex-row">
-                {weeklyNetTotals.map(({ date, calories }) => {
+                {weeklyTotals.map(({ date, calories }) => {
                   const isSelected = date === selectedDate;
                   const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
                   const dailyTargetProgress =

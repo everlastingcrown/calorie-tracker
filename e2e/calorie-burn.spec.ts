@@ -114,7 +114,11 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
 
-  test('keeps synced active exercise separate from current diary calories', async ({ page }) => {
+  test('keeps synced active exercise separate from daily and weekly diary calories', async ({
+    page,
+  }) => {
+    const dailyIntakeCalories = 500;
+
     await page.addInitScript(() => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -169,7 +173,9 @@ test.describe('Calorie burn manual entry', () => {
 
     await page.goto('/');
 
-    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('500');
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText(
+      String(dailyIntakeCalories)
+    );
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
     await expect(page.getByText(/500 kcal\s+intake/)).toBeVisible();
     await expect(page.getByText(/180 kcal\s+exercise/)).toBeVisible();
@@ -177,6 +183,11 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('320 kcal net')).toHaveCount(0);
     await expect(page.getByText('Garmin Health Connect calories')).toBeVisible();
     await expect(page.getByText('Synced from Garmin Health Connect')).toBeVisible();
+
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
+    await expect(
+      page.getByText(new RegExp(`${Math.round(dailyIntakeCalories / 7)} kcal/day`))
+    ).toBeVisible();
   });
 
   for (const { units, remaining, budget } of [
