@@ -720,6 +720,7 @@ test.describe('Diary food database search', () => {
             servingSizeG: 100,
             barcode: null,
             source: 'user',
+            quality: 'high',
             createdAt,
           },
           {
@@ -732,6 +733,7 @@ test.describe('Diary food database search', () => {
             servingSizeG: 118,
             barcode: null,
             source: 'usda',
+            quality: 'high',
             createdAt,
           },
         ])
