@@ -4,6 +4,12 @@ on:
   #schedule:
   #  - cron: '0 10 * * *'
   workflow_dispatch:
+    inputs:
+      publish_internal_testing:
+        description: Build a signed AAB and publish it to Google Play internal testing
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   nightly-change-check:
@@ -182,3 +188,60 @@ jobs:
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
+
+  publish-internal-testing:
+    name: Publish to Google Play internal testing
+    needs: build-release-apk
+    if: ${{ inputs.publish_internal_testing }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build production AAB and publish to internal testing
+        id: publish-internal
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          BUILD_JSON=$(npx --yes eas-cli@21.4.0 build \
+            --platform android \
+            --profile production \
+            --non-interactive \
+            --wait \
+            --json)
+          BUILD_ID=$(jq -r '.[0].id' <<< "$BUILD_JSON")
+          BUILD_URL=$(jq -r '.[0].buildDetailsPageUrl' <<< "$BUILD_JSON")
+
+          if [ -z "$BUILD_ID" ] || [ "$BUILD_ID" = "null" ]; then
+            echo "EAS did not return a build ID."
+            exit 1
+          fi
+
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "build_url=$BUILD_URL" >> "$GITHUB_OUTPUT"
+
+          npx --yes eas-cli@21.4.0 submit \
+            --platform android \
+            --profile production \
+            --id "$BUILD_ID" \
+            --non-interactive \
+            --wait
+
+      - name: Add internal testing result to workflow summary
+        if: ${{ always() }}
+        env:
+          PUBLISH_OUTCOME: ${{ steps.publish-internal.outcome }}
+          BUILD_ID: ${{ steps.publish-internal.outputs.build_id }}
+          BUILD_URL: ${{ steps.publish-internal.outputs.build_url }}
+        run: |
+          {
+            echo "## Google Play internal testing"
+            echo
+            echo "| Result | Track | EAS build |"
+            echo "| --- | --- | --- |"
+            if [ -n "$BUILD_URL" ] && [ "$BUILD_URL" != "null" ]; then
+              echo "| $PUBLISH_OUTCOME | internal | [$BUILD_ID]($BUILD_URL) |"
+            else
+              echo "| $PUBLISH_OUTCOME | internal | Build did not complete |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
