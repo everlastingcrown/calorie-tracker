@@ -118,7 +118,8 @@ If Google sign-in opens but returns an OAuth error, check that the Google Cloud 
 
 ## Release
 
-Android releases use Expo Application Services (EAS) for signed preview APKs and production AABs. The GitHub Actions Android workflow is the CI guardrail that proves the native Android project still builds from a clean checkout.
+Android internal-testing releases are built and signed on GitHub-hosted runners.
+EAS profiles remain available for optional manual cloud builds.
 
 ### Android release checklist
 
@@ -168,24 +169,26 @@ gh run view <run-id> --log-failed
 
 Manual runs also expose a `publish_internal_testing` option. Leave it disabled
 for the normal APK-only build. When enabled, the workflow additionally creates a
-signed production AAB with EAS, waits for EAS Submit to publish it to the Google
-Play `internal` track, and adds the build link and submission result to the
-workflow summary.
+signed production AAB on the GitHub-hosted runner, uploads it directly to the
+Google Play `internal` track, and adds the version code and submission result to
+the workflow summary.
 
 The publishing option requires:
 
-1. A repository Actions secret named `EXPO_TOKEN`, containing an Expo access
-   token with access to the Calorie Tracker EAS project.
-2. A Google Play service account with permission to release
+1. A Play upload keystore stored as the base64-encoded
+   `ANDROID_UPLOAD_KEYSTORE_BASE64` Actions secret.
+2. Matching `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and
+   `ANDROID_UPLOAD_KEY_PASSWORD` Actions secrets.
+3. A Google Play service account with permission to release
    `com.calorietracker.app` to internal testing.
-3. That service account JSON key uploaded under the Android service credentials
-   for the Calorie Tracker project in the EAS dashboard.
-4. At least one manual upload of the app in Google Play Console before API
+4. The complete service account JSON stored as the
+   `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret.
+5. At least one manual upload of the app in Google Play Console before API
    submissions are attempted.
 
-Do not add the Expo token or Google service account JSON to the repository.
-Production EAS builds use remotely managed version codes and increment them
-automatically so repeated internal-testing uploads remain valid.
+Do not add the keystore, passwords, or Google service account JSON to the
+repository. The workflow uses its increasing GitHub run number as the Android
+version code so repeated internal-testing uploads remain valid.
 
 ### EAS build profiles
 
@@ -221,32 +224,40 @@ adb install <path-to-preview-apk>
 
 ### Android signing
 
-EAS manages Android signing credentials for cloud builds. Check the configured credentials before a release:
+GitHub Actions restores the Play upload keystore from repository secrets and
+uses it only for the production AAB build. To inspect an upload keystore
+certificate locally:
 
 ```sh
-eas credentials -p android
+keytool -list -v -keystore <upload-keystore>
 ```
 
-For Google OAuth-backed features, the Android OAuth client must match the package name `com.calorietracker.app` and the SHA-1 fingerprint for the certificate that signs the build being tested. Copy the EAS signing certificate SHA-1 into the Google Cloud Android OAuth client used for preview and production builds.
+Google Play App Signing re-signs uploaded bundles before distributing them. For
+Google OAuth-backed features, the production Android OAuth client must match
+`com.calorietracker.app` and the SHA-1 fingerprint of the app-signing
+certificate shown in Play Console, not the upload certificate.
 
 ### Submit to the Play Store
 
 Create a Google Play service account key with permission to release
-`com.calorietracker.app`, then upload the JSON key to the Android service
-credentials for the Calorie Tracker project in the EAS dashboard. The key must
-not be committed.
+`com.calorietracker.app`. Store the complete JSON document in the
+`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret for GitHub-hosted publishing.
+The key must not be committed.
 
-Submit the latest production build to the internal testing track configured in [`eas.json`](eas.json):
+Start a GitHub-hosted build and internal-testing upload with:
 
 ```sh
-eas submit --platform android --profile production
+gh workflow run build-android-debug.yml -f publish_internal_testing=true
 ```
 
-After submission, verify the Play Console internal testing release, publish it to testers, and record the build number, EAS build URL, and Play Console release URL in the release notes.
+After submission, verify the Play Console internal testing release and record
+the GitHub Actions run, version code, and Play Console release URL in the release
+notes.
 
 ### Local Android builds
 
-Local Android builds are useful for development and emergency release debugging, but cloud EAS builds are the standard release path.
+Local Android builds are useful for development and emergency release debugging.
+The manual GitHub Actions workflow is the standard internal-testing release path.
 
 Requires the Android SDK and Java 17+ to be installed locally.
 
