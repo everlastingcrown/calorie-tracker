@@ -132,13 +132,14 @@ test.describe('Quick Add Meal', () => {
     await expect(
       page.getByRole('textbox', { name: /repeat quantity for quick meal toast/i })
     ).toHaveValue('1');
-    await page.getByRole('button', { name: /remove quick meal toast from repeated meal/i }).click();
-    await expect(page.getByText(/not included · 0 servings/i)).toBeVisible();
+    await toastQuantity.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await toastQuantity.pressSequentially('0.5');
     await page.getByRole('button', { name: /add repeated meal to diary/i }).click();
 
     const breakfastSection = page.getByTestId('meal-section-breakfast');
     await expect(breakfastSection.getByText('Quick Meal Oats').first()).toBeVisible();
     await expect(breakfastSection.getByText(/270 kcal/).first()).toBeVisible();
-    await expect(breakfastSection.getByText('Quick Meal Toast')).toHaveCount(0);
+    await expect(breakfastSection.getByText('Quick Meal Toast').first()).toBeVisible();
+    await expect(breakfastSection.getByText(/0.5 serving/).first()).toBeVisible();
   });
 });
