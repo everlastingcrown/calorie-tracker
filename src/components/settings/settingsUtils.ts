@@ -1,0 +1,66 @@
+import type { GoogleDriveSyncStatus } from '@/services/sync/GoogleDriveSyncService';
+import type { OneDriveSyncStatus } from '@/services/sync/OneDriveSyncService';
+import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
+import type { MacroTargetMode, Target } from '@/types';
+
+export function generateId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function padTwo(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function formatExportDate(isoString: string): string {
+  const date = new Date(isoString);
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+export function formatSyncStatus(
+  status: GoogleDriveSyncStatus | OneDriveSyncStatus,
+  signedIn: boolean
+): string {
+  if (!signedIn) return 'Not connected.';
+  if (status.state === 'pending') return 'Sync pending.';
+  if (status.state === 'error') return status.lastError ?? 'Sync error.';
+  if (status.lastSyncedAt) return `Synced ${formatExportDate(status.lastSyncedAt)}.`;
+  return 'Ready to sync.';
+}
+
+export function parseOptionalMacroTarget(value: string): number | null | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = parseFloat(trimmed);
+  return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+export function parseRequiredMacroPercent(value: string): number | undefined {
+  const parsed = parseFloat(value.trim());
+  return Number.isFinite(parsed) && parsed > 0 && parsed < 100 ? parsed : undefined;
+}
+
+export function macroTargetInputsForTarget(target: Target | null, mode: MacroTargetMode) {
+  if (mode === 'percentage') {
+    return {
+      protein: target?.proteinPercent?.toString() ?? '',
+      carbs: target?.carbsPercent?.toString() ?? '',
+      fat: target?.fatPercent?.toString() ?? '',
+    };
+  }
+
+  return {
+    protein: target?.proteinG?.toString() ?? '',
+    carbs: target?.carbsG?.toString() ?? '',
+    fat: target?.fatG?.toString() ?? '',
+  };
+}
+
+export function parsePositiveNumber(value: string): number | null {
+  const parsed = parseFloat(value.trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function formatSignedDailyEnergy(value: number, units: UnitPreference): string {
+  if (value === 0) return `${formatEnergy(0, units)}/day`;
+  return `${value > 0 ? '+' : '-'}${formatEnergy(Math.abs(value), units)}/day`;
+}
