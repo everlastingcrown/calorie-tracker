@@ -61,6 +61,9 @@ test.describe('Diary date navigation', () => {
     const pickedDateLabel = diaryDateLabel(pickedDate);
 
     await page.getByRole('button', { name: /open diary date picker/i }).click();
+    if (pickedDate.getMonth() !== new Date().getMonth()) {
+      await page.getByRole('button', { name: /next month/i }).click();
+    }
     await page.getByTestId(`diary-calendar-day-${pickedDateString}`).click();
 
     await expect(page.getByTestId('diary-date-label')).toHaveText(pickedDateLabel, {
