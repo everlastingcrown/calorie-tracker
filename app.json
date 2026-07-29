@@ -43,6 +43,7 @@
           }
         }
       ],
+      "./scripts/withAndroidReleaseSigning",
       "expo-asset",
       "expo-font",
       [
