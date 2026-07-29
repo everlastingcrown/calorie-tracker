@@ -166,6 +166,27 @@ It uploads the generated APK as the `android-apk` workflow artifact. Use `gh run
 gh run view <run-id> --log-failed
 ```
 
+Manual runs also expose a `publish_internal_testing` option. Leave it disabled
+for the normal APK-only build. When enabled, the workflow additionally creates a
+signed production AAB with EAS, waits for EAS Submit to publish it to the Google
+Play `internal` track, and adds the build link and submission result to the
+workflow summary.
+
+The publishing option requires:
+
+1. A repository Actions secret named `EXPO_TOKEN`, containing an Expo access
+   token with access to the Calorie Tracker EAS project.
+2. A Google Play service account with permission to release
+   `com.calorietracker.app` to internal testing.
+3. That service account JSON key uploaded under the Android service credentials
+   for the Calorie Tracker project in the EAS dashboard.
+4. At least one manual upload of the app in Google Play Console before API
+   submissions are attempted.
+
+Do not add the Expo token or Google service account JSON to the repository.
+Production EAS builds use remotely managed version codes and increment them
+automatically so repeated internal-testing uploads remain valid.
+
 ### EAS build profiles
 
 Build profiles are defined in [`eas.json`](eas.json):
@@ -210,7 +231,10 @@ For Google OAuth-backed features, the Android OAuth client must match the packag
 
 ### Submit to the Play Store
 
-Create a Google Play service account key and save it as `google-services-account.json` in the project root. This file is gitignored and must not be committed.
+Create a Google Play service account key with permission to release
+`com.calorietracker.app`, then upload the JSON key to the Android service
+credentials for the Calorie Tracker project in the EAS dashboard. The key must
+not be committed.
 
 Submit the latest production build to the internal testing track configured in [`eas.json`](eas.json):
 
