@@ -388,7 +388,6 @@ test.describe('Meal templates', () => {
     await expect(itemQuantityInput).toHaveValue('1');
     await itemQuantityInput.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await itemQuantityInput.pressSequentially('0.5');
-    await itemQuantityInput.press('Tab');
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();

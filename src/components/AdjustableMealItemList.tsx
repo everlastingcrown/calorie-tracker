@@ -18,6 +18,7 @@ interface Props<T extends AdjustableMealItem> {
   quantityLabel: (item: T) => string;
   unitLabelPrefix: string;
   excludedContext: string;
+  onQuantityDraftChange?: (index: number, quantityStr: string | null) => void;
 }
 
 export function AdjustableMealItemList<T extends AdjustableMealItem>({
@@ -27,6 +28,7 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
   quantityLabel,
   unitLabelPrefix,
   excludedContext,
+  onQuantityDraftChange,
 }: Props<T>) {
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const itemKey = (item: T, index: number) => `${item.food.id}-${index}`;
@@ -70,19 +72,23 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
               className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-gray-50 text-center"
               style={{ width: 72 }}
               value={quantityDrafts[itemKey(item, index)] ?? item.quantityStr}
-              onChangeText={(quantityStr) =>
+              onChangeText={(quantityStr) => {
+                onQuantityDraftChange?.(index, quantityStr);
                 setQuantityDrafts((drafts) => ({
                   ...drafts,
                   [itemKey(item, index)]: quantityStr,
-                }))
-              }
+                }));
+              }}
               onBlur={() => commitQuantityDraft(item, index)}
               keyboardType="numeric"
               returnKeyType="done"
               accessibilityLabel={quantityLabel(item)}
             />
             <TouchableOpacity
-              onPress={() => updateItem(index, toggleAdjustableMealItemIncluded)}
+              onPress={() => {
+                onQuantityDraftChange?.(index, null);
+                updateItem(index, toggleAdjustableMealItemIncluded);
+              }}
               className={`ml-2 rounded-xl px-3 py-2 ${item.quantityStr === '0' ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'}`}
               accessibilityRole="button"
               accessibilityLabel={`${item.quantityStr === '0' ? `Include ${item.food.name} in` : `Remove ${item.food.name} from`} ${excludedContext}`}
@@ -103,9 +109,10 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
             {availableServingUnitOptions(item.food).map((option, optionIndex) => (
               <TouchableOpacity
                 key={option.key}
-                onPress={() =>
-                  updateItem(index, (current) => convertAdjustableMealItemUnit(current, option))
-                }
+                onPress={() => {
+                  onQuantityDraftChange?.(index, null);
+                  updateItem(index, (current) => convertAdjustableMealItemUnit(current, option));
+                }}
                 className={`px-3 py-2 rounded-xl mb-2${optionIndex > 0 ? ' ml-2' : ''}${
                   item.servingOptionKey === option.key
                     ? ' bg-emerald-500'

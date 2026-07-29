@@ -78,6 +78,15 @@ export function adjustableMealItemToGrams(item: AdjustableMealItem): number | nu
   });
 }
 
+export function applyAdjustableMealItemQuantityDrafts<T extends AdjustableMealItem>(
+  items: T[],
+  quantityDrafts: Record<number, string>
+): T[] {
+  return items.map((item, index) =>
+    quantityDrafts[index] == null ? item : { ...item, quantityStr: quantityDrafts[index] }
+  );
+}
+
 export function convertAdjustableMealItemUnit<T extends AdjustableMealItem>(
   item: T,
   option: ServingUnitOption

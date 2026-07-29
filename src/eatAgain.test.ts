@@ -7,6 +7,7 @@ import {
   toggleEatAgainItemIncluded,
 } from './eatAgain';
 import { availableServingUnitOptions } from './foodServing';
+import { applyAdjustableMealItemQuantityDrafts } from './adjustableMealItems';
 
 function food(
   id: string,
@@ -260,6 +261,14 @@ describe('handleConfirmEatAgain', () => {
     ]),
     '2026-05-10'
   );
+
+  it('applies an in-progress quantity draft before building diary entries', () => {
+    const items = selectGroupToRepeat(group).items;
+    const draftedItems = applyAdjustableMealItemQuantityDrafts(items, { 0: '42.5' });
+
+    expect(draftedItems.map((item) => item.quantityStr)).toEqual(['42.5', '100']);
+    expect(items.map((item) => item.quantityStr)).toEqual(['100', '100']);
+  });
 
   it('creates new diary entries for valid repeated items', () => {
     let nextId = 1;

@@ -137,6 +137,7 @@ import {
   type RecentMealGroup as BaseRecentMealGroup,
 } from '@/eatAgain';
 import {
+  applyAdjustableMealItemQuantityDrafts,
   adjustableMealItemFromFood,
   adjustableMealItemToGrams,
   convertAdjustableMealItemUnit,
@@ -631,6 +632,7 @@ export default function DiaryScreen() {
   const [eatAgainStep, setEatAgainStep] = useState<'pick' | 'confirm'>('pick');
   const [eatAgainFilterType, setEatAgainFilterType] = useState<EatAgainFilterType>('all');
   const [eatAgainItems, setEatAgainItems] = useState<EatAgainItem[]>([]);
+  const eatAgainQuantityDrafts = useRef<Record<number, string>>({});
   const [eatAgainTargetMealType, setEatAgainTargetMealType] = useState<MealType>('breakfast');
 
   const [showMealCombosModal, setShowMealCombosModal] = useState(false);
@@ -639,6 +641,7 @@ export default function DiaryScreen() {
   const [logComboId, setLogComboId] = useState<string | null>(null);
   const [logComboMealType, setLogComboMealType] = useState<MealType>('breakfast');
   const [logComboItems, setLogComboItems] = useState<AdjustableMealItem[]>([]);
+  const logComboQuantityDrafts = useRef<Record<number, string>>({});
   const [logComboServings, setLogComboServings] = useState('1');
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
   const [editComboName, setEditComboName] = useState('');
@@ -2341,6 +2344,7 @@ export default function DiaryScreen() {
 
   function selectGroupToRepeat(group: RecentMealGroup) {
     const selection = buildGroupToRepeatSelection(group);
+    eatAgainQuantityDrafts.current = {};
     setEatAgainItems(selection.items);
     setEatAgainTargetMealType(selection.targetMealType);
     setEatAgainStep(selection.step);
@@ -2350,7 +2354,7 @@ export default function DiaryScreen() {
   function handleConfirmEatAgain() {
     const now = new Date().toISOString();
     const entriesToAdd = buildEatAgainEntries({
-      items: eatAgainItems,
+      items: applyAdjustableMealItemQuantityDrafts(eatAgainItems, eatAgainQuantityDrafts.current),
       selectedDate,
       targetMealType: eatAgainTargetMealType,
       now,
@@ -2413,6 +2417,7 @@ export default function DiaryScreen() {
     setTemplateTargetMealType(null);
     setLogComboId(combo.id);
     setLogComboServings('1');
+    logComboQuantityDrafts.current = {};
     setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
     setLogComboMealType('breakfast');
     setMealCombosStep('log');
@@ -2422,6 +2427,7 @@ export default function DiaryScreen() {
   function openLogComboForMeal(combo: EnrichedCombo, mealType: MealType) {
     setLogComboId(combo.id);
     setLogComboServings('1');
+    logComboQuantityDrafts.current = {};
     setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
     setLogComboMealType(mealType);
     setMealCombosStep('log');
@@ -2429,7 +2435,10 @@ export default function DiaryScreen() {
 
   function handleLogCombo() {
     if (!logCombo) return;
-    const itemsToLog = logComboItems;
+    const itemsToLog = applyAdjustableMealItemQuantityDrafts(
+      logComboItems,
+      logComboQuantityDrafts.current
+    );
     if (!isLogComboServingsValid() || !hasValidMealTemplateItemQuantities(itemsToLog)) return;
     const now = new Date().toISOString();
     for (const item of itemsToLog) {
@@ -2462,6 +2471,7 @@ export default function DiaryScreen() {
     setLogComboServings(value);
     const servings = parseFloat(value);
     if (!logCombo || isNaN(servings) || servings <= 0) return;
+    logComboQuantityDrafts.current = {};
     setLogComboItems(scaleAdjustableMealItems(logCombo.items, servings));
   }
 
@@ -5348,6 +5358,13 @@ export default function DiaryScreen() {
                     quantityLabel={(item) => `Repeat quantity for ${item.food.name}`}
                     unitLabelPrefix="Repeat quantity unit"
                     excludedContext="repeated meal"
+                    onQuantityDraftChange={(index, quantityStr) => {
+                      if (quantityStr == null) {
+                        delete eatAgainQuantityDrafts.current[index];
+                      } else {
+                        eatAgainQuantityDrafts.current[index] = quantityStr;
+                      }
+                    }}
                   />
                 </ScrollView>
 
@@ -5565,6 +5582,13 @@ export default function DiaryScreen() {
                   quantityLabel={(item) => `Saved meal quantity for ${item.food.name}`}
                   unitLabelPrefix="Saved meal quantity unit"
                   excludedContext="saved meal"
+                  onQuantityDraftChange={(index, quantityStr) => {
+                    if (quantityStr == null) {
+                      delete logComboQuantityDrafts.current[index];
+                    } else {
+                      logComboQuantityDrafts.current[index] = quantityStr;
+                    }
+                  }}
                 />
 
                 <View className="border-t border-gray-100 dark:border-gray-700 pt-3 mt-2 mb-4">
