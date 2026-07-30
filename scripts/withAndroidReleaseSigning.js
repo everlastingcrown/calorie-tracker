@@ -40,6 +40,19 @@ function updateBuildGradle(contents) {
     "versionCode Integer.parseInt(System.getenv('ANDROID_VERSION_CODE') ?: '1')"
   );
 
+  if (!contents.includes("versionName System.getenv('ANDROID_VERSION_NAME')")) {
+    const versionNamePattern = /versionName "[^"]+"/;
+
+    if (!versionNamePattern.test(contents)) {
+      throw new Error('Could not find the generated Android version name');
+    }
+
+    contents = contents.replace(versionNamePattern, (versionName) => {
+      const fallbackVersionName = versionName.slice('versionName '.length);
+      return `versionName System.getenv('ANDROID_VERSION_NAME') ?: ${fallbackVersionName}`;
+    });
+  }
+
   const releaseSigningMarker = `        release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.

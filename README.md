@@ -118,8 +118,11 @@ If Google sign-in opens but returns an OAuth error, check that the Google Cloud 
 
 ## Release
 
-Android internal-testing releases are built and signed on GitHub-hosted runners.
-EAS profiles remain available for optional manual cloud builds.
+Android beta releases are built and signed on GitHub-hosted runners, then
+uploaded directly to Google Play from semantic release tags. See
+[`docs/android-release.md`](docs/android-release.md) for the tag scheme, dry-run
+procedure, credentials, and rollout path to production. EAS profiles remain
+available for optional manual cloud builds.
 
 ### Android release checklist
 
@@ -147,8 +150,11 @@ EAS profiles remain available for optional manual cloud builds.
    ```
 
 6. Build and install a signed preview APK for smoke testing.
-7. Build the production AAB and submit it to the Play Store internal testing track.
-8. Record the EAS build URLs and Play Console release notes in the GitHub release or issue thread.
+7. Run the Android release workflow in dry-run mode.
+8. Push an `android-beta-v<major>.<minor>.<patch>` tag to build and submit the
+   AAB to the Play Store beta track.
+9. Record the GitHub Actions run and Play Console release notes in the GitHub
+   release or issue thread.
 
 ### Android CI build
 
