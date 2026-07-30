@@ -32,11 +32,11 @@ npx expo run:android
 Google Drive sync and Google Fit calorie import are disabled until the app has Google OAuth client IDs in Expo config. The app reads them from `expo.extra.googleOAuth` in [`app.json`](app.json).
 
 OneDrive sync uses a Microsoft Entra public client. Register
-`com.calorietracker.app:/onedrive-oauth` as a mobile/desktop redirect URI,
-enable the `Files.ReadWrite.AppFolder` delegated Microsoft Graph permission,
-and set the application ID in `expo.extra.microsoftOAuth.clientId`. The backup
-stays in OneDrive's app-specific folder, and PKCE avoids embedding a client
-secret in the app.
+`com.github.everlastingcrown.calorietracker:/onedrive-oauth` as a mobile/desktop
+redirect URI, enable the `Files.ReadWrite.AppFolder` delegated Microsoft Graph
+permission, and set the application ID in
+`expo.extra.microsoftOAuth.clientId`. The backup stays in OneDrive's
+app-specific folder, and PKCE avoids embedding a client secret in the app.
 
 The current OAuth-backed features request these scopes:
 
@@ -51,9 +51,9 @@ The current OAuth-backed features request these scopes:
 2. In **APIs & Services > Library**, enable **Google Drive API** and **Fitness API**.
 3. In **APIs & Services > OAuth consent screen**, configure the app name, support email, developer contact email, and test users. Add the two scopes listed above. Keep the app in testing mode unless it is ready for Google verification.
 4. In **APIs & Services > Credentials**, create OAuth client IDs for each platform you need to test:
-   - **Android**: use package name `com.calorietracker.app` and the SHA-1 fingerprint for the certificate that signs the APK being tested.
+   - **Android**: use package name `com.github.everlastingcrown.calorietracker` and the SHA-1 fingerprint for the certificate that signs the APK being tested.
    - **Web application**: use this for `npx expo start --web` testing. Add the local origin you will use, such as `http://localhost:8081`, to **Authorized JavaScript origins**. Add the matching redirect URL used by Expo AuthSession for that origin to **Authorized redirect URIs**.
-   - **iOS**: use bundle ID `com.calorietracker.app` when iOS testing is needed.
+   - **iOS**: use bundle ID `com.github.everlastingcrown.calorietracker` when iOS testing is needed.
 
 Google requires the Android OAuth client to match both the Android package name and signing certificate SHA-1. Use the debug keystore SHA-1 for local debug APKs and the release/upload certificate SHA-1 for production or EAS-signed builds.
 
@@ -186,7 +186,7 @@ The publishing option requires:
 2. Matching `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and
    `ANDROID_UPLOAD_KEY_PASSWORD` Actions secrets.
 3. A Google Play service account with permission to release
-   `com.calorietracker.app` to internal testing.
+   `com.github.everlastingcrown.calorietracker` to internal testing.
 4. The complete service account JSON stored as the
    `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret.
 5. At least one manual upload of the app in Google Play Console before API
@@ -240,15 +240,15 @@ keytool -list -v -keystore <upload-keystore>
 
 Google Play App Signing re-signs uploaded bundles before distributing them. For
 Google OAuth-backed features, the production Android OAuth client must match
-`com.calorietracker.app` and the SHA-1 fingerprint of the app-signing
-certificate shown in Play Console, not the upload certificate.
+`com.github.everlastingcrown.calorietracker` and the SHA-1 fingerprint of the
+app-signing certificate shown in Play Console, not the upload certificate.
 
 ### Submit to the Play Store
 
 Create a Google Play service account key with permission to release
-`com.calorietracker.app`. Store the complete JSON document in the
-`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret for GitHub-hosted publishing.
-The key must not be committed.
+`com.github.everlastingcrown.calorietracker`. Store the complete JSON document
+in the `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret for GitHub-hosted
+publishing. The key must not be committed.
 
 Start a GitHub-hosted build and internal-testing upload with:
 

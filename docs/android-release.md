@@ -62,9 +62,10 @@ A repository administrator must configure these GitHub Actions secrets:
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
 
 The service account must be authorized in Google Play Console for
-`com.calorietracker.app`, and Google Play requires the app's initial upload to be
-completed manually before API publishing works. These are one-time out-of-band
-setup steps. Never commit the keystore, passwords, or service-account JSON.
+`com.github.everlastingcrown.calorietracker`, and Google Play requires the app's
+initial upload to be completed manually before API publishing works. These are
+one-time out-of-band setup steps. Never commit the keystore, passwords, or
+service-account JSON.
 
 ## Failed release
 

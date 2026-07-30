@@ -107,7 +107,8 @@ first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
 - Run `npm run test:calorie-widget-native` when touching `modules/calorie-widget`
   or `src/services/widget/CalorieWidget.ts`.
 - Update Maestro YAML in `.maestro/flows/` when Android-visible navigation or
-  labels change. Maestro runs against `appId: com.calorietracker.app`.
+  labels change. Maestro runs against
+  `appId: com.github.everlastingcrown.calorietracker`.
 
 ## UI and Theme Rules
 

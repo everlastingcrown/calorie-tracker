@@ -1,4 +1,4 @@
-appId: com.calorietracker.app
+appId: com.github.everlastingcrown.calorietracker
 ---
 - launchApp
 - tapOn: 'Settings'

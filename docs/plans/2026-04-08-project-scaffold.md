@@ -128,13 +128,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.calorietracker.app"
+      "bundleIdentifier": "com.github.everlastingcrown.calorietracker"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#ffffff"
       },
-      "package": "com.calorietracker.app"
+      "package": "com.github.everlastingcrown.calorietracker"
     },
     "web": {
       "bundler": "metro",

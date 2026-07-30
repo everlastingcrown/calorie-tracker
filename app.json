@@ -4,14 +4,14 @@
     "slug": "calorie-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "com.calorietracker.app",
+    "scheme": "com.github.everlastingcrown.calorietracker",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.calorietracker.app"
+      "bundleIdentifier": "com.github.everlastingcrown.calorietracker"
     },
     "android": {
-      "package": "com.calorietracker.app",
+      "package": "com.github.everlastingcrown.calorietracker",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#10b981"

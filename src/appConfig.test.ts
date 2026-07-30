@@ -1,8 +1,25 @@
 import appConfig from '../app.json';
+import {
+  GOOGLE_AUTH_NATIVE_REDIRECT_URI,
+  GOOGLE_AUTH_REDIRECT_SCHEME,
+  ONEDRIVE_AUTH_REDIRECT_PATH,
+} from './components/settings/settingsOptions';
 
 describe('Expo Android build config', () => {
-  it('keeps the Android app scheme aligned with the package name', () => {
-    expect(appConfig.expo.scheme).toBe('com.calorietracker.app');
+  it('uses the Android application ID configured for releases', () => {
+    expect(appConfig.expo.android.package).toBe('com.github.everlastingcrown.calorietracker');
+  });
+
+  it('uses the application ID for iOS and OAuth redirects', () => {
+    expect(appConfig.expo.ios.bundleIdentifier).toBe('com.github.everlastingcrown.calorietracker');
+    expect(appConfig.expo.scheme).toBe('com.github.everlastingcrown.calorietracker');
+    expect(GOOGLE_AUTH_REDIRECT_SCHEME).toBe(appConfig.expo.scheme);
+    expect(GOOGLE_AUTH_NATIVE_REDIRECT_URI).toBe(
+      'com.github.everlastingcrown.calorietracker:/oauthredirect'
+    );
+    expect(`${GOOGLE_AUTH_REDIRECT_SCHEME}:/${ONEDRIVE_AUTH_REDIRECT_PATH}`).toBe(
+      'com.github.everlastingcrown.calorietracker:/onedrive-oauth'
+    );
   });
 
   it('uses the Expo Health Connect plugin so permission requests have an activity handler', () => {

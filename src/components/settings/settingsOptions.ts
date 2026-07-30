@@ -7,7 +7,7 @@ import type { TargetCalculatorActivity, TargetCalculatorSex } from '@/utils/calo
 
 export const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
 export const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
-export const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.calorietracker.app';
+export const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.github.everlastingcrown.calorietracker';
 export const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
 export const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
 export const ONEDRIVE_SCOPES = ['openid', 'offline_access', 'Files.ReadWrite.AppFolder'];
