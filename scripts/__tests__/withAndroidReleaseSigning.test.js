@@ -5,6 +5,7 @@ const { updateBuildGradle } = require('../withAndroidReleaseSigning');
 const generatedBuildGradle = `android {
     defaultConfig {
         versionCode 1
+        versionName "1.0.0"
     }
     signingConfigs {
         debug {
@@ -33,6 +34,7 @@ describe('withAndroidReleaseSigning', () => {
     expect(result).toContain(
       "versionCode Integer.parseInt(System.getenv('ANDROID_VERSION_CODE') ?: '1')"
     );
+    expect(result).toContain('versionName System.getenv(\'ANDROID_VERSION_NAME\') ?: "1.0.0"');
     expect(result).toContain("def uploadStoreFile = System.getenv('ANDROID_UPLOAD_KEYSTORE')");
     expect(result).toContain(
       "signingConfig System.getenv('ANDROID_UPLOAD_KEYSTORE') ? signingConfigs.release : signingConfigs.debug"
