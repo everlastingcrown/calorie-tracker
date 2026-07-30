@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
+import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
+import { PlanningPromptModal } from '@/components/PlanningPromptModal';
+import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { BrandedFoodDatabaseService } from '@/services/food-database';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
@@ -32,6 +36,11 @@ import {
 } from '@/utils/historyTrends';
 import { getTrendChartPoints, getTrendChartSegments } from '@/utils/trendChart';
 import { dateOffset, localDateString } from '@/utils/date';
+import {
+  buildPlanningPrompt,
+  PLANNING_PROMPT_DETAIL_OPTIONS,
+  type PlanningPromptDetail,
+} from '@/utils/planningPrompt';
 
 type TrendPeriod = 'week' | 'month';
 
@@ -176,15 +185,19 @@ export default function HistoryScreen() {
   const [period, setPeriod] = useState<TrendPeriod>('week');
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const [weekAnchor, setWeekAnchor] = useState(today);
-  const { historyEntries, historyNutritionTotals, loadHistoryData } = useDiaryStore();
+  const [showPlanningPrompt, setShowPlanningPrompt] = useState(false);
+  const [copyConfirmation, setCopyConfirmation] = useState<string | null>(null);
+  const { historyEntries, historyNutritionTotals, loadHistoryData, getEntriesByDateRange } =
+    useDiaryStore();
   const {
     historyEntries: historyBurnEntries,
     historyCalorieTotals: historyBurnCalorieTotals,
     loadHistoryData: loadBurnHistoryData,
   } = useBurnStore();
-  const { allFoods, loadFoods } = useFoodStore();
-  const { currentTarget, loadCurrentTarget } = useTargetsStore();
+  const { allFoods, loadFoods, getFoodsByIds } = useFoodStore();
+  const { currentTarget, loadCurrentTarget, getTargetForDate } = useTargetsStore();
   const units = usePreferencesStore((state) => state.preferences.units);
+  const brandedDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -193,6 +206,12 @@ export default function HistoryScreen() {
     loadHistoryData();
     loadBurnHistoryData();
   }, [loadFoods, loadHistoryData, loadBurnHistoryData]);
+
+  useEffect(() => {
+    if (!copyConfirmation) return;
+    const timeout = setTimeout(() => setCopyConfirmation(null), 4000);
+    return () => clearTimeout(timeout);
+  }, [copyConfirmation]);
 
   const weeklySummaryDates = useMemo(() => getWeekDateRange(weekAnchor), [weekAnchor]);
   const weeklySummaryEndDate = weeklySummaryDates[weeklySummaryDates.length - 1] ?? today;
@@ -335,6 +354,55 @@ export default function HistoryScreen() {
     }
   }, [historyTotals, today]);
 
+  const copyPlanningPrompt = useCallback(
+    async (detail: PlanningPromptDetail) => {
+      const detailOption = PLANNING_PROMPT_DETAIL_OPTIONS.find((option) => option.value === detail);
+      if (!detailOption) return;
+
+      try {
+        const startDate = dateOffset(today, -(detailOption.days - 1));
+        const entries = getEntriesByDateRange(startDate, today);
+        const foods = getFoodsByIds(entries.map((entry) => entry.foodId));
+        const targetsByDate = new Map(
+          [...new Set(entries.map((entry) => entry.date))].map((date) => [
+            date,
+            getTargetForDate(date),
+          ])
+        );
+        const installedDatabases = brandedDatabaseService.getInstalledDatabases();
+        const recentSources = new Set(foods.map((food) => food.source));
+        const enabledDataSources = [
+          ...foodSourceAttributions
+            .filter((source) => source.usage === 'bundled' && source.foodCount > 0)
+            .map((source) => `${source.name} (bundled offline foods)`),
+          ...installedDatabases.map(
+            (database) =>
+              `${database.countryName} branded database (${database.source}, ${database.foodCount.toLocaleString('en-US')} foods installed offline)`
+          ),
+          ...(recentSources.has('openfoodfacts') && installedDatabases.length === 0
+            ? ['Open Food Facts']
+            : []),
+          ...(recentSources.has('user') ? ['User-created foods'] : []),
+        ];
+
+        await Clipboard.setStringAsync(
+          buildPlanningPrompt({
+            detail,
+            entries,
+            foods,
+            targetsByDate,
+            enabledDataSources,
+          })
+        );
+        setShowPlanningPrompt(false);
+        setCopyConfirmation(`${detailOption.label} AI prompt copied to clipboard`);
+      } catch {
+        Alert.alert('Copy failed', 'Unable to copy the AI prompt. Please try again.');
+      }
+    },
+    [brandedDatabaseService, getEntriesByDateRange, getFoodsByIds, getTargetForDate, today]
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900" testID="history-screen">
       <ScrollView className="flex-1" contentContainerClassName="p-4 pb-8">
@@ -352,6 +420,38 @@ export default function HistoryScreen() {
             onPress={exportCsv}
           >
             <Text className="font-semibold text-white">Export CSV</Text>
+          </Pressable>
+        </View>
+
+        {copyConfirmation ? (
+          <View
+            accessibilityRole="alert"
+            className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950"
+          >
+            <Text className="font-semibold text-emerald-800 dark:text-emerald-200">
+              {copyConfirmation}
+            </Text>
+            <Text className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+              Nothing was sent by the app. Paste it into a Chatbot only if you choose to.
+            </Text>
+          </View>
+        ) : null}
+
+        <View className="mb-4 rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+          <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+            Plan with your data
+          </Text>
+          <Text className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
+            Copy recent meals and targets into a ready-to-paste prompt. The app never sends your
+            data to a Chatbot.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open AI prompt options"
+            className="mt-4 rounded bg-emerald-600 px-4 py-3"
+            onPress={() => setShowPlanningPrompt(true)}
+          >
+            <Text className="text-center font-semibold text-white">AI Prompt</Text>
           </Pressable>
         </View>
 
@@ -584,6 +684,12 @@ export default function HistoryScreen() {
           </View>
         </View>
       </ScrollView>
+      <PlanningPromptModal
+        isDark={isDark}
+        onClose={() => setShowPlanningPrompt(false)}
+        onCopy={(detail) => void copyPlanningPrompt(detail)}
+        visible={showPlanningPrompt}
+      />
     </SafeAreaView>
   );
 }

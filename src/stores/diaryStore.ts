@@ -23,6 +23,7 @@ interface DiaryState {
   loadWeeklyData: (endDate: string) => void;
   prefetchWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
+  getEntriesByDateRange: (startDate: string, endDate: string) => DiaryEntry[];
   getLastServingForFood: (foodId: string) => LastFoodServing | null;
 }
 
@@ -233,5 +234,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
       historyLoaded: true,
     });
   },
+  getEntriesByDateRange: (startDate, endDate) =>
+    diaryEntryStorage.findByDateRange(startDate, endDate),
   getLastServingForFood: (foodId) => diaryEntryStorage.findLastServingForFood(foodId),
 }));

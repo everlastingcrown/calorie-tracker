@@ -12,6 +12,7 @@ interface FoodState {
   usageStats: Map<string, FoodUsageStat>;
   loadFoods: () => void;
   loadFoodsByIds: (ids: string[]) => void;
+  getFoodsByIds: (ids: string[]) => Food[];
   findFoodByBarcode: (barcode: string) => Food | null;
   searchFoods: (query: string, limit?: number, offset?: number) => Food[];
   addFood: (food: Food) => void;
@@ -63,6 +64,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
       };
     });
   },
+  getFoodsByIds: (ids) => foodStorage.findByIds(ids),
   findFoodByBarcode: (barcode) => foodStorage.findByBarcode(barcode),
   searchFoods: (query, limit = 40, offset = 0) => {
     return foodStorage.search(query, limit, offset);

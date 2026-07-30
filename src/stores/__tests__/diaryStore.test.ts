@@ -122,6 +122,18 @@ describe('diaryStore history data', () => {
     expect(mockDiaryRepository.findLastServingForFood).toHaveBeenCalledWith('food-1');
   });
 
+  it('loads only the requested date range for planning prompts', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const recentEntry = entry('entry-1', '2026-04-14');
+    mockDiaryRepository.findByDateRange.mockReturnValue([recentEntry]);
+
+    expect(useDiaryStore.getState().getEntriesByDateRange('2026-04-01', '2026-04-14')).toEqual([
+      recentEntry,
+    ]);
+    expect(mockDiaryRepository.findByDateRange).toHaveBeenCalledWith('2026-04-01', '2026-04-14');
+    expect(mockDiaryRepository.findAll).not.toHaveBeenCalled();
+  });
+
   it('prefetches a day without changing the selected diary date', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const prefetchedEntry = entry('entry-2', '2026-04-15');
