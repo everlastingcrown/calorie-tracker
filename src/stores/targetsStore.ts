@@ -10,6 +10,7 @@ interface TargetsState {
   targetCache: Record<string, Target | null>;
   loadCurrentTarget: (date: string) => void;
   prefetchCurrentTarget: (date: string) => void;
+  getTargetForDate: (date: string) => Target | null;
   saveTarget: (target: Target) => void;
 }
 
@@ -47,6 +48,7 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
       },
     }));
   },
+  getTargetForDate: (date) => findCurrentTarget(date),
   saveTarget: (target) => {
     targetStorage.save(target);
     refreshAndroidCalorieWidget();

@@ -142,6 +142,18 @@ describe('foodStore library foods', () => {
     expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
   });
 
+  it('returns only requested prompt foods without loading or changing the food cache', () => {
+    const useFoodStore = loadFoodStore('android');
+    const referencedFood = { ...food('user'), id: 'referenced', name: 'Oats' };
+    mockFoodRepository.findByIds.mockReturnValue([referencedFood]);
+
+    expect(useFoodStore.getState().getFoodsByIds(['referenced'])).toEqual([referencedFood]);
+    expect(mockFoodRepository.findByIds).toHaveBeenCalledWith(['referenced']);
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().allFoods).toEqual([]);
+  });
+
   it('removes a cached food without deleting storage', () => {
     const useFoodStore = loadFoodStore('android');
     const libraryFood = food('user');

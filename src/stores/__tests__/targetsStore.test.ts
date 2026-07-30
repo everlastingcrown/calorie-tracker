@@ -151,4 +151,18 @@ describe('targetsStore web persistence', () => {
     expect(useTargetsStore.getState().currentTarget).toEqual(target('current', '2026-04-14', 2200));
     expect(useTargetsStore.getState().currentTargetDate).toBe('2026-04-20');
   });
+
+  it('reads a historical target without changing the displayed target', () => {
+    const historical = target('historical', '2026-04-01', 1900);
+    const displayed = target('displayed', '2026-04-20', 2200);
+    mockTargetRows.push(historical, displayed);
+    useTargetsStore.setState({
+      currentTarget: displayed,
+      currentTargetDate: '2026-04-25',
+    });
+
+    expect(useTargetsStore.getState().getTargetForDate('2026-04-10')).toEqual(historical);
+    expect(useTargetsStore.getState().currentTarget).toEqual(displayed);
+    expect(useTargetsStore.getState().currentTargetDate).toBe('2026-04-25');
+  });
 });
