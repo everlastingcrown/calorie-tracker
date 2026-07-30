@@ -158,26 +158,29 @@ available for optional manual cloud builds.
 
 ### Android CI build
 
-The Android CI workflow is [`build-android-debug.yml`](.github/workflows/build-android-debug.yml). It runs on a nightly schedule and by manual dispatch. Scheduled runs skip when no Android-relevant files changed since the previous scheduled build.
+The Android CI workflow is [`build-android-debug.yml`](.github/workflows/build-android-debug.yml). It is currently run by manual dispatch; its retained nightly-change check skips scheduled builds when no Android-relevant files changed since the previous scheduled build.
 
-The workflow performs a clean Expo prebuild and Gradle release APK build:
+The workflow performs a clean Expo prebuild and one signed production Android App Bundle (AAB) build:
 
 ```sh
 npx expo prebuild --platform android --clean
-cd android && ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64,arm64-v8a
+cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 ```
 
-It uploads the generated APK as the `android-apk` workflow artifact. Use `gh run list` before release and inspect the latest failed run with:
+It uploads the signed AAB as the `android-internal-testing-aab` workflow artifact for 14 days. Use `gh run list` before release and inspect the latest failed run with:
 
 ```sh
 gh run view <run-id> --log-failed
 ```
 
-Manual runs also expose a `publish_internal_testing` option. Leave it disabled
-for the normal APK-only build. When enabled, the workflow additionally creates a
-signed production AAB on the GitHub-hosted runner, uploads it directly to the
-Google Play `internal` track, and adds the version code and submission result to
-the workflow summary.
+Manual runs publish this AAB to the Google Play `internal` track by default;
+set `publish_internal_testing` to `false` to retain the build artifact without
+publishing it. Build and publish are chained automatically, and publishing only
+downloads the completed AAB artifact—it does not build the app again.
+
+If a Play submission fails after the build succeeds, dispatch the workflow with
+`publish_internal_testing=true` and `artifact_run_id=<build-run-id>`. This skips
+the build and republishes the retained AAB artifact from that workflow run.
 
 The publishing option requires:
 
@@ -193,8 +196,9 @@ The publishing option requires:
    submissions are attempted.
 
 Do not add the keystore, passwords, or Google service account JSON to the
-repository. The workflow uses its increasing GitHub run number as the Android
-version code so repeated internal-testing uploads remain valid.
+repository. New builds use their increasing GitHub run number as the Android
+version code. A publish-only retry preserves the version code embedded in the
+selected AAB.
 
 ### EAS build profiles
 

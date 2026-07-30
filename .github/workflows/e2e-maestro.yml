@@ -1,9 +1,8 @@
-name: E2E (Maestro - Android)
+name: E2E (Maestro - Android) [disabled]
 
 on:
-  workflow_run:
-    workflows: ['Build Android APK']
-    types: [completed]
+  # Disabled while Android builds publish AABs only. Maestro needs an installable
+  # APK artifact, so keep this workflow manual until that test artifact returns.
   workflow_dispatch:
     inputs:
       run-id:
@@ -18,6 +17,7 @@ on:
 jobs:
   inspect-upstream-build:
     name: Inspect Upstream Android Build
+    if: ${{ false }}
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.inspect.outputs.should_run }}
