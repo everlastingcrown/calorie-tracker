@@ -38,3 +38,6 @@ google-services-account.json
 # Gradle
 .gradle
 tools/calorie-widget-android-check/build/
+
+# Local build artifacts
+build/
