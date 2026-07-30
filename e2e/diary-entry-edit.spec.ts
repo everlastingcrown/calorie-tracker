@@ -398,7 +398,7 @@ test.describe('Diary entry editing', () => {
     ).toBeVisible();
   });
 
-  test('shows brand names with branded food suggestions', async ({ page }) => {
+  test('shows brand names for branded diary rows and food suggestions', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
       const today = new Date();
@@ -430,6 +430,19 @@ test.describe('Diary entry editing', () => {
           brandName: 'Beacon Foods',
           createdAt,
         },
+        {
+          id: 'edit-generic-food',
+          name: 'Generic Chocolate Snack',
+          caloriesPer100g: 380,
+          proteinPer100g: 10,
+          carbsPer100g: 50,
+          fatPer100g: 10,
+          servingSizeG: 50,
+          barcode: null,
+          source: 'user',
+          brandName: 'Hidden Generic Brand',
+          createdAt,
+        },
       ];
 
       window.localStorage.setItem('calorie-tracker:foods', JSON.stringify(foods));
@@ -446,6 +459,16 @@ test.describe('Diary entry editing', () => {
             servingUnit: 'g',
             createdAt,
           },
+          {
+            id: 'edit-generic-entry',
+            foodId: 'edit-generic-food',
+            date: localDate,
+            mealType: 'snack',
+            quantityG: 50,
+            servingQuantity: 50,
+            servingUnit: 'g',
+            createdAt: '2026-01-01T00:01:00.000Z',
+          },
         ])
       );
     });
@@ -457,9 +480,16 @@ test.describe('Diary entry editing', () => {
       .click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.getByRole('tab', { name: /diary/i }).first().click();
+
+    const snackSection = page.getByTestId('meal-section-snack');
+    const diaryBrand = snackSection.getByText('Atlas Nutrition');
+    await expect(diaryBrand).toBeVisible();
+    await expect(diaryBrand).toHaveCSS('white-space', 'nowrap');
+    await expect(snackSection.getByText('Hidden Generic Brand')).toHaveCount(0);
+
     await page.getByRole('button', { name: /edit chocolate protein bar diary entry/i }).click();
 
-    await expect(page.getByText('Atlas Nutrition')).toBeVisible();
+    await expect(page.getByText('Atlas Nutrition', { exact: true })).toHaveCount(2);
     await expect(page.getByText('Beacon Foods')).toBeVisible();
   });
 });

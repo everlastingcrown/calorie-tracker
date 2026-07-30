@@ -3239,48 +3239,59 @@ export function DiaryScreen() {
                         )}
                       </View>
                     ) : (
-                      mealEntries.map((e, idx) => (
-                        <View
-                          key={e.id}
-                          className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
-                        >
-                          <TouchableOpacity
-                            className="flex-1 flex-row items-center"
-                            onPress={() => openEditModal(e)}
-                            activeOpacity={0.6}
-                            accessibilityLabel={`Edit ${e.food.name} diary entry`}
-                            accessibilityRole="button"
+                      mealEntries.map((e, idx) => {
+                        const displayBrand = brandedFoodDisplayBrand(e.food);
+                        return (
+                          <View
+                            key={e.id}
+                            className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
                           >
-                            <View className="flex-1 mr-3">
-                              <View className="flex-row items-center">
-                                <Text
-                                  className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
-                                  numberOfLines={1}
-                                >
-                                  {e.food.name}
+                            <TouchableOpacity
+                              className="flex-1 flex-row items-center"
+                              onPress={() => openEditModal(e)}
+                              activeOpacity={0.6}
+                              accessibilityLabel={`Edit ${e.food.name} diary entry`}
+                              accessibilityRole="button"
+                            >
+                              <View className="flex-1 mr-3">
+                                <View className="flex-row items-center">
+                                  <Text
+                                    className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
+                                    numberOfLines={1}
+                                  >
+                                    {e.food.name}
+                                  </Text>
+                                  <FoodQualityIndicator quality={e.food.quality} className="ml-1" />
+                                </View>
+                                {displayBrand && (
+                                  <Text
+                                    className="text-gray-500 dark:text-gray-400 text-xs mt-0.5"
+                                    numberOfLines={1}
+                                  >
+                                    {displayBrand}
+                                  </Text>
+                                )}
+                                <Text className="text-gray-400 text-xs mt-0.5">
+                                  {formatServingAmount(e)} ·{' '}
+                                  {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                                 </Text>
-                                <FoodQualityIndicator quality={e.food.quality} className="ml-1" />
                               </View>
-                              <Text className="text-gray-400 text-xs mt-0.5">
-                                {formatServingAmount(e)} ·{' '}
-                                {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
+                              <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
+                                {formatEnergy(e.totalCalories, units)}
                               </Text>
-                            </View>
-                            <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
-                              {formatEnergy(e.totalCalories, units)}
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() => handleDeleteEntry(e)}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            accessibilityLabel={`Remove ${e.food.name} diary entry`}
-                            accessibilityRole="button"
-                            style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
-                          >
-                            <Text className="text-red-400 text-base">✕</Text>
-                          </TouchableOpacity>
-                        </View>
-                      ))
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleDeleteEntry(e)}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              accessibilityLabel={`Remove ${e.food.name} diary entry`}
+                              accessibilityRole="button"
+                              style={Platform.OS === 'web' ? { marginRight: 176 } : undefined}
+                            >
+                              <Text className="text-red-400 text-base">✕</Text>
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })
                     )}
                   </View>
                 )}
