@@ -391,6 +391,7 @@ export function DiaryScreen() {
   const [revealedLibrarySourceFoodId, setRevealedLibrarySourceFoodId] = useState<string | null>(
     null
   );
+  const [revealedDiaryEntryId, setRevealedDiaryEntryId] = useState<string | null>(null);
   const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deletedDiaryEntryUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -3249,8 +3250,11 @@ export function DiaryScreen() {
                             <TouchableOpacity
                               className="flex-1 flex-row items-center"
                               onPress={() => openEditModal(e)}
+                              onLongPress={() => setRevealedDiaryEntryId(e.id)}
+                              delayLongPress={350}
                               activeOpacity={0.6}
                               accessibilityLabel={`Edit ${e.food.name} diary entry`}
+                              accessibilityHint="Long press to reveal product source information"
                               accessibilityRole="button"
                             >
                               <View className="flex-1 mr-3">
@@ -3275,6 +3279,10 @@ export function DiaryScreen() {
                                   {formatServingAmount(e)} ·{' '}
                                   {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                                 </Text>
+                                <FoodSourceReveal
+                                  food={e.food}
+                                  visible={revealedDiaryEntryId === e.id}
+                                />
                               </View>
                               <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
                                 {formatEnergy(e.totalCalories, units)}
