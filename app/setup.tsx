@@ -40,7 +40,7 @@ function SmoothProgressFill({ percent }: { percent: number }) {
   useEffect(() => {
     Animated.timing(animatedPercent, {
       toValue: percent,
-      duration: 250,
+      duration: 100,
       useNativeDriver: false,
     }).start();
   }, [animatedPercent, percent]);
