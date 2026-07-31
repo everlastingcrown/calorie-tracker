@@ -156,7 +156,7 @@ export interface BrandedFoodDatabaseInstallOptions {
 
 export interface BrandedFoodDatabaseStorage {
   findInstalled: () => InstalledFoodDatabase[];
-  install: (database: InstalledFoodDatabase, foods: Food[]) => void;
+  install: (database: InstalledFoodDatabase, foods: Food[]) => void | Promise<void>;
   remove: (database: InstalledFoodDatabase) => void;
 }
 
@@ -705,7 +705,7 @@ export class BrandedFoodDatabaseService {
       installedAt: now,
       updatedAt: item.updatedAt ?? now,
     };
-    this.getRepository().install(installed, foods);
+    await this.getRepository().install(installed, foods);
     onProgress?.({ stage: 'complete', receivedBytes, totalBytes: receivedBytes });
     return installed;
   }

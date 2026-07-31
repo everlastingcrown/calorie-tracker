@@ -1,6 +1,36 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { withDatabaseErrorHandling } from '@/db/errors';
+import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/errors';
+import { CREATE_FOOD_SEARCH_TRIGGERS_SQL, DROP_FOOD_SEARCH_TRIGGERS_SQL } from '@/db/schema';
 import type { Food, InstalledFoodDatabase } from '@/types';
+
+const FOOD_INSERT_BATCH_SIZE = 40;
+const FOOD_COLUMN_COUNT = 21;
+const UPSERT_FOOD_PREFIX = `INSERT INTO foods
+  (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
+   fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
+   serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
+   source_updated_at, created_at)
+ VALUES `;
+const UPSERT_FOOD_SUFFIX = ` ON CONFLICT(id) DO UPDATE SET
+   name=excluded.name,
+   calories_per_100g=excluded.calories_per_100g,
+   protein_per_100g=excluded.protein_per_100g,
+   carbs_per_100g=excluded.carbs_per_100g,
+   fat_per_100g=excluded.fat_per_100g,
+   quality=excluded.quality,
+   serving_size_g=excluded.serving_size_g,
+   serving_quantity=excluded.serving_quantity,
+   serving_unit=excluded.serving_unit,
+   serving_description=excluded.serving_description,
+   serving_weights_g=excluded.serving_weights_g,
+   serving_sizes=excluded.serving_sizes,
+   barcode=excluded.barcode,
+   source=excluded.source,
+   country_code=excluded.country_code,
+   brand_name=excluded.brand_name,
+   image_url=excluded.image_url,
+   license=excluded.license,
+   source_updated_at=excluded.source_updated_at`;
 
 interface InstalledFoodDatabaseRow {
   id: string;
@@ -18,6 +48,39 @@ interface InstalledFoodDatabaseRow {
 
 function stringifyServingWeights(weights: Food['servingWeightsG']): string | null {
   return weights ? JSON.stringify(weights) : null;
+}
+
+function foodBindParams(food: Food, database: InstalledFoodDatabase): (string | number | null)[] {
+  return [
+    food.id,
+    food.name,
+    food.caloriesPer100g,
+    food.proteinPer100g,
+    food.carbsPer100g,
+    food.fatPer100g,
+    food.quality ?? null,
+    food.servingSizeG,
+    food.servingQuantity ?? food.servingSizeG,
+    food.servingUnit ?? 'g',
+    food.servingDescription ?? null,
+    stringifyServingWeights(food.servingWeightsG),
+    food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
+    food.barcode,
+    food.source,
+    food.countryCode ?? database.countryCode,
+    food.brandName ?? null,
+    food.imageUrl ?? null,
+    food.license ?? database.license,
+    food.sourceUpdatedAt ?? null,
+    food.createdAt,
+  ];
+}
+
+function batchedUpsertSql(rowCount: number): string {
+  const row = `(${Array.from({ length: FOOD_COLUMN_COUNT }, () => '?').join(', ')})`;
+  return `${UPSERT_FOOD_PREFIX}${Array.from({ length: rowCount }, () => row).join(
+    ', '
+  )}${UPSERT_FOOD_SUFFIX}`;
 }
 
 function rowToInstalledDatabase(row: InstalledFoodDatabaseRow): InstalledFoodDatabase {
@@ -48,10 +111,14 @@ export class BrandedFoodDatabaseRepository {
     });
   }
 
-  install(database: InstalledFoodDatabase, foods: Food[]): void {
-    withDatabaseErrorHandling('install branded food database', () => {
-      this.db.withTransactionSync(() => {
-        this.db.runSync(
+  async install(database: InstalledFoodDatabase, foods: Food[]): Promise<void> {
+    await withDatabaseErrorHandlingAsync('install branded food database', async () => {
+      await this.db.withExclusiveTransactionAsync(async (transaction) => {
+        // Updating FTS once is substantially cheaper than firing its triggers for every
+        // deleted and upserted row. The exclusive transaction keeps the table and index
+        // atomic, and rollback restores the triggers if any step fails.
+        await transaction.execAsync(DROP_FOOD_SEARCH_TRIGGERS_SQL);
+        await transaction.runAsync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
              AND UPPER(country_code) = UPPER(?)
@@ -63,61 +130,15 @@ export class BrandedFoodDatabaseRepository {
           [database.countryCode, database.id]
         );
 
-        for (const food of foods) {
-          this.db.runSync(
-            `INSERT INTO foods
-              (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-               fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
-               serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
-               source_updated_at, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(id) DO UPDATE SET
-               name=excluded.name,
-               calories_per_100g=excluded.calories_per_100g,
-               protein_per_100g=excluded.protein_per_100g,
-               carbs_per_100g=excluded.carbs_per_100g,
-               fat_per_100g=excluded.fat_per_100g,
-               quality=excluded.quality,
-               serving_size_g=excluded.serving_size_g,
-               serving_quantity=excluded.serving_quantity,
-               serving_unit=excluded.serving_unit,
-               serving_description=excluded.serving_description,
-               serving_weights_g=excluded.serving_weights_g,
-               serving_sizes=excluded.serving_sizes,
-               barcode=excluded.barcode,
-               source=excluded.source,
-               country_code=excluded.country_code,
-               brand_name=excluded.brand_name,
-               image_url=excluded.image_url,
-               license=excluded.license,
-               source_updated_at=excluded.source_updated_at`,
-            [
-              food.id,
-              food.name,
-              food.caloriesPer100g,
-              food.proteinPer100g,
-              food.carbsPer100g,
-              food.fatPer100g,
-              food.quality ?? null,
-              food.servingSizeG,
-              food.servingQuantity ?? food.servingSizeG,
-              food.servingUnit ?? 'g',
-              food.servingDescription ?? null,
-              stringifyServingWeights(food.servingWeightsG),
-              food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
-              food.barcode,
-              food.source,
-              food.countryCode ?? database.countryCode,
-              food.brandName ?? null,
-              food.imageUrl ?? null,
-              food.license ?? database.license,
-              food.sourceUpdatedAt ?? null,
-              food.createdAt,
-            ]
+        for (let offset = 0; offset < foods.length; offset += FOOD_INSERT_BATCH_SIZE) {
+          const batch = foods.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
+          await transaction.runAsync(
+            batchedUpsertSql(batch.length),
+            batch.flatMap((food) => foodBindParams(food, database))
           );
         }
 
-        this.db.runSync(
+        await transaction.runAsync(
           `INSERT INTO installed_food_databases
             (id, country_code, country_name, version, food_count, source, license, sha256,
              size_bytes, installed_at, updated_at)
@@ -146,6 +167,8 @@ export class BrandedFoodDatabaseRepository {
             database.updatedAt,
           ]
         );
+        await transaction.execAsync("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
+        await transaction.execAsync(CREATE_FOOD_SEARCH_TRIGGERS_SQL);
       });
     });
   }

@@ -2,10 +2,21 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { BrandedFoodDatabaseRepository } from '../repositories/BrandedFoodDatabaseRepository';
 import type { Food, InstalledFoodDatabase } from '@/types';
 
+const transaction = {
+  execAsync: jest.fn().mockResolvedValue(undefined),
+  runAsync: jest.fn().mockResolvedValue(undefined),
+};
+type MockTransaction = {
+  execAsync: jest.Mock;
+  runAsync: jest.Mock;
+};
 const db = {
   getAllSync: jest.fn(),
   runSync: jest.fn(),
   withTransactionSync: jest.fn((callback: () => void) => callback()),
+  withExclusiveTransactionAsync: jest.fn(
+    async (callback: (transaction: MockTransaction) => Promise<void>) => callback(transaction)
+  ),
 } as unknown as SQLiteDatabase;
 
 const database: InstalledFoodDatabase = {
@@ -44,52 +55,88 @@ const food: Food = {
 describe('BrandedFoodDatabaseRepository', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    transaction.execAsync.mockResolvedValue(undefined);
+    transaction.runAsync.mockResolvedValue(undefined);
   });
 
-  it('bulk upserts foods and stores installed database metadata in one transaction', () => {
-    new BrandedFoodDatabaseRepository(db).install(database, [food]);
+  it('bulk upserts foods, rebuilds FTS once, and stores metadata in one async transaction', async () => {
+    await new BrandedFoodDatabaseRepository(db).install(database, [food]);
 
-    expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
-    expect(db.runSync).toHaveBeenCalledWith(
+    expect(db.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(transaction.execAsync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('DROP TRIGGER IF EXISTS foods_fts_insert')
+    );
+    expect(transaction.runAsync).toHaveBeenCalledWith(
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
       [database.countryCode, database.id]
     );
-    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'), [
-      food.id,
-      food.name,
-      food.caloriesPer100g,
-      food.proteinPer100g,
-      food.carbsPer100g,
-      food.fatPer100g,
-      food.quality,
-      food.servingSizeG,
-      food.servingSizeG,
-      'g',
-      null,
-      null,
-      null,
-      food.barcode,
-      food.source,
-      food.countryCode,
-      food.brandName,
-      food.imageUrl,
-      database.license,
-      food.sourceUpdatedAt,
-      food.createdAt,
-    ]);
-    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('installed_food_databases'), [
-      database.id,
-      database.countryCode,
-      database.countryName,
-      database.version,
-      database.foodCount,
-      database.source,
-      database.license,
-      database.sha256,
-      database.sizeBytes,
-      database.installedAt,
-      database.updatedAt,
-    ]);
+    expect(transaction.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO foods'),
+      [
+        food.id,
+        food.name,
+        food.caloriesPer100g,
+        food.proteinPer100g,
+        food.carbsPer100g,
+        food.fatPer100g,
+        food.quality,
+        food.servingSizeG,
+        food.servingSizeG,
+        'g',
+        null,
+        null,
+        null,
+        food.barcode,
+        food.source,
+        food.countryCode,
+        food.brandName,
+        food.imageUrl,
+        database.license,
+        food.sourceUpdatedAt,
+        food.createdAt,
+      ]
+    );
+    expect(transaction.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('installed_food_databases'),
+      [
+        database.id,
+        database.countryCode,
+        database.countryName,
+        database.version,
+        database.foodCount,
+        database.source,
+        database.license,
+        database.sha256,
+        database.sizeBytes,
+        database.installedAt,
+        database.updatedAt,
+      ]
+    );
+    expect(transaction.execAsync).toHaveBeenNthCalledWith(
+      2,
+      "INSERT INTO foods_fts(foods_fts) VALUES('rebuild')"
+    );
+    expect(transaction.execAsync).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('CREATE TRIGGER IF NOT EXISTS foods_fts_insert')
+    );
+  });
+
+  it('reduces native calls by inserting up to 40 foods per statement', async () => {
+    const foods = Array.from({ length: 41 }, (_, index) => ({
+      ...food,
+      id: `${food.id}-${index}`,
+    }));
+
+    await new BrandedFoodDatabaseRepository(db).install(database, foods);
+
+    const upsertCalls = transaction.runAsync.mock.calls.filter(([sql]) =>
+      (sql as string).includes('INSERT INTO foods')
+    );
+    expect(upsertCalls).toHaveLength(2);
+    expect(upsertCalls[0][1]).toHaveLength(40 * 21);
+    expect(upsertCalls[1][1]).toHaveLength(21);
   });
 
   it('reads installed database metadata', () => {
