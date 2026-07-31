@@ -516,6 +516,55 @@ describe('DataSourcesScreen', () => {
     });
   });
 
+  it('shows continuous activity before download bytes begin moving', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [brandedDatabases[0]],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: {
+        stage: 'downloading',
+        receivedBytes: 0,
+        totalBytes: 100,
+      },
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    expect(collectText(screen).join(' ')).toContain('Still working - this can take a moment.');
+    expect(findByAccessibilityLabel(screen, 'United States database install active')).toBeTruthy();
+    expect(findByTestID(screen, 'download-progress-off-us')).toBeTruthy();
+  });
+
+  it('uses the failed install retry action when one is available', () => {
+    const onRetryDatabases = jest.fn();
+    const onRetryInstall = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: 'Could not download United States database.',
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases,
+      onRetryInstall,
+    });
+    const retry = findByAccessibilityLabel(screen, 'Retry branded food database install');
+
+    (retry?.props as { onPress: () => void }).onPress();
+
+    expect(onRetryInstall).toHaveBeenCalledTimes(1);
+    expect(onRetryDatabases).not.toHaveBeenCalled();
+  });
+
   it('renders separate extraction progress after download completes', async () => {
     const screen = DataSourcesScreenContent({
       attributions: [],

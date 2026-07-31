@@ -15,6 +15,7 @@ export function progressPercent(progress: BrandedFoodDatabaseProgress | null): n
 }
 
 export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
+  if (progress?.stage === 'manifest') return 'Preparing download...';
   if (progress?.stage === 'extracting') {
     const percent = progressPercent(progress);
     const count =
@@ -23,9 +24,18 @@ export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress
         : '';
     return `Extracting${count}${percent === null ? '' : ` (${percent}%)`}`;
   }
-  if (progress?.stage === 'validating') return 'Validating download...';
+  if (progress?.stage === 'validating') return 'Verifying checksum...';
   if (progress?.stage === 'installing') return 'Installing foods...';
   if (progress?.stage === 'complete') return 'Complete';
   const percent = progressPercent(progress);
   return `Downloading...${percent === null ? '' : ` ${percent}%`}`;
+}
+
+export function showInstallActivityIndicator(
+  progress: BrandedFoodDatabaseProgress | null
+): boolean {
+  if (!progress) return true;
+  if (progress.stage === 'manifest' || progress.stage === 'validating') return true;
+  if (progress.stage === 'installing') return true;
+  return progress.stage === 'downloading' && (progressPercent(progress) ?? 0) === 0;
 }
