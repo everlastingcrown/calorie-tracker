@@ -15,6 +15,31 @@ interface AppPreferenceRow {
   value: string | null;
 }
 
+export const DROP_FOOD_SEARCH_TRIGGERS_SQL = `
+  DROP TRIGGER IF EXISTS foods_fts_insert;
+  DROP TRIGGER IF EXISTS foods_fts_delete;
+  DROP TRIGGER IF EXISTS foods_fts_update;
+`;
+
+export const CREATE_FOOD_SEARCH_TRIGGERS_SQL = `
+  CREATE TRIGGER IF NOT EXISTS foods_fts_insert AFTER INSERT ON foods BEGIN
+    INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
+    VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
+  END;
+
+  CREATE TRIGGER IF NOT EXISTS foods_fts_delete AFTER DELETE ON foods BEGIN
+    INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
+    VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
+  END;
+
+  CREATE TRIGGER IF NOT EXISTS foods_fts_update AFTER UPDATE ON foods BEGIN
+    INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
+    VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
+    INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
+    VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
+  END;
+`;
+
 function tableHasColumn(db: SQLiteDatabase, table: string, column: string): boolean {
   const columns = db.getAllSync<TableInfoRow>(`PRAGMA table_info(${table})`);
   return columns.some((tableColumn) => tableColumn.name === column);
@@ -190,9 +215,7 @@ function ensureFoodSearchIndex(db: SQLiteDatabase): void {
 
   if (needsIndexRebuild) {
     db.execSync(`
-      DROP TRIGGER IF EXISTS foods_fts_insert;
-      DROP TRIGGER IF EXISTS foods_fts_delete;
-      DROP TRIGGER IF EXISTS foods_fts_update;
+      ${DROP_FOOD_SEARCH_TRIGGERS_SQL}
       DROP TABLE IF EXISTS foods_fts;
     `);
   }
@@ -207,22 +230,7 @@ function ensureFoodSearchIndex(db: SQLiteDatabase): void {
       tokenize='unicode61 remove_diacritics 2'
     );
 
-    CREATE TRIGGER IF NOT EXISTS foods_fts_insert AFTER INSERT ON foods BEGIN
-      INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
-      VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
-    END;
-
-    CREATE TRIGGER IF NOT EXISTS foods_fts_delete AFTER DELETE ON foods BEGIN
-      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
-      VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
-    END;
-
-    CREATE TRIGGER IF NOT EXISTS foods_fts_update AFTER UPDATE ON foods BEGIN
-      INSERT INTO foods_fts(foods_fts, rowid, name, brand_name, serving_description)
-      VALUES ('delete', old.rowid, old.name, old.brand_name, old.serving_description);
-      INSERT INTO foods_fts(rowid, name, brand_name, serving_description)
-      VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
-    END;
+    ${CREATE_FOOD_SEARCH_TRIGGERS_SQL}
   `);
 
   if (!needsIndexRebuild) return;

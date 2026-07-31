@@ -31,6 +31,19 @@ export function withDatabaseErrorHandling<T>(operation: string, action: () => T)
   }
 }
 
+export async function withDatabaseErrorHandlingAsync<T>(
+  operation: string,
+  action: () => Promise<T>
+): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    throw error instanceof DatabaseOperationError
+      ? error
+      : new DatabaseOperationError(operation, error);
+  }
+}
+
 export function formatDatabaseErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof DatabaseOperationError)) return fallback;
   return error.recoverySuggestion

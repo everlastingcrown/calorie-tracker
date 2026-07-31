@@ -2,6 +2,7 @@ import {
   DatabaseOperationError,
   formatDatabaseErrorMessage,
   withDatabaseErrorHandling,
+  withDatabaseErrorHandlingAsync,
 } from '@/db/errors';
 
 describe('database error handling', () => {
@@ -42,5 +43,16 @@ describe('database error handling', () => {
     expect(formatDatabaseErrorMessage(new Error('network down'), 'Try again later.')).toBe(
       'Try again later.'
     );
+  });
+
+  it('classifies rejected asynchronous database operations', async () => {
+    await expect(
+      withDatabaseErrorHandlingAsync('install branded food database', async () => {
+        throw new Error('database or disk is full');
+      })
+    ).rejects.toMatchObject({
+      kind: 'storage',
+      operation: 'install branded food database',
+    });
   });
 });
