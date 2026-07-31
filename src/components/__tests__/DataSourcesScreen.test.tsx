@@ -17,11 +17,13 @@ jest.mock('@/hooks/useResolvedTheme', () => ({
 }));
 
 const mockLoadFoods = jest.fn();
+const mockLoadFrequentAndRecent = jest.fn();
 
 jest.mock('@/stores/foodStore', () => ({
   useFoodStore: {
     getState: () => ({
       loadFoods: mockLoadFoods,
+      loadFrequentAndRecent: mockLoadFrequentAndRecent,
     }),
   },
 }));
@@ -75,6 +77,7 @@ const brandedDatabases: BrandedFoodDatabaseManifestItem[] = [
 describe('DataSourcesScreen', () => {
   beforeEach(() => {
     mockLoadFoods.mockClear();
+    mockLoadFrequentAndRecent.mockClear();
   });
 
   it('renders attribution, available branded databases, and links', async () => {
@@ -613,10 +616,11 @@ describe('DataSourcesScreen', () => {
     });
   });
 
-  it('refreshes the food library after a branded database install', () => {
+  it('refreshes bounded food suggestions without loading the full library after an install', () => {
     refreshFoodLibraryAfterDatabaseInstall();
 
-    expect(mockLoadFoods).toHaveBeenCalledTimes(1);
+    expect(mockLoadFrequentAndRecent).toHaveBeenCalledTimes(1);
+    expect(mockLoadFoods).not.toHaveBeenCalled();
   });
 
   it('removes a selected installed branded database', () => {

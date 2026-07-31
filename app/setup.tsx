@@ -173,7 +173,9 @@ export default function SetupScreen() {
       await brandedDatabaseService.install(suggestedDatabase, setInstallProgress, {
         signal: abortController.signal,
       });
-      useFoodStore.getState().loadFoods();
+      // Search reads the newly installed rows directly from SQLite. Avoid loading the entire food
+      // table into JS while the large install payload is still being released from memory.
+      useFoodStore.getState().loadFrequentAndRecent();
       setDatabaseStatus('installed');
     } catch (error) {
       if (isBrandedFoodDatabaseInstallCancelledError(error)) {
