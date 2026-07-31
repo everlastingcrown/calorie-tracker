@@ -61,7 +61,8 @@ export function interpolateTdeeToSyncTime(
   const end = dateEnd(date).getTime();
   const sync = new Date(syncedAt).getTime();
   const dayMs = end - start;
-  const ratio = dayMs > 0 ? Math.min(1, Math.max(0, (sync - start) / dayMs)) : 1;
+  const ratio =
+    dayMs > 0 && Number.isFinite(sync) ? Math.min(1, Math.max(0, (sync - start) / dayMs)) : 1;
 
   return {
     calories: Math.round(Math.max(0, dailyTdee) * ratio),
@@ -122,25 +123,29 @@ export function getBurnDisplayDetails(
     };
   }
 
-  const displayCalories = Math.max(0, rawCalories - Math.round(maintenanceCalories));
+  const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, syncedAt);
+  const displayCalories = Math.max(0, rawCalories - interpolated.calories);
 
   return {
     displayCalories,
     rawCalories,
     isSyncedTotal: true,
-    interpolatedTdee: null,
-    syncRatio: null,
+    interpolatedTdee: interpolated.calories,
+    syncRatio: interpolated.ratio,
     syncedAt,
     calculationDate: entry.date,
     sourceName: entry.sourceName ?? null,
     explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
-      maintenanceCalories,
+      interpolated.calories,
       units
-    )} maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
+    )} interpolated maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
     breakdown: [
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
       { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
-      { label: 'Maintenance baseline', value: formatEnergy(maintenanceCalories, units) },
+      {
+        label: 'Maintenance baseline to sync time',
+        value: formatEnergy(interpolated.calories, units),
+      },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
       { label: 'Calories above baseline', value: formatEnergy(displayCalories, units) },

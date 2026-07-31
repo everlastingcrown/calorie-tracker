@@ -28,23 +28,41 @@ describe('tdeeOffset', () => {
     });
   });
 
-  it('uses synced total calories above the maintenance baseline as the displayed offset', () => {
-    const details = getBurnDisplayDetails(syncedTotalBurn({ caloriesBurned: 2600 }), 2400);
+  it('interpolates from zero at the start of the day to the full daily baseline', () => {
+    expect(interpolateTdeeToSyncTime(2400, '2026-04-14', '2026-04-14T00:00:00.000Z')).toEqual({
+      calories: 0,
+      ratio: 0,
+    });
+    expect(interpolateTdeeToSyncTime(2400, '2026-04-14', '2026-04-15T00:00:00.000Z')).toEqual({
+      calories: 2400,
+      ratio: 1,
+    });
+  });
+
+  it('falls back to the full baseline when the sync time cannot be parsed', () => {
+    expect(interpolateTdeeToSyncTime(2400, '2026-04-14', 'invalid')).toEqual({
+      calories: 2400,
+      ratio: 1,
+    });
+  });
+
+  it('matches the widget exercise adjustment for a representative in-progress day', () => {
+    const details = getBurnDisplayDetails(syncedTotalBurn({ caloriesBurned: 1400 }), 2400);
 
     expect(details).toMatchObject({
       displayCalories: 200,
-      rawCalories: 2600,
-      interpolatedTdee: null,
-      syncRatio: null,
+      rawCalories: 1400,
+      interpolatedTdee: 1200,
+      syncRatio: 0.5,
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '2600 kcal synced total - 2400 kcal maintenance baseline = 200 kcal offset.'
+      '1400 kcal synced total - 1200 kcal interpolated maintenance baseline = 200 kcal offset.'
     );
     expect(details.breakdown).toEqual([
       { label: 'Source', value: 'Google Fit' },
-      { label: 'Synced total burn', value: '2600 kcal' },
-      { label: 'Maintenance baseline', value: '2400 kcal' },
+      { label: 'Synced total burn', value: '1400 kcal' },
+      { label: 'Maintenance baseline to sync time', value: '1200 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },
       { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
       { label: 'Calories above baseline', value: '200 kcal' },
@@ -52,18 +70,18 @@ describe('tdeeOffset', () => {
     ]);
   });
 
-  it('does not credit synced total calories before they exceed the daily target', () => {
+  it('credits synced total calories once they exceed the baseline at the sync time', () => {
     const details = getBurnDisplayDetails(syncedTotalBurn(), 2400);
 
     expect(details).toMatchObject({
-      displayCalories: 0,
+      displayCalories: 100,
       rawCalories: 1300,
-      interpolatedTdee: null,
-      syncRatio: null,
+      interpolatedTdee: 1200,
+      syncRatio: 0.5,
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1300 kcal synced total - 2400 kcal maintenance baseline = 0 kcal offset.'
+      '1300 kcal synced total - 1200 kcal interpolated maintenance baseline = 100 kcal offset.'
     );
   });
 
@@ -75,7 +93,7 @@ describe('tdeeOffset', () => {
     );
 
     expect(details.explanation).toBe(
-      '10878 kJ synced total - 10042 kJ maintenance baseline = 837 kJ offset.'
+      '10878 kJ synced total - 5021 kJ interpolated maintenance baseline = 5858 kJ offset.'
     );
   });
 

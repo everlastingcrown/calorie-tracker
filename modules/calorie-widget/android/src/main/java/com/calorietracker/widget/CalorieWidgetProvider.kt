@@ -11,6 +11,7 @@ import android.net.Uri
 import android.widget.RemoteViews
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -41,7 +42,6 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val DATE_TIME_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
     private val ISO_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US)
-    private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
     private val widgetExecutor = Executors.newSingleThreadExecutor { runnable ->
       Thread(runnable, "CalorieWidgetProvider").apply { isDaemon = true }
     }
@@ -174,11 +174,13 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         arrayOf(today)
       ).use { cursor ->
         while (cursor.moveToNext()) {
-          val rawCalories = cursor.getDouble(0)
+          val rawCalories = cursor.getDouble(0).roundToInt()
           val sourceType = cursor.getString(1)
           if (sourceType == "synced_total_calories" && targetCalories != null && targetCalories > 0) {
             val syncedAt = if (cursor.isNull(2)) cursor.getString(3) else cursor.getString(2)
-            total += rawCalories - interpolatedTargetCalories(targetCalories, today, syncedAt)
+            total += (
+              rawCalories - interpolatedTargetCalories(targetCalories, today, syncedAt)
+            ).coerceAtLeast(0)
           } else {
             total += rawCalories
           }
@@ -197,7 +199,12 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       return try {
         val start = DATE_TIME_FORMATTER.parse("${date}T00:00:00.000")?.time ?: return targetCalories
         val sync = ISO_FORMATTER.parse(syncedAt)?.time ?: return targetCalories
-        val ratio = ((sync - start).toDouble() / DAY_MILLIS.toDouble()).coerceIn(0.0, 1.0)
+        val end = Calendar.getInstance().run {
+          timeInMillis = start
+          add(Calendar.DAY_OF_MONTH, 1)
+          timeInMillis
+        }
+        val ratio = ((sync - start).toDouble() / (end - start).toDouble()).coerceIn(0.0, 1.0)
         (targetCalories * ratio).roundToInt()
       } catch (_: Exception) {
         targetCalories
