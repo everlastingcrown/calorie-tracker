@@ -1,4 +1,8 @@
-import { formatInstallProgressLabel, progressPercent } from '../brandedFoodDatabaseProgress';
+import {
+  formatInstallProgressLabel,
+  progressPercent,
+  showInstallActivityIndicator,
+} from '../brandedFoodDatabaseProgress';
 
 describe('branded food database progress', () => {
   describe('progressPercent', () => {
@@ -37,7 +41,8 @@ describe('branded food database progress', () => {
 
   describe('formatInstallProgressLabel', () => {
     it.each([
-      [{ stage: 'validating' as const }, 'Validating download...'],
+      [{ stage: 'manifest' as const }, 'Preparing download...'],
+      [{ stage: 'validating' as const }, 'Verifying checksum...'],
       [{ stage: 'installing' as const }, 'Installing foods...'],
       [{ stage: 'complete' as const }, 'Complete'],
       [{ stage: 'downloading' as const, receivedBytes: 1, totalBytes: 4 }, 'Downloading... 25%'],
@@ -54,6 +59,26 @@ describe('branded food database progress', () => {
           totalItems: 1_000,
         })
       ).toBe('Extracting 1,000 of 1,000 foods (100%)');
+    });
+  });
+
+  describe('showInstallActivityIndicator', () => {
+    it('keeps activity visible while progress is unavailable or still at zero', () => {
+      expect(showInstallActivityIndicator(null)).toBe(true);
+      expect(
+        showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 0, totalBytes: 100 })
+      ).toBe(true);
+      expect(showInstallActivityIndicator({ stage: 'validating' })).toBe(true);
+      expect(showInstallActivityIndicator({ stage: 'installing' })).toBe(true);
+    });
+
+    it('hides the activity indicator once measurable work is moving', () => {
+      expect(
+        showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 1, totalBytes: 100 })
+      ).toBe(false);
+      expect(
+        showInstallActivityIndicator({ stage: 'extracting', completedItems: 1, totalItems: 10 })
+      ).toBe(false);
     });
   });
 });

@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -13,12 +22,41 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
-import { formatInstallProgressLabel, progressPercent } from '@/utils/brandedFoodDatabaseProgress';
+import {
+  formatInstallProgressLabel,
+  progressPercent,
+  showInstallActivityIndicator,
+} from '@/utils/brandedFoodDatabaseProgress';
 import { localDateString } from '@/utils/date';
 import type { Target } from '@/types';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function SmoothProgressFill({ percent }: { percent: number }) {
+  const [animatedPercent] = useState(() => new Animated.Value(percent));
+
+  useEffect(() => {
+    Animated.timing(animatedPercent, {
+      toValue: percent,
+      duration: 250,
+      useNativeDriver: false,
+    }).start();
+  }, [animatedPercent, percent]);
+
+  return (
+    <Animated.View
+      className="h-2 rounded-full"
+      style={{
+        backgroundColor: '#10b981',
+        width: animatedPercent.interpolate({
+          inputRange: [0, 100],
+          outputRange: ['0%', '100%'],
+        }),
+      }}
+    />
+  );
 }
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
@@ -62,6 +100,7 @@ export default function SetupScreen() {
     'idle' | 'loading' | 'ready' | 'unavailable' | 'skipped' | 'installed' | 'error'
   >('idle');
   const [databaseError, setDatabaseError] = useState<string | null>(null);
+  const [databaseRequestKey, setDatabaseRequestKey] = useState(0);
   const [installingDatabase, setInstallingDatabase] = useState(false);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
@@ -82,6 +121,7 @@ export default function SetupScreen() {
   const installPercent = installingDatabase ? progressPercent(installProgress) : null;
   const installProgressLabel = formatInstallProgressLabel(installProgress);
   const isExtracting = installProgress?.stage === 'extracting';
+  const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
 
   useEffect(() => {
     let isMounted = true;
@@ -98,6 +138,7 @@ export default function SetupScreen() {
 
       setDatabaseStatus('loading');
       setDatabaseError(null);
+      setSuggestedDatabase(null);
       void brandedDatabaseService
         .fetchManifest()
         .then((manifest) => {
@@ -118,7 +159,7 @@ export default function SetupScreen() {
     return () => {
       isMounted = false;
     };
-  }, [brandedDatabaseService, countryCode]);
+  }, [brandedDatabaseService, countryCode, databaseRequestKey]);
 
   async function downloadSuggestedDatabase() {
     if (!suggestedDatabase) return;
@@ -237,6 +278,18 @@ export default function SetupScreen() {
               </Text>
               {installingDatabase ? (
                 <View className="mt-4">
+                  {showInstallActivity ? (
+                    <View className="flex-row items-center mb-3">
+                      <ActivityIndicator
+                        size="small"
+                        color="#10b981"
+                        accessibilityLabel="Onboarding database install active"
+                      />
+                      <Text className="text-sm ml-2" style={{ color: labelColor }}>
+                        Still working - this can take a moment.
+                      </Text>
+                    </View>
+                  ) : null}
                   {isExtracting ? (
                     <View className="mb-3">
                       <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
@@ -265,31 +318,30 @@ export default function SetupScreen() {
                   <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
                     {installProgressLabel}
                   </Text>
-                  <View
-                    className="h-2 rounded-full overflow-hidden"
-                    style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                    accessibilityRole="progressbar"
-                    accessibilityLabel={`${suggestedDatabase.countryName} onboarding database ${
-                      isExtracting ? 'extraction' : 'download'
-                    } progress`}
-                    accessibilityValue={{
-                      min: 0,
-                      max: 100,
-                      now: installPercent ?? 0,
-                      text: installProgressLabel,
-                    }}
-                    testID={`onboarding-${isExtracting ? 'extraction' : 'download'}-progress-${
-                      suggestedDatabase.id
-                    }`}
-                  >
+                  {installPercent !== null ? (
                     <View
-                      className="h-2 rounded-full"
-                      style={{
-                        backgroundColor: '#10b981',
-                        width: `${Math.max(4, installPercent ?? 25)}%`,
+                      className="h-2 rounded-full overflow-hidden"
+                      style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                      accessibilityRole="progressbar"
+                      accessibilityLabel={`${suggestedDatabase.countryName} onboarding database ${
+                        isExtracting ? 'extraction' : 'download'
+                      } progress`}
+                      accessibilityValue={{
+                        min: 0,
+                        max: 100,
+                        now: installPercent,
+                        text: installProgressLabel,
                       }}
-                    />
-                  </View>
+                      testID={`onboarding-${isExtracting ? 'extraction' : 'download'}-progress-${
+                        suggestedDatabase.id
+                      }`}
+                    >
+                      <SmoothProgressFill
+                        key={isExtracting ? 'extraction' : 'download'}
+                        percent={installPercent}
+                      />
+                    </View>
+                  ) : null}
                   <Pressable
                     onPress={cancelDatabaseInstall}
                     className="mt-4 rounded-lg border px-4 py-3 items-center"
@@ -351,6 +403,25 @@ export default function SetupScreen() {
                   {databaseError}
                 </Text>
               ) : null}
+              <Pressable
+                onPress={() =>
+                  suggestedDatabase
+                    ? void downloadSuggestedDatabase()
+                    : setDatabaseRequestKey((key) => key + 1)
+                }
+                className="mt-3 rounded-lg border px-4 py-3 items-center self-start"
+                style={{ borderColor: cardStyle.borderColor }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  suggestedDatabase
+                    ? 'Retry onboarding branded database install'
+                    : 'Retry onboarding branded database load'
+                }
+              >
+                <Text className="font-semibold text-sm" style={{ color: labelColor }}>
+                  {suggestedDatabase ? 'Retry download' : 'Retry'}
+                </Text>
+              </Pressable>
             </View>
           ) : null}
         </View>

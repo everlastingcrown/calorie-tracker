@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Animated,
   InteractionManager,
   Linking,
   Pressable,
@@ -9,7 +11,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import type { DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
@@ -29,7 +30,11 @@ import {
 import { useFoodStore } from '@/stores/foodStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
-import { formatInstallProgressLabel, progressPercent } from '@/utils/brandedFoodDatabaseProgress';
+import {
+  formatInstallProgressLabel,
+  progressPercent,
+  showInstallActivityIndicator,
+} from '@/utils/brandedFoodDatabaseProgress';
 
 interface DataSourcesScreenProps {
   attributions?: FoodSourceAttribution[];
@@ -59,8 +64,34 @@ interface DataSourcesScreenContentProps {
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRemoveDatabase: (database: InstalledFoodDatabase) => void;
   onRetryDatabases: () => void;
+  onRetryInstall?: () => void;
   onSelectSeedVersion?: (version: FoodSeedVersion) => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
+}
+
+function SmoothProgressFill({ percent }: { percent: number }) {
+  const [animatedPercent] = useState(() => new Animated.Value(percent));
+
+  useEffect(() => {
+    Animated.timing(animatedPercent, {
+      toValue: percent,
+      duration: 250,
+      useNativeDriver: false,
+    }).start();
+  }, [animatedPercent, percent]);
+
+  return (
+    <Animated.View
+      className="h-2 rounded-full"
+      style={{
+        backgroundColor: '#10b981',
+        width: animatedPercent.interpolate({
+          inputRange: [0, 100],
+          outputRange: ['0%', '100%'],
+        }),
+      }}
+    />
+  );
 }
 
 const seedRunAtFormatter = new Intl.DateTimeFormat(undefined, {
@@ -179,6 +210,7 @@ export function DataSourcesScreenContent({
   onInstallDatabase,
   onRemoveDatabase,
   onRetryDatabases,
+  onRetryInstall,
   onSelectSeedVersion,
   onShowAllDatabasesChange,
 }: DataSourcesScreenContentProps) {
@@ -479,10 +511,7 @@ export function DataSourcesScreenContent({
                 }
                 const percentComplete = isInstalling ? progressPercent(installProgress) : null;
                 const isExtracting = isInstalling && installProgress?.stage === 'extracting';
-                const progressBarWidth =
-                  percentComplete === null
-                    ? '25%'
-                    : (`${Math.max(4, percentComplete)}%` as DimensionValue);
+                const showActivity = isInstalling && showInstallActivityIndicator(installProgress);
                 const progressText = progressLabel;
                 return (
                   <View
@@ -530,6 +559,18 @@ export function DataSourcesScreenContent({
                     </Text>
                     {isInstalling ? (
                       <View className="mb-3">
+                        {showActivity ? (
+                          <View className="flex-row items-center mb-2">
+                            <ActivityIndicator
+                              size="small"
+                              color="#10b981"
+                              accessibilityLabel={`${database.countryName} database install active`}
+                            />
+                            <Text className="text-xs ml-2" style={{ color: mutedColor }}>
+                              Still working - this can take a moment.
+                            </Text>
+                          </View>
+                        ) : null}
                         {isExtracting ? (
                           <View className="mb-3">
                             <Text className="text-xs mb-2" style={{ color: mutedColor }}>
@@ -558,31 +599,30 @@ export function DataSourcesScreenContent({
                             </View>
                           </View>
                         ) : null}
-                        <View
-                          className="h-2 rounded-full overflow-hidden"
-                          style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                          accessibilityRole="progressbar"
-                          accessibilityLabel={`${database.countryName} ${
-                            isExtracting ? 'extraction' : 'download'
-                          } progress`}
-                          accessibilityValue={{
-                            min: 0,
-                            max: 100,
-                            now: percentComplete ?? 0,
-                            text: progressText,
-                          }}
-                          testID={`${isExtracting ? 'extraction' : 'download'}-progress-${
-                            database.id
-                          }`}
-                        >
+                        {percentComplete !== null ? (
                           <View
-                            className="h-2 rounded-full"
-                            style={{
-                              backgroundColor: '#10b981',
-                              width: progressBarWidth,
+                            className="h-2 rounded-full overflow-hidden"
+                            style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                            accessibilityRole="progressbar"
+                            accessibilityLabel={`${database.countryName} ${
+                              isExtracting ? 'extraction' : 'download'
+                            } progress`}
+                            accessibilityValue={{
+                              min: 0,
+                              max: 100,
+                              now: percentComplete,
+                              text: progressText,
                             }}
-                          />
-                        </View>
+                            testID={`${isExtracting ? 'extraction' : 'download'}-progress-${
+                              database.id
+                            }`}
+                          >
+                            <SmoothProgressFill
+                              key={isExtracting ? 'extraction' : 'download'}
+                              percent={percentComplete}
+                            />
+                          </View>
+                        ) : null}
                       </View>
                     ) : null}
                     {isInstalling ? (
@@ -653,11 +693,15 @@ export function DataSourcesScreenContent({
                     {databaseError}
                   </Text>
                   <Pressable
-                    onPress={onRetryDatabases}
+                    onPress={onRetryInstall ?? onRetryDatabases}
                     className="rounded-xl px-3 py-2 self-start border"
                     style={{ borderColor: cardStyle.borderColor }}
                     accessibilityRole="button"
-                    accessibilityLabel="Retry branded food database load"
+                    accessibilityLabel={
+                      onRetryInstall
+                        ? 'Retry branded food database install'
+                        : 'Retry branded food database load'
+                    }
                   >
                     <Text className="text-sm font-semibold" style={{ color: labelColor }}>
                       Retry
@@ -771,6 +815,9 @@ export function DataSourcesScreen({
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+  const [failedDatabase, setFailedDatabase] = useState<BrandedFoodDatabaseManifestItem | null>(
+    null
+  );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
   const [latestVerifiedSeedVersionId, setLatestVerifiedSeedVersionId] = useState<string | null>(
@@ -784,6 +831,7 @@ export function DataSourcesScreen({
   const loadBrandedDatabases = useCallback(async () => {
     setLoadingDatabases(true);
     setDatabaseError(null);
+    setFailedDatabase(null);
     try {
       const [manifest, installed] = await Promise.all([
         service.fetchManifest(),
@@ -847,6 +895,7 @@ export function DataSourcesScreen({
     installAbortController.current = abortController;
     setInstallingDatabaseId(brandedDatabaseOptionId(database));
     setDatabaseError(null);
+    setFailedDatabase(null);
     setInstallProgress(null);
     try {
       await service.install(database, setInstallProgress, { signal: abortController.signal });
@@ -857,6 +906,7 @@ export function DataSourcesScreen({
         return;
       }
       setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
+      setFailedDatabase(database);
     } finally {
       if (installAbortController.current === abortController) {
         installAbortController.current = null;
@@ -872,6 +922,7 @@ export function DataSourcesScreen({
 
   const removeDatabase = (database: InstalledFoodDatabase) => {
     setDatabaseError(null);
+    setFailedDatabase(null);
     try {
       service.remove(database);
       refreshFoodLibraryAfterDatabaseInstall();
@@ -903,6 +954,7 @@ export function DataSourcesScreen({
       onInstallDatabase={(database) => void installDatabase(database)}
       onRemoveDatabase={removeDatabase}
       onRetryDatabases={() => void loadBrandedDatabases()}
+      onRetryInstall={failedDatabase ? () => void installDatabase(failedDatabase) : undefined}
       onSelectSeedVersion={(version) => {
         if (!isFoodSeedVersionSupported(version)) {
           setSeedVersionError(
