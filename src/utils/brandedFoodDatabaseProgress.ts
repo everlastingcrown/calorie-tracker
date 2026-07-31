@@ -1,5 +1,12 @@
 import type { BrandedFoodDatabaseProgress } from '@/services/food-database';
 
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+function formatDownloadSize(bytes: number): string {
+  const megabytes = bytes / BYTES_PER_MEGABYTE;
+  return `${megabytes.toFixed(megabytes >= 10 ? 0 : 1)} MB`;
+}
+
 export function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
   if (progress?.totalItems !== undefined && progress.totalItems > 0) {
     return Math.min(
@@ -28,14 +35,20 @@ export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress
   if (progress?.stage === 'installing') return 'Installing foods...';
   if (progress?.stage === 'complete') return 'Complete';
   const percent = progressPercent(progress);
-  return `Downloading...${percent === null ? '' : ` ${percent}%`}`;
+  const byteProgress =
+    progress?.receivedBytes !== undefined &&
+    progress.totalBytes !== undefined &&
+    progress.totalBytes !== null &&
+    progress.totalBytes >= BYTES_PER_MEGABYTE
+      ? ` (${formatDownloadSize(progress.receivedBytes)} of ${formatDownloadSize(
+          progress.totalBytes
+        )})`
+      : '';
+  return `Downloading...${percent === null ? '' : ` ${percent}%`}${byteProgress}`;
 }
 
 export function showInstallActivityIndicator(
   progress: BrandedFoodDatabaseProgress | null
 ): boolean {
-  if (!progress) return true;
-  if (progress.stage === 'manifest' || progress.stage === 'validating') return true;
-  if (progress.stage === 'installing') return true;
-  return progress.stage === 'downloading' && (progressPercent(progress) ?? 0) === 0;
+  return progress?.stage !== 'complete';
 }

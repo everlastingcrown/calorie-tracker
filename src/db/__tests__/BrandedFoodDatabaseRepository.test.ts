@@ -59,14 +59,11 @@ describe('BrandedFoodDatabaseRepository', () => {
     transaction.runAsync.mockResolvedValue(undefined);
   });
 
-  it('bulk upserts foods, rebuilds FTS once, and stores metadata in one async transaction', async () => {
+  it('bulk upserts foods with live FTS triggers and stores metadata in one async transaction', async () => {
     await new BrandedFoodDatabaseRepository(db).install(database, [food]);
 
     expect(db.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
-    expect(transaction.execAsync).toHaveBeenNthCalledWith(
-      1,
-      expect.stringContaining('DROP TRIGGER IF EXISTS foods_fts_insert')
-    );
+    expect(transaction.execAsync).not.toHaveBeenCalled();
     expect(transaction.runAsync).toHaveBeenCalledWith(
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
       [database.countryCode, database.id]
@@ -112,14 +109,6 @@ describe('BrandedFoodDatabaseRepository', () => {
         database.installedAt,
         database.updatedAt,
       ]
-    );
-    expect(transaction.execAsync).toHaveBeenNthCalledWith(
-      2,
-      "INSERT INTO foods_fts(foods_fts) VALUES('rebuild')"
-    );
-    expect(transaction.execAsync).toHaveBeenNthCalledWith(
-      3,
-      expect.stringContaining('CREATE TRIGGER IF NOT EXISTS foods_fts_insert')
     );
   });
 

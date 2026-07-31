@@ -516,7 +516,7 @@ describe('DataSourcesScreen', () => {
     });
   });
 
-  it('shows continuous activity before download bytes begin moving', () => {
+  it('shows continuous activity while rounded download progress remains at one percent', () => {
     const screen = DataSourcesScreenContent({
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
@@ -525,7 +525,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: 'off-us:2026-06',
       installProgress: {
         stage: 'downloading',
-        receivedBytes: 0,
+        receivedBytes: 1,
         totalBytes: 100,
       },
       loadingDatabases: false,

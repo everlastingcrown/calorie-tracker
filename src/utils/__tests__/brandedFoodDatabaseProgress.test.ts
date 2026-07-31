@@ -60,25 +60,33 @@ describe('branded food database progress', () => {
         })
       ).toBe('Extracting 1,000 of 1,000 foods (100%)');
     });
+
+    it('keeps large download labels moving when the rounded percent is unchanged', () => {
+      expect(
+        formatInstallProgressLabel({
+          stage: 'downloading',
+          receivedBytes: 2.4 * 1024 * 1024,
+          totalBytes: 200 * 1024 * 1024,
+        })
+      ).toBe('Downloading... 1% (2.4 MB of 200 MB)');
+    });
   });
 
   describe('showInstallActivityIndicator', () => {
-    it('keeps activity visible while progress is unavailable or still at zero', () => {
+    it('keeps activity visible throughout every active install stage', () => {
       expect(showInstallActivityIndicator(null)).toBe(true);
       expect(
         showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 0, totalBytes: 100 })
       ).toBe(true);
       expect(showInstallActivityIndicator({ stage: 'validating' })).toBe(true);
+      expect(
+        showInstallActivityIndicator({ stage: 'extracting', completedItems: 1, totalItems: 10 })
+      ).toBe(true);
       expect(showInstallActivityIndicator({ stage: 'installing' })).toBe(true);
     });
 
-    it('hides the activity indicator once measurable work is moving', () => {
-      expect(
-        showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 1, totalBytes: 100 })
-      ).toBe(false);
-      expect(
-        showInstallActivityIndicator({ stage: 'extracting', completedItems: 1, totalItems: 10 })
-      ).toBe(false);
+    it('hides the activity indicator only after the install completes', () => {
+      expect(showInstallActivityIndicator({ stage: 'complete' })).toBe(false);
     });
   });
 });

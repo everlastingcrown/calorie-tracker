@@ -1,6 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/errors';
-import { CREATE_FOOD_SEARCH_TRIGGERS_SQL, DROP_FOOD_SEARCH_TRIGGERS_SQL } from '@/db/schema';
 import type { Food, InstalledFoodDatabase } from '@/types';
 
 const FOOD_INSERT_BATCH_SIZE = 40;
@@ -114,10 +113,8 @@ export class BrandedFoodDatabaseRepository {
   async install(database: InstalledFoodDatabase, foods: Food[]): Promise<void> {
     await withDatabaseErrorHandlingAsync('install branded food database', async () => {
       await this.db.withExclusiveTransactionAsync(async (transaction) => {
-        // Updating FTS once is substantially cheaper than firing its triggers for every
-        // deleted and upserted row. The exclusive transaction keeps the table and index
-        // atomic, and rollback restores the triggers if any step fails.
-        await transaction.execAsync(DROP_FOOD_SEARCH_TRIGGERS_SQL);
+        // Keep FTS in sync incrementally so a large payload and a second full index build do not
+        // occupy native memory at the same time on resource-constrained devices.
         await transaction.runAsync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
@@ -167,8 +164,6 @@ export class BrandedFoodDatabaseRepository {
             database.updatedAt,
           ]
         );
-        await transaction.execAsync("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
-        await transaction.execAsync(CREATE_FOOD_SEARCH_TRIGGERS_SQL);
       });
     });
   }
