@@ -15,6 +15,64 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
+  test('reveals Open Food Facts product information on long press without opening edit', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const food = {
+        id: 'off-diary-food',
+        name: 'Long Press Cereal',
+        caloriesPer100g: 380,
+        proteinPer100g: 8,
+        carbsPer100g: 72,
+        fatPer100g: 6,
+        servingSizeG: 40,
+        barcode: '737628064502',
+        source: 'openfoodfacts',
+        countryCode: 'US',
+        license: 'ODbL',
+        createdAt,
+      };
+
+      window.localStorage.setItem('calorie-tracker:foods', JSON.stringify([food]));
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'off-diary-entry',
+            foodId: food.id,
+            date: localDate,
+            mealType: 'breakfast',
+            quantityG: 40,
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    const diaryEntry = page.getByRole('button', {
+      name: /edit long press cereal diary entry/i,
+    });
+    await diaryEntry.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+
+    await expect(page.getByText('Source: Open Food Facts (US, ODbL)')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /open long press cereal on open food facts/i })
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /edit food search/i })).toHaveCount(0);
+
+    await diaryEntry.click();
+    await expect(page.getByRole('textbox', { name: /edit food search/i })).toBeVisible();
+  });
+
   test('does not show quick-add foods as edit suggestions', async ({ page }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
