@@ -6,11 +6,12 @@ describe('FoodQualityIndicator', () => {
     ['high', 'High'],
     ['medium', 'Medium'],
     ['low', 'Low'],
-  ] as const)('renders %s as a non-numeric level', (quality, label) => {
+  ] as const)('renders %s as a compact initial badge', (quality, label) => {
     const indicator = FoodQualityIndicator({ quality });
 
     expect(indicator?.props.accessibilityLabel).toBe(`${label} food data quality`);
-    expect(indicator?.props.children.props.children.join('')).toBe(`${label} · ⓘ`);
+    expect(indicator?.props.className).toContain('h-4 w-4');
+    expect(indicator?.props.children.props.children).toBe(label.slice(0, 1));
   });
 
   it('does not render an indicator for missing quality', () => {

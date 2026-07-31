@@ -2,10 +2,10 @@ import { Alert, Platform, Text, TouchableOpacity, type GestureResponderEvent } f
 import type { FoodQuality } from '@/types';
 import { foodQualityLabel } from '@/utils/foodQuality';
 
-const QUALITY_TEXT_CLASS: Record<FoodQuality, string> = {
-  high: 'text-emerald-600 dark:text-emerald-400',
-  medium: 'text-amber-600 dark:text-amber-400',
-  low: 'text-gray-500 dark:text-gray-400',
+const QUALITY_BADGE_CLASS: Record<FoodQuality, string> = {
+  high: 'bg-emerald-600 dark:bg-emerald-500',
+  medium: 'bg-amber-500 dark:bg-amber-400',
+  low: 'bg-gray-500 dark:bg-gray-400',
 };
 
 export const FOOD_QUALITY_EXPLANATION =
@@ -44,13 +44,14 @@ export function FoodQualityIndicator({
   return (
     <TouchableOpacity
       onPress={handlePress}
-      className={`flex-row items-center self-start rounded px-1.5 py-0.5 ${className}`}
+      className={`h-4 w-4 items-center justify-center self-start rounded-full border border-white dark:border-gray-800 ${QUALITY_BADGE_CLASS[quality]} ${className}`}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       accessibilityRole="button"
       accessibilityLabel={`${label} food data quality`}
       accessibilityHint="Shows what the food data quality levels mean"
       testID={testID}
     >
-      <Text className={`text-[10px] font-medium ${QUALITY_TEXT_CLASS[quality]}`}>{label} · ⓘ</Text>
+      <Text className="text-[9px] font-bold leading-none text-white">{label.slice(0, 1)}</Text>
     </TouchableOpacity>
   );
 }

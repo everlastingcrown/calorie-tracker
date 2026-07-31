@@ -745,7 +745,13 @@ test.describe('Diary food database search', () => {
     const searchInput = page.getByRole('textbox', { name: /search food databases/i });
     await searchInput.fill('banana');
 
-    await expect(page.getByRole('button', { name: /select banana$/i })).toHaveCount(1);
+    const bananaResult = page.getByRole('button', { name: /select banana$/i });
+    await expect(bananaResult).toHaveCount(1);
+    const qualityIndicator = bananaResult.getByRole('button', {
+      name: 'High food data quality',
+    });
+    await expect(qualityIndicator).toBeVisible();
+    await expect(qualityIndicator).toHaveText('H');
     await expect(page.getByRole('button', { name: /select banana - raw/i })).toHaveCount(1);
   });
 

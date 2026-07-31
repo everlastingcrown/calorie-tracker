@@ -8,7 +8,6 @@ import {
 import { availableServingUnitOptions } from '@/foodServing';
 import { formatEnergyPer100g } from '@/stores/preferencesStore';
 import type { UnitPreference } from '@/stores/preferencesStore';
-import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 
 interface Props<T extends AdjustableMealItem> {
@@ -55,15 +54,9 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
         >
           <View className="flex-row items-center">
             <View className="flex-1 mr-3">
-              <View className="flex-row items-center">
-                <Text
-                  className="text-gray-900 dark:text-gray-50 font-medium flex-shrink"
-                  numberOfLines={1}
-                >
-                  {item.food.name}
-                </Text>
-                <FoodQualityIndicator quality={item.food.quality} className="ml-1" />
-              </View>
+              <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
+                {item.food.name}
+              </Text>
               <Text className="text-xs text-gray-400 mt-0.5">
                 {formatEnergyPer100g(item.food.caloriesPer100g, units)}
               </Text>
