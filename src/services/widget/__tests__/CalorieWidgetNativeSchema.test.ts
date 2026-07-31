@@ -74,4 +74,21 @@ describe('CalorieWidget native SQL', () => {
       'views.setTextViewText(R.id.widget_calories, "${stats.netCalories} kcal")'
     );
   });
+
+  it('matches the diary interpolation and rounding for synced total calories', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(providerSource).toContain('val rawCalories = cursor.getDouble(0).roundToInt()');
+    expect(providerSource).toContain(
+      'rawCalories - interpolatedTargetCalories(targetCalories, today, syncedAt)'
+    );
+    expect(providerSource).toContain(').coerceAtLeast(0)');
+    expect(providerSource).toContain(
+      'val ratio = ((sync - start).toDouble() / (end - start).toDouble()).coerceIn(0.0, 1.0)'
+    );
+    expect(providerSource).toContain('add(Calendar.DAY_OF_MONTH, 1)');
+    expect(providerSource).toContain('(targetCalories * ratio).roundToInt()');
+  });
 });
