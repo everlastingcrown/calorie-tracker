@@ -186,7 +186,10 @@ export function orderSuggestedBrandedDatabases(
 }
 
 export function refreshFoodLibraryAfterDatabaseInstall(): void {
-  useFoodStore.getState().loadFoods();
+  // Food search reads from the repository, so installed rows are immediately available without
+  // materializing the full (potentially 100,000+ row) library in JS. Only refresh the bounded
+  // suggestions that can be stale after a database install, update, or removal.
+  useFoodStore.getState().loadFrequentAndRecent();
 }
 
 export function DataSourcesScreenContent({
