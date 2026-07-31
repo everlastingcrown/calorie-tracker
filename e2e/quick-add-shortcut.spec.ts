@@ -24,6 +24,7 @@ test.describe('Quick-add food shortcut', () => {
             servingUnit: 'g',
             barcode: null,
             source: 'user',
+            quality: 'high',
             countryCode: 'US',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
@@ -39,6 +40,7 @@ test.describe('Quick-add food shortcut', () => {
             servingUnit: 'g',
             barcode: null,
             source: 'user',
+            quality: 'medium',
             countryCode: 'US',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
@@ -73,6 +75,8 @@ test.describe('Quick-add food shortcut', () => {
     await expect(oatsShortcut).toBeVisible();
     await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
+    await expect(strip.getByRole('button', { name: 'High food data quality' })).toHaveText('H');
+    await expect(strip.getByRole('button', { name: 'Medium food data quality' })).toHaveText('M');
 
     await oatsShortcut.click({ delay: 600 });
     const fullNameSheet = page.getByTestId('quick-add-full-food-name');
@@ -91,6 +95,7 @@ test.describe('Quick-add food shortcut', () => {
     await expect(
       lunchSection.getByText('Shortcut Oats With A Deliberately Long Food Name')
     ).toBeVisible();
+    await expect(lunchSection.getByRole('button', { name: /food data quality/i })).toHaveCount(0);
     await expect(lunchSection.getByText(/150 g/)).toBeVisible();
     await expect(lunchSection.getByText('300 kcal').first()).toBeVisible();
   });

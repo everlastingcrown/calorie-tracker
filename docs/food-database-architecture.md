@@ -107,6 +107,15 @@ from the user's selected country are boosted above equivalent out-of-country
 branded foods. Foods without a country code are still searchable, but they do
 not receive the country boost.
 
+### Quality Indicator Presentation
+
+Food data quality is a choice aid, not diary metadata. Show the shared compact
+`FoodQualityIndicator` only while the user is choosing a food: search results,
+Quick Add, and alternative suggestions when editing an entry. Keep it out of
+logged diary rows, selected-entry headings, and meal confirmation lists. Place
+the badge with secondary metadata or in otherwise unused action space so it
+never reduces the space available to a food name or brand.
+
 ## Runtime Schema
 
 The app stores all food rows in `foods`:

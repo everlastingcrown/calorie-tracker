@@ -145,6 +145,7 @@ test.describe('Diary entry editing', () => {
         servingSizeG: null,
         barcode: null,
         source: 'user',
+        quality: 'high',
         createdAt,
       };
       const foods = [
@@ -191,6 +192,12 @@ test.describe('Diary entry editing', () => {
       timeout: 2000,
     });
     await expect(page.getByRole('button', { name: /^use /i })).toHaveCount(8);
+    const targetSuggestion = page.getByRole('button', {
+      name: /use edit large library yogurt/i,
+    });
+    await expect(
+      targetSuggestion.getByRole('button', { name: 'High food data quality' })
+    ).toHaveText('H');
 
     const editFoodSearch = page.getByRole('textbox', { name: /edit food search/i });
     const typingStartedAt = Date.now();
