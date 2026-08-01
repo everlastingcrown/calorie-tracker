@@ -6,17 +6,13 @@ const transaction = {
   execAsync: jest.fn().mockResolvedValue(undefined),
   runAsync: jest.fn().mockResolvedValue(undefined),
 };
-type MockTransaction = {
-  execAsync: jest.Mock;
-  runAsync: jest.Mock;
-};
 const db = {
   getAllSync: jest.fn(),
+  runAsync: transaction.runAsync,
   runSync: jest.fn(),
   withTransactionSync: jest.fn((callback: () => void) => callback()),
-  withExclusiveTransactionAsync: jest.fn(
-    async (callback: (transaction: MockTransaction) => Promise<void>) => callback(transaction)
-  ),
+  withTransactionAsync: jest.fn(async (callback: () => Promise<void>) => callback()),
+  withExclusiveTransactionAsync: jest.fn(),
 } as unknown as SQLiteDatabase;
 
 const database: InstalledFoodDatabase = {
@@ -59,10 +55,11 @@ describe('BrandedFoodDatabaseRepository', () => {
     transaction.runAsync.mockResolvedValue(undefined);
   });
 
-  it('bulk upserts foods with live FTS triggers and stores metadata in one async transaction', async () => {
+  it('bulk upserts foods on the long-lived connection and avoids the crashing exclusive connection close', async () => {
     await new BrandedFoodDatabaseRepository(db).install(database, [food]);
 
-    expect(db.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(db.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(db.withExclusiveTransactionAsync).not.toHaveBeenCalled();
     expect(transaction.execAsync).not.toHaveBeenCalled();
     expect(transaction.runAsync).toHaveBeenCalledWith(
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),

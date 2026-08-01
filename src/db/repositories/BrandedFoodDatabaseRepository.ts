@@ -112,10 +112,15 @@ export class BrandedFoodDatabaseRepository {
 
   async install(database: InstalledFoodDatabase, foods: Food[]): Promise<void> {
     await withDatabaseErrorHandlingAsync('install branded food database', async () => {
-      await this.db.withExclusiveTransactionAsync(async (transaction) => {
+      // Do not use withExclusiveTransactionAsync here. Expo SQLite implements that helper with a
+      // temporary native connection and closes it after COMMIT. On Android (Expo SDK 55), closing
+      // that connection after this import can double-finalize a SQLite statement and abort the
+      // process even though the transaction committed successfully. Keep the transaction on the
+      // app's long-lived connection instead.
+      await this.db.withTransactionAsync(async () => {
         // Keep FTS in sync incrementally so a large payload and a second full index build do not
         // occupy native memory at the same time on resource-constrained devices.
-        await transaction.runAsync(
+        await this.db.runAsync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
              AND UPPER(country_code) = UPPER(?)
@@ -129,13 +134,13 @@ export class BrandedFoodDatabaseRepository {
 
         for (let offset = 0; offset < foods.length; offset += FOOD_INSERT_BATCH_SIZE) {
           const batch = foods.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
-          await transaction.runAsync(
+          await this.db.runAsync(
             batchedUpsertSql(batch.length),
             batch.flatMap((food) => foodBindParams(food, database))
           );
         }
 
-        await transaction.runAsync(
+        await this.db.runAsync(
           `INSERT INTO installed_food_databases
             (id, country_code, country_name, version, food_count, source, license, sha256,
              size_bytes, installed_at, updated_at)
