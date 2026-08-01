@@ -52,6 +52,49 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
+  test('estimates maintenance and allows overriding the suggested goal', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'dark',
+          countryCode: null,
+        })
+      );
+    });
+    await page.goto('/');
+
+    await page.getByRole('textbox', { name: /onboarding calculator weight input/i }).fill('80');
+    await page
+      .getByRole('textbox', { name: /onboarding calculator height centimeters input/i })
+      .fill('180');
+    await page.getByRole('textbox', { name: /onboarding calculator age input/i }).fill('35');
+    await page.getByRole('button', { name: /onboarding calculator sex male/i }).click();
+    await page.getByRole('button', { name: /onboarding goal lose weight/i }).click();
+    await page.getByRole('button', { name: /estimate onboarding calorie target/i }).click();
+
+    await expect(page.getByText('Suggested target: 2170 kcal/day')).toBeVisible();
+    await expect(page.getByText(/Maintenance 2720 kcal\/day/)).toBeVisible();
+    await page
+      .getByRole('textbox', { name: /onboarding daily calorie target input/i })
+      .fill('2200');
+    await page.getByRole('button', { name: /finish onboarding/i }).click();
+
+    await expect(page.getByText('0% of 2200 kcal')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as Array<{ calories?: number; maintenanceCalories?: number }>;
+          return targets.at(-1);
+        })
+      )
+      .toMatchObject({ calories: 2200, maintenanceCalories: 2720 });
+  });
+
   test('suggests and installs the recommended branded database during setup', async ({ page }) => {
     let releaseDownload: () => void = () => {};
     let releaseCancelledDownload: () => void = () => {};
