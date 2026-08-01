@@ -1,5 +1,6 @@
 import {
   calculateBmr,
+  calculateGoalTargetCalories,
   calculateTargetCalories,
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
@@ -130,6 +131,24 @@ describe('calorie target utilities', () => {
     it('supports imperial input conversions', () => {
       expect(Math.round(poundsToKg(180))).toBe(82);
       expect(inchesToCm(70)).toBe(177.8);
+    });
+
+    it('suggests maintain, lose, and gain targets from the shared calculator', () => {
+      const input = {
+        weightKg: 80,
+        heightCm: 180,
+        age: 35,
+        sex: 'male' as const,
+        activity: 'moderate' as const,
+      };
+
+      expect(calculateGoalTargetCalories({ ...input, goal: 'maintain' })).toMatchObject({
+        tdee: 2720,
+        dailyAdjustment: 0,
+        targetCalories: 2720,
+      });
+      expect(calculateGoalTargetCalories({ ...input, goal: 'lose' }).targetCalories).toBe(2170);
+      expect(calculateGoalTargetCalories({ ...input, goal: 'gain' }).targetCalories).toBe(3270);
     });
   });
 });

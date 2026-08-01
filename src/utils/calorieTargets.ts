@@ -93,6 +93,7 @@ export type TargetCalculatorActivity =
   | 'moderate'
   | 'active'
   | 'very_active';
+export type TargetCalculatorGoal = 'lose' | 'maintain' | 'gain';
 
 export interface TargetCalculatorInput {
   weightKg: number;
@@ -109,7 +110,16 @@ export interface TargetCalculatorResult {
   tdee: number;
   dailyAdjustment: number;
   targetCalories: number;
-  direction: 'lose' | 'gain' | 'maintain';
+  direction: TargetCalculatorGoal;
+}
+
+export interface GoalTargetCalculatorInput {
+  weightKg: number;
+  heightCm: number;
+  age: number;
+  sex: TargetCalculatorSex;
+  activity: TargetCalculatorActivity;
+  goal: TargetCalculatorGoal;
 }
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
@@ -163,4 +173,19 @@ export function calculateTargetCalories(input: TargetCalculatorInput): TargetCal
     targetCalories: Math.round(targetCalories),
     direction,
   };
+}
+
+/** Builds a simple onboarding recommendation using a moderate 0.5 kg/week change. */
+export function calculateGoalTargetCalories(
+  input: GoalTargetCalculatorInput
+): TargetCalculatorResult {
+  const { goal, ...calculatorInput } = input;
+  const targetWeightKg =
+    goal === 'lose' ? input.weightKg - 1 : goal === 'gain' ? input.weightKg + 1 : input.weightKg;
+
+  return calculateTargetCalories({
+    ...calculatorInput,
+    targetWeightKg,
+    rateKgPerWeek: 0.5,
+  });
 }
