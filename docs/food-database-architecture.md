@@ -90,6 +90,10 @@ the producer contract changes.
 Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
 `WebBrandedFoodDatabaseRepository`.
 
+See [branded database install improvements](./plans/2026-08-01-branded-database-install-improvements.md)
+for the measured Android findings and prioritized performance, progress, memory,
+and recovery follow-up work.
+
 ## Country Detection and Search Prioritisation
 
 The app detects an initial country code from the device locale using
