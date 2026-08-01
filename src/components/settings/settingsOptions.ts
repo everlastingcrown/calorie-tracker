@@ -17,6 +17,8 @@ export const MICROSOFT_AUTH_DISCOVERY = {
 export const ONEDRIVE_AUTH_REDIRECT_PATH = 'onedrive-oauth';
 export const FIT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 export const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
+export const OPEN_SOURCE_REPOSITORY_ENABLED =
+  process.env.EXPO_PUBLIC_OPEN_SOURCE_REPOSITORY_ENABLED === 'true';
 
 export const UNIT_OPTIONS: Array<{ value: UnitPreference; label: string }> = [
   { value: 'imperial', label: 'cal' },

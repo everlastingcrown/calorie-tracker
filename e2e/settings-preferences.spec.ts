@@ -18,6 +18,12 @@ test.describe('Settings preferences', () => {
     await expect(page.getByText('About', { exact: true })).toBeVisible();
     await expect(page.getByText('AI-assisted development', { exact: true })).toBeVisible();
     await expect(page.getByText(/AI tools were used to help develop this app/)).toBeVisible();
+    const repositoryLink = page.getByRole('link', { name: /open source repository/i });
+    await expect(repositoryLink).toBeVisible();
+    await expect(repositoryLink).toBeDisabled();
+    await expect(
+      page.getByText('The repository will be available when the app is released to production.')
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: /open data sources/i })).toHaveCount(1);
   });
 

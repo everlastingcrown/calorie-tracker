@@ -1,8 +1,11 @@
 import { Linking, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { SettingsSectionStyles } from './settingsStyles';
+import { OPEN_SOURCE_REPOSITORY_ENABLED } from './settingsOptions';
 
 const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracker';
+const OPEN_SOURCE_RELEASE_MESSAGE =
+  'The repository will be available when the app is released to production.';
 
 type AboutSectionProps = Pick<
   SettingsSectionStyles,
@@ -42,13 +45,33 @@ export function AboutSection({ cardStyle, cardTitleStyle, sectionTitleStyle }: A
         </Text>
         <Text className="text-xs text-gray-400 mb-3">View the project source code.</Text>
         <Pressable
-          onPress={() => Linking.openURL(OPEN_SOURCE_REPO_URL)}
-          className="bg-gray-900 rounded-xl py-3 px-5 items-center"
+          onPress={
+            OPEN_SOURCE_REPOSITORY_ENABLED ? () => Linking.openURL(OPEN_SOURCE_REPO_URL) : undefined
+          }
+          disabled={!OPEN_SOURCE_REPOSITORY_ENABLED}
+          className={`rounded-xl py-3 px-5 items-center ${
+            OPEN_SOURCE_REPOSITORY_ENABLED
+              ? 'bg-gray-900'
+              : 'bg-gray-200 dark:bg-gray-700 opacity-60'
+          }`}
           accessibilityRole="link"
           accessibilityLabel="Open source repository"
+          accessibilityHint={
+            OPEN_SOURCE_REPOSITORY_ENABLED ? undefined : OPEN_SOURCE_RELEASE_MESSAGE
+          }
+          accessibilityState={{ disabled: !OPEN_SOURCE_REPOSITORY_ENABLED }}
         >
-          <Text className="text-white font-semibold text-base">Open source repository</Text>
+          <Text
+            className={`font-semibold text-base ${
+              OPEN_SOURCE_REPOSITORY_ENABLED ? 'text-white' : 'text-gray-500 dark:text-gray-400'
+            }`}
+          >
+            Open source repository
+          </Text>
         </Pressable>
+        {!OPEN_SOURCE_REPOSITORY_ENABLED ? (
+          <Text className="text-xs text-gray-400 mt-2">{OPEN_SOURCE_RELEASE_MESSAGE}</Text>
+        ) : null}
       </View>
     </>
   );
