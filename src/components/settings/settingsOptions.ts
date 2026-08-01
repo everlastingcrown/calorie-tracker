@@ -3,7 +3,6 @@ import type {
   ThemePreference,
   UnitPreference,
 } from '@/stores/preferencesStore';
-import type { TargetCalculatorActivity, TargetCalculatorSex } from '@/utils/calorieTargets';
 
 export const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
 export const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
@@ -36,17 +35,4 @@ export const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
-];
-
-export const SEX_OPTIONS: Array<{ value: TargetCalculatorSex; label: string }> = [
-  { value: 'male', label: 'Male' },
-  { value: 'female', label: 'Female' },
-];
-
-export const ACTIVITY_OPTIONS: Array<{ value: TargetCalculatorActivity; label: string }> = [
-  { value: 'sedentary', label: 'Sedentary' },
-  { value: 'light', label: 'Light' },
-  { value: 'moderate', label: 'Moderate' },
-  { value: 'active', label: 'Active' },
-  { value: 'very_active', label: 'Very active' },
 ];

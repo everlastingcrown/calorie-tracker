@@ -39,16 +39,10 @@ import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { SyncMessageBanner } from '@/components/SyncMessageBanner';
 import type { MacroTargetMode, Target } from '@/types';
-import {
-  calculateTargetCalories,
-  inchesToCm,
-  poundsToKg,
-  type TargetCalculatorActivity,
-  type TargetCalculatorResult,
-  type TargetCalculatorSex,
-} from '@/utils/calorieTargets';
+import type { TargetCalculatorResult } from '@/utils/calorieTargets';
 import { formatHealthSyncStatus, formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
 import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
@@ -74,7 +68,6 @@ import {
   hasGoogleOAuthConfig,
 } from './settingsAuth';
 import {
-  ACTIVITY_OPTIONS,
   FIT_SYNC_INTERVAL_MS,
   GARMIN_AUTH_REDIRECT_PATH,
   GOOGLE_AUTH_NATIVE_REDIRECT_URI,
@@ -86,18 +79,15 @@ import {
   MICROSOFT_AUTH_DISCOVERY,
   ONEDRIVE_AUTH_REDIRECT_PATH,
   ONEDRIVE_SCOPES,
-  SEX_OPTIONS,
   THEME_OPTIONS,
   UNIT_OPTIONS,
 } from './settingsOptions';
 import {
-  formatSignedDailyEnergy,
   formatSyncStatus,
   generateId,
   macroTargetInputsForTarget,
   padTwo,
   parseOptionalMacroTarget,
-  parsePositiveNumber,
   parseRequiredMacroPercent,
 } from './settingsUtils';
 
@@ -322,24 +312,12 @@ export function SettingsScreen() {
   const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
   const [fatTargetOverride, setFatTargetOverride] = useState<string | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
-  const [calculatorWeight, setCalculatorWeight] = useState('');
-  const [calculatorTargetWeight, setCalculatorTargetWeight] = useState('');
-  const [calculatorHeightCm, setCalculatorHeightCm] = useState('');
-  const [calculatorHeightFt, setCalculatorHeightFt] = useState('');
-  const [calculatorHeightIn, setCalculatorHeightIn] = useState('');
-  const [calculatorAge, setCalculatorAge] = useState('');
-  const [calculatorRate, setCalculatorRate] = useState('');
-  const [calculatorSex, setCalculatorSex] = useState<TargetCalculatorSex>('female');
-  const [calculatorActivity, setCalculatorActivity] =
-    useState<TargetCalculatorActivity>('moderate');
-  const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const inputValue = targetOverride ?? currentTarget?.calories?.toString() ?? '';
   const macroTargetMode = macroTargetModeOverride ?? currentTarget?.macroTargetMode ?? 'grams';
   const currentMacroTargetInputs = macroTargetInputsForTarget(currentTarget, macroTargetMode);
   const proteinInputValue = proteinTargetOverride ?? currentMacroTargetInputs.protein;
   const carbsInputValue = carbsTargetOverride ?? currentMacroTargetInputs.carbs;
   const fatInputValue = fatTargetOverride ?? currentMacroTargetInputs.fat;
-  const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
 
@@ -499,45 +477,7 @@ export function SettingsScreen() {
     setFatTargetOverride(null);
   }
 
-  function handleCalculateTarget() {
-    const weight = parsePositiveNumber(calculatorWeight);
-    const targetWeight = parsePositiveNumber(calculatorTargetWeight);
-    const age = parsePositiveNumber(calculatorAge);
-    const rate = parsePositiveNumber(calculatorRate);
-    const heightCmInput = parsePositiveNumber(calculatorHeightCm);
-    const heightFt = parseFloat(calculatorHeightFt.trim() || '0');
-    const heightIn = parseFloat(calculatorHeightIn.trim() || '0');
-    const heightCm = usesMetricBodyUnits
-      ? heightCmInput
-      : Number.isFinite(heightFt) && Number.isFinite(heightIn) && heightFt >= 0 && heightIn >= 0
-        ? inchesToCm(heightFt * 12 + heightIn)
-        : null;
-
-    if (!weight || !targetWeight || !age || !rate || !heightCm || age < 13 || age > 120) {
-      Alert.alert(
-        'Invalid calculator values',
-        'Enter valid body metrics, age between 13 and 120, and a weekly rate greater than 0.'
-      );
-      return;
-    }
-
-    const weightKg = usesMetricBodyUnits ? weight : poundsToKg(weight);
-    const targetWeightKg = usesMetricBodyUnits ? targetWeight : poundsToKg(targetWeight);
-    setCalculatorResult(
-      calculateTargetCalories({
-        weightKg,
-        heightCm,
-        age,
-        sex: calculatorSex,
-        activity: calculatorActivity,
-        targetWeightKg,
-        rateKgPerWeek: usesMetricBodyUnits ? rate : poundsToKg(rate),
-      })
-    );
-  }
-
-  function handleApplyCalculatedTarget() {
-    if (!calculatorResult) return;
+  function handleApplyCalculatedTarget(calculatorResult: TargetCalculatorResult) {
     const macroTargets = getMacroTargetValues();
     if (!macroTargets) return;
 
@@ -1404,201 +1344,7 @@ export function SettingsScreen() {
           </Pressable>
           {calculatorOpen && (
             <View className="mt-4 border-t pt-4" style={{ borderColor: cardStyle.borderColor }}>
-              <Text className="text-sm font-semibold mb-2" style={labelStyle}>
-                Target calorie calculator
-              </Text>
-              <View className="flex-row mb-3">
-                <View className="flex-1 mr-1">
-                  <Text className="text-xs text-gray-400 mb-1">
-                    Weight ({usesMetricBodyUnits ? 'kg' : 'lb'})
-                  </Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-3"
-                    style={inputStyle}
-                    placeholder={usesMetricBodyUnits ? 'e.g. 80' : 'e.g. 180'}
-                    placeholderTextColor="#9ca3af"
-                    value={calculatorWeight}
-                    onChangeText={setCalculatorWeight}
-                    keyboardType="numeric"
-                    accessibilityLabel="Calculator current weight input"
-                  />
-                </View>
-                <View className="flex-1 ml-1">
-                  <Text className="text-xs text-gray-400 mb-1">
-                    Target ({usesMetricBodyUnits ? 'kg' : 'lb'})
-                  </Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-3"
-                    style={inputStyle}
-                    placeholder={usesMetricBodyUnits ? 'e.g. 75' : 'e.g. 170'}
-                    placeholderTextColor="#9ca3af"
-                    value={calculatorTargetWeight}
-                    onChangeText={setCalculatorTargetWeight}
-                    keyboardType="numeric"
-                    accessibilityLabel="Calculator target weight input"
-                  />
-                </View>
-              </View>
-              {usesMetricBodyUnits ? (
-                <View className="mb-3">
-                  <Text className="text-xs text-gray-400 mb-1">Height (cm)</Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-3"
-                    style={inputStyle}
-                    placeholder="e.g. 180"
-                    placeholderTextColor="#9ca3af"
-                    value={calculatorHeightCm}
-                    onChangeText={setCalculatorHeightCm}
-                    keyboardType="numeric"
-                    accessibilityLabel="Calculator height centimeters input"
-                  />
-                </View>
-              ) : (
-                <View className="flex-row mb-3">
-                  <View className="flex-1 mr-1">
-                    <Text className="text-xs text-gray-400 mb-1">Height (ft)</Text>
-                    <TextInput
-                      className="rounded-xl px-3 py-3"
-                      style={inputStyle}
-                      placeholder="e.g. 5"
-                      placeholderTextColor="#9ca3af"
-                      value={calculatorHeightFt}
-                      onChangeText={setCalculatorHeightFt}
-                      keyboardType="numeric"
-                      accessibilityLabel="Calculator height feet input"
-                    />
-                  </View>
-                  <View className="flex-1 ml-1">
-                    <Text className="text-xs text-gray-400 mb-1">Height (in)</Text>
-                    <TextInput
-                      className="rounded-xl px-3 py-3"
-                      style={inputStyle}
-                      placeholder="e.g. 10"
-                      placeholderTextColor="#9ca3af"
-                      value={calculatorHeightIn}
-                      onChangeText={setCalculatorHeightIn}
-                      keyboardType="numeric"
-                      accessibilityLabel="Calculator height inches input"
-                    />
-                  </View>
-                </View>
-              )}
-              <View className="flex-row mb-3">
-                <View className="flex-1 mr-1">
-                  <Text className="text-xs text-gray-400 mb-1">Age</Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-3"
-                    style={inputStyle}
-                    placeholder="e.g. 35"
-                    placeholderTextColor="#9ca3af"
-                    value={calculatorAge}
-                    onChangeText={setCalculatorAge}
-                    keyboardType="numeric"
-                    accessibilityLabel="Calculator age input"
-                  />
-                </View>
-                <View className="flex-1 ml-1">
-                  <Text className="text-xs text-gray-400 mb-1">
-                    Rate ({usesMetricBodyUnits ? 'kg' : 'lb'}/wk)
-                  </Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-3"
-                    style={inputStyle}
-                    placeholder="e.g. 0.5"
-                    placeholderTextColor="#9ca3af"
-                    value={calculatorRate}
-                    onChangeText={setCalculatorRate}
-                    keyboardType="numeric"
-                    accessibilityLabel="Calculator weekly rate input"
-                  />
-                </View>
-              </View>
-              <Text className="text-xs text-gray-400 mb-1">Sex</Text>
-              <View className="flex-row mb-3">
-                {SEX_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setCalculatorSex(option.value)}
-                    className={`flex-1 rounded-xl px-3 py-2 border ${option.value === 'male' ? 'mr-1' : 'ml-1'}`}
-                    style={{
-                      backgroundColor:
-                        calculatorSex === option.value ? '#10b981' : inputStyle.backgroundColor,
-                      borderColor:
-                        calculatorSex === option.value ? '#10b981' : cardStyle.borderColor,
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Calculator sex ${option.label}`}
-                  >
-                    <Text
-                      className="text-center font-semibold"
-                      style={{
-                        color: calculatorSex === option.value ? '#ffffff' : inputStyle.color,
-                      }}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Text className="text-xs text-gray-400 mb-1">Activity level</Text>
-              <View className="flex-row flex-wrap mb-3">
-                {ACTIVITY_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setCalculatorActivity(option.value)}
-                    className="rounded-xl px-3 py-2 border mr-2 mb-2"
-                    style={{
-                      backgroundColor:
-                        calculatorActivity === option.value
-                          ? '#10b981'
-                          : inputStyle.backgroundColor,
-                      borderColor:
-                        calculatorActivity === option.value ? '#10b981' : cardStyle.borderColor,
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Calculator activity ${option.label}`}
-                  >
-                    <Text
-                      className="font-semibold"
-                      style={{
-                        color: calculatorActivity === option.value ? '#ffffff' : inputStyle.color,
-                      }}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Pressable
-                onPress={handleCalculateTarget}
-                className="bg-emerald-500 rounded-xl px-4 py-3"
-                accessibilityRole="button"
-                accessibilityLabel="Calculate target calories"
-              >
-                <Text className="text-white font-semibold text-center">Calculate</Text>
-              </Pressable>
-              {calculatorResult && (
-                <View className="mt-3 rounded-xl px-3 py-3" style={inputStyle}>
-                  <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                    Recommended target:{' '}
-                    {formatEnergy(calculatorResult.targetCalories, preferences.units)}
-                    /day
-                  </Text>
-                  <Text className="text-xs text-gray-400">
-                    BMR {formatEnergy(calculatorResult.bmr, preferences.units)}/day · Maintenance{' '}
-                    {formatEnergy(calculatorResult.tdee, preferences.units)}/day · Adjustment{' '}
-                    {formatSignedDailyEnergy(calculatorResult.dailyAdjustment, preferences.units)}
-                  </Text>
-                  <Pressable
-                    onPress={handleApplyCalculatedTarget}
-                    className="bg-emerald-500 rounded-xl px-4 py-3 mt-3"
-                    accessibilityRole="button"
-                    accessibilityLabel="Apply calculated target"
-                  >
-                    <Text className="text-white font-semibold text-center">Apply to target</Text>
-                  </Pressable>
-                </View>
-              )}
+              <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
             </View>
           )}
         </View>
