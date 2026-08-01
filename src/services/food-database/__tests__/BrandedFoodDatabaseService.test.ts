@@ -648,6 +648,15 @@ describe('BrandedFoodDatabaseService', () => {
       receivedBytes: databasePayload.length,
       totalBytes: databasePayload.length,
     });
+    expect(progress).toHaveBeenCalledWith({ stage: 'processing' });
+    const processingCallIndex = progress.mock.calls.findIndex(
+      ([value]) => value.stage === 'processing'
+    );
+    const validatingCallIndex = progress.mock.calls.findIndex(
+      ([value]) => value.stage === 'validating'
+    );
+    expect(processingCallIndex).toBeGreaterThan(-1);
+    expect(processingCallIndex).toBeLessThan(validatingCallIndex);
     expect(deleteAsync).toHaveBeenCalledWith(expect.stringContaining('branded-food-'), {
       idempotent: true,
     });

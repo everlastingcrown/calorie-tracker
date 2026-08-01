@@ -18,6 +18,7 @@ import { normalizeFoodQuality } from '@/utils/foodQuality';
 const GITHUB_RELEASE_BY_TAG_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/';
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
+const FOOD_NORMALIZATION_CHUNK_SIZE = 2_000;
 const SERVING_UNITS = [
   'g',
   'serving',
@@ -129,6 +130,7 @@ export type BrandedFoodDatabaseManifestItem = z.output<typeof manifestDatabaseSc
 export type BrandedFoodDatabaseProgressStage =
   | 'manifest'
   | 'downloading'
+  | 'processing'
   | 'validating'
   | 'extracting'
   | 'installing'
@@ -267,12 +269,12 @@ async function normalizeFoods(
   await waitForNextFrame();
   throwIfInstallCancelled(signal);
 
-  for (let index = 0; index < rawFoods.length; index += 500) {
+  for (let index = 0; index < rawFoods.length; index += FOOD_NORMALIZATION_CHUNK_SIZE) {
     throwIfInstallCancelled(signal);
-    const chunk = rawFoods.slice(index, index + 500);
+    const chunk = rawFoods.slice(index, index + FOOD_NORMALIZATION_CHUNK_SIZE);
     foods.push(...chunk.map((food) => normalizeFood(food, item)));
     onProgress?.(foods.length, totalItems);
-    if (index + 500 < rawFoods.length) {
+    if (index + FOOD_NORMALIZATION_CHUNK_SIZE < rawFoods.length) {
       await waitForNextFrame();
       throwIfInstallCancelled(signal);
     }
@@ -481,6 +483,7 @@ async function downloadBytesWithFileSystem(
   url: string,
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  onDownloadComplete: () => void,
   signal?: AbortSignal
 ): Promise<DownloadBytesResult> {
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
@@ -512,6 +515,13 @@ async function downloadBytesWithFileSystem(
     if (!result || result.status < 200 || result.status >= 300) {
       throw new Error('download failed');
     }
+
+    // The native download is complete, but copying the file into JS and decoding its base64
+    // representation can take a while for large datasets. Report that work separately instead of
+    // leaving the UI at "Downloading... 100%".
+    onDownloadComplete();
+    await waitForNextFrame();
+    throwIfInstallCancelled(signal);
 
     const contentLength = Number(
       result.headers['content-length'] ?? result.headers['Content-Length']
@@ -621,6 +631,9 @@ export class BrandedFoodDatabaseService {
               (receivedBytes, totalBytes) => {
                 onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
               },
+              () => {
+                onProgress?.({ stage: 'processing' });
+              },
               signal
             )
           : this.usesDefaultFetcher &&
@@ -665,6 +678,7 @@ export class BrandedFoodDatabaseService {
       receivedBytes,
       totalBytes: expectedBytes ?? receivedBytes,
     });
+    await waitForNextFrame();
 
     throwIfInstallCancelled(signal);
     const actualHash = sha256HexBytes(bytes);
@@ -672,6 +686,9 @@ export class BrandedFoodDatabaseService {
       throw new Error('Downloaded database did not match its manifest hash.');
     }
 
+    onProgress?.({ stage: 'extracting' });
+    await waitForNextFrame();
+    throwIfInstallCancelled(signal);
     const compression: FoodSeedCompression =
       item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
     const text = decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);

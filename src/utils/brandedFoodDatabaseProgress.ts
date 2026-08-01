@@ -23,6 +23,7 @@ export function progressPercent(progress: BrandedFoodDatabaseProgress | null): n
 
 export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
   if (progress?.stage === 'manifest') return 'Preparing download...';
+  if (progress?.stage === 'processing') return 'Processing downloaded file...';
   if (progress?.stage === 'extracting') {
     const percent = progressPercent(progress);
     const count =

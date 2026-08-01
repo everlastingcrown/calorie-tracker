@@ -42,6 +42,7 @@ describe('branded food database progress', () => {
   describe('formatInstallProgressLabel', () => {
     it.each([
       [{ stage: 'manifest' as const }, 'Preparing download...'],
+      [{ stage: 'processing' as const }, 'Processing downloaded file...'],
       [{ stage: 'validating' as const }, 'Verifying checksum...'],
       [{ stage: 'installing' as const }, 'Installing foods...'],
       [{ stage: 'complete' as const }, 'Complete'],
@@ -79,6 +80,7 @@ describe('branded food database progress', () => {
         showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 0, totalBytes: 100 })
       ).toBe(true);
       expect(showInstallActivityIndicator({ stage: 'validating' })).toBe(true);
+      expect(showInstallActivityIndicator({ stage: 'processing' })).toBe(true);
       expect(
         showInstallActivityIndicator({ stage: 'extracting', completedItems: 1, totalItems: 10 })
       ).toBe(true);
