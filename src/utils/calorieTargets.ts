@@ -120,6 +120,7 @@ export interface GoalTargetCalculatorInput {
   sex: TargetCalculatorSex;
   activity: TargetCalculatorActivity;
   goal: TargetCalculatorGoal;
+  rateKgPerWeek?: number;
 }
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
@@ -175,17 +176,17 @@ export function calculateTargetCalories(input: TargetCalculatorInput): TargetCal
   };
 }
 
-/** Builds a simple onboarding recommendation using a moderate 0.5 kg/week change. */
+/** Converts an explicit weight goal into the target calculator's direction-based input. */
 export function calculateGoalTargetCalories(
   input: GoalTargetCalculatorInput
 ): TargetCalculatorResult {
-  const { goal, ...calculatorInput } = input;
+  const { goal, rateKgPerWeek, ...calculatorInput } = input;
   const targetWeightKg =
     goal === 'lose' ? input.weightKg - 1 : goal === 'gain' ? input.weightKg + 1 : input.weightKg;
 
   return calculateTargetCalories({
     ...calculatorInput,
     targetWeightKg,
-    rateKgPerWeek: 0.5,
+    rateKgPerWeek: rateKgPerWeek ?? 0.5,
   });
 }

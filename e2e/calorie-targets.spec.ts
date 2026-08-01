@@ -50,9 +50,9 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Weight (kg)')).toBeVisible();
     await expect(page.getByText('Height (cm)')).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
-    await page.getByRole('textbox', { name: /calculator target weight input/i }).fill('75');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
@@ -91,10 +91,10 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Height (ft)')).toBeVisible();
     await expect(page.getByText('Height (in)')).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('180');
-    await page.getByRole('textbox', { name: /calculator target weight input/i }).fill('170');
     await page.getByRole('textbox', { name: /calculator height feet input/i }).fill('5');
     await page.getByRole('textbox', { name: /calculator height inches input/i }).fill('10');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('1');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 

@@ -149,6 +149,9 @@ describe('calorie target utilities', () => {
       });
       expect(calculateGoalTargetCalories({ ...input, goal: 'lose' }).targetCalories).toBe(2170);
       expect(calculateGoalTargetCalories({ ...input, goal: 'gain' }).targetCalories).toBe(3270);
+      expect(
+        calculateGoalTargetCalories({ ...input, goal: 'lose', rateKgPerWeek: 0.25 }).targetCalories
+      ).toBe(2445);
     });
   });
 });

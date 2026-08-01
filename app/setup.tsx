@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import {
   BrandedFoodDatabaseService,
@@ -28,23 +29,8 @@ import {
   showInstallActivityIndicator,
 } from '@/utils/brandedFoodDatabaseProgress';
 import { localDateString } from '@/utils/date';
-import {
-  calculateGoalTargetCalories,
-  inchesToCm,
-  poundsToKg,
-  type TargetCalculatorActivity,
-  type TargetCalculatorGoal,
-  type TargetCalculatorResult,
-  type TargetCalculatorSex,
-} from '@/utils/calorieTargets';
-import { ACTIVITY_OPTIONS, SEX_OPTIONS } from '@/components/settings/settingsOptions';
+import type { TargetCalculatorResult } from '@/utils/calorieTargets';
 import type { Target } from '@/types';
-
-const GOAL_OPTIONS: Array<{ value: TargetCalculatorGoal; label: string }> = [
-  { value: 'maintain', label: 'Maintain' },
-  { value: 'lose', label: 'Lose' },
-  { value: 'gain', label: 'Gain' },
-];
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -110,15 +96,6 @@ export default function SetupScreen() {
   const preferences = usePreferencesStore((state) => state.preferences);
   const countryCode = preferences.countryCode;
   const [targetInput, setTargetInput] = useState('2000');
-  const [calculatorWeight, setCalculatorWeight] = useState('');
-  const [calculatorHeightCm, setCalculatorHeightCm] = useState('');
-  const [calculatorHeightFt, setCalculatorHeightFt] = useState('');
-  const [calculatorHeightIn, setCalculatorHeightIn] = useState('');
-  const [calculatorAge, setCalculatorAge] = useState('');
-  const [calculatorSex, setCalculatorSex] = useState<TargetCalculatorSex>('female');
-  const [calculatorActivity, setCalculatorActivity] =
-    useState<TargetCalculatorActivity>('moderate');
-  const [calculatorGoal, setCalculatorGoal] = useState<TargetCalculatorGoal>('maintain');
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [suggestedDatabase, setSuggestedDatabase] =
@@ -149,7 +126,6 @@ export default function SetupScreen() {
   const installProgressLabel = formatInstallProgressLabel(installProgress);
   const isExtracting = installProgress?.stage === 'extracting';
   const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
-  const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
   const inputStyle = {
     color: titleColor,
     borderColor: cardStyle.borderColor,
@@ -230,51 +206,6 @@ export default function SetupScreen() {
     installAbortController.current?.abort();
   }
 
-  function updateCalculatorInput(setValue: (value: string) => void, value: string) {
-    setValue(value);
-    setCalculatorResult(null);
-  }
-
-  function calculateSuggestedTarget() {
-    const weight = Number.parseFloat(calculatorWeight.trim());
-    const age = Number.parseFloat(calculatorAge.trim());
-    const heightCmInput = Number.parseFloat(calculatorHeightCm.trim());
-    const heightFt = Number.parseFloat(calculatorHeightFt.trim() || '0');
-    const heightIn = Number.parseFloat(calculatorHeightIn.trim() || '0');
-    const heightCm = usesMetricBodyUnits
-      ? heightCmInput
-      : Number.isFinite(heightFt) && Number.isFinite(heightIn) && heightFt >= 0 && heightIn >= 0
-        ? inchesToCm(heightFt * 12 + heightIn)
-        : Number.NaN;
-
-    if (
-      !Number.isFinite(weight) ||
-      weight <= 0 ||
-      !Number.isFinite(heightCm) ||
-      heightCm <= 0 ||
-      !Number.isFinite(age) ||
-      age < 13 ||
-      age > 120
-    ) {
-      Alert.alert(
-        'Invalid estimator values',
-        'Enter a valid weight and height, and an age between 13 and 120.'
-      );
-      return;
-    }
-
-    const result = calculateGoalTargetCalories({
-      weightKg: usesMetricBodyUnits ? weight : poundsToKg(weight),
-      heightCm,
-      age,
-      sex: calculatorSex,
-      activity: calculatorActivity,
-      goal: calculatorGoal,
-    });
-    setCalculatorResult(result);
-    setTargetInput(result.targetCalories.toString());
-  }
-
   async function finishSetup() {
     const calories = parseInt(targetInput, 10);
     if (!Number.isFinite(calories) || calories <= 0) {
@@ -338,194 +269,15 @@ export default function SetupScreen() {
             <Text className="text-base font-semibold" style={{ color: titleColor }}>
               Estimate from body metrics (optional)
             </Text>
-            <Text className="text-sm mt-1 mb-3" style={{ color: mutedColor }}>
-              Uses Mifflin-St Jeor. Nothing entered here leaves this device.
-            </Text>
-            <View className="flex-row mb-3">
-              <View className="flex-1 mr-1">
-                <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-                  Weight ({usesMetricBodyUnits ? 'kg' : 'lb'})
-                </Text>
-                <TextInput
-                  value={calculatorWeight}
-                  onChangeText={(value) => updateCalculatorInput(setCalculatorWeight, value)}
-                  keyboardType="numeric"
-                  className="rounded-lg border px-3 py-3"
-                  style={inputStyle}
-                  accessibilityLabel="Onboarding calculator weight input"
-                />
-              </View>
-              <View className="flex-1 ml-1">
-                <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-                  Age
-                </Text>
-                <TextInput
-                  value={calculatorAge}
-                  onChangeText={(value) => updateCalculatorInput(setCalculatorAge, value)}
-                  keyboardType="numeric"
-                  className="rounded-lg border px-3 py-3"
-                  style={inputStyle}
-                  accessibilityLabel="Onboarding calculator age input"
-                />
-              </View>
+            <View className="mt-3">
+              <CalorieTargetCalculator
+                onResultChange={(result) => {
+                  setCalculatorResult(result);
+                  if (result) setTargetInput(result.targetCalories.toString());
+                }}
+                resultHint="Applied above. You can edit the daily target before continuing."
+              />
             </View>
-            {usesMetricBodyUnits ? (
-              <View className="mb-3">
-                <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-                  Height (cm)
-                </Text>
-                <TextInput
-                  value={calculatorHeightCm}
-                  onChangeText={(value) => updateCalculatorInput(setCalculatorHeightCm, value)}
-                  keyboardType="numeric"
-                  className="rounded-lg border px-3 py-3"
-                  style={inputStyle}
-                  accessibilityLabel="Onboarding calculator height centimeters input"
-                />
-              </View>
-            ) : (
-              <View className="flex-row mb-3">
-                <View className="flex-1 mr-1">
-                  <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-                    Height (ft)
-                  </Text>
-                  <TextInput
-                    value={calculatorHeightFt}
-                    onChangeText={(value) => updateCalculatorInput(setCalculatorHeightFt, value)}
-                    keyboardType="numeric"
-                    className="rounded-lg border px-3 py-3"
-                    style={inputStyle}
-                    accessibilityLabel="Onboarding calculator height feet input"
-                  />
-                </View>
-                <View className="flex-1 ml-1">
-                  <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-                    Height (in)
-                  </Text>
-                  <TextInput
-                    value={calculatorHeightIn}
-                    onChangeText={(value) => updateCalculatorInput(setCalculatorHeightIn, value)}
-                    keyboardType="numeric"
-                    className="rounded-lg border px-3 py-3"
-                    style={inputStyle}
-                    accessibilityLabel="Onboarding calculator height inches input"
-                  />
-                </View>
-              </View>
-            )}
-            <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-              Sex used by the equation
-            </Text>
-            <View className="flex-row mb-3">
-              {SEX_OPTIONS.map((option) => (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    setCalculatorSex(option.value);
-                    setCalculatorResult(null);
-                  }}
-                  className={`flex-1 rounded-lg border px-3 py-2 ${option.value === 'male' ? 'mr-1' : 'ml-1'}`}
-                  style={{
-                    backgroundColor:
-                      calculatorSex === option.value ? '#059669' : inputStyle.backgroundColor,
-                    borderColor: calculatorSex === option.value ? '#059669' : cardStyle.borderColor,
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Onboarding calculator sex ${option.label}`}
-                >
-                  <Text
-                    className="font-semibold text-center"
-                    style={{ color: calculatorSex === option.value ? '#ffffff' : titleColor }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-              Activity level
-            </Text>
-            <View className="flex-row flex-wrap mb-2">
-              {ACTIVITY_OPTIONS.map((option) => (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    setCalculatorActivity(option.value);
-                    setCalculatorResult(null);
-                  }}
-                  className="rounded-lg border px-3 py-2 mr-2 mb-2"
-                  style={{
-                    backgroundColor:
-                      calculatorActivity === option.value ? '#059669' : inputStyle.backgroundColor,
-                    borderColor:
-                      calculatorActivity === option.value ? '#059669' : cardStyle.borderColor,
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Onboarding calculator activity ${option.label}`}
-                >
-                  <Text
-                    className="font-semibold"
-                    style={{ color: calculatorActivity === option.value ? '#ffffff' : titleColor }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-              Goal
-            </Text>
-            <View className="flex-row mb-3">
-              {GOAL_OPTIONS.map((option, index) => (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    setCalculatorGoal(option.value);
-                    setCalculatorResult(null);
-                  }}
-                  className={`flex-1 rounded-lg border px-2 py-2 ${index > 0 ? 'ml-2' : ''}`}
-                  style={{
-                    backgroundColor:
-                      calculatorGoal === option.value ? '#059669' : inputStyle.backgroundColor,
-                    borderColor:
-                      calculatorGoal === option.value ? '#059669' : cardStyle.borderColor,
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Onboarding goal ${option.label} weight`}
-                >
-                  <Text
-                    className="font-semibold text-center"
-                    style={{ color: calculatorGoal === option.value ? '#ffffff' : titleColor }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable
-              onPress={calculateSuggestedTarget}
-              className="rounded-lg px-4 py-3 items-center"
-              style={{ backgroundColor: '#059669' }}
-              accessibilityRole="button"
-              accessibilityLabel="Estimate onboarding calorie target"
-            >
-              <Text className="text-white font-semibold">Estimate target</Text>
-            </Pressable>
-            {calculatorResult ? (
-              <View className="mt-3 rounded-lg border px-3 py-3" style={inputStyle}>
-                <Text className="font-semibold" style={{ color: titleColor }}>
-                  Suggested target: {calculatorResult.targetCalories} kcal/day
-                </Text>
-                <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-                  Maintenance {calculatorResult.tdee} kcal/day · Adjustment{' '}
-                  {calculatorResult.dailyAdjustment > 0 ? '+' : ''}
-                  {calculatorResult.dailyAdjustment} kcal/day
-                </Text>
-                <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-                  Applied above. You can edit the daily target before continuing.
-                </Text>
-              </View>
-            ) : null}
           </View>
         </View>
 
