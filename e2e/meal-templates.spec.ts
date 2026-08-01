@@ -2,6 +2,57 @@ import { test, expect } from '@playwright/test';
 import { openTemplatesFromRadial } from './helpers/diaryActions';
 
 test.describe('Meal templates', () => {
+  test('creates the first template from an empty meal action menu', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'first-template-food',
+            name: 'First Template Toast',
+            caloriesPer100g: 250,
+            proteinPer100g: 8,
+            carbsPer100g: 45,
+            fatPer100g: 3,
+            servingSizeG: 40,
+            servingQuantity: 1,
+            servingUnit: 'slice',
+            servingWeightsG: { slice: 40 },
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem('calorie-tracker:meal-combos', '[]');
+      window.localStorage.setItem('calorie-tracker:meal-combo-items', '[]');
+    });
+
+    await page.goto('/');
+    const breakfastSection = page.getByTestId('meal-section-breakfast');
+    await breakfastSection.getByRole('button', { name: /more actions/i }).click();
+
+    const menu = page.getByTestId('meal-action-menu-breakfast');
+    await expect(menu.getByRole('button', { name: /quick add calories/i })).toBeVisible();
+    await expect(menu.getByRole('button', { name: /breakfast templates/i })).toBeVisible();
+    await menu.getByRole('button', { name: /breakfast templates/i }).click();
+
+    await expect(page.getByText('Breakfast Templates')).toBeVisible();
+    await expect(page.getByText(/no saved meals yet/i)).toBeVisible();
+    await page.getByText('+ New').click();
+    await expect(page.getByText('New Meal')).toBeVisible();
+    await page.getByRole('textbox', { name: /meal name input/i }).fill('First Breakfast');
+    await page.getByText('+ Add item').click();
+    await page.getByRole('textbox', { name: /^search foods$/i }).fill('First Template Toast');
+    await page.getByRole('button', { name: /add first template toast/i }).click();
+    await page.getByRole('button', { name: /save meal/i }).click();
+
+    await expect(page.getByText('First Breakfast')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /log first breakfast to breakfast/i })
+    ).toBeVisible();
+  });
+
   test('opens and logs a saved meal from the add radial', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(

@@ -3076,21 +3076,19 @@ export function DiaryScreenContent() {
                         </Text>
                       </TouchableOpacity>
                     )}
-                    {enrichedCombos.length > 0 && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setOpenMealActionMenu(null);
-                          openTemplatesForMeal(mealType);
-                        }}
-                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                        accessibilityRole="button"
-                        accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
-                      >
-                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                          Templates
-                        </Text>
-                      </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                      onPress={() => {
+                        setOpenMealActionMenu(null);
+                        openTemplatesForMeal(mealType);
+                      }}
+                      className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
+                    >
+                      <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                        Templates
+                      </Text>
+                    </TouchableOpacity>
                     {recentGroupsForType.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
