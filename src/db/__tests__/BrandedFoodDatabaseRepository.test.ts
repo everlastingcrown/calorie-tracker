@@ -8,6 +8,7 @@ const transaction = {
 };
 const db = {
   getAllSync: jest.fn(),
+  getFirstAsync: jest.fn(),
   runAsync: transaction.runAsync,
   runSync: jest.fn(),
   withTransactionSync: jest.fn((callback: () => void) => callback()),
@@ -53,6 +54,12 @@ describe('BrandedFoodDatabaseRepository', () => {
     jest.clearAllMocks();
     transaction.execAsync.mockResolvedValue(undefined);
     transaction.runAsync.mockResolvedValue(undefined);
+    (db.getFirstAsync as jest.Mock).mockImplementation(async (sql: string) => {
+      if (sql === 'PRAGMA page_count') return { page_count: 2 };
+      if (sql === 'PRAGMA page_size') return { page_size: 4096 };
+      if (sql.includes('foods_fts MATCH')) return { id: food.id };
+      return null;
+    });
   });
 
   it('bulk upserts foods on the long-lived connection and avoids the crashing exclusive connection close', async () => {
@@ -123,6 +130,33 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(upsertCalls).toHaveLength(2);
     expect(upsertCalls[0][1]).toHaveLength(40 * 21);
     expect(upsertCalls[1][1]).toHaveLength(21);
+  });
+
+  it('reports SQLite batches, database size, and the first valid FTS search', async () => {
+    const diagnostics = jest.fn();
+    const times = [0, 15, 20, 24];
+
+    await new BrandedFoodDatabaseRepository(db).install(database, [food], {
+      nowMs: () => times.shift() ?? 24,
+      onDiagnostics: diagnostics,
+    });
+
+    expect(db.getFirstAsync).toHaveBeenCalledWith('PRAGMA page_count');
+    expect(db.getFirstAsync).toHaveBeenCalledWith('PRAGMA page_size');
+    expect(db.getFirstAsync).toHaveBeenCalledWith(expect.stringContaining('foods_fts MATCH'), [
+      '"Sample Cereal"',
+      food.id,
+    ]);
+    expect(diagnostics).toHaveBeenCalledWith({
+      sqliteWritesMs: 15,
+      sqliteBatchSize: 40,
+      sqliteBatchCount: 1,
+      sqliteRowCount: 1,
+      databaseSizeBeforeBytes: 8192,
+      databaseSizeAfterBytes: 8192,
+      firstValidFtsSearchMs: 4,
+      firstValidFtsSearchSucceeded: true,
+    });
   });
 
   it('reads installed database metadata', () => {

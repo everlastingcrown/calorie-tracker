@@ -14,6 +14,14 @@ import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseReposi
 import { countryNameForCode } from './supportedCountries';
 import { sha256HexBytes } from './sha256';
 import { normalizeFoodQuality } from '@/utils/foodQuality';
+import {
+  isInstallDiagnosticsEnabled,
+  reportInstallDiagnostics,
+  type BrandedFoodDatabaseDiagnosticReporter,
+  type BrandedFoodDatabaseDiagnosticStage,
+  type BrandedFoodDatabaseInstallDiagnostics,
+  type BrandedFoodDatabaseStorageDiagnostics,
+} from './installDiagnostics';
 
 const GITHUB_RELEASE_BY_TAG_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/';
@@ -152,15 +160,28 @@ export interface BrandedFoodDatabaseServiceOptions {
   repository?: BrandedFoodDatabaseStorage;
   fetcher?: typeof fetch;
   clock?: () => Date;
+  nowMs?: () => number;
 }
 
 export interface BrandedFoodDatabaseInstallOptions {
   signal?: AbortSignal;
+  /** Runs after commit so diagnostics include the bounded UI/store refresh. */
+  finalizeAfterCommit?: () => void | Promise<void>;
+  onDiagnostics?: BrandedFoodDatabaseDiagnosticReporter;
+}
+
+export interface BrandedFoodDatabaseStorageInstallOptions {
+  onDiagnostics?: (diagnostics: BrandedFoodDatabaseStorageDiagnostics) => void;
+  nowMs?: () => number;
 }
 
 export interface BrandedFoodDatabaseStorage {
   findInstalled: () => InstalledFoodDatabase[];
-  install: (database: InstalledFoodDatabase, foods: Food[]) => void | Promise<void>;
+  install: (
+    database: InstalledFoodDatabase,
+    foods: Food[],
+    options?: BrandedFoodDatabaseStorageInstallOptions
+  ) => void | Promise<void>;
   remove: (database: InstalledFoodDatabase) => void;
 }
 
@@ -168,6 +189,7 @@ interface DownloadBytesResult {
   bytes: Uint8Array;
   receivedBytes: number;
   expectedBytes: number | null;
+  fileReadMs: number;
 }
 
 export class BrandedFoodDatabaseInstallCancelledError extends Error {
@@ -373,7 +395,7 @@ async function readResponseBytes(
     throwIfInstallCancelled(signal);
     const receivedBytes = bytes.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes);
-    return { bytes, receivedBytes, expectedBytes };
+    return { bytes, receivedBytes, expectedBytes, fileReadMs: 0 };
   }
 
   const reader = response.body.getReader();
@@ -392,7 +414,12 @@ async function readResponseBytes(
   }
 
   throwIfInstallCancelled(signal);
-  return { bytes: concatenateBytes(chunks, receivedBytes), receivedBytes, expectedBytes };
+  return {
+    bytes: concatenateBytes(chunks, receivedBytes),
+    receivedBytes,
+    expectedBytes,
+    fileReadMs: 0,
+  };
 }
 
 async function downloadBytesWithFetch(
@@ -459,7 +486,7 @@ function downloadBytesWithXmlHttpRequest(
       if (receivedBytes !== lastLoadedBytes) {
         onDownloadProgress(receivedBytes, expectedBytes ?? null);
       }
-      resolve({ bytes, receivedBytes, expectedBytes: expectedBytes ?? null });
+      resolve({ bytes, receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs: 0 });
     };
     xhr.onerror = () => {
       signal?.removeEventListener('abort', cancel);
@@ -486,7 +513,8 @@ async function downloadBytesWithFileSystem(
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   onDownloadComplete: () => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  nowMs: () => number = () => performance.now()
 ): Promise<DownloadBytesResult> {
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
   throwIfInstallCancelled(signal);
@@ -532,14 +560,16 @@ async function downloadBytesWithFileSystem(
       expectedBytes = contentLength;
     }
 
+    const fileReadStartedAt = nowMs();
     const base64 = await FileSystem.readAsStringAsync(result.uri, {
       encoding: 'base64',
     });
     const bytes = decodeBase64Bytes(base64);
+    const fileReadMs = nowMs() - fileReadStartedAt;
     throwIfInstallCancelled(signal);
     const receivedBytes = bytes.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
-    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null };
+    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs };
   } catch (error) {
     throwIfInstallCancelled(signal);
     throw error;
@@ -555,6 +585,7 @@ export class BrandedFoodDatabaseService {
   private fetcher: typeof fetch;
   private usesDefaultFetcher: boolean;
   private clock: () => Date;
+  private nowMs: () => number;
 
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
     this.manifestUrl = options.manifestUrl ?? getManifestUrl();
@@ -563,6 +594,7 @@ export class BrandedFoodDatabaseService {
     this.fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
     this.usesDefaultFetcher = !options.fetcher;
     this.clock = options.clock ?? (() => new Date());
+    this.nowMs = options.nowMs ?? (() => performance.now());
   }
 
   getInstalledDatabases(): InstalledFoodDatabase[] {
@@ -614,124 +646,216 @@ export class BrandedFoodDatabaseService {
     options: BrandedFoodDatabaseInstallOptions = {}
   ): Promise<InstalledFoodDatabase> {
     const { signal } = options;
-    throwIfInstallCancelled(signal);
-    if (item.sizeBytes && item.sizeBytes > this.maxDownloadBytes) {
-      throw new Error('Database is larger than the configured storage limit.');
-    }
+    let activeStage: BrandedFoodDatabaseDiagnosticStage = 'download';
+    let diagnosticsReported = false;
+    const diagnostics: BrandedFoodDatabaseInstallDiagnostics = {
+      event: 'branded_food_database_install',
+      result: 'failed',
+      databaseId: item.id,
+      countryCode: item.countryCode,
+      datasetVersion: item.version,
+      compressedSizeBytes: item.sizeBytes ?? null,
+      declaredFoodCount: item.foodCount ?? null,
+      installedFoodCount: null,
+      normalizationChunkSize: FOOD_NORMALIZATION_CHUNK_SIZE,
+      normalizationChunkCount: 0,
+      sqliteBatchSize: null,
+      sqliteBatchCount: null,
+      databaseSizeBeforeBytes: null,
+      databaseSizeAfterBytes: null,
+      firstValidFtsSearchSucceeded: null,
+      cancellationStage: null,
+      durationsMs: {},
+    };
+    const finishDiagnostics = (result: BrandedFoodDatabaseInstallDiagnostics['result']) => {
+      if (diagnosticsReported) return;
+      diagnosticsReported = true;
+      diagnostics.result = result;
+      if (result === 'cancelled') diagnostics.cancellationStage = activeStage;
+      reportInstallDiagnostics(diagnostics, options.onDiagnostics);
+    };
+    const timeStage = async <Value>(
+      stage: BrandedFoodDatabaseDiagnosticStage,
+      work: () => Value | Promise<Value>
+    ): Promise<Value> => {
+      activeStage = stage;
+      const startedAt = this.nowMs();
+      try {
+        return await work();
+      } finally {
+        diagnostics.durationsMs[stage] = this.nowMs() - startedAt;
+      }
+    };
 
-    onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
-    let download: DownloadBytesResult;
     try {
-      download =
-        this.usesDefaultFetcher &&
-        Platform.OS !== 'web' &&
-        FileSystem.cacheDirectory &&
-        typeof FileSystem.createDownloadResumable === 'function'
-          ? await downloadBytesWithFileSystem(
-              item.url,
-              item.sizeBytes ?? null,
-              (receivedBytes, totalBytes) => {
-                onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-              },
-              () => {
-                onProgress?.({ stage: 'processing' });
-              },
-              signal
-            )
-          : this.usesDefaultFetcher &&
-              Platform.OS !== 'web' &&
-              typeof XMLHttpRequest !== 'undefined'
-            ? await downloadBytesWithXmlHttpRequest(
+      throwIfInstallCancelled(signal);
+      if (item.sizeBytes && item.sizeBytes > this.maxDownloadBytes) {
+        throw new Error('Database is larger than the configured storage limit.');
+      }
+
+      onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
+      let download: DownloadBytesResult;
+      try {
+        download = await timeStage('download', () =>
+          this.usesDefaultFetcher &&
+          Platform.OS !== 'web' &&
+          FileSystem.cacheDirectory &&
+          typeof FileSystem.createDownloadResumable === 'function'
+            ? downloadBytesWithFileSystem(
                 item.url,
                 item.sizeBytes ?? null,
                 (receivedBytes, totalBytes) => {
                   onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
                 },
-                signal
+                () => onProgress?.({ stage: 'processing' }),
+                signal,
+                this.nowMs
               )
-            : await downloadBytesWithFetch(
-                this.fetcher,
-                item.url,
-                item.sizeBytes ?? null,
-                (receivedBytes, totalBytes) => {
-                  onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
-                },
-                signal
-              );
+            : this.usesDefaultFetcher &&
+                Platform.OS !== 'web' &&
+                typeof XMLHttpRequest !== 'undefined'
+              ? downloadBytesWithXmlHttpRequest(
+                  item.url,
+                  item.sizeBytes ?? null,
+                  (receivedBytes, totalBytes) => {
+                    onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+                  },
+                  signal
+                )
+              : downloadBytesWithFetch(
+                  this.fetcher,
+                  item.url,
+                  item.sizeBytes ?? null,
+                  (receivedBytes, totalBytes) => {
+                    onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+                  },
+                  signal
+                )
+        );
+      } catch (error) {
+        if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) throw error;
+        throw new Error(`Could not download ${item.countryName} database.`);
+      }
+      diagnostics.durationsMs.fileRead = download.fileReadMs;
+      diagnostics.durationsMs.download =
+        (diagnostics.durationsMs.download ?? 0) - download.fileReadMs;
+
+      throwIfInstallCancelled(signal);
+      const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
+      if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
+        throw new Error('Database is larger than the configured storage limit.');
+      }
+      const { bytes, receivedBytes } = download;
+      diagnostics.compressedSizeBytes = receivedBytes;
+      if (receivedBytes > this.maxDownloadBytes) {
+        throw new Error('Database is larger than the configured storage limit.');
+      }
+      onProgress?.({
+        stage: 'validating',
+        receivedBytes,
+        totalBytes: expectedBytes ?? receivedBytes,
+      });
+      await waitForNextFrame();
+
+      await timeStage('checksum', () => {
+        throwIfInstallCancelled(signal);
+        const actualHash = sha256HexBytes(bytes);
+        if (actualHash.toLowerCase() !== item.sha256.toLowerCase()) {
+          throw new Error('Downloaded database did not match its manifest hash.');
+        }
+      });
+
+      onProgress?.({ stage: 'decompressing' });
+      await waitForNextFrame();
+      const compression: FoodSeedCompression =
+        item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
+      const text = await timeStage('decompression', () => {
+        throwIfInstallCancelled(signal);
+        return decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
+      });
+
+      onProgress?.({ stage: 'parsing' });
+      await waitForNextFrame();
+      const parsed = await timeStage('jsonParse', () => {
+        throwIfInstallCancelled(signal);
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          throw new Error('Branded food database is invalid.');
+        }
+      });
+      const payload = await timeStage('schemaValidation', () => {
+        try {
+          return databasePayloadSchema.parse(parsed);
+        } catch {
+          throw new Error('Branded food database is invalid.');
+        }
+      });
+      const rawFoods = extractFoods(payload);
+      if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
+        throw new Error('Downloaded database food count did not match its manifest.');
+      }
+      diagnostics.normalizationChunkCount = Math.ceil(
+        rawFoods.length / FOOD_NORMALIZATION_CHUNK_SIZE
+      );
+      const foods = await timeStage('normalization', () =>
+        normalizeFoods(
+          rawFoods,
+          item,
+          (completedItems, totalItems) => {
+            onProgress?.({ stage: 'parsing', completedItems, totalItems });
+          },
+          signal
+        )
+      );
+      diagnostics.installedFoodCount = foods.length;
+
+      throwIfInstallCancelled(signal);
+      onProgress?.({ stage: 'installing' });
+      await waitForNextFrame();
+      const now = this.clock().toISOString();
+      const installed: InstalledFoodDatabase = {
+        id: item.id,
+        countryCode: item.countryCode,
+        countryName: item.countryName,
+        version: item.version,
+        foodCount: foods.length,
+        source: item.source,
+        license: item.license ?? null,
+        sha256: item.sha256.toLowerCase(),
+        sizeBytes: item.sizeBytes ?? receivedBytes,
+        installedAt: now,
+        updatedAt: item.updatedAt ?? now,
+      };
+      activeStage = 'sqliteWrites';
+      const storageDiagnosticsEnabled = isInstallDiagnosticsEnabled();
+      await this.getRepository().install(installed, foods, {
+        nowMs: this.nowMs,
+        onDiagnostics: storageDiagnosticsEnabled
+          ? (storageDiagnostics) => {
+              diagnostics.durationsMs.sqliteWrites = storageDiagnostics.sqliteWritesMs;
+              diagnostics.durationsMs.ftsSearch = storageDiagnostics.firstValidFtsSearchMs;
+              diagnostics.sqliteBatchSize = storageDiagnostics.sqliteBatchSize;
+              diagnostics.sqliteBatchCount = storageDiagnostics.sqliteBatchCount;
+              diagnostics.databaseSizeBeforeBytes = storageDiagnostics.databaseSizeBeforeBytes;
+              diagnostics.databaseSizeAfterBytes = storageDiagnostics.databaseSizeAfterBytes;
+              diagnostics.firstValidFtsSearchSucceeded =
+                storageDiagnostics.firstValidFtsSearchSucceeded;
+            }
+          : undefined,
+      });
+      await timeStage('finalUiRefresh', () => options.finalizeAfterCommit?.());
+      onProgress?.({ stage: 'complete' });
+      finishDiagnostics('complete');
+      return installed;
     } catch (error) {
-      if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) {
+      const cancelled = isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted;
+      finishDiagnostics(cancelled ? 'cancelled' : 'failed');
+      if (cancelled && !isBrandedFoodDatabaseInstallCancelledError(error)) {
         throw new BrandedFoodDatabaseInstallCancelledError();
       }
-      throw new Error(`Could not download ${item.countryName} database.`);
+      throw error;
     }
-
-    throwIfInstallCancelled(signal);
-    const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
-    if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
-      throw new Error('Database is larger than the configured storage limit.');
-    }
-
-    const { bytes, receivedBytes } = download;
-    if (receivedBytes > this.maxDownloadBytes) {
-      throw new Error('Database is larger than the configured storage limit.');
-    }
-    onProgress?.({
-      stage: 'validating',
-      receivedBytes,
-      totalBytes: expectedBytes ?? receivedBytes,
-    });
-    await waitForNextFrame();
-
-    throwIfInstallCancelled(signal);
-    const actualHash = sha256HexBytes(bytes);
-    if (actualHash.toLowerCase() !== item.sha256.toLowerCase()) {
-      throw new Error('Downloaded database did not match its manifest hash.');
-    }
-
-    onProgress?.({ stage: 'decompressing' });
-    await waitForNextFrame();
-    throwIfInstallCancelled(signal);
-    const compression: FoodSeedCompression =
-      item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
-    const text = decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
-
-    onProgress?.({ stage: 'parsing' });
-    await waitForNextFrame();
-    throwIfInstallCancelled(signal);
-    const payload = parseJson(text, databasePayloadSchema, 'Branded food database');
-    const rawFoods = extractFoods(payload);
-    if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
-      throw new Error('Downloaded database food count did not match its manifest.');
-    }
-    const foods = await normalizeFoods(
-      rawFoods,
-      item,
-      (completedItems, totalItems) => {
-        onProgress?.({ stage: 'parsing', completedItems, totalItems });
-      },
-      signal
-    );
-
-    throwIfInstallCancelled(signal);
-    onProgress?.({ stage: 'installing' });
-    await waitForNextFrame();
-    const now = this.clock().toISOString();
-    const installed: InstalledFoodDatabase = {
-      id: item.id,
-      countryCode: item.countryCode,
-      countryName: item.countryName,
-      version: item.version,
-      foodCount: foods.length,
-      source: item.source,
-      license: item.license ?? null,
-      sha256: item.sha256.toLowerCase(),
-      sizeBytes: item.sizeBytes ?? receivedBytes,
-      installedAt: now,
-      updatedAt: item.updatedAt ?? now,
-    };
-    await this.getRepository().install(installed, foods);
-    onProgress?.({ stage: 'complete' });
-    return installed;
   }
 
   private getRepository(): BrandedFoodDatabaseStorage {

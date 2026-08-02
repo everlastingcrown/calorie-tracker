@@ -356,7 +356,8 @@ describe('BrandedFoodDatabaseService', () => {
 
     expect(repository.install).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'off-us', foodCount: 1, installedAt: installed.installedAt }),
-      [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
+      [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })],
+      expect.any(Object)
     );
     expect(progress).toHaveBeenCalledWith({ stage: 'installing' });
     expect(progress).toHaveBeenCalledWith({ stage: 'complete' });
@@ -473,6 +474,7 @@ describe('BrandedFoodDatabaseService', () => {
       clock: () => new Date('2026-06-10T01:00:00.000Z'),
     });
     const abortController = new AbortController();
+    const onDiagnostics = jest.fn();
 
     await expect(
       service.install(
@@ -492,10 +494,13 @@ describe('BrandedFoodDatabaseService', () => {
             abortController.abort();
           }
         },
-        { signal: abortController.signal }
+        { signal: abortController.signal, onDiagnostics }
       )
     ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
     expect(repository.install).not.toHaveBeenCalled();
+    expect(onDiagnostics).toHaveBeenCalledWith(
+      expect.objectContaining({ result: 'cancelled', cancellationStage: 'jsonParse' })
+    );
   });
 
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
@@ -746,7 +751,8 @@ describe('BrandedFoodDatabaseService', () => {
           source: 'branded_database',
           servingUnit: undefined,
         }),
-      ]
+      ],
+      expect.any(Object)
     );
   });
 
@@ -788,8 +794,78 @@ describe('BrandedFoodDatabaseService', () => {
           servingDescription: '1 can (330 ml)',
           servingWeightsG: { serving: 330 },
         }),
-      ]
+      ],
+      expect.any(Object)
     );
+  });
+
+  it('reports allowlisted stage, batch, database-size, FTS, and UI-refresh diagnostics', async () => {
+    const repository = storage();
+    repository.install.mockImplementation(async (_database, _foods, options) => {
+      options?.onDiagnostics?.({
+        sqliteWritesMs: 12,
+        sqliteBatchSize: 40,
+        sqliteBatchCount: 1,
+        sqliteRowCount: 1,
+        databaseSizeBeforeBytes: 4096,
+        databaseSizeAfterBytes: 8192,
+        firstValidFtsSearchMs: 3,
+        firstValidFtsSearchSucceeded: true,
+      });
+    });
+    const onDiagnostics = jest.fn();
+    const finalizeAfterCommit = jest.fn();
+
+    await new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+    }).install(
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        sizeBytes: databasePayload.length,
+        url: 'https://user:secret@example.com/private/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+      },
+      undefined,
+      { onDiagnostics, finalizeAfterCommit }
+    );
+
+    expect(finalizeAfterCommit).toHaveBeenCalledTimes(1);
+    expect(onDiagnostics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        result: 'complete',
+        compressedSizeBytes: databasePayload.length,
+        declaredFoodCount: 1,
+        installedFoodCount: 1,
+        normalizationChunkSize: 2_000,
+        normalizationChunkCount: 1,
+        sqliteBatchSize: 40,
+        sqliteBatchCount: 1,
+        databaseSizeBeforeBytes: 4096,
+        databaseSizeAfterBytes: 8192,
+        firstValidFtsSearchSucceeded: true,
+        durationsMs: expect.objectContaining({
+          checksum: expect.any(Number),
+          decompression: expect.any(Number),
+          jsonParse: expect.any(Number),
+          schemaValidation: expect.any(Number),
+          normalization: expect.any(Number),
+          sqliteWrites: 12,
+          ftsSearch: 3,
+          finalUiRefresh: expect.any(Number),
+        }),
+      })
+    );
+    const serialized = JSON.stringify(onDiagnostics.mock.calls[0][0]);
+    expect(serialized).not.toContain('Sample Cereal');
+    expect(serialized).not.toContain('123');
+    expect(serialized).not.toContain('secret');
+    expect(serialized).not.toContain('example.com');
   });
 
   it('rejects downloads with mismatched manifest hashes', async () => {

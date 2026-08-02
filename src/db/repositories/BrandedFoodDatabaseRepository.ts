@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/errors';
 import type { Food, InstalledFoodDatabase } from '@/types';
+import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
 
 const FOOD_INSERT_BATCH_SIZE = 40;
 const FOOD_COLUMN_COUNT = 21;
@@ -110,8 +111,15 @@ export class BrandedFoodDatabaseRepository {
     });
   }
 
-  async install(database: InstalledFoodDatabase, foods: Food[]): Promise<void> {
+  async install(
+    database: InstalledFoodDatabase,
+    foods: Food[],
+    options: BrandedFoodDatabaseStorageInstallOptions = {}
+  ): Promise<void> {
     await withDatabaseErrorHandlingAsync('install branded food database', async () => {
+      const nowMs = options.nowMs ?? (() => performance.now());
+      const databaseSizeBeforeBytes = options.onDiagnostics ? await this.databaseSizeBytes() : null;
+      const sqliteStartedAt = nowMs();
       // Do not use withExclusiveTransactionAsync here. Expo SQLite implements that helper with a
       // temporary native connection and closes it after COMMIT. On Android (Expo SDK 55), closing
       // that connection after this import can double-finalize a SQLite statement and abort the
@@ -170,7 +178,43 @@ export class BrandedFoodDatabaseRepository {
           ]
         );
       });
+
+      if (options.onDiagnostics) {
+        const sqliteWritesMs = nowMs() - sqliteStartedAt;
+        const databaseSizeAfterBytes = await this.databaseSizeBytes();
+        const ftsStartedAt = nowMs();
+        const firstFood = foods[0];
+        let firstValidFtsSearchSucceeded = foods.length === 0;
+        if (firstFood) {
+          const quotedName = `"${firstFood.name.replace(/"/g, '""')}"`;
+          const result = await this.db.getFirstAsync<{ id: string }>(
+            `SELECT foods.id
+             FROM foods_fts
+             JOIN foods ON foods.rowid = foods_fts.rowid
+             WHERE foods_fts MATCH ? AND foods.id = ?
+             LIMIT 1`,
+            [quotedName, firstFood.id]
+          );
+          firstValidFtsSearchSucceeded = result?.id === firstFood.id;
+        }
+        options.onDiagnostics({
+          sqliteWritesMs,
+          sqliteBatchSize: FOOD_INSERT_BATCH_SIZE,
+          sqliteBatchCount: Math.ceil(foods.length / FOOD_INSERT_BATCH_SIZE),
+          sqliteRowCount: foods.length,
+          databaseSizeBeforeBytes,
+          databaseSizeAfterBytes,
+          firstValidFtsSearchMs: nowMs() - ftsStartedAt,
+          firstValidFtsSearchSucceeded,
+        });
+      }
     });
+  }
+
+  private async databaseSizeBytes(): Promise<number | null> {
+    const pageCount = await this.db.getFirstAsync<{ page_count: number }>('PRAGMA page_count');
+    const pageSize = await this.db.getFirstAsync<{ page_size: number }>('PRAGMA page_size');
+    return pageCount && pageSize ? pageCount.page_count * pageSize.page_size : null;
   }
 
   remove(database: InstalledFoodDatabase): void {

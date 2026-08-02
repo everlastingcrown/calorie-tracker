@@ -41,3 +41,4 @@ tools/calorie-widget-android-check/build/
 
 # Local build artifacts
 build/
+benchmark-output/

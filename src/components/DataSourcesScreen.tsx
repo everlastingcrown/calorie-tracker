@@ -900,8 +900,10 @@ export function DataSourcesScreen({
     setFailedDatabase(null);
     setInstallProgress(null);
     try {
-      await service.install(database, setInstallProgress, { signal: abortController.signal });
-      refreshFoodLibraryAfterDatabaseInstall();
+      await service.install(database, setInstallProgress, {
+        signal: abortController.signal,
+        finalizeAfterCommit: refreshFoodLibraryAfterDatabaseInstall,
+      });
       setInstalledDatabases(service.getInstalledDatabases());
     } catch (error) {
       if (isBrandedFoodDatabaseInstallCancelledError(error)) {
