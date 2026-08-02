@@ -162,9 +162,6 @@ test.describe('Data sources attribution', () => {
     });
     const firstDownloadChunk = databasePayload.slice(0, Math.floor(databasePayload.length / 2));
     const secondDownloadChunk = databasePayload.slice(firstDownloadChunk.length);
-    const firstDownloadPercent = Math.round(
-      (Buffer.byteLength(firstDownloadChunk) / Buffer.byteLength(databasePayload)) * 100
-    );
     await page.addInitScript(() => {
       window.requestAnimationFrame = (callback) =>
         window.setTimeout(() => callback(performance.now()), 50);
@@ -334,11 +331,11 @@ test.describe('Data sources attribution', () => {
       })
       .click();
 
-    await expect(page.getByTestId('download-progress-off-us')).toBeVisible();
-    await expect(page.getByText(`Downloading... ${firstDownloadPercent}%`)).toBeVisible();
+    await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
+    await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(page.getByText('Download complete')).toBeVisible();
-    await expect(page.getByTestId('extraction-progress-off-us')).toBeVisible();
-    await expect(page.getByText(/Extracting .* of 6,001 foods/)).toBeVisible();
+    await expect(page.getByText('Reading food records', { exact: true })).toBeVisible();
+    await expect(page.getByText(/.* of 6,001 foods/)).toBeVisible();
 
     await expect(
       page.getByText(`Installed ${brandedVersion.versionId} (6,001 foods)`)

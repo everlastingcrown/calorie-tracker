@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
 import {
   BrandedFoodDatabaseService,
   isBrandedFoodDatabaseInstallCancelledError,
@@ -24,7 +25,9 @@ import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import {
+  formatInstallProgressDetail,
   formatInstallProgressLabel,
+  isDownloadComplete,
   progressPercent,
   showInstallActivityIndicator,
 } from '@/utils/brandedFoodDatabaseProgress';
@@ -124,8 +127,10 @@ export default function SetupScreen() {
       : `${suggestedDatabase.foodCount.toLocaleString()} packaged foods`;
   const installPercent = installingDatabase ? progressPercent(installProgress) : null;
   const installProgressLabel = formatInstallProgressLabel(installProgress);
-  const isExtracting = installProgress?.stage === 'extracting';
+  const installProgressDetail = formatInstallProgressDetail(installProgress);
+  const downloadComplete = isDownloadComplete(installProgress);
   const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
+  const showSlowInstallMessage = useSlowInstallMessage(installingDatabase, installProgress?.stage);
   const inputStyle = {
     color: titleColor,
     borderColor: cardStyle.borderColor,
@@ -300,69 +305,58 @@ export default function SetupScreen() {
               </Text>
               {installingDatabase ? (
                 <View className="mt-4">
+                  <Text
+                    className="text-sm font-semibold mb-2"
+                    style={{ color: titleColor }}
+                    accessibilityRole="header"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {installProgressLabel}
+                  </Text>
                   {showInstallActivity ? (
-                    <View className="flex-row items-center mb-3">
+                    <View className="flex-row items-center mb-2">
                       <ActivityIndicator
                         size="small"
                         color="#10b981"
-                        accessibilityLabel="Onboarding database install active"
+                        accessibilityLabel={`${installProgressLabel}, in progress`}
                       />
-                      <Text className="text-sm ml-2" style={{ color: labelColor }}>
-                        Still working - this can take a moment.
-                      </Text>
                     </View>
                   ) : null}
-                  {isExtracting ? (
-                    <View className="mb-3">
-                      <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
-                        Download complete
-                      </Text>
-                      <View
-                        className="h-2 rounded-full overflow-hidden"
-                        style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                        accessibilityRole="progressbar"
-                        accessibilityLabel={`${suggestedDatabase.countryName} onboarding database download progress`}
-                        accessibilityValue={{
-                          min: 0,
-                          max: 100,
-                          now: 100,
-                          text: 'Download complete',
-                        }}
-                        testID={`onboarding-download-progress-${suggestedDatabase.id}`}
-                      >
-                        <View
-                          className="h-2 rounded-full"
-                          style={{ backgroundColor: '#10b981', width: '100%' }}
-                        />
-                      </View>
-                    </View>
-                  ) : null}
-                  <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
-                    {installProgressLabel}
-                  </Text>
                   {installPercent !== null ? (
                     <View
                       className="h-2 rounded-full overflow-hidden"
                       style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
                       accessibilityRole="progressbar"
-                      accessibilityLabel={`${suggestedDatabase.countryName} onboarding database ${
-                        isExtracting ? 'extraction' : 'download'
-                      } progress`}
+                      accessibilityLabel={`${suggestedDatabase.countryName} ${installProgressLabel.toLowerCase()} progress`}
                       accessibilityValue={{
                         min: 0,
                         max: 100,
                         now: installPercent,
-                        text: installProgressLabel,
+                        text: installProgressDetail ?? installProgressLabel,
                       }}
-                      testID={`onboarding-${isExtracting ? 'extraction' : 'download'}-progress-${
-                        suggestedDatabase.id
-                      }`}
+                      testID={`onboarding-install-progress-${suggestedDatabase.id}`}
                     >
-                      <SmoothProgressFill
-                        key={isExtracting ? 'extraction' : 'download'}
-                        percent={installPercent}
-                      />
+                      <SmoothProgressFill key={installProgress?.stage} percent={installPercent} />
                     </View>
+                  ) : null}
+                  {installProgressDetail ? (
+                    <Text className="text-xs mt-2" style={{ color: labelColor }}>
+                      {installProgressDetail}
+                    </Text>
+                  ) : null}
+                  {downloadComplete ? (
+                    <Text
+                      className="text-xs mt-2"
+                      style={{ color: mutedColor }}
+                      accessibilityLabel="Download complete"
+                    >
+                      ✓ Download complete
+                    </Text>
+                  ) : null}
+                  {showSlowInstallMessage ? (
+                    <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                      Large databases can take a few minutes.
+                    </Text>
                   ) : null}
                   <Pressable
                     onPress={cancelDatabaseInstall}

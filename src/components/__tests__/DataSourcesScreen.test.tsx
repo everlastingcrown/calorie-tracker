@@ -497,7 +497,7 @@ describe('DataSourcesScreen', () => {
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
-    const progressBar = findByTestID(screen, 'download-progress-off-us');
+    const progressBar = findByTestID(screen, 'install-progress-off-us');
     const cancelButton = findByAccessibilityLabel(
       screen,
       'Cancel United States branded food database install'
@@ -506,7 +506,8 @@ describe('DataSourcesScreen', () => {
       | { accessibilityRole?: string; accessibilityValue?: unknown }
       | undefined;
 
-    expect(text).toContain('Downloading... 50%');
+    expect(text).toContain('Downloading');
+    expect(text).toContain('50%');
     expect(cancelButton).toBeTruthy();
     (cancelButton?.props as { onPress: () => void }).onPress();
     expect(onCancelInstall).toHaveBeenCalledTimes(1);
@@ -515,11 +516,11 @@ describe('DataSourcesScreen', () => {
       min: 0,
       max: 100,
       now: 50,
-      text: 'Downloading... 50%',
+      text: '50%',
     });
   });
 
-  it('shows continuous activity while rounded download progress remains at one percent', () => {
+  it('shows only determinate progress while download bytes have a total', () => {
     const screen = DataSourcesScreenContent({
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
@@ -538,9 +539,9 @@ describe('DataSourcesScreen', () => {
       onRetryDatabases: jest.fn(),
     });
 
-    expect(collectText(screen).join(' ')).toContain('Still working - this can take a moment.');
-    expect(findByAccessibilityLabel(screen, 'United States database install active')).toBeTruthy();
-    expect(findByTestID(screen, 'download-progress-off-us')).toBeTruthy();
+    expect(collectText(screen).join(' ')).toContain('1%');
+    expect(findByAccessibilityLabel(screen, 'United States Downloading, in progress')).toBeNull();
+    expect(findByTestID(screen, 'install-progress-off-us')).toBeTruthy();
   });
 
   it('uses the failed install retry action when one is available', () => {
@@ -568,7 +569,7 @@ describe('DataSourcesScreen', () => {
     expect(onRetryDatabases).not.toHaveBeenCalled();
   });
 
-  it('renders separate extraction progress after download completes', async () => {
+  it('renders record progress with a compact completed-download step', async () => {
     const screen = DataSourcesScreenContent({
       attributions: [],
       availableDatabases: [
@@ -587,10 +588,11 @@ describe('DataSourcesScreen', () => {
       installedDatabases: [],
       installingDatabaseId: 'off-us:2026-06',
       installProgress: {
-        stage: 'extracting',
+        stage: 'parsing',
         completedItems: 5,
         totalItems: 10,
       },
+      showSlowInstallMessage: true,
       loadingDatabases: false,
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
@@ -598,21 +600,21 @@ describe('DataSourcesScreen', () => {
       onRetryDatabases: jest.fn(),
     });
     const text = collectText(screen).join(' ');
-    const downloadProgressBar = findByTestID(screen, 'download-progress-off-us');
-    const extractionProgressBar = findByTestID(screen, 'extraction-progress-off-us');
-    const extractionProgressBarProps = extractionProgressBar?.props as
+    const progressBar = findByTestID(screen, 'install-progress-off-us');
+    const progressBarProps = progressBar?.props as
       | { accessibilityRole?: string; accessibilityValue?: unknown }
       | undefined;
 
     expect(text).toContain('Download complete');
-    expect(text).toContain('Extracting 5 of 10 foods (50%)');
-    expect(downloadProgressBar).toBeTruthy();
-    expect(extractionProgressBarProps?.accessibilityRole).toBe('progressbar');
-    expect(extractionProgressBarProps?.accessibilityValue).toEqual({
+    expect(text).toContain('Reading food records');
+    expect(text).toContain('5 of 10 foods (50%)');
+    expect(text).toContain('Large databases can take a few minutes.');
+    expect(progressBarProps?.accessibilityRole).toBe('progressbar');
+    expect(progressBarProps?.accessibilityValue).toEqual({
       min: 0,
       max: 100,
       now: 50,
-      text: 'Extracting 5 of 10 foods (50%)',
+      text: '5 of 10 foods (50%)',
     });
   });
 

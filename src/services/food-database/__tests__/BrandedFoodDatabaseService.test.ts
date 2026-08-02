@@ -358,7 +358,8 @@ describe('BrandedFoodDatabaseService', () => {
       expect.objectContaining({ id: 'off-us', foodCount: 1, installedAt: installed.installedAt }),
       [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })]
     );
-    expect(progress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'complete' }));
+    expect(progress).toHaveBeenCalledWith({ stage: 'installing' });
+    expect(progress).toHaveBeenCalledWith({ stage: 'complete' });
   });
 
   it('removes an installed database through storage', () => {
@@ -424,7 +425,7 @@ describe('BrandedFoodDatabaseService', () => {
     });
   });
 
-  it('reports extraction progress with food counts after validating', async () => {
+  it('reports honest decompression and record-reading stages after validating', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
     const service = new BrandedFoodDatabaseService({
@@ -449,19 +450,21 @@ describe('BrandedFoodDatabaseService', () => {
       progress
     );
 
+    expect(progress).toHaveBeenCalledWith({ stage: 'decompressing' });
+    expect(progress).toHaveBeenCalledWith({ stage: 'parsing' });
     expect(progress).toHaveBeenCalledWith({
-      stage: 'extracting',
+      stage: 'parsing',
       completedItems: 0,
       totalItems: 1,
     });
     expect(progress).toHaveBeenCalledWith({
-      stage: 'extracting',
+      stage: 'parsing',
       completedItems: 1,
       totalItems: 1,
     });
   });
 
-  it('cancels extraction without installing foods', async () => {
+  it('cancels record processing without installing foods', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
     const service = new BrandedFoodDatabaseService({
@@ -485,7 +488,7 @@ describe('BrandedFoodDatabaseService', () => {
           license: 'ODbL 1.0',
         },
         (progress) => {
-          if (progress.stage === 'extracting') {
+          if (progress.stage === 'parsing') {
             abortController.abort();
           }
         },

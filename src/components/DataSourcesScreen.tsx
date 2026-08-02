@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
 import {
   BrandedFoodDatabaseService,
   isBrandedFoodDatabaseInstallCancelledError,
@@ -31,7 +32,9 @@ import { useFoodStore } from '@/stores/foodStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
 import {
+  formatInstallProgressDetail,
   formatInstallProgressLabel,
+  isDownloadComplete,
   progressPercent,
   showInstallActivityIndicator,
 } from '@/utils/brandedFoodDatabaseProgress';
@@ -50,6 +53,7 @@ interface DataSourcesScreenContentProps {
   installProgress: BrandedFoodDatabaseProgress | null;
   installedDatabases: InstalledFoodDatabase[];
   installingDatabaseId: string | null;
+  showSlowInstallMessage?: boolean;
   loadingDatabases: boolean;
   loadingSeedVersions?: boolean;
   installingSeedVersionId?: string | null;
@@ -199,6 +203,7 @@ export function DataSourcesScreenContent({
   installProgress,
   installedDatabases,
   installingDatabaseId,
+  showSlowInstallMessage = false,
   loadingDatabases,
   loadingSeedVersions = false,
   installingSeedVersionId = null,
@@ -225,7 +230,7 @@ export function DataSourcesScreenContent({
   };
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
-  const mutedColor = '#9ca3af';
+  const mutedColor = isDark ? '#9ca3af' : '#6b7280';
   const activeSeedVersion = seedVersions.find(
     (version) => version.versionId === selectedSeedVersionId
   );
@@ -513,8 +518,9 @@ export function DataSourcesScreenContent({
                   progressLabel = formatInstallProgressLabel(installProgress);
                 }
                 const percentComplete = isInstalling ? progressPercent(installProgress) : null;
-                const isExtracting = isInstalling && installProgress?.stage === 'extracting';
                 const showActivity = isInstalling && showInstallActivityIndicator(installProgress);
+                const progressDetail = formatInstallProgressDetail(installProgress);
+                const downloadComplete = isInstalling && isDownloadComplete(installProgress);
                 const progressText = progressLabel;
                 return (
                   <View
@@ -544,7 +550,12 @@ export function DataSourcesScreenContent({
                         </Text>
                       ) : null}
                     </View>
-                    <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
+                    <Text
+                      className="text-xs mt-1 mb-2"
+                      style={{ color: mutedColor }}
+                      accessibilityRole={isInstalling ? 'header' : undefined}
+                      accessibilityLiveRegion={isInstalling ? 'polite' : undefined}
+                    >
                       {isInstalling
                         ? progressText
                         : [
@@ -567,39 +578,8 @@ export function DataSourcesScreenContent({
                             <ActivityIndicator
                               size="small"
                               color="#10b981"
-                              accessibilityLabel={`${database.countryName} database install active`}
+                              accessibilityLabel={`${database.countryName} ${progressText}, in progress`}
                             />
-                            <Text className="text-xs ml-2" style={{ color: mutedColor }}>
-                              Still working - this can take a moment.
-                            </Text>
-                          </View>
-                        ) : null}
-                        {isExtracting ? (
-                          <View className="mb-3">
-                            <Text className="text-xs mb-2" style={{ color: mutedColor }}>
-                              Download complete
-                            </Text>
-                            <View
-                              className="h-2 rounded-full overflow-hidden"
-                              style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                              accessibilityRole="progressbar"
-                              accessibilityLabel={`${database.countryName} download progress`}
-                              accessibilityValue={{
-                                min: 0,
-                                max: 100,
-                                now: 100,
-                                text: 'Download complete',
-                              }}
-                              testID={`download-progress-${database.id}`}
-                            >
-                              <View
-                                className="h-2 rounded-full"
-                                style={{
-                                  backgroundColor: '#10b981',
-                                  width: '100%',
-                                }}
-                              />
-                            </View>
                           </View>
                         ) : null}
                         {percentComplete !== null ? (
@@ -607,24 +587,39 @@ export function DataSourcesScreenContent({
                             className="h-2 rounded-full overflow-hidden"
                             style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
                             accessibilityRole="progressbar"
-                            accessibilityLabel={`${database.countryName} ${
-                              isExtracting ? 'extraction' : 'download'
-                            } progress`}
+                            accessibilityLabel={`${database.countryName} ${progressText.toLowerCase()} progress`}
                             accessibilityValue={{
                               min: 0,
                               max: 100,
                               now: percentComplete,
-                              text: progressText,
+                              text: progressDetail ?? progressText,
                             }}
-                            testID={`${isExtracting ? 'extraction' : 'download'}-progress-${
-                              database.id
-                            }`}
+                            testID={`install-progress-${database.id}`}
                           >
                             <SmoothProgressFill
-                              key={isExtracting ? 'extraction' : 'download'}
+                              key={installProgress?.stage}
                               percent={percentComplete}
                             />
                           </View>
+                        ) : null}
+                        {progressDetail ? (
+                          <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                            {progressDetail}
+                          </Text>
+                        ) : null}
+                        {downloadComplete ? (
+                          <Text
+                            className="text-xs mt-2"
+                            style={{ color: mutedColor }}
+                            accessibilityLabel="Download complete"
+                          >
+                            ✓ Download complete
+                          </Text>
+                        ) : null}
+                        {showSlowInstallMessage ? (
+                          <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                            Large databases can take a few minutes.
+                          </Text>
                         ) : null}
                       </View>
                     ) : null}
@@ -818,6 +813,10 @@ export function DataSourcesScreen({
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+  const showSlowInstallMessage = useSlowInstallMessage(
+    installingDatabaseId !== null,
+    installProgress?.stage
+  );
   const [failedDatabase, setFailedDatabase] = useState<BrandedFoodDatabaseManifestItem | null>(
     null
   );
@@ -942,6 +941,7 @@ export function DataSourcesScreen({
       databaseError={databaseError}
       installedDatabases={installedDatabases}
       installingDatabaseId={installingDatabaseId}
+      showSlowInstallMessage={showSlowInstallMessage}
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
       loadingSeedVersions={loadingSeedVersions}
