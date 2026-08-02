@@ -21,10 +21,14 @@ while (( "$(date +%s)" < deadline )); do
   meminfo="$(adb shell dumpsys meminfo --local "$PACKAGE_NAME" 2>/dev/null || true)"
   totals="$(printf '%s\n' "$meminfo" | awk '
     /TOTAL PSS:/ {
-      for (i = 1; i <= NF; i++) {
-        if ($i == "PSS:") pss = $(i + 1)
-        if ($i == "RSS:") rss = $(i + 1)
-      }
+      line = $0
+      sub(/^.*TOTAL PSS:[[:space:]]*/, "", line)
+      sub(/[[:space:]].*$/, "", line)
+      pss = line
+      line = $0
+      sub(/^.*TOTAL RSS:[[:space:]]*/, "", line)
+      sub(/[[:space:]].*$/, "", line)
+      rss = line
     }
     /^ *TOTAL +[0-9]/ && pss == "" { pss = $2; rss = $8 }
     END { if (pss != "") printf "%s\t%s", pss, rss }

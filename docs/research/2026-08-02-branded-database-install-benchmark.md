@@ -1,8 +1,7 @@
 # Branded Database Install Benchmark
 
-Status: instrumentation implemented; representative Android baseline collection pending an attached
-mid-range and constrained device. No Android device was available to the implementation workspace on
-2026-08-02, so this document does not invent baseline values.
+Status: instrumentation implemented; Hong Kong clean-install baseline collected on an attached
+mid-range Android device. Remaining matrix cells, including constrained-device coverage, are pending.
 
 ## Diagnostic contract
 
@@ -67,27 +66,63 @@ release artifact.
 
 ## Required matrix
 
-| Dataset           | Scenario            | Device class      | Build   | Runs | Baseline           |
-| ----------------- | ------------------- | ----------------- | ------- | ---: | ------------------ |
-| Hong Kong (small) | Clean install       | Mid-range primary | Debug   |    3 | Pending device run |
-| Hong Kong (small) | Same-country update | Mid-range primary | Debug   |    3 | Pending device run |
-| Australia (large) | Clean install       | Mid-range primary | Debug   |    3 | Pending device run |
-| Australia (large) | Same-country update | Mid-range primary | Debug   |    3 | Pending device run |
-| Hong Kong (small) | Clean install       | Constrained/older | Debug   |    3 | Pending device run |
-| Hong Kong (small) | Same-country update | Constrained/older | Debug   |    3 | Pending device run |
-| Australia (large) | Clean install       | Constrained/older | Debug   |    3 | Pending device run |
-| Australia (large) | Same-country update | Constrained/older | Debug   |    3 | Pending device run |
-| Hong Kong (small) | Clean install       | Mid-range primary | Release |    3 | Pending device run |
-| Hong Kong (small) | Same-country update | Mid-range primary | Release |    3 | Pending device run |
-| Australia (large) | Clean install       | Mid-range primary | Release |    3 | Pending device run |
-| Australia (large) | Same-country update | Mid-range primary | Release |    3 | Pending device run |
-| Hong Kong (small) | Clean install       | Constrained/older | Release |    3 | Pending device run |
-| Hong Kong (small) | Same-country update | Constrained/older | Release |    3 | Pending device run |
-| Australia (large) | Clean install       | Constrained/older | Release |    3 | Pending device run |
-| Australia (large) | Same-country update | Constrained/older | Release |    3 | Pending device run |
+| Dataset           | Scenario            | Device class      | Build   | Runs | Baseline                                                                     |
+| ----------------- | ------------------- | ----------------- | ------- | ---: | ---------------------------------------------------------------------------- |
+| Hong Kong (small) | Clean install       | Mid-range primary | Debug   |    3 | Collected: median instrumented stages 6.44 s; max PSS/RSS 518,694/698,856 KB |
+| Hong Kong (small) | Same-country update | Mid-range primary | Debug   |    3 | Pending device run                                                           |
+| Australia (large) | Clean install       | Mid-range primary | Debug   |    3 | Pending device run                                                           |
+| Australia (large) | Same-country update | Mid-range primary | Debug   |    3 | Pending device run                                                           |
+| Hong Kong (small) | Clean install       | Constrained/older | Debug   |    3 | Pending device run                                                           |
+| Hong Kong (small) | Same-country update | Constrained/older | Debug   |    3 | Pending device run                                                           |
+| Australia (large) | Clean install       | Constrained/older | Debug   |    3 | Pending device run                                                           |
+| Australia (large) | Same-country update | Constrained/older | Debug   |    3 | Pending device run                                                           |
+| Hong Kong (small) | Clean install       | Mid-range primary | Release |    3 | Pending device run                                                           |
+| Hong Kong (small) | Same-country update | Mid-range primary | Release |    3 | Pending device run                                                           |
+| Australia (large) | Clean install       | Mid-range primary | Release |    3 | Pending device run                                                           |
+| Australia (large) | Same-country update | Mid-range primary | Release |    3 | Pending device run                                                           |
+| Hong Kong (small) | Clean install       | Constrained/older | Release |    3 | Pending device run                                                           |
+| Hong Kong (small) | Same-country update | Constrained/older | Release |    3 | Pending device run                                                           |
+| Australia (large) | Clean install       | Constrained/older | Release |    3 | Pending device run                                                           |
+| Australia (large) | Same-country update | Constrained/older | Release |    3 | Pending device run                                                           |
 
 Each completed cell must record device/model, Android version, build/commit, dataset version, SHA256,
 food count, compressed size, database size before/after, every stage duration, total wall-clock, peak
 and post-install PSS/RSS, thermal state before/after, cancellation result when tested, and FTS readiness.
 This issue intentionally sets no pass/fail time or memory budget; budgets should be proposed only after
 the representative baseline is collected.
+
+## Collected results
+
+### Hong Kong (small) — clean install — mid-range primary — debug
+
+Collected 2026-08-02 using the public release path (not a frozen local host).
+
+| Field                         | Value                                                                                                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Device / Android              | CPH2689 / Android 16                                                                                                                                            |
+| Build                         | Debug `1.0.0`, commit `3e8edee`                                                                                                                                 |
+| Battery                       | 52%, not charging (recorded before the session)                                                                                                                 |
+| Dataset                       | Hong Kong `off-hk`, `2.1.0+20260730T105256Z`                                                                                                                    |
+| SHA256                        | `61b813ac4d193618c9cf443f43b4c153c9348795356f7d464efe49d5ee1b4b08`                                                                                              |
+| Compressed bytes / food count | 199,053 / 2,881                                                                                                                                                 |
+| Source / licence              | Open Food Facts / ODbL 1.0                                                                                                                                      |
+| Thermal state                 | `Thermal Status: 0` before and after every run; no throttling reported                                                                                          |
+| Verification                  | All three installs completed; FTS was ready; after every restart, FTS search for `Black Pepper Chicken Brest` and barcode lookup for `0000798814151` succeeded. |
+| Cancellation                  | Not tested                                                                                                                                                      |
+
+The sampler-to-diagnostic time includes the
+operator's manual install tap, so it is recorded below but is not used as an app-only duration. The
+instrumented-stage total is the sum of the diagnostic stages.
+
+| Run              | Sampler-to-diagnostic | Instrumented stages | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| ---------------- | --------------------: | ------------------: | ------------------------: | ------------------: | --------------------------: |
+| 1 (`run-2`)      |              10.956 s |             6.518 s |     1,060,864 → 2,072,576 |   515,688 / 693,684 |           519,516 / 697,516 |
+| 2 (`run-3`)      |               9.912 s |             6.365 s |     1,085,440 → 2,056,192 |   518,694 / 698,856 |           517,214 / 697,376 |
+| 3 (`run-4`)      |               9.022 s |             6.439 s |     1,101,824 → 2,105,344 |   491,271 / 670,788 |           497,059 / 676,572 |
+| Median / maximum |           9.912 s / — |         6.439 s / — |                         — |   518,694 / 698,856 |                           — |
+
+| Run         |     Download |  File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
+| ----------- | -----------: | ---------: | ---------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1 (`run-2`) | 1,061.822 ms | 365.233 ms | 228.429 ms |  2,216.810 ms |  25.204 ms |        506.375 ms |    514.853 ms |  1,499.129 ms |  14.541 ms |        85.128 ms |
+| 2 (`run-3`) | 1,106.166 ms | 379.088 ms | 227.360 ms |  2,231.795 ms |  21.076 ms |        499.180 ms |    541.785 ms |  1,275.072 ms |   8.041 ms |        75.574 ms |
+| 3 (`run-4`) | 1,461.743 ms |  94.773 ms | 222.122 ms |  2,107.704 ms |  22.002 ms |        501.815 ms |    511.149 ms |  1,439.650 ms |   4.554 ms |        73.506 ms |
