@@ -1,8 +1,9 @@
 # Branded Database Install Benchmark
 
 Status: instrumentation implemented; Hong Kong and Australia clean-install baselines collected on an
-attached mid-range Android device. Remaining matrix cells, including constrained-device coverage, are
-pending.
+attached mid-range Android device. On 2026-08-02, the board accepted these debug-build results as the
+baseline for this issue. The remaining matrix cells are retained for future comparisons but are not a
+release requirement.
 
 ## Diagnostic contract
 
@@ -67,6 +68,9 @@ release artifact.
 
 ## Required matrix
 
+The complete comparison matrix remains the recommended protocol when device-lab capacity is
+available. The two populated clean-install cells below are the board-approved initial baseline.
+
 | Dataset           | Scenario            | Device class      | Build   | Runs | Baseline                                                                            |
 | ----------------- | ------------------- | ----------------- | ------- | ---: | ----------------------------------------------------------------------------------- |
 | Hong Kong (small) | Clean install       | Mid-range primary | Debug   |    3 | Collected: median instrumented stages 6.44 s; max PSS/RSS 518,694/698,856 KB        |
@@ -96,7 +100,10 @@ the representative baseline is collected.
 
 ### Hong Kong (small) — clean install — mid-range primary — debug
 
-Collected 2026-08-02 using the public release path (not a frozen local host).
+Collected 2026-08-02 using the public release path (not a frozen local host). Because download is
+reported as its own stage, it is excluded from processing-stage comparisons; do not treat this run's
+download duration as a controlled network baseline. Future download comparisons must use the
+fixed-asset setup above.
 
 | Field                         | Value                                                                                                                                                           |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,7 +138,8 @@ instrumented-stage total is the sum of the diagnostic stages.
 ### Australia (large) — clean install — mid-range primary — debug
 
 Collected 2026-08-02 using the public release path (not a frozen local host), on the same device and
-debug build as the Hong Kong baseline.
+debug build as the Hong Kong baseline. As above, download duration is not a controlled network
+baseline and is excluded from processing-stage comparisons.
 
 | Field                         | Value                                                                                                                                                                                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
