@@ -26,11 +26,24 @@ const databases: BrandedFoodDatabaseManifestItem[] = [
     source: 'Open Food Facts',
     license: 'ODbL 1.0',
   },
+  {
+    id: 'off-kr',
+    countryCode: 'KR',
+    countryName: 'South Korea',
+    version: '2026-06',
+    foodCount: 1100,
+    url: 'https://example.com/kr.json',
+    sha256: 'c'.repeat(64),
+    sizeBytes: 1024 * 1024,
+    source: 'Open Food Facts',
+    license: 'ODbL 1.0',
+  },
 ];
 
 describe('setup branded database suggestion helpers', () => {
   it('finds the recommended branded database for the user country', () => {
     expect(findSuggestedBrandedDatabase(databases, ' au ')?.id).toBe('off-au');
+    expect(findSuggestedBrandedDatabase(databases, 'kr')?.id).toBe('off-kr');
   });
 
   it('returns null when no recommended country database is available', () => {

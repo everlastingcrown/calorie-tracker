@@ -24,6 +24,7 @@ describe('supported branded food countries', () => {
       'IN',
       'IT',
       'JP',
+      'KR',
       'MX',
       'NL',
       'NZ',
@@ -51,6 +52,7 @@ describe('supported branded food countries', () => {
       'Mexico',
       'Netherlands',
       'New Zealand',
+      'South Korea',
       'Spain',
       'Sweden',
       'Switzerland',
@@ -61,6 +63,7 @@ describe('supported branded food countries', () => {
 
   it('maps country codes to names with an uppercase fallback', () => {
     expect(countryNameForCode('jp')).toBe('Japan');
+    expect(countryNameForCode('kr')).toBe('South Korea');
     expect(countryNameForCode('zz')).toBe('ZZ');
   });
 });
