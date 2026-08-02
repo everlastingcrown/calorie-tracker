@@ -198,8 +198,9 @@ test.describe('First-run onboarding', () => {
       .getByRole('button', { name: /download united states branded food database now/i })
       .click();
 
-    await expect(page.getByText('Downloading... 0%')).toBeVisible();
-    await expect(page.getByTestId('onboarding-download-progress-off-us')).toBeVisible();
+    await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
+    await expect(page.getByText('0%', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('onboarding-install-progress-off-us')).toBeVisible();
     await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeDisabled();
     await expect(
       page.getByRole('button', { name: /cancel onboarding branded database install/i })
@@ -207,7 +208,7 @@ test.describe('First-run onboarding', () => {
 
     await page.getByRole('button', { name: /cancel onboarding branded database install/i }).click();
     releaseCancelledDownload();
-    await expect(page.getByText('Downloading... 0%')).toHaveCount(0);
+    await expect(page.getByText('Downloading', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeEnabled();
 
     await page

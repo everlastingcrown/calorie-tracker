@@ -1,5 +1,7 @@
 import {
+  formatInstallProgressDetail,
   formatInstallProgressLabel,
+  isDownloadComplete,
   progressPercent,
   showInstallActivityIndicator,
 } from '../brandedFoodDatabaseProgress';
@@ -9,7 +11,7 @@ describe('branded food database progress', () => {
     it('prefers item progress and rounds the result', () => {
       expect(
         progressPercent({
-          stage: 'extracting',
+          stage: 'parsing',
           completedItems: 2,
           totalItems: 3,
           receivedBytes: 10,
@@ -25,9 +27,7 @@ describe('branded food database progress', () => {
     });
 
     it('clamps progress to the zero-to-100 range', () => {
-      expect(progressPercent({ stage: 'extracting', completedItems: 12, totalItems: 10 })).toBe(
-        100
-      );
+      expect(progressPercent({ stage: 'parsing', completedItems: 12, totalItems: 10 })).toBe(100);
       expect(progressPercent({ stage: 'downloading', receivedBytes: -1, totalBytes: 10 })).toBe(0);
     });
 
@@ -37,58 +37,86 @@ describe('branded food database progress', () => {
         progressPercent({ stage: 'downloading', receivedBytes: 10, totalBytes: 0 })
       ).toBeNull();
     });
+
+    it('ignores totals that do not measure the active stage', () => {
+      expect(
+        progressPercent({ stage: 'installing', receivedBytes: 100, totalBytes: 100 })
+      ).toBeNull();
+      expect(
+        progressPercent({ stage: 'validating', completedItems: 10, totalItems: 10 })
+      ).toBeNull();
+    });
   });
 
   describe('formatInstallProgressLabel', () => {
     it.each([
-      [{ stage: 'manifest' as const }, 'Preparing download...'],
-      [{ stage: 'processing' as const }, 'Processing downloaded file...'],
-      [{ stage: 'validating' as const }, 'Verifying checksum...'],
-      [{ stage: 'installing' as const }, 'Installing foods...'],
-      [{ stage: 'complete' as const }, 'Complete'],
-      [{ stage: 'downloading' as const, receivedBytes: 1, totalBytes: 4 }, 'Downloading... 25%'],
-      [null, 'Downloading...'],
+      [{ stage: 'manifest' as const }, 'Preparing download'],
+      [{ stage: 'processing' as const }, 'Preparing downloaded file'],
+      [{ stage: 'validating' as const }, 'Verifying download'],
+      [{ stage: 'decompressing' as const }, 'Unpacking database'],
+      [{ stage: 'parsing' as const }, 'Reading food records'],
+      [{ stage: 'installing' as const }, 'Saving foods for offline use'],
+      [{ stage: 'optimizing' as const }, 'Optimizing offline search'],
+      [{ stage: 'complete' as const }, 'Ready for offline search'],
+      [{ stage: 'downloading' as const, receivedBytes: 1, totalBytes: 4 }, 'Downloading'],
+      [null, 'Downloading'],
     ])('formats %j as %s', (progress, expected) => {
       expect(formatInstallProgressLabel(progress)).toBe(expected);
     });
 
-    it('formats extraction counts and caps completed items', () => {
+    it('formats record progress details and caps completed items', () => {
       expect(
-        formatInstallProgressLabel({
-          stage: 'extracting',
+        formatInstallProgressDetail({
+          stage: 'parsing',
           completedItems: 1_200,
           totalItems: 1_000,
         })
-      ).toBe('Extracting 1,000 of 1,000 foods (100%)');
+      ).toBe('1,000 of 1,000 foods (100%)');
+      expect(
+        formatInstallProgressDetail({
+          stage: 'installing',
+          completedItems: 20,
+          totalItems: 40,
+        })
+      ).toBe('20 of 40 foods saved (50%)');
     });
 
     it('keeps large download labels moving when the rounded percent is unchanged', () => {
       expect(
-        formatInstallProgressLabel({
+        formatInstallProgressDetail({
           stage: 'downloading',
           receivedBytes: 2.4 * 1024 * 1024,
           totalBytes: 200 * 1024 * 1024,
         })
-      ).toBe('Downloading... 1% (2.4 MB of 200 MB)');
+      ).toBe('1% (2.4 MB of 200 MB)');
     });
   });
 
   describe('showInstallActivityIndicator', () => {
-    it('keeps activity visible throughout every active install stage', () => {
+    it('shows activity only for active stages without a meaningful total', () => {
       expect(showInstallActivityIndicator(null)).toBe(true);
       expect(
         showInstallActivityIndicator({ stage: 'downloading', receivedBytes: 0, totalBytes: 100 })
-      ).toBe(true);
+      ).toBe(false);
       expect(showInstallActivityIndicator({ stage: 'validating' })).toBe(true);
       expect(showInstallActivityIndicator({ stage: 'processing' })).toBe(true);
       expect(
-        showInstallActivityIndicator({ stage: 'extracting', completedItems: 1, totalItems: 10 })
-      ).toBe(true);
+        showInstallActivityIndicator({ stage: 'parsing', completedItems: 1, totalItems: 10 })
+      ).toBe(false);
       expect(showInstallActivityIndicator({ stage: 'installing' })).toBe(true);
     });
 
     it('hides the activity indicator only after the install completes', () => {
       expect(showInstallActivityIndicator({ stage: 'complete' })).toBe(false);
+    });
+  });
+
+  describe('isDownloadComplete', () => {
+    it('becomes true only after the download stage', () => {
+      expect(isDownloadComplete(null)).toBe(false);
+      expect(isDownloadComplete({ stage: 'downloading' })).toBe(false);
+      expect(isDownloadComplete({ stage: 'processing' })).toBe(true);
+      expect(isDownloadComplete({ stage: 'complete' })).toBe(true);
     });
   });
 });

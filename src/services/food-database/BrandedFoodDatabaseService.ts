@@ -132,8 +132,10 @@ export type BrandedFoodDatabaseProgressStage =
   | 'downloading'
   | 'processing'
   | 'validating'
-  | 'extracting'
+  | 'decompressing'
+  | 'parsing'
   | 'installing'
+  | 'optimizing'
   | 'complete';
 
 export interface BrandedFoodDatabaseProgress {
@@ -686,12 +688,16 @@ export class BrandedFoodDatabaseService {
       throw new Error('Downloaded database did not match its manifest hash.');
     }
 
-    onProgress?.({ stage: 'extracting' });
+    onProgress?.({ stage: 'decompressing' });
     await waitForNextFrame();
     throwIfInstallCancelled(signal);
     const compression: FoodSeedCompression =
       item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
     const text = decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
+
+    onProgress?.({ stage: 'parsing' });
+    await waitForNextFrame();
+    throwIfInstallCancelled(signal);
     const payload = parseJson(text, databasePayloadSchema, 'Branded food database');
     const rawFoods = extractFoods(payload);
     if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
@@ -701,13 +707,14 @@ export class BrandedFoodDatabaseService {
       rawFoods,
       item,
       (completedItems, totalItems) => {
-        onProgress?.({ stage: 'extracting', completedItems, totalItems });
+        onProgress?.({ stage: 'parsing', completedItems, totalItems });
       },
       signal
     );
 
     throwIfInstallCancelled(signal);
-    onProgress?.({ stage: 'installing', receivedBytes, totalBytes: receivedBytes });
+    onProgress?.({ stage: 'installing' });
+    await waitForNextFrame();
     const now = this.clock().toISOString();
     const installed: InstalledFoodDatabase = {
       id: item.id,
@@ -723,7 +730,7 @@ export class BrandedFoodDatabaseService {
       updatedAt: item.updatedAt ?? now,
     };
     await this.getRepository().install(installed, foods);
-    onProgress?.({ stage: 'complete', receivedBytes, totalBytes: receivedBytes });
+    onProgress?.({ stage: 'complete' });
     return installed;
   }
 
