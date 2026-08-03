@@ -334,18 +334,22 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(page.getByText('Download complete')).toBeVisible();
-    await expect(page.getByText('Reading food records', { exact: true })).toBeVisible();
-    await expect(page.getByText(/.* of 6,001 foods/)).toBeVisible();
 
     await expect(
-      page.getByText(`Installed ${brandedVersion.versionId} (6,001 foods)`)
+      page.getByLabel(
+        `Active United States branded food database version ${brandedVersion.versionId}`
+      )
     ).toBeVisible();
+    await expect(page.getByTestId('branded-database-tile-off-us')).toHaveCount(1);
 
     await page.getByLabel(/show all branded databases/i).click();
     await expect(
       dataSourcesScreen.getByText('United States', { exact: true }).first()
     ).toBeVisible();
     await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeHidden();
+    await page
+      .getByRole('button', { name: /browse united states branded food database versions/i })
+      .click();
     await expect(
       page.getByRole('button', {
         name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
@@ -369,7 +373,9 @@ test.describe('Data sources attribution', () => {
       .click();
     await downgradeDialog;
     await expect(
-      page.getByText(`Installed ${olderBrandedVersion.versionId} (6,001 foods)`)
+      page.getByLabel(
+        `Active United States branded food database version ${olderBrandedVersion.versionId}`
+      )
     ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
@@ -388,7 +394,9 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /remove united states branded food database/i }).click();
 
     await expect(
-      page.getByText(`Installed ${olderBrandedVersion.versionId} (6,001 foods)`)
+      page.getByLabel(
+        `Active United States branded food database version ${olderBrandedVersion.versionId}`
+      )
     ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: /download united states branded food database/i }).first()

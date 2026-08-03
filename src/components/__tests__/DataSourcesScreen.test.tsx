@@ -3,6 +3,7 @@ import { InteractionManager } from 'react-native';
 
 import {
   DataSourcesScreenContent,
+  groupBrandedDatabases,
   isBrandedDatabaseDowngrade,
   loadFoodSeedVersionOptions,
   orderSuggestedBrandedDatabases,
@@ -309,6 +310,25 @@ describe('DataSourcesScreen', () => {
     ).toEqual(['off-au', 'off-us']);
   });
 
+  it('groups branded database releases into one dataset tile', () => {
+    const olderVersion = { ...brandedDatabases[0], version: '2026-05' };
+
+    expect(groupBrandedDatabases([...brandedDatabases, olderVersion])).toEqual([
+      {
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        versions: [brandedDatabases[0], olderVersion],
+      },
+      {
+        id: 'off-au',
+        countryCode: 'AU',
+        countryName: 'Australia',
+        versions: [brandedDatabases[1]],
+      },
+    ]);
+  });
+
   it('shows only the suggested country database by default when the user country matches', () => {
     const screen = DataSourcesScreenContent({
       attributions: [],
@@ -385,6 +405,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      expandedBrandedDatabaseIds: ['off-us'],
       onCancelInstall: jest.fn(),
       showAllDatabases: false,
       userCountryCode: 'AU',
@@ -397,7 +418,7 @@ describe('DataSourcesScreen', () => {
 
     expect(text).toContain('Australia');
     expect(text).toContain('United States');
-    expect(text).toContain(`Installed ${installedDatabase.version}`);
+    expect(text).toContain(`Active version ${installedDatabase.version}`);
     expect(
       findByAccessibilityLabel(screen, 'Remove United States branded food database')
     ).toBeTruthy();
@@ -661,7 +682,7 @@ describe('DataSourcesScreen', () => {
     expect(onRemoveDatabase).toHaveBeenCalledWith(installedDatabase);
   });
 
-  it('shows installed and alternate versions with release metadata', () => {
+  it('shows one tile with an active version box and expandable alternate releases', () => {
     const installedDatabase = {
       id: 'off-us',
       countryCode: 'US',
@@ -693,6 +714,7 @@ describe('DataSourcesScreen', () => {
       installingDatabaseId: null,
       installProgress: null,
       loadingDatabases: false,
+      expandedBrandedDatabaseIds: ['off-us'],
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
       onRemoveDatabase: jest.fn(),
@@ -700,9 +722,16 @@ describe('DataSourcesScreen', () => {
     });
     const text = normaliseText(collectText(screen).join(' '));
 
-    expect(text).toContain(`Installed ${installedDatabase.version}`);
+    expect(text).toContain(`Active version ${installedDatabase.version}`);
     expect(text).toContain(`Version ${older.version}`);
     expect(text).toContain('Released');
+    expect(findAllByTestID(screen, 'branded-database-tile-off-us')).toHaveLength(1);
+    expect(
+      findByAccessibilityLabel(
+        screen,
+        `Active United States branded food database version ${installedDatabase.version}`
+      )
+    ).toBeTruthy();
     expect(
       findByAccessibilityLabel(
         screen,
@@ -770,6 +799,14 @@ function findByAccessibilityLabel(node: unknown, label: string): React.ReactElem
   const props = node.props as { accessibilityLabel?: string; children?: unknown };
   if (props.accessibilityLabel === label) return node;
   return findByAccessibilityLabel(props.children, label);
+}
+
+function findAllByTestID(node: unknown, testID: string): React.ReactElement[] {
+  if (!React.isValidElement(node)) {
+    return Array.isArray(node) ? node.flatMap((child) => findAllByTestID(child, testID)) : [];
+  }
+  const props = node.props as { children?: unknown; testID?: string };
+  return [...(props.testID === testID ? [node] : []), ...findAllByTestID(props.children, testID)];
 }
 
 function findByTestID(node: unknown, testID: string): React.ReactElement | null {
