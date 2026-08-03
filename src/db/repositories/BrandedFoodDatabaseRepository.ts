@@ -113,7 +113,7 @@ export class BrandedFoodDatabaseRepository {
 
   async install(
     database: InstalledFoodDatabase,
-    foods: Food[],
+    foodChunks: AsyncIterable<readonly Food[]>,
     options: BrandedFoodDatabaseStorageInstallOptions = {}
   ): Promise<void> {
     await withDatabaseErrorHandlingAsync('install branded food database', async () => {
@@ -125,6 +125,9 @@ export class BrandedFoodDatabaseRepository {
       // that connection after this import can double-finalize a SQLite statement and abort the
       // process even though the transaction committed successfully. Keep the transaction on the
       // app's long-lived connection instead.
+      let processedRows = 0;
+      let sqliteBatchCount = 0;
+      let firstFood: Food | undefined;
       await this.db.withTransactionAsync(async () => {
         // Keep FTS in sync incrementally so a large payload and a second full index build do not
         // occupy native memory at the same time on resource-constrained devices.
@@ -140,12 +143,19 @@ export class BrandedFoodDatabaseRepository {
           [database.countryCode, database.id]
         );
 
-        for (let offset = 0; offset < foods.length; offset += FOOD_INSERT_BATCH_SIZE) {
-          const batch = foods.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
-          await this.db.runAsync(
-            batchedUpsertSql(batch.length),
-            batch.flatMap((food) => foodBindParams(food, database))
-          );
+        for await (const chunk of foodChunks) {
+          for (let offset = 0; offset < chunk.length; offset += FOOD_INSERT_BATCH_SIZE) {
+            options.throwIfCancelled?.();
+            const batch = chunk.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
+            firstFood ??= batch[0];
+            await this.db.runAsync(
+              batchedUpsertSql(batch.length),
+              batch.flatMap((food) => foodBindParams(food, database))
+            );
+            processedRows += batch.length;
+            sqliteBatchCount += 1;
+          }
+          options.onRowsProcessed?.(processedRows);
         }
 
         await this.db.runAsync(
@@ -183,8 +193,7 @@ export class BrandedFoodDatabaseRepository {
         const sqliteWritesMs = nowMs() - sqliteStartedAt;
         const databaseSizeAfterBytes = await this.databaseSizeBytes();
         const ftsStartedAt = nowMs();
-        const firstFood = foods[0];
-        let firstValidFtsSearchSucceeded = foods.length === 0;
+        let firstValidFtsSearchSucceeded = processedRows === 0;
         if (firstFood) {
           const quotedName = `"${firstFood.name.replace(/"/g, '""')}"`;
           const result = await this.db.getFirstAsync<{ id: string }>(
@@ -200,8 +209,8 @@ export class BrandedFoodDatabaseRepository {
         options.onDiagnostics({
           sqliteWritesMs,
           sqliteBatchSize: FOOD_INSERT_BATCH_SIZE,
-          sqliteBatchCount: Math.ceil(foods.length / FOOD_INSERT_BATCH_SIZE),
-          sqliteRowCount: foods.length,
+          sqliteBatchCount,
+          sqliteRowCount: processedRows,
           databaseSizeBeforeBytes,
           databaseSizeAfterBytes,
           firstValidFtsSearchMs: nowMs() - ftsStartedAt,

@@ -48,6 +48,10 @@ function food(id: string, name: string, overrides: Partial<Food> = {}): Food {
   };
 }
 
+async function* chunks(...foods: Food[]): AsyncGenerator<Food[]> {
+  if (foods.length > 0) yield foods;
+}
+
 describe('WebBrandedFoodDatabaseRepository', () => {
   beforeEach(() => {
     installMockLocalStorage();
@@ -64,23 +68,23 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
-  it('installs database metadata without foods', () => {
+  it('installs database metadata without foods', async () => {
     const australia = database('off-au', 'Australia', { foodCount: 0 });
 
-    new WebBrandedFoodDatabaseRepository().install(australia, []);
+    await new WebBrandedFoodDatabaseRepository().install(australia, chunks());
 
     expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([australia]);
     expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY)).toEqual([]);
   });
 
-  it('upserts foods and keeps them sorted by name', () => {
+  it('upserts foods and keeps them sorted by name', async () => {
     const repository = new WebBrandedFoodDatabaseRepository();
     writeWebStorageArray(FOODS_STORAGE_KEY, [food('existing', 'Muesli')]);
 
-    repository.install(database('off-us', 'United States'), [
-      food('banana', 'Banana Cereal'),
-      food('apple', 'Apple Cereal'),
-    ]);
+    await repository.install(
+      database('off-us', 'United States'),
+      chunks(food('banana', 'Banana Cereal'), food('apple', 'Apple Cereal'))
+    );
 
     expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
       'apple',
@@ -89,13 +93,13 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
-  it('replaces an installed database entry and updated foods with the same ids', () => {
+  it('replaces an installed database entry and updated foods with the same ids', async () => {
     const repository = new WebBrandedFoodDatabaseRepository();
     const initialDatabase = database('off-us', 'United States', { version: '2026-05' });
     const updatedDatabase = database('off-us', 'United States', { version: '2026-06' });
-    repository.install(initialDatabase, [food('off-us-1', 'Old Name')]);
+    await repository.install(initialDatabase, chunks(food('off-us-1', 'Old Name')));
 
-    repository.install(updatedDatabase, [food('off-us-1', 'Updated Name')]);
+    await repository.install(updatedDatabase, chunks(food('off-us-1', 'Updated Name')));
 
     expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([
       updatedDatabase,
@@ -105,17 +109,18 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
-  it('removes stale foods when switching versions but keeps diary references', () => {
+  it('removes stale foods when switching versions but keeps diary references', async () => {
     const repository = new WebBrandedFoodDatabaseRepository();
-    repository.install(database('off-us', 'United States', { version: '2026-05' }), [
-      food('retained', 'Diary Food'),
-      food('stale', 'Stale Food'),
-    ]);
+    await repository.install(
+      database('off-us', 'United States', { version: '2026-05' }),
+      chunks(food('retained', 'Diary Food'), food('stale', 'Stale Food'))
+    );
     writeWebStorageArray('diary-entries', [{ foodId: 'retained' }]);
 
-    repository.install(database('off-us', 'United States', { version: '2026-06' }), [
-      food('new', 'New Food'),
-    ]);
+    await repository.install(
+      database('off-us', 'United States', { version: '2026-06' }),
+      chunks(food('new', 'New Food'))
+    );
 
     expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
       'retained',
@@ -129,10 +134,16 @@ describe('WebBrandedFoodDatabaseRepository', () => {
 
     await Promise.all([
       Promise.resolve().then(() =>
-        firstRepository.install(database('off-us', 'United States'), [food('us-food', 'US Food')])
+        firstRepository.install(
+          database('off-us', 'United States'),
+          chunks(food('us-food', 'US Food'))
+        )
       ),
       Promise.resolve().then(() =>
-        secondRepository.install(database('off-au', 'Australia'), [food('au-food', 'AU Food')])
+        secondRepository.install(
+          database('off-au', 'Australia'),
+          chunks(food('au-food', 'AU Food'))
+        )
       ),
     ]);
 
@@ -143,6 +154,30 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
       'au-food',
       'us-food',
+    ]);
+  });
+
+  it('does not write foods or metadata when ingestion fails', async () => {
+    const existingDatabase = database('off-us', 'United States', { version: '2026-05' });
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [existingDatabase]);
+    writeWebStorageArray(FOODS_STORAGE_KEY, [food('existing', 'Existing Food')]);
+    async function* failingChunks(): AsyncGenerator<Food[]> {
+      yield [food('new', 'New Food')];
+      throw new Error('invalid row');
+    }
+
+    await expect(
+      new WebBrandedFoodDatabaseRepository().install(
+        database('off-us', 'United States', { version: '2026-06' }),
+        failingChunks()
+      )
+    ).rejects.toThrow('invalid row');
+
+    expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([
+      existingDatabase,
+    ]);
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY)).toEqual([
+      food('existing', 'Existing Food'),
     ]);
   });
 

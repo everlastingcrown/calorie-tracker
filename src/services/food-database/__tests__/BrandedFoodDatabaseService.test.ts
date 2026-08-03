@@ -7,6 +7,11 @@ import {
 } from '../BrandedFoodDatabaseService';
 import { sha256Hex, sha256HexBytes } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
+import type { Food } from '@/types';
+
+jest.mock('expo-file-system', () => ({
+  File: jest.fn(),
+}));
 
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: null,
@@ -162,11 +167,28 @@ function streamedResponse(chunks: string[]): Response {
   return mockedResponse as Response;
 }
 
-function storage(): BrandedFoodDatabaseStorage & { install: jest.Mock; remove: jest.Mock } {
+function storage(): BrandedFoodDatabaseStorage & {
+  install: jest.Mock;
+  remove: jest.Mock;
+  ingestedFoods: Food[];
+  ingestedChunkSizes: number[];
+} {
+  const ingestedFoods: Food[] = [];
+  const ingestedChunkSizes: number[] = [];
   return {
     findInstalled: jest.fn(() => []),
-    install: jest.fn(),
+    install: jest.fn(async (_database, foodChunks, options) => {
+      let processedItems = 0;
+      for await (const chunk of foodChunks) {
+        ingestedChunkSizes.push(chunk.length);
+        ingestedFoods.push(...chunk);
+        processedItems += chunk.length;
+        options?.onRowsProcessed?.(processedItems);
+      }
+    }),
     remove: jest.fn(),
+    ingestedFoods,
+    ingestedChunkSizes,
   };
 }
 
@@ -356,9 +378,12 @@ describe('BrandedFoodDatabaseService', () => {
 
     expect(repository.install).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'off-us', foodCount: 1, installedAt: installed.installedAt }),
-      [expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' })],
+      expect.any(Object),
       expect.any(Object)
     );
+    expect(repository.ingestedFoods).toEqual([
+      expect.objectContaining({ id: 'off-us-1', source: 'branded_database', countryCode: 'US' }),
+    ]);
     expect(progress).toHaveBeenCalledWith({ stage: 'installing' });
     expect(progress).toHaveBeenCalledWith({ stage: 'complete' });
   });
@@ -390,7 +415,11 @@ describe('BrandedFoodDatabaseService', () => {
 
   it('reports streamed download progress before validating', async () => {
     const repository = storage();
-    const chunks = [databasePayload.slice(0, 20), databasePayload.slice(20)];
+    const chunks = [
+      databasePayload.slice(0, 20),
+      databasePayload.slice(20, 50),
+      databasePayload.slice(50),
+    ];
     const fetcher = jest.fn().mockResolvedValue(streamedResponse(chunks));
     const service = new BrandedFoodDatabaseService({
       fetcher,
@@ -424,6 +453,11 @@ describe('BrandedFoodDatabaseService', () => {
       receivedBytes: databasePayload.length,
       totalBytes: databasePayload.length,
     });
+    expect(progress).not.toHaveBeenCalledWith({
+      stage: 'downloading',
+      receivedBytes: 50,
+      totalBytes: databasePayload.length,
+    });
   });
 
   it('reports honest decompression and record-reading stages after validating', async () => {
@@ -454,15 +488,113 @@ describe('BrandedFoodDatabaseService', () => {
     expect(progress).toHaveBeenCalledWith({ stage: 'decompressing' });
     expect(progress).toHaveBeenCalledWith({ stage: 'parsing' });
     expect(progress).toHaveBeenCalledWith({
-      stage: 'parsing',
+      stage: 'installing',
       completedItems: 0,
       totalItems: 1,
     });
     expect(progress).toHaveBeenCalledWith({
-      stage: 'parsing',
+      stage: 'installing',
       completedItems: 1,
       totalItems: 1,
     });
+  });
+
+  it('validates and normalizes large payloads in bounded ingestion chunks', async () => {
+    const records = Array.from({ length: 2_001 }, (_, index) => ({
+      id: `off-us-${index}`,
+      name: `Food ${index}`,
+      caloriesPer100g: 100,
+      proteinPer100g: 1,
+      carbsPer100g: 2,
+      fatPer100g: 3,
+      servingSizeG: null,
+      barcode: null,
+      createdAt: '2026-06-10T00:00:00.000Z',
+    }));
+    const payload = JSON.stringify(records);
+    const repository = storage();
+    const progress = jest.fn();
+    const originalRequestAnimationFrame = global.requestAnimationFrame;
+    const requestAnimationFrame = jest.fn((callback: FrameRequestCallback) => {
+      callback(performance.now());
+      return 1;
+    });
+    global.requestAnimationFrame = requestAnimationFrame;
+    let frameCountAfterFirstChunk: number | undefined;
+
+    try {
+      await new BrandedFoodDatabaseService({
+        fetcher: jest.fn().mockResolvedValue(response(payload)),
+        repository,
+      }).install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: records.length,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(payload),
+          source: 'Open Food Facts',
+        },
+        (nextProgress) => {
+          progress(nextProgress);
+          if (nextProgress.stage === 'installing' && nextProgress.completedItems === 2_000) {
+            frameCountAfterFirstChunk = requestAnimationFrame.mock.calls.length;
+          }
+        }
+      );
+    } finally {
+      global.requestAnimationFrame = originalRequestAnimationFrame;
+    }
+
+    expect(repository.ingestedChunkSizes).toEqual([2_000, 1]);
+    expect(frameCountAfterFirstChunk).toBeDefined();
+    expect(requestAnimationFrame.mock.calls.length).toBeGreaterThan(frameCountAfterFirstChunk!);
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'installing',
+      completedItems: 2_000,
+      totalItems: 2_001,
+    });
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'installing',
+      completedItems: 2_001,
+      totalItems: 2_001,
+    });
+  });
+
+  it('fails bounded ingestion on an invalid food record', async () => {
+    const payload = JSON.stringify([
+      {
+        id: 'off-us-invalid',
+        name: 'Invalid Food',
+        caloriesPer100g: -1,
+        proteinPer100g: 1,
+        carbsPer100g: 2,
+        fatPer100g: 3,
+        servingSizeG: null,
+        barcode: null,
+        createdAt: '2026-06-10T00:00:00.000Z',
+      },
+    ]);
+    const repository = storage();
+
+    await expect(
+      new BrandedFoodDatabaseService({
+        fetcher: jest.fn().mockResolvedValue(response(payload)),
+        repository,
+      }).install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(payload),
+        source: 'Open Food Facts',
+      })
+    ).rejects.toThrow('Branded food database is invalid.');
+    expect(repository.ingestedFoods).toEqual([]);
   });
 
   it('cancels record processing without installing foods', async () => {
@@ -595,6 +727,10 @@ describe('BrandedFoodDatabaseService', () => {
       readAsStringAsync,
       deleteAsync,
     }));
+    const bytes = jest.fn(async () => new TextEncoder().encode(databasePayload));
+    jest.doMock('expo-file-system', () => ({
+      File: jest.fn(() => ({ bytes })),
+    }));
     jest.doMock('@/db/repositories/BrandedFoodDatabaseRepository', () => ({
       BrandedFoodDatabaseRepository: jest.fn(),
     }));
@@ -625,7 +761,6 @@ describe('BrandedFoodDatabaseService', () => {
         },
       };
     });
-    readAsStringAsync.mockResolvedValue(Buffer.from(databasePayload).toString('base64'));
     const service = new AndroidBrandedFoodDatabaseService({
       repository,
       clock: () => new Date('2026-06-10T01:00:00.000Z'),
@@ -668,6 +803,8 @@ describe('BrandedFoodDatabaseService', () => {
     expect(deleteAsync).toHaveBeenCalledWith(expect.stringContaining('branded-food-'), {
       idempotent: true,
     });
+    expect(bytes).toHaveBeenCalledTimes(1);
+    expect(readAsStringAsync).not.toHaveBeenCalled();
     expect(repository.install).toHaveBeenCalled();
     jest.dontMock('react-native');
     jest.dontMock('expo-file-system/legacy');
@@ -745,15 +882,16 @@ describe('BrandedFoodDatabaseService', () => {
 
     expect(repository.install).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'off-en', foodCount: 1 }),
-      [
-        expect.objectContaining({
-          id: 'off-8033267000034',
-          source: 'branded_database',
-          servingUnit: undefined,
-        }),
-      ],
+      expect.any(Object),
       expect.any(Object)
     );
+    expect(repository.ingestedFoods).toEqual([
+      expect.objectContaining({
+        id: 'off-8033267000034',
+        source: 'branded_database',
+        servingUnit: undefined,
+      }),
+    ]);
   });
 
   it('accepts AU release records with nullable source serving quantities', async () => {
@@ -780,23 +918,24 @@ describe('BrandedFoodDatabaseService', () => {
 
     expect(repository.install).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'off-au', foodCount: 2 }),
-      [
-        expect.objectContaining({
-          id: 'off-9300830059188',
-          barcodes: ['9300830059188'],
-          servingSizes: [],
-        }),
-        expect.objectContaining({
-          id: 'off-9316417008654',
-          source: 'branded_database',
-          servingQuantity: 1,
-          servingUnit: 'serving',
-          servingDescription: '1 can (330 ml)',
-          servingWeightsG: { serving: 330 },
-        }),
-      ],
+      expect.any(Object),
       expect.any(Object)
     );
+    expect(repository.ingestedFoods).toEqual([
+      expect.objectContaining({
+        id: 'off-9300830059188',
+        barcodes: ['9300830059188'],
+        servingSizes: [],
+      }),
+      expect.objectContaining({
+        id: 'off-9316417008654',
+        source: 'branded_database',
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingDescription: '1 can (330 ml)',
+        servingWeightsG: { serving: 330 },
+      }),
+    ]);
   });
 
   it('reports allowlisted stage, batch, database-size, FTS, and UI-refresh diagnostics', async () => {
@@ -924,9 +1063,7 @@ describe('BrandedFoodDatabaseService', () => {
       compression: 'none',
     });
 
-    expect(compressedRepository.install.mock.calls[0][1]).toEqual(
-      plainRepository.install.mock.calls[0][1]
-    );
+    expect(compressedRepository.ingestedFoods).toEqual(plainRepository.ingestedFoods);
   });
 
   it('rejects a corrupt gzip database without changing repository state', async () => {
