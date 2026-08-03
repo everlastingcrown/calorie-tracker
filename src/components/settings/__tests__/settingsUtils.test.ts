@@ -52,6 +52,9 @@ describe('settings utilities', () => {
     expect(formatSyncStatus({ state: 'pending', lastSyncedAt: null, lastError: null }, true)).toBe(
       'Sync pending.'
     );
+    expect(formatSyncStatus({ state: 'conflict', lastSyncedAt: null, lastError: null }, true)).toBe(
+      'Choose which copy to keep.'
+    );
     expect(
       formatSyncStatus({ state: 'error', lastSyncedAt: null, lastError: 'Retry.' }, true)
     ).toBe('Retry.');

@@ -82,6 +82,11 @@ const validV2Backup = {
       sortOrder: 0,
     },
   ],
+  appPreferences: {
+    units: 'metric',
+    theme: 'dark',
+    countryCode: 'GB',
+  },
 };
 
 const validV1Backup = {
@@ -171,6 +176,16 @@ describe('ImportService', () => {
       expect(result.burnEntriesImported).toBe(0);
       expect(result.targetsImported).toBe(0);
       expect(result.mealCombosImported).toBe(0);
+    });
+
+    it('restores user-facing app preferences', () => {
+      const raw = service.parse(JSON.stringify(validV2Backup));
+      service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['theme', 'dark', expect.any(String)]
+      );
     });
   });
 

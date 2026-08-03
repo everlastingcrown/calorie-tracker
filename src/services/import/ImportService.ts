@@ -38,6 +38,33 @@ interface RawExport {
   userProfile?: unknown;
   mealCombos?: unknown;
   mealComboItems?: unknown;
+  appPreferences?: unknown;
+}
+
+const SYNCED_PREFERENCE_KEYS = [
+  'units',
+  'measurementSystem',
+  'theme',
+  'countryCode',
+  'collapsedDiarySections',
+] as const;
+
+function validateAppPreferences(value: unknown): Record<string, string | null> | null {
+  if (value == null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid app preferences');
+  }
+  const raw = value as Record<string, unknown>;
+  return Object.fromEntries(
+    SYNCED_PREFERENCE_KEYS.flatMap((key) => {
+      const preference = raw[key];
+      if (preference === undefined) return [];
+      if (preference !== null && typeof preference !== 'string') {
+        throw new Error(`Invalid app preference: ${key}`);
+      }
+      return [[key, preference]];
+    })
+  );
 }
 
 function isString(v: unknown): v is string {
@@ -387,6 +414,7 @@ export class ImportService {
     const userProfile = raw.userProfile != null ? validateUserProfile(raw.userProfile) : null;
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
     const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
+    const appPreferences = validateAppPreferences(raw.appPreferences);
 
     const result: ImportResult = {
       foodsImported: 0,
@@ -449,6 +477,17 @@ export class ImportService {
           result.mealComboItemsImported++;
         } catch {
           // skip duplicate IDs
+        }
+      }
+      if (appPreferences) {
+        const updatedAt = new Date().toISOString();
+        for (const [key, value] of Object.entries(appPreferences)) {
+          this.db.runSync(
+            `INSERT INTO app_preferences (key, value, updated_at)
+             VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+            [key, value, updatedAt]
+          );
         }
       }
     };

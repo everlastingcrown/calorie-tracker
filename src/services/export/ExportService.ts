@@ -25,7 +25,16 @@ export interface ExportData {
   userProfile: UserProfile | null;
   mealCombos: MealCombo[];
   mealComboItems: MealComboItem[];
+  appPreferences: Record<string, string | null>;
 }
+
+const SYNCED_PREFERENCE_KEYS = [
+  'units',
+  'measurementSystem',
+  'theme',
+  'countryCode',
+  'collapsedDiarySections',
+] as const;
 
 export class ExportService {
   private foodRepo: FoodRepository;
@@ -35,7 +44,7 @@ export class ExportService {
   private profileRepo: UserProfileRepository;
   private comboRepo: MealComboRepository;
 
-  constructor(db: SQLiteDatabase) {
+  constructor(private db: SQLiteDatabase) {
     this.foodRepo = new FoodRepository(db);
     this.diaryRepo = new DiaryRepository(db);
     this.burnRepo = new BurnRepository(db);
@@ -55,6 +64,15 @@ export class ExportService {
       userProfile: this.profileRepo.find(),
       mealCombos: this.comboRepo.findAll(),
       mealComboItems: this.comboRepo.findAllItems(),
+      appPreferences: Object.fromEntries(
+        SYNCED_PREFERENCE_KEYS.map((key) => [
+          key,
+          this.db.getFirstSync<{ value: string | null }>(
+            'SELECT value FROM app_preferences WHERE key = ?',
+            [key]
+          )?.value ?? null,
+        ])
+      ),
     };
     return JSON.stringify(data, null, 2);
   }
