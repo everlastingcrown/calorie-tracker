@@ -221,6 +221,20 @@ function executeImport(
   }
 }
 
+function refreshStoresAfterCloudRestore(): void {
+  const diaryDate = useDiaryStore.getState().selectedDate;
+  useDiaryStore.setState({ entryCache: {}, weeklyEntryCache: {} });
+  useDiaryStore.getState().loadEntriesForDate(diaryDate);
+
+  const burnDate = useBurnStore.getState().selectedDate;
+  useBurnStore.setState({ entryCache: {}, weeklyEntryCache: {} });
+  useBurnStore.getState().loadEntriesForDate(burnDate);
+
+  useTargetsStore.setState({ targetCache: {} });
+  useTargetsStore.getState().loadCurrentTarget(localDateString());
+  usePreferencesStore.getState().loadPreferences();
+}
+
 export function SettingsScreen() {
   const { isDark } = useResolvedTheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
@@ -335,6 +349,7 @@ export function SettingsScreen() {
   });
   const [driveSignedIn, setDriveSignedIn] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
+  const [driveDiffVisible, setDriveDiffVisible] = useState(false);
   const [oneDriveStatus, setOneDriveStatus] = useState<OneDriveSyncStatus>({
     state: 'signed_out',
     lastSyncedAt: null,
@@ -938,6 +953,10 @@ export function SettingsScreen() {
         const status = await service.syncNow(token);
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
+        setDriveDiffVisible(false);
+        if (status.authoritativeSide === 'remote') {
+          refreshStoresAfterCloudRestore();
+        }
       } catch (error) {
         setDriveStatus({
           state: 'error',
@@ -949,6 +968,29 @@ export function SettingsScreen() {
       }
     },
     [driveStatus.lastSyncedAt, handleGoogleSignIn]
+  );
+
+  const handleDriveConflictResolution = useCallback(
+    async (choice: 'keep_local' | 'keep_remote') => {
+      const service = new GoogleDriveSyncService(getDatabase());
+      const token = (await service.getStoredToken())?.accessToken;
+      if (!token) {
+        await handleGoogleSignIn();
+        return;
+      }
+      setDriveSyncing(true);
+      try {
+        const status = await service.resolveConflict(token, choice);
+        setDriveStatus(status);
+        setDriveDiffVisible(false);
+        if (choice === 'keep_remote' && status.state === 'synced') {
+          refreshStoresAfterCloudRestore();
+        }
+      } finally {
+        setDriveSyncing(false);
+      }
+    },
+    [handleGoogleSignIn]
   );
 
   const handleOneDriveSync = useCallback(
@@ -1665,6 +1707,101 @@ export function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
+            {driveSignedIn && driveStatus.lastSyncedAt ? (
+              <View
+                className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-3"
+                testID="drive-sync-status"
+              >
+                <Text className="text-sm font-semibold mb-2" style={cardTitleStyle}>
+                  Sync status
+                </Text>
+                <Text className="text-xs text-gray-400 mb-1">
+                  Last sync: {new Date(driveStatus.lastSyncedAt).toLocaleString()}
+                </Text>
+                <Text className="text-xs text-gray-400 mb-1">
+                  Last device: {driveStatus.lastDevice?.model ?? 'Unknown'} (
+                  {driveStatus.lastDevice?.anonymousId ?? 'not recorded'})
+                </Text>
+                <Text className="text-xs text-gray-400">
+                  Authoritative side:{' '}
+                  {driveStatus.authoritativeSide === 'in_sync'
+                    ? 'Local and Drive match'
+                    : driveStatus.authoritativeSide === 'remote'
+                      ? 'Google Drive'
+                      : driveStatus.authoritativeSide === 'local'
+                        ? 'This device'
+                        : 'Not decided'}
+                </Text>
+                {driveStatus.lastResolution ? (
+                  <Text className="text-xs text-gray-400 mt-1">
+                    Last conflict:{' '}
+                    {driveStatus.lastResolution.choice === 'keep_local'
+                      ? 'kept this device'
+                      : 'kept Google Drive'}{' '}
+                    at {new Date(driveStatus.lastResolution.resolvedAt).toLocaleString()}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {driveStatus.state === 'conflict' && driveStatus.conflict ? (
+              <View
+                className="rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950 px-3 py-3 mb-3"
+                testID="drive-sync-conflict"
+              >
+                <Text className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                  This device and Google Drive have different data
+                </Text>
+                <Text className="text-xs text-amber-800 dark:text-amber-200 mb-3">
+                  Drive was last written by {driveStatus.conflict.remoteDevice.model} (
+                  {driveStatus.conflict.remoteDevice.anonymousId}) on{' '}
+                  {new Date(driveStatus.conflict.remoteModifiedAt).toLocaleString()}. Choose which
+                  complete copy to keep.
+                </Text>
+                <Pressable
+                  onPress={() => setDriveDiffVisible((visible) => !visible)}
+                  className="border border-amber-500 rounded-lg py-2 px-3 items-center mb-2"
+                  accessibilityRole="button"
+                  accessibilityLabel="View Google Drive sync differences"
+                >
+                  <Text className="text-amber-900 dark:text-amber-100 font-semibold text-sm">
+                    {driveDiffVisible ? 'Hide diff' : 'View diff'}
+                  </Text>
+                </Pressable>
+                {driveDiffVisible ? (
+                  <View className="mb-2" testID="drive-sync-diff">
+                    {driveStatus.conflict.differences.map((difference) => (
+                      <Text
+                        key={difference.label}
+                        className="text-xs text-amber-800 dark:text-amber-200 mb-1"
+                      >
+                        {difference.label}: {difference.changedCount} changed (this device{' '}
+                        {difference.localCount}, Drive {difference.remoteCount})
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+                <View className="flex-row gap-2">
+                  <Pressable
+                    onPress={() => handleDriveConflictResolution('keep_local')}
+                    disabled={driveSyncing}
+                    className="flex-1 bg-blue-600 rounded-lg py-2.5 px-2 items-center"
+                    accessibilityRole="button"
+                    accessibilityLabel="Keep data on this device"
+                  >
+                    <Text className="text-white font-semibold text-sm">Keep this device</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleDriveConflictResolution('keep_remote')}
+                    disabled={driveSyncing}
+                    className="flex-1 bg-amber-700 rounded-lg py-2.5 px-2 items-center"
+                    accessibilityRole="button"
+                    accessibilityLabel="Keep data from Google Drive"
+                  >
+                    <Text className="text-white font-semibold text-sm">Keep Google Drive</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
             {driveStatus.state === 'error' ? (
               <SyncMessageBanner
                 title="Drive sync needs a retry"

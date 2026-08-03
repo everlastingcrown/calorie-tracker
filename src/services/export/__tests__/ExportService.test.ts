@@ -19,6 +19,9 @@ const mockMealComboRepository = {
   findAll: jest.fn(),
   findAllItems: jest.fn(),
 };
+const mockDb: { getFirstSync: jest.Mock } = {
+  getFirstSync: jest.fn(() => null),
+};
 
 jest.mock('@/db/repositories/FoodRepository', () => ({
   FoodRepository: jest.fn(() => mockFoodRepository),
@@ -74,7 +77,7 @@ describe('ExportService', () => {
   });
 
   it('exports all food rows, including quick-add foods referenced by diary entries', () => {
-    const service = new ExportService({} as never);
+    const service = new ExportService(mockDb as never);
 
     const data = JSON.parse(service.exportAsJson());
 
@@ -83,12 +86,23 @@ describe('ExportService', () => {
   });
 
   it('exports manual burn entries', () => {
-    const service = new ExportService({} as never);
+    const service = new ExportService(mockDb as never);
 
     const data = JSON.parse(service.exportAsJson());
 
     expect(data.version).toBe(3);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
+  });
+
+  it('includes user-facing app preferences in the backup', () => {
+    mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) => ({
+      value: params[0] === 'theme' ? 'dark' : null,
+    }));
+
+    const data = JSON.parse(new ExportService(mockDb as never).exportAsJson());
+
+    expect(data.appPreferences.theme).toBe('dark');
+    expect(data.appPreferences).toHaveProperty('countryCode');
   });
 });

@@ -22,6 +22,7 @@ export function formatSyncStatus(
 ): string {
   if (!signedIn) return 'Not connected.';
   if (status.state === 'pending') return 'Sync pending.';
+  if (status.state === 'conflict') return 'Choose which copy to keep.';
   if (status.state === 'error') return status.lastError ?? 'Sync error.';
   if (status.lastSyncedAt) return `Synced ${formatExportDate(status.lastSyncedAt)}.`;
   return 'Ready to sync.';
