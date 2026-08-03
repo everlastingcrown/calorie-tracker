@@ -19,6 +19,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { FoodNameText } from '@/components/FoodNameText';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
@@ -117,9 +118,7 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }
       className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100 dark:border-gray-700' : ''}`}
     >
       <View className="flex-1 mr-3">
-        <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-          {food.name}
-        </Text>
+        <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
         <View className="flex-row items-center mt-0.5">
           <Text className="text-gray-400 text-xs flex-1" numberOfLines={1}>
             {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
@@ -250,9 +249,7 @@ function SourceFoodRow({
       accessibilityLabel={`Reveal source for ${food.name}`}
     >
       <View className="flex-1 mr-3">
-        <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-          {food.name}
-        </Text>
+        <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
         {displayBrand && (
           <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
             {displayBrand}
@@ -1100,12 +1097,10 @@ export default function SearchScreen() {
           />
           <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text
+            <FoodNameText
+              name={quickAddFood?.name ?? ''}
               className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
-              numberOfLines={1}
-            >
-              {quickAddFood?.name ?? ''}
-            </Text>
+            />
             {quickAddFood && (
               <View className="flex-row items-center mb-5">
                 <Text className="text-gray-400 text-sm">

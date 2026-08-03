@@ -3,6 +3,49 @@ import { test, expect } from '@playwright/test';
 test.describe('Diary library foods', () => {
   test.describe.configure({ mode: 'serial' });
 
+  test('wraps the complete food name in search and diary rows', async ({ page }) => {
+    const longName =
+      'Stone-ground whole grain breakfast oats with toasted almonds and dried strawberries';
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript((name) => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'long-name-food',
+            name,
+            caloriesPer100g: 210,
+            proteinPer100g: 8,
+            carbsPer100g: 32,
+            fatPer100g: 6,
+            quality: 'high',
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-08-03T00:00:00.000Z',
+          },
+        ])
+      );
+    }, longName);
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /add food to diary/i }).click();
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('stone-ground');
+
+    const searchName = page.getByText(longName, { exact: true });
+    await expect(searchName).toBeVisible();
+    await expect(searchName).not.toHaveCSS('text-overflow', 'ellipsis');
+    await page.getByRole('button', { name: new RegExp(`select ${longName}`, 'i') }).click();
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+
+    const diaryName = page
+      .getByTestId('meal-section-breakfast')
+      .getByText(longName, { exact: true });
+    await expect(diaryName).toBeVisible();
+    await expect(diaryName).not.toHaveCSS('text-overflow', 'ellipsis');
+  });
+
   test('opens the food library from a meal and logs the food to that meal', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
