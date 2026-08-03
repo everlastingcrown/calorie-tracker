@@ -514,25 +514,43 @@ describe('BrandedFoodDatabaseService', () => {
     const payload = JSON.stringify(records);
     const repository = storage();
     const progress = jest.fn();
+    const originalRequestAnimationFrame = global.requestAnimationFrame;
+    const requestAnimationFrame = jest.fn((callback: FrameRequestCallback) => {
+      callback(performance.now());
+      return 1;
+    });
+    global.requestAnimationFrame = requestAnimationFrame;
+    let frameCountAfterFirstChunk: number | undefined;
 
-    await new BrandedFoodDatabaseService({
-      fetcher: jest.fn().mockResolvedValue(response(payload)),
-      repository,
-    }).install(
-      {
-        id: 'off-us',
-        countryCode: 'US',
-        countryName: 'United States',
-        version: '2026-06',
-        foodCount: records.length,
-        url: 'https://example.com/us.json',
-        sha256: sha256Hex(payload),
-        source: 'Open Food Facts',
-      },
-      progress
-    );
+    try {
+      await new BrandedFoodDatabaseService({
+        fetcher: jest.fn().mockResolvedValue(response(payload)),
+        repository,
+      }).install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: records.length,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(payload),
+          source: 'Open Food Facts',
+        },
+        (nextProgress) => {
+          progress(nextProgress);
+          if (nextProgress.stage === 'installing' && nextProgress.completedItems === 2_000) {
+            frameCountAfterFirstChunk = requestAnimationFrame.mock.calls.length;
+          }
+        }
+      );
+    } finally {
+      global.requestAnimationFrame = originalRequestAnimationFrame;
+    }
 
     expect(repository.ingestedChunkSizes).toEqual([2_000, 1]);
+    expect(frameCountAfterFirstChunk).toBeDefined();
+    expect(requestAnimationFrame.mock.calls.length).toBeGreaterThan(frameCountAfterFirstChunk!);
     expect(progress).toHaveBeenCalledWith({
       stage: 'installing',
       completedItems: 2_000,

@@ -288,6 +288,12 @@ async function* normalizeFoodChunks(
   signal?: AbortSignal
 ): AsyncGenerator<readonly Food[]> {
   for (let index = 0; index < rawFoods.length; index += FOOD_NORMALIZATION_CHUNK_SIZE) {
+    if (index > 0) {
+      // Let React paint row progress between bounded chunks. Besides keeping large installs
+      // responsive, this prevents the completed-download state from being replaced by the final
+      // installed state before the UI has had a chance to render it.
+      await waitForNextFrame();
+    }
     throwIfInstallCancelled(signal);
     const startedAt = performance.now();
     const end = Math.min(index + FOOD_NORMALIZATION_CHUNK_SIZE, rawFoods.length);
