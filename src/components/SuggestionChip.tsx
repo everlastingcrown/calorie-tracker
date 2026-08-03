@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
+import { FoodNameText } from '@/components/FoodNameText';
 
 interface SuggestionChipProps {
   foodName: string;
@@ -49,13 +50,11 @@ export function SuggestionChip({
         accessibilityRole="button"
         hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       >
-        <Text
+        <FoodNameText
+          name={foodName}
           className="text-gray-800 dark:text-gray-100 font-medium text-sm"
-          numberOfLines={1}
           style={{ maxWidth: 120 }}
-        >
-          {foodName}
-        </Text>
+        />
         <Text className="text-xs text-emerald-600 mt-0.5">
           {quantityG}g · {formatEnergy(calories, units)}
         </Text>

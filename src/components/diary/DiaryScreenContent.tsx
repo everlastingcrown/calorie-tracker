@@ -31,6 +31,7 @@ import {
 } from '@/components/ModalKeyboardView';
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
+import { FoodNameText } from '@/components/FoodNameText';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -1347,9 +1348,7 @@ export function DiaryScreenContent() {
         accessibilityRole="button"
       >
         <View className="flex-1 mr-3">
-          <Text className="text-gray-900 dark:text-gray-50 font-medium" numberOfLines={1}>
-            {food.name}
-          </Text>
+          <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
           {displayBrand && (
             <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
               {displayBrand}
@@ -2755,12 +2754,10 @@ export function DiaryScreenContent() {
                             accessibilityLabel={`Quick-add ${food.name}`}
                             accessibilityHint="Long press to show the full food name"
                           >
-                            <Text
+                            <FoodNameText
+                              name={food.name}
                               className="text-xs text-gray-900 dark:text-gray-50 font-semibold"
-                              numberOfLines={1}
-                            >
-                              {food.name}
-                            </Text>
+                            />
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => toggleFavoriteFood(food.id)}
@@ -2942,12 +2939,10 @@ export function DiaryScreenContent() {
                                   <Text className="text-xs text-gray-400 mb-0.5">
                                     {formatDateLabel(group.date, today)}
                                   </Text>
-                                  <Text
+                                  <FoodNameText
+                                    name={group.entries.map((e) => e.food.name).join(', ')}
                                     className="text-sm text-gray-700 dark:text-gray-200"
-                                    numberOfLines={1}
-                                  >
-                                    {group.entries.map((e) => e.food.name).join(', ')}
-                                  </Text>
+                                  />
                                 </View>
                                 <Text className="text-xs text-gray-400 mr-2">
                                   {formatEnergy(group.totalCalories, units)}
@@ -2988,12 +2983,10 @@ export function DiaryScreenContent() {
                               accessibilityRole="button"
                             >
                               <View className="flex-1 mr-3">
-                                <Text
+                                <FoodNameText
+                                  name={e.food.name}
                                   className="text-gray-900 dark:text-gray-50 font-medium"
-                                  numberOfLines={1}
-                                >
-                                  {e.food.name}
-                                </Text>
+                                />
                                 {displayBrand && (
                                   <Text
                                     className="text-gray-500 dark:text-gray-400 text-xs mt-0.5"
@@ -4015,12 +4008,10 @@ export function DiaryScreenContent() {
                   >
                     <Text className="text-emerald-500 text-base">‹ Back</Text>
                   </TouchableOpacity>
-                  <Text
+                  <FoodNameText
+                    name={selectedLibraryFood.name}
                     className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-1"
-                    numberOfLines={1}
-                  >
-                    {selectedLibraryFood.name}
-                  </Text>
+                  />
                 </View>
 
                 <View className="flex-row items-center mb-5">
@@ -4343,12 +4334,10 @@ export function DiaryScreenContent() {
           />
           <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text
+            <FoodNameText
+              name={editFood?.name ?? 'Edit entry'}
               className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
-              numberOfLines={1}
-            >
-              {editFood?.name ?? 'Edit entry'}
-            </Text>
+            />
             {editFood && (
               <Text className="text-gray-400 text-sm mb-5">
                 {formatEnergy(editFood.caloriesPer100g, units)} per 100g
@@ -4404,12 +4393,10 @@ export function DiaryScreenContent() {
                         : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
                     }`}
                   >
-                    <Text
+                    <FoodNameText
+                      name={food.name}
                       className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'}`}
-                      numberOfLines={1}
-                    >
-                      {food.name}
-                    </Text>
+                    />
                     {displayBrand && (
                       <Text
                         className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-500 dark:text-gray-400'}`}
@@ -4645,14 +4632,12 @@ export function DiaryScreenContent() {
                             {formatEnergy(group.totalCalories, units)}
                           </Text>
                         </View>
-                        <Text
-                          className="text-sm text-gray-700 dark:text-gray-200"
-                          numberOfLines={2}
-                        >
-                          {group.entries
+                        <FoodNameText
+                          name={group.entries
                             .map((e) => `${e.food.name} (${formatServingAmount(e)})`)
                             .join(' · ')}
-                        </Text>
+                          className="text-sm text-gray-700 dark:text-gray-200"
+                        />
                       </TouchableOpacity>
                     ))
                   )}
@@ -4800,12 +4785,10 @@ export function DiaryScreenContent() {
                             {formatEnergy(combo.totalCalories, units)}
                           </Text>
                         </View>
-                        <Text
+                        <FoodNameText
+                          name={combo.items.map((i) => i.food.name).join(', ')}
                           className="text-sm text-gray-500 dark:text-gray-400 mb-3"
-                          numberOfLines={2}
-                        >
-                          {combo.items.map((i) => i.food.name).join(', ')}
-                        </Text>
+                        />
                         <View className="flex-row">
                           <TouchableOpacity
                             onPress={() =>
@@ -5038,12 +5021,10 @@ export function DiaryScreenContent() {
                       >
                         <View className="flex-row items-center">
                           <View className="flex-1 mr-3">
-                            <Text
+                            <FoodNameText
+                              name={item.food.name}
                               className="text-gray-900 dark:text-gray-50 font-medium"
-                              numberOfLines={1}
-                            >
-                              {item.food.name}
-                            </Text>
+                            />
                             <Text className="text-xs text-gray-400">
                               {formatEnergyPer100g(item.food.caloriesPer100g, units)}
                             </Text>
@@ -5315,12 +5296,10 @@ export function DiaryScreenContent() {
                               accessibilityLabel={`Add ${food.name}`}
                             >
                               <View className="flex-1">
-                                <Text
+                                <FoodNameText
+                                  name={food.name}
                                   className="text-gray-900 dark:text-gray-50 font-medium"
-                                  numberOfLines={1}
-                                >
-                                  {food.name}
-                                </Text>
+                                />
                                 <Text className="text-xs text-gray-400">
                                   {formatEnergyPer100g(food.caloriesPer100g, units)}
                                 </Text>
