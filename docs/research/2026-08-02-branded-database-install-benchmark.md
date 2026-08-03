@@ -96,6 +96,19 @@ and post-install PSS/RSS, thermal state before/after, cancellation result when t
 This issue intentionally sets no pass/fail time or memory budget; budgets should be proposed only after
 the representative baseline is collected.
 
+## Bounded-ingestion batch decision
+
+FIT-973 retains the measured baseline's 40-row SQLite batch size while changing the outer ingestion
+boundary to 2,000-row normalized chunks. A 40-row statement binds 840 values across the bridge. The
+Australia baseline already spent about 30–32 seconds in SQLite writes, so reducing the batch would add
+native crossings to a material stage; increasing it would grow the SQL string and flattened bind array
+while the objective of this change is lower peak allocation. Holding the inner batch constant isolates
+the memory effect of removing base64, full-payload Zod output, and the full normalized-food array.
+
+Run the same fixed-asset Hong Kong and Australia procedure after FIT-973 on an attached Android device.
+Record the post-change result alongside the baseline before changing the 40-row batch; only tune it if
+the comparison shows SQLite bridge overhead or bind allocation remains the limiting factor.
+
 ## Collected results
 
 ### Hong Kong (small) — clean install — mid-range primary — debug

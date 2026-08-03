@@ -3,6 +3,7 @@ import { readWebStorageArray, writeWebStorageArray } from '@/stores/webStorage';
 
 const DATABASES_STORAGE_KEY = 'installed-food-databases';
 const FOODS_STORAGE_KEY = 'foods';
+let installQueue = Promise.resolve();
 
 function sortFoodsByName(foods: Food[]): Food[] {
   return [...foods].sort((a, b) => a.name.localeCompare(b.name));
@@ -15,10 +16,21 @@ export class WebBrandedFoodDatabaseRepository {
     );
   }
 
-  install(database: InstalledFoodDatabase, foods: Food[]): void {
+  install(
+    database: InstalledFoodDatabase,
+    foodChunks: AsyncIterable<readonly Food[]>
+  ): Promise<void> {
+    const operation = installQueue.then(() => this.installLocked(database, foodChunks));
+    installQueue = operation.catch(() => undefined);
+    return operation;
+  }
+
+  private async installLocked(
+    database: InstalledFoodDatabase,
+    foodChunks: AsyncIterable<readonly Food[]>
+  ): Promise<void> {
     const currentInstalled = this.findInstalled();
     const installed = currentInstalled.filter((item) => item.id !== database.id);
-    writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
 
     const referencedFoodIds = new Set([
       ...readWebStorageArray<{ foodId: string }>('diary-entries').map((entry) => entry.foodId),
@@ -34,8 +46,13 @@ export class WebBrandedFoodDatabaseRepository {
         referencedFoodIds.has(food.id)
     );
     const byId = new Map(retainedFoods.map((food) => [food.id, food]));
-    for (const food of foods) byId.set(food.id, food);
+    for await (const foods of foodChunks) {
+      for (const food of foods) byId.set(food.id, food);
+    }
+    // Consume the potentially failing ingestion before changing either storage key. Web is only a
+    // test surface, but it should not advertise metadata for a payload that failed validation.
     writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
   }
 
   remove(database: InstalledFoodDatabase): void {

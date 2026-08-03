@@ -49,6 +49,12 @@ const food: Food = {
   createdAt: '2026-06-10T00:00:00.000Z',
 };
 
+async function* chunks(foods: Food[], chunkSize = foods.length || 1): AsyncGenerator<Food[]> {
+  for (let index = 0; index < foods.length; index += chunkSize) {
+    yield foods.slice(index, index + chunkSize);
+  }
+}
+
 describe('BrandedFoodDatabaseRepository', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -63,7 +69,7 @@ describe('BrandedFoodDatabaseRepository', () => {
   });
 
   it('bulk upserts foods on the long-lived connection and avoids the crashing exclusive connection close', async () => {
-    await new BrandedFoodDatabaseRepository(db).install(database, [food]);
+    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]));
 
     expect(db.withTransactionAsync).toHaveBeenCalledTimes(1);
     expect(db.withExclusiveTransactionAsync).not.toHaveBeenCalled();
@@ -122,7 +128,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       id: `${food.id}-${index}`,
     }));
 
-    await new BrandedFoodDatabaseRepository(db).install(database, foods);
+    await new BrandedFoodDatabaseRepository(db).install(database, chunks(foods));
 
     const upsertCalls = transaction.runAsync.mock.calls.filter(([sql]) =>
       (sql as string).includes('INSERT INTO foods')
@@ -136,7 +142,7 @@ describe('BrandedFoodDatabaseRepository', () => {
     const diagnostics = jest.fn();
     const times = [0, 15, 20, 24];
 
-    await new BrandedFoodDatabaseRepository(db).install(database, [food], {
+    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
       nowMs: () => times.shift() ?? 24,
       onDiagnostics: diagnostics,
     });
@@ -157,6 +163,47 @@ describe('BrandedFoodDatabaseRepository', () => {
       firstValidFtsSearchMs: 4,
       firstValidFtsSearchSucceeded: true,
     });
+  });
+
+  it('rolls back chunked ingestion when cancellation is requested between batches', async () => {
+    const foods = Array.from({ length: 41 }, (_, index) => ({
+      ...food,
+      id: `${food.id}-${index}`,
+    }));
+    const cancelled = new Error('cancelled');
+    const throwIfCancelled = jest
+      .fn()
+      .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => {
+        throw cancelled;
+      });
+
+    await expect(
+      new BrandedFoodDatabaseRepository(db).install(database, chunks(foods), {
+        throwIfCancelled,
+      })
+    ).rejects.toThrow('Could not install branded food database');
+
+    expect(transaction.runAsync).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO installed_food_databases'),
+      expect.anything()
+    );
+  });
+
+  it('does not write installed metadata when a later ingestion chunk is invalid', async () => {
+    async function* failingChunks(): AsyncGenerator<Food[]> {
+      yield [food];
+      throw new Error('invalid row');
+    }
+
+    await expect(
+      new BrandedFoodDatabaseRepository(db).install(database, failingChunks())
+    ).rejects.toThrow('Could not install branded food database');
+
+    expect(transaction.runAsync).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO installed_food_databases'),
+      expect.anything()
+    );
   });
 
   it('reads installed database metadata', () => {
