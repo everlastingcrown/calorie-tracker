@@ -238,6 +238,17 @@ test.describe('Data sources attribution', () => {
       runAt: '2026-06-01T00:00:00.000Z',
       releaseTag: 'food-seed-v2.0.0-20260601T000000Z',
     };
+    const additionalBrandedVersions = Array.from({ length: 5 }, (_, index) => {
+      const day = 9 - index;
+      const paddedDay = String(day).padStart(2, '0');
+      return {
+        ...brandedVersion,
+        versionId: `2.0.0+202606${paddedDay}T000000Z`,
+        runAt: `2026-06-${paddedDay}T00:00:00.000Z`,
+        releaseTag: `food-seed-v2.0.0-202606${paddedDay}T000000Z`,
+      };
+    });
+    const allBrandedVersions = [brandedVersion, ...additionalBrandedVersions, olderBrandedVersion];
     await page.route(
       'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
       (route) =>
@@ -247,22 +258,22 @@ test.describe('Data sources attribution', () => {
             schemaVersion: 1,
             updatedAt: brandedVersion.runAt,
             latestVerified: brandedVersion.versionId,
-            versions: [brandedVersion, olderBrandedVersion],
+            versions: allBrandedVersions,
           }),
         })
     );
     await page.route(
       /https:\/\/api\.github\.com\/repos\/everlastingcrown\/calorie-tracker-data\/releases\/tags\//,
       async (route) => {
+        const requestedVersion =
+          allBrandedVersions.find((version) =>
+            route.request().url().includes(version.releaseTag)
+          ) ?? brandedVersion;
         await route.fulfill({
           contentType: 'application/json',
           body: JSON.stringify({
-            tag_name: route.request().url().includes(olderBrandedVersion.releaseTag)
-              ? olderBrandedVersion.releaseTag
-              : brandedVersion.releaseTag,
-            published_at: route.request().url().includes(olderBrandedVersion.releaseTag)
-              ? olderBrandedVersion.runAt
-              : brandedVersion.runAt,
+            tag_name: requestedVersion.releaseTag,
+            published_at: requestedVersion.runAt,
             assets: [
               {
                 name: 'foods-us.branded.json',
@@ -288,6 +299,7 @@ test.describe('Data sources attribution', () => {
       .first()
       .click();
 
+    await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.getByRole('button', { name: /open data sources/i }).click();
 
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
@@ -350,10 +362,63 @@ test.describe('Data sources attribution', () => {
     await page
       .getByRole('button', { name: /browse united states branded food database versions/i })
       .click();
+    const versionFilter = page.getByRole('textbox', {
+      name: /filter united states branded food database versions/i,
+    });
+    const alternateVersionButtons = page.getByRole('button', {
+      name: /use united states branded food database version/i,
+    });
+    await expect(versionFilter).toBeVisible();
+    await expect(page.getByTestId('data-sources-screen')).toHaveCSS(
+      'background-color',
+      'rgb(17, 24, 39)'
+    );
+    await expect(versionFilter).toHaveCSS('background-color', 'rgb(31, 41, 55)');
+    await expect(alternateVersionButtons).toHaveCount(5);
+    await expect(
+      page.getByLabel(
+        '5 of 6 United States branded food database versions shown, sorted newest first'
+      )
+    ).toBeVisible();
     await expect(
       page.getByRole('button', {
         name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
       })
+    ).toHaveCount(0);
+
+    await page
+      .getByRole('button', {
+        name: /sort united states branded food database versions oldest first/i,
+      })
+      .click();
+    await expect(
+      page.getByLabel(
+        '5 of 6 United States branded food database versions shown, sorted oldest first'
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
+      })
+    ).toHaveCount(0);
+    await page
+      .getByRole('button', {
+        name: /show all united states branded food database versions/i,
+      })
+      .click();
+    await expect(alternateVersionButtons).toHaveCount(6);
+    await expect(
+      page.getByRole('button', {
+        name: `Use United States branded food database version ${olderBrandedVersion.versionId}`,
+      })
+    ).toBeVisible();
+
+    await versionFilter.fill(olderBrandedVersion.versionId);
+    await expect(alternateVersionButtons).toHaveCount(1);
+    await expect(
+      page.getByLabel(
+        '1 of 1 United States branded food database versions shown, sorted oldest first'
+      )
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: /remove united states branded food database/i })

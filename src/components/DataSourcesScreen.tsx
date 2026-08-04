@@ -9,6 +9,7 @@ import {
   ScrollView,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,6 +63,9 @@ interface DataSourcesScreenContentProps {
   latestVerifiedSeedVersionId?: string | null;
   selectedSeedVersionId?: string | null;
   expandedBrandedDatabaseIds?: string[];
+  brandedDatabaseVersionFilters?: Record<string, string>;
+  brandedDatabaseVersionSorts?: Record<string, BrandedDatabaseVersionSort>;
+  showAllBrandedDatabaseVersionIds?: string[];
   showAllDatabases?: boolean;
   userCountryCode?: string | null;
   onBack?: () => void;
@@ -72,8 +76,16 @@ interface DataSourcesScreenContentProps {
   onRetryInstall?: () => void;
   onSelectSeedVersion?: (version: FoodSeedVersion) => void;
   onToggleBrandedDatabaseVersions?: (databaseId: string) => void;
+  onBrandedDatabaseVersionFilterChange?: (databaseId: string, filter: string) => void;
+  onBrandedDatabaseVersionSortChange?: (
+    databaseId: string,
+    sort: BrandedDatabaseVersionSort
+  ) => void;
+  onShowAllBrandedDatabaseVersionsChange?: (databaseId: string, showAll: boolean) => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
 }
+
+export type BrandedDatabaseVersionSort = 'newest' | 'oldest';
 
 export interface BrandedFoodDatabaseGroup {
   id: string;
@@ -218,6 +230,46 @@ export function groupBrandedDatabases(
   return [...groups.values()];
 }
 
+function brandedDatabaseReleaseTime(database: BrandedFoodDatabaseManifestItem): number | null {
+  if (!database.updatedAt) return null;
+  const releaseTime = Date.parse(database.updatedAt);
+  return Number.isFinite(releaseTime) ? releaseTime : null;
+}
+
+export function filterAndSortBrandedDatabaseVersions(
+  versions: BrandedFoodDatabaseManifestItem[],
+  filter: string,
+  sort: BrandedDatabaseVersionSort
+): BrandedFoodDatabaseManifestItem[] {
+  const query = filter.trim().toLocaleLowerCase();
+  const filtered = query
+    ? versions.filter((database) => {
+        const releaseTime = brandedDatabaseReleaseTime(database);
+        const releaseDate =
+          releaseTime === null ? '' : databaseReleaseDateFormatter.format(releaseTime);
+        const foodCount = database.foodCount;
+        return [
+          database.version,
+          database.updatedAt ?? '',
+          releaseDate,
+          foodCount === undefined ? '' : String(foodCount),
+          foodCount === undefined ? '' : foodCount.toLocaleString(),
+        ].some((value) => value.toLocaleLowerCase().includes(query));
+      })
+    : versions;
+
+  return [...filtered].sort((a, b) => {
+    const aTime = brandedDatabaseReleaseTime(a);
+    const bTime = brandedDatabaseReleaseTime(b);
+    let newestFirst: number;
+    if (aTime !== null && bTime !== null) newestFirst = bTime - aTime;
+    else if (aTime !== null) newestFirst = -1;
+    else if (bTime !== null) newestFirst = 1;
+    else newestFirst = b.version.localeCompare(a.version, undefined, { numeric: true });
+    return sort === 'newest' ? newestFirst : -newestFirst;
+  });
+}
+
 export function refreshFoodLibraryAfterDatabaseInstall(): void {
   // Food search reads from the repository, so installed rows are immediately available without
   // materializing the full (potentially 100,000+ row) library in JS. Only refresh the bounded
@@ -241,6 +293,9 @@ export function DataSourcesScreenContent({
   latestVerifiedSeedVersionId = null,
   selectedSeedVersionId = null,
   expandedBrandedDatabaseIds = [],
+  brandedDatabaseVersionFilters = {},
+  brandedDatabaseVersionSorts = {},
+  showAllBrandedDatabaseVersionIds = [],
   showAllDatabases = false,
   userCountryCode,
   onBack,
@@ -251,6 +306,9 @@ export function DataSourcesScreenContent({
   onRetryInstall,
   onSelectSeedVersion,
   onToggleBrandedDatabaseVersions,
+  onBrandedDatabaseVersionFilterChange,
+  onBrandedDatabaseVersionSortChange,
+  onShowAllBrandedDatabaseVersionsChange,
   onShowAllDatabasesChange,
 }: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
@@ -540,12 +598,27 @@ export function DataSourcesScreenContent({
                 const availableVersions = installed
                   ? group.versions.filter((version) => version.version !== installed.version)
                   : group.versions;
+                const versionFilter = brandedDatabaseVersionFilters[group.id] ?? '';
+                const versionSort = brandedDatabaseVersionSorts[group.id] ?? 'newest';
+                const newestFilteredVersions = filterAndSortBrandedDatabaseVersions(
+                  availableVersions,
+                  versionFilter,
+                  'newest'
+                );
+                const showAllVersions = showAllBrandedDatabaseVersionIds.includes(group.id);
+                const hasManyAlternateVersions = availableVersions.length > 5;
+                const boundedVersions =
+                  hasManyAlternateVersions && !showAllVersions
+                    ? newestFilteredVersions.slice(0, 5)
+                    : newestFilteredVersions;
+                const sortedBoundedVersions =
+                  versionSort === 'newest' ? boundedVersions : [...boundedVersions].reverse();
                 const visibleVersions =
                   group.versions.length > 1 && !expanded
                     ? installed
                       ? []
-                      : availableVersions.slice(0, 1)
-                    : availableVersions;
+                      : newestFilteredVersions.slice(0, 1)
+                    : sortedBoundedVersions;
                 return (
                   <View
                     key={group.id}
@@ -623,6 +696,66 @@ export function DataSourcesScreenContent({
                           {expanded ? 'Hide versions' : `Browse ${group.versions.length} versions`}
                         </Text>
                       </Pressable>
+                    ) : null}
+                    {expanded && hasManyAlternateVersions ? (
+                      <View className="mb-2">
+                        <TextInput
+                          value={versionFilter}
+                          onChangeText={(filter) =>
+                            onBrandedDatabaseVersionFilterChange?.(group.id, filter)
+                          }
+                          placeholder="Filter versions"
+                          placeholderTextColor={mutedColor}
+                          className="rounded-xl border px-3 py-2 text-sm mb-2"
+                          style={{
+                            borderColor: cardStyle.borderColor,
+                            backgroundColor: cardStyle.backgroundColor,
+                            color: titleColor,
+                          }}
+                          accessibilityLabel={`Filter ${group.countryName} branded food database versions`}
+                        />
+                        <View className="flex-row gap-2">
+                          <Pressable
+                            onPress={() =>
+                              onBrandedDatabaseVersionSortChange?.(
+                                group.id,
+                                versionSort === 'newest' ? 'oldest' : 'newest'
+                              )
+                            }
+                            className="rounded-xl px-3 py-2 flex-1 items-center border"
+                            style={{ borderColor: cardStyle.borderColor }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Sort ${group.countryName} branded food database versions ${versionSort === 'newest' ? 'oldest first' : 'newest first'}`}
+                          >
+                            <Text className="text-xs font-semibold" style={{ color: labelColor }}>
+                              {versionSort === 'newest' ? 'Newest first' : 'Oldest first'}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() =>
+                              onShowAllBrandedDatabaseVersionsChange?.(group.id, !showAllVersions)
+                            }
+                            className="rounded-xl px-3 py-2 flex-1 items-center border"
+                            style={{ borderColor: cardStyle.borderColor }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${showAllVersions ? 'Show latest 5' : 'Show all'} ${group.countryName} branded food database versions`}
+                          >
+                            <Text className="text-xs font-semibold" style={{ color: labelColor }}>
+                              {showAllVersions ? 'Show latest 5' : 'Show all'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <View
+                          accessible
+                          accessibilityLiveRegion="polite"
+                          accessibilityLabel={`${visibleVersions.length} of ${newestFilteredVersions.length} ${group.countryName} branded food database versions shown, sorted ${versionSort} first`}
+                        >
+                          <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                            Showing {visibleVersions.length} of {newestFilteredVersions.length} ·{' '}
+                            {versionSort === 'newest' ? 'Newest first' : 'Oldest first'}
+                          </Text>
+                        </View>
+                      </View>
                     ) : null}
                     {visibleVersions.map((database) => {
                       const isInstalling =
@@ -892,6 +1025,15 @@ export function DataSourcesScreen({
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>([]);
+  const [brandedDatabaseVersionFilters, setBrandedDatabaseVersionFilters] = useState<
+    Record<string, string>
+  >({});
+  const [brandedDatabaseVersionSorts, setBrandedDatabaseVersionSorts] = useState<
+    Record<string, BrandedDatabaseVersionSort>
+  >({});
+  const [showAllBrandedDatabaseVersionIds, setShowAllBrandedDatabaseVersionIds] = useState<
+    string[]
+  >([]);
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
   const [latestVerifiedSeedVersionId, setLatestVerifiedSeedVersionId] = useState<string | null>(
     null
@@ -1024,6 +1166,9 @@ export function DataSourcesScreen({
       latestVerifiedSeedVersionId={latestVerifiedSeedVersionId}
       selectedSeedVersionId={selectedSeedVersionId}
       expandedBrandedDatabaseIds={expandedBrandedDatabaseIds}
+      brandedDatabaseVersionFilters={brandedDatabaseVersionFilters}
+      brandedDatabaseVersionSorts={brandedDatabaseVersionSorts}
+      showAllBrandedDatabaseVersionIds={showAllBrandedDatabaseVersionIds}
       showAllDatabases={showAllDatabases}
       userCountryCode={userCountryCode}
       onBack={onBack}
@@ -1035,6 +1180,19 @@ export function DataSourcesScreen({
           expandedIds.includes(databaseId)
             ? expandedIds.filter((id) => id !== databaseId)
             : [...expandedIds, databaseId]
+        )
+      }
+      onBrandedDatabaseVersionFilterChange={(databaseId, filter) =>
+        setBrandedDatabaseVersionFilters((filters) => ({ ...filters, [databaseId]: filter }))
+      }
+      onBrandedDatabaseVersionSortChange={(databaseId, sort) =>
+        setBrandedDatabaseVersionSorts((sorts) => ({ ...sorts, [databaseId]: sort }))
+      }
+      onShowAllBrandedDatabaseVersionsChange={(databaseId, showAll) =>
+        setShowAllBrandedDatabaseVersionIds((databaseIds) =>
+          showAll
+            ? [...databaseIds.filter((id) => id !== databaseId), databaseId]
+            : databaseIds.filter((id) => id !== databaseId)
         )
       }
       onRetryDatabases={() => void loadBrandedDatabases()}
