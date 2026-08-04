@@ -49,6 +49,9 @@ describe('branded food database progress', () => {
   });
 
   describe('formatInstallProgressLabel', () => {
+    it('labels the non-cancellable commit window as finishing', () => {
+      expect(formatInstallProgressLabel({ stage: 'finalizing' })).toBe('Finishing installation');
+    });
     it.each([
       [{ stage: 'manifest' as const }, 'Preparing download'],
       [{ stage: 'processing' as const }, 'Preparing downloaded file'],

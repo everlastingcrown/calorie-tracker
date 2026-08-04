@@ -158,6 +158,8 @@ export class BrandedFoodDatabaseRepository {
           options.onRowsProcessed?.(processedRows);
         }
 
+        options.throwIfCancelled?.();
+        options.onCommitStarted?.();
         await this.db.runAsync(
           `INSERT INTO installed_food_databases
             (id, country_code, country_name, version, food_count, source, license, sha256,
@@ -217,6 +219,20 @@ export class BrandedFoodDatabaseRepository {
           firstValidFtsSearchSucceeded,
         });
       }
+    });
+  }
+
+  recoverInterruptedInstallations(): void {
+    withDatabaseErrorHandling('recover branded food database installs', () => {
+      this.db.runSync(
+        `DELETE FROM installed_food_databases
+         WHERE food_count > 0
+           AND NOT EXISTS (
+           SELECT 1 FROM foods
+           WHERE foods.source = 'branded_database'
+             AND UPPER(foods.country_code) = UPPER(installed_food_databases.country_code)
+         )`
+      );
     });
   }
 

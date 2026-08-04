@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
@@ -25,6 +25,10 @@ const GITHUB_RELEASE_BY_TAG_URL =
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
 const FOOD_NORMALIZATION_CHUNK_SIZE = 2_000;
 const MIN_DOWNLOAD_PROGRESS_BYTES = 256 * 1024;
+const ESTIMATED_UNCOMPRESSED_BYTES_PER_FOOD = 1_200;
+const ESTIMATED_DATABASE_BYTES_PER_FOOD = 2_048;
+const MIN_STORAGE_SAFETY_BYTES = 16 * 1024 * 1024;
+const ABANDONED_DOWNLOAD_PREFIX = 'branded-food-';
 const SERVING_UNITS = [
   'g',
   'serving',
@@ -136,6 +140,7 @@ export type BrandedFoodDatabaseProgressStage =
   | 'decompressing'
   | 'parsing'
   | 'installing'
+  | 'finalizing'
   | 'optimizing'
   | 'complete';
 
@@ -154,6 +159,8 @@ export interface BrandedFoodDatabaseServiceOptions {
   fetcher?: typeof fetch;
   clock?: () => Date;
   nowMs?: () => number;
+  getAvailableStorageBytes?: () => number | null | Promise<number | null>;
+  subscribeToAppState?: (listener: (state: string) => void) => { remove: () => void };
 }
 
 export interface BrandedFoodDatabaseInstallOptions {
@@ -168,6 +175,7 @@ export interface BrandedFoodDatabaseStorageInstallOptions {
   nowMs?: () => number;
   onRowsProcessed?: (completedItems: number) => void;
   throwIfCancelled?: () => void;
+  onCommitStarted?: () => void;
 }
 
 export interface BrandedFoodDatabaseStorage {
@@ -191,6 +199,103 @@ export class BrandedFoodDatabaseInstallCancelledError extends Error {
   constructor() {
     super('Database install cancelled.');
     this.name = 'BrandedFoodDatabaseInstallCancelledError';
+  }
+}
+
+export class BrandedFoodDatabaseInsufficientStorageError extends Error {
+  constructor(
+    readonly requiredBytes: number,
+    readonly availableBytes: number
+  ) {
+    super(
+      `Not enough device storage to install this database. Free at least ${formatStorageBytes(
+        requiredBytes - availableBytes
+      )} and try again.`
+    );
+    this.name = 'BrandedFoodDatabaseInsufficientStorageError';
+  }
+}
+
+export class BrandedFoodDatabaseBusyError extends Error {
+  constructor() {
+    super('Another branded database change is already in progress.');
+    this.name = 'BrandedFoodDatabaseBusyError';
+  }
+}
+
+export interface BrandedFoodDatabaseStorageRequirement {
+  compressedAssetBytes: number;
+  expectedDecompressedBytes: number;
+  expectedDatabaseGrowthBytes: number;
+  sqliteTransactionTemporaryBytes: number;
+  safetyBytes: number;
+  totalBytes: number;
+}
+
+let mutationInProgress = false;
+
+function beginMutation(): () => void {
+  if (mutationInProgress) throw new BrandedFoodDatabaseBusyError();
+  mutationInProgress = true;
+  return () => {
+    mutationInProgress = false;
+  };
+}
+
+function formatStorageBytes(bytes: number): string {
+  const megabytes = Math.max(0, bytes) / (1024 * 1024);
+  return `${Math.ceil(megabytes)} MB`;
+}
+
+export function calculateBrandedFoodDatabaseStorageRequirement(
+  item: Pick<BrandedFoodDatabaseManifestItem, 'compression' | 'foodCount' | 'sizeBytes' | 'url'>,
+  maxDownloadBytes = DEFAULT_MAX_DOWNLOAD_BYTES
+): BrandedFoodDatabaseStorageRequirement {
+  const compressedAssetBytes = item.sizeBytes ?? maxDownloadBytes;
+  const expectedFromRows = (item.foodCount ?? 0) * ESTIMATED_UNCOMPRESSED_BYTES_PER_FOOD;
+  const compression = item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
+  const expectedDecompressedBytes =
+    compression === 'none'
+      ? compressedAssetBytes
+      : Math.min(maxDownloadBytes, Math.max(compressedAssetBytes * 6, expectedFromRows));
+  const expectedDatabaseGrowthBytes = Math.max(
+    expectedDecompressedBytes,
+    (item.foodCount ?? 0) * ESTIMATED_DATABASE_BYTES_PER_FOOD
+  );
+  // SQLite may need close to the resulting database growth again for its rollback journal/WAL.
+  const sqliteTransactionTemporaryBytes = expectedDatabaseGrowthBytes;
+  const safetyBytes = MIN_STORAGE_SAFETY_BYTES;
+  return {
+    compressedAssetBytes,
+    expectedDecompressedBytes,
+    expectedDatabaseGrowthBytes,
+    sqliteTransactionTemporaryBytes,
+    safetyBytes,
+    totalBytes:
+      compressedAssetBytes +
+      expectedDecompressedBytes +
+      expectedDatabaseGrowthBytes +
+      sqliteTransactionTemporaryBytes +
+      safetyBytes,
+  };
+}
+
+export async function cleanupAbandonedBrandedFoodDatabaseDownloads(): Promise<number> {
+  if (Platform.OS === 'web' || !FileSystem.cacheDirectory) return 0;
+  try {
+    const names = await FileSystem.readDirectoryAsync(FileSystem.cacheDirectory);
+    const abandoned = names.filter((name) => name.startsWith(ABANDONED_DOWNLOAD_PREFIX));
+    await Promise.all(
+      abandoned.map((name) =>
+        FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${name}`, { idempotent: true }).catch(
+          () => undefined
+        )
+      )
+    );
+    return abandoned.length;
+  } catch {
+    // Cache cleanup is best effort and must never prevent app startup.
+    return 0;
   }
 }
 
@@ -526,7 +631,7 @@ async function downloadBytesWithFileSystem(
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
   throwIfInstallCancelled(signal);
 
-  const fileUri = `${FileSystem.cacheDirectory}branded-food-${Date.now()}-${Math.random()
+  const fileUri = `${FileSystem.cacheDirectory}${ABANDONED_DOWNLOAD_PREFIX}${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}.json.gz`;
   let expectedBytes = manifestSizeBytes;
@@ -592,6 +697,8 @@ export class BrandedFoodDatabaseService {
   private usesDefaultFetcher: boolean;
   private clock: () => Date;
   private nowMs: () => number;
+  private getAvailableStorageBytes: () => number | null | Promise<number | null>;
+  private subscribeToAppState: (listener: (state: string) => void) => { remove: () => void };
 
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
     this.manifestUrl = options.manifestUrl ?? getManifestUrl();
@@ -601,6 +708,14 @@ export class BrandedFoodDatabaseService {
     this.usesDefaultFetcher = !options.fetcher;
     this.clock = options.clock ?? (() => new Date());
     this.nowMs = options.nowMs ?? (() => performance.now());
+    this.getAvailableStorageBytes =
+      options.getAvailableStorageBytes ??
+      (() =>
+        Platform.OS !== 'web' && typeof FileSystem.getFreeDiskStorageAsync === 'function'
+          ? FileSystem.getFreeDiskStorageAsync()
+          : null);
+    this.subscribeToAppState =
+      options.subscribeToAppState ?? ((listener) => AppState.addEventListener('change', listener));
   }
 
   getInstalledDatabases(): InstalledFoodDatabase[] {
@@ -608,7 +723,12 @@ export class BrandedFoodDatabaseService {
   }
 
   remove(database: InstalledFoodDatabase): void {
-    this.getRepository().remove(database);
+    const releaseMutation = beginMutation();
+    try {
+      this.getRepository().remove(database);
+    } finally {
+      releaseMutation();
+    }
   }
 
   async fetchManifest(): Promise<BrandedFoodDatabaseManifest> {
@@ -651,7 +771,15 @@ export class BrandedFoodDatabaseService {
     onProgress?: (progress: BrandedFoodDatabaseProgress) => void,
     options: BrandedFoodDatabaseInstallOptions = {}
   ): Promise<InstalledFoodDatabase> {
-    const { signal } = options;
+    const releaseMutation = beginMutation();
+    const abortController = new AbortController();
+    const requestedSignal = options.signal;
+    let commitStarted = false;
+    const forwardCancellation = () => {
+      if (!commitStarted) abortController.abort();
+    };
+    let appStateSubscription: { remove: () => void } | null = null;
+    const signal = abortController.signal;
     let activeStage: BrandedFoodDatabaseDiagnosticStage = 'download';
     let diagnosticsReported = false;
     const diagnostics: BrandedFoodDatabaseInstallDiagnostics = {
@@ -694,10 +822,33 @@ export class BrandedFoodDatabaseService {
     };
 
     try {
+      if (requestedSignal?.aborted) abortController.abort();
+      requestedSignal?.addEventListener('abort', forwardCancellation, { once: true });
+      appStateSubscription =
+        Platform.OS === 'web'
+          ? null
+          : this.subscribeToAppState((state) => {
+              if (state !== 'active') forwardCancellation();
+            });
       throwIfInstallCancelled(signal);
       if (item.sizeBytes && item.sizeBytes > this.maxDownloadBytes) {
         throw new Error('Database is larger than the configured storage limit.');
       }
+
+      const availableStorageBytes = await this.getAvailableStorageBytes();
+      if (availableStorageBytes !== null && Number.isFinite(availableStorageBytes)) {
+        const requirement = calculateBrandedFoodDatabaseStorageRequirement(
+          item,
+          this.maxDownloadBytes
+        );
+        if (availableStorageBytes < requirement.totalBytes) {
+          throw new BrandedFoodDatabaseInsufficientStorageError(
+            requirement.totalBytes,
+            availableStorageBytes
+          );
+        }
+      }
+      throwIfInstallCancelled(signal);
 
       onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
       let lastReportedDownloadBytes = 0;
@@ -844,6 +995,10 @@ export class BrandedFoodDatabaseService {
         onRowsProcessed: (completedItems) => {
           onProgress?.({ stage: 'installing', completedItems, totalItems: rawFoods.length });
         },
+        onCommitStarted: () => {
+          commitStarted = true;
+          onProgress?.({ stage: 'finalizing' });
+        },
         onDiagnostics: storageDiagnosticsEnabled
           ? (storageDiagnostics) => {
               diagnostics.durationsMs.sqliteWrites = storageDiagnostics.sqliteWritesMs;
@@ -868,6 +1023,10 @@ export class BrandedFoodDatabaseService {
         throw new BrandedFoodDatabaseInstallCancelledError();
       }
       throw error;
+    } finally {
+      requestedSignal?.removeEventListener('abort', forwardCancellation);
+      appStateSubscription?.remove();
+      releaseMutation();
     }
   }
 

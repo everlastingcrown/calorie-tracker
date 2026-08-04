@@ -90,6 +90,27 @@ the producer contract changes.
 Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
 `WebBrandedFoodDatabaseRepository`.
 
+### Install interruption and recovery
+
+Native installs are foreground-bound. If the app becomes inactive or enters the
+background while an install is still cancellable, the service aborts it and
+SQLite rolls the food rows and installed-database metadata back together.
+Returning to the app allows a clean retry. A foreground service or WorkManager
+task remains measurement-gated follow-up work.
+
+Before download, the installer compares free device space with a conservative
+budget containing the compressed asset, estimated decompressed payload,
+estimated database growth, SQLite transaction temporary space, and a safety
+reserve. A storage-full error during ingestion also rolls the transaction back
+and tells the user to free space.
+
+The final metadata write and SQLite commit are a short non-cancellable window
+shown as `Finishing installation...`. Android process death before that commit
+leaves no new metadata because the transaction is atomic. On next launch, the
+app deletes abandoned branded-download cache files and removes installed
+metadata whose country has no branded foods in the database. An existing
+completed version remains available after a cancelled update.
+
 See [branded database install improvements](./plans/2026-08-01-branded-database-install-improvements.md)
 for the measured Android findings and prioritized performance, progress, memory,
 and recovery follow-up work. The conditional artifact-format decision is recorded
