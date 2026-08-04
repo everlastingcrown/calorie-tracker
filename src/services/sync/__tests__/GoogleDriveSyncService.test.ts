@@ -47,6 +47,21 @@ function envelope(data: ExportData, fingerprint: string, model = 'Pixel 9'): str
   });
 }
 
+function fingerprint(data: ExportData): string {
+  const { exportedAt: _exportedAt, ...content } = data;
+  const input = JSON.stringify(content);
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < input.length; index++) {
+    const code = input.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+  return `${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0)
+    .toString(16)
+    .padStart(8, '0')}`;
+}
+
 function response(overrides: Partial<Response> = {}): Response {
   return {
     ok: true,
@@ -145,6 +160,71 @@ describe('GoogleDriveSyncService', () => {
       authoritativeSide: 'remote',
       lastDevice: { model: 'Pixel 9', anonymousId: 'remote-device' },
     });
+  });
+
+  it('restores Drive on the first sync after local app data was cleared', async () => {
+    local = backup({
+      targets: [{ id: 'new-setup-target' } as never],
+      appPreferences: { theme: 'system' },
+    });
+    const remote = backup({
+      exportedAt: '2026-08-03T11:00:00.000Z',
+      foods: [{ id: 'food-remote', source: 'user' } as never],
+      diaryEntries: [{ id: 'entry-remote', foodId: 'food-remote' } as never],
+      targets: [{ id: 'restored-target' } as never],
+    });
+    const remoteFingerprint = fingerprint(remote);
+    const remoteJson = envelope(remote, remoteFingerprint);
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(response({ text: jest.fn().mockResolvedValue(remoteJson) }));
+
+    const syncService = service();
+    const firstStatus = await syncService.syncNow('token-1');
+
+    expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(firstStatus).toMatchObject({
+      state: 'synced',
+      authoritativeSide: 'remote',
+      lastSyncedFingerprint: remoteFingerprint,
+    });
+
+    // The restored database now exports the Drive copy. A follow-on sync must remain stable and
+    // must not repeat the destructive import.
+    local = remote;
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(response({ text: jest.fn().mockResolvedValue(remoteJson) }));
+
+    const secondStatus = await syncService.syncNow('token-1');
+
+    expect(importData).toHaveBeenCalledTimes(1);
+    expect(secondStatus).toMatchObject({
+      state: 'synced',
+      authoritativeSide: 'in_sync',
+      lastSyncedFingerprint: remoteFingerprint,
+    });
+  });
+
+  it('keeps the conflict safeguard when a first-time sync has local diary data', async () => {
+    local = backup({ diaryEntries: [{ id: 'entry-local' } as never] });
+    const remote = backup({ diaryEntries: [{ id: 'entry-remote' } as never] });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({ text: jest.fn().mockResolvedValue(envelope(remote, 'remote-fingerprint')) })
+      );
+
+    const status = await service().syncNow('token-1');
+
+    expect(status.state).toBe('conflict');
+    expect(importData).not.toHaveBeenCalled();
   });
 
   it('upgrades a matching legacy backup without presenting a false conflict', async () => {
