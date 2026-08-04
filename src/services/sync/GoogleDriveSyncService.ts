@@ -197,6 +197,16 @@ function buildDiff(local: ExportData, remote: ExportData): GoogleDriveDiffItem[]
   return differences.filter((item) => item.changedCount > 0);
 }
 
+function hasLocalContentToProtect(data: ExportData): boolean {
+  return (
+    (data.diaryEntries?.length ?? 0) > 0 ||
+    (data.burnEntries?.length ?? 0) > 0 ||
+    (data.mealCombos?.length ?? 0) > 0 ||
+    (data.mealComboItems?.length ?? 0) > 0 ||
+    (data.foods ?? []).some((food) => food.source === 'user' || food.source === 'quick_add')
+  );
+}
+
 export class GoogleDriveSyncService {
   private provider = new GoogleDriveStorageProvider();
   private clock: () => Date;
@@ -280,6 +290,22 @@ export class GoogleDriveSyncService {
           remote.fingerprint,
           remote.sourceDevice,
           'in_sync'
+        );
+        await this.saveStatus(status);
+        return status;
+      }
+
+      // Clearing Android app data removes the persisted sync baseline but setup creates a new
+      // target before the user can return to Settings. An otherwise-empty local database is a
+      // restore candidate, not an independently edited copy, so recover Drive before considering
+      // the two sides a conflict. Real local diary/custom-food data is still protected.
+      if (!previous.lastSyncedFingerprint && !hasLocalContentToProtect(local)) {
+        this.importData(remote.data);
+        const status = this.syncedStatus(
+          previous,
+          remote.fingerprint,
+          remote.sourceDevice,
+          'remote'
         );
         await this.saveStatus(status);
         return status;
