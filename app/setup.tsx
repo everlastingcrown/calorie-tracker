@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
+import { HealthDisclaimer } from '@/components/HealthDisclaimer';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
 import {
@@ -101,6 +102,7 @@ export default function SetupScreen() {
   const [targetInput, setTargetInput] = useState('2000');
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [suggestedDatabase, setSuggestedDatabase] =
     useState<BrandedFoodDatabaseManifestItem | null>(null);
   const [databaseStatus, setDatabaseStatus] = useState<
@@ -210,6 +212,10 @@ export default function SetupScreen() {
   }
 
   async function finishSetup() {
+    if (!disclaimerAccepted) {
+      Alert.alert('Disclaimer required', 'Read and accept the health disclaimer to continue.');
+      return;
+    }
     const calories = parseInt(targetInput, 10);
     if (!Number.isFinite(calories) || calories <= 0) {
       Alert.alert('Invalid value', 'Enter a daily calorie target greater than 0.');
@@ -450,13 +456,32 @@ export default function SetupScreen() {
           </Text>
         </View>
 
+        <View
+          className="mt-4 rounded-lg border px-4 py-4"
+          style={cardStyle}
+          testID="onboarding-health-disclaimer-card"
+        >
+          <Text className="text-xs font-semibold text-emerald-600 uppercase mb-1">Step 4</Text>
+          <HealthDisclaimer
+            accepted={disclaimerAccepted}
+            isDark={isDark}
+            onAcceptedChange={setDisclaimerAccepted}
+          />
+        </View>
+
         <Pressable
           onPress={() => void finishSetup()}
-          disabled={saving || installingDatabase}
+          disabled={saving || installingDatabase || !disclaimerAccepted}
           className="mt-7 rounded-lg px-4 py-4 items-center"
-          style={{ backgroundColor: saving || installingDatabase ? '#9ca3af' : '#059669' }}
+          style={{
+            backgroundColor:
+              saving || installingDatabase || !disclaimerAccepted ? '#9ca3af' : '#059669',
+          }}
           accessibilityRole="button"
           accessibilityLabel="Finish onboarding"
+          accessibilityHint={
+            disclaimerAccepted ? undefined : 'Accept the health disclaimer before continuing'
+          }
         >
           <Text className="text-white font-semibold text-base">
             {saving ? 'Saving...' : 'Start tracking'}

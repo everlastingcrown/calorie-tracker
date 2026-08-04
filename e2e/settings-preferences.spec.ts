@@ -12,6 +12,9 @@ test.describe('Settings preferences', () => {
       .click();
 
     await expect(page.getByText('Goals', { exact: true })).toBeVisible();
+    await expect(page.getByText('Legal', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
     await expect(page.getByText('Data and privacy', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
@@ -52,6 +55,10 @@ test.describe('Settings preferences', () => {
       'rgb(17, 24, 39)'
     );
     await expect(page.getByTestId('settings-target-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.getByTestId('settings-health-disclaimer-card')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
     );

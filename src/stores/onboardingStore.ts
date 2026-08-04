@@ -5,6 +5,8 @@ import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 
 const STORAGE_KEY = 'onboarding-completed';
 const COMPLETE_VALUE = '1';
+const DISCLAIMER_ACCEPTANCE_STORAGE_KEY = 'health-disclaimer-accepted-version';
+const DISCLAIMER_VERSION = '1';
 
 interface OnboardingState {
   completed: boolean;
@@ -28,6 +30,14 @@ async function writeCompleted(): Promise<void> {
   await SecureStore.setItemAsync(STORAGE_KEY, COMPLETE_VALUE);
 }
 
+async function writeDisclaimerAcceptance(): Promise<void> {
+  if (Platform.OS === 'web') {
+    writeWebStorageValue(DISCLAIMER_ACCEPTANCE_STORAGE_KEY, DISCLAIMER_VERSION);
+    return;
+  }
+  await SecureStore.setItemAsync(DISCLAIMER_ACCEPTANCE_STORAGE_KEY, DISCLAIMER_VERSION);
+}
+
 export const useOnboardingStore = create<OnboardingState>((set) => ({
   completed: false,
   hydrated: false,
@@ -39,6 +49,7 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
     }
   },
   completeOnboarding: async () => {
+    await writeDisclaimerAcceptance();
     await writeCompleted();
     set({ completed: true, hydrated: true });
   },

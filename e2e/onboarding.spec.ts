@@ -10,19 +10,30 @@ test.describe('First-run onboarding', () => {
     await page.goto('/');
 
     await expect(page.getByLabel('First run onboarding')).toBeVisible();
-    await expect(page.getByText('Calorie Tracker')).toBeVisible();
+    await expect(page.getByText('Calorie Tracker', { exact: true })).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page).toHaveURL(/\/setup$/);
     await expect(page.getByText(/Choose your daily target/)).toBeVisible();
     await expect(page.getByText(/Add branded foods for packaged items/)).toBeVisible();
+    await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeDisabled();
 
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('1800');
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
     await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
     await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.localStorage.getItem('calorie-tracker:health-disclaimer-accepted-version')
+        )
+      )
+      .toBe('1');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page
@@ -45,6 +56,7 @@ test.describe('First-run onboarding', () => {
   test('stays on setup until a valid target is entered', async ({ page }) => {
     await page.goto('/');
 
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('textbox', { name: /onboarding daily calorie target input/i }).fill('0');
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
@@ -66,6 +78,11 @@ test.describe('First-run onboarding', () => {
     });
     await page.goto('/');
 
+    await expect(page.getByTestId('onboarding-health-disclaimer-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
@@ -78,6 +95,7 @@ test.describe('First-run onboarding', () => {
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
     await expect(page.getByText('0% of 2200 kcal')).toBeVisible();
@@ -193,6 +211,7 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByRole('button', { name: /skip branded database download/i })
     ).toBeVisible();
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
 
     await page
       .getByRole('button', { name: /download united states branded food database now/i })
