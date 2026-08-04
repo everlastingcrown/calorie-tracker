@@ -3,6 +3,7 @@ import { InteractionManager } from 'react-native';
 
 import {
   DataSourcesScreenContent,
+  filterAndSortBrandedDatabaseVersions,
   groupBrandedDatabases,
   isBrandedDatabaseDowngrade,
   loadFoodSeedVersionOptions,
@@ -738,6 +739,119 @@ describe('DataSourcesScreen', () => {
         `Use United States branded food database version ${older.version}`
       )
     ).toBeTruthy();
+  });
+
+  it('filters, sorts, and caps a long branded database version list', () => {
+    const versions = Array.from({ length: 7 }, (_, index) => ({
+      ...brandedDatabases[0],
+      version: `release-${index + 1}`,
+      foodCount: 1001 + index,
+      updatedAt: `2026-08-0${index + 1}T08:00:00.000Z`,
+    }));
+    const onFilterChange = jest.fn();
+    const onSortChange = jest.fn();
+    const onShowAllChange = jest.fn();
+    const baseProps = {
+      attributions: [],
+      availableDatabases: versions,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      expandedBrandedDatabaseIds: ['off-us'],
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onBrandedDatabaseVersionFilterChange: onFilterChange,
+      onBrandedDatabaseVersionSortChange: onSortChange,
+      onShowAllBrandedDatabaseVersionsChange: onShowAllChange,
+    };
+    const cappedScreen = DataSourcesScreenContent(baseProps);
+    const cappedText = normaliseText(collectText(cappedScreen).join(' '));
+
+    expect(cappedText).toContain('Version release-7');
+    expect(cappedText).toContain('Version release-3');
+    expect(cappedText).not.toContain('Version release-2');
+    expect(cappedText).not.toContain('Version release-1');
+    expect(
+      findByAccessibilityLabel(
+        cappedScreen,
+        '5 of 7 United States branded food database versions shown, sorted newest first'
+      )
+    ).toBeTruthy();
+
+    const filterInput = findByAccessibilityLabel(
+      cappedScreen,
+      'Filter United States branded food database versions'
+    );
+    (filterInput?.props as { onChangeText: (filter: string) => void }).onChangeText('1,001');
+    expect(onFilterChange).toHaveBeenCalledWith('off-us', '1,001');
+
+    const sortButton = findByAccessibilityLabel(
+      cappedScreen,
+      'Sort United States branded food database versions oldest first'
+    );
+    (sortButton?.props as { onPress: () => void }).onPress();
+    expect(onSortChange).toHaveBeenCalledWith('off-us', 'oldest');
+
+    const showAllButton = findByAccessibilityLabel(
+      cappedScreen,
+      'Show all United States branded food database versions'
+    );
+    (showAllButton?.props as { onPress: () => void }).onPress();
+    expect(onShowAllChange).toHaveBeenCalledWith('off-us', true);
+
+    const filteredScreen = DataSourcesScreenContent({
+      ...baseProps,
+      brandedDatabaseVersionFilters: { 'off-us': '1,001' },
+    });
+    const filteredText = normaliseText(collectText(filteredScreen).join(' '));
+    expect(filteredText).toContain('Version release-1');
+    expect(filteredText).not.toContain('Version release-7');
+
+    const oldestFirstScreen = DataSourcesScreenContent({
+      ...baseProps,
+      brandedDatabaseVersionSorts: { 'off-us': 'oldest' },
+    });
+    const oldestFirstText = normaliseText(collectText(oldestFirstScreen).join(' '));
+    expect(oldestFirstText).toContain('Version release-3');
+    expect(oldestFirstText).toContain('Version release-7');
+    expect(oldestFirstText).not.toContain('Version release-2');
+    expect(oldestFirstText.indexOf('Version release-3')).toBeLessThan(
+      oldestFirstText.indexOf('Version release-7')
+    );
+
+    const showAllScreen = DataSourcesScreenContent({
+      ...baseProps,
+      showAllBrandedDatabaseVersionIds: ['off-us'],
+    });
+    const showAllText = normaliseText(collectText(showAllScreen).join(' '));
+    expect(showAllText).toContain('Version release-1');
+    expect(showAllText).toContain('Version release-7');
+  });
+
+  it('filters branded versions by release date and food count substrings', () => {
+    const versions = [
+      {
+        ...brandedDatabases[0],
+        version: 'alpha',
+        foodCount: 12345,
+        updatedAt: '2026-08-03T08:00:00.000Z',
+      },
+      {
+        ...brandedDatabases[0],
+        version: 'beta',
+        foodCount: 987,
+        updatedAt: '2026-07-01T08:00:00.000Z',
+      },
+    ];
+
+    expect(filterAndSortBrandedDatabaseVersions(versions, '12,345', 'newest')).toEqual([
+      versions[0],
+    ]);
+    expect(filterAndSortBrandedDatabaseVersions(versions, 'Aug', 'newest')).toEqual([versions[0]]);
   });
 
   it('identifies an older branded database release as a downgrade', () => {
