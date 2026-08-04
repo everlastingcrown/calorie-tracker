@@ -40,6 +40,7 @@ export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress
   if (progress?.stage === 'decompressing') return 'Unpacking database';
   if (progress?.stage === 'parsing') return 'Reading food records';
   if (progress?.stage === 'installing') return 'Saving foods for offline use';
+  if (progress?.stage === 'finalizing') return 'Finishing installation';
   if (progress?.stage === 'optimizing') return 'Optimizing offline search';
   if (progress?.stage === 'complete') return 'Ready for offline search';
   return 'Downloading';

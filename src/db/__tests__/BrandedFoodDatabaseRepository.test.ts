@@ -190,6 +190,27 @@ describe('BrandedFoodDatabaseRepository', () => {
     );
   });
 
+  it('enters a non-cancellable final commit stage only after the last cancellation check', async () => {
+    const events: string[] = [];
+
+    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
+      throwIfCancelled: () => events.push('cancel-check'),
+      onCommitStarted: () => events.push('commit-started'),
+    });
+
+    expect(events.at(-2)).toBe('cancel-check');
+    expect(events.at(-1)).toBe('commit-started');
+  });
+
+  it('removes orphaned metadata left without branded foods on launch', () => {
+    new BrandedFoodDatabaseRepository(db).recoverInterruptedInstallations();
+
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('NOT EXISTS'));
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringContaining("foods.source = 'branded_database'")
+    );
+  });
+
   it('does not write installed metadata when a later ingestion chunk is invalid', async () => {
     async function* failingChunks(): AsyncGenerator<Food[]> {
       yield [food];
@@ -200,6 +221,22 @@ describe('BrandedFoodDatabaseRepository', () => {
       new BrandedFoodDatabaseRepository(db).install(database, failingChunks())
     ).rejects.toThrow('Could not install branded food database');
 
+    expect(transaction.runAsync).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO installed_food_databases'),
+      expect.anything()
+    );
+  });
+
+  it('rolls back without metadata when device storage fills during ingestion', async () => {
+    transaction.runAsync.mockImplementation(async (sql: string) => {
+      if (sql.includes('INSERT INTO foods')) {
+        throw new Error('SQLITE_FULL: database or disk is full');
+      }
+    });
+
+    await expect(
+      new BrandedFoodDatabaseRepository(db).install(database, chunks([food]))
+    ).rejects.toThrow('Please check device storage space and try again.');
     expect(transaction.runAsync).not.toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO installed_food_databases'),
       expect.anything()

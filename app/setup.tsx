@@ -131,6 +131,7 @@ export default function SetupScreen() {
   const installProgressLabel = formatInstallProgressLabel(installProgress);
   const installProgressDetail = formatInstallProgressDetail(installProgress);
   const downloadComplete = isDownloadComplete(installProgress);
+  const isFinalizingInstall = installProgress?.stage === 'finalizing';
   const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
   const showSlowInstallMessage = useSlowInstallMessage(installingDatabase, installProgress?.stage);
   const inputStyle = {
@@ -178,7 +179,7 @@ export default function SetupScreen() {
   }, [brandedDatabaseService, countryCode, databaseRequestKey]);
 
   async function downloadSuggestedDatabase() {
-    if (!suggestedDatabase) return;
+    if (!suggestedDatabase || installAbortController.current) return;
 
     const abortController = new AbortController();
     installAbortController.current = abortController;
@@ -364,13 +365,19 @@ export default function SetupScreen() {
                   ) : null}
                   <Pressable
                     onPress={cancelDatabaseInstall}
+                    disabled={isFinalizingInstall}
                     className="mt-4 rounded-lg border px-4 py-3 items-center"
                     style={{ borderColor: cardStyle.borderColor }}
                     accessibilityRole="button"
-                    accessibilityLabel="Cancel onboarding branded database install"
+                    accessibilityLabel={
+                      isFinalizingInstall
+                        ? 'Onboarding branded database finishing installation'
+                        : 'Cancel onboarding branded database install'
+                    }
+                    accessibilityState={{ disabled: isFinalizingInstall }}
                   >
                     <Text className="font-semibold text-sm" style={{ color: labelColor }}>
-                      Cancel
+                      {isFinalizingInstall ? 'Finishing installation...' : 'Cancel'}
                     </Text>
                   </Pressable>
                 </View>

@@ -1,5 +1,6 @@
 import type { Food, InstalledFoodDatabase } from '@/types';
 import { readWebStorageArray, writeWebStorageArray } from '@/stores/webStorage';
+import type { BrandedFoodDatabaseStorageInstallOptions } from './BrandedFoodDatabaseService';
 
 const DATABASES_STORAGE_KEY = 'installed-food-databases';
 const FOODS_STORAGE_KEY = 'foods';
@@ -18,16 +19,18 @@ export class WebBrandedFoodDatabaseRepository {
 
   install(
     database: InstalledFoodDatabase,
-    foodChunks: AsyncIterable<readonly Food[]>
+    foodChunks: AsyncIterable<readonly Food[]>,
+    options: BrandedFoodDatabaseStorageInstallOptions = {}
   ): Promise<void> {
-    const operation = installQueue.then(() => this.installLocked(database, foodChunks));
+    const operation = installQueue.then(() => this.installLocked(database, foodChunks, options));
     installQueue = operation.catch(() => undefined);
     return operation;
   }
 
   private async installLocked(
     database: InstalledFoodDatabase,
-    foodChunks: AsyncIterable<readonly Food[]>
+    foodChunks: AsyncIterable<readonly Food[]>,
+    options: BrandedFoodDatabaseStorageInstallOptions
   ): Promise<void> {
     const currentInstalled = this.findInstalled();
     const installed = currentInstalled.filter((item) => item.id !== database.id);
@@ -46,11 +49,17 @@ export class WebBrandedFoodDatabaseRepository {
         referencedFoodIds.has(food.id)
     );
     const byId = new Map(retainedFoods.map((food) => [food.id, food]));
+    let processedItems = 0;
     for await (const foods of foodChunks) {
+      options.throwIfCancelled?.();
       for (const food of foods) byId.set(food.id, food);
+      processedItems += foods.length;
+      options.onRowsProcessed?.(processedItems);
     }
     // Consume the potentially failing ingestion before changing either storage key. Web is only a
     // test surface, but it should not advertise metadata for a payload that failed validation.
+    options.throwIfCancelled?.();
+    options.onCommitStarted?.();
     writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
     writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
   }

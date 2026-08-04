@@ -773,6 +773,7 @@ export function DataSourcesScreenContent({
                         isInstalling && showInstallActivityIndicator(installProgress);
                       const progressDetail = formatInstallProgressDetail(installProgress);
                       const downloadComplete = isInstalling && isDownloadComplete(installProgress);
+                      const isFinalizing = isInstalling && installProgress?.stage === 'finalizing';
                       return (
                         <View
                           key={`${database.id}:${database.version}`}
@@ -854,13 +855,19 @@ export function DataSourcesScreenContent({
                           {isInstalling ? (
                             <Pressable
                               onPress={onCancelInstall}
+                              disabled={isFinalizing}
                               className="rounded-xl px-3 py-2 mb-2 items-center border"
                               style={{ borderColor: cardStyle.borderColor }}
                               accessibilityRole="button"
-                              accessibilityLabel={`Cancel ${group.countryName} branded food database install`}
+                              accessibilityLabel={
+                                isFinalizing
+                                  ? `${group.countryName} branded food database finishing installation`
+                                  : `Cancel ${group.countryName} branded food database install`
+                              }
+                              accessibilityState={{ disabled: isFinalizing }}
                             >
                               <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                                Cancel
+                                {isFinalizing ? 'Finishing installation...' : 'Cancel'}
                               </Text>
                             </Pressable>
                           ) : null}
@@ -1098,6 +1105,7 @@ export function DataSourcesScreen({
   }, [loadSeedVersions]);
 
   const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
+    if (installAbortController.current) return;
     const installed = installedDatabases.find((item) => item.id === database.id);
     if (
       installed &&
@@ -1138,6 +1146,7 @@ export function DataSourcesScreen({
   };
 
   const removeDatabase = (database: InstalledFoodDatabase) => {
+    if (installAbortController.current) return;
     setDatabaseError(null);
     setFailedDatabase(null);
     try {

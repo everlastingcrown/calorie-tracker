@@ -542,6 +542,30 @@ describe('DataSourcesScreen', () => {
     });
   });
 
+  it('disables cancellation while the atomic install commit finishes', () => {
+    const onCancelInstall = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [brandedDatabases[0]],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: { stage: 'finalizing' },
+      loadingDatabases: false,
+      onCancelInstall,
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const finishing = findByAccessibilityLabel(
+      screen,
+      'United States branded food database finishing installation'
+    );
+
+    expect(collectText(screen).join(' ')).toContain('Finishing installation...');
+    expect((finishing?.props as { disabled?: boolean }).disabled).toBe(true);
+  });
+
   it('shows only determinate progress while download bytes have a total', () => {
     const screen = DataSourcesScreenContent({
       attributions: [],

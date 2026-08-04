@@ -3,7 +3,11 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { gzipSync } from 'node:zlib';
 import {
   BrandedFoodDatabaseService,
+  BrandedFoodDatabaseBusyError,
   BrandedFoodDatabaseInstallCancelledError,
+  BrandedFoodDatabaseInsufficientStorageError,
+  calculateBrandedFoodDatabaseStorageRequirement,
+  cleanupAbandonedBrandedFoodDatabaseDownloads,
 } from '../BrandedFoodDatabaseService';
 import { sha256Hex, sha256HexBytes } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
@@ -18,6 +22,8 @@ jest.mock('expo-file-system/legacy', () => ({
   createDownloadResumable: jest.fn(),
   readAsStringAsync: jest.fn(),
   deleteAsync: jest.fn(async () => undefined),
+  getFreeDiskStorageAsync: jest.fn(async () => 10_000_000_000),
+  readDirectoryAsync: jest.fn(async () => []),
 }));
 
 const databasePayload = JSON.stringify({
@@ -207,6 +213,136 @@ describe('BrandedFoodDatabaseService', () => {
     jest.mocked(FileSystem.createDownloadResumable).mockReset();
     jest.mocked(FileSystem.readAsStringAsync).mockReset();
     jest.mocked(FileSystem.deleteAsync).mockResolvedValue(undefined);
+    jest.mocked(FileSystem.getFreeDiskStorageAsync).mockResolvedValue(10_000_000_000);
+    jest.mocked(FileSystem.readDirectoryAsync).mockResolvedValue([]);
+  });
+
+  it('preflights compressed, decompressed, database, and SQLite temporary storage', async () => {
+    const item = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 50_000,
+      sizeBytes: 10 * 1024 * 1024,
+      compression: 'gzip' as const,
+      url: 'https://example.com/us.json.gz',
+      sha256: 'a'.repeat(64),
+      source: 'Open Food Facts',
+    };
+    const requirement = calculateBrandedFoodDatabaseStorageRequirement(item);
+    const fetcher = jest.fn();
+
+    expect(requirement.compressedAssetBytes).toBe(item.sizeBytes);
+    expect(requirement.expectedDecompressedBytes).toBeGreaterThan(item.sizeBytes);
+    expect(requirement.expectedDatabaseGrowthBytes).toBeGreaterThan(0);
+    expect(requirement.sqliteTransactionTemporaryBytes).toBe(
+      requirement.expectedDatabaseGrowthBytes
+    );
+    const install = new BrandedFoodDatabaseService({
+      fetcher,
+      repository: storage(),
+      getAvailableStorageBytes: () => requirement.totalBytes - 1,
+      subscribeToAppState: () => ({ remove: jest.fn() }),
+    }).install(item);
+    await expect(install).rejects.toBeInstanceOf(BrandedFoodDatabaseInsufficientStorageError);
+    await expect(install).rejects.toMatchObject({
+      name: 'BrandedFoodDatabaseInsufficientStorageError',
+      message: expect.stringContaining('Free at least 1 MB'),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('cancels an in-process native install when the app backgrounds', async () => {
+    setPlatformOS('android');
+    let appStateListener: ((state: string) => void) | undefined;
+    const fetcher = jest.fn();
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository: storage(),
+      getAvailableStorageBytes: () => {
+        appStateListener?.('background');
+        return 1_000_000_000;
+      },
+      subscribeToAppState: (listener) => {
+        appStateListener = listener;
+        return { remove: jest.fn() };
+      },
+    });
+
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        sizeBytes: 1024,
+        url: 'https://example.com/us.json',
+        sha256: 'a'.repeat(64),
+        source: 'Open Food Facts',
+      })
+    ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('prevents concurrent branded database mutations', async () => {
+    let resolveFetch!: (response: Response) => void;
+    const fetcher = jest.fn(
+      () => new Promise<Response>((resolve) => (resolveFetch = resolve))
+    ) as unknown as typeof fetch;
+    const repository = storage();
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      getAvailableStorageBytes: () => null,
+      subscribeToAppState: () => ({ remove: jest.fn() }),
+    });
+    const item = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 1,
+      url: 'https://example.com/us.json',
+      sha256: sha256Hex(databasePayload),
+      source: 'Open Food Facts',
+    };
+
+    const firstInstall = service.install(item);
+    await expect(service.install(item)).rejects.toBeInstanceOf(BrandedFoodDatabaseBusyError);
+    expect(() =>
+      service.remove({
+        ...item,
+        license: null,
+        sizeBytes: null,
+        installedAt: '2026-06-10T00:00:00.000Z',
+        updatedAt: '2026-06-10T00:00:00.000Z',
+      })
+    ).toThrow(BrandedFoodDatabaseBusyError);
+    resolveFetch(response(databasePayload));
+    await firstInstall;
+  });
+
+  it('cleans only abandoned branded database cache downloads', async () => {
+    setPlatformOS('android');
+    Object.defineProperty(FileSystem, 'cacheDirectory', {
+      configurable: true,
+      value: 'file:///cache/',
+    });
+    jest
+      .mocked(FileSystem.readDirectoryAsync)
+      .mockResolvedValue(['branded-food-old.json.gz', 'keep-me.json']);
+
+    await expect(cleanupAbandonedBrandedFoodDatabaseDownloads()).resolves.toBe(1);
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith('file:///cache/branded-food-old.json.gz', {
+      idempotent: true,
+    });
+    expect(FileSystem.deleteAsync).not.toHaveBeenCalledWith(
+      'file:///cache/keep-me.json',
+      expect.anything()
+    );
+    Object.defineProperty(FileSystem, 'cacheDirectory', { configurable: true, value: null });
   });
 
   it('fetches and validates a branded database manifest', async () => {
@@ -635,6 +771,40 @@ describe('BrandedFoodDatabaseService', () => {
     );
   });
 
+  it.each(['downloading', 'validating', 'decompressing', 'parsing', 'installing'] as const)(
+    'cancels cleanly during the %s stage',
+    async (stage) => {
+      const repository = storage();
+      const abortController = new AbortController();
+      const service = new BrandedFoodDatabaseService({
+        fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+        repository,
+        getAvailableStorageBytes: () => null,
+        subscribeToAppState: () => ({ remove: jest.fn() }),
+      });
+
+      await expect(
+        service.install(
+          {
+            id: 'off-us',
+            countryCode: 'US',
+            countryName: 'United States',
+            version: '2026-06',
+            foodCount: 1,
+            url: 'https://example.com/us.json',
+            sha256: sha256Hex(databasePayload),
+            source: 'Open Food Facts',
+          },
+          (progress) => {
+            if (progress.stage === stage) abortController.abort();
+          },
+          { signal: abortController.signal }
+        )
+      ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+      expect(repository.findInstalled()).toEqual([]);
+    }
+  );
+
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
     setPlatformOS('ios');
     const repository = storage();
@@ -720,12 +890,14 @@ describe('BrandedFoodDatabaseService', () => {
     const deleteAsync = jest.fn(async () => undefined);
     jest.doMock('react-native', () => ({
       Platform: { OS: 'android' },
+      AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
     }));
     jest.doMock('expo-file-system/legacy', () => ({
       cacheDirectory: 'file:///cache/',
       createDownloadResumable,
       readAsStringAsync,
       deleteAsync,
+      getFreeDiskStorageAsync: jest.fn(async () => 10_000_000_000),
     }));
     const bytes = jest.fn(async () => new TextEncoder().encode(databasePayload));
     jest.doMock('expo-file-system', () => ({
