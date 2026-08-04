@@ -1,9 +1,9 @@
 # Branded Database Install Benchmark
 
-Status: instrumentation implemented; Hong Kong and Australia clean-install baselines collected on an
-attached mid-range Android device. On 2026-08-02, the board accepted these debug-build results as the
-baseline for this issue. The remaining matrix cells are retained for future comparisons but are not a
-release requirement.
+Status: instrumentation implemented; Hong Kong and Australia clean-install baselines and post-FIT-973
+comparisons collected on an attached mid-range Android device. On 2026-08-02, the board accepted the
+original debug-build results as the baseline for this issue. The remaining matrix cells are retained for
+future comparisons but are not a release requirement.
 
 ## Diagnostic contract
 
@@ -105,9 +105,9 @@ native crossings to a material stage; increasing it would grow the SQL string an
 while the objective of this change is lower peak allocation. Holding the inner batch constant isolates
 the memory effect of removing base64, full-payload Zod output, and the full normalized-food array.
 
-Run the same fixed-asset Hong Kong and Australia procedure after FIT-973 on an attached Android device.
-Record the post-change result alongside the baseline before changing the 40-row batch; only tune it if
-the comparison shows SQLite bridge overhead or bind allocation remains the limiting factor.
+The post-FIT-973 Hong Kong and Australia clean-install results are recorded below. They retain the
+40-row SQLite batch, so further batch tuning should be considered only if a controlled follow-up shows
+SQLite bridge overhead or bind allocation remains the limiting factor.
 
 ## Collected results
 
@@ -183,3 +183,82 @@ stages. Post-install PSS/RSS is from the preserved `dumpsys meminfo` snapshot.
 | 1   | 2,079.907 ms | 433.359 ms | 4,281.072 ms | 70,473.370 ms | 635.700 ms |     16,147.841 ms |  3,049.600 ms | 31,655.058 ms |   6.314 ms |       370.234 ms |
 | 2   | 1,207.181 ms | 440.084 ms | 4,299.670 ms | 65,646.666 ms | 682.467 ms |     16,605.493 ms |  2,849.017 ms | 31,080.863 ms |   2.384 ms |       380.120 ms |
 | 3   | 1,397.565 ms | 448.471 ms | 4,235.056 ms | 69,640.704 ms | 680.962 ms |     16,785.952 ms |  3,143.859 ms | 29,627.956 ms |   6.464 ms |       376.749 ms |
+
+## Post-FIT-973 clean-install comparison
+
+Collected 2026-08-04 from `benchmark-output/v2` after
+`4175a09af7bc440c9375e90059bc7cd9276f5839` (FIT-973). These runs exercise the bounded
+ingestion implementation: both datasets use 2,000-row normalization chunks and retain the 40-row
+SQLite batch. The same verified release assets used for the accepted baseline were used here; their
+metadata is carried forward below. The v2 artifacts do not independently preserve battery/charging
+state, release-host setup, or post-restart barcode verification.
+
+| Field                         | Hong Kong                                                          | Australia                                                                        |
+| ----------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Device / Android              | CPH2689 / Android 16                                               | CPH2689 / Android 16                                                             |
+| Build                         | Debug `1.0.0`, post-FIT-973 commit `4175a09`                       | Debug `1.0.0`, post-FIT-973 commit `4175a09`                                     |
+| Dataset / release             | `off-hk`, `2.1.0+20260730T105256Z`                                 | `off-au`, `2.1.0+20260730T105256Z` (release `food-seed-v2.1.0-20260730T105256Z`) |
+| SHA256                        | `61b813ac4d193618c9cf443f43b4c153c9348795356f7d464efe49d5ee1b4b08` | `27e112e34c9acda130ac17569effe8117659baedaa56d9f57d8ffb9657ba9fa1`               |
+| Compressed bytes / food count | 199,053 / 2,881                                                    | 3,728,137 / 58,660                                                               |
+| Source / licence              | Open Food Facts / ODbL 1.0                                         | Open Food Facts / ODbL 1.0                                                       |
+
+All six installs completed, installed the expected row count, and reported a successful first valid FTS
+search. Thermal status was `0` before and after every run. As in the original baseline, the
+instrumented-stage total includes download, so it is not a controlled network comparison.
+
+| Dataset              | Runs | Median instrumented stages | Maximum peak PSS / RSS (KB) | Median post-install PSS / RSS (KB) | Chunks / SQLite batches |
+| -------------------- | ---: | -------------------------: | --------------------------: | ---------------------------------: | ----------------------: |
+| Hong Kong (`off-hk`) |    3 |                    7.611 s |           485,664 / 664,092 |                  473,251 / 649,216 |                  2 / 73 |
+| Australia (`off-au`) |    3 |                  148.424 s |         985,398 / 1,165,196 |                949,558 / 1,123,936 |              30 / 1,467 |
+
+### Hong Kong (small) — post-FIT-973
+
+FTS readiness was true in every run. Database bytes were 1,060,864 → 2,072,576 in runs 1–2 and
+1,089,536 → 2,039,808 in run 3.
+
+| Run | Instrumented stages | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------: | ------------------: | --------------------------: |
+| 1   |             8.139 s |   473,455 / 649,420 |           473,251 / 649,216 |
+| 2   |             7.445 s |   485,664 / 664,092 |           486,444 / 664,872 |
+| 3   |             7.611 s |   464,855 / 641,872 |           461,299 / 638,316 |
+
+| Run |     Download | File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
+| --- | -----------: | --------: | ---------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1   | 1,682.145 ms |  5.861 ms | 226.862 ms |  2,186.846 ms |  21.485 ms |          0.351 ms |    529.028 ms |  3,398.245 ms |   7.230 ms |        80.607 ms |
+| 2   |   680.365 ms |  6.337 ms | 223.383 ms |  2,230.012 ms |  22.511 ms |          0.516 ms |    532.780 ms |  3,669.981 ms |   5.569 ms |        73.588 ms |
+| 3   |   641.750 ms |  6.501 ms | 214.391 ms |  2,239.442 ms |  22.634 ms |          0.493 ms |    541.047 ms |  3,846.010 ms |  14.821 ms |        84.066 ms |
+
+### Australia (large) — post-FIT-973
+
+FTS readiness was true in every run. Database bytes were 1,060,864 → 21,663,744 in every run.
+
+| Run | Instrumented stages | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------: | ------------------: | --------------------------: |
+| 1   |           148.424 s | 985,398 / 1,165,196 |         944,389 / 1,091,400 |
+| 2   |           162.018 s | 964,002 / 1,138,372 |         949,558 / 1,123,936 |
+| 3   |           138.342 s | 977,112 / 1,152,424 |         953,260 / 1,128,388 |
+
+| Run |     Download |  File read |     Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
+| --- | -----------: | ---------: | -----------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1   |   514.841 ms |  84.997 ms | 4,227.837 ms | 61,657.015 ms | 707.901 ms |          1.897 ms | 16,760.477 ms | 64,092.573 ms |   4.725 ms |       371.381 ms |
+| 2   | 1,148.675 ms |  96.947 ms | 4,323.123 ms | 66,947.027 ms | 722.556 ms |          0.587 ms | 17,320.634 ms | 71,044.241 ms |   6.744 ms |       407.555 ms |
+| 3   |   777.308 ms | 107.129 ms | 6,299.290 ms | 64,739.555 ms | 649.003 ms |          1.612 ms | 13,535.656 ms | 51,870.565 ms |   6.888 ms |       354.957 ms |
+
+### Comparison with the accepted baseline
+
+The bounded-ingestion run lowered the observed maximum peak memory for both datasets, but increased
+the median instrumented duration. The difference is directional rather than a release budget because
+the two collections were run on different dates and the v2 artifacts do not retain all controlled-run
+metadata.
+
+| Dataset   | Median instrumented stages: baseline → FIT-973 |             Change | Maximum peak PSS: baseline → FIT-973 |             Change | Maximum peak RSS: baseline → FIT-973 |             Change |
+| --------- | ---------------------------------------------: | -----------------: | -----------------------------------: | -----------------: | -----------------------------------: | -----------------: |
+| Hong Kong |                              6.439 s → 7.611 s |  +1.172 s (+18.2%) |                 518,694 → 485,664 KB | −33,030 KB (−6.4%) |                 698,856 → 664,092 KB | −34,764 KB (−5.0%) |
+| Australia |                          126.344 s → 148.424 s | +22.080 s (+17.5%) |               1,031,879 → 985,398 KB | −46,481 KB (−4.5%) |             1,209,784 → 1,165,196 KB | −44,588 KB (−3.7%) |
+
+For Australia, the median SQLite-write time increased from 31.081 s in the baseline to 64.093 s after
+the change; normalization increased from 3.050 s to 16.760 s. This is consistent with bounded
+chunk-by-chunk ingestion exchanging throughput for lower peak allocation, and makes SQLite-boundary
+work the next performance investigation if the additional wall-clock time is unacceptable. Hong Kong
+shows the same direction: median SQLite writes increased from 1.440 s to 3.670 s, while normalization
+remained close to the baseline (0.515 s → 0.533 s).
