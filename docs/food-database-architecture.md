@@ -92,7 +92,8 @@ Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
 
 See [branded database install improvements](./plans/2026-08-01-branded-database-install-improvements.md)
 for the measured Android findings and prioritized performance, progress, memory,
-and recovery follow-up work.
+and recovery follow-up work. The conditional artifact-format decision is recorded
+in [branded database release artifact format](./research/2026-08-04-branded-database-artifact-format.md).
 
 ## Country Detection and Search Prioritisation
 
