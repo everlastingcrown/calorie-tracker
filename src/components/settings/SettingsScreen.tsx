@@ -40,6 +40,7 @@ import { useDiaryStore } from '@/stores/diaryStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
+import { HealthDisclaimer } from '@/components/HealthDisclaimer';
 import { SyncMessageBanner } from '@/components/SyncMessageBanner';
 import type { MacroTargetMode, Target } from '@/types';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
@@ -1250,6 +1251,17 @@ export function SettingsScreen() {
         <Text className="text-sm mb-5" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
           Keep daily targets, display preferences, data, and sync connections in one place.
         </Text>
+
+        <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
+          Legal
+        </Text>
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={cardStyle}
+          testID="settings-health-disclaimer-card"
+        >
+          <HealthDisclaimer isDark={isDark} />
+        </View>
 
         <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
           Goals

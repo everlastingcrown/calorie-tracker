@@ -43,6 +43,8 @@ describe('onboardingStore', () => {
 
     await useOnboardingStore.getState().completeOnboarding();
 
+    expect(mockSecureStorage.get('health-disclaimer-accepted-version')).toBe('1');
+
     const reloaded = loadOnboardingStore('android');
     await reloaded.getState().loadOnboardingStatus();
 
