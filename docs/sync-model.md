@@ -7,6 +7,24 @@ payload. Drive wraps it with device and fingerprint metadata; it does not define
 second entity shape. “Yes” below means the value survives an export/import
 round-trip, not merely that it appears in serialized JSON.
 
+## Shared backup architecture
+
+`src/services/backup/BackupSerializer.ts` is the codec boundary for the canonical
+payload. Both surfaces use it to create, validate, and restore `ExportData`.
+Transport adapters implement `SyncTransport` and treat that JSON as opaque:
+
+- `FileTransport` reads and writes user-selected JSON files.
+- `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
+
+Drive-specific conflict and device metadata remains an envelope around the same
+canonical data. Versions 1 and 2 remain accepted by the shared deserializer and
+are normalized by the existing import validators during restore.
+
+For FIT-1023, the focused export/import/Drive suites were timed on the same runner
+with Jest's cache cold: 3.523 s before and 3.124 s after (54 tests in each run).
+The adapter layer adds no entity traversal or additional Drive request to the
+normal sync path.
+
 ## Coverage matrix
 
 | User action or stored entity                                                         | Google Drive | JSON backup | Intentional? | Follow-up or rationale                                                                                                                                        |

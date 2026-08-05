@@ -96,6 +96,7 @@ describe('GoogleDriveSyncService', () => {
     });
     local = backup();
     (ExportService as jest.Mock).mockImplementation(() => ({
+      exportData: jest.fn(() => local),
       exportAsJson: jest.fn(() => JSON.stringify(local)),
     }));
     importData = jest.fn();
@@ -171,7 +172,7 @@ describe('GoogleDriveSyncService', () => {
     });
   });
 
-  it('restores Drive on the first sync after local app data was cleared', async () => {
+  it('round-trips app A Drive data through a fresh app B to equivalent state', async () => {
     local = backup({
       targets: [{ id: 'new-setup-target' } as never],
       appPreferences: { theme: 'system' },
@@ -180,7 +181,11 @@ describe('GoogleDriveSyncService', () => {
       exportedAt: '2026-08-03T11:00:00.000Z',
       foods: [{ id: 'food-remote', source: 'user' } as never],
       diaryEntries: [{ id: 'entry-remote', foodId: 'food-remote' } as never],
+      burnEntries: [{ id: 'burn-remote' } as never],
       targets: [{ id: 'restored-target' } as never],
+      mealCombos: [{ id: 'combo-remote' } as never],
+      mealComboItems: [{ id: 'combo-item-remote' } as never],
+      appPreferences: { theme: 'dark', units: 'kcal' },
     });
     const remoteFingerprint = fingerprint(remote);
     const remoteJson = envelope(remote, remoteFingerprint);
