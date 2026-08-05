@@ -80,6 +80,26 @@ branded database files here. App-side code should consume `foods.seed.json`,
 as documented in `docs/food-database-architecture.md` and
 `docs/food-seed-pipeline.md`.
 
+## Sync Model
+
+Google Drive and manual JSON backup both use the `ExportData` contract in
+`src/services/export/ExportService.ts` and restore through
+`src/services/import/ImportService.ts`. The audited coverage matrix and intentional
+exclusions live in `docs/sync-model.md`.
+
+- The canonical portable entities are diary entries, burn entries, user-created
+  and referenced foods, calorie targets, user profile, saved meals and their
+  items, and user-facing app preferences.
+- Any new user-stored entity or field MUST be added to the export shape, import
+  validation/restore path, fingerprint/conflict model, `docs/sync-model.md`, and
+  the full backup test fixture. A field is not covered merely because JSON
+  serialization happens to include it; an import round-trip must preserve it.
+- Credentials, provider status, permissions, device identifiers, schema/seed
+  bookkeeping, and derived caches MUST stay out of portable backups. Document the
+  rationale when adding another device-only value.
+- Keep Google Drive and JSON behavior identical. Do not add a transport-specific
+  entity; both surfaces must consume the same versioned backup contract.
+
 ## Commands
 
 - Install dependencies: `npm install --include=dev`
