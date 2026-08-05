@@ -1112,7 +1112,15 @@ describe('BrandedFoodDatabaseService', () => {
 
   it('reports allowlisted stage, batch, database-size, FTS, and UI-refresh diagnostics', async () => {
     const repository = storage();
+    let elapsedMs = 0;
+    const timedResponse = response(databasePayload);
+    timedResponse.text = async () => {
+      elapsedMs = 200;
+      return databasePayload;
+    };
     repository.install.mockImplementation(async (_database, _foods, options) => {
+      elapsedMs = 250;
+      options?.onCommitCompleted?.();
       options?.onDiagnostics?.({
         sqliteWritesMs: 12,
         sqliteBatchSize: 40,
@@ -1125,11 +1133,14 @@ describe('BrandedFoodDatabaseService', () => {
       });
     });
     const onDiagnostics = jest.fn();
-    const finalizeAfterCommit = jest.fn();
+    const finalizeAfterCommit = jest.fn(() => {
+      elapsedMs = 275;
+    });
 
     await new BrandedFoodDatabaseService({
-      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      fetcher: jest.fn().mockResolvedValue(timedResponse),
       repository,
+      nowMs: () => elapsedMs,
     }).install(
       {
         id: 'off-us',
@@ -1160,6 +1171,7 @@ describe('BrandedFoodDatabaseService', () => {
         databaseSizeBeforeBytes: 4096,
         databaseSizeAfterBytes: 8192,
         firstValidFtsSearchSucceeded: true,
+        totalProcessingMs: 50,
         durationsMs: expect.objectContaining({
           checksum: expect.any(Number),
           decompression: expect.any(Number),
@@ -1168,7 +1180,7 @@ describe('BrandedFoodDatabaseService', () => {
           normalization: expect.any(Number),
           sqliteWrites: 12,
           ftsSearch: 3,
-          finalUiRefresh: expect.any(Number),
+          finalUiRefresh: 25,
         }),
       })
     );

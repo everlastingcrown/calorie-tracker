@@ -62,6 +62,7 @@ export class WebBrandedFoodDatabaseRepository {
     options.onCommitStarted?.();
     writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
     writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
+    options.onCommitCompleted?.();
   }
 
   remove(database: InstalledFoodDatabase): void {

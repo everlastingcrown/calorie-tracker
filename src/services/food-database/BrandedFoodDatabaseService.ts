@@ -176,6 +176,7 @@ export interface BrandedFoodDatabaseStorageInstallOptions {
   onRowsProcessed?: (completedItems: number) => void;
   throwIfCancelled?: () => void;
   onCommitStarted?: () => void;
+  onCommitCompleted?: () => void;
 }
 
 export interface BrandedFoodDatabaseStorage {
@@ -799,6 +800,7 @@ export class BrandedFoodDatabaseService {
       databaseSizeAfterBytes: null,
       firstValidFtsSearchSucceeded: null,
       cancellationStage: null,
+      totalProcessingMs: null,
       durationsMs: {},
     };
     const finishDiagnostics = (result: BrandedFoodDatabaseInstallDiagnostics['result']) => {
@@ -900,6 +902,7 @@ export class BrandedFoodDatabaseService {
       diagnostics.durationsMs.fileRead = download.fileReadMs;
       diagnostics.durationsMs.download =
         (diagnostics.durationsMs.download ?? 0) - download.fileReadMs;
+      const processingStartedAt = this.nowMs();
 
       throwIfInstallCancelled(signal);
       const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
@@ -999,6 +1002,9 @@ export class BrandedFoodDatabaseService {
           commitStarted = true;
           onProgress?.({ stage: 'finalizing' });
         },
+        onCommitCompleted: () => {
+          diagnostics.totalProcessingMs = this.nowMs() - processingStartedAt;
+        },
         onDiagnostics: storageDiagnosticsEnabled
           ? (storageDiagnostics) => {
               diagnostics.durationsMs.sqliteWrites = storageDiagnostics.sqliteWritesMs;
@@ -1012,6 +1018,7 @@ export class BrandedFoodDatabaseService {
             }
           : undefined,
       });
+      diagnostics.totalProcessingMs ??= this.nowMs() - processingStartedAt;
       await timeStage('finalUiRefresh', () => options.finalizeAfterCommit?.());
       onProgress?.({ stage: 'complete' });
       finishDiagnostics('complete');

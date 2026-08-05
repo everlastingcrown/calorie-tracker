@@ -119,7 +119,16 @@ export class BrandedFoodDatabaseRepository {
     await withDatabaseErrorHandlingAsync('install branded food database', async () => {
       const nowMs = options.nowMs ?? (() => performance.now());
       const databaseSizeBeforeBytes = options.onDiagnostics ? await this.databaseSizeBytes() : null;
-      const sqliteStartedAt = nowMs();
+      let sqliteWritesMs = 0;
+      const measureSqliteCall = async <Value>(work: () => Promise<Value>): Promise<Value> => {
+        if (!options.onDiagnostics) return work();
+        const startedAt = nowMs();
+        try {
+          return await work();
+        } finally {
+          sqliteWritesMs += nowMs() - startedAt;
+        }
+      };
       // Do not use withExclusiveTransactionAsync here. Expo SQLite implements that helper with a
       // temporary native connection and closes it after COMMIT. On Android (Expo SDK 55), closing
       // that connection after this import can double-finalize a SQLite statement and abort the
@@ -128,19 +137,24 @@ export class BrandedFoodDatabaseRepository {
       let processedRows = 0;
       let sqliteBatchCount = 0;
       let firstFood: Food | undefined;
+      const transactionStartedAt = options.onDiagnostics ? nowMs() : 0;
+      let transactionBodyFinishedAt = transactionStartedAt;
       await this.db.withTransactionAsync(async () => {
+        if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionStartedAt;
         // Keep FTS in sync incrementally so a large payload and a second full index build do not
         // occupy native memory at the same time on resource-constrained devices.
-        await this.db.runAsync(
-          `DELETE FROM foods
-           WHERE source = 'branded_database'
-             AND UPPER(country_code) = UPPER(?)
-             AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
-             AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
-             AND NOT EXISTS (
-               SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
-             )`,
-          [database.countryCode, database.id]
+        await measureSqliteCall(() =>
+          this.db.runAsync(
+            `DELETE FROM foods
+             WHERE source = 'branded_database'
+               AND UPPER(country_code) = UPPER(?)
+               AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
+               AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+               AND NOT EXISTS (
+                 SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+               )`,
+            [database.countryCode, database.id]
+          )
         );
 
         for await (const chunk of foodChunks) {
@@ -148,9 +162,11 @@ export class BrandedFoodDatabaseRepository {
             options.throwIfCancelled?.();
             const batch = chunk.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
             firstFood ??= batch[0];
-            await this.db.runAsync(
-              batchedUpsertSql(batch.length),
-              batch.flatMap((food) => foodBindParams(food, database))
+            await measureSqliteCall(() =>
+              this.db.runAsync(
+                batchedUpsertSql(batch.length),
+                batch.flatMap((food) => foodBindParams(food, database))
+              )
             );
             processedRows += batch.length;
             sqliteBatchCount += 1;
@@ -160,39 +176,43 @@ export class BrandedFoodDatabaseRepository {
 
         options.throwIfCancelled?.();
         options.onCommitStarted?.();
-        await this.db.runAsync(
-          `INSERT INTO installed_food_databases
-            (id, country_code, country_name, version, food_count, source, license, sha256,
-             size_bytes, installed_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET
-             country_code=excluded.country_code,
-             country_name=excluded.country_name,
-             version=excluded.version,
-             food_count=excluded.food_count,
-             source=excluded.source,
-             license=excluded.license,
-             sha256=excluded.sha256,
-             size_bytes=excluded.size_bytes,
-             updated_at=excluded.updated_at`,
-          [
-            database.id,
-            database.countryCode,
-            database.countryName,
-            database.version,
-            database.foodCount,
-            database.source,
-            database.license,
-            database.sha256,
-            database.sizeBytes,
-            database.installedAt,
-            database.updatedAt,
-          ]
+        await measureSqliteCall(() =>
+          this.db.runAsync(
+            `INSERT INTO installed_food_databases
+              (id, country_code, country_name, version, food_count, source, license, sha256,
+               size_bytes, installed_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               country_code=excluded.country_code,
+               country_name=excluded.country_name,
+               version=excluded.version,
+               food_count=excluded.food_count,
+               source=excluded.source,
+               license=excluded.license,
+               sha256=excluded.sha256,
+               size_bytes=excluded.size_bytes,
+               updated_at=excluded.updated_at`,
+            [
+              database.id,
+              database.countryCode,
+              database.countryName,
+              database.version,
+              database.foodCount,
+              database.source,
+              database.license,
+              database.sha256,
+              database.sizeBytes,
+              database.installedAt,
+              database.updatedAt,
+            ]
+          )
         );
+        if (options.onDiagnostics) transactionBodyFinishedAt = nowMs();
       });
+      if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionBodyFinishedAt;
+      options.onCommitCompleted?.();
 
       if (options.onDiagnostics) {
-        const sqliteWritesMs = nowMs() - sqliteStartedAt;
         const databaseSizeAfterBytes = await this.databaseSizeBytes();
         const ftsStartedAt = nowMs();
         let firstValidFtsSearchSucceeded = processedRows === 0;

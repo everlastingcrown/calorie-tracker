@@ -38,6 +38,7 @@ export interface BrandedFoodDatabaseInstallDiagnostics {
   databaseSizeAfterBytes: number | null;
   firstValidFtsSearchSucceeded: boolean | null;
   cancellationStage: BrandedFoodDatabaseDiagnosticStage | null;
+  totalProcessingMs: number | null;
   durationsMs: Partial<Record<BrandedFoodDatabaseDiagnosticStage, number>>;
 }
 
