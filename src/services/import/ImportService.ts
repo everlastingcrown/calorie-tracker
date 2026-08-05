@@ -426,58 +426,59 @@ export class ImportService {
       mealComboItemsImported: 0,
     };
 
-    const insertAll = () => {
-      for (const food of foods) {
-        try {
-          this.foodRepo.create(food);
-          result.foodsImported++;
-        } catch {
-          // skip duplicate IDs
+    const insertAll = (skipDuplicates: boolean) => {
+      const insert = (operation: () => void, onSuccess: () => void) => {
+        if (!skipDuplicates) {
+          operation();
+          onSuccess();
+          return;
         }
+        try {
+          operation();
+          onSuccess();
+        } catch {
+          // Merge mode is best-effort because an existing record ID is expected.
+        }
+      };
+      for (const food of foods) {
+        insert(
+          () => this.foodRepo.create(food),
+          () => result.foodsImported++
+        );
       }
       for (const entry of diaryEntries) {
-        try {
-          this.diaryRepo.create(entry);
-          result.diaryEntriesImported++;
-        } catch {
-          // skip duplicate IDs
-        }
+        insert(
+          () => this.diaryRepo.create(entry),
+          () => result.diaryEntriesImported++
+        );
       }
       for (const entry of burnEntries) {
-        try {
-          this.burnRepo.create(entry);
-          result.burnEntriesImported++;
-        } catch {
-          // skip duplicate IDs
-        }
+        insert(
+          () => this.burnRepo.create(entry),
+          () => result.burnEntriesImported++
+        );
       }
       for (const target of targets) {
-        try {
-          this.targetsRepo.save(target);
-          result.targetsImported++;
-        } catch {
-          // skip duplicate IDs
-        }
+        insert(
+          () => this.targetsRepo.save(target),
+          () => result.targetsImported++
+        );
       }
       if (userProfile) {
         this.profileRepo.save(userProfile);
         result.userProfileImported = 1;
       }
       for (const combo of mealCombos) {
-        try {
-          this.comboRepo.create(combo);
-          result.mealCombosImported++;
-        } catch {
-          // skip duplicate IDs
-        }
+        insert(
+          () => this.comboRepo.create(combo),
+          () => result.mealCombosImported++
+        );
       }
       for (const item of mealComboItems) {
-        try {
-          this.comboRepo.addItem(item);
-          result.mealComboItemsImported++;
-        } catch {
-          // skip duplicate IDs
-        }
+        insert(
+          () => this.comboRepo.addItem(item),
+          () => result.mealComboItemsImported++
+        );
       }
       if (appPreferences) {
         const updatedAt = new Date().toISOString();
@@ -497,10 +498,12 @@ export class ImportService {
       // the transaction rolls back and the user's data is restored.
       this.db.withTransactionSync(() => {
         this.clearAll();
-        insertAll();
+        // Unlike merge mode, an overwrite must fail closed. Let any database error escape the
+        // callback so SQLite rolls the whole restore back instead of committing a partial copy.
+        insertAll(false);
       });
     } else {
-      insertAll();
+      insertAll(true);
     }
 
     return result;

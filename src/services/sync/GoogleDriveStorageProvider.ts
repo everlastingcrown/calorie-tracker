@@ -13,12 +13,31 @@ interface DriveFileListResponse {
   files?: DriveFile[];
 }
 
+export class GoogleDriveStorageError extends Error {
+  constructor(
+    action: string,
+    readonly status: number,
+    readonly responseBody: string
+  ) {
+    super(`${action} failed`);
+    this.name = 'GoogleDriveStorageError';
+  }
+}
+
 function authHeaders(accessToken: string): Record<string, string> {
   return { Authorization: `Bearer ${accessToken}` };
 }
 
-function assertOk(response: Response, action: string): void {
-  if (!response.ok) throw new Error(`${action} failed (${response.status})`);
+async function assertOk(response: Response, action: string): Promise<void> {
+  if (!response.ok) {
+    let responseBody = '';
+    try {
+      responseBody = await response.text();
+    } catch {
+      // The HTTP status is enough to classify the failure when the body is unavailable.
+    }
+    throw new GoogleDriveStorageError(action, response.status, responseBody);
+  }
 }
 
 function makeMultipartBody(metadata: Record<string, unknown>, json: string) {
@@ -48,7 +67,7 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
   readonly id = 'google-drive';
   readonly displayName = 'Google Drive';
 
-  async findBackup(accessToken: string): Promise<CloudBackupFile | null> {
+  async findBackup(accessToken: string, signal?: AbortSignal): Promise<CloudBackupFile | null> {
     const params = new URLSearchParams({
       spaces: 'appDataFolder',
       fields: 'files(id,name,modifiedTime)',
@@ -57,18 +76,24 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     });
     const response = await fetch(`${DRIVE_API_URL}/files?${params.toString()}`, {
       headers: authHeaders(accessToken),
+      signal,
     });
-    assertOk(response, 'Google Drive backup lookup');
+    await assertOk(response, 'Google Drive backup lookup');
     const data = (await response.json()) as DriveFileListResponse;
     const file = data.files?.[0];
     return file ? { id: file.id, modifiedAt: file.modifiedTime } : null;
   }
 
-  async downloadBackup(accessToken: string, file: CloudBackupFile): Promise<string> {
+  async downloadBackup(
+    accessToken: string,
+    file: CloudBackupFile,
+    signal?: AbortSignal
+  ): Promise<string> {
     const response = await fetch(`${DRIVE_API_URL}/files/${file.id}?alt=media`, {
       headers: authHeaders(accessToken),
+      signal,
     });
-    assertOk(response, 'Google Drive backup download');
+    await assertOk(response, 'Google Drive backup download');
     return response.text();
   }
 
@@ -76,7 +101,8 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     accessToken: string,
     json: string,
     existingFile: CloudBackupFile | null,
-    exportedAt: string
+    exportedAt: string,
+    signal?: AbortSignal
   ): Promise<void> {
     const metadata = {
       name: BACKUP_FILE_NAME,
@@ -95,7 +121,8 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
         'Content-Type': `multipart/related; boundary=${boundary}`,
       },
       body,
+      signal,
     });
-    assertOk(response, 'Google Drive backup upload');
+    await assertOk(response, 'Google Drive backup upload');
   }
 }

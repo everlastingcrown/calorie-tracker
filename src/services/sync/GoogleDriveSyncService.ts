@@ -1,16 +1,25 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService } from '@/services/import/ImportService';
 import type { ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
-import { GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
+import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
 
 export type GoogleDriveToken = CloudBackupToken;
 export type GoogleDriveSyncState = 'signed_out' | 'synced' | 'pending' | 'conflict' | 'error';
 export type GoogleDriveAuthority = 'local' | 'remote' | 'in_sync';
 export type GoogleDriveConflictChoice = 'keep_local' | 'keep_remote';
+export type GoogleDriveFailureCode =
+  | 'network'
+  | 'authentication'
+  | 'quota'
+  | 'invalid_backup'
+  | 'interrupted'
+  | 'server'
+  | 'unknown';
+export type GoogleDriveSyncOutcome = 'success' | 'rolled_back';
 
 export interface GoogleDriveDeviceContext {
   model: string;
@@ -39,7 +48,12 @@ export interface GoogleDriveConflictResolution {
 export interface GoogleDriveSyncStatus {
   state: GoogleDriveSyncState;
   lastSyncedAt: string | null;
+  lastAttemptedAt?: string | null;
+  lastFailedAt?: string | null;
   lastError: string | null;
+  failureCode?: GoogleDriveFailureCode | null;
+  retryable?: boolean;
+  lastOutcome?: GoogleDriveSyncOutcome | null;
   lastDevice?: GoogleDriveDeviceContext | null;
   authoritativeSide?: GoogleDriveAuthority | null;
   lastSyncedFingerprint?: string | null;
@@ -66,6 +80,8 @@ interface GoogleDriveSyncOptions {
   clock?: () => Date;
   deviceModel?: () => string;
   generateDeviceId?: () => string;
+  currentAppState?: () => string;
+  subscribeToAppState?: (listener: (state: string) => void) => { remove: () => void };
 }
 
 const TOKEN_KEY = 'google-drive-sync-token';
@@ -78,13 +94,94 @@ const LEGACY_DEVICE: GoogleDriveDeviceContext = {
 const DEFAULT_STATUS: GoogleDriveSyncStatus = {
   state: 'signed_out',
   lastSyncedAt: null,
+  lastAttemptedAt: null,
+  lastFailedAt: null,
   lastError: null,
+  failureCode: null,
+  retryable: false,
+  lastOutcome: null,
   lastDevice: null,
   authoritativeSide: null,
   lastSyncedFingerprint: null,
   conflict: null,
   lastResolution: null,
 };
+
+class SyncInterruptedError extends Error {
+  constructor() {
+    super('Sync interrupted');
+    this.name = 'SyncInterruptedError';
+  }
+}
+
+interface UserFacingSyncFailure {
+  code: GoogleDriveFailureCode;
+  message: string;
+  retryable: boolean;
+}
+
+function classifySyncFailure(error: unknown): UserFacingSyncFailure {
+  if (
+    error instanceof SyncInterruptedError ||
+    (error as { name?: string })?.name === 'AbortError'
+  ) {
+    return {
+      code: 'interrupted',
+      message: 'Sync paused when the app moved to the background. Keep the app open and try again.',
+      retryable: true,
+    };
+  }
+  if (error instanceof GoogleDriveStorageError) {
+    const body = error.responseBody.toLowerCase();
+    if (error.status === 401 || (error.status === 403 && body.includes('auth'))) {
+      return {
+        code: 'authentication',
+        message: 'Google Drive access expired. Reconnect Google Drive to continue.',
+        retryable: false,
+      };
+    }
+    if (
+      error.status === 429 ||
+      (error.status === 403 && /(quota|storage|rate.?limit|limit exceeded)/.test(body))
+    ) {
+      return {
+        code: 'quota',
+        message:
+          'Google Drive storage or request quota was reached. Free space or wait, then try again.',
+        retryable: true,
+      };
+    }
+    if (error.status >= 500) {
+      return {
+        code: 'server',
+        message: 'Google Drive is temporarily unavailable. Try again in a moment.',
+        retryable: true,
+      };
+    }
+  }
+  if (error instanceof SyntaxError || /invalid|backup version|backup file/i.test(String(error))) {
+    return {
+      code: 'invalid_backup',
+      message: 'The Google Drive backup could not be read. Your data was not changed.',
+      retryable: false,
+    };
+  }
+  if (
+    error instanceof TypeError ||
+    /network|timeout|timed out|connection|offline|fetch/i.test(String(error))
+  ) {
+    return {
+      code: 'network',
+      message: 'Couldn’t reach Google Drive. Check your connection and try again.',
+      retryable: true,
+    };
+  }
+  return {
+    code: 'unknown',
+    message: 'Google Drive sync couldn’t finish. Your data was not changed. Try again.',
+    retryable: true,
+  };
+}
 
 function isExpired(token: GoogleDriveToken): boolean {
   if (!token.expiresAt) return false;
@@ -212,6 +309,8 @@ export class GoogleDriveSyncService {
   private clock: () => Date;
   private deviceModel: () => string;
   private generateDeviceId: () => string;
+  private currentAppState: () => string;
+  private subscribeToAppState: (listener: (state: string) => void) => { remove: () => void };
 
   constructor(
     private db: SQLiteDatabase,
@@ -220,13 +319,20 @@ export class GoogleDriveSyncService {
     this.clock = options.clock ?? (() => new Date());
     this.deviceModel = options.deviceModel ?? defaultDeviceModel;
     this.generateDeviceId = options.generateDeviceId ?? defaultDeviceId;
+    this.currentAppState = options.currentAppState ?? (() => AppState.currentState);
+    this.subscribeToAppState =
+      options.subscribeToAppState ?? ((listener) => AppState.addEventListener('change', listener));
   }
 
   async getStoredToken(): Promise<GoogleDriveToken | null> {
-    const stored = await SecureStore.getItemAsync(TOKEN_KEY);
-    if (!stored) return null;
-    const token = JSON.parse(stored) as GoogleDriveToken;
-    return isExpired(token) ? null : token;
+    try {
+      const stored = await SecureStore.getItemAsync(TOKEN_KEY);
+      if (!stored) return null;
+      const token = JSON.parse(stored) as GoogleDriveToken;
+      return isExpired(token) ? null : token;
+    } catch {
+      return null;
+    }
   }
 
   async saveToken(token: GoogleDriveToken): Promise<void> {
@@ -251,14 +357,47 @@ export class GoogleDriveSyncService {
   }
 
   async syncNow(accessToken: string): Promise<GoogleDriveSyncStatus> {
-    const previous = await this.getStatus();
-    await this.saveStatus({ ...previous, state: 'pending', lastError: null });
+    const previous = await this.safeGetStatus();
+    const attemptedAt = this.clock().toISOString();
+    const isInactive = (state: string) => state === 'background' || state === 'inactive';
+    let interrupted = false;
+    try {
+      interrupted = isInactive(this.currentAppState());
+    } catch {
+      // If AppState is temporarily unavailable, the network and transaction guards still apply.
+    }
+    const abortController = new AbortController();
+    let subscription: { remove: () => void } = { remove: () => undefined };
+    try {
+      subscription = this.subscribeToAppState((state) => {
+        if (isInactive(state)) {
+          interrupted = true;
+          abortController.abort();
+        }
+      });
+    } catch {
+      // A missing native AppState listener must not make sync itself unavailable.
+    }
+    const ensureActive = () => {
+      if (interrupted) throw new SyncInterruptedError();
+    };
+    const attemptStatus: GoogleDriveSyncStatus = {
+      ...previous,
+      state: 'pending',
+      lastAttemptedAt: attemptedAt,
+      lastError: null,
+      failureCode: null,
+      retryable: false,
+    };
+    await this.safeSaveStatus(attemptStatus);
 
     try {
+      ensureActive();
       const local = this.exportData();
       const localFingerprint = fingerprintExport(local);
       const localDevice = await this.getDeviceContext();
-      const existingFile = await this.provider.findBackup(accessToken);
+      const existingFile = await this.provider.findBackup(accessToken, abortController.signal);
+      ensureActive();
 
       if (!existingFile) {
         return await this.uploadLocal(
@@ -267,13 +406,16 @@ export class GoogleDriveSyncService {
           local,
           localFingerprint,
           localDevice,
-          previous
+          attemptStatus,
+          null,
+          abortController.signal
         );
       }
 
       const remote = parseRemoteBackup(
-        await this.provider.downloadBackup(accessToken, existingFile)
+        await this.provider.downloadBackup(accessToken, existingFile, abortController.signal)
       );
+      ensureActive();
       if (remote.legacy && remote.fingerprint === fingerprintExport(local, false)) {
         return await this.uploadLocal(
           accessToken,
@@ -281,17 +423,19 @@ export class GoogleDriveSyncService {
           local,
           localFingerprint,
           localDevice,
-          previous
+          attemptStatus,
+          null,
+          abortController.signal
         );
       }
       if (remote.fingerprint === localFingerprint) {
         const status = this.syncedStatus(
-          previous,
+          attemptStatus,
           remote.fingerprint,
           remote.sourceDevice,
           'in_sync'
         );
-        await this.saveStatus(status);
+        await this.safeSaveStatus(status);
         return status;
       }
 
@@ -302,12 +446,12 @@ export class GoogleDriveSyncService {
       if (!previous.lastSyncedFingerprint && !hasLocalContentToProtect(local)) {
         this.importData(remote.data);
         const status = this.syncedStatus(
-          previous,
+          attemptStatus,
           remote.fingerprint,
           remote.sourceDevice,
           'remote'
         );
-        await this.saveStatus(status);
+        await this.safeSaveStatus(status);
         return status;
       }
 
@@ -316,12 +460,12 @@ export class GoogleDriveSyncService {
       if (previous.lastSyncedFingerprint && remoteChanged && !localChanged) {
         this.importData(remote.data);
         const status = this.syncedStatus(
-          previous,
+          attemptStatus,
           remote.fingerprint,
           remote.sourceDevice,
           'remote'
         );
-        await this.saveStatus(status);
+        await this.safeSaveStatus(status);
         return status;
       }
       if (previous.lastSyncedFingerprint && localChanged && !remoteChanged) {
@@ -331,12 +475,14 @@ export class GoogleDriveSyncService {
           local,
           localFingerprint,
           localDevice,
-          previous
+          attemptStatus,
+          null,
+          abortController.signal
         );
       }
 
       const status: GoogleDriveSyncStatus = {
-        ...previous,
+        ...attemptStatus,
         state: 'conflict',
         lastError: null,
         authoritativeSide: null,
@@ -347,16 +493,28 @@ export class GoogleDriveSyncService {
           differences: buildDiff(local, remote.data),
         },
       };
-      await this.saveStatus(status);
+      await this.safeSaveStatus(status);
       return status;
     } catch (error) {
+      const failure = classifySyncFailure(error);
       const status: GoogleDriveSyncStatus = {
         ...previous,
         state: 'error',
-        lastError: error instanceof Error ? error.message : 'Sync failed.',
+        lastAttemptedAt: attemptedAt,
+        lastFailedAt: this.clock().toISOString(),
+        lastError: failure.message,
+        failureCode: failure.code,
+        retryable: failure.retryable,
+        lastOutcome: 'rolled_back',
       };
-      await this.saveStatus(status);
+      await this.safeSaveStatus(status);
       return status;
+    } finally {
+      try {
+        subscription.remove();
+      } catch {
+        // Listener cleanup is best-effort and must never reject the user action.
+      }
     }
   }
 
@@ -364,7 +522,7 @@ export class GoogleDriveSyncService {
     accessToken: string,
     choice: GoogleDriveConflictChoice
   ): Promise<GoogleDriveSyncStatus> {
-    const previous = await this.getStatus();
+    const previous = await this.safeGetStatus();
     const resolvedAt = this.clock().toISOString();
     try {
       const existingFile = await this.provider.findBackup(accessToken);
@@ -378,7 +536,7 @@ export class GoogleDriveSyncService {
           ...this.syncedStatus(previous, remote.fingerprint, remote.sourceDevice, 'remote'),
           lastResolution: { choice, resolvedAt },
         };
-        await this.saveStatus(status);
+        await this.safeSaveStatus(status);
         return status;
       }
 
@@ -398,12 +556,18 @@ export class GoogleDriveSyncService {
         }
       );
     } catch (error) {
+      const failure = classifySyncFailure(error);
       const status: GoogleDriveSyncStatus = {
         ...previous,
         state: 'error',
-        lastError: error instanceof Error ? error.message : 'Conflict resolution failed.',
+        lastAttemptedAt: resolvedAt,
+        lastFailedAt: this.clock().toISOString(),
+        lastError: failure.message,
+        failureCode: failure.code,
+        retryable: failure.retryable,
+        lastOutcome: 'rolled_back',
       };
-      await this.saveStatus(status);
+      await this.safeSaveStatus(status);
       return status;
     }
   }
@@ -424,7 +588,8 @@ export class GoogleDriveSyncService {
     fingerprint: string,
     device: GoogleDriveDeviceContext,
     previous: GoogleDriveSyncStatus,
-    resolution: GoogleDriveConflictResolution | null = null
+    resolution: GoogleDriveConflictResolution | null = null,
+    signal?: AbortSignal
   ): Promise<GoogleDriveSyncStatus> {
     const exportedAt = this.clock().toISOString();
     const envelope: GoogleDriveBackupEnvelope = {
@@ -438,14 +603,15 @@ export class GoogleDriveSyncService {
       accessToken,
       JSON.stringify(envelope),
       existingFile,
-      exportedAt
+      exportedAt,
+      signal
     );
     const status: GoogleDriveSyncStatus = {
       ...this.syncedStatus(previous, fingerprint, device, 'local'),
       lastSyncedAt: exportedAt,
       lastResolution: resolution ?? previous.lastResolution ?? null,
     };
-    await this.saveStatus(status);
+    await this.safeSaveStatus(status);
     return status;
   }
 
@@ -459,7 +625,11 @@ export class GoogleDriveSyncService {
       ...previous,
       state: 'synced',
       lastSyncedAt: this.clock().toISOString(),
+      lastAttemptedAt: previous.lastAttemptedAt ?? this.clock().toISOString(),
       lastError: null,
+      failureCode: null,
+      retryable: false,
+      lastOutcome: 'success',
       lastDevice: device,
       authoritativeSide: authority,
       lastSyncedFingerprint: fingerprint,
@@ -478,5 +648,21 @@ export class GoogleDriveSyncService {
 
   private async saveStatus(status: GoogleDriveSyncStatus): Promise<void> {
     await SecureStore.setItemAsync(STATUS_KEY, JSON.stringify(status));
+  }
+
+  private async safeGetStatus(): Promise<GoogleDriveSyncStatus> {
+    try {
+      return await this.getStatus();
+    } catch {
+      return DEFAULT_STATUS;
+    }
+  }
+
+  private async safeSaveStatus(status: GoogleDriveSyncStatus): Promise<void> {
+    try {
+      await this.saveStatus(status);
+    } catch {
+      // Sync results must still reach the UI when secure status persistence is unavailable.
+    }
   }
 }

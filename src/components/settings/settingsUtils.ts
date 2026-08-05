@@ -16,15 +16,40 @@ export function formatExportDate(isoString: string): string {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function formatSyncDateTime(isoString: string): string {
+  return new Date(isoString).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function formatSyncStatus(
   status: GoogleDriveSyncStatus | OneDriveSyncStatus,
   signedIn: boolean
 ): string {
   if (!signedIn) return 'Not connected.';
-  if (status.state === 'pending') return 'Sync pending.';
+  if (status.state === 'pending') {
+    const attemptedAt = 'lastAttemptedAt' in status ? status.lastAttemptedAt : null;
+    if (!attemptedAt) return 'Sync pending.';
+    const lastSuccess = status.lastSyncedAt
+      ? ` Last synced ${formatSyncDateTime(status.lastSyncedAt)}.`
+      : '';
+    return `Syncing since ${formatSyncDateTime(attemptedAt)}.${lastSuccess}`;
+  }
   if (status.state === 'conflict') return 'Choose which copy to keep.';
-  if (status.state === 'error') return status.lastError ?? 'Sync error.';
-  if (status.lastSyncedAt) return `Synced ${formatExportDate(status.lastSyncedAt)}.`;
+  if (status.state === 'error') {
+    const message = status.lastError ?? 'Sync error.';
+    const failedAt = 'lastFailedAt' in status ? status.lastFailedAt : null;
+    if (!failedAt) return message;
+    const lastSuccess = status.lastSyncedAt
+      ? ` Last synced ${formatSyncDateTime(status.lastSyncedAt)}.`
+      : '';
+    return `${message} Failed ${formatSyncDateTime(failedAt)}.${lastSuccess}`;
+  }
+  if (status.lastSyncedAt) return `Synced ${formatSyncDateTime(status.lastSyncedAt)}.`;
   return 'Ready to sync.';
 }
 
