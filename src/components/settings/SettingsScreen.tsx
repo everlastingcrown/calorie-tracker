@@ -92,6 +92,9 @@ import {
   parseRequiredMacroPercent,
 } from './settingsUtils';
 
+const PORTABLE_BACKUP_COVERAGE_COPY =
+  'Currently syncs diary and exercise entries, the local food library, saved meals, calorie targets, profile, and display preferences. Favorites, reminder settings, health-source settings, and device credentials are not included.';
+
 WebBrowser.maybeCompleteAuthSession();
 
 function formatFitStatus(
@@ -1728,6 +1731,7 @@ export function SettingsScreen() {
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Drive sync
             </Text>
+            <Text className="text-xs text-gray-400 mb-3">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
@@ -1898,6 +1902,7 @@ export function SettingsScreen() {
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Google Drive sync
             </Text>
+            <Text className="text-xs text-gray-400 mb-2">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400">
               Available on Android and iOS. Web still works without sync.
             </Text>

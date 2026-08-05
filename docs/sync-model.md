@@ -1,0 +1,62 @@
+# Portable backup and Google Drive sync model
+
+Last audited: 2026-08-05 ([FIT-1022](/FIT/issues/FIT-1022)).
+
+Google Drive sync and manual JSON backup use the same version 3 `ExportData`
+payload. Drive wraps it with device and fingerprint metadata; it does not define a
+second entity shape. “Yes” below means the value survives an export/import
+round-trip, not merely that it appears in serialized JSON.
+
+## Coverage matrix
+
+| User action or stored entity                                                         | Google Drive | JSON backup | Intentional? | Follow-up or rationale                                                                                                                                        |
+| ------------------------------------------------------------------------------------ | ------------ | ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add, edit, or delete diary entries, including serving choice                         | Yes          | Yes         | Yes          | Canonical user history. Deletion is represented by absence from the full snapshot.                                                                            |
+| Add quick calories / quick-add foods                                                 | Yes          | Yes         | Yes          | Quick-add food rows and their diary references are included.                                                                                                  |
+| Create or edit custom foods                                                          | Partial      | Partial     | No           | Core nutrition and serving fields restore, but extended food metadata is discarded by import. [FIT-1027](/FIT/issues/FIT-1027).                               |
+| Use bundled or installed branded foods                                               | Partial      | Partial     | No           | The full authored food library is copied today. The intended model is portable references plus user-created foods, owned by [FIT-1020](/FIT/issues/FIT-1020). |
+| Install or remove an optional branded database                                       | No           | No          | Yes          | Installed payloads are reproducible authored data. [FIT-1020](/FIT/issues/FIT-1020) owns the portable-reference behavior.                                     |
+| Add, edit, or delete manual exercise entries                                         | Yes          | Yes         | Yes          | Canonical user history.                                                                                                                                       |
+| Import exercise from a health provider                                               | Partial      | Partial     | No           | Entry rows serialize, but source type/name, sync time, and detail records are discarded on restore. [FIT-1027](/FIT/issues/FIT-1027).                         |
+| Delete a health-imported exercise entry                                              | No           | No          | No           | Deletion tombstones are omitted, allowing the provider to re-import the entry. [FIT-1027](/FIT/issues/FIT-1027).                                              |
+| Create or edit calorie and macro targets                                             | Partial      | Partial     | No           | Calories/macros restore; calculated maintenance calories do not. [FIT-1027](/FIT/issues/FIT-1027).                                                            |
+| Create, rename, edit, or delete a saved meal / eat-again template                    | Yes          | Yes         | Yes          | Both meal-combo headers and items are in the payload.                                                                                                         |
+| Edit user profile and dietary preferences                                            | Yes          | Yes         | Yes          | The complete current `UserProfile` is included.                                                                                                               |
+| Change energy units, measurement system, theme, country, or collapsed diary sections | Yes          | Yes         | Yes          | These five allowlisted `appPreferences` keys are included in fingerprints and restore.                                                                        |
+| Favorite or unfavorite a food                                                        | No           | No          | No           | `favoriteFoodIds` is persisted but not allowlisted. [FIT-1028](/FIT/issues/FIT-1028).                                                                         |
+| Hide a food from Recent                                                              | No           | No          | No           | `hiddenRecentFoodIds` is persisted but not allowlisted. [FIT-1028](/FIT/issues/FIT-1028).                                                                     |
+| Enable or change the daily meal reminder                                             | No           | No          | No           | The OS schedule is device-local, but portable reminder intent is missing. [FIT-1029](/FIT/issues/FIT-1029).                                                   |
+| Choose the active health data source                                                 | No           | No          | No           | Credentials and permissions must remain local; portable provider preference is missing. [FIT-1029](/FIT/issues/FIT-1029).                                     |
+| Dismiss onboarding, health disclaimer, or add-food gesture help                      | No           | No          | Yes          | These acknowledgements and instructional state are device/app-install specific.                                                                               |
+| Connect Google Drive, OneDrive, Google Fit, Health Connect, or Garmin                | No           | No          | Yes          | Tokens, permissions, sync status, cursors, device IDs, and provider diagnostics are security- or device-specific.                                             |
+| Download seed versions, search indexes, or schema migrations                         | No           | No          | Yes          | Reproducible implementation bookkeeping, not user-authored state.                                                                                             |
+| Recent/frequent food ranking and meal suggestions                                    | Indirect     | Indirect    | Yes          | Derived from synced diary history; transient suggestion dismissals are per-session.                                                                           |
+| Last manual-export timestamp                                                         | No           | No          | Yes          | Local operational history, not backup content.                                                                                                                |
+
+## Change detection and conflicts
+
+Drive fingerprints every `ExportData` field except `exportedAt`; array order also
+affects the fingerprint. A legacy backup without `appPreferences` is fingerprinted
+without preferences to avoid a false first-upgrade conflict.
+
+When both sides changed from the last fingerprint, the user chooses the complete
+local or Drive snapshot. The current summary compares diary entries, burn entries,
+custom foods, saved-meal headers, targets, profile, and app preferences. Saved-meal
+item-only edits can change the fingerprint without appearing in the summary;
+[FIT-993](/FIT/issues/FIT-993) owns the complete field-level conflict view and has
+been updated with this finding.
+
+## Contract for new persistent features
+
+Every new user-owned entity, persisted collection, or field must update all of:
+
+1. The versioned `ExportData` shape and exporter.
+2. Import validation and both overwrite/merge restore semantics.
+3. Fingerprinting and a useful conflict-diff group.
+4. A full round-trip fixture that asserts every field survives restore.
+5. This matrix and the concise Settings disclosure.
+
+Never include credentials, authorization grants, provider diagnostics, stable
+device identifiers, or reproducible caches. If a new setting mixes portable user
+intent with device capability, back up only the intent and require local
+permission/authentication before applying it.
