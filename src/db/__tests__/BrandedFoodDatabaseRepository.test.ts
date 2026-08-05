@@ -60,6 +60,9 @@ describe('BrandedFoodDatabaseRepository', () => {
     jest.clearAllMocks();
     transaction.execAsync.mockResolvedValue(undefined);
     transaction.runAsync.mockResolvedValue(undefined);
+    (db.withTransactionAsync as jest.Mock).mockImplementation(
+      async (callback: () => Promise<void>) => callback()
+    );
     (db.getFirstAsync as jest.Mock).mockImplementation(async (sql: string) => {
       if (sql === 'PRAGMA page_count') return { page_count: 2 };
       if (sql === 'PRAGMA page_size') return { page_size: 4096 };
@@ -138,13 +141,29 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(upsertCalls[1][1]).toHaveLength(21);
   });
 
-  it('reports SQLite batches, database size, and the first valid FTS search', async () => {
+  it('reports only SQLite execution time, excluding async chunk production', async () => {
     const diagnostics = jest.fn();
-    const times = [0, 15, 20, 24];
+    const onCommitCompleted = jest.fn();
+    let elapsedMs = 0;
+    transaction.runAsync.mockImplementation(async () => {
+      elapsedMs += 2;
+    });
+    (db.withTransactionAsync as jest.Mock).mockImplementation(
+      async (callback: () => Promise<void>) => {
+        elapsedMs += 1;
+        await callback();
+        elapsedMs += 3;
+      }
+    );
+    async function* delayedChunks(): AsyncGenerator<Food[]> {
+      elapsedMs += 100;
+      yield [food];
+    }
 
-    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
-      nowMs: () => times.shift() ?? 24,
+    await new BrandedFoodDatabaseRepository(db).install(database, delayedChunks(), {
+      nowMs: () => elapsedMs,
       onDiagnostics: diagnostics,
+      onCommitCompleted,
     });
 
     expect(db.getFirstAsync).toHaveBeenCalledWith('PRAGMA page_count');
@@ -153,14 +172,15 @@ describe('BrandedFoodDatabaseRepository', () => {
       '"Sample Cereal"',
       food.id,
     ]);
+    expect(onCommitCompleted).toHaveBeenCalledTimes(1);
     expect(diagnostics).toHaveBeenCalledWith({
-      sqliteWritesMs: 15,
+      sqliteWritesMs: 10,
       sqliteBatchSize: 40,
       sqliteBatchCount: 1,
       sqliteRowCount: 1,
       databaseSizeBeforeBytes: 8192,
       databaseSizeAfterBytes: 8192,
-      firstValidFtsSearchMs: 4,
+      firstValidFtsSearchMs: 0,
       firstValidFtsSearchSucceeded: true,
     });
   });

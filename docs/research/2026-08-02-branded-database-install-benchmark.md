@@ -18,7 +18,12 @@ headers, and credentials. The repository may use the first installed food name i
 FTS, but neither the query nor the result row is reported.
 
 Stage durations are `download`, native `fileRead`, `checksum`, `decompression`, `jsonParse`,
-`schemaValidation`, `normalization`, `sqliteWrites`, first valid `ftsSearch`, and `finalUiRefresh`.
+`schemaValidation`, `normalization`, SQLite-only `sqliteWrites`, first valid `ftsSearch`, and
+`finalUiRefresh`. The separate `totalProcessingMs` wall-time metric starts when the
+downloaded bytes enter processing and stops at commit; it excludes download, post-commit FTS
+verification, and UI refresh. It is the authoritative end-to-end processing number and must not be
+added to the individual stages. `sqliteWrites` includes only awaited SQLite calls and transaction
+begin/commit overhead; time awaiting the normalization iterator is reported only as `normalization`.
 Android PSS/RSS and thermal state are sampled externally because JavaScript heap figures do not
 represent native SQLite, FTS, decompression, or process memory.
 
@@ -91,10 +96,25 @@ available. The two populated clean-install cells below are the board-approved in
 | Australia (large) | Same-country update | Constrained/older | Release |    3 | Pending device run                                                                  |
 
 Each completed cell must record device/model, Android version, build/commit, dataset version, SHA256,
-food count, compressed size, database size before/after, every stage duration, total wall-clock, peak
+food count, compressed size, database size before/after, every stage duration, `totalProcessingMs`, peak
 and post-install PSS/RSS, thermal state before/after, cancellation result when tested, and FTS readiness.
 This issue intentionally sets no pass/fail time or memory budget; budgets should be proposed only after
 the representative baseline is collected.
+
+## Timing attribution correction
+
+Runs collected before FIT-1008 measured `sqliteWrites` around consumption of the lazy normalization
+iterator. Those values therefore include normalization wait time and cannot be added to
+`normalization` or used as SQLite-only evidence. They remain below as explicitly labelled historical
+raw data, but the old summed "instrumented stages" values are not valid processing totals.
+
+Use this stage-separated table for the next like-for-like frozen-asset run. Populate it directly from
+the new diagnostic fields; do not derive total processing by summing stages.
+
+| Dataset              | Runs | Total processing (`totalProcessingMs`) | Normalization | SQLite only (`sqliteWrites`) | Status                                  |
+| -------------------- | ---: | -------------------------------------: | ------------: | ---------------------------: | --------------------------------------- |
+| Hong Kong (`off-hk`) |    3 |                                Pending |       Pending |                      Pending | Repeat frozen-asset procedure on device |
+| Australia (`off-au`) |    3 |                                Pending |       Pending |                      Pending | Repeat frozen-asset procedure on device |
 
 ## Bounded-ingestion batch decision
 
@@ -131,9 +151,9 @@ fixed-asset setup above.
 | Verification                  | All three installs completed; FTS was ready; after every restart, FTS search for `Black Pepper Chicken Brest` and barcode lookup for `0000798814151` succeeded. |
 | Cancellation                  | Not tested                                                                                                                                                      |
 
-The sampler-to-diagnostic time includes the
-operator's manual install tap, so it is recorded below but is not used as an app-only duration. The
-instrumented-stage total is the sum of the diagnostic stages.
+The sampler-to-diagnostic time includes the operator's manual install tap, so it is recorded below but
+is not used as an app-only duration. The legacy summed-stage value double-counts normalization inside
+the historical SQLite span and is retained only to preserve the original run record.
 
 | Run              | Sampler-to-diagnostic | Instrumented stages | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
 | ---------------- | --------------------: | ------------------: | ------------------------: | ------------------: | --------------------------: |
@@ -142,11 +162,11 @@ instrumented-stage total is the sum of the diagnostic stages.
 | 3 (`run-4`)      |               9.022 s |             6.439 s |     1,101,824 → 2,105,344 |   491,271 / 670,788 |           497,059 / 676,572 |
 | Median / maximum |           9.912 s / — |         6.439 s / — |                         — |   518,694 / 698,856 |                           — |
 
-| Run         |     Download |  File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
-| ----------- | -----------: | ---------: | ---------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
-| 1 (`run-2`) | 1,061.822 ms | 365.233 ms | 228.429 ms |  2,216.810 ms |  25.204 ms |        506.375 ms |    514.853 ms |  1,499.129 ms |  14.541 ms |        85.128 ms |
-| 2 (`run-3`) | 1,106.166 ms | 379.088 ms | 227.360 ms |  2,231.795 ms |  21.076 ms |        499.180 ms |    541.785 ms |  1,275.072 ms |   8.041 ms |        75.574 ms |
-| 3 (`run-4`) | 1,461.743 ms |  94.773 ms | 222.122 ms |  2,107.704 ms |  22.002 ms |        501.815 ms |    511.149 ms |  1,439.650 ms |   4.554 ms |        73.506 ms |
+| Run         |     Download |  File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | Legacy SQLite span | FTS search | Final UI refresh |
+| ----------- | -----------: | ---------: | ---------: | ------------: | ---------: | ----------------: | ------------: | -----------------: | ---------: | ---------------: |
+| 1 (`run-2`) | 1,061.822 ms | 365.233 ms | 228.429 ms |  2,216.810 ms |  25.204 ms |        506.375 ms |    514.853 ms |       1,499.129 ms |  14.541 ms |        85.128 ms |
+| 2 (`run-3`) | 1,106.166 ms | 379.088 ms | 227.360 ms |  2,231.795 ms |  21.076 ms |        499.180 ms |    541.785 ms |       1,275.072 ms |   8.041 ms |        75.574 ms |
+| 3 (`run-4`) | 1,461.743 ms |  94.773 ms | 222.122 ms |  2,107.704 ms |  22.002 ms |        501.815 ms |    511.149 ms |       1,439.650 ms |   4.554 ms |        73.506 ms |
 
 ### Australia (large) — clean install — mid-range primary — debug
 
@@ -168,8 +188,9 @@ baseline and is excluded from processing-stage comparisons.
 | Cancellation                  | Not tested                                                                                                                                                                                    |
 
 The sampler-to-diagnostic time includes the operator's manual install tap, so it is recorded below
-but is not used as an app-only duration. The instrumented-stage total is the sum of the diagnostic
-stages. Post-install PSS/RSS is from the preserved `dumpsys meminfo` snapshot.
+but is not used as an app-only duration. The legacy summed-stage value double-counts normalization
+inside the historical SQLite span. Post-install PSS/RSS is from the preserved `dumpsys meminfo`
+snapshot.
 
 | Run              | Sampler-to-diagnostic | Instrumented stages | DB bytes (before → after) |   Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
 | ---------------- | --------------------: | ------------------: | ------------------------: | --------------------: | --------------------------: |
@@ -178,11 +199,11 @@ stages. Post-install PSS/RSS is from the preserved `dumpsys meminfo` snapshot.
 | 3                |             128.275 s |           126.344 s |    1,081,344 → 21,700,608 | 1,031,879 / 1,209,784 |         856,514 / 1,034,312 |
 | Median / maximum |         128.275 s / — |       126.344 s / — |                         — | 1,031,879 / 1,209,784 |                           — |
 
-| Run |     Download |  File read |     Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
-| --- | -----------: | ---------: | -----------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
-| 1   | 2,079.907 ms | 433.359 ms | 4,281.072 ms | 70,473.370 ms | 635.700 ms |     16,147.841 ms |  3,049.600 ms | 31,655.058 ms |   6.314 ms |       370.234 ms |
-| 2   | 1,207.181 ms | 440.084 ms | 4,299.670 ms | 65,646.666 ms | 682.467 ms |     16,605.493 ms |  2,849.017 ms | 31,080.863 ms |   2.384 ms |       380.120 ms |
-| 3   | 1,397.565 ms | 448.471 ms | 4,235.056 ms | 69,640.704 ms | 680.962 ms |     16,785.952 ms |  3,143.859 ms | 29,627.956 ms |   6.464 ms |       376.749 ms |
+| Run |     Download |  File read |     Checksum | Decompression | JSON parse | Schema validation | Normalization | Legacy SQLite span | FTS search | Final UI refresh |
+| --- | -----------: | ---------: | -----------: | ------------: | ---------: | ----------------: | ------------: | -----------------: | ---------: | ---------------: |
+| 1   | 2,079.907 ms | 433.359 ms | 4,281.072 ms | 70,473.370 ms | 635.700 ms |     16,147.841 ms |  3,049.600 ms |      31,655.058 ms |   6.314 ms |       370.234 ms |
+| 2   | 1,207.181 ms | 440.084 ms | 4,299.670 ms | 65,646.666 ms | 682.467 ms |     16,605.493 ms |  2,849.017 ms |      31,080.863 ms |   2.384 ms |       380.120 ms |
+| 3   | 1,397.565 ms | 448.471 ms | 4,235.056 ms | 69,640.704 ms | 680.962 ms |     16,785.952 ms |  3,143.859 ms |      29,627.956 ms |   6.464 ms |       376.749 ms |
 
 ## Post-FIT-973 clean-install comparison
 
@@ -203,8 +224,8 @@ state, release-host setup, or post-restart barcode verification.
 | Source / licence              | Open Food Facts / ODbL 1.0                                         | Open Food Facts / ODbL 1.0                                                       |
 
 All six installs completed, installed the expected row count, and reported a successful first valid FTS
-search. Thermal status was `0` before and after every run. As in the original baseline, the
-instrumented-stage total includes download, so it is not a controlled network comparison.
+search. Thermal status was `0` before and after every run. These pre-FIT-1008 summed-stage totals both
+include download and double-count normalization, so they are retained only as historical observations.
 
 | Dataset              | Runs | Median instrumented stages | Maximum peak PSS / RSS (KB) | Median post-install PSS / RSS (KB) | Chunks / SQLite batches |
 | -------------------- | ---: | -------------------------: | --------------------------: | ---------------------------------: | ----------------------: |
@@ -222,11 +243,11 @@ FTS readiness was true in every run. Database bytes were 1,060,864 → 2,072,576
 | 2   |             7.445 s |   485,664 / 664,092 |           486,444 / 664,872 |
 | 3   |             7.611 s |   464,855 / 641,872 |           461,299 / 638,316 |
 
-| Run |     Download | File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
-| --- | -----------: | --------: | ---------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
-| 1   | 1,682.145 ms |  5.861 ms | 226.862 ms |  2,186.846 ms |  21.485 ms |          0.351 ms |    529.028 ms |  3,398.245 ms |   7.230 ms |        80.607 ms |
-| 2   |   680.365 ms |  6.337 ms | 223.383 ms |  2,230.012 ms |  22.511 ms |          0.516 ms |    532.780 ms |  3,669.981 ms |   5.569 ms |        73.588 ms |
-| 3   |   641.750 ms |  6.501 ms | 214.391 ms |  2,239.442 ms |  22.634 ms |          0.493 ms |    541.047 ms |  3,846.010 ms |  14.821 ms |        84.066 ms |
+| Run |     Download | File read |   Checksum | Decompression | JSON parse | Schema validation | Normalization | Legacy SQLite span | FTS search | Final UI refresh |
+| --- | -----------: | --------: | ---------: | ------------: | ---------: | ----------------: | ------------: | -----------------: | ---------: | ---------------: |
+| 1   | 1,682.145 ms |  5.861 ms | 226.862 ms |  2,186.846 ms |  21.485 ms |          0.351 ms |    529.028 ms |       3,398.245 ms |   7.230 ms |        80.607 ms |
+| 2   |   680.365 ms |  6.337 ms | 223.383 ms |  2,230.012 ms |  22.511 ms |          0.516 ms |    532.780 ms |       3,669.981 ms |   5.569 ms |        73.588 ms |
+| 3   |   641.750 ms |  6.501 ms | 214.391 ms |  2,239.442 ms |  22.634 ms |          0.493 ms |    541.047 ms |       3,846.010 ms |  14.821 ms |        84.066 ms |
 
 ### Australia (large) — post-FIT-973
 
@@ -238,11 +259,11 @@ FTS readiness was true in every run. Database bytes were 1,060,864 → 21,663,74
 | 2   |           162.018 s | 964,002 / 1,138,372 |         949,558 / 1,123,936 |
 | 3   |           138.342 s | 977,112 / 1,152,424 |         953,260 / 1,128,388 |
 
-| Run |     Download |  File read |     Checksum | Decompression | JSON parse | Schema validation | Normalization | SQLite writes | FTS search | Final UI refresh |
-| --- | -----------: | ---------: | -----------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
-| 1   |   514.841 ms |  84.997 ms | 4,227.837 ms | 61,657.015 ms | 707.901 ms |          1.897 ms | 16,760.477 ms | 64,092.573 ms |   4.725 ms |       371.381 ms |
-| 2   | 1,148.675 ms |  96.947 ms | 4,323.123 ms | 66,947.027 ms | 722.556 ms |          0.587 ms | 17,320.634 ms | 71,044.241 ms |   6.744 ms |       407.555 ms |
-| 3   |   777.308 ms | 107.129 ms | 6,299.290 ms | 64,739.555 ms | 649.003 ms |          1.612 ms | 13,535.656 ms | 51,870.565 ms |   6.888 ms |       354.957 ms |
+| Run |     Download |  File read |     Checksum | Decompression | JSON parse | Schema validation | Normalization | Legacy SQLite span | FTS search | Final UI refresh |
+| --- | -----------: | ---------: | -----------: | ------------: | ---------: | ----------------: | ------------: | -----------------: | ---------: | ---------------: |
+| 1   |   514.841 ms |  84.997 ms | 4,227.837 ms | 61,657.015 ms | 707.901 ms |          1.897 ms | 16,760.477 ms |      64,092.573 ms |   4.725 ms |       371.381 ms |
+| 2   | 1,148.675 ms |  96.947 ms | 4,323.123 ms | 66,947.027 ms | 722.556 ms |          0.587 ms | 17,320.634 ms |      71,044.241 ms |   6.744 ms |       407.555 ms |
+| 3   |   777.308 ms | 107.129 ms | 6,299.290 ms | 64,739.555 ms | 649.003 ms |          1.612 ms | 13,535.656 ms |      51,870.565 ms |   6.888 ms |       354.957 ms |
 
 ### Comparison with the accepted baseline
 
@@ -256,9 +277,6 @@ metadata.
 | Hong Kong |                              6.439 s → 7.611 s |  +1.172 s (+18.2%) |                 518,694 → 485,664 KB | −33,030 KB (−6.4%) |                 698,856 → 664,092 KB | −34,764 KB (−5.0%) |
 | Australia |                          126.344 s → 148.424 s | +22.080 s (+17.5%) |               1,031,879 → 985,398 KB | −46,481 KB (−4.5%) |             1,209,784 → 1,165,196 KB | −44,588 KB (−3.7%) |
 
-For Australia, the median SQLite-write time increased from 31.081 s in the baseline to 64.093 s after
-the change; normalization increased from 3.050 s to 16.760 s. This is consistent with bounded
-chunk-by-chunk ingestion exchanging throughput for lower peak allocation, and makes SQLite-boundary
-work the next performance investigation if the additional wall-clock time is unacceptable. Hong Kong
-shows the same direction: median SQLite writes increased from 1.440 s to 3.670 s, while normalization
-remained close to the baseline (0.515 s → 0.533 s).
+The old write spans cannot identify SQLite as the next tuning target because they include time awaiting
+normalization. Use the new `totalProcessingMs`, `normalization`, and SQLite-only `sqliteWrites` medians
+from the same frozen HK and AU assets before choosing the next performance lever.
