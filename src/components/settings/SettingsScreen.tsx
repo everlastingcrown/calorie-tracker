@@ -31,8 +31,9 @@ import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
-import { ExportService } from '@/services/export/ExportService';
-import { ImportService, type ImportMode } from '@/services/import/ImportService';
+import { BackupSerializer } from '@/services/backup/BackupSerializer';
+import { FileTransport } from '@/services/backup/FileTransport';
+import type { ImportMode } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
@@ -202,15 +203,15 @@ async function exchangeGarminCode(
 }
 
 function executeImport(
-  service: ImportService,
-  rawData: ReturnType<typeof service.parse>,
+  service: BackupSerializer,
+  rawData: ReturnType<typeof service.deserialize>,
   mode: ImportMode,
   onStart: () => void,
   onDone: () => void
 ): void {
   onStart();
   try {
-    const result = service.importData(rawData, mode);
+    const result = service.restore(rawData, mode);
     Alert.alert(
       'Import complete',
       `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.burnEntriesImported} burn entr${result.burnEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
@@ -571,8 +572,12 @@ export function SettingsScreen() {
     }
     const exportFile = new File(Paths.cache, `calorie-tracker-backup-${Date.now()}.json`);
     try {
-      const json = new ExportService(getDatabase()).exportAsJson();
-      exportFile.write(json);
+      const exportedAt = new Date().toISOString();
+      const serializer = new BackupSerializer(getDatabase());
+      await new FileTransport(exportFile).push(
+        serializer.serialize(serializer.createData(exportedAt)),
+        { existingReference: null, exportedAt }
+      );
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
         Alert.alert('Export failed', 'File sharing is not available on this device.');
@@ -583,9 +588,8 @@ export function SettingsScreen() {
         dialogTitle: 'Save backup file',
         UTI: 'public.json',
       });
-      const now = new Date().toISOString();
-      writeLastExportDate(now);
-      setLastExportedAt(now);
+      writeLastExportDate(exportedAt);
+      setLastExportedAt(exportedAt);
     } catch {
       Alert.alert('Export failed', 'Unable to export data. Please try again.');
     } finally {
@@ -610,11 +614,12 @@ export function SettingsScreen() {
       if (picked.canceled) return;
       const uri = picked.assets[0].uri;
       const pickedFile = new File(uri);
-      const content = await pickedFile.text();
-      const service = new ImportService(getDatabase());
-      let rawData: ReturnType<typeof service.parse>;
+      const transport = new FileTransport(pickedFile);
+      const content = await transport.pull(uri);
+      const service = new BackupSerializer(getDatabase());
+      let rawData: ReturnType<typeof service.deserialize>;
       try {
-        rawData = service.parse(content);
+        rawData = service.deserialize(content);
       } catch (err) {
         Alert.alert('Invalid file', err instanceof Error ? err.message : 'Could not read backup.');
         return;
@@ -1715,9 +1720,6 @@ export function SettingsScreen() {
           onImport={handleImport}
         />
 
-        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
-          Connected services
-        </Text>
         {!isOnline ? (
           <SyncMessageBanner
             title="You're offline"
@@ -1729,7 +1731,7 @@ export function SettingsScreen() {
         {Platform.OS !== 'web' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-              Google Drive sync
+              Cloud backup — Google Drive
             </Text>
             <Text className="text-xs text-gray-400 mb-3">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400 mb-3">
@@ -1900,7 +1902,7 @@ export function SettingsScreen() {
         ) : (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-              Google Drive sync
+              Cloud backup — Google Drive
             </Text>
             <Text className="text-xs text-gray-400 mb-2">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400">
@@ -1909,6 +1911,9 @@ export function SettingsScreen() {
           </View>
         )}
 
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          Connected services
+        </Text>
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
             Health sync

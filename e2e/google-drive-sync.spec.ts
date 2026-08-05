@@ -9,7 +9,7 @@ test.describe('Google Drive sync settings', () => {
       .first()
       .click();
 
-    await expect(page.getByText('Google Drive sync')).toBeVisible();
+    await expect(page.getByText('Cloud backup — Google Drive')).toBeVisible();
     await expect(
       page.getByText(/Currently syncs diary and exercise entries, the local food library/i)
     ).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Google Drive sync settings', () => {
 
     await expect(page.getByTestId('settings-offline-banner')).toContainText("You're offline");
     await expect(page.getByText(/Showing saved settings and cached data/i)).toBeVisible();
-    await expect(page.getByText('Google Drive sync')).toBeVisible();
+    await expect(page.getByText('Cloud backup — Google Drive')).toBeVisible();
     await expect(page.getByText('OneDrive sync')).toBeVisible();
   });
 });

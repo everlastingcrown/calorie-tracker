@@ -1,8 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
-import { ExportService } from '@/services/export/ExportService';
-import { ImportService } from '@/services/import/ImportService';
+import { BackupSerializer } from '@/services/backup/BackupSerializer';
+import { GoogleDriveTransport } from '@/services/backup/GoogleDriveTransport';
 import type { ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
 import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
@@ -396,12 +396,13 @@ export class GoogleDriveSyncService {
       const local = this.exportData();
       const localFingerprint = fingerprintExport(local);
       const localDevice = await this.getDeviceContext();
-      const existingFile = await this.provider.findBackup(accessToken, abortController.signal);
+      const transport = new GoogleDriveTransport(accessToken, this.provider);
+      const existingFile = await transport.locate(abortController.signal);
       ensureActive();
 
       if (!existingFile) {
         return await this.uploadLocal(
-          accessToken,
+          transport,
           null,
           local,
           localFingerprint,
@@ -412,13 +413,11 @@ export class GoogleDriveSyncService {
         );
       }
 
-      const remote = parseRemoteBackup(
-        await this.provider.downloadBackup(accessToken, existingFile, abortController.signal)
-      );
+      const remote = parseRemoteBackup(await transport.pull(existingFile, abortController.signal));
       ensureActive();
       if (remote.legacy && remote.fingerprint === fingerprintExport(local, false)) {
         return await this.uploadLocal(
-          accessToken,
+          transport,
           existingFile,
           local,
           localFingerprint,
@@ -470,7 +469,7 @@ export class GoogleDriveSyncService {
       }
       if (previous.lastSyncedFingerprint && localChanged && !remoteChanged) {
         return await this.uploadLocal(
-          accessToken,
+          transport,
           existingFile,
           local,
           localFingerprint,
@@ -525,12 +524,11 @@ export class GoogleDriveSyncService {
     const previous = await this.safeGetStatus();
     const resolvedAt = this.clock().toISOString();
     try {
-      const existingFile = await this.provider.findBackup(accessToken);
+      const transport = new GoogleDriveTransport(accessToken, this.provider);
+      const existingFile = await transport.locate();
       if (choice === 'keep_remote') {
         if (!existingFile) throw new Error('The Google Drive backup no longer exists.');
-        const remote = parseRemoteBackup(
-          await this.provider.downloadBackup(accessToken, existingFile)
-        );
+        const remote = parseRemoteBackup(await transport.pull(existingFile));
         this.importData(remote.data);
         const status: GoogleDriveSyncStatus = {
           ...this.syncedStatus(previous, remote.fingerprint, remote.sourceDevice, 'remote'),
@@ -543,18 +541,10 @@ export class GoogleDriveSyncService {
       const local = this.exportData();
       const fingerprint = fingerprintExport(local);
       const device = await this.getDeviceContext();
-      return await this.uploadLocal(
-        accessToken,
-        existingFile,
-        local,
-        fingerprint,
-        device,
-        previous,
-        {
-          choice,
-          resolvedAt,
-        }
-      );
+      return await this.uploadLocal(transport, existingFile, local, fingerprint, device, previous, {
+        choice,
+        resolvedAt,
+      });
     } catch (error) {
       const failure = classifySyncFailure(error);
       const status: GoogleDriveSyncStatus = {
@@ -573,16 +563,15 @@ export class GoogleDriveSyncService {
   }
 
   private exportData(): ExportData {
-    return JSON.parse(new ExportService(this.db).exportAsJson()) as ExportData;
+    return new BackupSerializer(this.db).createData(this.clock().toISOString());
   }
 
   private importData(data: ExportData): void {
-    const importer = new ImportService(this.db);
-    importer.importData(importer.parse(JSON.stringify(data)), 'overwrite');
+    new BackupSerializer(this.db).restoreJson(JSON.stringify(data), 'overwrite');
   }
 
   private async uploadLocal(
-    accessToken: string,
+    transport: GoogleDriveTransport,
     existingFile: { id: string; modifiedAt?: string } | null,
     data: ExportData,
     fingerprint: string,
@@ -599,13 +588,11 @@ export class GoogleDriveSyncService {
       fingerprint,
       data,
     };
-    await this.provider.uploadBackup(
-      accessToken,
-      JSON.stringify(envelope),
-      existingFile,
+    await transport.push(JSON.stringify(envelope), {
+      existingReference: existingFile,
       exportedAt,
-      signal
-    );
+      signal,
+    });
     const status: GoogleDriveSyncStatus = {
       ...this.syncedStatus(previous, fingerprint, device, 'local'),
       lastSyncedAt: exportedAt,

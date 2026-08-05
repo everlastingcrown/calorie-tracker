@@ -53,9 +53,9 @@ export class ExportService {
     this.comboRepo = new MealComboRepository(db);
   }
 
-  exportAsJson(): string {
+  exportData(exportedAt = new Date().toISOString()): ExportData {
     const data: ExportData = {
-      exportedAt: new Date().toISOString(),
+      exportedAt,
       version: 3,
       foods: this.foodRepo.findAllIncludingQuickAdd(),
       diaryEntries: this.diaryRepo.findAll(),
@@ -74,6 +74,10 @@ export class ExportService {
         ])
       ),
     };
-    return JSON.stringify(data, null, 2);
+    return data;
+  }
+
+  exportAsJson(exportedAt?: string): string {
+    return JSON.stringify(this.exportData(exportedAt), null, 2);
   }
 }

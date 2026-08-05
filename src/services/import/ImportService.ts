@@ -28,7 +28,7 @@ export interface ImportResult {
   mealComboItemsImported: number;
 }
 
-interface RawExport {
+export interface RawExport {
   version: number;
   exportedAt?: unknown;
   foods?: unknown;

@@ -16,7 +16,7 @@ test.describe('Settings preferences', () => {
     await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
     await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
-    await expect(page.getByText('Data and privacy', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sync & backup', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
     await expect(page.getByText('AI-assisted development', { exact: true })).toBeVisible();
