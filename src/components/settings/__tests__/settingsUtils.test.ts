@@ -58,6 +58,38 @@ describe('settings utilities', () => {
     expect(
       formatSyncStatus({ state: 'error', lastSyncedAt: null, lastError: 'Retry.' }, true)
     ).toBe('Retry.');
+    expect(
+      formatSyncStatus(
+        {
+          state: 'pending',
+          lastSyncedAt: null,
+          lastAttemptedAt: '2026-08-05T12:30:00.000Z',
+          lastError: null,
+        },
+        true
+      )
+    ).toContain('Syncing since');
+    expect(
+      formatSyncStatus(
+        {
+          state: 'error',
+          lastSyncedAt: null,
+          lastFailedAt: '2026-08-05T12:31:00.000Z',
+          lastError: 'Couldn’t reach Google Drive.',
+        },
+        true
+      )
+    ).toContain('Failed');
+    expect(
+      formatSyncStatus(
+        {
+          state: 'synced',
+          lastSyncedAt: '2026-08-05T12:32:00.000Z',
+          lastError: null,
+        },
+        true
+      )
+    ).toMatch(/^Synced .+12:32/);
     expect(padTwo(7)).toBe('07');
   });
 });

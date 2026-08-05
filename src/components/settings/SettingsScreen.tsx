@@ -950,6 +950,12 @@ export function SettingsScreen() {
       }
 
       setDriveSyncing(true);
+      setDriveStatus((current) => ({
+        ...current,
+        state: 'pending',
+        lastAttemptedAt: new Date().toISOString(),
+        lastError: null,
+      }));
       try {
         const status = await service.syncNow(token);
         setDriveStatus(status);
@@ -980,6 +986,12 @@ export function SettingsScreen() {
         return;
       }
       setDriveSyncing(true);
+      setDriveStatus((current) => ({
+        ...current,
+        state: 'pending',
+        lastAttemptedAt: new Date().toISOString(),
+        lastError: null,
+      }));
       try {
         const status = await service.resolveConflict(token, choice);
         setDriveStatus(status);
@@ -1816,10 +1828,26 @@ export function SettingsScreen() {
             ) : null}
             {driveStatus.state === 'error' ? (
               <SyncMessageBanner
-                title="Drive sync needs a retry"
-                message={`${driveStatus.lastError ?? 'Unable to sync.'} Check your connection, then try again.`}
-                actionLabel="Retry Google Drive sync"
-                onAction={() => handleDriveSync()}
+                title={
+                  driveStatus.failureCode === 'authentication'
+                    ? 'Reconnect Google Drive'
+                    : 'Drive sync didn’t finish'
+                }
+                message={driveStatus.lastError ?? 'Your data was not changed. Try again.'}
+                actionLabel={
+                  driveStatus.failureCode === 'authentication'
+                    ? 'Reconnect Google Drive'
+                    : driveStatus.retryable
+                      ? 'Retry Google Drive sync'
+                      : undefined
+                }
+                onAction={
+                  driveStatus.failureCode === 'authentication'
+                    ? handleGoogleSignIn
+                    : driveStatus.retryable
+                      ? () => handleDriveSync()
+                      : undefined
+                }
                 isDark={isDark}
                 testID="drive-sync-error-banner"
               />

@@ -187,6 +187,36 @@ describe('ImportService', () => {
         ['theme', 'dark', expect.any(String)]
       );
     });
+
+    it('propagates a mid-restore database failure so SQLite rolls back the overwrite', () => {
+      let serializedDatabase = 'pre-sync-database';
+      (mockDb.withTransactionSync as jest.Mock).mockImplementation((fn: () => void) => {
+        const snapshot = serializedDatabase;
+        try {
+          fn();
+        } catch (error) {
+          serializedDatabase = snapshot;
+          throw error;
+        }
+      });
+      (mockDb.runSync as jest.Mock).mockImplementation((sql: string) => {
+        serializedDatabase += `|${sql}`;
+        if (sql.includes('INSERT INTO diary_entries')) {
+          throw new Error('forced write failure');
+        }
+      });
+      const raw = service.parse(JSON.stringify(validV2Backup));
+
+      expect(() => service.importData(raw, 'overwrite')).toThrow(
+        'Could not save diary entry. Please try again.'
+      );
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
+      expect(serializedDatabase).toBe('pre-sync-database');
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO burn_entries'),
+        expect.anything()
+      );
+    });
   });
 
   describe('importData — merge mode', () => {

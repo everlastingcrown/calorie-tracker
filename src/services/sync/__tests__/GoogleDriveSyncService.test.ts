@@ -76,6 +76,8 @@ describe('GoogleDriveSyncService', () => {
   let secureValues: Map<string, string>;
   let local: ExportData;
   let importData: jest.Mock;
+  let appState: string;
+  let appStateListener: ((state: string) => void) | null;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -97,6 +99,8 @@ describe('GoogleDriveSyncService', () => {
       exportAsJson: jest.fn(() => JSON.stringify(local)),
     }));
     importData = jest.fn();
+    appState = 'active';
+    appStateListener = null;
     (ImportService as jest.Mock).mockImplementation(() => ({
       parse: jest.fn((json: string) => JSON.parse(json)),
       importData,
@@ -108,6 +112,11 @@ describe('GoogleDriveSyncService', () => {
       clock: () => now,
       deviceModel: () => 'Galaxy S25',
       generateDeviceId: () => 'local-device',
+      currentAppState: () => appState,
+      subscribeToAppState: (listener) => {
+        appStateListener = listener;
+        return { remove: jest.fn() };
+      },
     });
   }
 
@@ -337,7 +346,118 @@ describe('GoogleDriveSyncService', () => {
     expect(status).toMatchObject({
       state: 'error',
       lastSyncedAt: '2026-05-21T10:00:00.000Z',
-      lastError: 'Google Drive backup upload failed (500)',
+      lastError: 'Google Drive is temporarily unavailable. Try again in a moment.',
+      failureCode: 'server',
+      retryable: true,
+      lastFailedAt: now.toISOString(),
+      lastOutcome: 'rolled_back',
+    });
+  });
+
+  it('classifies a network timeout and retries successfully without re-authentication', async () => {
+    (global.fetch as jest.Mock).mockRejectedValueOnce(new TypeError('Network request timed out'));
+    const syncService = service();
+
+    await expect(syncService.syncNow('same-token')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'network',
+      retryable: true,
+      lastError: 'Couldn’t reach Google Drive. Check your connection and try again.',
+    });
+
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }))
+      .mockResolvedValueOnce(response());
+    await expect(syncService.syncNow('same-token')).resolves.toMatchObject({
+      state: 'synced',
+      lastOutcome: 'success',
+    });
+  });
+
+  it('asks the user to reconnect when Drive authorization is revoked', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce(
+      response({
+        ok: false,
+        status: 401,
+        text: jest.fn().mockResolvedValue('{"error":"invalid credentials"}'),
+      })
+    );
+
+    await expect(service().syncNow('revoked-token')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'authentication',
+      retryable: false,
+      lastError: 'Google Drive access expired. Reconnect Google Drive to continue.',
+    });
+  });
+
+  it('reports quota exhaustion without exposing the Drive response', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce(
+      response({
+        ok: false,
+        status: 403,
+        text: jest.fn().mockResolvedValue('{"reason":"storageQuotaExceeded"}'),
+      })
+    );
+
+    await expect(service().syncNow('token-1')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'quota',
+      retryable: true,
+      lastError:
+        'Google Drive storage or request quota was reached. Free space or wait, then try again.',
+    });
+  });
+
+  it('rejects a malformed remote payload before changing local data', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(response({ text: jest.fn().mockResolvedValue('{not-json') }));
+
+    await expect(service().syncNow('token-1')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'invalid_backup',
+      retryable: false,
+      lastOutcome: 'rolled_back',
+    });
+    expect(importData).not.toHaveBeenCalled();
+  });
+
+  it('stops safely when the app backgrounds during sync', async () => {
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => {
+      appState = 'background';
+      appStateListener?.('background');
+      return response({ json: jest.fn().mockResolvedValue({ files: [] }) });
+    });
+
+    await expect(service().syncNow('token-1')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'interrupted',
+      retryable: true,
+      lastOutcome: 'rolled_back',
+    });
+    expect(importData).not.toHaveBeenCalled();
+  });
+
+  it('contains a forced exception from the local restore path', async () => {
+    const remote = backup({ diaryEntries: [{ id: 'remote-entry' } as never] });
+    importData.mockImplementationOnce(() => {
+      throw new Error('forced crash injection');
+    });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({ text: jest.fn().mockResolvedValue(envelope(remote, fingerprint(remote))) })
+      );
+
+    await expect(service().syncNow('token-1')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'unknown',
+      lastOutcome: 'rolled_back',
     });
   });
 });
