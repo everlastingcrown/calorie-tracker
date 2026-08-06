@@ -37,6 +37,8 @@ const SYNCED_PREFERENCE_KEYS = [
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
+  'favoriteFoodIds',
+  'hiddenRecentFoodIds',
 ] as const;
 
 export class ExportService {

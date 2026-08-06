@@ -89,6 +89,8 @@ const validV2Backup = {
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'health_connect',
+    favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-1']),
+    hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     accessToken: 'must-not-restore',
     providerStatus: 'connected',
     scheduledNotificationIdentifier: 'daily-meal-reminder',
@@ -204,6 +206,14 @@ describe('ImportService', () => {
         expect.stringContaining('INSERT INTO app_preferences'),
         ['preferredHealthSource', 'health_connect', expect.any(String)]
       );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['favoriteFoodIds', JSON.stringify(['missing-branded-food', 'food-1']), expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['hiddenRecentFoodIds', JSON.stringify(['missing-seed-food']), expect.any(String)]
+      );
       expect(mockDb.runSync).not.toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
         ['accessToken', expect.anything(), expect.any(String)]
@@ -218,11 +228,35 @@ describe('ImportService', () => {
       );
     });
 
-    it('rejects malformed portable reminder or health-source preferences', () => {
+    it('leaves food-list preferences unchanged when an older backup omits them', () => {
+      const {
+        favoriteFoodIds: _favorites,
+        hiddenRecentFoodIds: _hidden,
+        ...legacyPreferences
+      } = validV2Backup.appPreferences;
+      const raw = service.parse(
+        JSON.stringify({ ...validV2Backup, appPreferences: legacyPreferences })
+      );
+
+      service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['favoriteFoodIds', expect.anything(), expect.any(String)]
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['hiddenRecentFoodIds', expect.anything(), expect.any(String)]
+      );
+    });
+
+    it('rejects malformed portable reminder, health-source, or food-list preferences', () => {
       for (const appPreferences of [
         { mealReminderEnabled: 'yes' },
         { mealReminderTime: '25:00' },
         { preferredHealthSource: 'unknown_provider' },
+        { favoriteFoodIds: 'not-json' },
+        { hiddenRecentFoodIds: JSON.stringify(['valid-id', 42]) },
       ]) {
         const raw = service.parse(JSON.stringify({ ...validV2Backup, appPreferences }));
         expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid app preference');

@@ -221,6 +221,8 @@ describe('GoogleDriveSyncService', () => {
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'health_connect',
+        favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-remote']),
+        hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
       },
     });
     const remoteFingerprint = fingerprint(remote);
@@ -239,6 +241,8 @@ describe('GoogleDriveSyncService', () => {
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
       preferredHealthSource: 'health_connect',
+      favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-remote']),
+      hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     });
     expect(firstStatus).toMatchObject({
       state: 'synced',

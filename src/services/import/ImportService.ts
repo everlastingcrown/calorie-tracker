@@ -50,6 +50,8 @@ const SYNCED_PREFERENCE_KEYS = [
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
+  'favoriteFoodIds',
+  'hiddenRecentFoodIds',
 ] as const;
 const REMINDER_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -63,6 +65,17 @@ function isValidPortablePreference(
   if (key === 'mealReminderTime') return REMINDER_TIME_PATTERN.test(value);
   if (key === 'preferredHealthSource') {
     return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
+  }
+  if (key === 'favoriteFoodIds' || key === 'hiddenRecentFoodIds') {
+    try {
+      const foodIds: unknown = JSON.parse(value);
+      return (
+        Array.isArray(foodIds) &&
+        foodIds.every((foodId) => typeof foodId === 'string' && foodId.length > 0)
+      );
+    } catch {
+      return false;
+    }
   }
   return true;
 }
