@@ -298,6 +298,16 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().hiddenRecentFoodIds).toEqual([libraryFood.id]);
   });
 
+  it('hydrates hidden recent ids even when their authored food source is unavailable', () => {
+    mockFoodRepository.getHiddenRecentFoodIds.mockReturnValue(['missing-seed-food']);
+    const useFoodStore = loadFoodStore('android');
+
+    useFoodStore.getState().loadFrequentAndRecent();
+
+    expect(useFoodStore.getState().hiddenRecentFoodIds).toEqual(['missing-seed-food']);
+    expect(useFoodStore.getState().recentFoods).toEqual([]);
+  });
+
   it('persists web foods and reloads them into a fresh store module', () => {
     const libraryFood = { ...food('user'), barcode: '012345678905' };
     const quickAddFood = food('quick_add');

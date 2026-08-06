@@ -102,6 +102,8 @@ describe('ExportService', () => {
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'health_connect',
+        favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
+        hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
       };
       return { value: values[params[0]] ?? null };
     });
@@ -114,6 +116,8 @@ describe('ExportService', () => {
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
       preferredHealthSource: 'health_connect',
+      favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
+      hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     });
     expect(data.appPreferences).not.toHaveProperty('accessToken');
     expect(data.appPreferences).not.toHaveProperty('providerStatus');

@@ -50,16 +50,22 @@ describe('favoriteFoodStore', () => {
 
   it('persists favorite food ids to native app preferences', () => {
     delete (globalThis as { localStorage?: Storage }).localStorage;
-    mockDb.getFirstSync.mockReturnValue({ value: JSON.stringify(['eggs']) });
+    mockDb.getFirstSync.mockReturnValue({
+      value: JSON.stringify(['missing-branded-food', 'eggs']),
+    });
     const { useFavoriteFoodStore } = loadFavoriteFoodStore('ios');
 
     useFavoriteFoodStore.getState().loadFavorites();
     useFavoriteFoodStore.getState().toggleFavoriteFood('oats');
 
-    expect(useFavoriteFoodStore.getState().favoriteFoodIds).toEqual(['oats', 'eggs']);
+    expect(useFavoriteFoodStore.getState().favoriteFoodIds).toEqual([
+      'oats',
+      'missing-branded-food',
+      'eggs',
+    ]);
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'favoriteFoodIds',
-      JSON.stringify(['oats', 'eggs']),
+      JSON.stringify(['oats', 'missing-branded-food', 'eggs']),
       expect.any(String),
     ]);
   });

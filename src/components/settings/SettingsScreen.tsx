@@ -41,6 +41,8 @@ import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
+import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
+import { useFoodStore } from '@/stores/foodStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
@@ -98,7 +100,7 @@ import {
 } from './settingsUtils';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
-  'Currently syncs diary and exercise entries, the local food library, saved meals, calorie targets, profile, display preferences, reminder intent, and preferred health source. Device credentials, permissions, connection status, and notification schedules are not included.';
+  'Currently syncs diary and exercise entries, the local food library, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Device credentials, permissions, connection status, and notification schedules are not included.';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -248,6 +250,8 @@ function refreshStoresAfterRestore(): void {
   useTargetsStore.setState({ targetCache: {} });
   useTargetsStore.getState().loadCurrentTarget(localDateString());
   usePreferencesStore.getState().loadPreferences();
+  useFavoriteFoodStore.getState().loadFavorites();
+  useFoodStore.getState().loadFrequentAndRecent();
 }
 
 export function SettingsScreen() {
