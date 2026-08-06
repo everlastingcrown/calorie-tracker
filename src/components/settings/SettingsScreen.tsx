@@ -30,7 +30,10 @@ import {
 import { healthService } from '@/services/health';
 import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
-import { signInWithGoogleNative } from '@/services/auth/GoogleNativeAuthService';
+import {
+  signInWithGoogleNative,
+  signOutGoogleNative,
+} from '@/services/auth/GoogleNativeAuthService';
 import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { FileTransport } from '@/services/backup/FileTransport';
 import type { ImportMode } from '@/services/import/ImportService';
@@ -63,6 +66,7 @@ import {
 import { AboutSection } from './AboutSection';
 import { DataPrivacySection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
+import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import {
   getGarminOAuthConfig,
   getGoogleOAuthConfig,
@@ -1093,7 +1097,19 @@ export function SettingsScreen() {
     await service.signOut();
     setDriveSignedIn(false);
     setDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
+    await signOutGoogleNative();
   }, []);
+
+  const confirmDriveSignOut = useCallback(() => {
+    confirmGoogleDriveDisconnect(() => {
+      handleDriveSignOut().catch((error) => {
+        Alert.alert(
+          'Google Drive disconnect failed',
+          error instanceof Error ? error.message : 'Unable to disconnect Google Drive.'
+        );
+      });
+    });
+  }, [handleDriveSignOut]);
 
   const handleOneDriveSignOut = useCallback(async () => {
     const service = new OneDriveSyncService(getDatabase());
@@ -1929,7 +1945,7 @@ export function SettingsScreen() {
                   </View>
                 </Pressable>
                 <Pressable
-                  onPress={handleDriveSignOut}
+                  onPress={confirmDriveSignOut}
                   className="bg-gray-700 rounded-xl py-3 px-5 items-center"
                   accessibilityRole="button"
                   accessibilityLabel="Disconnect Google Drive"

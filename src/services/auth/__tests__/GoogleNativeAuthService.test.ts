@@ -7,13 +7,14 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
     signIn: jest.fn(),
     addScopes: jest.fn(),
     getTokens: jest.fn(),
+    signOut: jest.fn(),
   },
 }));
 
 const { GoogleSignin } = require('@react-native-google-signin/google-signin') as {
   GoogleSignin: typeof GoogleSigninModule.GoogleSignin;
 };
-const { signInWithGoogleNative } =
+const { signInWithGoogleNative, signOutGoogleNative } =
   require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
 const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 
@@ -80,5 +81,19 @@ describe('GoogleNativeAuthService', () => {
       'Google sign-in needs an iOS OAuth client ID.'
     );
     expect(mockedGoogleSignin.configure).not.toHaveBeenCalled();
+  });
+
+  it('clears the native Google account choice on sign-out', async () => {
+    mockedGoogleSignin.signOut.mockResolvedValue(null);
+
+    await expect(signOutGoogleNative('android')).resolves.toBeUndefined();
+
+    expect(mockedGoogleSignin.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not use native Google sign-out on web', async () => {
+    await expect(signOutGoogleNative('web')).resolves.toBeUndefined();
+
+    expect(mockedGoogleSignin.signOut).not.toHaveBeenCalled();
   });
 });

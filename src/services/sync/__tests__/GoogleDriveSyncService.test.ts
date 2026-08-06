@@ -121,6 +121,36 @@ describe('GoogleDriveSyncService', () => {
     });
   }
 
+  it('clears the token and sync history when disconnected', async () => {
+    secureValues.set(
+      'google-drive-sync-token',
+      JSON.stringify({ accessToken: 'old-account-token', expiresAt: null })
+    );
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({
+        state: 'synced',
+        lastSyncedAt: '2026-08-02T10:00:00.000Z',
+        lastSyncedFingerprint: 'old-account-fingerprint',
+        authoritativeSide: 'remote',
+      })
+    );
+
+    const syncService = service();
+    await syncService.signOut();
+
+    await expect(syncService.getStoredToken()).resolves.toBeNull();
+    await expect(syncService.getStatus()).resolves.toMatchObject({
+      state: 'signed_out',
+      lastSyncedAt: null,
+      lastError: null,
+      lastSyncedFingerprint: null,
+      authoritativeSide: null,
+    });
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('google-drive-sync-token');
+    expect(secureValues.get('google-drive-sync-status')).not.toContain('old-account-fingerprint');
+  });
+
   it('creates a Drive backup with source-device metadata', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }))
