@@ -15,6 +15,7 @@ import type {
   MealComboItem,
   ServingUnit,
 } from '@/types';
+import type { FoodReference, FoodReferenceSourceType } from '@/services/export/ExportService';
 
 export type ImportMode = 'overwrite' | 'merge';
 
@@ -32,6 +33,7 @@ export interface RawExport {
   version: number;
   exportedAt?: unknown;
   foods?: unknown;
+  foodReferences?: unknown;
   diaryEntries?: unknown;
   burnEntries?: unknown;
   targets?: unknown;
@@ -39,6 +41,29 @@ export interface RawExport {
   mealCombos?: unknown;
   mealComboItems?: unknown;
   appPreferences?: unknown;
+}
+
+export interface MissingFoodSource {
+  databaseId: string;
+  databaseName: string;
+  sourceType: FoodReferenceSourceType;
+  countryCode: string | null;
+  missingFoodIds: string[];
+}
+
+export class MissingFoodSourcesError extends Error {
+  constructor(readonly missingSources: MissingFoodSource[]) {
+    const hasBundled = missingSources.some((source) => source.sourceType === 'bundled_seed');
+    const hasBranded = missingSources.some((source) => source.sourceType === 'branded_database');
+    const action =
+      hasBundled && hasBranded
+        ? 'Restore the offline food database and install the named branded databases'
+        : hasBundled
+          ? 'Restore the bundled offline food database'
+          : 'Install the named branded food database';
+    super(`${action} before restoring this backup. No local data was changed.`);
+    this.name = 'MissingFoodSourcesError';
+  }
 }
 
 const SYNCED_PREFERENCE_KEYS = [
@@ -397,6 +422,22 @@ function validateArray<T>(raw: unknown, validate: (item: unknown) => T): T[] {
   return raw.map(validate);
 }
 
+function validateFoodReference(item: unknown): FoodReference {
+  if (typeof item !== 'object' || item === null) throw new Error('Invalid food reference');
+  const reference = item as Record<string, unknown>;
+  if (
+    !isString(reference.foodId) ||
+    !isString(reference.databaseId) ||
+    !isString(reference.databaseName) ||
+    (reference.sourceType !== 'bundled_seed' && reference.sourceType !== 'branded_database') ||
+    !FOOD_SOURCES.includes(reference.foodSource as Food['source']) ||
+    !isNullOrString(reference.countryCode)
+  ) {
+    throw new Error(`Invalid food reference: ${String(reference.foodId ?? '?')}`);
+  }
+  return reference as unknown as FoodReference;
+}
+
 export class ImportService {
   private db: SQLiteDatabase;
   private foodRepo: FoodRepository;
@@ -431,7 +472,7 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (version !== 1 && version !== 2 && version !== 3) {
+    if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
       throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
     }
     return parsed as RawExport;
@@ -439,6 +480,7 @@ export class ImportService {
 
   importData(raw: RawExport, mode: ImportMode): ImportResult {
     const foods = validateArray(raw.foods, validateFood);
+    const foodReferences = validateArray(raw.foodReferences, validateFoodReference);
     const diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
     const burnEntries = validateArray(raw.burnEntries, validateBurnEntry);
     const targets = validateArray(raw.targets, validateTarget);
@@ -446,6 +488,19 @@ export class ImportService {
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
     const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
     const appPreferences = validateAppPreferences(raw.appPreferences);
+
+    if (
+      raw.version === 4 &&
+      foods.some((food) => food.source !== 'user' && food.source !== 'quick_add')
+    ) {
+      throw new Error('Version 4 backups may only contain user-created food records.');
+    }
+    this.assertFoodReferencesAvailable(
+      [...diaryEntries.map((entry) => entry.foodId), ...mealComboItems.map((item) => item.foodId)],
+      foods,
+      foodReferences,
+      raw.version
+    );
 
     const result: ImportResult = {
       foodsImported: 0,
@@ -528,7 +583,7 @@ export class ImportService {
       // clearAll + inserts are atomic: if any insert fails after the delete,
       // the transaction rolls back and the user's data is restored.
       this.db.withTransactionSync(() => {
-        this.clearAll();
+        this.clearAll(raw.version >= 4);
         // Unlike merge mode, an overwrite must fail closed. Let any database error escape the
         // callback so SQLite rolls the whole restore back instead of committing a partial copy.
         insertAll(false);
@@ -540,12 +595,54 @@ export class ImportService {
     return result;
   }
 
-  private clearAll(): void {
+  private assertFoodReferencesAvailable(
+    referencedFoodIds: string[],
+    foods: Food[],
+    references: FoodReference[],
+    version: number
+  ): void {
+    if (version < 4) return;
+    const importedIds = new Set(foods.map((food) => food.id));
+    const requiredIds = [...new Set(referencedFoodIds)].filter((id) => !importedIds.has(id));
+    const availableIds = new Set(this.foodRepo.findByIds(requiredIds).map((food) => food.id));
+    const missingIds = requiredIds.filter((id) => !availableIds.has(id));
+    if (missingIds.length === 0) return;
+
+    const referenceByFoodId = new Map(references.map((reference) => [reference.foodId, reference]));
+    const missingWithoutMetadata = missingIds.find((id) => !referenceByFoodId.has(id));
+    if (missingWithoutMetadata) {
+      throw new Error(`Backup is missing source metadata for food ${missingWithoutMetadata}.`);
+    }
+
+    const grouped = new Map<string, MissingFoodSource>();
+    for (const foodId of missingIds) {
+      const reference = referenceByFoodId.get(foodId)!;
+      const existing = grouped.get(reference.databaseId);
+      if (existing) {
+        existing.missingFoodIds.push(foodId);
+      } else {
+        grouped.set(reference.databaseId, {
+          databaseId: reference.databaseId,
+          databaseName: reference.databaseName,
+          sourceType: reference.sourceType,
+          countryCode: reference.countryCode,
+          missingFoodIds: [foodId],
+        });
+      }
+    }
+    throw new MissingFoodSourcesError([...grouped.values()]);
+  }
+
+  private clearAll(preserveDatabaseFoods: boolean): void {
     this.db.runSync('DELETE FROM meal_combo_items');
     this.db.runSync('DELETE FROM meal_combos');
     this.db.runSync('DELETE FROM diary_entries');
     this.db.runSync('DELETE FROM burn_entries');
-    this.db.runSync('DELETE FROM foods');
+    this.db.runSync(
+      preserveDatabaseFoods
+        ? "DELETE FROM foods WHERE source IN ('user', 'quick_add')"
+        : 'DELETE FROM foods'
+    );
     this.db.runSync('DELETE FROM targets');
     this.db.runSync('DELETE FROM user_profiles');
   }

@@ -36,7 +36,7 @@ import {
 } from '@/services/auth/GoogleNativeAuthService';
 import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { FileTransport } from '@/services/backup/FileTransport';
-import type { ImportMode } from '@/services/import/ImportService';
+import type { ImportMode, MissingFoodSource } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
@@ -100,7 +100,38 @@ import {
 } from './settingsUtils';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
-  'Currently syncs diary and exercise entries, the local food library, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Device credentials, permissions, connection status, and notification schedules are not included.';
+  'Syncs diary and exercise entries, custom and quick-add foods, references to installed food databases, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Bundled and branded food database content stays on this device. Device credentials, permissions, connection status, and notification schedules are not included.';
+
+function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
+  if (sources.length === 0) return;
+  const hasBundled = sources.some((source) => source.sourceType === 'bundled_seed');
+  const hasBranded = sources.some((source) => source.sourceType === 'branded_database');
+  const sourceNames = sources.map((source) => source.databaseName).join(', ');
+  const actions: Array<{
+    text: string;
+    style?: 'default' | 'cancel' | 'destructive';
+    onPress?: () => void;
+  }> = [{ text: 'Cancel', style: 'cancel' }];
+  if (hasBundled) {
+    actions.push({
+      text: 'Restore offline foods',
+      style: 'default' as const,
+      onPress: () => router.push('/settings/data-sources'),
+    });
+  }
+  if (hasBranded) {
+    actions.push({
+      text: 'Install branded DB',
+      style: 'default' as const,
+      onPress: () => router.push('/settings/data-sources'),
+    });
+  }
+  Alert.alert(
+    'Food database required',
+    `This backup references ${sourceNames}. Restore the named source, then retry sync. Your local data has not changed.`,
+    actions
+  );
+}
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -229,6 +260,12 @@ function executeImport(
       `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.burnEntriesImported} burn entr${result.burnEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
     );
   } catch (err) {
+    if ((err as { name?: string })?.name === 'MissingFoodSourcesError') {
+      showMissingFoodSourcesPrompt(
+        (err as { missingSources?: MissingFoodSource[] }).missingSources ?? []
+      );
+      return;
+    }
     Alert.alert(
       'Import failed',
       err instanceof Error ? err.message : 'An error occurred during import.'
@@ -724,6 +761,8 @@ export function SettingsScreen() {
         const status = await service.syncNow(token.accessToken);
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
+        if (status.authoritativeSide === 'remote') refreshStoresAfterRestore();
+        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } catch (error) {
         Alert.alert(
           'Google sign-in failed',
@@ -1012,6 +1051,7 @@ export function SettingsScreen() {
         if (status.authoritativeSide === 'remote') {
           refreshStoresAfterRestore();
         }
+        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } catch (error) {
         setDriveStatus({
           state: 'error',
@@ -1047,6 +1087,7 @@ export function SettingsScreen() {
         if (choice === 'keep_remote' && status.state === 'synced') {
           refreshStoresAfterRestore();
         }
+        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } finally {
         setDriveSyncing(false);
       }
@@ -1905,16 +1946,20 @@ export function SettingsScreen() {
                 actionLabel={
                   driveStatus.failureCode === 'authentication'
                     ? 'Reconnect Google Drive'
-                    : driveStatus.retryable
-                      ? 'Retry Google Drive sync'
-                      : undefined
+                    : driveStatus.failureCode === 'missing_food_sources'
+                      ? 'Manage food databases'
+                      : driveStatus.retryable
+                        ? 'Retry Google Drive sync'
+                        : undefined
                 }
                 onAction={
                   driveStatus.failureCode === 'authentication'
                     ? handleGoogleSignIn
-                    : driveStatus.retryable
-                      ? () => handleDriveSync()
-                      : undefined
+                    : driveStatus.failureCode === 'missing_food_sources'
+                      ? () => router.push('/settings/data-sources')
+                      : driveStatus.retryable
+                        ? () => handleDriveSync()
+                        : undefined
                 }
                 isDark={isDark}
                 testID="drive-sync-error-banner"

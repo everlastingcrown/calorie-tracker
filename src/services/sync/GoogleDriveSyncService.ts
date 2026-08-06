@@ -5,6 +5,7 @@ import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { GoogleDriveTransport } from '@/services/backup/GoogleDriveTransport';
 import type { ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
+import type { MissingFoodSource } from '@/services/import/ImportService';
 import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
 
 export type GoogleDriveToken = CloudBackupToken;
@@ -16,6 +17,7 @@ export type GoogleDriveFailureCode =
   | 'authentication'
   | 'quota'
   | 'invalid_backup'
+  | 'missing_food_sources'
   | 'interrupted'
   | 'server'
   | 'unknown';
@@ -59,6 +61,7 @@ export interface GoogleDriveSyncStatus {
   lastSyncedFingerprint?: string | null;
   conflict?: GoogleDriveConflictDetails | null;
   lastResolution?: GoogleDriveConflictResolution | null;
+  missingFoodSources?: MissingFoodSource[] | null;
 }
 
 interface GoogleDriveBackupEnvelope {
@@ -105,6 +108,7 @@ const DEFAULT_STATUS: GoogleDriveSyncStatus = {
   lastSyncedFingerprint: null,
   conflict: null,
   lastResolution: null,
+  missingFoodSources: null,
 };
 
 class SyncInterruptedError extends Error {
@@ -118,9 +122,22 @@ interface UserFacingSyncFailure {
   code: GoogleDriveFailureCode;
   message: string;
   retryable: boolean;
+  missingFoodSources?: MissingFoodSource[];
 }
 
 function classifySyncFailure(error: unknown): UserFacingSyncFailure {
+  if ((error as { name?: string })?.name === 'MissingFoodSourcesError') {
+    const missingFoodSources =
+      (error as { missingSources?: MissingFoodSource[] }).missingSources ?? [];
+    return {
+      code: 'missing_food_sources',
+      message:
+        missingFoodSources.map((source) => source.databaseName).join(', ') ||
+        'A required food database is not installed on this device.',
+      retryable: false,
+      missingFoodSources,
+    };
+  }
   if (
     error instanceof SyncInterruptedError ||
     (error as { name?: string })?.name === 'AbortError'
@@ -388,6 +405,7 @@ export class GoogleDriveSyncService {
       lastError: null,
       failureCode: null,
       retryable: false,
+      missingFoodSources: null,
     };
     await this.safeSaveStatus(attemptStatus);
 
@@ -505,6 +523,7 @@ export class GoogleDriveSyncService {
         failureCode: failure.code,
         retryable: failure.retryable,
         lastOutcome: 'rolled_back',
+        missingFoodSources: failure.missingFoodSources ?? null,
       };
       await this.safeSaveStatus(status);
       return status;
@@ -556,6 +575,7 @@ export class GoogleDriveSyncService {
         failureCode: failure.code,
         retryable: failure.retryable,
         lastOutcome: 'rolled_back',
+        missingFoodSources: failure.missingFoodSources ?? null,
       };
       await this.safeSaveStatus(status);
       return status;
@@ -616,6 +636,7 @@ export class GoogleDriveSyncService {
       lastError: null,
       failureCode: null,
       retryable: false,
+      missingFoodSources: null,
       lastOutcome: 'success',
       lastDevice: device,
       authoritativeSide: authority,

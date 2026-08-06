@@ -24,8 +24,9 @@ const now = new Date('2026-08-03T12:00:00.000Z');
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-03T10:00:00.000Z',
-    version: 3,
+    version: 4,
     foods: [],
+    foodReferences: [],
     diaryEntries: [],
     burnEntries: [],
     targets: [],
@@ -508,6 +509,44 @@ describe('GoogleDriveSyncService', () => {
       state: 'error',
       failureCode: 'unknown',
       lastOutcome: 'rolled_back',
+    });
+  });
+
+  it('returns missing food sources without changing local data', async () => {
+    const remote = backup({ diaryEntries: [{ id: 'remote-entry' } as never] });
+    importData.mockImplementationOnce(() => {
+      const error = new Error('missing source') as Error & { missingSources: unknown[] };
+      error.name = 'MissingFoodSourcesError';
+      error.missingSources = [
+        {
+          databaseId: 'food-seed:seed-2026-08',
+          databaseName: 'Bundled offline food database (seed-2026-08)',
+          sourceType: 'bundled_seed',
+          countryCode: null,
+          missingFoodIds: ['usda-123'],
+        },
+      ];
+      throw error;
+    });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({ text: jest.fn().mockResolvedValue(envelope(remote, fingerprint(remote))) })
+      );
+
+    await expect(service().syncNow('token-1')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'missing_food_sources',
+      retryable: false,
+      lastOutcome: 'rolled_back',
+      missingFoodSources: [
+        expect.objectContaining({
+          databaseId: 'food-seed:seed-2026-08',
+          sourceType: 'bundled_seed',
+        }),
+      ],
     });
   });
 });

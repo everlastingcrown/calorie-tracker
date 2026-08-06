@@ -11,8 +11,9 @@ test.describe('Google Drive sync settings', () => {
 
     await expect(page.getByText('Cloud backup — Google Drive')).toBeVisible();
     await expect(
-      page.getByText(/Currently syncs diary and exercise entries, the local food library/i)
+      page.getByText(/Syncs diary and exercise entries, custom and quick-add foods/i)
     ).toBeVisible();
+    await expect(page.getByText(/Bundled and branded food database content stays/i)).toBeVisible();
     await expect(page.getByText(/reminder intent, and preferred health source/i)).toBeVisible();
     await expect(
       page.getByText(/Device credentials, permissions, connection status/i)

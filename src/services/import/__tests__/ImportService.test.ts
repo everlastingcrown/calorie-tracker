@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { ImportService } from '../ImportService';
+import { ImportService, MissingFoodSourcesError } from '../ImportService';
 
 const mockDb = {
   execSync: jest.fn(),
@@ -111,6 +111,7 @@ describe('ImportService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
     (mockDb.withTransactionSync as jest.Mock).mockImplementation((fn: () => void) => fn());
     service = new ImportService(mockDb);
   });
@@ -124,6 +125,13 @@ describe('ImportService', () => {
     it('accepts a valid v1 backup', () => {
       const raw = service.parse(JSON.stringify(validV1Backup));
       expect(raw.version).toBe(1);
+    });
+
+    it('accepts a v4 reference backup', () => {
+      const raw = service.parse(
+        JSON.stringify({ ...validV2Backup, version: 4, foodReferences: [] })
+      );
+      expect(raw.version).toBe(4);
     });
 
     it('throws on invalid JSON', () => {
@@ -184,6 +192,101 @@ describe('ImportService', () => {
       expect(result.burnEntriesImported).toBe(0);
       expect(result.targetsImported).toBe(0);
       expect(result.mealCombosImported).toBe(0);
+    });
+
+    it('preserves installed database foods when restoring a v4 backup', () => {
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          version: 4,
+          foodReferences: [],
+        })
+      );
+
+      service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        "DELETE FROM foods WHERE source IN ('user', 'quick_add')"
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith('DELETE FROM foods');
+    });
+
+    it('fails before the transaction when a referenced branded database is missing', () => {
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          version: 4,
+          foods: [],
+          diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'off-gb-123' }],
+          mealComboItems: [],
+          foodReferences: [
+            {
+              foodId: 'off-gb-123',
+              databaseId: 'off-gb-2026',
+              databaseName: 'United Kingdom',
+              sourceType: 'branded_database',
+              foodSource: 'branded_database',
+              countryCode: 'GB',
+            },
+          ],
+        })
+      );
+
+      expect(() => service.importData(raw, 'overwrite')).toThrow(MissingFoodSourcesError);
+      expect(mockDb.withTransactionSync).not.toHaveBeenCalled();
+      expect(mockDb.runSync).not.toHaveBeenCalled();
+    });
+
+    it('restores references after the required database food is present locally', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([
+        {
+          id: 'usda-123',
+          name: 'Apple',
+          calories_per_100g: 52,
+          protein_per_100g: 0.3,
+          carbs_per_100g: 14,
+          fat_per_100g: 0.2,
+          quality: 'high',
+          serving_size_g: 100,
+          serving_quantity: 100,
+          serving_unit: 'g',
+          serving_description: null,
+          serving_weights_g: null,
+          serving_sizes: null,
+          barcode: null,
+          source: 'usda',
+          country_code: 'US',
+          brand_name: null,
+          image_url: null,
+          license: null,
+          source_updated_at: null,
+          created_at: '2026-01-01T00:00:00.000Z',
+        },
+      ]);
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          version: 4,
+          foods: [],
+          diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'usda-123' }],
+          mealComboItems: [],
+          foodReferences: [
+            {
+              foodId: 'usda-123',
+              databaseId: 'food-seed:seed-2026-08',
+              databaseName: 'Bundled offline food database (seed-2026-08)',
+              sourceType: 'bundled_seed',
+              foodSource: 'usda',
+              countryCode: 'US',
+            },
+          ],
+        })
+      );
+
+      const result = service.importData(raw, 'overwrite');
+
+      expect(result.diaryEntriesImported).toBe(1);
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
     });
 
     it('restores user-facing app preferences', () => {

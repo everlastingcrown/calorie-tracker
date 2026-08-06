@@ -250,6 +250,15 @@ export class FoodRepository {
     });
   }
 
+  findAllPortable(): Food[] {
+    return withDatabaseErrorHandling('load portable foods', () => {
+      const rows = this.db.getAllSync<FoodRow>(
+        "SELECT * FROM foods WHERE source IN ('user', 'quick_add') ORDER BY name ASC"
+      );
+      return rows.map(rowToFood);
+    });
+  }
+
   search(query: string, limit: number = 40, offset: number = 0): Food[] {
     return withDatabaseErrorHandling('search foods', () => {
       const expression = foodSearchExpression(query);
