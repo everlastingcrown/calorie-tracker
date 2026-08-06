@@ -13,8 +13,9 @@ test.describe('Google Drive sync settings', () => {
     await expect(
       page.getByText(/Currently syncs diary and exercise entries, the local food library/i)
     ).toBeVisible();
+    await expect(page.getByText(/reminder intent, and preferred health source/i)).toBeVisible();
     await expect(
-      page.getByText(/Favorites, reminder settings, health-source settings/i)
+      page.getByText(/Device credentials, permissions, connection status/i)
     ).toBeVisible();
     await expect(page.getByText('OneDrive sync')).toBeVisible();
     await expect(page.getByText('Web still works without sync.')).toHaveCount(2);

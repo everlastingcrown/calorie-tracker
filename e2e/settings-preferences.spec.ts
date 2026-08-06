@@ -121,6 +121,9 @@ test.describe('Settings preferences', () => {
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: [],
+      mealReminderEnabled: false,
+      mealReminderTime: '20:00',
+      preferredHealthSource: null,
     });
     expect(
       await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))

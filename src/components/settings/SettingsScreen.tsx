@@ -94,7 +94,7 @@ import {
 } from './settingsUtils';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
-  'Currently syncs diary and exercise entries, the local food library, saved meals, calorie targets, profile, and display preferences. Favorites, reminder settings, health-source settings, and device credentials are not included.';
+  'Currently syncs diary and exercise entries, the local food library, saved meals, calorie targets, profile, display preferences, reminder intent, and preferred health source. Device credentials, permissions, connection status, and notification schedules are not included.';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -117,6 +117,11 @@ function formatGarminStatus(
 function getInitialOnlineState(): boolean {
   if (Platform.OS !== 'web') return true;
   return typeof navigator === 'undefined' ? true : navigator.onLine;
+}
+
+function parseStoredReminderTime(value: string): ReminderTime {
+  const [hour, minute] = value.split(':').map(Number);
+  return { hour, minute };
 }
 
 function confirmHealthProviderSwitch(
@@ -212,6 +217,7 @@ function executeImport(
   onStart();
   try {
     const result = service.restore(rawData, mode);
+    refreshStoresAfterRestore();
     Alert.alert(
       'Import complete',
       `Imported: ${result.foodsImported} food${result.foodsImported !== 1 ? 's' : ''}, ${result.diaryEntriesImported} diary entr${result.diaryEntriesImported !== 1 ? 'ies' : 'y'}, ${result.burnEntriesImported} burn entr${result.burnEntriesImported !== 1 ? 'ies' : 'y'}, ${result.mealCombosImported} meal combo${result.mealCombosImported !== 1 ? 's' : ''}.`
@@ -226,7 +232,7 @@ function executeImport(
   }
 }
 
-function refreshStoresAfterCloudRestore(): void {
+function refreshStoresAfterRestore(): void {
   const diaryDate = useDiaryStore.getState().selectedDate;
   useDiaryStore.setState({ entryCache: {}, weeklyEntryCache: {} });
   useDiaryStore.getState().loadEntriesForDate(diaryDate);
@@ -320,6 +326,8 @@ export function SettingsScreen() {
     setMeasurementSystemPreference,
     setThemePreference,
     setCountryCodePreference,
+    setMealReminderPreference,
+    setPreferredHealthSource,
   } = usePreferencesStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const importHealthBurnEntries = useBurnStore((state) => state.importHealthBurnEntries);
@@ -340,10 +348,12 @@ export function SettingsScreen() {
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
 
+  const storedReminderTime = parseStoredReminderTime(preferences.mealReminderTime);
   const [reminderEnabled, setReminderEnabled] = useState(false);
-  const [reminderTime, setReminderTime] = useState<ReminderTime>({ hour: 20, minute: 0 });
-  const [reminderHourInput, setReminderHourInput] = useState('20');
-  const [reminderMinuteInput, setReminderMinuteInput] = useState('00');
+  const [reminderTime, setReminderTime] = useState<ReminderTime>(storedReminderTime);
+  const [reminderHourInput, setReminderHourInput] = useState(padTwo(storedReminderTime.hour));
+  const [reminderMinuteInput, setReminderMinuteInput] = useState(padTwo(storedReminderTime.minute));
+  const restoredReminderNeedsActivation = preferences.mealReminderEnabled && !reminderEnabled;
 
   const [lastExportedAt, setLastExportedAt] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -390,6 +400,7 @@ export function SettingsScreen() {
           setReminderTime(time);
           setReminderHourInput(padTwo(time.hour));
           setReminderMinuteInput(padTwo(time.minute));
+          setMealReminderPreference(true, `${padTwo(time.hour)}:${padTwo(time.minute)}`);
         }
       });
       readLastExportDate().then(setLastExportedAt);
@@ -409,8 +420,17 @@ export function SettingsScreen() {
       setGarminAccessToken(token?.accessToken ?? null);
       setGarminConnected((connected) => connected || Boolean(token));
     });
-    getActiveHealthProvider().then(setActiveHealthProviderState);
-  }, [garminService, loadCurrentTarget, loadPreferences]);
+    getActiveHealthProvider().then((provider) => {
+      setActiveHealthProviderState(provider);
+      if (provider) setPreferredHealthSource(provider);
+    });
+  }, [
+    garminService,
+    loadCurrentTarget,
+    loadPreferences,
+    setMealReminderPreference,
+    setPreferredHealthSource,
+  ]);
 
   function handleMacroTargetModeChange(mode: MacroTargetMode) {
     setMacroTargetModeOverride(mode);
@@ -535,6 +555,7 @@ export function SettingsScreen() {
   }
 
   async function handleToggleReminder(enabled: boolean) {
+    let nextTime = reminderTime;
     if (enabled) {
       const granted = await requestNotificationPermissions();
       if (!granted) {
@@ -544,11 +565,17 @@ export function SettingsScreen() {
         );
         return;
       }
-      await scheduleDailyReminder(reminderTime);
+      const activationTime = restoredReminderNeedsActivation ? storedReminderTime : reminderTime;
+      await scheduleDailyReminder(activationTime);
+      nextTime = activationTime;
+      setReminderTime(activationTime);
+      setReminderHourInput(padTwo(activationTime.hour));
+      setReminderMinuteInput(padTwo(activationTime.minute));
     } else {
       await cancelDailyReminder();
     }
     setReminderEnabled(enabled);
+    setMealReminderPreference(enabled, `${padTwo(nextTime.hour)}:${padTwo(nextTime.minute)}`);
   }
 
   async function handleSaveReminderTime() {
@@ -560,6 +587,10 @@ export function SettingsScreen() {
     }
     const time: ReminderTime = { hour, minute };
     setReminderTime(time);
+    setMealReminderPreference(
+      preferences.mealReminderEnabled || reminderEnabled,
+      `${padTwo(hour)}:${padTwo(minute)}`
+    );
     if (reminderEnabled) {
       await scheduleDailyReminder(time);
     }
@@ -735,10 +766,11 @@ export function SettingsScreen() {
         await deactivateHealthProvider(activeHealthProvider);
       }
       await setActiveHealthProvider(provider);
+      setPreferredHealthSource(provider);
       setActiveHealthProviderState(provider);
       confirmedHealthProviderSwitchRef.current = null;
     },
-    [activeHealthProvider, deactivateHealthProvider]
+    [activeHealthProvider, deactivateHealthProvider, setPreferredHealthSource]
   );
 
   const canSwitchToHealthProvider = useCallback(
@@ -970,7 +1002,7 @@ export function SettingsScreen() {
         setDriveSignedIn(status.state !== 'signed_out');
         setDriveDiffVisible(false);
         if (status.authoritativeSide === 'remote') {
-          refreshStoresAfterCloudRestore();
+          refreshStoresAfterRestore();
         }
       } catch (error) {
         setDriveStatus({
@@ -1005,7 +1037,7 @@ export function SettingsScreen() {
         setDriveStatus(status);
         setDriveDiffVisible(false);
         if (choice === 'keep_remote' && status.state === 'synced') {
-          refreshStoresAfterCloudRestore();
+          refreshStoresAfterRestore();
         }
       } finally {
         setDriveSyncing(false);
@@ -1073,27 +1105,30 @@ export function SettingsScreen() {
   const handleGarminDisconnect = useCallback(async () => {
     await garminService.disconnect();
     await clearActiveHealthProvider('garmin');
+    setPreferredHealthSource(null);
     setActiveHealthProviderState((provider) => (provider === 'garmin' ? null : provider));
     setGarminConnected(false);
     setGarminAccessToken(null);
     setGarminLastSyncedAt(null);
     setGarminLastError(null);
-  }, [garminService]);
+  }, [garminService, setPreferredHealthSource]);
 
   const handleFitDisconnect = useCallback(async () => {
     await clearActiveHealthProvider('google_fit');
+    setPreferredHealthSource(null);
     setActiveHealthProviderState((provider) => (provider === 'google_fit' ? null : provider));
     setFitSignedIn(false);
     setFitAccessToken(null);
     setFitLastError(null);
     setManualHealthSyncMessage(null);
-  }, []);
+  }, [setPreferredHealthSource]);
 
   const handleHealthConnectDisconnect = useCallback(async () => {
     await clearActiveHealthProvider('health_connect');
+    setPreferredHealthSource(null);
     setActiveHealthProviderState((provider) => (provider === 'health_connect' ? null : provider));
     setManualHealthSyncMessage(null);
-  }, []);
+  }, [setPreferredHealthSource]);
 
   useEffect(() => {
     if (driveGoogleResponse?.type !== 'success') return;
@@ -1672,7 +1707,14 @@ export function SettingsScreen() {
                 Get a daily nudge to log your meals.
               </Text>
 
-              {reminderEnabled && (
+              {restoredReminderNeedsActivation && (
+                <Text className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                  Restored preference: {preferences.mealReminderTime}. Turn the reminder on to grant
+                  permission and schedule it on this device.
+                </Text>
+              )}
+
+              {(reminderEnabled || restoredReminderNeedsActivation) && (
                 <View className="flex-row items-center mt-1">
                   <Text className="text-sm mr-3" style={labelStyle}>
                     Time
@@ -1925,6 +1967,12 @@ export function SettingsScreen() {
             Active provider:{' '}
             {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
           </Text>
+          {!activeHealthProvider && preferences.preferredHealthSource && (
+            <Text className="text-xs text-amber-600 dark:text-amber-400 mb-4">
+              Restored preference: {healthSyncProviderLabel(preferences.preferredHealthSource)}.
+              Connect it again to authenticate and grant device permissions.
+            </Text>
+          )}
 
           {(Platform.OS === 'android' || Platform.OS === 'web') && (
             <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
