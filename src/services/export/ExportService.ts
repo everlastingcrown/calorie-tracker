@@ -34,6 +34,9 @@ const SYNCED_PREFERENCE_KEYS = [
   'theme',
   'countryCode',
   'collapsedDiarySections',
+  'mealReminderEnabled',
+  'mealReminderTime',
+  'preferredHealthSource',
 ] as const;
 
 export class ExportService {

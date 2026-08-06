@@ -52,6 +52,9 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: [],
+      mealReminderEnabled: false,
+      mealReminderTime: '20:00',
+      preferredHealthSource: null,
     });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -62,6 +65,9 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: [],
+      mealReminderEnabled: false,
+      mealReminderTime: '20:00',
+      preferredHealthSource: null,
     });
   });
 
@@ -111,6 +117,9 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['breakfast', 'exercise'],
+      mealReminderEnabled: false,
+      mealReminderTime: '20:00',
+      preferredHealthSource: null,
     });
 
     jest.resetModules();
@@ -124,6 +133,30 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['breakfast', 'exercise'],
+      mealReminderEnabled: false,
+      mealReminderTime: '20:00',
+      preferredHealthSource: null,
+    });
+  });
+
+  it('persists portable reminder intent and preferred health source', () => {
+    const { usePreferencesStore } = loadPreferencesModule();
+    usePreferencesStore.getState().loadPreferences();
+
+    usePreferencesStore.getState().setMealReminderPreference(true, '07:45');
+    usePreferencesStore.getState().setPreferredHealthSource('health_connect');
+
+    expect(usePreferencesStore.getState().preferences).toMatchObject({
+      mealReminderEnabled: true,
+      mealReminderTime: '07:45',
+      preferredHealthSource: 'health_connect',
+    });
+    expect(
+      JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
+    ).toMatchObject({
+      mealReminderEnabled: true,
+      mealReminderTime: '07:45',
+      preferredHealthSource: 'health_connect',
     });
   });
 

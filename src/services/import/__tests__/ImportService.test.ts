@@ -86,6 +86,12 @@ const validV2Backup = {
     units: 'metric',
     theme: 'dark',
     countryCode: 'GB',
+    mealReminderEnabled: 'true',
+    mealReminderTime: '07:45',
+    preferredHealthSource: 'health_connect',
+    accessToken: 'must-not-restore',
+    providerStatus: 'connected',
+    scheduledNotificationIdentifier: 'daily-meal-reminder',
   },
 };
 
@@ -186,6 +192,41 @@ describe('ImportService', () => {
         expect.stringContaining('INSERT INTO app_preferences'),
         ['theme', 'dark', expect.any(String)]
       );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['mealReminderEnabled', 'true', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['mealReminderTime', '07:45', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['preferredHealthSource', 'health_connect', expect.any(String)]
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['accessToken', expect.anything(), expect.any(String)]
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['providerStatus', expect.anything(), expect.any(String)]
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['scheduledNotificationIdentifier', expect.anything(), expect.any(String)]
+      );
+    });
+
+    it('rejects malformed portable reminder or health-source preferences', () => {
+      for (const appPreferences of [
+        { mealReminderEnabled: 'yes' },
+        { mealReminderTime: '25:00' },
+        { preferredHealthSource: 'unknown_provider' },
+      ]) {
+        const raw = service.parse(JSON.stringify({ ...validV2Backup, appPreferences }));
+        expect(() => service.importData(raw, 'overwrite')).toThrow('Invalid app preference');
+      }
     });
 
     it('propagates a mid-restore database failure so SQLite rolls back the overwrite', () => {

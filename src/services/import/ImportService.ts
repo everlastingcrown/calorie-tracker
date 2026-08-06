@@ -47,7 +47,25 @@ const SYNCED_PREFERENCE_KEYS = [
   'theme',
   'countryCode',
   'collapsedDiarySections',
+  'mealReminderEnabled',
+  'mealReminderTime',
+  'preferredHealthSource',
 ] as const;
+const REMINDER_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function isValidPortablePreference(
+  key: (typeof SYNCED_PREFERENCE_KEYS)[number],
+  value: unknown
+): value is string | null {
+  if (value === null) return true;
+  if (typeof value !== 'string') return false;
+  if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
+  if (key === 'mealReminderTime') return REMINDER_TIME_PATTERN.test(value);
+  if (key === 'preferredHealthSource') {
+    return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
+  }
+  return true;
+}
 
 function validateAppPreferences(value: unknown): Record<string, string | null> | null {
   if (value == null) return null;
@@ -59,7 +77,7 @@ function validateAppPreferences(value: unknown): Record<string, string | null> |
     SYNCED_PREFERENCE_KEYS.flatMap((key) => {
       const preference = raw[key];
       if (preference === undefined) return [];
-      if (preference !== null && typeof preference !== 'string') {
+      if (!isValidPortablePreference(key, preference)) {
         throw new Error(`Invalid app preference: ${key}`);
       }
       return [[key, preference]];

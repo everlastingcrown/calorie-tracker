@@ -185,7 +185,13 @@ describe('GoogleDriveSyncService', () => {
       targets: [{ id: 'restored-target' } as never],
       mealCombos: [{ id: 'combo-remote' } as never],
       mealComboItems: [{ id: 'combo-item-remote' } as never],
-      appPreferences: { theme: 'dark', units: 'kcal' },
+      appPreferences: {
+        theme: 'dark',
+        units: 'kcal',
+        mealReminderEnabled: 'true',
+        mealReminderTime: '07:45',
+        preferredHealthSource: 'health_connect',
+      },
     });
     const remoteFingerprint = fingerprint(remote);
     const remoteJson = envelope(remote, remoteFingerprint);
@@ -199,6 +205,11 @@ describe('GoogleDriveSyncService', () => {
     const firstStatus = await syncService.syncNow('token-1');
 
     expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(importData.mock.calls[0][0].appPreferences).toMatchObject({
+      mealReminderEnabled: 'true',
+      mealReminderTime: '07:45',
+      preferredHealthSource: 'health_connect',
+    });
     expect(firstStatus).toMatchObject({
       state: 'synced',
       authoritativeSide: 'remote',

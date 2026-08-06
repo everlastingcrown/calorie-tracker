@@ -18,7 +18,12 @@ const fixture: ExportData = {
   userProfile: { id: 'profile-1' } as never,
   mealCombos: [{ id: 'combo-1' } as never],
   mealComboItems: [{ id: 'item-1' } as never],
-  appPreferences: { theme: 'dark' },
+  appPreferences: {
+    theme: 'dark',
+    mealReminderEnabled: 'true',
+    mealReminderTime: '07:45',
+    preferredHealthSource: 'health_connect',
+  },
 };
 
 describe('portable backup transport', () => {

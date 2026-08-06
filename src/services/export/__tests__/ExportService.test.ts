@@ -96,13 +96,27 @@ describe('ExportService', () => {
   });
 
   it('includes user-facing app preferences in the backup', () => {
-    mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) => ({
-      value: params[0] === 'theme' ? 'dark' : null,
-    }));
+    mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) => {
+      const values: Record<string, string> = {
+        theme: 'dark',
+        mealReminderEnabled: 'true',
+        mealReminderTime: '07:45',
+        preferredHealthSource: 'health_connect',
+      };
+      return { value: values[params[0]] ?? null };
+    });
 
     const data = JSON.parse(new ExportService(mockDb as never).exportAsJson());
 
     expect(data.appPreferences.theme).toBe('dark');
     expect(data.appPreferences).toHaveProperty('countryCode');
+    expect(data.appPreferences).toMatchObject({
+      mealReminderEnabled: 'true',
+      mealReminderTime: '07:45',
+      preferredHealthSource: 'health_connect',
+    });
+    expect(data.appPreferences).not.toHaveProperty('accessToken');
+    expect(data.appPreferences).not.toHaveProperty('providerStatus');
+    expect(data.appPreferences).not.toHaveProperty('scheduledNotificationIdentifier');
   });
 });
