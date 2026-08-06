@@ -252,6 +252,17 @@ describe('FoodRepository', () => {
     });
   });
 
+  describe('findAllPortable', () => {
+    it('queries only user-created and quick-add food records', () => {
+      (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+
+      expect(repo.findAllPortable()).toEqual([]);
+      expect(mockDb.getAllSync).toHaveBeenCalledWith(
+        "SELECT * FROM foods WHERE source IN ('user', 'quick_add') ORDER BY name ASC"
+      );
+    });
+  });
+
   describe('search', () => {
     it('searches the FTS index with limit and offset', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([

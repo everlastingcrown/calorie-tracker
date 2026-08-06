@@ -2,6 +2,8 @@ import { ExportService } from '../ExportService';
 
 const mockFoodRepository = {
   findAllIncludingQuickAdd: jest.fn(),
+  findAllPortable: jest.fn(),
+  findByIds: jest.fn(),
 };
 const mockDiaryRepository = {
   findAll: jest.fn(),
@@ -19,8 +21,9 @@ const mockMealComboRepository = {
   findAll: jest.fn(),
   findAllItems: jest.fn(),
 };
-const mockDb: { getFirstSync: jest.Mock } = {
+const mockDb: { getFirstSync: jest.Mock; getAllSync: jest.Mock } = {
   getFirstSync: jest.fn(() => null),
+  getAllSync: jest.fn(() => []),
 };
 
 jest.mock('@/db/repositories/FoodRepository', () => ({
@@ -59,6 +62,19 @@ describe('ExportService', () => {
         createdAt: '2026-05-22T00:00:00.000Z',
       },
     ]);
+    mockFoodRepository.findAllPortable.mockReturnValue([
+      {
+        id: 'custom-food',
+        name: 'Custom food',
+        source: 'user',
+      },
+      {
+        id: 'quick-food',
+        name: 'Quick add',
+        source: 'quick_add',
+      },
+    ]);
+    mockFoodRepository.findByIds.mockReturnValue([]);
     mockDiaryRepository.findAll.mockReturnValue([]);
     mockBurnRepository.findAll.mockReturnValue([
       {
@@ -76,13 +92,51 @@ describe('ExportService', () => {
     mockMealComboRepository.findAllItems.mockReturnValue([]);
   });
 
-  it('exports all food rows, including quick-add foods referenced by diary entries', () => {
+  it('exports only user-owned food rows', () => {
     const service = new ExportService(mockDb as never);
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(mockFoodRepository.findAllIncludingQuickAdd).toHaveBeenCalled();
-    expect(data.foods).toEqual(mockFoodRepository.findAllIncludingQuickAdd.mock.results[0].value);
+    expect(mockFoodRepository.findAllPortable).toHaveBeenCalled();
+    expect(data.foods).toEqual(mockFoodRepository.findAllPortable.mock.results[0].value);
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
+  });
+
+  it('exports database foods as source references instead of full records', () => {
+    mockDiaryRepository.findAll.mockReturnValue([
+      { id: 'entry-1', foodId: 'branded-food' },
+      { id: 'entry-2', foodId: 'seed-food' },
+    ]);
+    mockFoodRepository.findByIds.mockReturnValue([
+      {
+        id: 'branded-food',
+        source: 'branded_database',
+        countryCode: 'GB',
+      },
+      { id: 'seed-food', source: 'usda', countryCode: 'US' },
+    ]);
+    mockDb.getAllSync.mockReturnValue([
+      { id: 'off-gb-2026', country_code: 'GB', country_name: 'United Kingdom' },
+    ]);
+    mockDb.getFirstSync.mockImplementation((sql: string) =>
+      sql.includes('foods_seed_schema_version') ? { value: 'seed-2026-08' } : null
+    );
+
+    const data = new ExportService(mockDb as never).exportData();
+
+    expect(data.foods).toEqual(mockFoodRepository.findAllPortable.mock.results[0].value);
+    expect(data.foodReferences).toEqual([
+      expect.objectContaining({
+        foodId: 'branded-food',
+        databaseId: 'off-gb-2026',
+        sourceType: 'branded_database',
+      }),
+      expect.objectContaining({
+        foodId: 'seed-food',
+        databaseId: 'food-seed:seed-2026-08',
+        sourceType: 'bundled_seed',
+      }),
+    ]);
   });
 
   it('exports manual burn entries', () => {
@@ -90,7 +144,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
   });
