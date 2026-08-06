@@ -17,6 +17,17 @@ jest.mock('expo-file-system', () => ({
   File: jest.fn(),
 }));
 
+jest.mock('expo-crypto', () => {
+  const { createHash } = jest.requireActual<typeof import('node:crypto')>('node:crypto');
+  return {
+    CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+    digest: jest.fn(async (_algorithm: string, input: Uint8Array) => {
+      const hash = createHash('sha256').update(input).digest();
+      return Uint8Array.from(hash).buffer;
+    }),
+  };
+});
+
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: null,
   createDownloadResumable: jest.fn(),

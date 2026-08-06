@@ -9,7 +9,7 @@ import { decompressFoodSeedText, type FoodSeedCompression } from '../food-seed/c
 import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
-import { sha256HexBytes } from './sha256';
+import { matchesSha256 } from './nativeSha256';
 import { normalizeFoodQuality } from '@/utils/foodQuality';
 import {
   isInstallDiagnosticsEnabled,
@@ -922,10 +922,11 @@ export class BrandedFoodDatabaseService {
       });
       await waitForNextFrame();
 
-      await timeStage('checksum', () => {
+      await timeStage('checksum', async () => {
         throwIfInstallCancelled(signal);
-        const actualHash = sha256HexBytes(bytes);
-        if (actualHash.toLowerCase() !== item.sha256.toLowerCase()) {
+        const matches = await matchesSha256(bytes, item.sha256);
+        throwIfInstallCancelled(signal);
+        if (!matches) {
           throw new Error('Downloaded database did not match its manifest hash.');
         }
       });
