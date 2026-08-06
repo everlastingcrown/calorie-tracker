@@ -70,3 +70,10 @@ export async function getExistingGoogleNativeAccessToken(
   const tokens = await GoogleSignin.getTokens();
   return tokens.accessToken ? { accessToken: tokens.accessToken } : null;
 }
+
+export async function signOutGoogleNative(
+  platform: typeof Platform.OS = Platform.OS
+): Promise<void> {
+  if (platform === 'web') return;
+  await GoogleSignin.signOut();
+}
