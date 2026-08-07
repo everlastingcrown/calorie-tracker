@@ -280,3 +280,19 @@ metadata.
 The old write spans cannot identify SQLite as the next tuning target because they include time awaiting
 normalization. Use the new `totalProcessingMs`, `normalization`, and SQLite-only `sqliteWrites` medians
 from the same frozen HK and AU assets before choosing the next performance lever.
+
+## Bind-buffer micro-benchmark
+
+FIT-1012 includes a local micro-benchmark for the JavaScript bind construction that precedes each
+SQLite call. It uses the frozen Australia row count (58,660), the unchanged 40-row batch size, and 21
+food columns. Run it with:
+
+```sh
+npm run benchmark:branded-food-bind-buffer
+```
+
+The benchmark compares the previous `slice()` plus per-row array plus `flatMap()` path with direct
+indexed writes into one reused 840-slot buffer. It reports median construction time over 25 runs and
+the transient arrays explicitly created by each implementation. This isolates JavaScript bind
+construction; use the Android procedure above to measure SQLite bridge, FTS, PSS, and end-to-end
+effects.
