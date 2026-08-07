@@ -201,4 +201,23 @@ describe('BurnRepository', () => {
       ['health-google-fit-2026-04-08']
     );
   });
+
+  it('returns deleted health burn entry tombstones', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([
+      {
+        id: 'health-google-fit-2026-04-08',
+        deleted_at: '2026-04-08T13:00:00.000Z',
+      },
+    ]);
+
+    expect(repo.findAllDeletedHealthEntries()).toEqual([
+      {
+        id: 'health-google-fit-2026-04-08',
+        deletedAt: '2026-04-08T13:00:00.000Z',
+      },
+    ]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining('SELECT id, deleted_at FROM deleted_health_burn_entries')
+    );
+  });
 });

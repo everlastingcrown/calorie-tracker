@@ -24,11 +24,12 @@ const now = new Date('2026-08-03T12:00:00.000Z');
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-03T10:00:00.000Z',
-    version: 4,
+    version: 5,
     foods: [],
     foodReferences: [],
     diaryEntries: [],
     burnEntries: [],
+    deletedHealthBurnEntries: [],
     targets: [],
     userProfile: null,
     mealCombos: [],
@@ -284,6 +285,30 @@ describe('GoogleDriveSyncService', () => {
     const status = await service().syncNow('token-1');
 
     expect(status.state).toBe('conflict');
+    expect(importData).not.toHaveBeenCalled();
+  });
+
+  it('keeps the conflict safeguard when local content is only a health deletion', async () => {
+    local = backup({
+      deletedHealthBurnEntries: [
+        { id: 'health-connect-deleted', deletedAt: '2026-08-03T09:00:00.000Z' },
+      ],
+    });
+    const remote = backup({ diaryEntries: [{ id: 'entry-remote' } as never] });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({ text: jest.fn().mockResolvedValue(envelope(remote, 'remote-fingerprint')) })
+      );
+
+    const status = await service().syncNow('token-1');
+
+    expect(status.state).toBe('conflict');
+    expect(status.conflict?.differences.map((item) => item.label)).toContain(
+      'Deleted health entries'
+    );
     expect(importData).not.toHaveBeenCalled();
   });
 

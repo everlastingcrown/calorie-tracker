@@ -10,6 +10,7 @@ const mockDiaryRepository = {
 };
 const mockBurnRepository = {
   findAll: jest.fn(),
+  findAllDeletedHealthEntries: jest.fn(),
 };
 const mockTargetsRepository = {
   findAll: jest.fn(),
@@ -86,6 +87,12 @@ describe('ExportService', () => {
         createdAt: '2026-05-22T07:00:00.000Z',
       },
     ]);
+    mockBurnRepository.findAllDeletedHealthEntries.mockReturnValue([
+      {
+        id: 'health-google-fit-2026-05-21',
+        deletedAt: '2026-05-22T08:00:00.000Z',
+      },
+    ]);
     mockTargetsRepository.findAll.mockReturnValue([]);
     mockUserProfileRepository.find.mockReturnValue(null);
     mockMealComboRepository.findAll.mockReturnValue([]);
@@ -144,9 +151,12 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
+    expect(data.deletedHealthBurnEntries).toEqual(
+      mockBurnRepository.findAllDeletedHealthEntries.mock.results[0].value
+    );
   });
 
   it('includes user-facing app preferences in the backup', () => {

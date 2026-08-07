@@ -284,6 +284,11 @@ function buildDiff(local: ExportData, remote: ExportData): GoogleDriveDiffItem[]
     ['Diary entries', local.diaryEntries ?? [], remote.diaryEntries ?? []],
     ['Burn entries', local.burnEntries ?? [], remote.burnEntries ?? []],
     [
+      'Deleted health entries',
+      local.deletedHealthBurnEntries ?? [],
+      remote.deletedHealthBurnEntries ?? [],
+    ],
+    [
       'Custom foods',
       (local.foods ?? []).filter((food) => food.source === 'user'),
       (remote.foods ?? []).filter((food) => food.source === 'user'),
@@ -315,6 +320,7 @@ function hasLocalContentToProtect(data: ExportData): boolean {
   return (
     (data.diaryEntries?.length ?? 0) > 0 ||
     (data.burnEntries?.length ?? 0) > 0 ||
+    (data.deletedHealthBurnEntries?.length ?? 0) > 0 ||
     (data.mealCombos?.length ?? 0) > 0 ||
     (data.mealComboItems?.length ?? 0) > 0 ||
     (data.foods ?? []).some((food) => food.source === 'user' || food.source === 'quick_add')

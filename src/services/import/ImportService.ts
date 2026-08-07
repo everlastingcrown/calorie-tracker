@@ -14,6 +14,10 @@ import type {
   MealCombo,
   MealComboItem,
   ServingUnit,
+  DeletedHealthBurnEntry,
+  FoodQuality,
+  FoodServingSize,
+  HealthSyncDetail,
 } from '@/types';
 import type { FoodReference, FoodReferenceSourceType } from '@/services/export/ExportService';
 
@@ -23,6 +27,7 @@ export interface ImportResult {
   foodsImported: number;
   diaryEntriesImported: number;
   burnEntriesImported: number;
+  deletedHealthBurnEntriesImported: number;
   targetsImported: number;
   userProfileImported: number;
   mealCombosImported: number;
@@ -36,6 +41,7 @@ export interface RawExport {
   foodReferences?: unknown;
   diaryEntries?: unknown;
   burnEntries?: unknown;
+  deletedHealthBurnEntries?: unknown;
   targets?: unknown;
   userProfile?: unknown;
   mealCombos?: unknown;
@@ -162,6 +168,12 @@ const FOOD_SOURCES = [
 ] as const;
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const UNIT_TYPES = ['metric', 'imperial'] as const;
+const FOOD_QUALITIES: FoodQuality[] = ['high', 'medium', 'low'];
+const BURN_ENTRY_SOURCE_TYPES: NonNullable<BurnEntry['sourceType']>[] = [
+  'manual',
+  'synced_active_calories',
+  'synced_total_calories',
+];
 const SERVING_UNITS: ServingUnit[] = [
   'g',
   'serving',
@@ -218,6 +230,38 @@ function validateServingWeights(value: unknown): Food['servingWeightsG'] {
   return Object.keys(weights).length ? weights : null;
 }
 
+function validateServingSizes(value: unknown): Food['servingSizes'] {
+  if (value == null) return null;
+  if (!Array.isArray(value)) throw new Error('Invalid food serving sizes');
+  return value.map((item): FoodServingSize => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      throw new Error('Invalid food serving size');
+    }
+    const serving = item as Record<string, unknown>;
+    if (
+      !isPositiveNumber(serving.grams) ||
+      !isPositiveNumber(serving.quantity) ||
+      !isNullOrString(serving.unit) ||
+      !isString(serving.description) ||
+      (serving.source !== undefined && !isString(serving.source)) ||
+      (serving.quality !== undefined && !FOOD_QUALITIES.includes(serving.quality as FoodQuality)) ||
+      (serving.confidence !== undefined &&
+        (!isNumber(serving.confidence) || serving.confidence < 0 || serving.confidence > 1))
+    ) {
+      throw new Error('Invalid food serving size');
+    }
+    return {
+      grams: serving.grams,
+      quantity: serving.quantity,
+      unit: serving.unit,
+      description: serving.description,
+      ...(serving.source !== undefined ? { source: serving.source } : {}),
+      ...(serving.quality !== undefined ? { quality: serving.quality as FoodQuality } : {}),
+      ...(serving.confidence !== undefined ? { confidence: serving.confidence } : {}),
+    };
+  });
+}
+
 function validateFood(item: unknown): Food {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid food record');
   const f = item as Record<string, unknown>;
@@ -238,6 +282,21 @@ function validateFood(item: unknown): Food {
   if (f.servingQuantity != null && !isPositiveNumber(f.servingQuantity)) {
     throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
   }
+  if (f.quality != null && !FOOD_QUALITIES.includes(f.quality as FoodQuality)) {
+    throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+  }
+  for (const field of ['countryCode', 'brandName', 'imageUrl', 'license'] as const) {
+    if (f[field] !== undefined && !isNullOrString(f[field])) {
+      throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+    }
+  }
+  if (
+    f.sourceUpdatedAt !== undefined &&
+    f.sourceUpdatedAt !== null &&
+    !isIsoTimestamp(f.sourceUpdatedAt)
+  ) {
+    throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+  }
   const servingQuantity = f.servingQuantity ?? f.servingSizeG;
   return {
     id: f.id,
@@ -246,6 +305,7 @@ function validateFood(item: unknown): Food {
     proteinPer100g: f.proteinPer100g,
     carbsPer100g: f.carbsPer100g,
     fatPer100g: f.fatPer100g,
+    quality: (f.quality as FoodQuality | null | undefined) ?? null,
     servingSizeG: f.servingSizeG,
     servingQuantity,
     servingUnit: SERVING_UNITS.includes(f.servingUnit as ServingUnit)
@@ -253,8 +313,14 @@ function validateFood(item: unknown): Food {
       : 'g',
     servingDescription: isNullOrString(f.servingDescription) ? f.servingDescription : null,
     servingWeightsG: validateServingWeights(f.servingWeightsG),
+    servingSizes: validateServingSizes(f.servingSizes),
     barcode: f.barcode,
     source: f.source as Food['source'],
+    countryCode: (f.countryCode as string | null | undefined) ?? null,
+    brandName: (f.brandName as string | null | undefined) ?? null,
+    imageUrl: (f.imageUrl as string | null | undefined) ?? null,
+    license: (f.license as string | null | undefined) ?? null,
+    sourceUpdatedAt: (f.sourceUpdatedAt as string | null | undefined) ?? null,
     createdAt: f.createdAt,
   };
 }
@@ -302,6 +368,52 @@ function validateBurnEntry(item: unknown): BurnEntry {
   ) {
     throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
   }
+  if (
+    (e.sourceType !== undefined &&
+      !BURN_ENTRY_SOURCE_TYPES.includes(e.sourceType as NonNullable<BurnEntry['sourceType']>)) ||
+    (e.syncedAt !== undefined && e.syncedAt !== null && !isIsoTimestamp(e.syncedAt)) ||
+    (e.sourceName !== undefined && !isNullOrString(e.sourceName))
+  ) {
+    throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
+  }
+  let syncDetails: HealthSyncDetail[] | undefined;
+  if (e.syncDetails !== undefined) {
+    if (!Array.isArray(e.syncDetails)) {
+      throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
+    }
+    syncDetails = e.syncDetails.map((item) => {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+        throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
+      }
+      const detail = item as Record<string, unknown>;
+      if (
+        !isString(detail.recordType) ||
+        !['startTime', 'endTime', 'modifiedAt'].every(
+          (key) => detail[key] === undefined || detail[key] === null || isIsoTimestamp(detail[key])
+        ) ||
+        (detail.source !== undefined && !isNullOrString(detail.source)) ||
+        (detail.calories !== undefined &&
+          detail.calories !== null &&
+          !isNonnegativeNumber(detail.calories)) ||
+        (detail.usedInImport !== undefined && typeof detail.usedInImport !== 'boolean')
+      ) {
+        throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
+      }
+      return {
+        recordType: detail.recordType,
+        ...(detail.startTime !== undefined ? { startTime: detail.startTime as string | null } : {}),
+        ...(detail.endTime !== undefined ? { endTime: detail.endTime as string | null } : {}),
+        ...(detail.calories !== undefined ? { calories: detail.calories as number | null } : {}),
+        ...(detail.source !== undefined ? { source: detail.source as string | null } : {}),
+        ...(detail.modifiedAt !== undefined
+          ? { modifiedAt: detail.modifiedAt as string | null }
+          : {}),
+        ...(detail.usedInImport !== undefined
+          ? { usedInImport: detail.usedInImport as boolean }
+          : {}),
+      };
+    });
+  }
   return {
     id: e.id,
     name: e.name,
@@ -309,7 +421,22 @@ function validateBurnEntry(item: unknown): BurnEntry {
     durationMinutes: e.durationMinutes,
     caloriesBurned: e.caloriesBurned,
     createdAt: e.createdAt,
+    sourceType: (e.sourceType as BurnEntry['sourceType']) ?? 'manual',
+    syncedAt: (e.syncedAt as string | null | undefined) ?? null,
+    sourceName: (e.sourceName as string | null | undefined) ?? null,
+    ...(syncDetails !== undefined ? { syncDetails } : {}),
   };
+}
+
+function validateDeletedHealthBurnEntry(item: unknown): DeletedHealthBurnEntry {
+  if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+    throw new Error('Invalid deleted health burn entry');
+  }
+  const tombstone = item as Record<string, unknown>;
+  if (!isString(tombstone.id) || !isIsoTimestamp(tombstone.deletedAt)) {
+    throw new Error(`Invalid deleted health burn entry: ${String(tombstone.id ?? '?')}`);
+  }
+  return { id: tombstone.id, deletedAt: tombstone.deletedAt };
 }
 
 function validateTarget(item: unknown): Target {
@@ -322,6 +449,7 @@ function validateTarget(item: unknown): Target {
   if (
     !isString(t.id) ||
     !isPositiveNumber(t.calories) ||
+    (t.maintenanceCalories !== undefined && !isNullOrPositiveNumber(t.maintenanceCalories)) ||
     (t.macroTargetMode !== undefined &&
       t.macroTargetMode !== 'grams' &&
       t.macroTargetMode !== 'percentage') ||
@@ -350,6 +478,7 @@ function validateTarget(item: unknown): Target {
     proteinPercent: proteinPercent as number | null,
     carbsPercent: carbsPercent as number | null,
     fatPercent: fatPercent as number | null,
+    maintenanceCalories: (t.maintenanceCalories as number | null | undefined) ?? null,
     effectiveFrom: t.effectiveFrom,
   };
 }
@@ -472,7 +601,7 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
+    if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) {
       throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
     }
     return parsed as RawExport;
@@ -483,6 +612,10 @@ export class ImportService {
     const foodReferences = validateArray(raw.foodReferences, validateFoodReference);
     const diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
     const burnEntries = validateArray(raw.burnEntries, validateBurnEntry);
+    const deletedHealthBurnEntries = validateArray(
+      raw.deletedHealthBurnEntries,
+      validateDeletedHealthBurnEntry
+    );
     const targets = validateArray(raw.targets, validateTarget);
     const userProfile = raw.userProfile != null ? validateUserProfile(raw.userProfile) : null;
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
@@ -490,10 +623,10 @@ export class ImportService {
     const appPreferences = validateAppPreferences(raw.appPreferences);
 
     if (
-      raw.version === 4 &&
+      raw.version >= 4 &&
       foods.some((food) => food.source !== 'user' && food.source !== 'quick_add')
     ) {
-      throw new Error('Version 4 backups may only contain user-created food records.');
+      throw new Error('Version 4 and later backups may only contain user-created food records.');
     }
     this.assertFoodReferencesAvailable(
       [...diaryEntries.map((entry) => entry.foodId), ...mealComboItems.map((item) => item.foodId)],
@@ -506,6 +639,7 @@ export class ImportService {
       foodsImported: 0,
       diaryEntriesImported: 0,
       burnEntriesImported: 0,
+      deletedHealthBurnEntriesImported: 0,
       targetsImported: 0,
       userProfileImported: 0,
       mealCombosImported: 0,
@@ -542,6 +676,15 @@ export class ImportService {
         insert(
           () => this.burnRepo.create(entry),
           () => result.burnEntriesImported++
+        );
+      }
+      for (const tombstone of deletedHealthBurnEntries) {
+        insert(
+          () => {
+            this.burnRepo.delete(tombstone.id);
+            this.burnRepo.markHealthEntryDeleted(tombstone.id, tombstone.deletedAt);
+          },
+          () => result.deletedHealthBurnEntriesImported++
         );
       }
       for (const target of targets) {
@@ -583,7 +726,7 @@ export class ImportService {
       // clearAll + inserts are atomic: if any insert fails after the delete,
       // the transaction rolls back and the user's data is restored.
       this.db.withTransactionSync(() => {
-        this.clearAll(raw.version >= 4);
+        this.clearAll(raw.version >= 4, raw.version >= 5);
         // Unlike merge mode, an overwrite must fail closed. Let any database error escape the
         // callback so SQLite rolls the whole restore back instead of committing a partial copy.
         insertAll(false);
@@ -633,11 +776,14 @@ export class ImportService {
     throw new MissingFoodSourcesError([...grouped.values()]);
   }
 
-  private clearAll(preserveDatabaseFoods: boolean): void {
+  private clearAll(preserveDatabaseFoods: boolean, replaceDeletedHealthEntries: boolean): void {
     this.db.runSync('DELETE FROM meal_combo_items');
     this.db.runSync('DELETE FROM meal_combos');
     this.db.runSync('DELETE FROM diary_entries');
     this.db.runSync('DELETE FROM burn_entries');
+    if (replaceDeletedHealthEntries) {
+      this.db.runSync('DELETE FROM deleted_health_burn_entries');
+    }
     this.db.runSync(
       preserveDatabaseFoods
         ? "DELETE FROM foods WHERE source IN ('user', 'quick_add')"

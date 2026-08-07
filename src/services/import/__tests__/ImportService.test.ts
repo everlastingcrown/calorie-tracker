@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { BurnRepository } from '@/db/repositories/BurnRepository';
 import { ImportService, MissingFoodSourcesError } from '../ImportService';
 
 const mockDb = {
@@ -134,6 +135,13 @@ describe('ImportService', () => {
       expect(raw.version).toBe(4);
     });
 
+    it('accepts a v5 backup with health deletion tombstones', () => {
+      const raw = service.parse(
+        JSON.stringify({ ...validV2Backup, version: 5, deletedHealthBurnEntries: [] })
+      );
+      expect(raw.version).toBe(5);
+    });
+
     it('throws on invalid JSON', () => {
       expect(() => service.parse('not json')).toThrow('not valid JSON');
     });
@@ -209,6 +217,141 @@ describe('ImportService', () => {
         "DELETE FROM foods WHERE source IN ('user', 'quick_add')"
       );
       expect(mockDb.runSync).not.toHaveBeenCalledWith('DELETE FROM foods');
+      expect(mockDb.runSync).not.toHaveBeenCalledWith('DELETE FROM deleted_health_burn_entries');
+    });
+
+    it('round-trips every persisted user-owned field and health deletion tombstone', () => {
+      const tombstones = new Map<string, string>();
+      (mockDb.runSync as jest.Mock).mockImplementation((sql: string, params?: unknown[]) => {
+        if (sql.includes('INSERT OR REPLACE INTO deleted_health_burn_entries')) {
+          tombstones.set(params?.[0] as string, params?.[1] as string);
+        } else if (sql.includes('DELETE FROM deleted_health_burn_entries WHERE id')) {
+          tombstones.delete(params?.[0] as string);
+        } else if (sql === 'DELETE FROM deleted_health_burn_entries') {
+          tombstones.clear();
+        }
+      });
+      (mockDb.getFirstSync as jest.Mock).mockImplementation((sql: string, params?: unknown[]) =>
+        sql.includes('SELECT id FROM deleted_health_burn_entries') &&
+        tombstones.has(params?.[0] as string)
+          ? { id: params?.[0] }
+          : null
+      );
+      const food = {
+        ...validV2Backup.foods[0],
+        quality: 'high',
+        servingQuantity: 2,
+        servingUnit: 'cup',
+        servingDescription: '2 cups',
+        servingWeightsG: { cup: 125, tbsp: 8 },
+        servingSizes: [
+          {
+            grams: 250,
+            quantity: 2,
+            unit: 'cup',
+            description: '2 cups',
+            source: 'user',
+            quality: 'high',
+            confidence: 0.95,
+          },
+        ],
+        countryCode: 'GB',
+        brandName: 'Home recipe',
+        imageUrl: 'https://example.test/custom-food.jpg',
+        license: 'CC-BY-4.0',
+        sourceUpdatedAt: '2026-05-02T08:30:00.000Z',
+      };
+      const burnEntry = {
+        ...validV2Backup.burnEntries[0],
+        sourceType: 'synced_total_calories',
+        syncedAt: '2026-05-01T19:00:00.000Z',
+        sourceName: 'Health Connect',
+        syncDetails: [
+          {
+            recordType: 'TotalCaloriesBurnedRecord',
+            startTime: '2026-05-01T00:00:00.000Z',
+            endTime: '2026-05-01T18:30:00.000Z',
+            calories: 2160,
+            source: 'com.example.health',
+            modifiedAt: '2026-05-01T18:45:00.000Z',
+            usedInImport: true,
+          },
+        ],
+      };
+      const target = { ...validV2Backup.targets[0], maintenanceCalories: 2450 };
+      const deletedHealthBurnEntry = {
+        id: 'health-connect-deleted-2026-04-30',
+        deletedAt: '2026-05-01T20:00:00.000Z',
+      };
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          version: 5,
+          foods: [food],
+          diaryEntries: [],
+          mealComboItems: [],
+          burnEntries: [burnEntry],
+          deletedHealthBurnEntries: [deletedHealthBurnEntry],
+          targets: [target],
+          foodReferences: [],
+        })
+      );
+
+      const result = service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'), [
+        food.id,
+        food.name,
+        food.caloriesPer100g,
+        food.proteinPer100g,
+        food.carbsPer100g,
+        food.fatPer100g,
+        food.quality,
+        food.servingSizeG,
+        food.servingQuantity,
+        food.servingUnit,
+        food.servingDescription,
+        JSON.stringify(food.servingWeightsG),
+        JSON.stringify(food.servingSizes),
+        food.barcode,
+        food.source,
+        food.countryCode,
+        food.brandName,
+        food.imageUrl,
+        food.license,
+        food.sourceUpdatedAt,
+        food.createdAt,
+      ]);
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO burn_entries'),
+        [
+          burnEntry.id,
+          burnEntry.name,
+          burnEntry.date,
+          burnEntry.durationMinutes,
+          burnEntry.caloriesBurned,
+          burnEntry.createdAt,
+          burnEntry.sourceType,
+          burnEntry.syncedAt,
+          burnEntry.sourceName,
+          JSON.stringify(burnEntry.syncDetails),
+        ]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
+        target.id,
+        target.calories,
+        target.maintenanceCalories,
+        'grams',
+        target.proteinG,
+        target.carbsG,
+        target.fatG,
+        null,
+        null,
+        null,
+        target.effectiveFrom,
+      ]);
+      expect(result.deletedHealthBurnEntriesImported).toBe(1);
+      expect(new BurnRepository(mockDb).isHealthEntryDeleted(deletedHealthBurnEntry.id)).toBe(true);
     });
 
     it('fails before the transaction when a referenced branded database is missing', () => {
