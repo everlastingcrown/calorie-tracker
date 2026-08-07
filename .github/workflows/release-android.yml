@@ -9,8 +9,8 @@ on:
       - '.github/workflows/release-android.yml'
       - 'app.json'
       - 'app.config.*'
-      - 'package.json'
-      - 'package-lock.json'
+      #- 'package.json'
+      #- 'package-lock.json'
       - 'scripts/resolveAndroidReleaseTag.js'
       - 'scripts/withAndroidReleaseSigning.js'
   workflow_dispatch:
