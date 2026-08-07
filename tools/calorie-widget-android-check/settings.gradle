@@ -32,3 +32,6 @@ project(":expo-modules-core").projectDir = file("../../node_modules/expo-modules
 
 include ":calorie-widget"
 project(":calorie-widget").projectDir = file("../../modules/calorie-widget/android")
+
+include ":branded-food-database"
+project(":branded-food-database").projectDir = file("../../modules/branded-food-database/android")

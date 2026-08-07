@@ -10,6 +10,7 @@ import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { matchesSha256 } from './nativeSha256';
+import { decompressGzipFileNative } from './nativeGzip';
 import { normalizeBrandedFood } from './brandedFoodNormalizer';
 import {
   isInstallDiagnosticsEnabled,
@@ -143,6 +144,7 @@ interface DownloadBytesResult {
   receivedBytes: number;
   expectedBytes: number | null;
   fileReadMs: number;
+  fileUri?: string;
 }
 
 export class BrandedFoodDatabaseInstallCancelledError extends Error {
@@ -567,12 +569,11 @@ async function downloadBytesWithFileSystem(
     throwIfInstallCancelled(signal);
     const receivedBytes = bytes.byteLength;
     onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
-    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs };
+    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs, fileUri };
   } catch (error) {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
     throwIfInstallCancelled(signal);
     throw error;
-  } finally {
-    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
   }
 }
 
@@ -666,6 +667,7 @@ export class BrandedFoodDatabaseService {
       if (!commitStarted) abortController.abort();
     };
     let appStateSubscription: { remove: () => void } | null = null;
+    const temporaryFileUris = new Set<string>();
     const signal = abortController.signal;
     let activeStage: BrandedFoodDatabaseDiagnosticStage = 'download';
     let diagnosticsReported = false;
@@ -786,6 +788,7 @@ export class BrandedFoodDatabaseService {
         throw new Error(`Could not download ${item.countryName} database.`);
       }
       diagnostics.durationsMs.fileRead = download.fileReadMs;
+      if (download.fileUri) temporaryFileUris.add(download.fileUri);
       diagnostics.durationsMs.download =
         (diagnostics.durationsMs.download ?? 0) - download.fileReadMs;
       const processingStartedAt = this.nowMs();
@@ -821,10 +824,27 @@ export class BrandedFoodDatabaseService {
       await waitForNextFrame();
       const compression: FoodSeedCompression =
         item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
-      let text: string | undefined = await timeStage('decompression', () => {
+      let text: string | undefined;
+      const nativeDecompression =
+        compression === 'gzip' && download.fileUri
+          ? await timeStage('decompression', () =>
+              decompressGzipFileNative(download.fileUri as string, this.maxDownloadBytes, signal)
+            )
+          : null;
+      if (nativeDecompression) {
+        temporaryFileUris.add(nativeDecompression.uri);
         throwIfInstallCancelled(signal);
-        return decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
-      });
+        const decompressedReadStartedAt = this.nowMs();
+        text = await new File(nativeDecompression.uri).text();
+        diagnostics.durationsMs.fileRead =
+          (diagnostics.durationsMs.fileRead ?? 0) + (this.nowMs() - decompressedReadStartedAt);
+        throwIfInstallCancelled(signal);
+      } else {
+        text = await timeStage('decompression', () => {
+          throwIfInstallCancelled(signal);
+          return decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
+        });
+      }
       bytes = new Uint8Array(0);
       download.bytes = bytes;
 
@@ -920,6 +940,11 @@ export class BrandedFoodDatabaseService {
     } finally {
       requestedSignal?.removeEventListener('abort', forwardCancellation);
       appStateSubscription?.remove();
+      await Promise.all(
+        [...temporaryFileUris].map((uri) =>
+          FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined)
+        )
+      );
       releaseMutation();
     }
   }

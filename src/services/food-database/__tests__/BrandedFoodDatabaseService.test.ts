@@ -920,6 +920,12 @@ describe('BrandedFoodDatabaseService', () => {
     const createDownloadResumable = jest.fn();
     const readAsStringAsync = jest.fn();
     const deleteAsync = jest.fn(async () => undefined);
+    const compressedPayload = Uint8Array.from(gzipSync(databasePayload));
+    const decompressedUri = 'file:///cache/branded-food-decompressed.json';
+    const decompressGzip = jest.fn(async () => ({
+      uri: decompressedUri,
+      byteLength: databasePayload.length,
+    }));
     jest.doMock('react-native', () => ({
       Platform: { OS: 'android' },
       AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
@@ -931,9 +937,16 @@ describe('BrandedFoodDatabaseService', () => {
       deleteAsync,
       getFreeDiskStorageAsync: jest.fn(async () => 10_000_000_000),
     }));
-    const bytes = jest.fn(async () => new TextEncoder().encode(databasePayload));
+    const bytes = jest.fn(async () => compressedPayload);
+    const text = jest.fn(async () => databasePayload);
     jest.doMock('expo-file-system', () => ({
-      File: jest.fn(() => ({ bytes })),
+      File: jest.fn((uri: string) => (uri === decompressedUri ? { text } : { bytes })),
+    }));
+    jest.doMock('expo-modules-core', () => ({
+      requireNativeModule: jest.fn(() => ({
+        decompressGzip,
+        cancelGzipDecompression: jest.fn(),
+      })),
     }));
     jest.doMock('@/db/repositories/BrandedFoodDatabaseRepository', () => ({
       BrandedFoodDatabaseRepository: jest.fn(),
@@ -950,16 +963,16 @@ describe('BrandedFoodDatabaseService', () => {
         downloadAsync: async () => {
           callback?.({
             totalBytesWritten: 20,
-            totalBytesExpectedToWrite: databasePayload.length,
+            totalBytesExpectedToWrite: compressedPayload.length,
           });
           callback?.({
-            totalBytesWritten: databasePayload.length,
-            totalBytesExpectedToWrite: databasePayload.length,
+            totalBytesWritten: compressedPayload.length,
+            totalBytesExpectedToWrite: compressedPayload.length,
           });
           return {
             uri: fileUri,
             status: 200,
-            headers: { 'content-length': String(databasePayload.length) },
+            headers: { 'content-length': String(compressedPayload.length) },
             md5: null,
           };
         },
@@ -977,8 +990,9 @@ describe('BrandedFoodDatabaseService', () => {
         countryName: 'United States',
         version: '2026-06',
         foodCount: 1,
-        url: 'https://example.com/us.json',
-        sha256: sha256Hex(databasePayload),
+        url: 'https://example.com/us.json.gz',
+        sha256: sha256HexBytes(compressedPayload),
+        compression: 'gzip',
         source: 'Open Food Facts',
         license: 'ODbL 1.0',
       },
@@ -988,12 +1002,12 @@ describe('BrandedFoodDatabaseService', () => {
     expect(progress).toHaveBeenCalledWith({
       stage: 'downloading',
       receivedBytes: 20,
-      totalBytes: databasePayload.length,
+      totalBytes: compressedPayload.length,
     });
     expect(progress).toHaveBeenCalledWith({
       stage: 'downloading',
-      receivedBytes: databasePayload.length,
-      totalBytes: databasePayload.length,
+      receivedBytes: compressedPayload.length,
+      totalBytes: compressedPayload.length,
     });
     expect(progress).toHaveBeenCalledWith({ stage: 'processing' });
     const processingCallIndex = progress.mock.calls.findIndex(
@@ -1008,10 +1022,19 @@ describe('BrandedFoodDatabaseService', () => {
       idempotent: true,
     });
     expect(bytes).toHaveBeenCalledTimes(1);
+    expect(decompressGzip).toHaveBeenCalledWith(
+      expect.stringContaining('branded-food-'),
+      300 * 1024 * 1024,
+      expect.any(String)
+    );
+    expect(text).toHaveBeenCalledTimes(1);
+    expect(deleteAsync).toHaveBeenCalledWith(decompressedUri, { idempotent: true });
     expect(readAsStringAsync).not.toHaveBeenCalled();
     expect(repository.install).toHaveBeenCalled();
     jest.dontMock('react-native');
     jest.dontMock('expo-file-system/legacy');
+    jest.dontMock('expo-file-system');
+    jest.dontMock('expo-modules-core');
   });
 
   it('allows current release assets larger than the old 100 MB cap', async () => {
