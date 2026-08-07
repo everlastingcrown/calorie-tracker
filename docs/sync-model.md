@@ -1,8 +1,8 @@
 # Portable backup and Google Drive sync model
 
-Last audited: 2026-08-06 ([FIT-1020](/FIT/issues/FIT-1020)).
+Last audited: 2026-08-07 ([FIT-1027](/FIT/issues/FIT-1027)).
 
-Google Drive sync and manual JSON backup use the same version 4 `ExportData`
+Google Drive sync and manual JSON backup use the same version 5 `ExportData`
 payload. Drive wraps it with device and fingerprint metadata; it does not define a
 second entity shape. “Yes” below means the value survives an export/import
 round-trip, not merely that it appears in serialized JSON.
@@ -17,7 +17,7 @@ Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
 
 Drive-specific conflict and device metadata remains an envelope around the same
-canonical data. Versions 1, 2, and 3 remain accepted by the shared deserializer
+canonical data. Versions 1, 2, 3, and 4 remain accepted by the shared deserializer
 and are normalized by the existing import validators during restore.
 
 Version 4 stores full records only for user-created and quick-add foods. Diary
@@ -26,7 +26,12 @@ their `foodId`; `foodReferences` now identifies the bundled seed release or
 branded database needed to resolve every referenced authored food. The authored
 database rows themselves remain device-local.
 
-Before a version 4 restore changes any data, import preflights every diary and
+Version 5 preserves every persisted field on those portable foods, health burn
+source/provenance, target maintenance calories, and health deletion tombstones.
+Restored tombstones delete any matching local health burn and continue to suppress
+the provider record during later health syncs.
+
+Before a version 4 or later restore changes any data, import preflights every diary and
 saved-meal food ID against the portable food records and the device's installed
 foods. Missing sources abort before the SQLite transaction. Drive presents the
 missing source names with separate actions for restoring bundled offline foods
@@ -40,29 +45,29 @@ normal sync path.
 
 ## Coverage matrix
 
-| User action or stored entity                                                         | Google Drive | JSON backup | Intentional? | Follow-up or rationale                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------ | ------------ | ----------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add, edit, or delete diary entries, including serving choice                         | Yes          | Yes         | Yes          | Canonical user history. Deletion is represented by absence from the full snapshot.                                                                                                                 |
-| Add quick calories / quick-add foods                                                 | Yes          | Yes         | Yes          | Quick-add food rows and their diary references are included.                                                                                                                                       |
-| Create or edit custom foods                                                          | Partial      | Partial     | No           | Custom food records are the only full library records in a backup. Core nutrition and serving fields restore, but extended food metadata is discarded by import. [FIT-1027](/FIT/issues/FIT-1027). |
-| Use bundled or installed branded foods                                               | Yes          | Yes         | Yes          | Diary and saved-meal references are portable; authored rows are excluded. Restore preflights and names any missing bundled seed or branded source before changing local data.                      |
-| Install or remove an optional branded database                                       | No           | No          | Yes          | Installed payloads are reproducible authored data. [FIT-1020](/FIT/issues/FIT-1020) owns the portable-reference behavior.                                                                          |
-| Add, edit, or delete manual exercise entries                                         | Yes          | Yes         | Yes          | Canonical user history.                                                                                                                                                                            |
-| Import exercise from a health provider                                               | Partial      | Partial     | No           | Entry rows serialize, but source type/name, sync time, and detail records are discarded on restore. [FIT-1027](/FIT/issues/FIT-1027).                                                              |
-| Delete a health-imported exercise entry                                              | No           | No          | No           | Deletion tombstones are omitted, allowing the provider to re-import the entry. [FIT-1027](/FIT/issues/FIT-1027).                                                                                   |
-| Create or edit calorie and macro targets                                             | Partial      | Partial     | No           | Calories/macros restore; calculated maintenance calories do not. [FIT-1027](/FIT/issues/FIT-1027).                                                                                                 |
-| Create, rename, edit, or delete a saved meal / eat-again template                    | Yes          | Yes         | Yes          | Both meal-combo headers and items are in the payload.                                                                                                                                              |
-| Edit user profile and dietary preferences                                            | Yes          | Yes         | Yes          | The complete current `UserProfile` is included.                                                                                                                                                    |
-| Change energy units, measurement system, theme, country, or collapsed diary sections | Yes          | Yes         | Yes          | These allowlisted `appPreferences` keys are included in fingerprints and restore.                                                                                                                  |
-| Favorite or unfavorite a food                                                        | Yes          | Yes         | Yes          | Favorite IDs are portable user intent. Unresolved authored-food references are retained safely until their source is available via [FIT-1020](/FIT/issues/FIT-1020).                               |
-| Hide a food from Recent                                                              | Yes          | Yes         | Yes          | Hidden-recent IDs follow the same reference behavior, so a temporarily unavailable food stays hidden if its source is later restored.                                                              |
-| Enable or change the daily meal reminder                                             | Yes          | Yes         | Yes          | Enabled/time intent restores. The OS schedule and notification permission stay device-local; Settings asks the user to activate the restored preference.                                           |
-| Choose the active health data source                                                 | Yes          | Yes         | Yes          | Preferred source restores as intent only. Credentials, permissions, active-provider state, and provider status stay device-local and must be re-established.                                       |
-| Dismiss onboarding, health disclaimer, or add-food gesture help                      | No           | No          | Yes          | These acknowledgements and instructional state are device/app-install specific.                                                                                                                    |
-| Connect Google Drive, OneDrive, Google Fit, Health Connect, or Garmin                | No           | No          | Yes          | Tokens, permissions, sync status, cursors, device IDs, and provider diagnostics are security- or device-specific.                                                                                  |
-| Download seed versions, search indexes, or schema migrations                         | No           | No          | Yes          | Reproducible implementation bookkeeping, not user-authored state.                                                                                                                                  |
-| Recent/frequent food ranking and meal suggestions                                    | Indirect     | Indirect    | Yes          | Derived from synced diary history; transient suggestion dismissals are per-session.                                                                                                                |
-| Last manual-export timestamp                                                         | No           | No          | Yes          | Local operational history, not backup content.                                                                                                                                                     |
+| User action or stored entity                                                         | Google Drive | JSON backup | Intentional? | Follow-up or rationale                                                                                                                                                        |
+| ------------------------------------------------------------------------------------ | ------------ | ----------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add, edit, or delete diary entries, including serving choice                         | Yes          | Yes         | Yes          | Canonical user history. Deletion is represented by absence from the full snapshot.                                                                                            |
+| Add quick calories / quick-add foods                                                 | Yes          | Yes         | Yes          | Quick-add food rows and their diary references are included.                                                                                                                  |
+| Create or edit custom foods                                                          | Yes          | Yes         | Yes          | Every persisted field on user-created and quick-add records is validated and restored.                                                                                        |
+| Use bundled or installed branded foods                                               | Yes          | Yes         | Yes          | Diary and saved-meal references are portable; authored rows are excluded. Restore preflights and names any missing bundled seed or branded source before changing local data. |
+| Install or remove an optional branded database                                       | No           | No          | Yes          | Installed payloads are reproducible authored data. [FIT-1020](/FIT/issues/FIT-1020) owns the portable-reference behavior.                                                     |
+| Add, edit, or delete manual exercise entries                                         | Yes          | Yes         | Yes          | Canonical user history.                                                                                                                                                       |
+| Import exercise from a health provider                                               | Yes          | Yes         | Yes          | Source type/name, sync time, and per-record detail/provenance restore with the entry.                                                                                         |
+| Delete a health-imported exercise entry                                              | Yes          | Yes         | Yes          | Deletion tombstones restore and continue to suppress provider re-import.                                                                                                      |
+| Create or edit calorie and macro targets                                             | Yes          | Yes         | Yes          | Includes calculated maintenance calories used by burn and planning calculations.                                                                                              |
+| Create, rename, edit, or delete a saved meal / eat-again template                    | Yes          | Yes         | Yes          | Both meal-combo headers and items are in the payload.                                                                                                                         |
+| Edit user profile and dietary preferences                                            | Yes          | Yes         | Yes          | The complete current `UserProfile` is included.                                                                                                                               |
+| Change energy units, measurement system, theme, country, or collapsed diary sections | Yes          | Yes         | Yes          | These allowlisted `appPreferences` keys are included in fingerprints and restore.                                                                                             |
+| Favorite or unfavorite a food                                                        | Yes          | Yes         | Yes          | Favorite IDs are portable user intent. Unresolved authored-food references are retained safely until their source is available via [FIT-1020](/FIT/issues/FIT-1020).          |
+| Hide a food from Recent                                                              | Yes          | Yes         | Yes          | Hidden-recent IDs follow the same reference behavior, so a temporarily unavailable food stays hidden if its source is later restored.                                         |
+| Enable or change the daily meal reminder                                             | Yes          | Yes         | Yes          | Enabled/time intent restores. The OS schedule and notification permission stay device-local; Settings asks the user to activate the restored preference.                      |
+| Choose the active health data source                                                 | Yes          | Yes         | Yes          | Preferred source restores as intent only. Credentials, permissions, active-provider state, and provider status stay device-local and must be re-established.                  |
+| Dismiss onboarding, health disclaimer, or add-food gesture help                      | No           | No          | Yes          | These acknowledgements and instructional state are device/app-install specific.                                                                                               |
+| Connect Google Drive, OneDrive, Google Fit, Health Connect, or Garmin                | No           | No          | Yes          | Tokens, permissions, sync status, cursors, device IDs, and provider diagnostics are security- or device-specific.                                                             |
+| Download seed versions, search indexes, or schema migrations                         | No           | No          | Yes          | Reproducible implementation bookkeeping, not user-authored state.                                                                                                             |
+| Recent/frequent food ranking and meal suggestions                                    | Indirect     | Indirect    | Yes          | Derived from synced diary history; transient suggestion dismissals are per-session.                                                                                           |
+| Last manual-export timestamp                                                         | No           | No          | Yes          | Local operational history, not backup content.                                                                                                                                |
 
 ## Change detection and conflicts
 

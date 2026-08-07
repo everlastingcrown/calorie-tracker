@@ -90,6 +90,11 @@ export interface BurnEntry {
   syncDetails?: HealthSyncDetail[];
 }
 
+export interface DeletedHealthBurnEntry {
+  id: string;
+  deletedAt: string; // ISO 8601
+}
+
 export interface DateBounds {
   startDate: string;
   endDate: string;

@@ -1,6 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
-import type { BurnEntry, DailyBurnTotal, DateBounds, HealthSyncDetail } from '@/types';
+import type {
+  BurnEntry,
+  DailyBurnTotal,
+  DateBounds,
+  DeletedHealthBurnEntry,
+  HealthSyncDetail,
+} from '@/types';
 
 interface BurnRow {
   id: string;
@@ -198,6 +204,15 @@ export class BurnRepository {
         [id]
       );
       return Boolean(row);
+    });
+  }
+
+  findAllDeletedHealthEntries(): DeletedHealthBurnEntry[] {
+    return withDatabaseErrorHandling('load deleted health entries', () => {
+      const rows = this.db.getAllSync<{ id: string; deleted_at: string }>(
+        'SELECT id, deleted_at FROM deleted_health_burn_entries ORDER BY id ASC'
+      );
+      return rows.map((row) => ({ id: row.id, deletedAt: row.deleted_at }));
     });
   }
 }

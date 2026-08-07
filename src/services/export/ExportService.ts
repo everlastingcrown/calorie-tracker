@@ -13,15 +13,17 @@ import type {
   UserProfile,
   MealCombo,
   MealComboItem,
+  DeletedHealthBurnEntry,
 } from '@/types';
 
 export interface ExportData {
   exportedAt: string;
-  version: 4;
+  version: 5;
   foods: Food[];
   foodReferences: FoodReference[];
   diaryEntries: DiaryEntry[];
   burnEntries: BurnEntry[];
+  deletedHealthBurnEntries: DeletedHealthBurnEntry[];
   targets: Target[];
   userProfile: UserProfile | null;
   mealCombos: MealCombo[];
@@ -102,13 +104,14 @@ export class ExportService {
 
     const data: ExportData = {
       exportedAt,
-      version: 4,
+      version: 5,
       foods: portableFoods,
       foodReferences: this.buildFoodReferences(
         referencedFoods.filter((food) => !PORTABLE_FOOD_SOURCES.has(food.source))
       ),
       diaryEntries,
       burnEntries: this.burnRepo.findAll(),
+      deletedHealthBurnEntries: this.burnRepo.findAllDeletedHealthEntries(),
       targets: this.targetsRepo.findAll(),
       userProfile: this.profileRepo.find(),
       mealCombos: this.comboRepo.findAll(),
