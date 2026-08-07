@@ -4,13 +4,13 @@ import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
 import { getDatabase } from '@/db/database';
-import type { Food, InstalledFoodDatabase, ServingUnit } from '@/types';
+import type { Food, InstalledFoodDatabase } from '@/types';
 import { decompressFoodSeedText, type FoodSeedCompression } from '../food-seed/compression';
 import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { matchesSha256 } from './nativeSha256';
-import { normalizeFoodQuality } from '@/utils/foodQuality';
+import { normalizeBrandedFood } from './brandedFoodNormalizer';
 import {
   isInstallDiagnosticsEnabled,
   reportInstallDiagnostics,
@@ -29,17 +29,6 @@ const ESTIMATED_UNCOMPRESSED_BYTES_PER_FOOD = 1_200;
 const ESTIMATED_DATABASE_BYTES_PER_FOOD = 2_048;
 const MIN_STORAGE_SAFETY_BYTES = 16 * 1024 * 1024;
 const ABANDONED_DOWNLOAD_PREFIX = 'branded-food-';
-const SERVING_UNITS = [
-  'g',
-  'serving',
-  'cup',
-  'tbsp',
-  'tsp',
-  'fl_oz',
-  'small',
-  'medium',
-  'large',
-] as const;
 
 const manifestDatabaseSchema = z.object({
   id: z.string().min(1),
@@ -87,46 +76,6 @@ const githubReleaseSchema = z.object({
       browser_download_url: z.string().url(),
     })
   ),
-});
-
-const foodSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  caloriesPer100g: z.number().nonnegative(),
-  proteinPer100g: z.number().nonnegative(),
-  carbsPer100g: z.number().nonnegative(),
-  fatPer100g: z.number().nonnegative(),
-  quality: z.enum(['high', 'medium', 'low']).nullable().optional(),
-  servingSizeG: z.number().positive().nullable(),
-  servingQuantity: z.number().positive().nullable().optional(),
-  servingUnit: z.string().min(1).nullable().optional(),
-  servingDescription: z.string().nullable().optional(),
-  servingWeightsG: z.record(z.string().min(1), z.number()).nullable().optional(),
-  servingSizes: z
-    .array(
-      z.object({
-        grams: z.number().positive(),
-        quantity: z.number().positive().nullable(),
-        unit: z.string().nullable(),
-        description: z.string().min(1),
-        source: z.string().optional(),
-        quality: z.enum(['high', 'medium', 'low']).optional(),
-        confidence: z.number().min(0).max(1).optional(),
-      })
-    )
-    .nullable()
-    .optional(),
-  barcode: z.string().nullable(),
-  barcodes: z.array(z.string()).nullable().optional(),
-  source: z
-    .enum(['user', 'openfoodfacts', 'usda', 'ausnut', 'afcd', 'branded_database', 'quick_add'])
-    .default('branded_database'),
-  countryCode: z.string().nullable().optional(),
-  brandName: z.string().nullable().optional(),
-  imageUrl: z.string().nullable().optional(),
-  license: z.string().nullable().optional(),
-  sourceUpdatedAt: z.string().nullable().optional(),
-  createdAt: z.string(),
 });
 
 export type BrandedFoodDatabaseManifest = z.output<typeof manifestSchema>;
@@ -406,7 +355,7 @@ async function* normalizeFoodChunks(
     const chunk: Food[] = [];
     for (let foodIndex = index; foodIndex < end; foodIndex += 1) {
       try {
-        chunk.push(normalizeFood(foodSchema.parse(rawFoods[foodIndex]), item));
+        chunk.push(normalizeBrandedFood(rawFoods[foodIndex], item));
       } catch {
         throw new Error('Branded food database is invalid.');
       } finally {
@@ -418,69 +367,6 @@ async function* normalizeFoodChunks(
     onChunkNormalized?.(performance.now() - startedAt);
     yield chunk;
   }
-}
-
-function normalizeFood(
-  food: z.output<typeof foodSchema>,
-  item: BrandedFoodDatabaseManifestItem
-): Food {
-  const sourceServingUnit = normalizeServingUnit(food.servingUnit);
-  const hasSourceServing = !!food.servingDescription?.trim() && food.servingSizeG != null;
-  const servingUnit = sourceServingUnit ?? (hasSourceServing ? 'serving' : undefined);
-  const servingQuantity = sourceServingUnit
-    ? food.servingQuantity
-    : hasSourceServing
-      ? 1
-      : undefined;
-  const servingWeightsG = normalizeServingWeights(food.servingWeightsG) ?? {};
-  if (servingUnit === 'serving' && food.servingSizeG != null && !servingWeightsG.serving) {
-    servingWeightsG.serving = food.servingSizeG;
-  }
-  return {
-    ...food,
-    quality: normalizeFoodQuality(food.quality),
-    servingQuantity,
-    servingUnit,
-    servingWeightsG,
-    servingSizes: normalizeServingSizes(food.servingSizes),
-    source: 'branded_database',
-    countryCode: food.countryCode ?? item.countryCode,
-    license: food.license ?? item.license ?? null,
-  };
-}
-
-function normalizeServingSizes(
-  sizes: z.output<typeof foodSchema>['servingSizes']
-): Food['servingSizes'] {
-  if (sizes == null) return sizes;
-
-  // The data pipeline retains weight-only observations with a null quantity for
-  // traceability. They cannot form a user-selectable conversion, so accept the
-  // producer contract but omit them from the app's serving choices.
-  return sizes.filter(
-    (size): size is typeof size & { quantity: number } =>
-      typeof size.quantity === 'number' && Number.isFinite(size.quantity) && size.quantity > 0
-  );
-}
-
-function normalizeServingUnit(unit: string | null | undefined): ServingUnit | undefined {
-  if (!unit) return undefined;
-  return SERVING_UNITS.includes(unit as ServingUnit) ? (unit as ServingUnit) : undefined;
-}
-
-function normalizeServingWeights(
-  weights: Record<string, number> | null | undefined
-): Food['servingWeightsG'] {
-  if (weights == null) return weights;
-
-  const normalized: Partial<Record<ServingUnit, number>> = {};
-  for (const unit of SERVING_UNITS) {
-    const weight = weights[unit];
-    if (typeof weight === 'number' && Number.isFinite(weight)) {
-      normalized[unit] = weight;
-    }
-  }
-  return normalized;
 }
 
 function concatenateBytes(chunks: Uint8Array[], byteLength: number): Uint8Array {
