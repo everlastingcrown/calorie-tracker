@@ -744,6 +744,27 @@ describe('BrandedFoodDatabaseService', () => {
     expect(repository.ingestedFoods).toEqual([]);
   });
 
+  it('rejects a payload whose actual row count differs from the manifest', async () => {
+    const repository = storage();
+
+    await expect(
+      new BrandedFoodDatabaseService({
+        fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+        repository,
+      }).install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 2,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+      })
+    ).rejects.toThrow('Downloaded database food count did not match its manifest.');
+    expect(repository.install).not.toHaveBeenCalled();
+  });
+
   it('cancels record processing without installing foods', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
