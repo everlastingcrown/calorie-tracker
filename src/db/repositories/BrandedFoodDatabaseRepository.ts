@@ -1,10 +1,11 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/errors';
 import type { Food, InstalledFoodDatabase } from '@/types';
 import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
 
 const FOOD_INSERT_BATCH_SIZE = 40;
 const FOOD_COLUMN_COUNT = 21;
+const FOOD_BIND_BUFFER_SIZE = FOOD_INSERT_BATCH_SIZE * FOOD_COLUMN_COUNT;
 const UPSERT_FOOD_PREFIX = `INSERT INTO foods
   (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
    fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
@@ -50,30 +51,33 @@ function stringifyServingWeights(weights: Food['servingWeightsG']): string | nul
   return weights ? JSON.stringify(weights) : null;
 }
 
-function foodBindParams(food: Food, database: InstalledFoodDatabase): (string | number | null)[] {
-  return [
-    food.id,
-    food.name,
-    food.caloriesPer100g,
-    food.proteinPer100g,
-    food.carbsPer100g,
-    food.fatPer100g,
-    food.quality ?? null,
-    food.servingSizeG,
-    food.servingQuantity ?? food.servingSizeG,
-    food.servingUnit ?? 'g',
-    food.servingDescription ?? null,
-    stringifyServingWeights(food.servingWeightsG),
-    food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null,
-    food.barcode,
-    food.source,
-    food.countryCode ?? database.countryCode,
-    food.brandName ?? null,
-    food.imageUrl ?? null,
-    food.license ?? database.license,
-    food.sourceUpdatedAt ?? null,
-    food.createdAt,
-  ];
+function writeFoodBindParams(
+  buffer: SQLiteBindValue[],
+  offset: number,
+  food: Food,
+  database: InstalledFoodDatabase
+): void {
+  buffer[offset] = food.id;
+  buffer[offset + 1] = food.name;
+  buffer[offset + 2] = food.caloriesPer100g;
+  buffer[offset + 3] = food.proteinPer100g;
+  buffer[offset + 4] = food.carbsPer100g;
+  buffer[offset + 5] = food.fatPer100g;
+  buffer[offset + 6] = food.quality ?? null;
+  buffer[offset + 7] = food.servingSizeG;
+  buffer[offset + 8] = food.servingQuantity ?? food.servingSizeG;
+  buffer[offset + 9] = food.servingUnit ?? 'g';
+  buffer[offset + 10] = food.servingDescription ?? null;
+  buffer[offset + 11] = stringifyServingWeights(food.servingWeightsG);
+  buffer[offset + 12] = food.servingSizes?.length ? JSON.stringify(food.servingSizes) : null;
+  buffer[offset + 13] = food.barcode;
+  buffer[offset + 14] = food.source;
+  buffer[offset + 15] = food.countryCode ?? database.countryCode;
+  buffer[offset + 16] = food.brandName ?? null;
+  buffer[offset + 17] = food.imageUrl ?? null;
+  buffer[offset + 18] = food.license ?? database.license;
+  buffer[offset + 19] = food.sourceUpdatedAt ?? null;
+  buffer[offset + 20] = food.createdAt;
 }
 
 function batchedUpsertSql(rowCount: number): string {
@@ -137,76 +141,99 @@ export class BrandedFoodDatabaseRepository {
       let processedRows = 0;
       let sqliteBatchCount = 0;
       let firstFood: Food | undefined;
+      const foodBindBuffer = new Array<SQLiteBindValue>(FOOD_BIND_BUFFER_SIZE);
       const transactionStartedAt = options.onDiagnostics ? nowMs() : 0;
       let transactionBodyFinishedAt = transactionStartedAt;
       await this.db.withTransactionAsync(async () => {
         if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionStartedAt;
-        // Keep FTS in sync incrementally so a large payload and a second full index build do not
-        // occupy native memory at the same time on resource-constrained devices.
-        await measureSqliteCall(() =>
-          this.db.runAsync(
-            `DELETE FROM foods
-             WHERE source = 'branded_database'
-               AND UPPER(country_code) = UPPER(?)
-               AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
-               AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
-               AND NOT EXISTS (
-                 SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
-               )`,
-            [database.countryCode, database.id]
-          )
+        const foodUpsertStatement = await measureSqliteCall(() =>
+          this.db.prepareAsync(batchedUpsertSql(FOOD_INSERT_BATCH_SIZE))
         );
+        try {
+          // Keep FTS in sync incrementally so a large payload and a second full index build do not
+          // occupy native memory at the same time on resource-constrained devices.
+          await measureSqliteCall(() =>
+            this.db.runAsync(
+              `DELETE FROM foods
+               WHERE source = 'branded_database'
+                 AND UPPER(country_code) = UPPER(?)
+                 AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
+                 AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+                 AND NOT EXISTS (
+                   SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+                 )`,
+              [database.countryCode, database.id]
+            )
+          );
 
-        for await (const chunk of foodChunks) {
-          for (let offset = 0; offset < chunk.length; offset += FOOD_INSERT_BATCH_SIZE) {
-            options.throwIfCancelled?.();
-            const batch = chunk.slice(offset, offset + FOOD_INSERT_BATCH_SIZE);
-            firstFood ??= batch[0];
-            await measureSqliteCall(() =>
-              this.db.runAsync(
-                batchedUpsertSql(batch.length),
-                batch.flatMap((food) => foodBindParams(food, database))
-              )
-            );
-            processedRows += batch.length;
-            sqliteBatchCount += 1;
+          for await (const chunk of foodChunks) {
+            for (let offset = 0; offset < chunk.length; offset += FOOD_INSERT_BATCH_SIZE) {
+              options.throwIfCancelled?.();
+              const batchLength = Math.min(FOOD_INSERT_BATCH_SIZE, chunk.length - offset);
+              firstFood ??= chunk[offset];
+              for (let rowIndex = 0; rowIndex < batchLength; rowIndex += 1) {
+                writeFoodBindParams(
+                  foodBindBuffer,
+                  rowIndex * FOOD_COLUMN_COUNT,
+                  chunk[offset + rowIndex],
+                  database
+                );
+              }
+
+              // The fixed-size statement is prepared once. Pad its final partial batch by copying
+              // the last row's already-serialized values; repeated upserts leave the same final row.
+              const lastRowOffset = (batchLength - 1) * FOOD_COLUMN_COUNT;
+              for (let rowIndex = batchLength; rowIndex < FOOD_INSERT_BATCH_SIZE; rowIndex += 1) {
+                const targetOffset = rowIndex * FOOD_COLUMN_COUNT;
+                for (let columnIndex = 0; columnIndex < FOOD_COLUMN_COUNT; columnIndex += 1) {
+                  foodBindBuffer[targetOffset + columnIndex] =
+                    foodBindBuffer[lastRowOffset + columnIndex];
+                }
+              }
+
+              await measureSqliteCall(() => foodUpsertStatement.executeAsync(foodBindBuffer));
+              processedRows += batchLength;
+              sqliteBatchCount += 1;
+            }
+            options.onRowsProcessed?.(processedRows);
           }
-          options.onRowsProcessed?.(processedRows);
-        }
 
-        options.throwIfCancelled?.();
-        options.onCommitStarted?.();
-        await measureSqliteCall(() =>
-          this.db.runAsync(
-            `INSERT INTO installed_food_databases
-              (id, country_code, country_name, version, food_count, source, license, sha256,
-               size_bytes, installed_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(id) DO UPDATE SET
-               country_code=excluded.country_code,
-               country_name=excluded.country_name,
-               version=excluded.version,
-               food_count=excluded.food_count,
-               source=excluded.source,
-               license=excluded.license,
-               sha256=excluded.sha256,
-               size_bytes=excluded.size_bytes,
-               updated_at=excluded.updated_at`,
-            [
-              database.id,
-              database.countryCode,
-              database.countryName,
-              database.version,
-              database.foodCount,
-              database.source,
-              database.license,
-              database.sha256,
-              database.sizeBytes,
-              database.installedAt,
-              database.updatedAt,
-            ]
-          )
-        );
+          options.throwIfCancelled?.();
+          options.onCommitStarted?.();
+          await measureSqliteCall(() =>
+            this.db.runAsync(
+              `INSERT INTO installed_food_databases
+                (id, country_code, country_name, version, food_count, source, license, sha256,
+                 size_bytes, installed_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 country_code=excluded.country_code,
+                 country_name=excluded.country_name,
+                 version=excluded.version,
+                 food_count=excluded.food_count,
+                 source=excluded.source,
+                 license=excluded.license,
+                 sha256=excluded.sha256,
+                 size_bytes=excluded.size_bytes,
+                 updated_at=excluded.updated_at`,
+              [
+                database.id,
+                database.countryCode,
+                database.countryName,
+                database.version,
+                database.foodCount,
+                database.source,
+                database.license,
+                database.sha256,
+                database.sizeBytes,
+                database.installedAt,
+                database.updatedAt,
+              ]
+            )
+          );
+        } finally {
+          await measureSqliteCall(() => foodUpsertStatement.finalizeAsync());
+        }
         if (options.onDiagnostics) transactionBodyFinishedAt = nowMs();
       });
       if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionBodyFinishedAt;

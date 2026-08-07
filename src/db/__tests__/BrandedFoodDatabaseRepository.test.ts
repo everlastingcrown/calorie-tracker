@@ -6,11 +6,16 @@ const transaction = {
   execAsync: jest.fn().mockResolvedValue(undefined),
   runAsync: jest.fn().mockResolvedValue(undefined),
 };
+const foodUpsertStatement = {
+  executeAsync: jest.fn().mockResolvedValue(undefined),
+  finalizeAsync: jest.fn().mockResolvedValue(undefined),
+};
 const db = {
   getAllSync: jest.fn(),
   getFirstAsync: jest.fn(),
   runAsync: transaction.runAsync,
   runSync: jest.fn(),
+  prepareAsync: jest.fn().mockResolvedValue(foodUpsertStatement),
   withTransactionSync: jest.fn((callback: () => void) => callback()),
   withTransactionAsync: jest.fn(async (callback: () => Promise<void>) => callback()),
   withExclusiveTransactionAsync: jest.fn(),
@@ -60,6 +65,9 @@ describe('BrandedFoodDatabaseRepository', () => {
     jest.clearAllMocks();
     transaction.execAsync.mockResolvedValue(undefined);
     transaction.runAsync.mockResolvedValue(undefined);
+    foodUpsertStatement.executeAsync.mockResolvedValue(undefined);
+    foodUpsertStatement.finalizeAsync.mockResolvedValue(undefined);
+    (db.prepareAsync as jest.Mock).mockResolvedValue(foodUpsertStatement);
     (db.withTransactionAsync as jest.Mock).mockImplementation(
       async (callback: () => Promise<void>) => callback()
     );
@@ -81,9 +89,10 @@ describe('BrandedFoodDatabaseRepository', () => {
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
       [database.countryCode, database.id]
     );
-    expect(transaction.runAsync).toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO foods'),
-      [
+    expect(db.prepareAsync).toHaveBeenCalledTimes(1);
+    expect(db.prepareAsync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'));
+    expect(foodUpsertStatement.executeAsync).toHaveBeenCalledWith(
+      expect.arrayContaining([
         food.id,
         food.name,
         food.caloriesPer100g,
@@ -105,8 +114,9 @@ describe('BrandedFoodDatabaseRepository', () => {
         database.license,
         food.sourceUpdatedAt,
         food.createdAt,
-      ]
+      ])
     );
+    expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
     expect(transaction.runAsync).toHaveBeenCalledWith(
       expect.stringContaining('installed_food_databases'),
       [
@@ -130,15 +140,25 @@ describe('BrandedFoodDatabaseRepository', () => {
       ...food,
       id: `${food.id}-${index}`,
     }));
+    const executedParams: unknown[][] = [];
+    foodUpsertStatement.executeAsync.mockImplementation(async (params: unknown[]) => {
+      executedParams.push([...params]);
+    });
 
     await new BrandedFoodDatabaseRepository(db).install(database, chunks(foods));
 
-    const upsertCalls = transaction.runAsync.mock.calls.filter(([sql]) =>
-      (sql as string).includes('INSERT INTO foods')
+    expect(db.prepareAsync).toHaveBeenCalledTimes(1);
+    expect(foodUpsertStatement.executeAsync).toHaveBeenCalledTimes(2);
+    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(40 * 21);
+    expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(40 * 21);
+    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toBe(
+      foodUpsertStatement.executeAsync.mock.calls[1][0]
     );
-    expect(upsertCalls).toHaveLength(2);
-    expect(upsertCalls[0][1]).toHaveLength(40 * 21);
-    expect(upsertCalls[1][1]).toHaveLength(21);
+    expect(executedParams[0][0]).toBe(`${food.id}-0`);
+    expect(executedParams[0][39 * 21]).toBe(`${food.id}-39`);
+    expect(executedParams[1][0]).toBe(`${food.id}-40`);
+    expect(executedParams[1][39 * 21]).toBe(`${food.id}-40`);
+    expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
   it('reports only SQLite execution time, excluding async chunk production', async () => {
@@ -146,6 +166,16 @@ describe('BrandedFoodDatabaseRepository', () => {
     const onCommitCompleted = jest.fn();
     let elapsedMs = 0;
     transaction.runAsync.mockImplementation(async () => {
+      elapsedMs += 2;
+    });
+    (db.prepareAsync as jest.Mock).mockImplementation(async () => {
+      elapsedMs += 2;
+      return foodUpsertStatement;
+    });
+    foodUpsertStatement.executeAsync.mockImplementation(async () => {
+      elapsedMs += 2;
+    });
+    foodUpsertStatement.finalizeAsync.mockImplementation(async () => {
       elapsedMs += 2;
     });
     (db.withTransactionAsync as jest.Mock).mockImplementation(
@@ -174,7 +204,7 @@ describe('BrandedFoodDatabaseRepository', () => {
     ]);
     expect(onCommitCompleted).toHaveBeenCalledTimes(1);
     expect(diagnostics).toHaveBeenCalledWith({
-      sqliteWritesMs: 10,
+      sqliteWritesMs: 14,
       sqliteBatchSize: 40,
       sqliteBatchCount: 1,
       sqliteRowCount: 1,
@@ -208,6 +238,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       expect.stringContaining('INSERT INTO installed_food_databases'),
       expect.anything()
     );
+    expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
   it('enters a non-cancellable final commit stage only after the last cancellation check', async () => {
@@ -248,11 +279,9 @@ describe('BrandedFoodDatabaseRepository', () => {
   });
 
   it('rolls back without metadata when device storage fills during ingestion', async () => {
-    transaction.runAsync.mockImplementation(async (sql: string) => {
-      if (sql.includes('INSERT INTO foods')) {
-        throw new Error('SQLITE_FULL: database or disk is full');
-      }
-    });
+    foodUpsertStatement.executeAsync.mockRejectedValue(
+      new Error('SQLITE_FULL: database or disk is full')
+    );
 
     await expect(
       new BrandedFoodDatabaseRepository(db).install(database, chunks([food]))
@@ -261,6 +290,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       expect.stringContaining('INSERT INTO installed_food_databases'),
       expect.anything()
     );
+    expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
   it('reads installed database metadata', () => {
