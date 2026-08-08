@@ -47,6 +47,12 @@ export interface GoogleDriveConflictResolution {
   resolvedAt: string;
 }
 
+export interface GoogleDriveClearAuditEntry {
+  attemptedAt: string;
+  outcome: 'success' | 'failure';
+  error?: string;
+}
+
 export interface GoogleDriveSyncStatus {
   state: GoogleDriveSyncState;
   lastSyncedAt: string | null;
@@ -62,6 +68,10 @@ export interface GoogleDriveSyncStatus {
   conflict?: GoogleDriveConflictDetails | null;
   lastResolution?: GoogleDriveConflictResolution | null;
   missingFoodSources?: MissingFoodSource[] | null;
+  lastClearedAt?: string | null;
+  lastClearAttemptedAt?: string | null;
+  lastClearError?: string | null;
+  clearAuditLog?: GoogleDriveClearAuditEntry[];
 }
 
 interface GoogleDriveBackupEnvelope {
@@ -109,7 +119,13 @@ const DEFAULT_STATUS: GoogleDriveSyncStatus = {
   conflict: null,
   lastResolution: null,
   missingFoodSources: null,
+  lastClearedAt: null,
+  lastClearAttemptedAt: null,
+  lastClearError: null,
+  clearAuditLog: [],
 };
+
+const MAX_CLEAR_AUDIT_ENTRIES = 20;
 
 class SyncInterruptedError extends Error {
   constructor() {
@@ -198,6 +214,13 @@ function classifySyncFailure(error: unknown): UserFacingSyncFailure {
     message: 'Google Drive sync couldn’t finish. Your data was not changed. Try again.',
     retryable: true,
   };
+}
+
+function appendClearAuditEntry(
+  status: GoogleDriveSyncStatus,
+  entry: GoogleDriveClearAuditEntry
+): GoogleDriveClearAuditEntry[] {
+  return [...(status.clearAuditLog ?? []), entry].slice(-MAX_CLEAR_AUDIT_ENTRIES);
 }
 
 function isExpired(token: GoogleDriveToken): boolean {
@@ -369,8 +392,64 @@ export class GoogleDriveSyncService {
   }
 
   async signOut(): Promise<void> {
+    const previous = await this.safeGetStatus();
     await SecureStore.deleteItemAsync(TOKEN_KEY);
-    await this.saveStatus(DEFAULT_STATUS);
+    await this.saveStatus({
+      ...DEFAULT_STATUS,
+      lastClearedAt: previous.lastClearedAt ?? null,
+      lastClearAttemptedAt: previous.lastClearAttemptedAt ?? null,
+      lastClearError: previous.lastClearError ?? null,
+      clearAuditLog: previous.clearAuditLog ?? [],
+    });
+  }
+
+  async clearRemoteData(accessToken: string): Promise<GoogleDriveSyncStatus> {
+    const previous = await this.safeGetStatus();
+    const attemptedAt = this.clock().toISOString();
+
+    try {
+      const existingFile = await this.provider.findBackup(accessToken);
+      if (existingFile) {
+        await this.provider.deleteBackup(accessToken, existingFile);
+      }
+      const status: GoogleDriveSyncStatus = {
+        ...previous,
+        state: 'pending',
+        lastSyncedAt: null,
+        lastAttemptedAt: null,
+        lastError: null,
+        failureCode: null,
+        retryable: false,
+        lastOutcome: null,
+        authoritativeSide: null,
+        lastSyncedFingerprint: null,
+        conflict: null,
+        lastResolution: null,
+        lastClearedAt: attemptedAt,
+        lastClearAttemptedAt: attemptedAt,
+        lastClearError: null,
+        clearAuditLog: appendClearAuditEntry(previous, {
+          attemptedAt,
+          outcome: 'success',
+        }),
+      };
+      await this.safeSaveStatus(status);
+      return status;
+    } catch (error) {
+      const failure = classifySyncFailure(error);
+      const message = `${failure.message} Your local data and Google Drive connection were not changed.`;
+      await this.safeSaveStatus({
+        ...previous,
+        lastClearAttemptedAt: attemptedAt,
+        lastClearError: message,
+        clearAuditLog: appendClearAuditEntry(previous, {
+          attemptedAt,
+          outcome: 'failure',
+          error: message,
+        }),
+      });
+      throw new Error(message);
+    }
   }
 
   async getStatus(): Promise<GoogleDriveSyncStatus> {

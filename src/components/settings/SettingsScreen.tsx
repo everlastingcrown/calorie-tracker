@@ -69,6 +69,7 @@ import { AboutSection } from './AboutSection';
 import { DataPrivacySection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
+import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
 import {
   getGarminOAuthConfig,
   getGoogleOAuthConfig,
@@ -409,6 +410,7 @@ export function SettingsScreen() {
   });
   const [driveSignedIn, setDriveSignedIn] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
+  const [driveRemoving, setDriveRemoving] = useState(false);
   const [driveDiffVisible, setDriveDiffVisible] = useState(false);
   const [oneDriveStatus, setOneDriveStatus] = useState<OneDriveSyncStatus>({
     state: 'signed_out',
@@ -1141,7 +1143,7 @@ export function SettingsScreen() {
     const service = new GoogleDriveSyncService(getDatabase());
     await service.signOut();
     setDriveSignedIn(false);
-    setDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
+    setDriveStatus(await service.getStatus());
     await signOutGoogleNative();
   }, []);
 
@@ -1155,6 +1157,43 @@ export function SettingsScreen() {
       });
     });
   }, [handleDriveSignOut]);
+
+  const handleDriveRemoval = useCallback(async () => {
+    const service = new GoogleDriveSyncService(getDatabase());
+    const token = await service.getStoredToken();
+    if (!token) {
+      Alert.alert(
+        'Google Drive access expired',
+        'Reconnect Google Drive before removing its data.'
+      );
+      return;
+    }
+
+    setDriveRemoving(true);
+    try {
+      const status = await service.clearRemoteData(token.accessToken);
+      setDriveStatus(status);
+      setDriveDiffVisible(false);
+      Alert.alert(
+        'Synced data removed',
+        'Your Google Drive backup was permanently deleted. Your local app data and Drive connection were not changed.'
+      );
+    } catch (error) {
+      setDriveStatus(await service.getStatus());
+      Alert.alert(
+        'Could not remove synced data',
+        error instanceof Error ? error.message : 'Google Drive did not remove the backup.'
+      );
+    } finally {
+      setDriveRemoving(false);
+    }
+  }, []);
+
+  const confirmDriveRemoval = useCallback(() => {
+    confirmGoogleDriveRemoval(() => {
+      handleDriveRemoval().catch(() => undefined);
+    });
+  }, [handleDriveRemoval]);
 
   const handleOneDriveSignOut = useCallback(async () => {
     const service = new OneDriveSyncService(getDatabase());
@@ -1840,6 +1879,11 @@ export function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
+            {driveStatus.lastClearedAt ? (
+              <Text className="text-xs text-gray-400 mb-3" testID="drive-last-cleared">
+                Last cleared from Drive: {new Date(driveStatus.lastClearedAt).toLocaleString()}
+              </Text>
+            ) : null}
             {driveSignedIn && driveStatus.lastSyncedAt ? (
               <View
                 className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-3"
@@ -1979,7 +2023,7 @@ export function SettingsScreen() {
               <View>
                 <Pressable
                   onPress={() => handleDriveSync()}
-                  disabled={driveSyncing}
+                  disabled={driveSyncing || driveRemoving}
                   className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
                   accessibilityRole="button"
                   accessibilityLabel="Sync with Google Drive"
@@ -1994,10 +2038,29 @@ export function SettingsScreen() {
                   </View>
                 </Pressable>
                 <Pressable
+                  onPress={confirmDriveRemoval}
+                  disabled={driveSyncing || driveRemoving}
+                  className="border border-red-600 rounded-xl py-3 px-5 items-center mb-3 disabled:opacity-50"
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove synced data from Google Drive"
+                  accessibilityState={{ disabled: driveSyncing || driveRemoving }}
+                >
+                  <View className="flex-row items-center justify-center">
+                    {driveRemoving ? (
+                      <ActivityIndicator size="small" color="#dc2626" style={{ marginRight: 8 }} />
+                    ) : null}
+                    <Text className="text-red-600 dark:text-red-400 font-semibold text-base">
+                      {driveRemoving ? 'Removing...' : 'Remove synced data from Google Drive'}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
                   onPress={confirmDriveSignOut}
+                  disabled={driveSyncing || driveRemoving}
                   className="bg-gray-700 rounded-xl py-3 px-5 items-center"
                   accessibilityRole="button"
                   accessibilityLabel="Disconnect Google Drive"
+                  accessibilityState={{ disabled: driveSyncing || driveRemoving }}
                 >
                   <Text className="text-white font-semibold text-base">
                     Disconnect Google Drive

@@ -125,4 +125,20 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     });
     await assertOk(response, 'Google Drive backup upload');
   }
+
+  async deleteBackup(
+    accessToken: string,
+    file: CloudBackupFile,
+    signal?: AbortSignal
+  ): Promise<void> {
+    const response = await fetch(`${DRIVE_API_URL}/files/${file.id}`, {
+      method: 'DELETE',
+      headers: authHeaders(accessToken),
+      signal,
+    });
+    // A concurrent removal has already produced the requested end state.
+    if (response.status !== 404) {
+      await assertOk(response, 'Google Drive backup deletion');
+    }
+  }
 }

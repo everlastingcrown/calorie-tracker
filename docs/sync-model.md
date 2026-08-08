@@ -69,6 +69,9 @@ normal sync path.
 | Recent/frequent food ranking and meal suggestions                                    | Indirect     | Indirect    | Yes          | Derived from synced diary history; transient suggestion dismissals are per-session.                                                                                           |
 | Last manual-export timestamp                                                         | No           | No          | Yes          | Local operational history, not backup content.                                                                                                                                |
 
+Google Drive clear audit events are provider diagnostics and stay local so restoring a
+backup cannot overwrite the current device's support history.
+
 ## Change detection and conflicts
 
 Drive fingerprints every `ExportData` field except `exportedAt`; array order also

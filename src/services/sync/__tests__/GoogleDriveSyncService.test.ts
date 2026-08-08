@@ -153,6 +153,26 @@ describe('GoogleDriveSyncService', () => {
     expect(secureValues.get('google-drive-sync-status')).not.toContain('old-account-fingerprint');
   });
 
+  it('retains the local clear audit when disconnected', async () => {
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({
+        state: 'pending',
+        lastClearedAt: '2026-08-02T11:00:00.000Z',
+        clearAuditLog: [{ attemptedAt: '2026-08-02T11:00:00.000Z', outcome: 'success' }],
+      })
+    );
+
+    const syncService = service();
+    await syncService.signOut();
+
+    await expect(syncService.getStatus()).resolves.toMatchObject({
+      state: 'signed_out',
+      lastClearedAt: '2026-08-02T11:00:00.000Z',
+      clearAuditLog: [{ attemptedAt: '2026-08-02T11:00:00.000Z', outcome: 'success' }],
+    });
+  });
+
   it('creates a Drive backup with source-device metadata', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }))
@@ -173,6 +193,98 @@ describe('GoogleDriveSyncService', () => {
         body: expect.stringContaining('"anonymousId":"local-device"'),
       })
     );
+  });
+
+  it('removes the Drive backup without changing local data or the connection', async () => {
+    secureValues.set(
+      'google-drive-sync-token',
+      JSON.stringify({ accessToken: 'token-1', expiresAt: null })
+    );
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({ state: 'synced', lastSyncedAt: '2026-08-02T10:00:00.000Z' })
+    );
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({
+          json: jest.fn().mockResolvedValue({ files: [{ id: 'backup-file' }] }),
+        })
+      )
+      .mockResolvedValueOnce(response({ status: 204 }));
+
+    const syncService = service();
+    const status = await syncService.clearRemoteData('token-1');
+
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      'https://www.googleapis.com/drive/v3/files/backup-file',
+      expect.objectContaining({ method: 'DELETE' })
+    );
+    expect(importData).not.toHaveBeenCalled();
+    expect(ExportService).not.toHaveBeenCalled();
+    await expect(syncService.getStoredToken()).resolves.toMatchObject({ accessToken: 'token-1' });
+    expect(status).toMatchObject({
+      state: 'pending',
+      lastSyncedAt: null,
+      lastClearedAt: now.toISOString(),
+      lastClearError: null,
+      clearAuditLog: [{ attemptedAt: now.toISOString(), outcome: 'success' }],
+    });
+  });
+
+  it('treats an already-missing Drive backup as a successful removal', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce(
+      response({ json: jest.fn().mockResolvedValue({ files: [] }) })
+    );
+
+    const status = await service().clearRemoteData('token-1');
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(status.lastClearedAt).toBe(now.toISOString());
+  });
+
+  it('records a failed removal without changing the sync state or connection', async () => {
+    secureValues.set(
+      'google-drive-sync-token',
+      JSON.stringify({ accessToken: 'token-1', expiresAt: null })
+    );
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({
+        state: 'synced',
+        lastSyncedAt: '2026-08-02T10:00:00.000Z',
+        lastSyncedFingerprint: 'existing-fingerprint',
+      })
+    );
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({
+          json: jest.fn().mockResolvedValue({ files: [{ id: 'backup-file' }] }),
+        })
+      )
+      .mockResolvedValueOnce(
+        response({
+          ok: false,
+          status: 503,
+          text: jest.fn().mockResolvedValue('temporarily unavailable'),
+        })
+      );
+
+    const syncService = service();
+    await expect(syncService.clearRemoteData('token-1')).rejects.toThrow(
+      /temporarily unavailable.*local data.*connection were not changed/i
+    );
+
+    await expect(syncService.getStoredToken()).resolves.toMatchObject({ accessToken: 'token-1' });
+    await expect(syncService.getStatus()).resolves.toMatchObject({
+      state: 'synced',
+      lastSyncedAt: '2026-08-02T10:00:00.000Z',
+      lastSyncedFingerprint: 'existing-fingerprint',
+      lastClearAttemptedAt: now.toISOString(),
+      clearAuditLog: [
+        expect.objectContaining({ attemptedAt: now.toISOString(), outcome: 'failure' }),
+      ],
+    });
   });
 
   it('pulls and overwrites local data when only Drive changed', async () => {
