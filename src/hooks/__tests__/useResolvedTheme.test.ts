@@ -14,4 +14,9 @@ describe('resolveThemePreference', () => {
   it('defaults system preference to light when the device color scheme is unavailable', () => {
     expect(resolveThemePreference('system', undefined)).toBe('light');
   });
+
+  it('keeps the last concrete system appearance while the native reset is unspecified', () => {
+    expect(resolveThemePreference('system', 'unspecified', 'dark')).toBe('dark');
+    expect(resolveThemePreference('system', null, 'light')).toBe('light');
+  });
 });
