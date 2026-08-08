@@ -31,7 +31,7 @@ export function HealthDisclaimer({
           className="mt-4 flex-row items-start"
           accessibilityRole="checkbox"
           accessibilityLabel="Accept health disclaimer"
-          accessibilityHint="Required to finish setup"
+          accessibilityHint="Required to continue"
           accessibilityState={{ checked: accepted }}
         >
           <View

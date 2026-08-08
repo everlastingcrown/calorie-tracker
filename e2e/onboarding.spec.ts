@@ -240,3 +240,59 @@ test.describe('First-run onboarding', () => {
     ).toBeVisible();
   });
 });
+
+test.describe('Health disclaimer version gate', () => {
+  test('does not re-prompt after the current version was accepted', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('calorie-tracker:onboarding-completed', '1');
+      window.localStorage.setItem('calorie-tracker:health-disclaimer-accepted-version', '1');
+    });
+
+    await page.goto('/');
+
+    await expect(page).not.toHaveURL(/\/health-disclaimer$/);
+    await expect(page.getByLabel('Health disclaimer update')).toHaveCount(0);
+    await expect(page.getByRole('tab')).toHaveCount(3);
+  });
+
+  test('requires explicit acceptance when the stored version is stale', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('calorie-tracker:onboarding-completed', '1');
+      window.localStorage.setItem('calorie-tracker:health-disclaimer-accepted-version', '0');
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'imperial',
+          measurementSystem: 'metric',
+          theme: 'dark',
+          countryCode: null,
+        })
+      );
+    });
+
+    await page.goto('/');
+
+    await expect(page).toHaveURL(/\/health-disclaimer$/);
+    await expect(page.getByLabel('Health disclaimer update')).toBeVisible();
+    await expect(page.getByTestId('health-disclaimer-reprompt-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(
+      page.getByRole('button', { name: /accept updated health disclaimer/i })
+    ).toBeDisabled();
+
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
+    await page.getByRole('button', { name: /accept updated health disclaimer/i }).click();
+
+    await expect(page).not.toHaveURL(/\/health-disclaimer$/);
+    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.localStorage.getItem('calorie-tracker:health-disclaimer-accepted-version')
+        )
+      )
+      .toBe('1');
+  });
+});
