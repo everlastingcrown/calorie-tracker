@@ -10,6 +10,17 @@ import {
   type FoodSeedVersionIndex,
 } from '../FoodSeedVersionService';
 
+jest.mock('expo-crypto', () => {
+  const { createHash } = jest.requireActual<typeof import('node:crypto')>('node:crypto');
+  return {
+    CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+    digest: jest.fn(async (_algorithm: string, input: Uint8Array) => {
+      const hash = createHash('sha256').update(input).digest();
+      return Uint8Array.from(hash).buffer;
+    }),
+  };
+});
+
 const index: FoodSeedVersionIndex = {
   schemaVersion: 1,
   updatedAt: '2026-07-19T10:29:49.000Z',
