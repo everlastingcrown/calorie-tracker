@@ -293,7 +293,7 @@ function refreshStoresAfterRestore(): void {
 }
 
 export function SettingsScreen() {
-  const { isDark } = useResolvedTheme();
+  const { isDark, resolvedTheme } = useResolvedTheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const microsoftOAuthConfig = getMicrosoftOAuthConfig();
@@ -1649,6 +1649,10 @@ export function SettingsScreen() {
           <View className="flex-row">
             {THEME_OPTIONS.map((option, index) => {
               const selected = preferences.theme === option.value;
+              const label =
+                option.value === 'system'
+                  ? `System (${resolvedTheme === 'dark' ? 'Dark' : 'Light'})`
+                  : option.label;
               const rounded =
                 index === 0
                   ? 'rounded-l-xl'
@@ -1671,7 +1675,7 @@ export function SettingsScreen() {
                     className="font-semibold"
                     style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
                   >
-                    {option.label}
+                    {label}
                   </Text>
                 </Pressable>
               );

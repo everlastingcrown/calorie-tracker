@@ -188,6 +188,20 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('button', { name: /use light theme/i }).click();
     await page.getByRole('button', { name: /use system theme/i }).click();
+    await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
+      'System (Dark)'
+    );
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
+      'System (Light)'
+    );
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
+      'System (Dark)'
+    );
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');

@@ -4,6 +4,18 @@ import { createHash } from 'crypto';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('First-run onboarding', () => {
+  test('uses the system dark theme on the first paint of a fresh install', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/');
+
+    await expect(page.getByLabel('First run onboarding')).toBeVisible();
+    await expect(page.getByTestId('onboarding-health-disclaimer-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+
   test('requires setup before the app, sets an initial target, and does not repeat', async ({
     page,
   }) => {
