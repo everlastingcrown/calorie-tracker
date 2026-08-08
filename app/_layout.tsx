@@ -8,9 +8,9 @@ import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersion
 import { cleanupAbandonedBrandedFoodDatabaseDownloads } from '@/services/food-database';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { useThemePreferenceSync } from '@/hooks/useThemePreferenceSync';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
-import { applyNativeWindThemePreference } from '@/utils/theme';
 import '../global.css';
 
 // React Native Web: useLayoutEffect is a no-op during server rendering and
@@ -22,6 +22,7 @@ if (typeof document === 'undefined') {
 
 export default function RootLayout() {
   const { isDark, resolvedTheme, themePreference } = useResolvedTheme();
+  useThemePreferenceSync(themePreference);
   const pathname = usePathname();
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
   const {
@@ -45,8 +46,7 @@ export default function RootLayout() {
 
   useEffect(() => startHealthAutoSync(), []);
 
-  useEffect(() => {
-    applyNativeWindThemePreference(themePreference);
+  React.useLayoutEffect(() => {
     if (Platform.OS === 'web') {
       document.documentElement.classList.toggle('dark', isDark);
       document.documentElement.dataset.theme = resolvedTheme;
