@@ -1,9 +1,10 @@
 # Branded Database Install Benchmark
 
-Status: instrumentation implemented; Hong Kong and Australia clean-install baselines and post-FIT-973
-comparisons collected on an attached mid-range Android device. On 2026-08-02, the board accepted the
-original debug-build results as the baseline for this issue. The remaining matrix cells are retained for
-future comparisons but are not a release requirement.
+Status: instrumentation implemented; the original Hong Kong and Australia clean-install baselines,
+post-FIT-973 comparison, and a stage-separated v3 clean-install collection have been recorded on an
+attached mid-range Android device. On 2026-08-02, the board accepted the original debug-build results
+as the baseline for this issue. The remaining matrix cells are retained for future comparisons but are
+not a release requirement.
 
 ## Diagnostic contract
 
@@ -108,26 +109,26 @@ iterator. Those values therefore include normalization wait time and cannot be a
 `normalization` or used as SQLite-only evidence. They remain below as explicitly labelled historical
 raw data, but the old summed "instrumented stages" values are not valid processing totals.
 
-Use this stage-separated table for the next like-for-like frozen-asset run. Populate it directly from
-the new diagnostic fields; do not derive total processing by summing stages.
+The v3 clean-install collection below uses the corrected diagnostic fields. Populate future
+like-for-like frozen-asset runs directly from those fields; do not derive total processing by summing
+stages.
 
-| Dataset              | Runs | Total processing (`totalProcessingMs`) | Normalization | SQLite only (`sqliteWrites`) | Status                                  |
-| -------------------- | ---: | -------------------------------------: | ------------: | ---------------------------: | --------------------------------------- |
-| Hong Kong (`off-hk`) |    3 |                                Pending |       Pending |                      Pending | Repeat frozen-asset procedure on device |
-| Australia (`off-au`) |    3 |                                Pending |       Pending |                      Pending | Repeat frozen-asset procedure on device |
+| Dataset              | Runs | Total processing (`totalProcessingMs`) | Normalization | SQLite only (`sqliteWrites`) | Status                                    |
+| -------------------- | ---: | -------------------------------------: | ------------: | ---------------------------: | ----------------------------------------- |
+| Hong Kong (`off-hk`) |    3 |                                2.353 s |     33.968 ms |                 1,279.043 ms | Collected in v3; host/commit not retained |
+| Australia (`off-au`) |    3 |                               28.729 s |    764.999 ms |                19,906.020 ms | Collected in v3; host/commit not retained |
 
 ## Bounded-ingestion batch decision
 
-FIT-973 retains the measured baseline's 40-row SQLite batch size while changing the outer ingestion
-boundary to 2,000-row normalized chunks. A 40-row statement binds 840 values across the bridge. The
-Australia baseline already spent about 30–32 seconds in SQLite writes, so reducing the batch would add
-native crossings to a material stage; increasing it would grow the SQL string and flattened bind array
-while the objective of this change is lower peak allocation. Holding the inner batch constant isolates
-the memory effect of removing base64, full-payload Zod output, and the full normalized-food array.
+FIT-973 retained the measured baseline's 40-row SQLite batch size while changing the outer ingestion
+boundary to 2,000-row normalized chunks. A 40-row statement binds 840 values across the bridge. At the
+time, holding the inner batch constant isolated the memory effect of removing base64, full-payload Zod
+output, and the full normalized-food array.
 
-The post-FIT-973 Hong Kong and Australia clean-install results are recorded below. They retain the
-40-row SQLite batch, so further batch tuning should be considered only if a controlled follow-up shows
-SQLite bridge overhead or bind allocation remains the limiting factor.
+The post-FIT-973 Hong Kong and Australia clean-install results below retain the 40-row SQLite batch.
+The corrected v3 results subsequently showed that SQLite-only writes dominate Australia processing, and
+the separate batch-size experiment now supplies controlled follow-up evidence for considering a larger
+batch. It is not a replacement for the three-run baseline because each tested size has one run.
 
 ## Collected results
 
@@ -280,6 +281,84 @@ metadata.
 The old write spans cannot identify SQLite as the next tuning target because they include time awaiting
 normalization. Use the new `totalProcessingMs`, `normalization`, and SQLite-only `sqliteWrites` medians
 from the same frozen HK and AU assets before choosing the next performance lever.
+
+## v3 stage-separated clean-install collection
+
+`benchmark-output/v3` contains the first preserved runs with FIT-1008's corrected timing attribution.
+They use dataset version `2.2.0+20260802T005635Z`, 2,000-row normalization chunks, and the default
+40-row SQLite batch. The run folders identify debug builds but do not preserve the commit, release-host
+configuration, SHA256, battery/charging state, or manifest-declared food count (`declaredFoodCount` is
+`null` in every diagnostic). Consequently, these are useful corrected device measurements, but not a
+controlled comparison with the accepted 2026-08-02 baseline or v2 collection. All six installs completed,
+reported a successful first valid FTS search, and recorded thermal status `0` before and after.
+
+### Hong Kong (small) — clean install — v3
+
+The artifact reports 2,896 installed foods from a 200,092-byte compressed asset. Median processing was
+2.353 s; SQLite writes were 1.279 s (54% of that total). Maximum sampled memory was 480,029 KB PSS and
+659,972 KB RSS. The post-install `dumpsys meminfo` median was 472,863 KB PSS / 652,820 KB RSS.
+
+| Run    | Total processing | File read | Checksum | Decompression | JSON parse | Schema validation | Normalization |  SQLite only | FTS search | Final UI refresh |
+| ------ | ---------------: | --------: | -------: | ------------: | ---------: | ----------------: | ------------: | -----------: | ---------: | ---------------: |
+| 1      |     2,352.762 ms | 63.073 ms | 0.801 ms |    147.615 ms |  22.033 ms |          0.273 ms |     33.509 ms | 1,279.043 ms |   6.935 ms |        81.476 ms |
+| 2      |     2,380.998 ms | 72.961 ms | 0.833 ms |    144.738 ms |  24.968 ms |          0.288 ms |     35.974 ms | 1,280.202 ms |   8.768 ms |        72.956 ms |
+| 3      |     2,351.130 ms | 60.252 ms | 0.903 ms |    151.322 ms |  22.175 ms |          0.289 ms |     33.968 ms | 1,271.205 ms |   5.070 ms |        81.091 ms |
+| Median |     2,352.762 ms | 63.073 ms | 0.833 ms |    147.615 ms |  22.175 ms |          0.288 ms |     33.968 ms | 1,279.043 ms |   6.935 ms |        81.091 ms |
+
+Download was 1,071.563 / 422.317 / 417.374 ms for runs 1–3. It remains outside `totalProcessingMs` and
+is not comparable without the missing host configuration.
+
+| Run | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------------: | ------------------: | --------------------------: |
+| 1   |     1,077,248 → 2,084,864 |   479,307 / 658,836 |           479,172 / 658,704 |
+| 2   |     1,056,768 → 2,232,320 |   473,061 / 650,824 |           472,713 / 650,476 |
+| 3   |     1,069,056 → 2,093,056 |   480,029 / 659,972 |           472,863 / 652,820 |
+
+### Australia (large) — clean install — v3
+
+The artifact reports 58,716 installed foods from a 3,732,141-byte compressed asset. Median processing
+was 28.729 s, with 19.906 s (69%) in SQLite-only writes; this makes the bridge/write path the clear
+largest measured processing stage. Maximum sampled memory was 928,580 KB PSS and 1,107,300 KB RSS.
+The post-install `dumpsys meminfo` median was 648,132 KB PSS / 826,000 KB RSS.
+
+| Run    | Total processing |    File read | Checksum | Decompression | JSON parse | Schema validation | Normalization |   SQLite only | FTS search | Final UI refresh |
+| ------ | ---------------: | -----------: | -------: | ------------: | ---------: | ----------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1      |    27,983.431 ms | 3,907.409 ms | 2.616 ms |    207.487 ms | 429.212 ms |          0.386 ms |    765.000 ms | 19,372.544 ms |   3.728 ms |       262.483 ms |
+| 2      |    28,728.738 ms | 3,955.521 ms | 2.695 ms |    195.174 ms | 455.526 ms |          0.461 ms |    757.164 ms | 19,906.020 ms |   4.536 ms |       271.771 ms |
+| 3      |    29,111.558 ms | 3,803.499 ms | 2.829 ms |    200.190 ms | 461.007 ms |          0.296 ms |    789.523 ms | 20,393.514 ms |   9.221 ms |       254.246 ms |
+| Median |    28,728.738 ms | 3,907.409 ms | 2.695 ms |    200.190 ms | 455.526 ms |          0.386 ms |    765.000 ms | 19,906.020 ms |   4.536 ms |       262.483 ms |
+
+Download was 1,186.485 / 558.875 / 790.930 ms for runs 1–3. It remains outside `totalProcessingMs` and
+is not comparable without the missing host configuration.
+
+| Run | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------------: | ------------------: | --------------------------: |
+| 1   |    1,069,056 → 21,770,240 | 928,580 / 1,107,300 |           648,132 / 826,000 |
+| 2   |    1,089,536 → 21,786,624 |   675,299 / 854,600 |           675,171 / 854,472 |
+| 3   |    1,056,768 → 21,671,936 | 879,882 / 1,059,040 |           646,876 / 825,008 |
+
+### Australia SQL insert-batch-size experiment
+
+`midrange-debug-au-clean-insert-batch-size` is a separate, one-run-per-size experiment, not a fourth
+Australia baseline run. It uses the same reported v3 Australia dataset and 2,000-row normalization
+chunks, while varying only the requested SQLite insert batch size. All runs completed, installed 58,716
+foods, had FTS ready, and recorded thermal status `0` before and after. The recorded SQLite batch count
+is reported as emitted by the diagnostic (the 120-row run reports 499); it should not be inferred from
+the installed count.
+
+| Batch size | Reported SQLite batches | Total processing | SQLite only | Change in total vs 40 | Change in SQLite vs 40 | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| ---------: | ----------------------: | ---------------: | ----------: | --------------------: | ---------------------: | ------------------: | --------------------------: |
+|         40 |                   1,468 |         28.457 s |    19.399 s |                     — |                      — |   663,063 / 841,812 |           662,800 / 841,552 |
+|         80 |                     734 |         22.571 s |    14.037 s |     −5.887 s (−20.7%) |      −5.362 s (−27.6%) | 886,895 / 1,066,492 |           637,058 / 816,100 |
+|        120 |                     499 |         20.574 s |    12.055 s |     −7.883 s (−27.7%) |      −7.344 s (−37.9%) |   679,161 / 857,568 |           643,484 / 821,752 |
+
+The 120-row batch is the fastest observed configuration and does not show a material sustained-memory
+increase relative to the experiment's 40-row run (post-install PSS/RSS is lower). Its sampled peak is
+only 2.4%/1.9% above that 40-row run, whereas the one 80-row peak is much higher; a single sample cannot
+tell whether that 80-row spike is batch-related or ordinary run variance. The next implementation choice
+should therefore prefer 120 over 80 (the successful 120-row run demonstrates that this build accepts
+the statement and bind count), then confirm 120 with three clean, fixed-asset runs and a retained
+build/commit/manifest record before changing the documented baseline or setting a memory budget.
 
 ## Bind-buffer micro-benchmark
 
