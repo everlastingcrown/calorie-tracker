@@ -26,6 +26,7 @@ export default function RootLayout() {
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
   const {
     completed: onboardingCompleted,
+    disclaimerAccepted,
     hydrated: onboardingHydrated,
     loadOnboardingStatus,
   } = useOnboardingStore();
@@ -55,6 +56,7 @@ export default function RootLayout() {
   }, [isDark, resolvedTheme, themePreference]);
 
   const setupPath = pathname === '/setup';
+  const disclaimerPath = pathname === '/health-disclaimer';
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
 
   if (!onboardingHydrated) {
@@ -79,7 +81,11 @@ export default function RootLayout() {
     return <Redirect href="/setup" />;
   }
 
-  if (onboardingCompleted && setupPath) {
+  if (onboardingCompleted && !disclaimerAccepted && !disclaimerPath) {
+    return <Redirect href="/health-disclaimer" />;
+  }
+
+  if (onboardingCompleted && disclaimerAccepted && (setupPath || disclaimerPath)) {
     return <Redirect href="/(tabs)" />;
   }
 
