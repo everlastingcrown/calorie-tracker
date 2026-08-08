@@ -7,8 +7,12 @@ jest.mock('@/utils/theme', () => ({
 }));
 
 describe('useThemePreferenceSync', () => {
+  const previousThemePreference = { current: null as 'light' | 'dark' | 'system' | null };
+
   beforeEach(() => {
     jest.mocked(applyNativeWindThemePreference).mockClear();
+    previousThemePreference.current = null;
+    jest.spyOn(React, 'useRef').mockReturnValue(previousThemePreference);
     jest.spyOn(React, 'useLayoutEffect').mockImplementation((effect) => effect());
   });
 
@@ -16,13 +20,19 @@ describe('useThemePreferenceSync', () => {
     jest.restoreAllMocks();
   });
 
-  it('uses the same pre-paint sync path for first-launch System and explicit changes', () => {
+  it('preserves the native system value during first-launch bootstrap', () => {
     useThemePreferenceSync('system');
 
-    expect(applyNativeWindThemePreference).toHaveBeenLastCalledWith('system');
+    expect(applyNativeWindThemePreference).not.toHaveBeenCalled();
+  });
 
-    useThemePreferenceSync('dark');
+  it('applies explicit changes and resets to System through the shared path', () => {
+    useThemePreferenceSync('system');
 
-    expect(applyNativeWindThemePreference).toHaveBeenLastCalledWith('dark');
+    useThemePreferenceSync('light');
+    useThemePreferenceSync('system');
+
+    expect(applyNativeWindThemePreference).toHaveBeenNthCalledWith(1, 'light');
+    expect(applyNativeWindThemePreference).toHaveBeenNthCalledWith(2, 'system');
   });
 });

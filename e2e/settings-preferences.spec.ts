@@ -203,6 +203,13 @@ test.describe('Settings preferences', () => {
       'System (Dark)'
     );
 
+    await page.getByRole('button', { name: /open data sources/i }).click();
+    await expect(page.getByTestId('data-sources-screen')).toHaveCSS(
+      'background-color',
+      'rgb(17, 24, 39)'
+    );
+    await page.getByRole('button', { name: /back to settings/i }).click();
+
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
