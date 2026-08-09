@@ -18,8 +18,8 @@ test.describe('Google Drive sync settings', () => {
     await expect(
       page.getByText(/Device credentials, permissions, connection status/i)
     ).toBeVisible();
-    await expect(page.getByText('OneDrive sync')).toBeVisible();
-    await expect(page.getByText('Web still works without sync.')).toHaveCount(2);
+    await expect(page.getByText('OneDrive sync')).toHaveCount(0);
+    await expect(page.getByText('Web still works without sync.')).toHaveCount(1);
   });
 
   test('shows cached settings with an offline indicator', async ({ page }) => {
@@ -39,6 +39,6 @@ test.describe('Google Drive sync settings', () => {
     await expect(page.getByTestId('settings-offline-banner')).toContainText("You're offline");
     await expect(page.getByText(/Showing saved settings and cached data/i)).toBeVisible();
     await expect(page.getByText('Cloud backup — Google Drive')).toBeVisible();
-    await expect(page.getByText('OneDrive sync')).toBeVisible();
+    await expect(page.getByText('OneDrive sync')).toHaveCount(0);
   });
 });
