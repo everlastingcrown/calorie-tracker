@@ -88,6 +88,7 @@ import {
   MICROSOFT_AUTH_DISCOVERY,
   ONEDRIVE_AUTH_REDIRECT_PATH,
   ONEDRIVE_SCOPES,
+  ONEDRIVE_SYNC_ENABLED,
   THEME_OPTIONS,
   UNIT_OPTIONS,
 } from './settingsOptions';
@@ -454,9 +455,11 @@ export function SettingsScreen() {
       const service = new GoogleDriveSyncService(getDatabase());
       service.getStatus().then(setDriveStatus);
       service.getStoredToken().then((token) => setDriveSignedIn(Boolean(token)));
-      const oneDriveService = new OneDriveSyncService(getDatabase());
-      oneDriveService.getStatus().then(setOneDriveStatus);
-      oneDriveService.getStoredToken().then((token) => setOneDriveSignedIn(Boolean(token)));
+      if (ONEDRIVE_SYNC_ENABLED) {
+        const oneDriveService = new OneDriveSyncService(getDatabase());
+        oneDriveService.getStatus().then(setOneDriveStatus);
+        oneDriveService.getStoredToken().then((token) => setOneDriveSignedIn(Boolean(token)));
+      }
     }
     garminService.getStatus().then((status) => {
       setGarminConnected(status.connected);
@@ -1259,6 +1262,7 @@ export function SettingsScreen() {
   }, [driveGoogleResponse, handleDriveSync]);
 
   useEffect(() => {
+    if (!ONEDRIVE_SYNC_ENABLED) return;
     if (oneDriveResponse?.type !== 'success') return;
     const code = oneDriveResponse.params.code;
     if (!code || !oneDriveRequest?.codeVerifier) {
@@ -1705,73 +1709,79 @@ export function SettingsScreen() {
           </Pressable>
         </View>
 
-        {Platform.OS !== 'web' ? (
-          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-              OneDrive sync
-            </Text>
-            <Text className="text-xs text-gray-400 mb-3">
-              {formatSyncStatus(oneDriveStatus, oneDriveSignedIn)}
-            </Text>
-            {oneDriveStatus.state === 'error' ? (
-              <SyncMessageBanner
-                title="OneDrive sync needs a retry"
-                message={`${oneDriveStatus.lastError ?? 'Unable to sync.'} Check your connection, then try again.`}
-                actionLabel="Retry OneDrive sync"
-                onAction={() => handleOneDriveSync()}
-                isDark={isDark}
-                testID="onedrive-sync-error-banner"
-              />
-            ) : null}
-            {!oneDriveSignedIn ? (
-              <Pressable
-                onPress={handleOneDriveSignIn}
-                disabled={!oneDriveRequest}
-                className="bg-blue-600 rounded-xl py-3 px-5 items-center"
-                accessibilityRole="button"
-                accessibilityLabel="Sign in with Microsoft"
-              >
-                <Text className="text-white font-semibold text-base">Sign in with Microsoft</Text>
-              </Pressable>
-            ) : (
-              <View>
+        {ONEDRIVE_SYNC_ENABLED ? (
+          Platform.OS !== 'web' ? (
+            <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                OneDrive sync
+              </Text>
+              <Text className="text-xs text-gray-400 mb-3">
+                {formatSyncStatus(oneDriveStatus, oneDriveSignedIn)}
+              </Text>
+              {oneDriveStatus.state === 'error' ? (
+                <SyncMessageBanner
+                  title="OneDrive sync needs a retry"
+                  message={`${oneDriveStatus.lastError ?? 'Unable to sync.'} Check your connection, then try again.`}
+                  actionLabel="Retry OneDrive sync"
+                  onAction={() => handleOneDriveSync()}
+                  isDark={isDark}
+                  testID="onedrive-sync-error-banner"
+                />
+              ) : null}
+              {!oneDriveSignedIn ? (
                 <Pressable
-                  onPress={() => handleOneDriveSync()}
-                  disabled={oneDriveSyncing}
-                  className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+                  onPress={handleOneDriveSignIn}
+                  disabled={!oneDriveRequest}
+                  className="bg-blue-600 rounded-xl py-3 px-5 items-center"
                   accessibilityRole="button"
-                  accessibilityLabel="Sync with OneDrive"
+                  accessibilityLabel="Sign in with Microsoft"
                 >
-                  <View className="flex-row items-center justify-center">
-                    {oneDriveSyncing ? (
-                      <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
-                    ) : null}
-                    <Text className="text-white font-semibold text-base">
-                      {oneDriveSyncing ? 'Syncing...' : 'Sync now'}
-                    </Text>
-                  </View>
+                  <Text className="text-white font-semibold text-base">Sign in with Microsoft</Text>
                 </Pressable>
-                <Pressable
-                  onPress={handleOneDriveSignOut}
-                  className="bg-gray-700 rounded-xl py-3 px-5 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Disconnect OneDrive"
-                >
-                  <Text className="text-white font-semibold text-base">Disconnect OneDrive</Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
-        ) : (
-          <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-            <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-              OneDrive sync
-            </Text>
-            <Text className="text-xs text-gray-400">
-              Available on Android and iOS. Web still works without sync.
-            </Text>
-          </View>
-        )}
+              ) : (
+                <View>
+                  <Pressable
+                    onPress={() => handleOneDriveSync()}
+                    disabled={oneDriveSyncing}
+                    className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+                    accessibilityRole="button"
+                    accessibilityLabel="Sync with OneDrive"
+                  >
+                    <View className="flex-row items-center justify-center">
+                      {oneDriveSyncing ? (
+                        <ActivityIndicator
+                          size="small"
+                          color="#ffffff"
+                          style={{ marginRight: 8 }}
+                        />
+                      ) : null}
+                      <Text className="text-white font-semibold text-base">
+                        {oneDriveSyncing ? 'Syncing...' : 'Sync now'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleOneDriveSignOut}
+                    className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+                    accessibilityRole="button"
+                    accessibilityLabel="Disconnect OneDrive"
+                  >
+                    <Text className="text-white font-semibold text-base">Disconnect OneDrive</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ) : (
+            <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                OneDrive sync
+              </Text>
+              <Text className="text-xs text-gray-400">
+                Available on Android and iOS. Web still works without sync.
+              </Text>
+            </View>
+          )
+        ) : null}
 
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>

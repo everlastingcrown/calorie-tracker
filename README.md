@@ -30,13 +30,6 @@ npx expo run:android
 
 Google Drive sync and Google Fit calorie import are disabled until the app has Google OAuth client IDs in Expo config. The app reads them from `expo.extra.googleOAuth` in [`app.json`](app.json).
 
-OneDrive sync uses a Microsoft Entra public client. Register
-`com.github.everlastingcrown.calorietracker:/onedrive-oauth` as a mobile/desktop
-redirect URI, enable the `Files.ReadWrite.AppFolder` delegated Microsoft Graph
-permission, and set the application ID in
-`expo.extra.microsoftOAuth.clientId`. The backup stays in OneDrive's
-app-specific folder, and PKCE avoids embedding a client secret in the app.
-
 The current OAuth-backed features request these scopes:
 
 | Feature           | API to enable in Google Cloud | Scope requested by the app                              |

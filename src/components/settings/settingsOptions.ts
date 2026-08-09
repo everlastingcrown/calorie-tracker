@@ -17,6 +17,13 @@ export const MICROSOFT_AUTH_DISCOVERY = {
 export const ONEDRIVE_AUTH_REDIRECT_PATH = 'onedrive-oauth';
 export const FIT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 export const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
+// Set this build-time flag to true to restore the existing OneDrive settings and sync flow.
+export function isOneDriveSyncEnabled(value: string | undefined): boolean {
+  return value === 'true';
+}
+export const ONEDRIVE_SYNC_ENABLED = isOneDriveSyncEnabled(
+  process.env.EXPO_PUBLIC_ONEDRIVE_SYNC_ENABLED
+);
 export const OPEN_SOURCE_REPOSITORY_ENABLED =
   process.env.EXPO_PUBLIC_OPEN_SOURCE_REPOSITORY_ENABLED === 'true';
 
