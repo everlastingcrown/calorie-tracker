@@ -60,6 +60,22 @@ describe('Play Publisher', () => {
     expect(tracks.internal.releases[0]).toEqual(release);
   });
 
+  it('replaces a previous internal release with a newer candidate', async () => {
+    const previousRelease = {
+      name: '1.0.0',
+      status: 'completed',
+      versionCodes: ['107'],
+    };
+    const tracks = { internal: { track: 'internal', releases: [previousRelease] } };
+    const publisher = createPlayPublisher(mockApi(tracks));
+
+    await publisher.uploadCandidate({ bundlePath, version: '1.2.3', versionCode });
+
+    expect(tracks.internal.releases).toEqual([
+      { name: '1.2.3', status: 'completed', versionCodes: [String(versionCode)] },
+    ]);
+  });
+
   it('rejects an uploaded bundle whose code differs from the tag', async () => {
     const api = mockApi({}, versionCode + 1);
     const publisher = createPlayPublisher(api);
@@ -97,7 +113,7 @@ describe('Play Publisher', () => {
     expect(tracks.production.releases[0]).toEqual(release);
   });
 
-  it('rejects skipped tracks, missing versions, and conflicting active releases', async () => {
+  it('rejects skipped tracks, missing versions, and ambiguous source releases', async () => {
     const missing = createPlayPublisher(mockApi({ internal: { track: 'internal', releases: [] } }));
     await expect(missing.promote({ action: 'promote_closed', versionCode })).rejects.toThrow(
       'not present on required track internal'
@@ -105,16 +121,45 @@ describe('Play Publisher', () => {
 
     const conflict = createPlayPublisher(
       mockApi({
-        internal: { track: 'internal', releases: [release] },
-        alpha: {
-          track: 'alpha',
-          releases: [{ status: 'completed', versionCodes: [String(versionCode + 10)] }],
+        internal: {
+          track: 'internal',
+          releases: [release, { status: 'completed', versionCodes: [String(versionCode + 10)] }],
         },
       })
     );
     await expect(conflict.promote({ action: 'promote_closed', versionCode })).rejects.toThrow(
       'conflicting active release'
     );
+  });
+
+  it('replaces a completed production release but protects an active rollout', async () => {
+    const beta = { track: 'beta', releases: [release] };
+    const completed = {
+      track: 'production',
+      releases: [{ status: 'completed', versionCodes: [String(versionCode - 10)] }],
+    };
+    const completedTracks = { beta, production: completed };
+
+    await createPlayPublisher(mockApi(completedTracks)).promote({
+      action: 'promote_production_staged',
+      versionCode,
+    });
+    expect(completedTracks.production.releases).toEqual([
+      { ...release, status: 'inProgress', userFraction: 0.1 },
+    ]);
+
+    const active = createPlayPublisher(
+      mockApi({
+        beta,
+        production: {
+          track: 'production',
+          releases: [{ status: 'inProgress', versionCodes: [String(versionCode - 10)] }],
+        },
+      })
+    );
+    await expect(
+      active.promote({ action: 'promote_production_staged', versionCode })
+    ).rejects.toThrow('Production has an active rollout');
   });
 
   it('enforces 10% to 25% to 50% to 100%', () => {

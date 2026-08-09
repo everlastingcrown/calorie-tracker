@@ -69,6 +69,19 @@ function assertNoConflictingRelease(track, versionCode) {
   }
 }
 
+function assertNoActiveProductionRollout(track, versionCode) {
+  const conflict = (track.releases ?? []).find((release) => {
+    const codes = releaseVersionCodes(release);
+    return !codes.includes(versionCode) && ['inProgress', 'halted'].includes(release.status);
+  });
+
+  if (conflict) {
+    throw new Error(
+      `Production has an active rollout with version code(s) ${releaseVersionCodes(conflict).join(', ')}. Resolve it in Play Console before promoting a different version.`
+    );
+  }
+}
+
 function requireVersionOnTrack(track, versionCode) {
   const release = findVersionRelease(track, versionCode);
 
@@ -200,7 +213,6 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
         }
 
         const internal = await getTrack(editId, 'internal');
-        assertNoConflictingRelease(internal, versionCode);
         const existing = findVersionRelease(internal, versionCode);
         await updateTrack(editId, 'internal', [
           existing
@@ -219,7 +231,9 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
         const source = await getTrack(editId, rule.source);
         const sourceRelease = requireVersionOnTrack(source, versionCode);
         const destination = await getTrack(editId, rule.destination);
-        assertNoConflictingRelease(destination, versionCode);
+        if (rule.destination === 'production') {
+          assertNoActiveProductionRollout(destination, versionCode);
+        }
         await updateTrack(editId, rule.destination, [releaseForDestination(sourceRelease, rule)]);
         return { source: rule.source, destination: rule.destination, versionCode };
       });

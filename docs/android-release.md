@@ -86,11 +86,13 @@ when Play does not allow a staged first production release. Normal releases must
 follow 10% -> 25% -> 50% -> 100%.
 
 Before committing a Play edit, the publisher client derives the expected code
-from the version, verifies the required source track, rejects a skipped track or
-different active version on the destination, and copies the existing release
-name and localized notes. A stale Play edit is rejected rather than retried
-against changed state. All candidate uploads and promotions share one
-application-wide GitHub Actions concurrency group.
+from the version, verifies the required source track, and copies the existing
+release name and localized notes. A new candidate or non-production promotion
+replaces the previous release on its destination track. Production
+promotion refuses to replace an active or halted rollout for a different version.
+A stale Play edit is rejected rather than retried against changed state. All
+candidate uploads and promotions share one application-wide GitHub Actions
+concurrency group.
 
 ## One-time GitHub environment setup
 
