@@ -127,12 +127,87 @@ Never put signing secrets in the closed, open, or production environments.
 
 ## Google OIDC and Play setup
 
-Use GitHub OIDC with Google Workload Identity Federation; do not create or store
-a service-account JSON key. Configure a non-production Play publisher service
-account for internal, alpha, and beta, and a separate production-capable account
-for production. Authorize both identities for
-`com.github.everlastingcrown.calorietracker` in Play Console with only the tracks
-they require.
+This is a one-time setup. Use GitHub OIDC with Google Workload Identity
+Federation; do not create or store a service-account JSON key. Replace
+`PROJECT_ID` and `PROJECT_NUMBER` below with the selected Google Cloud project.
+Obtain the project number with:
+
+```sh
+gcloud projects describe PROJECT_ID --format='value(projectNumber)'
+```
+
+### Bootstrap the application in Play Console
+
+In Play Console, create the application with package name
+`com.github.everlastingcrown.calorietracker`. Complete the required initial app
+setup, including the store listing and App content declarations that apply to the
+release. Upload the first signed AAB manually to **Testing > Internal testing**.
+This establishes the application and Play App Signing before API publishing is
+used; it is a one-time platform bootstrap, not an alternate release path.
+
+For a new personal Play developer account, Google requires a closed test with at
+least 12 opted-in testers for 14 continuous days before production access can be
+requested. Follow the current requirements shown in Play Console.
+
+### Create the Google Cloud publisher identities
+
+Create or select a dedicated Google Cloud project, enable **Google Play
+Developer API**, then create two service accounts. Do not create keys for either
+identity:
+
+```sh
+gcloud services enable androidpublisher.googleapis.com --project=PROJECT_ID
+
+gcloud iam service-accounts create play-publisher-nonprod \
+  --project=PROJECT_ID \
+  --display-name="Play publisher (non-production)"
+
+gcloud iam service-accounts create play-publisher-production \
+  --project=PROJECT_ID \
+  --display-name="Play publisher (production)"
+```
+
+```text
+play-publisher-nonprod@PROJECT_ID.iam.gserviceaccount.com
+play-publisher-production@PROJECT_ID.iam.gserviceaccount.com
+```
+
+The non-production account publishes the `internal`, `alpha` (closed), and
+`beta` (open) tracks. The production account publishes only the `production`
+track.
+
+In Play Console, open this app's **Users and permissions** page and invite both
+service-account email addresses, scoped to this app only. Grant:
+
+| Service account | Play Console permission                                             |
+| --------------- | ------------------------------------------------------------------- |
+| non-production  | **Release apps to testing tracks**                                  |
+| production      | **Release to production, exclude devices and use Play app signing** |
+
+Do not grant Play Console Admin. Only add **Manage testing tracks and edit tester
+lists** to the non-production identity if automation will actually change tester
+configuration; the release workflows do not need it.
+
+### Create the GitHub OIDC provider
+
+Authenticate `gcloud` as a project administrator, then create a global workload
+identity pool and an OIDC provider for GitHub Actions:
+
+```sh
+gcloud iam workload-identity-pools create github-actions \
+  --project=PROJECT_ID \
+  --location=global \
+  --display-name="GitHub Actions"
+
+gcloud iam workload-identity-pools providers create-oidc calorie-tracker \
+  --project=PROJECT_ID \
+  --location=global \
+  --workload-identity-pool=github-actions \
+  --display-name="calorie-tracker GitHub Actions" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.event_name=assertion.event_name,attribute.ref=assertion.ref,attribute.environment=assertion.environment,attribute.workflow_ref=assertion.workflow_ref" \
+  --attribute-condition="attribute.repository == 'everlastingcrown/calorie-tracker' && ((attribute.event_name == 'push' && attribute.ref.startsWith('refs/tags/android-v') && attribute.environment == 'play-internal' && attribute.workflow_ref.startsWith('everlastingcrown/calorie-tracker/.github/workflows/release-android.yml@refs/tags/android-v')) || (attribute.event_name == 'workflow_dispatch' && (attribute.environment == 'play-closed' || attribute.environment == 'play-open' || attribute.environment == 'play-production') && attribute.workflow_ref == 'everlastingcrown/calorie-tracker/.github/workflows/promote-android.yml@refs/heads/main'))"
+```
 
 The Workload Identity Provider must trust this repository and the specific
 workflow file, permitting both:
@@ -146,15 +221,47 @@ workflow file, permitting both:
 
 Map the GitHub `repository`, `event_name`, `ref`, `environment`, and
 `workflow_ref` OIDC claims and enforce those restrictions in the provider
-attribute condition. Grant each external principal
-`roles/iam.workloadIdentityUser` on only its selected service account. The
-workflows request `id-token: write`, and Google's auth action writes short-lived
-Application Default Credentials consumed by the official `googleapis` Android
-Publisher client.
+attribute condition. Bind each environment to exactly its selected service
+account, rather than granting the whole pool access:
 
-Google Play generally requires the application's initial Console setup and first
-upload to be completed manually before API publishing works. This is a one-time
-platform bootstrap, not an alternate release path.
+```sh
+for environment in play-internal play-closed play-open; do
+  gcloud iam service-accounts add-iam-policy-binding \
+    play-publisher-nonprod@PROJECT_ID.iam.gserviceaccount.com \
+    --project=PROJECT_ID \
+    --role=roles/iam.workloadIdentityUser \
+    --member="principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/attribute.environment/$environment"
+done
+
+gcloud iam service-accounts add-iam-policy-binding \
+  play-publisher-production@PROJECT_ID.iam.gserviceaccount.com \
+  --project=PROJECT_ID \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/attribute.environment/play-production"
+```
+
+Finally, set these **environment variables** (not secrets) in GitHub:
+
+| GitHub environment | `GCP_PLAY_SERVICE_ACCOUNT`                                     |
+| ------------------ | -------------------------------------------------------------- |
+| `play-internal`    | `play-publisher-nonprod@PROJECT_ID.iam.gserviceaccount.com`    |
+| `play-closed`      | `play-publisher-nonprod@PROJECT_ID.iam.gserviceaccount.com`    |
+| `play-open`        | `play-publisher-nonprod@PROJECT_ID.iam.gserviceaccount.com`    |
+| `play-production`  | `play-publisher-production@PROJECT_ID.iam.gserviceaccount.com` |
+
+Set `GCP_WORKLOAD_IDENTITY_PROVIDER` in all four environments to:
+
+```text
+projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/providers/calorie-tracker
+```
+
+The workflows request `id-token: write`, and Google's auth action writes
+short-lived Application Default Credentials consumed by the official `googleapis`
+Android Publisher client.
+
+Allow time for Play Console permission changes to propagate before the first
+automated upload. The next candidate tag then uploads to internal testing; the
+promotion workflow moves that same version code through the remaining tracks.
 
 ## Recovery and audit
 
