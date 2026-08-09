@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+async function longPress(
+  page: import('@playwright/test').Page,
+  target: import('@playwright/test').Locator
+) {
+  await target.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+}
+
 async function openFoodSearch(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /add food to diary/i }).click();
@@ -220,7 +230,7 @@ test.describe('Diary food database search', () => {
     );
   });
 
-  test('searches seeded library foods from add food', async ({ page }) => {
+  test('toggles source information for seeded library foods on long press', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openFoodSearch(page);
 
@@ -231,10 +241,15 @@ test.describe('Diary food database search', () => {
       name: /select banana, cavendish, peeled, raw/i,
     });
     await expect(bananaResult).toBeVisible();
-    await bananaResult.focus();
+    await longPress(page, bananaResult);
     await expect(
       page.getByText('Source: Australian Food Composition Database (AU, CC BY 4.0)')
     ).toBeVisible();
+
+    await longPress(page, bananaResult);
+    await expect(
+      page.getByText('Source: Australian Food Composition Database (AU, CC BY 4.0)')
+    ).toHaveCount(0);
   });
 
   test('shows recent matching foods before other search result categories', async ({ page }) => {

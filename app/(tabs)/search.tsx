@@ -246,7 +246,17 @@ function SourceFoodRow({
       onLongPress={() => onRevealSource(food)}
       className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100 dark:border-gray-700' : ''}`}
       accessibilityRole="button"
-      accessibilityLabel={`Reveal source for ${food.name}`}
+      accessibilityLabel={`${showSource ? 'Hide' : 'Reveal'} source for ${food.name}`}
+      accessibilityState={{ expanded: showSource }}
+      accessibilityActions={[
+        {
+          name: 'toggleSource',
+          label: `${showSource ? 'Hide' : 'Show'} source information`,
+        },
+      ]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'toggleSource') onRevealSource(food);
+      }}
     >
       <View className="flex-1 mr-3">
         <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
@@ -776,7 +786,9 @@ export default function SearchScreen() {
                             alreadySaved={!!findSavedFoodMatch(food, foods)}
                             showSource={revealedSourceFoodId === food.id}
                             onRevealSource={(foodToReveal) =>
-                              setRevealedSourceFoodId(foodToReveal.id)
+                              setRevealedSourceFoodId((revealedId) =>
+                                revealedId === foodToReveal.id ? null : foodToReveal.id
+                              )
                             }
                             onImport={handleImportSourceFood}
                             onDismissRecent={

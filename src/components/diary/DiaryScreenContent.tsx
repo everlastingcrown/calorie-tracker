@@ -358,7 +358,6 @@ export function DiaryScreenContent() {
     null
   );
   const [revealedDiaryEntryId, setRevealedDiaryEntryId] = useState<string | null>(null);
-  const librarySourceRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deletedDiaryEntryUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [showEatAgainModal, setShowEatAgainModal] = useState(false);
@@ -1307,21 +1306,6 @@ export function DiaryScreenContent() {
     void lookupBarcode(result.data);
   }
 
-  function clearLibrarySourceRevealTimer() {
-    if (librarySourceRevealTimer.current) {
-      clearTimeout(librarySourceRevealTimer.current);
-      librarySourceRevealTimer.current = null;
-    }
-  }
-
-  function scheduleLibrarySourceReveal(foodId: string) {
-    clearLibrarySourceRevealTimer();
-    librarySourceRevealTimer.current = setTimeout(() => {
-      setRevealedLibrarySourceFoodId(foodId);
-      librarySourceRevealTimer.current = null;
-    }, 350);
-  }
-
   function renderLibraryFoodSearchRow(
     food: Food,
     idx: number,
@@ -1333,19 +1317,34 @@ export function DiaryScreenContent() {
       findSavedFoodMatch(food, libraryPersonalFoods) ??
       findSavedFoodMatch(food, foods);
     const foodForServing = savedFood ?? food;
+    const showSource = revealedLibrarySourceFoodId === food.id;
     return (
       <TouchableOpacity
         key={food.id}
         onPress={() => selectLibraryFood(food)}
-        onPressIn={() => scheduleLibrarySourceReveal(food.id)}
-        onPressOut={clearLibrarySourceRevealTimer}
-        onFocus={() => setRevealedLibrarySourceFoodId(food.id)}
-        onLongPress={() => setRevealedLibrarySourceFoodId(food.id)}
+        onLongPress={() =>
+          setRevealedLibrarySourceFoodId((revealedId) => (revealedId === food.id ? null : food.id))
+        }
         delayLongPress={350}
         className={`flex-row items-center px-4 py-1.5${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
         activeOpacity={0.6}
         accessibilityLabel={`Select ${food.name}`}
+        accessibilityHint={`Long press to ${showSource ? 'hide' : 'show'} product source information`}
         accessibilityRole="button"
+        accessibilityState={{ expanded: showSource }}
+        accessibilityActions={[
+          {
+            name: 'toggleSource',
+            label: `${showSource ? 'Hide' : 'Show'} source information`,
+          },
+        ]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'toggleSource') {
+            setRevealedLibrarySourceFoodId((revealedId) =>
+              revealedId === food.id ? null : food.id
+            );
+          }
+        }}
       >
         <View className="flex-1 mr-3">
           <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
@@ -1360,7 +1359,7 @@ export function DiaryScreenContent() {
             </Text>
             <FoodQualityIndicator quality={food.quality} className="ml-1" />
           </View>
-          <FoodSourceReveal food={food} visible={revealedLibrarySourceFoodId === food.id} />
+          <FoodSourceReveal food={food} visible={showSource} />
         </View>
         <TouchableOpacity
           onPress={(event) => {
@@ -1401,7 +1400,6 @@ export function DiaryScreenContent() {
 
   function selectLibraryFood(food: Food) {
     Keyboard.dismiss();
-    clearLibrarySourceRevealTimer();
     setRevealedLibrarySourceFoodId(null);
     const savedFood =
       foodMap.get(food.id) ??
@@ -2967,6 +2965,7 @@ export function DiaryScreenContent() {
                     ) : (
                       mealEntries.map((e, idx) => {
                         const displayBrand = brandedFoodDisplayBrand(e.food);
+                        const showSource = revealedDiaryEntryId === e.id;
                         return (
                           <View
                             key={e.id}
@@ -2975,12 +2974,30 @@ export function DiaryScreenContent() {
                             <TouchableOpacity
                               className="flex-1 flex-row items-center"
                               onPress={() => openEditModal(e)}
-                              onLongPress={() => setRevealedDiaryEntryId(e.id)}
+                              onLongPress={() =>
+                                setRevealedDiaryEntryId((revealedId) =>
+                                  revealedId === e.id ? null : e.id
+                                )
+                              }
                               delayLongPress={350}
                               activeOpacity={0.6}
                               accessibilityLabel={`Edit ${e.food.name} diary entry`}
-                              accessibilityHint="Long press to reveal product source information"
+                              accessibilityHint={`Long press to ${showSource ? 'hide' : 'show'} product source information`}
                               accessibilityRole="button"
+                              accessibilityState={{ expanded: showSource }}
+                              accessibilityActions={[
+                                {
+                                  name: 'toggleSource',
+                                  label: `${showSource ? 'Hide' : 'Show'} source information`,
+                                },
+                              ]}
+                              onAccessibilityAction={(event) => {
+                                if (event.nativeEvent.actionName === 'toggleSource') {
+                                  setRevealedDiaryEntryId((revealedId) =>
+                                    revealedId === e.id ? null : e.id
+                                  );
+                                }
+                              }}
                             >
                               <View className="flex-1 mr-3">
                                 <FoodNameText
@@ -2999,10 +3016,7 @@ export function DiaryScreenContent() {
                                   {formatServingAmount(e)} ·{' '}
                                   {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                                 </Text>
-                                <FoodSourceReveal
-                                  food={e.food}
-                                  visible={revealedDiaryEntryId === e.id}
-                                />
+                                <FoodSourceReveal food={e.food} visible={showSource} />
                               </View>
                               <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm mr-3">
                                 {formatEnergy(e.totalCalories, units)}

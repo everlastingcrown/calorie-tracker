@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+async function longPress(
+  page: import('@playwright/test').Page,
+  target: import('@playwright/test').Locator
+) {
+  await target.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+}
+
 async function addCustomFoodToDiary(
   page: import('@playwright/test').Page,
   name: string,
@@ -15,7 +25,7 @@ async function addCustomFoodToDiary(
 }
 
 test.describe('Diary entry editing', () => {
-  test('reveals Open Food Facts product information on long press without opening edit', async ({
+  test('toggles Open Food Facts product information on long press without opening edit', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -58,16 +68,16 @@ test.describe('Diary entry editing', () => {
     const diaryEntry = page.getByRole('button', {
       name: /edit long press cereal diary entry/i,
     });
-    await diaryEntry.hover();
-    await page.mouse.down();
-    await page.waitForTimeout(400);
-    await page.mouse.up();
+    await longPress(page, diaryEntry);
 
     await expect(page.getByText('Source: Open Food Facts (US, ODbL)')).toBeVisible();
     await expect(
       page.getByRole('link', { name: /open long press cereal on open food facts/i })
     ).toBeVisible();
     await expect(page.getByRole('textbox', { name: /edit food search/i })).toHaveCount(0);
+
+    await longPress(page, diaryEntry);
+    await expect(page.getByText('Source: Open Food Facts (US, ODbL)')).toHaveCount(0);
 
     await diaryEntry.click();
     await expect(page.getByRole('textbox', { name: /edit food search/i })).toBeVisible();
