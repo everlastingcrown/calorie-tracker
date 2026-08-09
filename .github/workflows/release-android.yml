@@ -265,8 +265,8 @@ jobs:
       - name: Authenticate to Google Play with OIDC
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_PLAY_SERVICE_ACCOUNT }}
 
       - name: Upload candidate to Play internal testing
         run: node scripts/playPublisher.js upload --version "${{ needs.resolve.outputs.version }}" --bundle "$AAB_PATH"

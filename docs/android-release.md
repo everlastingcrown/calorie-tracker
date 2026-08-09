@@ -96,27 +96,35 @@ application-wide GitHub Actions concurrency group.
 
 Create these GitHub Environments:
 
-| Environment       | Protection settings                                             | Credentials                                   |
-| ----------------- | --------------------------------------------------------------- | --------------------------------------------- |
-| `play-internal`   | no reviewer and no wait timer; candidate upload is automatic    | testing publisher plus upload-signing secrets |
-| `play-closed`     | no reviewer and no wait timer                                   | testing publisher                             |
-| `play-open`       | repository owner as the single required reviewer; no wait timer | testing publisher                             |
-| `play-production` | repository owner as the single required reviewer; no wait timer | production-capable publisher                  |
+| Environment       | Required reviewers    | Wait timer | Allowed deployment refs | Credentials                                   |
+| ----------------- | --------------------- | ---------- | ----------------------- | --------------------------------------------- |
+| `play-internal`   | none                  | none       | tag `android-v*`        | testing publisher plus upload-signing secrets |
+| `play-closed`     | none                  | none       | branch `main`           | testing publisher                             |
+| `play-open`       | repository owner only | none       | branch `main`           | testing publisher                             |
+| `play-production` | repository owner only | none       | branch `main`           | production-capable publisher                  |
+
+Configure these in **Settings > Environments > _environment_ > Deployment
+protection rules**. Choose **Selected branches and tags**, then add the rule with
+the stated ref type: **Tag** `android-v*` for `play-internal`, and **Branch**
+`main` for every promotion environment. GitHub evaluates this policy against the
+workflow run's `GITHUB_REF`; do not add tag rules to `play-closed`, `play-open`,
+or `play-production`.
 
 For `play-open` and `play-production`, configure exactly one required approval.
 Do **not** enable **Prevent self-review**: the sole maintainer who dispatches the
 workflow must be able to approve it. Do not require a second person, and do not
-disable administrator bypass while the repository has one maintainer. These
-settings preserve both the normal approval path and an emergency recovery path
-without locking out the owner.
+disable **Allow administrators to bypass configured protection rules** while the
+repository has one maintainer. Do not configure custom deployment protection
+rules. These settings preserve both the normal approval path and an emergency
+recovery path without locking out the owner.
 
-Set these environment variables in all four environments, using the appropriate
+Set these environment secrets in all four environments, using the appropriate
 publisher identity for each:
 
 - `GCP_WORKLOAD_IDENTITY_PROVIDER`
 - `GCP_PLAY_SERVICE_ACCOUNT`
 
-Only `play-internal` receives these environment secrets:
+Additionally, only `play-internal` receives these environment secrets:
 
 - `ANDROID_UPLOAD_KEYSTORE_BASE64`
 - `ANDROID_UPLOAD_STORE_PASSWORD`
@@ -240,7 +248,7 @@ gcloud iam service-accounts add-iam-policy-binding \
   --member="principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/attribute.environment/play-production"
 ```
 
-Finally, set these **environment variables** (not secrets) in GitHub:
+Finally, set these **environment secrets** in GitHub:
 
 | GitHub environment | `GCP_PLAY_SERVICE_ACCOUNT`                                     |
 | ------------------ | -------------------------------------------------------------- |
