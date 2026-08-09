@@ -168,6 +168,7 @@ describe('ExportService', () => {
         preferredHealthSource: 'health_connect',
         favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
         hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
+        calorieTargetCalculatorDraft: JSON.stringify({ age: '35', weight: '80' }),
       };
       return { value: values[params[0]] ?? null };
     });
@@ -186,5 +187,6 @@ describe('ExportService', () => {
     expect(data.appPreferences).not.toHaveProperty('accessToken');
     expect(data.appPreferences).not.toHaveProperty('providerStatus');
     expect(data.appPreferences).not.toHaveProperty('scheduledNotificationIdentifier');
+    expect(data.appPreferences).not.toHaveProperty('calorieTargetCalculatorDraft');
   });
 });

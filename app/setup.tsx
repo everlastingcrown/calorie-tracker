@@ -279,6 +279,9 @@ export default function SetupScreen() {
             <Text className="text-base font-semibold" style={{ color: titleColor }}>
               Estimate from body metrics (optional)
             </Text>
+            <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+              Uses Mifflin-St Jeor. Nothing entered here leaves this device.
+            </Text>
             <View className="mt-3">
               <CalorieTargetCalculator
                 onResultChange={(result) => {

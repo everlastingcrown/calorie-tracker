@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { formatEnergy, formatSignedEnergy, usePreferencesStore } from '@/stores/preferencesStore';
+import {
+  createEmptyCalorieTargetCalculatorDraft,
+  useCalorieTargetCalculatorStore,
+  type CalorieTargetCalculatorDraft,
+  type CalculatorMeasurementDraft,
+} from '@/stores/calorieTargetCalculatorStore';
 import {
   calculateGoalTargetCalories,
   inchesToCm,
@@ -50,16 +56,18 @@ export function CalorieTargetCalculator({
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
   const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
-  const [weight, setWeight] = useState('');
-  const [heightCm, setHeightCm] = useState('');
-  const [heightFt, setHeightFt] = useState('');
-  const [heightIn, setHeightIn] = useState('');
-  const [age, setAge] = useState('');
-  const [weeklyRate, setWeeklyRate] = useState('0.5');
-  const [sex, setSex] = useState<TargetCalculatorSex>('female');
-  const [activity, setActivity] = useState<TargetCalculatorActivity>('moderate');
-  const [goal, setGoal] = useState<TargetCalculatorGoal>('maintain');
+  const storedDraft = useCalorieTargetCalculatorStore((state) => state.draft);
+  const loadDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
+  const saveDraft = useCalorieTargetCalculatorStore((state) => state.saveDraft);
+  const draft = storedDraft ?? createEmptyCalorieTargetCalculatorDraft();
+  const measurements = usesMetricBodyUnits ? draft.metric : draft.imperial;
+  const { weight, heightCm, heightFt, heightIn, weeklyRate } = measurements;
+  const { age, sex, activity, goal } = draft;
   const [result, setResult] = useState<TargetCalculatorResult | null>(null);
+
+  useEffect(() => {
+    loadDraft();
+  }, [loadDraft]);
 
   const inputStyle = {
     color: isDark ? '#f9fafb' : '#111827',
@@ -74,14 +82,25 @@ export function CalorieTargetCalculator({
     onResultChange?.(null);
   }
 
-  function updateInput(setValue: (value: string) => void, value: string) {
-    setValue(value);
+  function updateDraft(nextDraft: CalorieTargetCalculatorDraft) {
+    saveDraft(nextDraft);
     clearResult();
   }
 
+  function updateInput(field: keyof CalculatorMeasurementDraft, value: string) {
+    const system = usesMetricBodyUnits ? 'metric' : 'imperial';
+    updateDraft({ ...draft, [system]: { ...measurements, [field]: value } });
+  }
+
+  function updateCommonInput<Field extends 'age' | 'sex' | 'activity' | 'goal'>(
+    field: Field,
+    value: CalorieTargetCalculatorDraft[Field]
+  ) {
+    updateDraft({ ...draft, [field]: value });
+  }
+
   function selectGoal(nextGoal: TargetCalculatorGoal) {
-    setGoal(nextGoal);
-    clearResult();
+    updateCommonInput('goal', nextGoal);
   }
 
   function calculate() {
@@ -150,7 +169,7 @@ export function CalorieTargetCalculator({
             placeholder={usesMetricBodyUnits ? 'e.g. 80' : 'e.g. 180'}
             placeholderTextColor="#9ca3af"
             value={weight}
-            onChangeText={(value) => updateInput(setWeight, value)}
+            onChangeText={(value) => updateInput('weight', value)}
             keyboardType="numeric"
             accessibilityLabel="Calculator current weight input"
           />
@@ -165,7 +184,7 @@ export function CalorieTargetCalculator({
             placeholder="e.g. 35"
             placeholderTextColor="#9ca3af"
             value={age}
-            onChangeText={(value) => updateInput(setAge, value)}
+            onChangeText={(value) => updateCommonInput('age', value)}
             keyboardType="numeric"
             accessibilityLabel="Calculator age input"
           />
@@ -182,7 +201,7 @@ export function CalorieTargetCalculator({
             placeholder="e.g. 180"
             placeholderTextColor="#9ca3af"
             value={heightCm}
-            onChangeText={(value) => updateInput(setHeightCm, value)}
+            onChangeText={(value) => updateInput('heightCm', value)}
             keyboardType="numeric"
             accessibilityLabel="Calculator height centimeters input"
           />
@@ -199,7 +218,7 @@ export function CalorieTargetCalculator({
               placeholder="e.g. 5"
               placeholderTextColor="#9ca3af"
               value={heightFt}
-              onChangeText={(value) => updateInput(setHeightFt, value)}
+              onChangeText={(value) => updateInput('heightFt', value)}
               keyboardType="numeric"
               accessibilityLabel="Calculator height feet input"
             />
@@ -214,7 +233,7 @@ export function CalorieTargetCalculator({
               placeholder="e.g. 10"
               placeholderTextColor="#9ca3af"
               value={heightIn}
-              onChangeText={(value) => updateInput(setHeightIn, value)}
+              onChangeText={(value) => updateInput('heightIn', value)}
               keyboardType="numeric"
               accessibilityLabel="Calculator height inches input"
             />
@@ -229,8 +248,7 @@ export function CalorieTargetCalculator({
           <Pressable
             key={option.value}
             onPress={() => {
-              setSex(option.value);
-              clearResult();
+              updateCommonInput('sex', option.value);
             }}
             className={`flex-1 rounded-xl border px-3 py-2 ${option.value === 'male' ? 'mr-1' : 'ml-1'}`}
             style={{
@@ -239,6 +257,7 @@ export function CalorieTargetCalculator({
             }}
             accessibilityRole="button"
             accessibilityLabel={`Calculator sex ${option.label}`}
+            accessibilityState={{ selected: sex === option.value }}
           >
             <Text
               className="font-semibold text-center"
@@ -257,8 +276,7 @@ export function CalorieTargetCalculator({
           <Pressable
             key={option.value}
             onPress={() => {
-              setActivity(option.value);
-              clearResult();
+              updateCommonInput('activity', option.value);
             }}
             className="rounded-xl border px-3 py-2 mr-2 mb-2"
             style={{
@@ -267,6 +285,7 @@ export function CalorieTargetCalculator({
             }}
             accessibilityRole="button"
             accessibilityLabel={`Calculator activity ${option.label}`}
+            accessibilityState={{ selected: activity === option.value }}
           >
             <Text
               className="font-semibold"
@@ -292,6 +311,7 @@ export function CalorieTargetCalculator({
             }}
             accessibilityRole="button"
             accessibilityLabel={`Calculator goal ${option.label} weight`}
+            accessibilityState={{ selected: goal === option.value }}
           >
             <Text
               className="font-semibold text-center"
@@ -313,7 +333,7 @@ export function CalorieTargetCalculator({
             placeholder="e.g. 0.5"
             placeholderTextColor="#9ca3af"
             value={weeklyRate}
-            onChangeText={(value) => updateInput(setWeeklyRate, value)}
+            onChangeText={(value) => updateInput('weeklyRate', value)}
             keyboardType="numeric"
             accessibilityLabel="Calculator weekly rate input"
           />

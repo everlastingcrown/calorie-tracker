@@ -123,6 +123,49 @@ test.describe('First-run onboarding', () => {
       .toMatchObject({ calories: 2200, maintenanceCalories: 2720 });
   });
 
+  test('shares the persisted calculator draft with Settings', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('82');
+    await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('181');
+    await page.getByRole('textbox', { name: /calculator age input/i }).fill('34');
+    await page.getByRole('button', { name: /calculator sex male/i }).click();
+    await page.getByRole('button', { name: /calculator activity active/i }).click();
+    await page.getByRole('button', { name: /calculator goal gain weight/i }).click();
+    await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.25');
+
+    await page.reload();
+    await expect(
+      page.getByText('Uses Mifflin-St Jeor. Nothing entered here leaves this device.')
+    ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveValue('82');
+    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('34');
+    await page.getByRole('button', { name: /calculate target calories/i }).click();
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
+    await page.getByRole('button', { name: /finish onboarding/i }).click();
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveValue('82');
+    await expect(page.getByRole('textbox', { name: /calculator weekly rate input/i })).toHaveValue(
+      '0.25'
+    );
+    await expect(page.getByRole('button', { name: /calculator activity active/i })).toHaveCSS(
+      'background-color',
+      'rgb(16, 185, 129)'
+    );
+    await expect(
+      page.getByText('Uses Mifflin-St Jeor. Nothing entered here leaves this device.')
+    ).toHaveCount(0);
+  });
+
   test('suggests and installs the recommended branded database during setup', async ({ page }) => {
     let releaseDownload: () => void = () => {};
     let releaseCancelledDownload: () => void = () => {};

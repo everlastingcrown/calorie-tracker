@@ -92,6 +92,7 @@ const validV2Backup = {
     preferredHealthSource: 'health_connect',
     favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-1']),
     hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
+    calorieTargetCalculatorDraft: JSON.stringify({ age: '35', weight: '80' }),
     accessToken: 'must-not-restore',
     providerStatus: 'connected',
     scheduledNotificationIdentifier: 'daily-meal-reminder',
@@ -467,6 +468,10 @@ describe('ImportService', () => {
       expect(mockDb.runSync).not.toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
         ['providerStatus', expect.anything(), expect.any(String)]
+      );
+      expect(mockDb.runSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['calorieTargetCalculatorDraft', expect.anything(), expect.any(String)]
       );
       expect(mockDb.runSync).not.toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
