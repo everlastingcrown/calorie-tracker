@@ -1,79 +1,173 @@
-# Android Google Play releases
+# Android releases: build once and promote
 
-Android Google Play releases are built, signed, and uploaded from GitHub Actions.
-They do not use EAS Cloud.
-
-## Release tags
-
-Release tags have this shape:
+The only supported Google Play release path is:
 
 ```text
-android-<channel>-v<major>.<minor>.<patch>
+android-vX.Y.Z tag -> internal -> alpha (closed) -> beta (open) -> production
 ```
 
-The beta channel is active today. For example, pushing
-`android-beta-v1.2.3` builds version `1.2.3` and uploads it to Google Play's
-`beta` track:
+GitHub Actions runs Expo prebuild locally, builds and signs one AAB with Gradle,
+and uploads it to Play internal testing. Every later step changes Play track
+metadata and references that same bundle and version code. Promotion never
+downloads, rebuilds, signs, or re-uploads the AAB. Expo Cloud and EAS Build are
+not part of this process.
+
+## Create a candidate
+
+Start from a commit that belongs to `main`. Choose the next patch version whose
+derived code is greater than every version code already registered in Play,
+then create an immutable tag:
 
 ```sh
-git tag android-beta-v1.2.3
-git push origin android-beta-v1.2.3
+git switch main
+git pull --ff-only
+git tag android-v1.2.3
+git push origin android-v1.2.3
 ```
 
-Versions must be canonical, stable [Semantic Versioning](https://semver.org/)
-versions. Prerelease and build suffixes are not accepted because the channel is
-already represented in the tag prefix. The workflow validates versions with the
-standard `semver` npm package.
+The tag is the release-time source of truth. Do not change `expo.version` or
+`expo.android.versionCode` in `app.json` just to cut a release. The repository's
+custom parser accepts only canonical `android-v<major>.<minor>.<patch>` tags; it
+uses the `semver` npm library for validation, but this is not the
+`semantic-release` package.
 
-The tag parser already maps `android-production-v1.2.3` to the Play
-`production` track and reserves a version code one greater than the corresponding
-beta build. Production tags are not workflow triggers yet. Adding production
-requires extending the trigger and release approval policy, not changing the tag
-or version-code design.
+The Android version code is channel-independent:
 
-Do not reuse or move a release tag. Create a new patch version for another build.
+```text
+major * 10,000,000 + minor * 10,000 + patch * 10 + 1
+```
 
-## Dry run
+Minor and patch components must be at most 999, and the result must not exceed
+Android's signed 32-bit limit (`2147483647`). For example, every track uses
+version code `10020031` for version `1.2.3`.
 
-Pull requests that change the release workflow or its build inputs automatically
-run an end-to-end dry run with the sample tag `android-beta-v1.0.0`. The job
-creates a temporary signing key, builds the release AAB, and uploads the workflow
-artifact without reading release secrets or publishing to Google Play.
+The candidate workflow verifies that the tagged commit belongs to `main`, then
+runs lint, format checking, type checking, Jest, and a web export. It performs a
+clean local `npx expo prebuild`, restores the upload key, builds one ARM64 release
+AAB, and records the commit SHA, AAB SHA-256, version, version code, and workflow
+run in `android-candidate.json`. The AAB and metadata are retained as a workflow
+artifact for auditing, while the bundle itself is uploaded only to `internal`.
 
-After the workflow is on the default branch, it can also be run manually with a
-different tag and `dry_run` enabled:
+Pull requests affecting the release path and manual dispatches of
+`release-android.yml` run an isolated dry build with a temporary key. Dry builds
+cannot access `play-internal`, signing secrets, OIDC credentials, or Play.
+
+Never move or reuse a candidate tag. If a build or upload fails after Play has
+accepted the version code, fix the issue and create a new patch release.
+
+## Promote and control rollout
+
+Dispatch `promote-android.yml` with a canonical version such as `1.2.3` and one
+action:
+
+| Action                      | Required state              | Result                       |
+| --------------------------- | --------------------------- | ---------------------------- |
+| `promote_closed`            | version on `internal`       | copy to `alpha`              |
+| `promote_open`              | version on `alpha`          | copy to `beta`               |
+| `promote_production_staged` | version on `beta`           | production at 10%            |
+| `promote_production_full`   | version on `beta`           | production immediately 100%  |
+| `advance_25`                | production at 10%           | production at 25%            |
+| `advance_50`                | production at 25%           | production at 50%            |
+| `complete_100`              | production at 50%           | production at 100%           |
+| `halt`                      | active rollout at 10/25/50% | halt at the current fraction |
+| `resume`                    | halted rollout at 10/25/50% | resume at the same fraction  |
+
+Example:
 
 ```sh
-gh workflow run release-android.yml \
-  -f release_tag=android-beta-v1.0.0 \
-  -f dry_run=true
+gh workflow run promote-android.yml -f version=1.2.3 -f action=promote_closed
+gh workflow run promote-android.yml -f version=1.2.3 -f action=promote_open
+gh workflow run promote-android.yml -f version=1.2.3 -f action=promote_production_staged
+gh workflow run promote-android.yml -f version=1.2.3 -f action=advance_25
 ```
 
-The manual dry run follows the same build path as the pull-request check.
+Use `promote_production_full` only as an explicitly approved override, including
+when Play does not allow a staged first production release. Normal releases must
+follow 10% -> 25% -> 50% -> 100%.
 
-## One-time setup
+Before committing a Play edit, the publisher client derives the expected code
+from the version, verifies the required source track, rejects a skipped track or
+different active version on the destination, and copies the existing release
+name and localized notes. A stale Play edit is rejected rather than retried
+against changed state. All candidate uploads and promotions share one
+application-wide GitHub Actions concurrency group.
 
-A repository administrator must configure these GitHub Actions secrets:
+## One-time GitHub environment setup
+
+Create these GitHub Environments:
+
+| Environment       | Protection settings                                             | Credentials                                   |
+| ----------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| `play-internal`   | no reviewer and no wait timer; candidate upload is automatic    | testing publisher plus upload-signing secrets |
+| `play-closed`     | no reviewer and no wait timer                                   | testing publisher                             |
+| `play-open`       | repository owner as the single required reviewer; no wait timer | testing publisher                             |
+| `play-production` | repository owner as the single required reviewer; no wait timer | production-capable publisher                  |
+
+For `play-open` and `play-production`, configure exactly one required approval.
+Do **not** enable **Prevent self-review**: the sole maintainer who dispatches the
+workflow must be able to approve it. Do not require a second person, and do not
+disable administrator bypass while the repository has one maintainer. These
+settings preserve both the normal approval path and an emergency recovery path
+without locking out the owner.
+
+Set these environment variables in all four environments, using the appropriate
+publisher identity for each:
+
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`
+- `GCP_PLAY_SERVICE_ACCOUNT`
+
+Only `play-internal` receives these environment secrets:
 
 - `ANDROID_UPLOAD_KEYSTORE_BASE64`
 - `ANDROID_UPLOAD_STORE_PASSWORD`
 - `ANDROID_UPLOAD_KEY_ALIAS`
 - `ANDROID_UPLOAD_KEY_PASSWORD`
-- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
 
-The service account must be authorized in Google Play Console for
-`com.github.everlastingcrown.calorietracker`, and Google Play requires the app's
-initial upload to be completed manually before API publishing works. These are
-one-time out-of-band setup steps. Never commit the keystore, passwords, or
-service-account JSON.
+Never put signing secrets in the closed, open, or production environments.
 
-## Failed release
+## Google OIDC and Play setup
 
-The workflow fails before publishing when the tag or credentials are invalid. If
-the AAB build or Play upload fails, inspect the failed run, fix the cause, and
-release a new patch version:
+Use GitHub OIDC with Google Workload Identity Federation; do not create or store
+a service-account JSON key. Configure a non-production Play publisher service
+account for internal, alpha, and beta, and a separate production-capable account
+for production. Authorize both identities for
+`com.github.everlastingcrown.calorietracker` in Play Console with only the tracks
+they require.
+
+The Workload Identity Provider must trust this repository and the specific
+workflow file, permitting both:
+
+- a `push` whose ref starts with `refs/tags/android-v` and whose environment is
+  `play-internal`, with `workflow_ref` beginning with
+  `everlastingcrown/calorie-tracker/.github/workflows/release-android.yml@refs/tags/android-v`;
+- a `workflow_dispatch` whose environment is `play-closed`, `play-open`, or
+  `play-production`, with `workflow_ref` equal to
+  `everlastingcrown/calorie-tracker/.github/workflows/promote-android.yml@refs/heads/main`.
+
+Map the GitHub `repository`, `event_name`, `ref`, `environment`, and
+`workflow_ref` OIDC claims and enforce those restrictions in the provider
+attribute condition. Grant each external principal
+`roles/iam.workloadIdentityUser` on only its selected service account. The
+workflows request `id-token: write`, and Google's auth action writes short-lived
+Application Default Credentials consumed by the official `googleapis` Android
+Publisher client.
+
+Google Play generally requires the application's initial Console setup and first
+upload to be completed manually before API publishing works. This is a one-time
+platform bootstrap, not an alternate release path.
+
+## Recovery and audit
+
+Inspect failures without rebuilding an accepted candidate:
 
 ```sh
 gh run list --workflow release-android.yml --limit 5
+gh run list --workflow promote-android.yml --limit 5
 gh run view <run-id> --log-failed
 ```
+
+For promotion failures, rerun the same action after correcting permissions or
+track state; it will reference the bundle already stored by Play. For candidate
+build or upload failures, use a new patch tag if Play may have accepted the code.
+Compare the workflow artifact's `android-candidate.json` with the run summary and
+Play Console before each promotion.

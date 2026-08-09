@@ -1,0 +1,86 @@
+name: Promote Android candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Canonical candidate version, for example 1.2.3
+        required: true
+        type: string
+      action:
+        description: Promotion or production-rollout action
+        required: true
+        type: choice
+        options:
+          - promote_closed
+          - promote_open
+          - promote_production_staged
+          - promote_production_full
+          - advance_25
+          - advance_50
+          - complete_100
+          - halt
+          - resume
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: google-play-com.github.everlastingcrown.calorietracker
+  cancel-in-progress: false
+
+jobs:
+  promote-closed:
+    name: Promote internal to closed
+    if: inputs.action == 'promote_closed'
+    runs-on: ubuntu-latest
+    environment: play-closed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+      - run: node scripts/playPublisher.js promote_closed --version "${{ inputs.version }}"
+
+  promote-open:
+    name: Promote closed to open
+    if: inputs.action == 'promote_open'
+    runs-on: ubuntu-latest
+    environment: play-open
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+      - run: node scripts/playPublisher.js promote_open --version "${{ inputs.version }}"
+
+  production:
+    name: Production promotion or rollout
+    if: startsWith(inputs.action, 'promote_production_') || contains(fromJSON('["advance_25","advance_50","complete_100","halt","resume"]'), inputs.action)
+    runs-on: ubuntu-latest
+    environment: play-production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+      - run: node scripts/playPublisher.js "${{ inputs.action }}" --version "${{ inputs.version }}"

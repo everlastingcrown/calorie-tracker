@@ -40,11 +40,12 @@ Console, create a new app for
 manually. Then:
 
 1. Configure Play App Signing and the upload key for the new app.
-2. Grant the GitHub Actions service account permission to publish the new app.
+2. Grant the GitHub Actions testing and production publisher identities the
+   appropriate track permissions for the new app.
 3. Confirm the existing `ANDROID_UPLOAD_*` secrets contain the intended upload
    credentials, replacing them if the new listing uses another key.
-4. Keep `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` current if a different service
-   account is required.
+4. Update the GitHub Environment Workload Identity variables if different
+   publisher service accounts are required.
 5. Recreate internal, beta, and production release settings and tester groups
    as needed.
 
@@ -58,7 +59,8 @@ Register `com.github.everlastingcrown.calorietracker` as a new identifier in the
 Apple Developer portal, configure its capabilities, and create matching
 development and distribution provisioning profiles. Create a corresponding App
 Store Connect app record if the previous identifier was already registered.
-Verify the new iOS signing credentials with `eas credentials -p ios`.
+Verify the new iOS signing certificates and provisioning profiles in the Apple
+Developer portal and the local Xcode project.
 
 ## Google OAuth
 
@@ -91,15 +93,13 @@ com.github.everlastingcrown.calorietracker:/onedrive-oauth
 Keep the `Files.ReadWrite.AppFolder` delegated Microsoft Graph permission
 enabled. No client secret belongs in the app.
 
-## EAS and connected services
+## Connected services
 
-Run `eas credentials -p android` and `eas credentials -p ios`, then verify that
-the signing credentials for the existing EAS project are appropriate for the
-new identifiers. Reconfigure any external service that identifies the native
-app by package or bundle ID, including Firebase configuration, API key
-restrictions, app/universal links, Health Connect declarations, Apple
-capabilities, crash reporting, analytics, or device-management rules, if those
-services are enabled outside this repository.
+Reconfigure any external service that identifies the native app by package or
+bundle ID, including Firebase configuration, API key restrictions,
+app/universal links, Health Connect declarations, Apple capabilities, crash
+reporting, analytics, or device-management rules, if those services are enabled
+outside this repository.
 
 Finally, build and smoke test both native apps. Verify launch, Google and
 OneDrive sign-in, health permissions and sync, notifications, the Android

@@ -1,50 +1,48 @@
-name: Release Android to Google Play
+name: Build Android candidate
 
 on:
   push:
     tags:
-      - 'android-beta-v*.*.*'
-  pull_request:
-    paths:
-      - '.github/workflows/release-android.yml'
-      - 'app.json'
-      - 'app.config.*'
-      #- 'package.json'
-      #- 'package-lock.json'
-      - 'scripts/resolveAndroidReleaseTag.js'
-      - 'scripts/withAndroidReleaseSigning.js'
+      - 'android-v*.*.*'
+  # TODO: Enable once repo is public (saving Actions budget atm)
+  # pull_request:
+  #   paths:
+  #     - '.github/workflows/release-android.yml'
+  #     - '.github/workflows/promote-android.yml'
+  #     - 'app.json'
+  #     - 'app.config.*'
+  #     - 'package.json'
+  #     - 'package-lock.json'
+  #     - 'scripts/playPublisher.js'
+  #     - 'scripts/resolveAndroidReleaseTag.js'
+  #     - 'scripts/withAndroidReleaseSigning.js'
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Android release tag to validate and build
+        description: Candidate tag to validate in a non-publishing dry run
         required: true
         type: string
-        default: android-beta-v1.0.0
-      dry_run:
-        description: Build and upload the AAB artifact without publishing to Google Play
-        required: true
-        type: boolean
-        default: true
+        default: android-v1.0.0
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-play-release-${{ github.ref }}
+  group: google-play-com.github.everlastingcrown.calorietracker
   cancel-in-progress: false
 
 jobs:
-  resolve-release:
-    name: Resolve Android release
+  resolve:
+    name: Resolve candidate
     runs-on: ubuntu-latest
     outputs:
-      channel: ${{ steps.release.outputs.channel }}
       dry_run: ${{ steps.mode.outputs.dry_run }}
-      play_track: ${{ steps.release.outputs.play_track }}
       version: ${{ steps.release.outputs.version }}
       version_code: ${{ steps.release.outputs.version_code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -59,60 +57,67 @@ jobs:
       - name: Resolve release tag
         id: release
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event_name == 'push' && github.ref_name || 'android-beta-v1.0.0' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || github.event_name == 'workflow_dispatch' && inputs.release_tag || 'android-v1.0.0' }}
         run: node scripts/resolveAndroidReleaseTag.js "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Require the beta channel
-        env:
-          CHANNEL: ${{ steps.release.outputs.channel }}
+      - name: Require tagged commit on main
+        if: github.event_name == 'push'
         run: |
-          if [ "$CHANNEL" != "beta" ]; then
-            echo "::error::This workflow currently publishes only android-beta-v* tags."
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit must belong to main."
             exit 1
           fi
 
       - name: Resolve execution mode
         id: mode
-        env:
-          REQUESTED_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             echo "dry_run=false" >> "$GITHUB_OUTPUT"
           else
-            echo "dry_run=${REQUESTED_DRY_RUN:-true}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
           fi
 
-  build-and-publish:
-    name: Build and publish Android beta
-    needs: resolve-release
+  verify:
+    name: Verify candidate
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Export web app
+        run: npx expo export --platform web
+
+  dry-build:
+    name: Dry-build signed AAB
+    if: needs.resolve.outputs.dry_run == 'true'
+    needs: [resolve, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Validate publishing secrets
-        if: needs.resolve-release.outputs.dry_run != 'true'
-        env:
-          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          missing=0
-          for name in \
-            ANDROID_UPLOAD_KEYSTORE_BASE64 \
-            ANDROID_UPLOAD_STORE_PASSWORD \
-            ANDROID_UPLOAD_KEY_ALIAS \
-            ANDROID_UPLOAD_KEY_PASSWORD \
-            GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
-          do
-            if [ -z "${!name}" ]; then
-              echo "::error::Required Actions secret $name is not configured."
-              missing=1
-            fi
-          done
-          exit "$missing"
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -136,11 +141,78 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+
+      - name: Create temporary signing key
+        run: |
+          keystore_path="$RUNNER_TEMP/calorie-tracker-dry-run.jks"
+          keytool -genkeypair -keystore "$keystore_path" -storepass android -alias dryrun -keypass android -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Calorie Tracker Dry Run"
+          {
+            echo "ANDROID_UPLOAD_KEYSTORE=$keystore_path"
+            echo "ANDROID_UPLOAD_STORE_PASSWORD=android"
+            echo "ANDROID_UPLOAD_KEY_ALIAS=dryrun"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Build dry-run AAB
+        env:
+          ANDROID_VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ needs.resolve.outputs.version }}
+          NODE_ENV: production
+        run: cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
+
+  build-and-upload:
+    name: Build once and upload to internal
+    if: needs.resolve.outputs.dry_run == 'false'
+    needs: [resolve, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: play-internal
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
         with:
-          cache-provider: basic
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prebuild Android project
+        run: npx expo prebuild --platform android --clean
+        env:
+          CI: true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Validate signing secrets
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_STORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Required play-internal secret $name is not configured."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Restore Play upload keystore
-        if: needs.resolve-release.outputs.dry_run != 'true'
         env:
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
@@ -149,10 +221,7 @@ jobs:
         run: |
           keystore_path="$RUNNER_TEMP/calorie-tracker-upload.jks"
           echo "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
-          if [ ! -s "$keystore_path" ]; then
-            echo "::error::The decoded Android upload keystore is empty."
-            exit 1
-          fi
+          test -s "$keystore_path"
           {
             echo "ANDROID_UPLOAD_KEYSTORE=$keystore_path"
             echo "ANDROID_UPLOAD_STORE_PASSWORD=$ANDROID_UPLOAD_STORE_PASSWORD"
@@ -160,78 +229,54 @@ jobs:
             echo "ANDROID_UPLOAD_KEY_PASSWORD=$ANDROID_UPLOAD_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Create dry-run signing key
-        if: needs.resolve-release.outputs.dry_run == 'true'
-        run: |
-          keystore_path="$RUNNER_TEMP/calorie-tracker-dry-run.jks"
-          keytool -genkeypair \
-            -keystore "$keystore_path" \
-            -storepass android \
-            -alias dryrun \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 1 \
-            -dname "CN=Calorie Tracker Dry Run"
-          {
-            echo "ANDROID_UPLOAD_KEYSTORE=$keystore_path"
-            echo "ANDROID_UPLOAD_STORE_PASSWORD=android"
-            echo "ANDROID_UPLOAD_KEY_ALIAS=dryrun"
-            echo "ANDROID_UPLOAD_KEY_PASSWORD=android"
-          } >> "$GITHUB_ENV"
-
-      - name: Build signed Android App Bundle
+      - name: Build signed candidate AAB
         env:
-          ANDROID_VERSION_CODE: ${{ needs.resolve-release.outputs.version_code }}
-          ANDROID_VERSION_NAME: ${{ needs.resolve-release.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ needs.resolve.outputs.version }}
+          NODE_ENV: production
         run: cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 
-      - name: Locate Android App Bundle
+      - name: Record immutable candidate metadata
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
         run: |
           aab_path=$(find android/app/build -name "app-release.aab" -type f | head -1)
           if [ -z "$aab_path" ]; then
             echo "::error::No release AAB was produced."
             exit 1
           fi
+          aab_sha256=$(sha256sum "$aab_path" | cut -d ' ' -f 1)
           echo "AAB_PATH=$aab_path" >> "$GITHUB_ENV"
+          echo "AAB_SHA256=$aab_sha256" >> "$GITHUB_ENV"
+          export AAB_SHA256="$aab_sha256"
+          node -e 'const fs=require("fs"); fs.writeFileSync("android-candidate.json", JSON.stringify({commit:process.env.GITHUB_SHA,aabSha256:process.env.AAB_SHA256,version:process.env.VERSION,versionCode:Number(process.env.VERSION_CODE),workflowRun:process.env.GITHUB_RUN_ID,workflowUrl:`${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`},null,2)+"\n")'
 
-      - name: Upload Android App Bundle artifact
+      - name: Upload immutable candidate artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-${{ needs.resolve-release.outputs.channel }}-${{ needs.resolve-release.outputs.version }}
-          path: ${{ env.AAB_PATH }}
+          name: android-candidate-${{ needs.resolve.outputs.version }}
+          path: |
+            ${{ env.AAB_PATH }}
+            android-candidate.json
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish to Google Play beta
-        id: publish
-        if: needs.resolve-release.outputs.dry_run != 'true'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+      - name: Authenticate to Google Play with OIDC
+        uses: google-github-actions/auth@v3
         with:
-          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.github.everlastingcrown.calorietracker
-          releaseFiles: ${{ env.AAB_PATH }}
-          track: ${{ needs.resolve-release.outputs.play_track }}
-          status: completed
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
 
-      - name: Add release result to workflow summary
-        if: ${{ always() }}
-        env:
-          CHANNEL: ${{ needs.resolve-release.outputs.channel }}
-          DRY_RUN: ${{ needs.resolve-release.outputs.dry_run }}
-          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
-          VERSION: ${{ needs.resolve-release.outputs.version }}
-          VERSION_CODE: ${{ needs.resolve-release.outputs.version_code }}
+      - name: Upload candidate to Play internal testing
+        run: node scripts/playPublisher.js upload --version "${{ needs.resolve.outputs.version }}" --bundle "$AAB_PATH"
+
+      - name: Summarize candidate
         run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            result="dry run (not published)"
-          else
-            result="$PUBLISH_OUTCOME"
-          fi
           {
-            echo "## Android Google Play release"
+            echo "## Android candidate uploaded"
             echo
-            echo "| Result | Channel | Version | Version code |"
-            echo "| --- | --- | --- | --- |"
-            echo "| $result | $CHANNEL | $VERSION | $VERSION_CODE |"
+            echo "| Track | Version | Version code | Commit | AAB SHA-256 | Workflow run |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            echo "| internal | ${{ needs.resolve.outputs.version }} | ${{ needs.resolve.outputs.version_code }} | $GITHUB_SHA | $AAB_SHA256 | $GITHUB_RUN_ID |"
           } >> "$GITHUB_STEP_SUMMARY"

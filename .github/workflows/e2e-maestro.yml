@@ -36,7 +36,7 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
-            const workflowId = 'build-android-debug.yml';
+            const workflowId = 'release-android.yml';
             let runId;
             let checkoutRef;
             let jobs;

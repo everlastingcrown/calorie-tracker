@@ -74,9 +74,6 @@
         "activityEndpoint": "https://apis.garmin.com/wellness-api/rest/activities",
         "dailyEndpoint": "https://apis.garmin.com/wellness-api/rest/dailies",
         "scopes": ["ACTIVITY_EXPORT", "HEALTH_EXPORT"]
-      },
-      "eas": {
-        "projectId": "24a75096-ed67-48aa-ab06-647d755d1dc1"
       }
     }
   }

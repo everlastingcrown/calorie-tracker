@@ -175,13 +175,10 @@ must be explicit devDependencies.
 ## CI and Android Notes
 
 - GitHub Actions use Node 24 and `npm ci --include=dev`.
-- `.github/workflows/build-android-debug.yml` builds one signed production AAB
-  per run and uploads it as `android-internal-testing-aab` (14-day retention).
-  Manual dispatch publishes that artifact to Play internal testing by default;
-  `publish_internal_testing=false` keeps it artifact-only, while
-  `artifact_run_id` republishes a retained AAB without rebuilding. Its retained
-  path matcher covers Android/Maestro relevance; update it when a new relevant
-  file or directory is added.
-- `.github/workflows/e2e-maestro.yml` is temporarily disabled because the CI
-  build now emits an AAB rather than the installable APK artifact Maestro needs.
+- `.github/workflows/release-android.yml` builds one signed AAB for each
+  `android-vX.Y.Z` tag, records its digest, and uploads it to Play internal
+  testing. `.github/workflows/promote-android.yml` promotes that same bundle
+  through closed, open, and production tracks without rebuilding.
+- `.github/workflows/e2e-maestro.yml` is temporarily disabled because the
+  release flow emits an AAB rather than the installable APK artifact Maestro needs.
   Re-enable it only after providing a suitable Android test artifact.

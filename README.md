@@ -10,8 +10,7 @@ AI tools were used to help develop this app. All contributions remain subject to
 
 - [Node.js](https://nodejs.org/) 18+
 - [Expo CLI](https://docs.expo.dev/get-started/installation/): `npm install -g expo-cli`
-- [EAS CLI](https://docs.expo.dev/build/setup/): `npm install -g eas-cli`
-- Java 17+ and Android SDK (for local builds only — not needed for EAS cloud builds)
+- Java 17+ and Android SDK (for local native builds)
 
 ## Development
 
@@ -75,12 +74,6 @@ keytool -list -v \
   -keypass android
 ```
 
-For EAS cloud builds, inspect the Android credentials for the active build profile and copy the SHA-1 fingerprint from the signing certificate:
-
-```sh
-eas credentials -p android
-```
-
 ### Configure the app
 
 Copy the client IDs from Google Cloud into `app.json`:
@@ -115,11 +108,6 @@ After `app.json` contains the Google OAuth client IDs, rebuild the app so the co
 # Local Android development build
 npx expo run:android
 
-# Local preview APK
-eas build --platform android --profile preview --local
-
-# EAS cloud preview APK
-eas build --platform android --profile preview
 ```
 
 If Google sign-in opens but returns `DEVELOPER_ERROR`, first verify that the
@@ -137,18 +125,18 @@ keep the matching web redirect URI registered in Google Cloud.
 
 ## Release
 
-Android beta releases are built and signed on GitHub-hosted runners, then
-uploaded directly to Google Play from semantic release tags. See
-[`docs/android-release.md`](docs/android-release.md) for the tag scheme, dry-run
-procedure, credentials, and rollout path to production. EAS profiles remain
-available for optional manual cloud builds.
+Android candidates are built and signed once on GitHub-hosted runners, uploaded
+to Play internal testing, and promoted through closed, open, and production
+tracks without rebuilding. See [`docs/android-release.md`](docs/android-release.md)
+for the supported tag, OIDC credentials, environment approvals, and rollout
+procedure. Expo Cloud and EAS Build are not used for releases.
 
 ### Android release checklist
 
 1. Confirm the release scope and update the changelog or release notes.
-2. Bump the app version in [`app.json`](app.json):
-   - `expo.version` for the user-visible version.
-   - `expo.android.versionCode` for the Play Store build number. This must increase for every production upload.
+2. Choose the next patch version whose derived code exceeds every code already
+   registered in Play. The tag is release-time version truth; do not bump
+   `app.json` for the release.
 3. Install dependencies with dev dependencies included:
 
    ```sh
@@ -162,94 +150,54 @@ available for optional manual cloud builds.
    npm test
    ```
 
-5. Verify the Android CI workflow on `main` is green before cutting the release:
+5. Verify CI on `main` is green before cutting the release:
 
    ```sh
-   gh run list --branch main --workflow build-android-debug.yml --limit 5
+   gh run list --branch main --workflow ci.yml --limit 5
    ```
 
-6. Build and install a signed preview APK for smoke testing.
-7. Run the Android release workflow in dry-run mode.
-8. Push an `android-beta-v<major>.<minor>.<patch>` tag to build and submit the
-   AAB to the Play Store beta track.
-9. Record the GitHub Actions run and Play Console release notes in the GitHub
-   release or issue thread.
+6. Run `release-android.yml` manually for a temporary-key dry AAB when release
+   build inputs changed.
+7. Push an `android-v<major>.<minor>.<patch>` tag. The workflow builds one AAB
+   and uploads it only to Play internal testing.
+8. Use `promote-android.yml` to promote that exact version through `alpha`,
+   `beta`, and the staged production rollout.
+9. Record the workflow run, version code, and AAB SHA-256 in the release record.
 
 ### Android CI build
 
-The Android CI workflow is [`build-android-debug.yml`](.github/workflows/build-android-debug.yml). It is currently run by manual dispatch; its retained nightly-change check skips scheduled builds when no Android-relevant files changed since the previous scheduled build.
-
-The workflow performs a clean Expo prebuild and one signed production Android App Bundle (AAB) build:
+[`release-android.yml`](.github/workflows/release-android.yml) performs a clean
+Expo prebuild and one signed Android App Bundle build for each candidate tag:
 
 ```sh
 npx expo prebuild --platform android --clean
 cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 ```
 
-It uploads the signed AAB as the `android-internal-testing-aab` workflow artifact for 14 days. Use `gh run list` before release and inspect the latest failed run with:
+It uploads the AAB only to Play internal testing and retains the AAB plus
+immutable candidate metadata for 14 days. [`promote-android.yml`](.github/workflows/promote-android.yml)
+changes Play tracks without downloading or rebuilding the bundle. Inspect a
+failed run with:
 
 ```sh
 gh run view <run-id> --log-failed
 ```
 
-Manual runs publish this AAB to the Google Play `internal` track by default;
-set `publish_internal_testing` to `false` to retain the build artifact without
-publishing it. Build and publish are chained automatically, and publishing only
-downloads the completed AAB artifact—it does not build the app again.
-
-If a Play submission fails after the build succeeds, dispatch the workflow with
-`publish_internal_testing=true` and `artifact_run_id=<build-run-id>`. This skips
-the build and republishes the retained AAB artifact from that workflow run.
-
-The publishing option requires:
+Publishing requires:
 
 1. A Play upload keystore stored as the base64-encoded
    `ANDROID_UPLOAD_KEYSTORE_BASE64` Actions secret.
 2. Matching `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and
    `ANDROID_UPLOAD_KEY_PASSWORD` Actions secrets.
-3. A Google Play service account with permission to release
-   `com.github.everlastingcrown.calorietracker` to internal testing.
-4. The complete service account JSON stored as the
-   `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret.
+3. Google Workload Identity Federation and short-lived GitHub OIDC credentials
+   for separate testing and production Play publisher identities.
+4. The GitHub Environments and approval rules documented in
+   [`docs/android-release.md`](docs/android-release.md).
 5. At least one manual upload of the app in Google Play Console before API
    submissions are attempted.
 
-Do not add the keystore, passwords, or Google service account JSON to the
-repository. New builds use their increasing GitHub run number as the Android
-version code. A publish-only retry preserves the version code embedded in the
-selected AAB.
-
-### EAS build profiles
-
-Build profiles are defined in [`eas.json`](eas.json):
-
-| Profile       | Output    | Use case                        |
-| ------------- | --------- | ------------------------------- |
-| `development` | Debug APK | Dev builds with Expo dev client |
-| `preview`     | APK       | Internal testers / sideloading  |
-| `production`  | AAB       | Play Store submission           |
-
-Validate the resolved Expo config before building:
-
-```sh
-npx expo config --type public
-```
-
-Then create the Android builds:
-
-```sh
-# Signed preview APK for internal smoke testing
-eas build --platform android --profile preview
-
-# Production Android App Bundle for Play Store upload
-eas build --platform android --profile production
-```
-
-Install the preview APK on a device or emulator and smoke test the core flows before submitting the production AAB:
-
-```sh
-adb install <path-to-preview-apk>
-```
+Do not add the keystore or passwords to the repository. Do not create a
+long-lived Google service-account key for Actions.
 
 ### Android signing
 
@@ -266,22 +214,17 @@ Google OAuth-backed features, the production Android OAuth client must match
 `com.github.everlastingcrown.calorietracker` and the SHA-1 fingerprint of the
 app-signing certificate shown in Play Console, not the upload certificate.
 
-### Submit to the Play Store
+### Submit to Google Play
 
-Create a Google Play service account key with permission to release
-`com.github.everlastingcrown.calorietracker`. Store the complete JSON document
-in the `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` Actions secret for GitHub-hosted
-publishing. The key must not be committed.
-
-Start a GitHub-hosted build and internal-testing upload with:
+Create and upload a candidate with an immutable tag:
 
 ```sh
-gh workflow run build-android-debug.yml -f publish_internal_testing=true
+git tag android-v1.2.3
+git push origin android-v1.2.3
 ```
 
-After submission, verify the Play Console internal testing release and record
-the GitHub Actions run, version code, and Play Console release URL in the release
-notes.
+After internal testing, promote version `1.2.3` with the manual workflow actions
+documented in [`docs/android-release.md`](docs/android-release.md).
 
 ### Local Android builds
 
@@ -354,22 +297,6 @@ Run `lsusb` to verify it is connected, then run `adb devices` to verify it is in
 
 Once installed, execute `npm run android` to deploy a development build of the app. The build process will be a one-time action.
 
-### Running local EAS builds
-
-```sh
-# Preview APK (sideloadable, no dev client)
-eas build --platform android --profile preview --local
-
-# Debug APK with Expo dev client (for development)
-eas build --platform android --profile development --local
-```
-
-The APK will be output to the project root. Install it on a device with:
-
-```sh
-adb install <path-to-apk>
-```
-
 ## E2E Testing
 
 ### Playwright (Web)
@@ -412,7 +339,9 @@ maestro test .maestro/flows/
 maestro test .maestro/flows/app-launch.yaml
 ```
 
-**CI**: runs after the Android build workflow completes for relevant pushes to `main`, on manual dispatch, and on the nightly `12:00am AEST` (`14:00 UTC`) schedule only when `main` received relevant Android or Maestro changes during the previous 24 hours. Flow changes in `.maestro/` and Android build config changes such as `eas.json` also trigger the Android build workflow on `main`. It does not run on PRs due to build time.
+**CI**: the Maestro workflow is currently disabled because the release pipeline
+produces an AAB while Maestro needs an installable APK. Re-enable it only after a
+suitable Android test artifact is available.
 
 ## Other commands
 
