@@ -54,18 +54,35 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
     await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveValue('80');
+    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('35');
+
+    await page.reload();
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(
+      page.getByRole('textbox', { name: /calculator height centimeters input/i })
+    ).toHaveValue('180');
+    await expect(page.getByRole('button', { name: /calculator goal lose weight/i })).toHaveCSS(
+      'background-color',
+      'rgb(16, 185, 129)'
+    );
+    await page.getByRole('textbox', { name: /calculator age input/i }).fill('36');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
-    await expect(page.getByText('Recommended target: 1913 kcal/day')).toBeVisible();
+    await expect(page.getByText('Recommended target: 1905 kcal/day')).toBeVisible();
     await expect(
       page.getByText(
-        /BMR 1589 kcal\/day .* Maintenance 2463 kcal\/day .* Adjustment -550 kcal\/day/
+        /BMR 1584 kcal\/day .* Maintenance 2455 kcal\/day .* Adjustment -550 kcal\/day/
       )
     ).toBeVisible();
 
     await page.getByRole('button', { name: /apply calculated target/i }).click();
 
-    await expect(page.getByText('Current goal: 1913 kcal/day')).toBeVisible();
+    await expect(page.getByText('Current goal: 1905 kcal/day')).toBeVisible();
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -75,7 +92,7 @@ test.describe('Calorie targets', () => {
           return targets.at(-1)?.maintenanceCalories;
         })
       )
-      .toBe(2463);
+      .toBe(2455);
   });
 
   test('supports imperial body measurements when selected', async ({ page }) => {

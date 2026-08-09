@@ -1,0 +1,100 @@
+import type {
+  TargetCalculatorActivity,
+  TargetCalculatorGoal,
+  TargetCalculatorSex,
+} from '@/utils/calorieTargets';
+
+export interface CalculatorMeasurementDraft {
+  weight: string;
+  heightCm: string;
+  heightFt: string;
+  heightIn: string;
+  weeklyRate: string;
+}
+
+export interface CalorieTargetCalculatorDraft {
+  metric: CalculatorMeasurementDraft;
+  imperial: CalculatorMeasurementDraft;
+  age: string;
+  sex: TargetCalculatorSex;
+  activity: TargetCalculatorActivity;
+  goal: TargetCalculatorGoal;
+}
+
+const MAX_INPUT_LENGTH = 32;
+
+export function createEmptyCalorieTargetCalculatorDraft(): CalorieTargetCalculatorDraft {
+  const measurements = (): CalculatorMeasurementDraft => ({
+    weight: '',
+    heightCm: '',
+    heightFt: '',
+    heightIn: '',
+    weeklyRate: '0.5',
+  });
+
+  return {
+    metric: measurements(),
+    imperial: measurements(),
+    age: '',
+    sex: 'female',
+    activity: 'moderate',
+    goal: 'maintain',
+  };
+}
+
+function isInput(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_INPUT_LENGTH;
+}
+
+function normalizeMeasurements(value: unknown): CalculatorMeasurementDraft | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (
+    !isInput(raw.weight) ||
+    !isInput(raw.heightCm) ||
+    !isInput(raw.heightFt) ||
+    !isInput(raw.heightIn) ||
+    !isInput(raw.weeklyRate)
+  ) {
+    return null;
+  }
+  return {
+    weight: raw.weight,
+    heightCm: raw.heightCm,
+    heightFt: raw.heightFt,
+    heightIn: raw.heightIn,
+    weeklyRate: raw.weeklyRate,
+  };
+}
+
+export function normalizeCalorieTargetCalculatorDraft(
+  value: unknown
+): CalorieTargetCalculatorDraft | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const metric = normalizeMeasurements(raw.metric);
+  const imperial = normalizeMeasurements(raw.imperial);
+  if (
+    !metric ||
+    !imperial ||
+    !isInput(raw.age) ||
+    (raw.sex !== 'male' && raw.sex !== 'female') ||
+    !['sedentary', 'light', 'moderate', 'active', 'very_active'].includes(raw.activity as string) ||
+    !['maintain', 'lose', 'gain'].includes(raw.goal as string)
+  ) {
+    return null;
+  }
+
+  return {
+    metric,
+    imperial,
+    age: raw.age,
+    sex: raw.sex,
+    activity: raw.activity as TargetCalculatorActivity,
+    goal: raw.goal as TargetCalculatorGoal,
+  };
+}
+
+export function serializeCalorieTargetCalculatorDraft(draft: CalorieTargetCalculatorDraft): string {
+  return JSON.stringify(draft);
+}
