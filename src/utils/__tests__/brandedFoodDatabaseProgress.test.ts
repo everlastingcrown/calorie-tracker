@@ -8,7 +8,7 @@ import {
 
 describe('branded food database progress', () => {
   describe('progressPercent', () => {
-    it('prefers item progress and rounds the result', () => {
+    it('maps measurable progress into equal install-stage segments', () => {
       expect(
         progressPercent({
           stage: 'parsing',
@@ -21,44 +21,54 @@ describe('branded food database progress', () => {
     });
 
     it('falls back to byte progress', () => {
-      expect(progressPercent({ stage: 'downloading', receivedBytes: 25, totalBytes: 100 })).toBe(
-        25
-      );
+      expect(progressPercent({ stage: 'downloading', receivedBytes: 25, totalBytes: 100 })).toBe(4);
     });
 
     it('clamps progress to the zero-to-100 range', () => {
-      expect(progressPercent({ stage: 'parsing', completedItems: 12, totalItems: 10 })).toBe(100);
+      expect(progressPercent({ stage: 'parsing', completedItems: 12, totalItems: 10 })).toBe(71);
       expect(progressPercent({ stage: 'downloading', receivedBytes: -1, totalBytes: 10 })).toBe(0);
     });
 
-    it('returns null without a positive total', () => {
+    it('uses the stage boundary without a positive total', () => {
       expect(progressPercent(null)).toBeNull();
-      expect(
-        progressPercent({ stage: 'downloading', receivedBytes: 10, totalBytes: 0 })
-      ).toBeNull();
+      expect(progressPercent({ stage: 'downloading', receivedBytes: 10, totalBytes: 0 })).toBe(0);
+      expect(progressPercent({ stage: 'validating' })).toBe(29);
+      expect(progressPercent({ stage: 'finalizing' })).toBe(86);
+    });
+
+    it.each([
+      ['downloading', 0],
+      ['processing', 14],
+      ['validating', 29],
+      ['decompressing', 43],
+      ['parsing', 57],
+      ['installing', 71],
+      ['optimizing', 86],
+      ['complete', 100],
+    ] as const)('allocates the %s stage an equal share ending at %i%%', (stage, expected) => {
+      expect(progressPercent({ stage })).toBe(expected);
     });
 
     it('ignores totals that do not measure the active stage', () => {
-      expect(
-        progressPercent({ stage: 'installing', receivedBytes: 100, totalBytes: 100 })
-      ).toBeNull();
-      expect(
-        progressPercent({ stage: 'validating', completedItems: 10, totalItems: 10 })
-      ).toBeNull();
+      expect(progressPercent({ stage: 'installing', receivedBytes: 100, totalBytes: 100 })).toBe(
+        71
+      );
+      expect(progressPercent({ stage: 'validating', completedItems: 10, totalItems: 10 })).toBe(29);
+      expect(progressPercent({ stage: 'complete' })).toBe(100);
     });
   });
 
   describe('formatInstallProgressLabel', () => {
-    it('labels the non-cancellable commit window as finishing', () => {
-      expect(formatInstallProgressLabel({ stage: 'finalizing' })).toBe('Finishing installation');
+    it('keeps the non-cancellable commit window in the install stage', () => {
+      expect(formatInstallProgressLabel({ stage: 'finalizing' })).toBe('Installing foods');
     });
     it.each([
       [{ stage: 'manifest' as const }, 'Preparing download'],
       [{ stage: 'processing' as const }, 'Preparing downloaded file'],
       [{ stage: 'validating' as const }, 'Verifying download'],
       [{ stage: 'decompressing' as const }, 'Unpacking database'],
-      [{ stage: 'parsing' as const }, 'Reading food records'],
-      [{ stage: 'installing' as const }, 'Saving foods for offline use'],
+      [{ stage: 'parsing' as const }, 'Validating foods'],
+      [{ stage: 'installing' as const }, 'Installing foods'],
       [{ stage: 'optimizing' as const }, 'Optimizing offline search'],
       [{ stage: 'complete' as const }, 'Ready for offline search'],
       [{ stage: 'downloading' as const, receivedBytes: 1, totalBytes: 4 }, 'Downloading'],

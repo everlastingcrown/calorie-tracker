@@ -794,6 +794,8 @@ export class BrandedFoodDatabaseService {
       const processingStartedAt = this.nowMs();
 
       throwIfInstallCancelled(signal);
+      onProgress?.({ stage: 'processing' });
+      await waitForNextFrame();
       const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
       if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
         throw new Error('Database is larger than the configured storage limit.');
@@ -926,6 +928,8 @@ export class BrandedFoodDatabaseService {
           : undefined,
       });
       diagnostics.totalProcessingMs ??= this.nowMs() - processingStartedAt;
+      onProgress?.({ stage: 'optimizing' });
+      await waitForNextFrame();
       await timeStage('finalUiRefresh', () => options.finalizeAfterCommit?.());
       onProgress?.({ stage: 'complete' });
       finishDiagnostics('complete');

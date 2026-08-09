@@ -1,13 +1,25 @@
 import type { BrandedFoodDatabaseProgress } from '@/services/food-database';
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
+const INSTALL_STAGE_COUNT = 7;
+
+const INSTALL_STAGE_INDEX: Partial<Record<BrandedFoodDatabaseProgress['stage'], number>> = {
+  downloading: 0,
+  processing: 1,
+  validating: 2,
+  decompressing: 3,
+  parsing: 4,
+  installing: 5,
+  finalizing: 5,
+  optimizing: 6,
+};
 
 function formatDownloadSize(bytes: number): string {
   const megabytes = bytes / BYTES_PER_MEGABYTE;
   return `${megabytes.toFixed(megabytes >= 10 ? 0 : 1)} MB`;
 }
 
-export function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+function stageProgressRatio(progress: BrandedFoodDatabaseProgress | null): number | null {
   if (
     (progress?.stage === 'parsing' ||
       progress?.stage === 'installing' ||
@@ -15,10 +27,7 @@ export function progressPercent(progress: BrandedFoodDatabaseProgress | null): n
     progress.totalItems !== undefined &&
     progress.totalItems > 0
   ) {
-    return Math.min(
-      100,
-      Math.max(0, Math.round(((progress.completedItems ?? 0) / progress.totalItems) * 100))
-    );
+    return Math.min(1, Math.max(0, (progress.completedItems ?? 0) / progress.totalItems));
   }
   if (
     (progress?.stage !== 'downloading' && progress?.stage !== 'decompressing') ||
@@ -27,10 +36,16 @@ export function progressPercent(progress: BrandedFoodDatabaseProgress | null): n
   ) {
     return null;
   }
-  return Math.min(
-    100,
-    Math.max(0, Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100))
-  );
+  return Math.min(1, Math.max(0, (progress.receivedBytes ?? 0) / progress.totalBytes));
+}
+
+export function progressPercent(progress: BrandedFoodDatabaseProgress | null): number | null {
+  if (progress?.stage === 'complete') return 100;
+  const stageIndex = progress ? INSTALL_STAGE_INDEX[progress.stage] : undefined;
+  const stageRatio = stageProgressRatio(progress);
+  if (stageIndex === undefined) return null;
+  const visibleStageRatio = stageRatio ?? (progress?.stage === 'finalizing' ? 1 : 0);
+  return Math.round(((stageIndex + visibleStageRatio) / INSTALL_STAGE_COUNT) * 100);
 }
 
 export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
@@ -38,9 +53,9 @@ export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress
   if (progress?.stage === 'processing') return 'Preparing downloaded file';
   if (progress?.stage === 'validating') return 'Verifying download';
   if (progress?.stage === 'decompressing') return 'Unpacking database';
-  if (progress?.stage === 'parsing') return 'Reading food records';
-  if (progress?.stage === 'installing') return 'Saving foods for offline use';
-  if (progress?.stage === 'finalizing') return 'Finishing installation';
+  if (progress?.stage === 'parsing') return 'Validating foods';
+  if (progress?.stage === 'installing' || progress?.stage === 'finalizing')
+    return 'Installing foods';
   if (progress?.stage === 'optimizing') return 'Optimizing offline search';
   if (progress?.stage === 'complete') return 'Ready for offline search';
   return 'Downloading';
@@ -55,7 +70,8 @@ export function formatInstallProgressDetail(
       progress?.stage === 'optimizing') &&
     progress.totalItems !== undefined
   ) {
-    const percent = progressPercent(progress);
+    const stageRatio = stageProgressRatio(progress);
+    const percent = stageRatio === null ? null : Math.round(stageRatio * 100);
     const itemLabel =
       progress.stage === 'installing'
         ? 'foods saved'
@@ -67,8 +83,9 @@ export function formatInstallProgressDetail(
       `${progress.totalItems.toLocaleString()} ${itemLabel}`;
     return `${count}${percent === null ? '' : ` (${percent}%)`}`;
   }
-  const percent = progressPercent(progress);
-  if (percent === null) return null;
+  const stageRatio = stageProgressRatio(progress);
+  if (stageRatio === null) return null;
+  const percent = Math.round(stageRatio * 100);
   const byteProgress =
     progress?.receivedBytes !== undefined &&
     progress.totalBytes !== undefined &&
@@ -84,7 +101,7 @@ export function formatInstallProgressDetail(
 export function showInstallActivityIndicator(
   progress: BrandedFoodDatabaseProgress | null
 ): boolean {
-  return progress?.stage !== 'complete' && progressPercent(progress) === null;
+  return progress?.stage !== 'complete' && stageProgressRatio(progress) === null;
 }
 
 export function isDownloadComplete(progress: BrandedFoodDatabaseProgress | null): boolean {

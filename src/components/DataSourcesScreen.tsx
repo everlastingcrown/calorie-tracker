@@ -820,15 +820,14 @@ export function DataSourcesScreenContent({
                                   accessibilityValue={{
                                     min: 0,
                                     max: 100,
-                                    now: percentComplete,
-                                    text: progressDetail ?? progressLabel,
+                                    ...(showActivity ? {} : { now: percentComplete }),
+                                    text: showActivity
+                                      ? `${progressLabel}, in progress`
+                                      : (progressDetail ?? progressLabel),
                                   }}
                                   testID={`install-progress-${database.id}`}
                                 >
-                                  <SmoothProgressFill
-                                    key={installProgress?.stage}
-                                    percent={percentComplete}
-                                  />
+                                  <SmoothProgressFill percent={percentComplete} />
                                 </View>
                               ) : null}
                               {progressDetail ? (
