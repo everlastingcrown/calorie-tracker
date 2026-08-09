@@ -336,12 +336,14 @@ export default function SetupScreen() {
                       accessibilityValue={{
                         min: 0,
                         max: 100,
-                        now: installPercent,
-                        text: installProgressDetail ?? installProgressLabel,
+                        ...(showInstallActivity ? {} : { now: installPercent }),
+                        text: showInstallActivity
+                          ? `${installProgressLabel}, in progress`
+                          : (installProgressDetail ?? installProgressLabel),
                       }}
                       testID={`onboarding-install-progress-${suggestedDatabase.id}`}
                     >
-                      <SmoothProgressFill key={installProgress?.stage} percent={installPercent} />
+                      <SmoothProgressFill percent={installPercent} />
                     </View>
                   ) : null}
                   {installProgressDetail ? (

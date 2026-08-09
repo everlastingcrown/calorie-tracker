@@ -607,7 +607,7 @@ describe('BrandedFoodDatabaseService', () => {
     });
   });
 
-  it('reports honest decompression and record-reading stages after validating', async () => {
+  it('reports every visible install stage in order', async () => {
     const repository = storage();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
     const service = new BrandedFoodDatabaseService({
@@ -632,8 +632,21 @@ describe('BrandedFoodDatabaseService', () => {
       progress
     );
 
-    expect(progress).toHaveBeenCalledWith({ stage: 'decompressing' });
-    expect(progress).toHaveBeenCalledWith({ stage: 'parsing' });
+    const firstCallForStage = (stage: string) =>
+      progress.mock.calls.findIndex(([value]) => value.stage === stage);
+    const visibleStages = [
+      'downloading',
+      'processing',
+      'validating',
+      'decompressing',
+      'parsing',
+      'installing',
+      'optimizing',
+      'complete',
+    ];
+    const stageCallIndexes = visibleStages.map(firstCallForStage);
+    expect(stageCallIndexes.every((index) => index >= 0)).toBe(true);
+    expect(stageCallIndexes).toEqual([...stageCallIndexes].sort((left, right) => left - right));
     expect(progress).toHaveBeenCalledWith({
       stage: 'installing',
       completedItems: 0,

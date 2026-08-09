@@ -537,7 +537,7 @@ describe('DataSourcesScreen', () => {
     expect(progressBarProps?.accessibilityValue).toEqual({
       min: 0,
       max: 100,
-      now: 50,
+      now: 7,
       text: '50%',
     });
   });
@@ -588,6 +588,32 @@ describe('DataSourcesScreen', () => {
     expect(collectText(screen).join(' ')).toContain('1%');
     expect(findByAccessibilityLabel(screen, 'United States Downloading, in progress')).toBeNull();
     expect(findByTestID(screen, 'install-progress-off-us')).toBeTruthy();
+  });
+
+  it('advances to an equal stage boundary and announces indeterminate work', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [brandedDatabases[0]],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: { stage: 'validating' },
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const progressBar = findByTestID(screen, 'install-progress-off-us');
+
+    expect(
+      findByAccessibilityLabel(screen, 'United States Verifying download, in progress')
+    ).toBeTruthy();
+    expect((progressBar?.props as { accessibilityValue?: unknown }).accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      text: 'Verifying download, in progress',
+    });
   });
 
   it('uses the failed install retry action when one is available', () => {
@@ -652,14 +678,14 @@ describe('DataSourcesScreen', () => {
       | undefined;
 
     expect(text).toContain('Download complete');
-    expect(text).toContain('Reading food records');
+    expect(text).toContain('Validating foods');
     expect(text).toContain('5 of 10 foods (50%)');
     expect(text).toContain('Large databases can take a few minutes.');
     expect(progressBarProps?.accessibilityRole).toBe('progressbar');
     expect(progressBarProps?.accessibilityValue).toEqual({
       min: 0,
       max: 100,
-      now: 50,
+      now: 64,
       text: '5 of 10 foods (50%)',
     });
   });
