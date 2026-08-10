@@ -13,6 +13,12 @@ android {
     versionCode 1
     versionName "1.0.0"
   }
+
+  testOptions {
+    unitTests.all {
+      maxHeapSize = "192m"
+    }
+  }
 }
 
 dependencies {

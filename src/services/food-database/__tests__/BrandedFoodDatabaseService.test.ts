@@ -970,15 +970,30 @@ describe('BrandedFoodDatabaseService', () => {
       deleteAsync,
       getFreeDiskStorageAsync: jest.fn(async () => 10_000_000_000),
     }));
-    const bytes = jest.fn(async () => compressedPayload);
-    const text = jest.fn(async () => databasePayload);
-    jest.doMock('expo-file-system', () => ({
-      File: jest.fn((uri: string) => (uri === decompressedUri ? { text } : { bytes })),
-    }));
+    const sha256File = jest.fn(async () => sha256HexBytes(compressedPayload));
+    const decompressedBytes = new TextEncoder().encode(databasePayload);
+    const close = jest.fn();
+    const open = jest.fn(() => {
+      let offset = 0;
+      return {
+        close,
+        readBytes: (length: number) => {
+          const result = decompressedBytes.slice(offset, offset + length);
+          offset += result.byteLength;
+          return result;
+        },
+      };
+    });
+    const MockFile = jest.fn(function (this: { open?: typeof open; size?: number }, uri: string) {
+      if (uri === decompressedUri) this.open = open;
+      else this.size = compressedPayload.byteLength;
+    });
+    jest.doMock('expo-file-system', () => ({ File: MockFile }));
     jest.doMock('expo-modules-core', () => ({
       requireNativeModule: jest.fn(() => ({
         decompressGzip,
         cancelGzipDecompression: jest.fn(),
+        sha256File,
       })),
     }));
     jest.doMock('@/db/repositories/BrandedFoodDatabaseRepository', () => ({
@@ -1054,13 +1069,14 @@ describe('BrandedFoodDatabaseService', () => {
     expect(deleteAsync).toHaveBeenCalledWith(expect.stringContaining('branded-food-'), {
       idempotent: true,
     });
-    expect(bytes).toHaveBeenCalledTimes(1);
+    expect(sha256File).toHaveBeenCalledWith(expect.stringContaining('branded-food-'));
     expect(decompressGzip).toHaveBeenCalledWith(
       expect.stringContaining('branded-food-'),
       1024 * 1024 * 1024,
       expect.any(String)
     );
-    expect(text).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
     expect(deleteAsync).toHaveBeenCalledWith(decompressedUri, { idempotent: true });
     expect(readAsStringAsync).not.toHaveBeenCalled();
     expect(repository.install).toHaveBeenCalled();

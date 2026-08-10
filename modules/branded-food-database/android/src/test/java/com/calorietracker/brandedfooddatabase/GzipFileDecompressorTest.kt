@@ -12,6 +12,28 @@ import org.junit.Test
 
 class GzipFileDecompressorTest {
   @Test
+  fun decompressesPayloadLargerThanTheHeapBudget() {
+    val outputSize = 270L * 1024L * 1024L
+    val input = gzipZeros(outputSize)
+    val output = Files.createTempFile("branded-food-large-output-", ".json").toFile()
+
+    try {
+      val byteLength = GzipFileDecompressor.decompress(
+        input,
+        output,
+        300L * 1024L * 1024L,
+        AtomicBoolean(false)
+      )
+
+      assertEquals(outputSize, byteLength)
+      assertEquals(outputSize, output.length())
+    } finally {
+      input.delete()
+      output.delete()
+    }
+  }
+
+  @Test
   fun decompressesWithoutRetainingTheFullOutputBuffer() {
     val expected = ByteArray(200_000) { (it % 251).toByte() }
     val input = gzip(expected)
@@ -67,6 +89,20 @@ class GzipFileDecompressorTest {
   private fun gzip(bytes: ByteArray): File {
     val input = Files.createTempFile("branded-food-input-", ".json.gz").toFile()
     GZIPOutputStream(FileOutputStream(input)).use { it.write(bytes) }
+    return input
+  }
+
+  private fun gzipZeros(byteLength: Long): File {
+    val input = Files.createTempFile("branded-food-large-input-", ".json.gz").toFile()
+    val chunk = ByteArray(64 * 1024)
+    GZIPOutputStream(FileOutputStream(input)).use { gzip ->
+      var written = 0L
+      while (written < byteLength) {
+        val count = minOf(chunk.size.toLong(), byteLength - written).toInt()
+        gzip.write(chunk, 0, count)
+        written += count
+      }
+    }
     return input
   }
 }
