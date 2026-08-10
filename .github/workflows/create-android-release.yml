@@ -68,7 +68,9 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           TARGET_SHA: ${{ steps.release.outputs.target_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh auth setup-git
           git fetch origin main
           if ! git merge-base --is-ancestor "$TARGET_SHA" origin/main; then
             echo "::error::Target commit $TARGET_SHA is not reachable from main."
