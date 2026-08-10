@@ -21,6 +21,39 @@ export interface ExerciseAdjustedCalorieTargetProgress {
   percent: number;
 }
 
+export interface CalorieTargetBarSegments {
+  withinTarget: number;
+  underTarget: number;
+  overTarget: number;
+}
+
+/**
+ * Returns proportional bar segments that keep both the target and any excess visible.
+ * Under target, the budget is the full scale. Over target, intake is the full scale so
+ * the excess is shown instead of being clipped at 100%.
+ */
+export function getCalorieTargetBarSegments(
+  consumedCalories: number,
+  effectiveTargetCalories: number
+): CalorieTargetBarSegments {
+  const consumed = Math.max(0, Math.round(consumedCalories));
+  const target = Math.max(1, Math.round(effectiveTargetCalories));
+
+  if (consumed <= target) {
+    return {
+      withinTarget: consumed / target,
+      underTarget: (target - consumed) / target,
+      overTarget: 0,
+    };
+  }
+
+  return {
+    withinTarget: target / consumed,
+    underTarget: 0,
+    overTarget: (consumed - target) / consumed,
+  };
+}
+
 export function getCalorieTargetProgress(
   consumedCalories: number,
   targetCalories: number

@@ -32,6 +32,7 @@ import {
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
+import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -553,23 +554,6 @@ export function DiaryScreenContent() {
     targetCalories !== null
       ? getExerciseAdjustedCalorieTargetProgress(totalCalories, targetCalories, totalBurnCalories)
       : null;
-  const targetStyle = targetProgress ? TARGET_STATUS_STYLES[targetProgress.status] : null;
-  const progress = targetProgress ? Math.min(targetProgress.ratio, 1) : 0;
-  const hasExerciseRemainingAdjustment =
-    targetProgress !== null && targetProgress.exerciseAdjustment > 0;
-  const targetProgressBudgetLabel = hasExerciseRemainingAdjustment
-    ? `${formatEnergy(targetProgress.adjustedBudget, units)} adjusted budget`
-    : targetCalories !== null
-      ? formatEnergy(targetCalories, units)
-      : null;
-  const remainingStatusLabel =
-    targetProgress === null
-      ? null
-      : targetProgress.over > 0
-        ? `${formatEnergy(targetProgress.over, units)} over`
-        : `${formatEnergy(targetProgress.remaining, units)} remaining${
-            hasExerciseRemainingAdjustment ? ' after exercise' : ''
-          }`;
   // 7 days ending on selectedDate
   const weekDates = useMemo(() => {
     const dates: string[] = [];
@@ -2291,61 +2275,42 @@ export function DiaryScreenContent() {
         >
           {diarySummaryPage === 'calories' && (
             <>
-              <View className="flex-row items-baseline">
-                <Text
-                  className={`text-4xl font-bold ${targetStyle?.text ?? 'text-emerald-600'}`}
-                  testID="diary-current-energy-value"
-                >
-                  {formatEnergyInputValue(totalCalories, units)}
-                </Text>
-                <Text className="text-base text-gray-400 ml-1" testID="diary-current-energy-unit">
-                  {energyUnitLabel(units)}
-                </Text>
-                <Text className="text-sm text-gray-400 ml-2">current</Text>
-                {remainingStatusLabel !== null && targetStyle !== null && (
-                  <Text className={`text-sm ml-2 ${targetStyle.mutedText}`}>
-                    {remainingStatusLabel}
+              <View className="flex-row items-end justify-between">
+                <View>
+                  <Text className="text-xs text-gray-400">Current</Text>
+                  <Text className="text-3xl font-bold text-emerald-600">
+                    <Text testID="diary-current-energy-value">
+                      {formatEnergyInputValue(totalCalories, units)}
+                    </Text>{' '}
+                    <Text className="text-base font-medium" testID="diary-current-energy-unit">
+                      {energyUnitLabel(units)}
+                    </Text>
                   </Text>
-                )}
-              </View>
-              <View className="flex-row items-center mt-1">
-                <Text className="text-xs" style={{ color: isDark ? '#d1d5db' : '#6b7280' }}>
-                  {formatEnergy(totalCalories, units)} intake
-                </Text>
-                <Text className="text-xs text-gray-300 dark:text-gray-500 mx-2">+</Text>
-                <Text className="text-xs text-blue-500">
-                  {formatEnergy(totalBurnCalories, units)} exercise
-                </Text>
-                {hasExerciseRemainingAdjustment && (
-                  <Text className="text-xs text-blue-500 ml-2">adjusts remaining</Text>
+                </View>
+                {targetProgress !== null && (
+                  <View className="items-end">
+                    <Text className="text-xs text-gray-400">Target</Text>
+                    <Text
+                      className="text-lg font-semibold text-gray-700 dark:text-gray-200"
+                      testID="diary-target-energy"
+                    >
+                      {formatEnergy(targetProgress.adjustedBudget, units)}
+                    </Text>
+                  </View>
                 )}
               </View>
 
-              {targetProgressBudgetLabel !== null &&
-                targetProgress !== null &&
-                targetStyle !== null && (
-                  <View className="mt-2">
-                    <View
-                      className="h-2 rounded-full overflow-hidden"
-                      style={{ backgroundColor: isDark ? '#374151' : '#f3f4f6' }}
-                    >
-                      <View
-                        className={`h-full rounded-full ${targetStyle.bar}`}
-                        style={{ width: `${Math.min(progress * 100, 100)}%` }}
-                      />
-                    </View>
-                    <View className="flex-row items-center justify-between mt-1">
-                      <View className={`border rounded-full px-2 py-0.5 ${targetStyle.badge}`}>
-                        <Text className={`text-xs font-semibold ${targetStyle.mutedText}`}>
-                          {targetStyle.label}
-                        </Text>
-                      </View>
-                      <Text className="text-xs text-gray-400">
-                        {targetProgress.percent}% of {targetProgressBudgetLabel}
-                      </Text>
-                    </View>
-                  </View>
-                )}
+              {targetProgress !== null && (
+                <View className="mt-3">
+                  <CalorieTargetProgressBar
+                    consumedCalories={targetProgress.consumed}
+                    targetCalories={targetProgress.adjustedBudget}
+                    currentLabel={formatEnergy(targetProgress.consumed, units)}
+                    targetLabel={formatEnergy(targetProgress.adjustedBudget, units)}
+                    isDark={isDark}
+                  />
+                </View>
+              )}
             </>
           )}
         </View>

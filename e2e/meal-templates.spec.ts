@@ -109,7 +109,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Radial Template Toast').first()).toBeVisible();
-    await expect(page.getByText('100 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('100');
   });
 
   test('uses food library search filters and sorting when adding template items', async ({
@@ -272,7 +272,7 @@ test.describe('Meal templates', () => {
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
     await expect(page.getByText(/1.5 serving/).first()).toBeVisible();
-    await expect(page.getByText('270 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('270');
   });
 
   test('scales a meal template by serving count when logging from a meal slot', async ({
@@ -344,7 +344,7 @@ test.describe('Meal templates', () => {
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
     await expect(page.getByText(/0.5 serving/).first()).toBeVisible();
-    await expect(page.getByText('90 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('90');
   });
 
   test('allows individual item serving adjustments before logging a template', async ({ page }) => {
@@ -443,7 +443,7 @@ test.describe('Meal templates', () => {
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
     await expect(page.getByText(/0.5 serving/).first()).toBeVisible();
-    await expect(page.getByText('90 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('90');
   });
 
   test('remembers serving units per saved meal item', async ({ page }) => {

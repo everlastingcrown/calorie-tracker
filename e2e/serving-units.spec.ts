@@ -77,7 +77,7 @@ test.describe('Serving units', () => {
     await page.getByText('Add to diary').click();
 
     await expect(page.getByText('Serving Unit Milk').first()).toBeVisible();
-    await expect(page.getByText('240 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('240');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /select serving unit milk/i }).click();
@@ -87,7 +87,7 @@ test.describe('Serving units', () => {
     await expect(page.getByText('= 30 kcal')).toBeVisible();
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
-    await expect(page.getByText('270 kcal intake')).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('270');
     await expect(page.getByText(/2 tbsp/).first()).toBeVisible();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
