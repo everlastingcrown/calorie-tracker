@@ -94,6 +94,15 @@ describe('branded food database progress', () => {
       ).toBe('20 of 40 foods saved (50%)');
     });
 
+    it('shows completed records when a streamed release has no declared total', () => {
+      expect(
+        formatInstallProgressDetail({
+          stage: 'installing',
+          completedItems: 4_000,
+        })
+      ).toBe('4,000 foods saved');
+    });
+
     it('keeps large download labels moving when the rounded percent is unchanged', () => {
       expect(
         formatInstallProgressDetail({

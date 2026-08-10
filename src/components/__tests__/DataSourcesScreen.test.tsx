@@ -690,6 +690,30 @@ describe('DataSourcesScreen', () => {
     });
   });
 
+  it('renders increasing saved-food progress when the release has no declared total', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [{ ...brandedDatabases[0], foodCount: undefined }],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: { stage: 'installing', completedItems: 4_000 },
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const progressBar = findByTestID(screen, 'install-progress-off-us');
+
+    expect(collectText(screen).join(' ')).toContain('4,000 foods saved');
+    expect((progressBar?.props as { accessibilityValue?: unknown }).accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      text: '4,000 foods saved, in progress',
+    });
+  });
+
   it('refreshes bounded food suggestions without loading the full library after an install', () => {
     refreshFoodLibraryAfterDatabaseInstall();
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
@@ -120,7 +120,6 @@ export interface BrandedFoodDatabaseServiceOptions {
   clock?: () => Date;
   nowMs?: () => number;
   getAvailableStorageBytes?: () => number | null | Promise<number | null>;
-  subscribeToAppState?: (listener: (state: string) => void) => { remove: () => void };
 }
 
 export interface BrandedFoodDatabaseInstallOptions {
@@ -650,7 +649,6 @@ export class BrandedFoodDatabaseService {
   private clock: () => Date;
   private nowMs: () => number;
   private getAvailableStorageBytes: () => number | null | Promise<number | null>;
-  private subscribeToAppState: (listener: (state: string) => void) => { remove: () => void };
 
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
     this.manifestUrl = options.manifestUrl ?? getManifestUrl();
@@ -667,8 +665,6 @@ export class BrandedFoodDatabaseService {
         Platform.OS !== 'web' && typeof FileSystem.getFreeDiskStorageAsync === 'function'
           ? FileSystem.getFreeDiskStorageAsync()
           : null);
-    this.subscribeToAppState =
-      options.subscribeToAppState ?? ((listener) => AppState.addEventListener('change', listener));
   }
 
   getInstalledDatabases(): InstalledFoodDatabase[] {
@@ -731,7 +727,6 @@ export class BrandedFoodDatabaseService {
     const forwardCancellation = () => {
       if (!commitStarted) abortController.abort();
     };
-    let appStateSubscription: { remove: () => void } | null = null;
     const temporaryFileUris = new Set<string>();
     const signal = abortController.signal;
     let activeStage: BrandedFoodDatabaseDiagnosticStage = 'download';
@@ -779,12 +774,6 @@ export class BrandedFoodDatabaseService {
     try {
       if (requestedSignal?.aborted) abortController.abort();
       requestedSignal?.addEventListener('abort', forwardCancellation, { once: true });
-      appStateSubscription =
-        Platform.OS === 'web'
-          ? null
-          : this.subscribeToAppState((state) => {
-              if (state !== 'active') forwardCancellation();
-            });
       throwIfInstallCancelled(signal);
       if (item.sizeBytes && item.sizeBytes > this.maxDownloadBytes) {
         throw new Error('Database is larger than the configured storage limit.');
@@ -1046,7 +1035,6 @@ export class BrandedFoodDatabaseService {
       throw error;
     } finally {
       requestedSignal?.removeEventListener('abort', forwardCancellation);
-      appStateSubscription?.remove();
       await Promise.all(
         [...temporaryFileUris].map((uri) =>
           FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined)
