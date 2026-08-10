@@ -23,11 +23,15 @@ import {
 
 const GITHUB_RELEASE_BY_TAG_URL =
   'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/';
+// Download and expanded-payload limits protect different resources. Current gzip releases can
+// expand by more than 13x (the US asset is about 533 MB), so they must not share one cap.
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
+const DEFAULT_MAX_DECOMPRESSED_BYTES = 1024 * 1024 * 1024;
 const FOOD_NORMALIZATION_CHUNK_SIZE = 2_000;
 const MIN_DOWNLOAD_PROGRESS_BYTES = 256 * 1024;
 const ESTIMATED_UNCOMPRESSED_BYTES_PER_FOOD = 1_200;
 const ESTIMATED_DATABASE_BYTES_PER_FOOD = 2_048;
+const ESTIMATED_GZIP_EXPANSION_RATIO = 16;
 const MIN_STORAGE_SAFETY_BYTES = 16 * 1024 * 1024;
 const ABANDONED_DOWNLOAD_PREFIX = 'branded-food-';
 
@@ -105,6 +109,7 @@ export interface BrandedFoodDatabaseProgress {
 export interface BrandedFoodDatabaseServiceOptions {
   manifestUrl?: string;
   maxDownloadBytes?: number;
+  maxDecompressedBytes?: number;
   repository?: BrandedFoodDatabaseStorage;
   fetcher?: typeof fetch;
   clock?: () => Date;
@@ -160,9 +165,9 @@ export class BrandedFoodDatabaseInsufficientStorageError extends Error {
     readonly availableBytes: number
   ) {
     super(
-      `Not enough device storage to install this database. Free at least ${formatStorageBytes(
-        requiredBytes - availableBytes
-      )} and try again.`
+      `Not enough free storage on device: need ${formatStorageBytes(
+        requiredBytes
+      )}, have ${formatStorageBytes(availableBytes, 'down')}.`
     );
     this.name = 'BrandedFoodDatabaseInsufficientStorageError';
   }
@@ -194,14 +199,15 @@ function beginMutation(): () => void {
   };
 }
 
-function formatStorageBytes(bytes: number): string {
+function formatStorageBytes(bytes: number, rounding: 'up' | 'down' = 'up'): string {
   const megabytes = Math.max(0, bytes) / (1024 * 1024);
-  return `${Math.ceil(megabytes)} MB`;
+  return `${rounding === 'up' ? Math.ceil(megabytes) : Math.floor(megabytes)} MB`;
 }
 
 export function calculateBrandedFoodDatabaseStorageRequirement(
   item: Pick<BrandedFoodDatabaseManifestItem, 'compression' | 'foodCount' | 'sizeBytes' | 'url'>,
-  maxDownloadBytes = DEFAULT_MAX_DOWNLOAD_BYTES
+  maxDownloadBytes = DEFAULT_MAX_DOWNLOAD_BYTES,
+  maxDecompressedBytes = DEFAULT_MAX_DECOMPRESSED_BYTES
 ): BrandedFoodDatabaseStorageRequirement {
   const compressedAssetBytes = item.sizeBytes ?? maxDownloadBytes;
   const expectedFromRows = (item.foodCount ?? 0) * ESTIMATED_UNCOMPRESSED_BYTES_PER_FOOD;
@@ -209,7 +215,10 @@ export function calculateBrandedFoodDatabaseStorageRequirement(
   const expectedDecompressedBytes =
     compression === 'none'
       ? compressedAssetBytes
-      : Math.min(maxDownloadBytes, Math.max(compressedAssetBytes * 6, expectedFromRows));
+      : Math.min(
+          maxDecompressedBytes,
+          Math.max(compressedAssetBytes * ESTIMATED_GZIP_EXPANSION_RATIO, expectedFromRows)
+        );
   const expectedDatabaseGrowthBytes = Math.max(
     expectedDecompressedBytes,
     (item.foodCount ?? 0) * ESTIMATED_DATABASE_BYTES_PER_FOOD
@@ -580,6 +589,7 @@ async function downloadBytesWithFileSystem(
 export class BrandedFoodDatabaseService {
   private manifestUrl: string;
   private maxDownloadBytes: number;
+  private maxDecompressedBytes: number;
   private repository?: BrandedFoodDatabaseStorage;
   private fetcher: typeof fetch;
   private usesDefaultFetcher: boolean;
@@ -591,6 +601,7 @@ export class BrandedFoodDatabaseService {
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
     this.manifestUrl = options.manifestUrl ?? getManifestUrl();
     this.maxDownloadBytes = options.maxDownloadBytes ?? DEFAULT_MAX_DOWNLOAD_BYTES;
+    this.maxDecompressedBytes = options.maxDecompressedBytes ?? DEFAULT_MAX_DECOMPRESSED_BYTES;
     this.repository = options.repository;
     this.fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
     this.usesDefaultFetcher = !options.fetcher;
@@ -729,7 +740,8 @@ export class BrandedFoodDatabaseService {
       if (availableStorageBytes !== null && Number.isFinite(availableStorageBytes)) {
         const requirement = calculateBrandedFoodDatabaseStorageRequirement(
           item,
-          this.maxDownloadBytes
+          this.maxDownloadBytes,
+          this.maxDecompressedBytes
         );
         if (availableStorageBytes < requirement.totalBytes) {
           throw new BrandedFoodDatabaseInsufficientStorageError(
@@ -830,7 +842,11 @@ export class BrandedFoodDatabaseService {
       const nativeDecompression =
         compression === 'gzip' && download.fileUri
           ? await timeStage('decompression', () =>
-              decompressGzipFileNative(download.fileUri as string, this.maxDownloadBytes, signal)
+              decompressGzipFileNative(
+                download.fileUri as string,
+                this.maxDecompressedBytes,
+                signal
+              )
             )
           : null;
       if (nativeDecompression) {
@@ -844,7 +860,7 @@ export class BrandedFoodDatabaseService {
       } else {
         text = await timeStage('decompression', () => {
           throwIfInstallCancelled(signal);
-          return decompressFoodSeedText(bytes, compression, this.maxDownloadBytes);
+          return decompressFoodSeedText(bytes, compression, this.maxDecompressedBytes);
         });
       }
       bytes = new Uint8Array(0);
