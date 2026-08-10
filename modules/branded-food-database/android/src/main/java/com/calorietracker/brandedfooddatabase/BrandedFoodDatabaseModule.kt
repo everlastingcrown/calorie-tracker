@@ -39,6 +39,10 @@ class BrandedFoodDatabaseModule : Module() {
       }
     }
 
+    AsyncFunction("sha256File") { inputUri: String ->
+      FileSha256.digest(fileFromUri(inputUri))
+    }
+
     Function("cancelGzipDecompression") { operationId: String ->
       cancellations.computeIfAbsent(operationId) { AtomicBoolean(false) }.set(true)
     }

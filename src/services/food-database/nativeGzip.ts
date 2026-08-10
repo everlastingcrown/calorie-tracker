@@ -12,6 +12,16 @@ interface BrandedFoodDatabaseNativeModule {
     operationId: string
   ): Promise<NativeGzipResult>;
   cancelGzipDecompression(operationId: string): void;
+  sha256File?: (inputUri: string) => Promise<string>;
+}
+
+export async function matchesSha256FileNative(
+  inputUri: string,
+  expectedSha256: string
+): Promise<boolean | null> {
+  const module = getNativeModule();
+  if (!module?.sha256File) return null;
+  return (await module.sha256File(inputUri)) === expectedSha256.toLowerCase();
 }
 
 let nativeModule: BrandedFoodDatabaseNativeModule | null | undefined;
@@ -25,6 +35,11 @@ function getNativeModule(): BrandedFoodDatabaseNativeModule | null {
     nativeModule = null;
   }
   return nativeModule;
+}
+
+export function canProcessDatabaseFileNative(): boolean {
+  const module = getNativeModule();
+  return Boolean(module?.sha256File && module.decompressGzip);
 }
 
 export async function decompressGzipFileNative(

@@ -10,8 +10,13 @@ import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
 import { countryNameForCode } from './supportedCountries';
 import { matchesSha256 } from './nativeSha256';
-import { decompressGzipFileNative } from './nativeGzip';
+import {
+  canProcessDatabaseFileNative,
+  decompressGzipFileNative,
+  matchesSha256FileNative,
+} from './nativeGzip';
 import { normalizeBrandedFood } from './brandedFoodNormalizer';
+import { streamFoodJson } from './streamFoodJson';
 import {
   isInstallDiagnosticsEnabled,
   reportInstallDiagnostics,
@@ -145,7 +150,7 @@ export interface BrandedFoodDatabaseStorage {
 }
 
 interface DownloadBytesResult {
-  bytes: Uint8Array;
+  bytes?: Uint8Array;
   receivedBytes: number;
   expectedBytes: number | null;
   fileReadMs: number;
@@ -380,6 +385,59 @@ async function* normalizeFoodChunks(
   }
 }
 
+async function* decodedFileChunks(uri: string): AsyncGenerator<string> {
+  const handle = new File(uri).open();
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const bytes = handle.readBytes(64 * 1024);
+      if (bytes.byteLength === 0) break;
+      const text = decoder.decode(bytes, { stream: true });
+      if (text) yield text;
+    }
+    const remaining = decoder.decode();
+    if (remaining) yield remaining;
+  } finally {
+    handle.close();
+  }
+}
+
+async function* normalizeStreamedFoodChunks(
+  uri: string,
+  item: BrandedFoodDatabaseManifestItem,
+  onChunkNormalized: (durationMs: number, completedItems: number) => void,
+  signal?: AbortSignal
+): AsyncGenerator<readonly Food[]> {
+  let chunk: Food[] = [];
+  let completedItems = 0;
+  let startedAt = performance.now();
+
+  for await (const rawFood of streamFoodJson(decodedFileChunks(uri))) {
+    throwIfInstallCancelled(signal);
+    try {
+      chunk.push(normalizeBrandedFood(rawFood, item));
+    } catch {
+      throw new Error('Branded food database is invalid.');
+    }
+    completedItems += 1;
+    if (chunk.length < FOOD_NORMALIZATION_CHUNK_SIZE) continue;
+
+    onChunkNormalized(performance.now() - startedAt, completedItems);
+    yield chunk;
+    chunk = [];
+    await waitForNextFrame();
+    startedAt = performance.now();
+  }
+
+  if (chunk.length > 0) {
+    onChunkNormalized(performance.now() - startedAt, completedItems);
+    yield chunk;
+  }
+  if (item.foodCount !== undefined && completedItems !== item.foodCount) {
+    throw new Error('Downloaded database food count did not match its manifest.');
+  }
+}
+
 function concatenateBytes(chunks: Uint8Array[], byteLength: number): Uint8Array {
   const result = new Uint8Array(byteLength);
   let offset = 0;
@@ -523,8 +581,7 @@ async function downloadBytesWithFileSystem(
   manifestSizeBytes: number | null,
   onDownloadProgress: (receivedBytes: number, totalBytes: number | null) => void,
   onDownloadComplete: () => void,
-  signal?: AbortSignal,
-  nowMs: () => number = () => performance.now()
+  signal?: AbortSignal
 ): Promise<DownloadBytesResult> {
   if (!FileSystem.cacheDirectory) throw new Error('download failed');
   throwIfInstallCancelled(signal);
@@ -570,15 +627,12 @@ async function downloadBytesWithFileSystem(
       expectedBytes = contentLength;
     }
 
-    const fileReadStartedAt = nowMs();
-    // SDK 55 returns bytes directly, avoiding the extra base64 string and decoded copy retained by
-    // the legacy readAsStringAsync path.
-    const bytes = await new File(result.uri).bytes();
-    const fileReadMs = nowMs() - fileReadStartedAt;
-    throwIfInstallCancelled(signal);
-    const receivedBytes = bytes.byteLength;
+    // Keep native downloads on disk. Hashing, decompression, and JSON parsing all consume this file
+    // incrementally so even datasets larger than Android's heap growth limit never cross the bridge
+    // as one allocation.
+    const receivedBytes = new File(result.uri).size;
     onDownloadProgress(receivedBytes, expectedBytes ?? receivedBytes);
-    return { bytes, receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs, fileUri };
+    return { receivedBytes, expectedBytes: expectedBytes ?? null, fileReadMs: 0, fileUri };
   } catch (error) {
     await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
     throwIfInstallCancelled(signal);
@@ -765,9 +819,14 @@ export class BrandedFoodDatabaseService {
       };
       let download: DownloadBytesResult;
       try {
+        const canUseNativeFileProcessing = canProcessDatabaseFileNative();
+        if (this.usesDefaultFetcher && Platform.OS === 'android' && !canUseNativeFileProcessing) {
+          throw new Error('Native database file processing is unavailable.');
+        }
         download = await timeStage('download', () =>
           this.usesDefaultFetcher &&
           Platform.OS !== 'web' &&
+          canUseNativeFileProcessing &&
           FileSystem.cacheDirectory &&
           typeof FileSystem.createDownloadResumable === 'function'
             ? downloadBytesWithFileSystem(
@@ -775,8 +834,7 @@ export class BrandedFoodDatabaseService {
                 item.sizeBytes ?? null,
                 reportDownloadProgress,
                 () => onProgress?.({ stage: 'processing' }),
-                signal,
-                this.nowMs
+                signal
               )
             : this.usesDefaultFetcher &&
                 Platform.OS !== 'web' &&
@@ -827,7 +885,16 @@ export class BrandedFoodDatabaseService {
 
       await timeStage('checksum', async () => {
         throwIfInstallCancelled(signal);
-        const matches = await matchesSha256(bytes, item.sha256);
+        let matches: boolean;
+        if (download.fileUri) {
+          const nativeMatches = await matchesSha256FileNative(download.fileUri, item.sha256);
+          if (nativeMatches === null) {
+            throw new Error('Native database file validation is unavailable.');
+          }
+          matches = nativeMatches;
+        } else {
+          matches = await matchesSha256(bytes as Uint8Array, item.sha256);
+        }
         throwIfInstallCancelled(signal);
         if (!matches) {
           throw new Error('Downloaded database did not match its manifest hash.');
@@ -849,18 +916,20 @@ export class BrandedFoodDatabaseService {
               )
             )
           : null;
+      if (compression === 'gzip' && download.fileUri && !nativeDecompression) {
+        throw new Error('Native database decompression is unavailable.');
+      }
       if (nativeDecompression) {
         temporaryFileUris.add(nativeDecompression.uri);
         throwIfInstallCancelled(signal);
-        const decompressedReadStartedAt = this.nowMs();
-        text = await new File(nativeDecompression.uri).text();
-        diagnostics.durationsMs.fileRead =
-          (diagnostics.durationsMs.fileRead ?? 0) + (this.nowMs() - decompressedReadStartedAt);
-        throwIfInstallCancelled(signal);
-      } else {
+      } else if (!(compression === 'none' && download.fileUri)) {
         text = await timeStage('decompression', () => {
           throwIfInstallCancelled(signal);
-          return decompressFoodSeedText(bytes, compression, this.maxDecompressedBytes);
+          return decompressFoodSeedText(
+            bytes as Uint8Array,
+            compression,
+            this.maxDecompressedBytes
+          );
         });
       }
       bytes = new Uint8Array(0);
@@ -868,24 +937,29 @@ export class BrandedFoodDatabaseService {
 
       onProgress?.({ stage: 'parsing' });
       await waitForNextFrame();
-      let parsed: unknown = await timeStage('jsonParse', () => {
-        throwIfInstallCancelled(signal);
-        try {
-          return JSON.parse(text as string) as unknown;
-        } catch {
-          throw new Error('Branded food database is invalid.');
+      const streamedPayloadUri =
+        nativeDecompression?.uri ?? (compression === 'none' ? download.fileUri : undefined);
+      let rawFoods: unknown[] | undefined;
+      if (!streamedPayloadUri) {
+        let parsed: unknown = await timeStage('jsonParse', () => {
+          throwIfInstallCancelled(signal);
+          try {
+            return JSON.parse(text as string) as unknown;
+          } catch {
+            throw new Error('Branded food database is invalid.');
+          }
+        });
+        text = undefined;
+        rawFoods = await timeStage('schemaValidation', () => extractRawFoods(parsed));
+        parsed = undefined;
+        if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
+          throw new Error('Downloaded database food count did not match its manifest.');
         }
-      });
-      text = undefined;
-      const rawFoods = await timeStage('schemaValidation', () => extractRawFoods(parsed));
-      parsed = undefined;
-      if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
-        throw new Error('Downloaded database food count did not match its manifest.');
+        diagnostics.normalizationChunkCount = Math.ceil(
+          rawFoods.length / FOOD_NORMALIZATION_CHUNK_SIZE
+        );
+        diagnostics.installedFoodCount = rawFoods.length;
       }
-      diagnostics.normalizationChunkCount = Math.ceil(
-        rawFoods.length / FOOD_NORMALIZATION_CHUNK_SIZE
-      );
-      diagnostics.installedFoodCount = rawFoods.length;
       diagnostics.durationsMs.normalization = 0;
 
       throwIfInstallCancelled(signal);
@@ -897,7 +971,7 @@ export class BrandedFoodDatabaseService {
         countryCode: item.countryCode,
         countryName: item.countryName,
         version: item.version,
-        foodCount: rawFoods.length,
+        foodCount: rawFoods?.length ?? item.foodCount ?? 0,
         source: item.source,
         license: item.license ?? null,
         sha256: item.sha256.toLowerCase(),
@@ -907,21 +981,34 @@ export class BrandedFoodDatabaseService {
       };
       activeStage = 'sqliteWrites';
       const storageDiagnosticsEnabled = isInstallDiagnosticsEnabled();
-      onProgress?.({ stage: 'installing', completedItems: 0, totalItems: rawFoods.length });
-      const foodChunks = normalizeFoodChunks(
-        rawFoods,
-        item,
-        (durationMs) => {
-          diagnostics.durationsMs.normalization =
-            (diagnostics.durationsMs.normalization ?? 0) + durationMs;
-        },
-        signal
-      );
+      onProgress?.({
+        stage: 'installing',
+        completedItems: 0,
+        ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
+      });
+      const recordNormalization = (durationMs: number, completedItems?: number) => {
+        diagnostics.durationsMs.normalization =
+          (diagnostics.durationsMs.normalization ?? 0) + durationMs;
+        if (completedItems !== undefined) {
+          installed.foodCount = completedItems;
+          diagnostics.installedFoodCount = completedItems;
+          diagnostics.normalizationChunkCount = Math.ceil(
+            completedItems / FOOD_NORMALIZATION_CHUNK_SIZE
+          );
+        }
+      };
+      const foodChunks = streamedPayloadUri
+        ? normalizeStreamedFoodChunks(streamedPayloadUri, item, recordNormalization, signal)
+        : normalizeFoodChunks(rawFoods as unknown[], item, recordNormalization, signal);
       await this.getRepository().install(installed, foodChunks, {
         nowMs: this.nowMs,
         throwIfCancelled: () => throwIfInstallCancelled(signal),
         onRowsProcessed: (completedItems) => {
-          onProgress?.({ stage: 'installing', completedItems, totalItems: rawFoods.length });
+          onProgress?.({
+            stage: 'installing',
+            completedItems,
+            ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
+          });
         },
         onCommitStarted: () => {
           commitStarted = true;

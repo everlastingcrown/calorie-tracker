@@ -1,0 +1,156 @@
+const WHITESPACE = /\s/;
+
+class AsyncCharacterReader {
+  private iterator: AsyncIterator<string>;
+  private buffer = '';
+  private offset = 0;
+  private ended = false;
+
+  constructor(chunks: AsyncIterable<string>) {
+    this.iterator = chunks[Symbol.asyncIterator]();
+  }
+
+  private async ensureBuffered(): Promise<boolean> {
+    while (this.offset >= this.buffer.length && !this.ended) {
+      const next = await this.iterator.next();
+      if (next.done) {
+        this.ended = true;
+      } else {
+        this.buffer = next.value;
+        this.offset = 0;
+      }
+    }
+    return this.offset < this.buffer.length;
+  }
+
+  async peek(): Promise<string | null> {
+    return (await this.ensureBuffered()) ? this.buffer[this.offset] : null;
+  }
+
+  async read(): Promise<string | null> {
+    const character = await this.peek();
+    if (character !== null) this.offset += 1;
+    return character;
+  }
+
+  async readJsonValue(delimiters: ReadonlySet<string>): Promise<string> {
+    await skipWhitespace(this);
+    if (!(await this.ensureBuffered())) throw new Error('Branded food database is invalid.');
+
+    const parts: string[] = [];
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+
+    while (await this.ensureBuffered()) {
+      const start = this.offset;
+      while (this.offset < this.buffer.length) {
+        const character = this.buffer[this.offset];
+        if (!inString && depth === 0 && delimiters.has(character)) break;
+
+        this.offset += 1;
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (character === '\\') escaped = true;
+          else if (character === '"') inString = false;
+        } else if (character === '"') {
+          inString = true;
+        } else if (character === '{' || character === '[') {
+          depth += 1;
+        } else if (character === '}' || character === ']') {
+          depth -= 1;
+        }
+      }
+      if (this.offset > start) parts.push(this.buffer.slice(start, this.offset));
+      if (this.offset < this.buffer.length) break;
+    }
+
+    const value = parts.join('').trim();
+    if (!value || inString || depth !== 0) {
+      throw new Error('Branded food database is invalid.');
+    }
+    return value;
+  }
+}
+
+async function skipWhitespace(reader: AsyncCharacterReader): Promise<void> {
+  while (WHITESPACE.test((await reader.peek()) ?? '')) await reader.read();
+}
+
+async function expectCharacter(reader: AsyncCharacterReader, expected: string): Promise<void> {
+  await skipWhitespace(reader);
+  if ((await reader.read()) !== expected) throw new Error('Branded food database is invalid.');
+}
+
+async function readJsonValue(
+  reader: AsyncCharacterReader,
+  delimiters = new Set([',', ']', '}'])
+): Promise<string> {
+  return reader.readJsonValue(delimiters);
+}
+
+async function* readArray(reader: AsyncCharacterReader): AsyncGenerator<unknown> {
+  await expectCharacter(reader, '[');
+  await skipWhitespace(reader);
+  if ((await reader.peek()) === ']') {
+    await reader.read();
+    return;
+  }
+
+  while (true) {
+    const rawValue = await readJsonValue(reader);
+    try {
+      yield JSON.parse(rawValue) as unknown;
+    } catch {
+      throw new Error('Branded food database is invalid.');
+    }
+    await skipWhitespace(reader);
+    const delimiter = await reader.read();
+    if (delimiter === ']') return;
+    if (delimiter !== ',') throw new Error('Branded food database is invalid.');
+  }
+}
+
+/** Parses either a top-level food array or an object containing a top-level `foods` array. */
+export async function* streamFoodJson(chunks: AsyncIterable<string>): AsyncGenerator<unknown> {
+  const reader = new AsyncCharacterReader(chunks);
+  await skipWhitespace(reader);
+  const first = await reader.peek();
+
+  if (first === '[') {
+    yield* readArray(reader);
+  } else if (first === '{') {
+    await reader.read();
+    let foundFoods = false;
+    await skipWhitespace(reader);
+    while ((await reader.peek()) !== '}') {
+      const rawKey = await readJsonValue(reader, new Set([':']));
+      let key: unknown;
+      try {
+        key = JSON.parse(rawKey) as unknown;
+      } catch {
+        throw new Error('Branded food database is invalid.');
+      }
+      if (typeof key !== 'string') throw new Error('Branded food database is invalid.');
+      await expectCharacter(reader, ':');
+      if (key === 'foods') {
+        if (foundFoods) throw new Error('Branded food database is invalid.');
+        foundFoods = true;
+        yield* readArray(reader);
+      } else {
+        await readJsonValue(reader);
+      }
+      await skipWhitespace(reader);
+      const delimiter = await reader.read();
+      if (delimiter === '}') break;
+      if (delimiter !== ',') throw new Error('Branded food database is invalid.');
+      await skipWhitespace(reader);
+    }
+    if (!foundFoods) throw new Error('Branded food database is invalid.');
+  } else {
+    throw new Error('Branded food database is invalid.');
+  }
+
+  await skipWhitespace(reader);
+  if ((await reader.read()) !== null) throw new Error('Branded food database is invalid.');
+}
