@@ -4,16 +4,39 @@ const { describe, expect, it } = require('@jest/globals');
 
 const candidatePath = path.join(process.cwd(), '.github/workflows/release-android.yml');
 const promotionPath = path.join(process.cwd(), '.github/workflows/promote-android.yml');
+const creationPath = path.join(process.cwd(), '.github/workflows/create-android-release.yml');
 
 describe('Android release workflow contracts', () => {
   const candidate = fs.readFileSync(candidatePath, 'utf8');
   const promotion = fs.readFileSync(promotionPath, 'utf8');
+  const creation = fs.readFileSync(creationPath, 'utf8');
   const releaseWorkflows = `${candidate}\n${promotion}`;
 
   it('creates candidates only from canonical tags whose commits belong to main', () => {
     expect(candidate).toContain("- 'android-v*.*.*'");
     expect(candidate).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
     expect(candidate).toContain('node scripts/resolveAndroidReleaseTag.js');
+  });
+
+  it('creates Android releases only by manual dispatch and supports a no-write preview', () => {
+    expect(creation).toContain('workflow_dispatch:');
+    expect(creation).not.toMatch(/\n  (push|pull_request|schedule):/);
+    expect(creation).toContain('dry_run:');
+    expect(creation).toContain('if: inputs.dry_run == false');
+    expect(creation).toContain('permissions:\n  contents: write');
+  });
+
+  it('previews the bump before pushing an annotated tag and creating a pre-release', () => {
+    expect(creation.indexOf('Publish preview to workflow summary')).toBeLessThan(
+      creation.indexOf('git tag --annotate')
+    );
+    expect(creation).toContain('node scripts/prepareAndroidRelease.js');
+    expect(creation).toContain('git merge-base --is-ancestor "$TARGET_SHA" origin/main');
+    expect(creation).toContain('git ls-remote --exit-code --tags origin');
+    expect(creation).toContain('git push origin "refs/tags/$RELEASE_TAG"');
+    expect(creation).toContain('gh release create "$RELEASE_TAG"');
+    expect(creation).toContain('--prerelease');
+    expect(creation).toContain('ANDROID_RELEASE_TOKEN');
   });
 
   it('runs every release check before the candidate build', () => {
