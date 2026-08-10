@@ -108,6 +108,39 @@ describe('diaryStore history data', () => {
     expect(mockDiaryRepository.findDailyNutritionByDateRange).not.toHaveBeenCalled();
   });
 
+  it('reconciles selected-day, weekly, history, and cache state after an external restore', () => {
+    const { useDiaryStore } = loadDiaryModules('android');
+    const restoredEntry = entry('restored');
+    const restoredTotal = { date: '2026-04-14', calories: 220, protein: 12, carbs: 18, fat: 8 };
+    mockDiaryRepository.findByDate.mockReturnValue([restoredEntry]);
+    mockDiaryRepository.findByDateRange.mockReturnValue([restoredEntry]);
+    mockDiaryRepository.findDateBounds.mockReturnValue({
+      startDate: '2026-04-14',
+      endDate: '2026-04-14',
+    });
+    mockDiaryRepository.findDailyNutritionByDateRange.mockReturnValue([restoredTotal]);
+    useDiaryStore.setState({
+      selectedDate: '2026-04-14',
+      entries: [],
+      weeklyEntries: [],
+      historyLoaded: true,
+      entryCache: { '2026-04-14': [] },
+      weeklyEntryCache: { '2026-04-14': [] },
+    });
+
+    useDiaryStore.getState().refreshAfterExternalMutation();
+
+    expect(useDiaryStore.getState()).toMatchObject({
+      entries: [restoredEntry],
+      weeklyEntries: [restoredEntry],
+      historyNutritionTotals: [restoredTotal],
+      entryCache: {},
+      weeklyEntryCache: {},
+    });
+    expect(mockDiaryRepository.findByDate).toHaveBeenCalledWith('2026-04-14');
+    expect(mockDiaryRepository.findByDateRange).toHaveBeenCalledWith('2026-04-08', '2026-04-14');
+  });
+
   it('returns the last logged serving for a native food', () => {
     const { useDiaryStore } = loadDiaryModules('android');
     const lastServing = {

@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService } from '@/services/import/ImportService';
+import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { OneDriveSyncService } from '../OneDriveSyncService';
 
 jest.mock('expo-secure-store', () => ({
@@ -11,6 +12,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 jest.mock('@/services/export/ExportService', () => ({ ExportService: jest.fn() }));
 jest.mock('@/services/import/ImportService', () => ({ ImportService: jest.fn() }));
+jest.mock('@/stores/refreshAfterRestore', () => ({ refreshStoresAfterRestore: jest.fn() }));
 
 const mockDb = {} as SQLiteDatabase;
 
@@ -79,6 +81,7 @@ describe('OneDriveSyncService', () => {
     const status = await new OneDriveSyncService(mockDb).syncNow('token-1');
 
     expect(importData).toHaveBeenCalledWith({ version: 3 }, 'merge');
+    expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(global.fetch).toHaveBeenCalledTimes(3);
     expect(status.state).toBe('synced');
   });
