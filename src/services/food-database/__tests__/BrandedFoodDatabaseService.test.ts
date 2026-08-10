@@ -259,10 +259,30 @@ describe('BrandedFoodDatabaseService', () => {
     await expect(install).rejects.toBeInstanceOf(BrandedFoodDatabaseInsufficientStorageError);
     await expect(install).rejects.toMatchObject({
       name: 'BrandedFoodDatabaseInsufficientStorageError',
-      message: expect.stringContaining('Free at least 1 MB'),
+      message: `Not enough free storage on device: need ${Math.ceil(
+        requirement.totalBytes / (1024 * 1024)
+      )} MB, have ${Math.floor((requirement.totalBytes - 1) / (1024 * 1024))} MB.`,
     });
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['United States', 40_585_952, 532_901_787],
+    ['France', 31_672_625, 455_004_771],
+  ])(
+    'sizes storage preflight for the current large %s release',
+    (_countryName, compressedBytes, currentDecompressedBytes) => {
+      const requirement = calculateBrandedFoodDatabaseStorageRequirement({
+        url: 'https://example.com/database.json.gz',
+        compression: 'gzip',
+        sizeBytes: compressedBytes,
+      });
+
+      expect(requirement.expectedDecompressedBytes).toBeGreaterThanOrEqual(
+        currentDecompressedBytes
+      );
+    }
+  );
 
   it('cancels an in-process native install when the app backgrounds', async () => {
     setPlatformOS('android');
@@ -1037,7 +1057,7 @@ describe('BrandedFoodDatabaseService', () => {
     expect(bytes).toHaveBeenCalledTimes(1);
     expect(decompressGzip).toHaveBeenCalledWith(
       expect.stringContaining('branded-food-'),
-      300 * 1024 * 1024,
+      1024 * 1024 * 1024,
       expect.any(String)
     );
     expect(text).toHaveBeenCalledTimes(1);
@@ -1069,6 +1089,36 @@ describe('BrandedFoodDatabaseService', () => {
         url: 'https://example.com/us.json',
         sha256: sha256Hex(databasePayload),
         sizeBytes: 184885495,
+        source: 'Open Food Facts',
+      })
+    ).resolves.toMatchObject({ id: 'off-us', foodCount: 1 });
+    expect(repository.install).toHaveBeenCalled();
+  });
+
+  it('allows a gzip payload to expand beyond the compressed download cap', async () => {
+    const repository = storage();
+    const compressedPayload = Uint8Array.from(gzipSync(databasePayload));
+    const fetcher = jest.fn().mockResolvedValue(binaryResponse(compressedPayload));
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      repository,
+      maxDownloadBytes: compressedPayload.byteLength,
+      maxDecompressedBytes: databasePayload.length,
+      clock: () => new Date('2026-06-10T01:00:00.000Z'),
+    });
+
+    expect(databasePayload.length).toBeGreaterThan(compressedPayload.byteLength);
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: 'food-seed-v2.2.0-20260802T005635Z',
+        foodCount: 1,
+        url: 'https://example.com/foods-us.branded.json.gz',
+        sha256: sha256HexBytes(compressedPayload),
+        sizeBytes: compressedPayload.byteLength,
+        compression: 'gzip',
         source: 'Open Food Facts',
       })
     ).resolves.toMatchObject({ id: 'off-us', foodCount: 1 });
