@@ -2,6 +2,7 @@ import {
   calculateBmr,
   calculateGoalTargetCalories,
   calculateTargetCalories,
+  getCalorieTargetBarSegments,
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
   getWeeklyAverageCalories,
@@ -10,6 +11,32 @@ import {
 } from '../calorieTargets';
 
 describe('calorie target utilities', () => {
+  describe('getCalorieTargetBarSegments', () => {
+    it('uses a muted remainder when intake is below the effective target', () => {
+      expect(getCalorieTargetBarSegments(450, 600)).toEqual({
+        withinTarget: 0.75,
+        underTarget: 0.25,
+        overTarget: 0,
+      });
+    });
+
+    it('keeps excess intake visible beyond the target region', () => {
+      expect(getCalorieTargetBarSegments(750, 600)).toEqual({
+        withinTarget: 0.8,
+        underTarget: 0,
+        overTarget: 0.2,
+      });
+    });
+
+    it('clamps invalid inputs to a safe empty target bar', () => {
+      expect(getCalorieTargetBarSegments(-10, 0)).toEqual({
+        withinTarget: 0,
+        underTarget: 1,
+        overTarget: 0,
+      });
+    });
+  });
+
   describe('getCalorieTargetProgress', () => {
     it('marks progress below 80% as on track', () => {
       expect(getCalorieTargetProgress(1200, 2000)).toMatchObject({

@@ -18,8 +18,8 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('210 kcal').first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
-    await expect(page.getByText(/0 kcal\s+intake/)).toBeVisible();
-    await expect(page.getByText(/210 kcal\s+exercise/)).toBeVisible();
+    await expect(page.getByText(/0 kcal\s+intake/)).toHaveCount(0);
+    await expect(page.getByText(/210 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+210 kcal').first()).toBeVisible();
     await expect(page.getByText('-210 kcal net')).toHaveCount(0);
 
@@ -33,7 +33,7 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('175 kcal').first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
-    await expect(page.getByText(/175 kcal\s+exercise/)).toBeVisible();
+    await expect(page.getByText(/175 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+175 kcal').first()).toBeVisible();
     await expect(page.getByText('-175 kcal net')).toHaveCount(0);
 
@@ -104,8 +104,9 @@ test.describe('Calorie burn manual entry', () => {
         '2600 kcal synced total - 1200 kcal interpolated maintenance baseline = 1400 kcal offset.'
       )
     ).toBeVisible();
-    await expect(page.getByText(/1400 kcal\s+exercise/)).toBeVisible();
-    await expect(page.getByText('3300 kcal remaining after exercise')).toBeVisible();
+    await expect(page.getByText(/1400 kcal\s+exercise/)).toHaveCount(0);
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('3300 kcal');
+    await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
 
     await page.getByRole('button', { name: /Google Fit TDEE offset details/i }).click();
 
@@ -116,6 +117,111 @@ test.describe('Calorie burn manual entry', () => {
     ).toBeVisible();
     await expect(page.getByText('Calories above baseline', { exact: true })).toBeVisible();
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
+  });
+
+  test('sums provider offsets on the bar without counting a provider child twice', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const syncedAt = `${date}T23:59:59.000Z`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'target-1',
+            calories: 500,
+            maintenanceCalories: 500,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: date,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'provider-offset-food',
+            name: 'Provider offset meal',
+            caloriesPer100g: 450,
+            proteinPer100g: null,
+            carbsPer100g: null,
+            fatPer100g: null,
+            servingSizeG: null,
+            barcode: null,
+            source: 'user',
+            createdAt: `${date}T08:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'provider-offset-entry',
+            foodId: 'provider-offset-food',
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: `${date}T08:30:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: 'google-total',
+            name: 'Google Fit total',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 600,
+            createdAt: syncedAt,
+            sourceType: 'synced_total_calories',
+            syncedAt,
+            sourceName: 'Google Fit',
+          },
+          {
+            id: 'google-active-child',
+            name: 'Google Fit active calories',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 100,
+            createdAt: syncedAt,
+            sourceType: 'synced_active_calories',
+            syncedAt,
+            sourceName: 'Google Fit',
+          },
+          {
+            id: 'garmin-active',
+            name: 'Garmin active calories',
+            date,
+            durationMinutes: 0,
+            caloriesBurned: 50,
+            createdAt: syncedAt,
+            sourceType: 'synced_active_calories',
+            syncedAt,
+            sourceName: 'Garmin',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('450');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('650 kcal');
+    await expect
+      .poll(async () => {
+        const bar = await page.getByTestId('diary-calorie-progress-bar').boundingBox();
+        const filled = await page.getByTestId('diary-calorie-progress-within-target').boundingBox();
+        return bar && filled ? filled.width / bar.width : 0;
+      })
+      .toBeCloseTo(450 / 650, 2);
   });
 
   test('keeps synced active exercise separate from daily and weekly diary calories', async ({
@@ -181,8 +287,8 @@ test.describe('Calorie burn manual entry', () => {
       String(dailyIntakeCalories)
     );
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
-    await expect(page.getByText(/500 kcal\s+intake/)).toBeVisible();
-    await expect(page.getByText(/180 kcal\s+exercise/)).toBeVisible();
+    await expect(page.getByText(/500 kcal\s+intake/)).toHaveCount(0);
+    await expect(page.getByText(/180 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+180 kcal').first()).toBeVisible();
     await expect(page.getByText('320 kcal net')).toHaveCount(0);
     await expect(page.getByText('Garmin Health Connect calories')).toBeVisible();
@@ -194,9 +300,9 @@ test.describe('Calorie burn manual entry', () => {
     ).toBeVisible();
   });
 
-  for (const { units, remaining, budget } of [
-    { units: 'imperial', remaining: '150 kcal', budget: '600 kcal' },
-    { units: 'metric', remaining: '628 kJ', budget: '2510 kJ' },
+  for (const { units, budget } of [
+    { units: 'imperial', budget: '600 kcal' },
+    { units: 'metric', budget: '2510 kJ' },
   ] as const) {
     test(`adjusts remaining budget after exercise in ${units === 'metric' ? 'kJ' : 'kcal'} view`, async ({
       page,
@@ -277,9 +383,9 @@ test.describe('Calorie burn manual entry', () => {
 
       await page.goto('/');
 
-      await expect(page.getByText(`${remaining} remaining after exercise`)).toBeVisible();
-      await expect(page.getByText(`75% of ${budget} adjusted budget`)).toBeVisible();
-      await expect(page.getByText(/adjusts remaining/i)).toBeVisible();
+      await expect(page.getByTestId('diary-target-energy')).toHaveText(budget);
+      await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
+      await expect(page.getByText(/adjusts remaining/i)).toHaveCount(0);
     });
   }
 

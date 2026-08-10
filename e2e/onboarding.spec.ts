@@ -38,7 +38,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
     await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
-    await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1800 kcal');
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -62,7 +62,7 @@ test.describe('First-run onboarding', () => {
 
     await page.reload();
     await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
-    await expect(page.getByText('0% of 1800 kcal')).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1800 kcal');
   });
 
   test('stays on setup until a valid target is entered', async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
-    await expect(page.getByText('0% of 2200 kcal')).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2200 kcal');
     await expect
       .poll(() =>
         page.evaluate(() => {

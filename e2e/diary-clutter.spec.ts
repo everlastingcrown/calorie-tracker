@@ -46,7 +46,7 @@ test.describe('Diary information density', () => {
     await expect(page.getByText('Today').first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
-    await expect(page.getByText('current').first()).toBeVisible();
+    await expect(page.getByText('Current').first()).toBeVisible();
     await expect(page.getByText('Breakfast').first()).toBeVisible();
     await expect(page.getByText('Lunch').first()).toBeVisible();
     await expect(page.getByText('Dinner').first()).toBeVisible();
