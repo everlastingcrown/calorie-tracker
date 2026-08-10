@@ -26,6 +26,20 @@ describe('Android release workflow contracts', () => {
     expect(creation).toContain('permissions:\n  contents: write');
   });
 
+  it('uses the built-in read token to fetch private repository history', () => {
+    const fetchStep = creation.slice(
+      creation.indexOf('Fetch current main and Android release tags'),
+      creation.indexOf('Resolve next release')
+    );
+    expect(creation).toContain('persist-credentials: false');
+    expect(fetchStep).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(fetchStep).toContain('gh auth setup-git');
+    expect(fetchStep).toContain(
+      "git fetch --force origin main 'refs/tags/android-v*:refs/tags/android-v*'"
+    );
+    expect(fetchStep).not.toContain('ANDROID_RELEASE_TOKEN');
+  });
+
   it('previews the bump before pushing an annotated tag and creating a pre-release', () => {
     expect(creation.indexOf('Publish preview to workflow summary')).toBeLessThan(
       creation.indexOf('git tag --annotate')
