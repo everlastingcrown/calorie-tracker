@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService } from '@/services/export/ExportService';
 import { ImportService } from '@/services/import/ImportService';
+import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 
 export interface CloudBackupToken {
   accessToken: string;
@@ -95,6 +96,7 @@ export class CloudBackupSyncService {
         const json = await this.provider.downloadBackup(accessToken, existingFile);
         const importService = new ImportService(this.db);
         importService.importData(importService.parse(json), 'merge');
+        refreshStoresAfterRestore();
       }
 
       const exportedAt = new Date().toISOString();

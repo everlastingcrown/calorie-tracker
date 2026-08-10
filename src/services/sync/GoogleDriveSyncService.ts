@@ -6,6 +6,7 @@ import { GoogleDriveTransport } from '@/services/backup/GoogleDriveTransport';
 import type { ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
 import type { MissingFoodSource } from '@/services/import/ImportService';
+import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
 
 export type GoogleDriveToken = CloudBackupToken;
@@ -673,6 +674,7 @@ export class GoogleDriveSyncService {
 
   private importData(data: ExportData): void {
     new BackupSerializer(this.db).restoreJson(JSON.stringify(data), 'overwrite');
+    refreshStoresAfterRestore();
   }
 
   private async uploadLocal(

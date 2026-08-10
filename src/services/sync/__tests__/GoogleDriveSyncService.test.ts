@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService, type ExportData } from '@/services/export/ExportService';
 import { ImportService } from '@/services/import/ImportService';
+import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { GoogleDriveSyncService } from '../GoogleDriveSyncService';
 
 jest.mock('expo-secure-store', () => ({
@@ -16,6 +17,10 @@ jest.mock('@/services/export/ExportService', () => ({
 
 jest.mock('@/services/import/ImportService', () => ({
   ImportService: jest.fn(),
+}));
+
+jest.mock('@/stores/refreshAfterRestore', () => ({
+  refreshStoresAfterRestore: jest.fn(),
 }));
 
 const mockDb = {} as SQLiteDatabase;
@@ -309,6 +314,7 @@ describe('GoogleDriveSyncService', () => {
 
     expect(baseline.lastSyncedFingerprint).toBeTruthy();
     expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(status).toMatchObject({
       state: 'synced',
       authoritativeSide: 'remote',
@@ -376,6 +382,7 @@ describe('GoogleDriveSyncService', () => {
     const secondStatus = await syncService.syncNow('token-1');
 
     expect(importData).toHaveBeenCalledTimes(1);
+    expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(secondStatus).toMatchObject({
       state: 'synced',
       authoritativeSide: 'in_sync',

@@ -33,6 +33,7 @@ interface BurnState {
   loadWeeklyData: (endDate: string) => void;
   prefetchWeeklyData: (endDate: string) => void;
   loadHistoryData: () => void;
+  refreshAfterExternalMutation: () => void;
 }
 
 const deletedHealthBurnEntryIds = new Set<string>();
@@ -320,5 +321,19 @@ export const useBurnStore = create<BurnState>((set, get) => ({
         ? burnEntryStorage.findAll()
         : [],
     });
+  },
+  refreshAfterExternalMutation: () => {
+    set((state) => ({
+      entries: burnEntryStorage.findByDate(state.selectedDate) ?? [],
+      weeklyEntries:
+        burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate) ??
+        [],
+      historyEntries: burnEntryStorage.storesHistoryEntriesInState
+        ? burnEntryStorage.findAll()
+        : state.historyEntries,
+      historyCalorieTotals: findAllCalorieTotals(),
+      entryCache: {},
+      weeklyEntryCache: {},
+    }));
   },
 }));

@@ -41,9 +41,8 @@ import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
-import { useFavoriteFoodStore } from '@/stores/favoriteFoodStore';
-import { useFoodStore } from '@/stores/foodStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
+import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { HealthDisclaimer } from '@/components/HealthDisclaimer';
@@ -275,22 +274,6 @@ function executeImport(
   } finally {
     onDone();
   }
-}
-
-function refreshStoresAfterRestore(): void {
-  const diaryDate = useDiaryStore.getState().selectedDate;
-  useDiaryStore.setState({ entryCache: {}, weeklyEntryCache: {} });
-  useDiaryStore.getState().loadEntriesForDate(diaryDate);
-
-  const burnDate = useBurnStore.getState().selectedDate;
-  useBurnStore.setState({ entryCache: {}, weeklyEntryCache: {} });
-  useBurnStore.getState().loadEntriesForDate(burnDate);
-
-  useTargetsStore.setState({ targetCache: {} });
-  useTargetsStore.getState().loadCurrentTarget(localDateString());
-  usePreferencesStore.getState().loadPreferences();
-  useFavoriteFoodStore.getState().loadFavorites();
-  useFoodStore.getState().loadFrequentAndRecent();
 }
 
 export function SettingsScreen() {
@@ -766,7 +749,6 @@ export function SettingsScreen() {
         const status = await service.syncNow(token.accessToken);
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
-        if (status.authoritativeSide === 'remote') refreshStoresAfterRestore();
         showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } catch (error) {
         Alert.alert(
@@ -1053,9 +1035,6 @@ export function SettingsScreen() {
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
         setDriveDiffVisible(false);
-        if (status.authoritativeSide === 'remote') {
-          refreshStoresAfterRestore();
-        }
         showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } catch (error) {
         setDriveStatus({
@@ -1089,9 +1068,6 @@ export function SettingsScreen() {
         const status = await service.resolveConflict(token, choice);
         setDriveStatus(status);
         setDriveDiffVisible(false);
-        if (choice === 'keep_remote' && status.state === 'synced') {
-          refreshStoresAfterRestore();
-        }
         showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
       } finally {
         setDriveSyncing(false);
