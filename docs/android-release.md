@@ -14,9 +14,22 @@ not part of this process.
 
 ## Create a candidate
 
-Start from a commit that belongs to `main`. Choose the next patch version whose
-derived code is greater than every version code already registered in Play,
-then create an immutable tag:
+Run **Create Android release** from the Actions tab on `main`. Leave `dry_run`
+enabled first to review the selected version, bump evidence, and draft release
+notes in the workflow summary. Re-run with `dry_run` disabled to create the
+annotated tag and GitHub pre-release. The workflow scans commits since the latest
+reachable `android-v*.*.*` tag: breaking changes select a major bump, `feat`
+selects minor, and `fix` selects patch. The first Android release is `1.0.0`.
+
+Configure the repository secret `ANDROID_RELEASE_TOKEN` with a fine-grained
+personal access token limited to this repository and **Contents: Read and
+write**. GitHub suppresses workflow runs caused by pushes made with the built-in
+`GITHUB_TOKEN`, so this dedicated token is what allows the new tag to trigger
+**Build Android candidate**. Dry runs do not use the token.
+
+For recovery only, start from a commit that belongs to `main`, choose a version
+whose derived code is greater than every version code already registered in
+Play, then create an immutable tag:
 
 ```sh
 git switch main
@@ -25,11 +38,12 @@ git tag android-v1.2.3
 git push origin android-v1.2.3
 ```
 
-The tag is the release-time source of truth. Do not change `expo.version` or
-`expo.android.versionCode` in `app.json` just to cut a release. The repository's
-custom parser accepts only canonical `android-v<major>.<minor>.<patch>` tags; it
-uses the `semver` npm library for validation, but this is not the
-`semantic-release` package.
+The automated workflow is the supported release path; the commands above are a
+manual fallback. The tag is the release-time source of truth. Do not change
+`expo.version` or `expo.android.versionCode` in `app.json` just to cut a release.
+The repository's custom parser accepts only canonical
+`android-v<major>.<minor>.<patch>` tags; it uses the `semver` npm library for
+validation, but this is not the `semantic-release` package.
 
 The Android version code is channel-independent:
 
