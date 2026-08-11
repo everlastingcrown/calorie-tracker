@@ -86,13 +86,17 @@ test.describe('Diary information density', () => {
     await page.mouse.move(summaryBox.x + summaryBox.width * 0.2, summaryY, { steps: 6 });
     await page.mouse.up();
 
-    await expect(page.getByText('Weekly average')).toBeVisible();
-    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Macros', { exact: true })).toBeVisible();
+    await expect(page.getByText('Weekly average')).toHaveCount(0);
     await expect(page.getByTestId('diary-current-energy-value')).toHaveCount(0);
 
     const detail = page.getByTestId('diary-summary-detail-swipe-area');
     const detailBox = await detail.boundingBox();
     if (!detailBox) throw new Error('Diary summary detail was not measurable');
+
+    const paginationBox = await page.getByTestId('diary-summary-pagination').boundingBox();
+    if (!paginationBox) throw new Error('Diary summary pagination was not measurable');
+    expect(detailBox.y + detailBox.height).toBeLessThanOrEqual(paginationBox.y);
 
     const detailY = detailBox.y + detailBox.height / 2;
     await page.mouse.move(detailBox.x + detailBox.width * 0.8, detailY);
@@ -100,8 +104,14 @@ test.describe('Diary information density', () => {
     await page.mouse.move(detailBox.x + detailBox.width * 0.2, detailY, { steps: 6 });
     await page.mouse.up();
 
-    await expect(page.getByText('Weekly average')).toHaveCount(0);
-    await expect(page.getByText('Macros', { exact: true })).toBeVisible();
+    await expect(page.getByText('Weekly average')).toBeVisible();
+    await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
+
+    const summaryPageButtons = page.getByTestId('diary-summary-pagination').getByRole('button');
+    await expect(summaryPageButtons).toHaveCount(3);
+    await expect(summaryPageButtons.nth(0)).toHaveAccessibleName('Show calories diary summary');
+    await expect(summaryPageButtons.nth(1)).toHaveAccessibleName('Show macros diary summary');
+    await expect(summaryPageButtons.nth(2)).toHaveAccessibleName('Show weekly diary summary');
 
     const savedMeals = page.getByTestId('quick-add-saved-meals-category');
     await savedMeals.getByRole('button', { name: /expand saved meals/i }).click();

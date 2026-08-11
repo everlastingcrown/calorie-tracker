@@ -5,7 +5,7 @@ import type { MacroKey } from '@/utils/nutritionBreakdown';
 export const EAT_AGAIN_FILTER_TYPES = ['all', ...MEAL_TYPES] as const;
 export type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 
-export const DIARY_SUMMARY_PAGES = ['calories', 'weekly', 'macros'] as const;
+export const DIARY_SUMMARY_PAGES = ['calories', 'macros', 'weekly'] as const;
 export type DiarySummaryPage = (typeof DIARY_SUMMARY_PAGES)[number];
 
 export const DIARY_SUMMARY_SWIPE_DISTANCE = 44;
