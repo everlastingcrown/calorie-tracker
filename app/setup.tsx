@@ -100,6 +100,7 @@ export default function SetupScreen() {
   const preferences = usePreferencesStore((state) => state.preferences);
   const countryCode = preferences.countryCode;
   const [targetInput, setTargetInput] = useState('2000');
+  const [calculatorExpanded, setCalculatorExpanded] = useState(false);
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
@@ -275,22 +276,35 @@ export default function SetupScreen() {
             style={inputStyle}
             accessibilityLabel="Onboarding daily calorie target input"
           />
-          <View className="mt-5 border-t pt-4" style={{ borderColor: cardStyle.borderColor }}>
-            <Text className="text-base font-semibold" style={{ color: titleColor }}>
-              Estimate from body metrics (optional)
-            </Text>
-            <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-              Uses Mifflin-St Jeor. Nothing entered here leaves this device.
-            </Text>
-            <View className="mt-3">
-              <CalorieTargetCalculator
-                onResultChange={(result) => {
-                  setCalculatorResult(result);
-                  if (result) setTargetInput(result.targetCalories.toString());
-                }}
-                resultHint="Applied above. You can edit the daily target before continuing."
-              />
-            </View>
+          <View className="mt-5 border-t pt-3" style={{ borderColor: cardStyle.borderColor }}>
+            <Pressable
+              onPress={() => setCalculatorExpanded((expanded) => !expanded)}
+              className="flex-row items-center justify-between py-1"
+              accessibilityRole="button"
+              accessibilityLabel={`${calculatorExpanded ? 'Hide' : 'Estimate from'} body calculator`}
+              accessibilityState={{ expanded: calculatorExpanded }}
+            >
+              <Text className="text-base font-semibold" style={{ color: titleColor }}>
+                Estimate from body calculator
+              </Text>
+              <Text className="text-sm font-semibold ml-3" style={{ color: '#10b981' }}>
+                {calculatorExpanded ? 'Hide' : 'Show'}
+              </Text>
+            </Pressable>
+            {calculatorExpanded ? (
+              <View className="mt-3">
+                <Text className="text-xs mb-3" style={{ color: mutedColor }}>
+                  Uses Mifflin-St Jeor. Nothing entered here leaves this device.
+                </Text>
+                <CalorieTargetCalculator
+                  onResultChange={(result) => {
+                    setCalculatorResult(result);
+                    if (result) setTargetInput(result.targetCalories.toString());
+                  }}
+                  resultHint="Applied above. You can edit the daily target before continuing."
+                />
+              </View>
+            ) : null}
           </View>
         </View>
 
