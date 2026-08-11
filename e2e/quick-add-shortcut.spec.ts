@@ -85,6 +85,9 @@ test.describe('Quick-add food shortcut', () => {
 
     await page.getByRole('button', { name: /collapse quick add foods/i }).click();
     await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /expand quick add foods/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /quick-add shortcut oats/i })).toHaveCount(0);
     await page.getByRole('button', { name: /expand quick add foods/i }).click();
     await expect(oatsShortcut).toBeVisible();
 
