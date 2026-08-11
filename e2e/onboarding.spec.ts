@@ -30,6 +30,15 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
     await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByRole('button', { name: /finish onboarding/i })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /estimate from body calculator/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
+    ).toHaveValue('2000');
 
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
@@ -95,6 +104,11 @@ test.describe('First-run onboarding', () => {
       'rgb(31, 41, 55)'
     );
 
+    await page.getByRole('button', { name: /estimate from body calculator/i }).click();
+    await expect(page.getByRole('button', { name: /hide body calculator/i })).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
@@ -126,6 +140,7 @@ test.describe('First-run onboarding', () => {
   test('shares the persisted calculator draft with Settings', async ({ page }) => {
     await page.goto('/');
 
+    await page.getByRole('button', { name: /estimate from body calculator/i }).click();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('82');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('181');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('34');
@@ -135,6 +150,10 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.25');
 
     await page.reload();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: /estimate from body calculator/i }).click();
     await expect(
       page.getByText('Uses Mifflin-St Jeor. Nothing entered here leaves this device.')
     ).toBeVisible();
