@@ -2318,7 +2318,7 @@ export function DiaryScreenContent() {
             <View testID="diary-summary-detail-swipe-area">
               {diarySummaryPage === 'weekly' && (
                 /* Weekly overview strip */
-                <View className="py-2" testID="diary-weekly-details">
+                <View className="bg-white dark:bg-gray-800 py-2" testID="diary-weekly-details">
                   <View className="flex-row items-center justify-between px-1 mb-2">
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                       Weekly average
@@ -2398,7 +2398,7 @@ export function DiaryScreenContent() {
 
               {diarySummaryPage === 'macros' && (
                 /* Daily macro breakdown */
-                <View className="py-3" testID="diary-macro-details">
+                <View className="bg-white dark:bg-gray-800 py-3" testID="diary-macro-details">
                   <View className="flex-row items-center justify-between mb-2">
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                       Macros
