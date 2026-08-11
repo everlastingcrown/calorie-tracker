@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { gzipSync } from 'node:zlib';
 import {
@@ -254,7 +254,6 @@ describe('BrandedFoodDatabaseService', () => {
       fetcher,
       repository: storage(),
       getAvailableStorageBytes: () => requirement.totalBytes - 1,
-      subscribeToAppState: () => ({ remove: jest.fn() }),
     }).install(item);
     await expect(install).rejects.toBeInstanceOf(BrandedFoodDatabaseInsufficientStorageError);
     await expect(install).rejects.toMatchObject({
@@ -284,37 +283,56 @@ describe('BrandedFoodDatabaseService', () => {
     }
   );
 
-  it('cancels an in-process native install when the app backgrounds', async () => {
-    setPlatformOS('android');
-    let appStateListener: ((state: string) => void) | undefined;
-    const fetcher = jest.fn();
+  it('does not bind install cancellation to app background transitions', async () => {
+    const addEventListener = jest.spyOn(AppState, 'addEventListener');
+    addEventListener.mockClear();
+    const repository = storage();
     const service = new BrandedFoodDatabaseService({
-      fetcher,
-      repository: storage(),
-      getAvailableStorageBytes: () => {
-        appStateListener?.('background');
-        return 1_000_000_000;
-      },
-      subscribeToAppState: (listener) => {
-        appStateListener = listener;
-        return { remove: jest.fn() };
-      },
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+      getAvailableStorageBytes: () => null,
     });
 
+    try {
+      await expect(
+        service.install({
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+        })
+      ).resolves.toMatchObject({ foodCount: 1 });
+      expect(addEventListener).not.toHaveBeenCalled();
+    } finally {
+      addEventListener.mockRestore();
+    }
+  });
+
+  it('still honors explicit install cancellation', async () => {
+    const abortController = new AbortController();
+    abortController.abort();
+    const service = new BrandedFoodDatabaseService({ repository: storage() });
+
     await expect(
-      service.install({
-        id: 'off-us',
-        countryCode: 'US',
-        countryName: 'United States',
-        version: '2026-06',
-        foodCount: 1,
-        sizeBytes: 1024,
-        url: 'https://example.com/us.json',
-        sha256: 'a'.repeat(64),
-        source: 'Open Food Facts',
-      })
+      service.install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+        },
+        undefined,
+        { signal: abortController.signal }
+      )
     ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
-    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('prevents concurrent branded database mutations', async () => {
@@ -327,7 +345,6 @@ describe('BrandedFoodDatabaseService', () => {
       fetcher,
       repository,
       getAvailableStorageBytes: () => null,
-      subscribeToAppState: () => ({ remove: jest.fn() }),
     });
     const item = {
       id: 'off-us',
@@ -845,7 +862,6 @@ describe('BrandedFoodDatabaseService', () => {
         fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
         repository,
         getAvailableStorageBytes: () => null,
-        subscribeToAppState: () => ({ remove: jest.fn() }),
       });
 
       await expect(
@@ -1143,6 +1159,7 @@ describe('BrandedFoodDatabaseService', () => {
 
   it('installs release-derived databases without a manifest food count', async () => {
     const repository = storage();
+    const progress = jest.fn();
     const fetcher = jest.fn().mockResolvedValue(response(databasePayload));
     const service = new BrandedFoodDatabaseService({
       fetcher,
@@ -1151,17 +1168,21 @@ describe('BrandedFoodDatabaseService', () => {
     });
 
     await expect(
-      service.install({
-        id: 'off-us',
-        countryCode: 'US',
-        countryName: 'United States',
-        version: 'food-seed-2026-04-30',
-        url: 'https://example.com/us.json',
-        sha256: sha256Hex(databasePayload),
-        sizeBytes: 184885495,
-        source: 'Open Food Facts',
-      })
+      service.install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: 'food-seed-2026-04-30',
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          sizeBytes: 184885495,
+          source: 'Open Food Facts',
+        },
+        progress
+      )
     ).resolves.toMatchObject({ foodCount: 1 });
+    expect(progress).toHaveBeenCalledWith({ stage: 'installing', completedItems: 1 });
   });
 
   it('accepts current release records with null serving units', async () => {

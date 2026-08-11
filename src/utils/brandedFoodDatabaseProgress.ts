@@ -68,18 +68,21 @@ export function formatInstallProgressDetail(
     (progress?.stage === 'parsing' ||
       progress?.stage === 'installing' ||
       progress?.stage === 'optimizing') &&
-    progress.totalItems !== undefined
+    progress.completedItems !== undefined
   ) {
-    const stageRatio = stageProgressRatio(progress);
-    const percent = stageRatio === null ? null : Math.round(stageRatio * 100);
     const itemLabel =
       progress.stage === 'installing'
         ? 'foods saved'
         : progress.stage === 'optimizing'
           ? 'foods indexed'
           : 'foods';
+    if (progress.totalItems === undefined) {
+      return `${progress.completedItems.toLocaleString()} ${itemLabel}`;
+    }
+    const stageRatio = stageProgressRatio(progress);
+    const percent = stageRatio === null ? null : Math.round(stageRatio * 100);
     const count =
-      `${Math.min(progress.completedItems ?? 0, progress.totalItems).toLocaleString()} of ` +
+      `${Math.min(progress.completedItems, progress.totalItems).toLocaleString()} of ` +
       `${progress.totalItems.toLocaleString()} ${itemLabel}`;
     return `${count}${percent === null ? '' : ` (${percent}%)`}`;
   }

@@ -822,7 +822,7 @@ export function DataSourcesScreenContent({
                                     max: 100,
                                     ...(showActivity ? {} : { now: percentComplete }),
                                     text: showActivity
-                                      ? `${progressLabel}, in progress`
+                                      ? `${progressDetail ?? progressLabel}, in progress`
                                       : (progressDetail ?? progressLabel),
                                   }}
                                   testID={`install-progress-${database.id}`}
