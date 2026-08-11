@@ -247,6 +247,10 @@ export function DiaryScreenContent() {
   const collapsedDiarySections = usePreferencesStore(
     (state) => state.preferences.collapsedDiarySections
   );
+  const hiddenDiarySections = usePreferencesStore((state) => state.preferences.hiddenDiarySections);
+  const showEatAgainSuggestions = usePreferencesStore(
+    (state) => state.preferences.showEatAgainSuggestions
+  );
   const setDiarySectionCollapsed = usePreferencesStore((state) => state.setDiarySectionCollapsed);
   const addFoodTooltipDismissed = useAddFoodTooltipStore((state) => state.dismissed);
   const addFoodTooltipHydrated = useAddFoodTooltipStore((state) => state.hydrated);
@@ -2778,6 +2782,7 @@ export function DiaryScreenContent() {
           </Modal>
 
           {MEAL_TYPES.map((mealType) => {
+            if (hiddenDiarySections.includes(mealType)) return null;
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
             const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
             const isMealCollapsed = collapsedDiarySections.includes(mealType);
@@ -2876,7 +2881,7 @@ export function DiaryScreenContent() {
                   <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
                     {mealEntries.length === 0 ? (
                       <View className="px-4 py-3">
-                        {recentGroupsForType.length === 0 ? (
+                        {!showEatAgainSuggestions || recentGroupsForType.length === 0 ? (
                           <Text className="text-gray-300 dark:text-gray-500 text-sm text-center">
                             No entries yet
                           </Text>
@@ -3112,7 +3117,11 @@ export function DiaryScreenContent() {
           })}
 
           {/* Exercise */}
-          <View className="mb-4" testID="exercise-section">
+          <View
+            className="mb-4"
+            testID="exercise-section"
+            style={hiddenDiarySections.includes('exercise') ? { display: 'none' } : undefined}
+          >
             <TouchableOpacity
               onPress={() => toggleDiarySection('exercise')}
               className="flex-row items-center justify-between mb-1.5 px-1 py-1"

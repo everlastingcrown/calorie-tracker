@@ -87,6 +87,8 @@ const validV2Backup = {
     units: 'metric',
     theme: 'dark',
     countryCode: 'GB',
+    hiddenDiarySections: JSON.stringify(['lunch']),
+    showEatAgainSuggestions: 'false',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'health_connect',
@@ -141,6 +143,13 @@ describe('ImportService', () => {
         JSON.stringify({ ...validV2Backup, version: 5, deletedHealthBurnEntries: [] })
       );
       expect(raw.version).toBe(5);
+    });
+
+    it('accepts a v6 backup with diary visibility preferences', () => {
+      const raw = service.parse(
+        JSON.stringify({ ...validV2Backup, version: 6, deletedHealthBurnEntries: [] })
+      );
+      expect(raw.version).toBe(6);
     });
 
     it('throws on invalid JSON', () => {
@@ -455,6 +464,14 @@ describe('ImportService', () => {
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
+        ['hiddenDiarySections', JSON.stringify(['lunch']), expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['showEatAgainSuggestions', 'false', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
         ['favoriteFoodIds', JSON.stringify(['missing-branded-food', 'food-1']), expect.any(String)]
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
@@ -506,6 +523,8 @@ describe('ImportService', () => {
         { mealReminderEnabled: 'yes' },
         { mealReminderTime: '25:00' },
         { preferredHealthSource: 'unknown_provider' },
+        { showEatAgainSuggestions: 'sometimes' },
+        { hiddenDiarySections: JSON.stringify(['lunch', 'unknown']) },
         { favoriteFoodIds: 'not-json' },
         { hiddenRecentFoodIds: JSON.stringify(['valid-id', 42]) },
       ]) {

@@ -151,7 +151,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(5);
+    expect(data.version).toBe(6);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
     expect(data.deletedHealthBurnEntries).toEqual(
@@ -163,6 +163,8 @@ describe('ExportService', () => {
     mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) => {
       const values: Record<string, string> = {
         theme: 'dark',
+        hiddenDiarySections: JSON.stringify(['lunch']),
+        showEatAgainSuggestions: 'false',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'health_connect',
@@ -181,6 +183,8 @@ describe('ExportService', () => {
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
       preferredHealthSource: 'health_connect',
+      hiddenDiarySections: JSON.stringify(['lunch']),
+      showEatAgainSuggestions: 'false',
       favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
       hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     });

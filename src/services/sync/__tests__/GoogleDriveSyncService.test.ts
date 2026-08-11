@@ -29,7 +29,7 @@ const now = new Date('2026-08-03T12:00:00.000Z');
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-03T10:00:00.000Z',
-    version: 5,
+    version: 6,
     foods: [],
     foodReferences: [],
     diaryEntries: [],
