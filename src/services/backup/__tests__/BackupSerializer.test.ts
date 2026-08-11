@@ -9,7 +9,7 @@ jest.mock('@/services/import/ImportService', () => ({ ImportService: jest.fn() }
 
 const exportedAt = '2026-08-05T09:00:00.000Z';
 const fixture: ExportData = {
-  version: 5,
+  version: 6,
   exportedAt,
   foods: [
     {
@@ -142,6 +142,8 @@ const fixture: ExportData = {
     theme: 'dark',
     countryCode: 'GB',
     collapsedDiarySections: JSON.stringify(['snack']),
+    hiddenDiarySections: JSON.stringify(['lunch']),
+    showEatAgainSuggestions: 'false',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'health_connect',

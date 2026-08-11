@@ -67,6 +67,7 @@ import {
 import { AboutSection } from './AboutSection';
 import { DataPrivacySection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
+import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
 import {
@@ -356,6 +357,8 @@ export function SettingsScreen() {
     setMeasurementSystemPreference,
     setThemePreference,
     setCountryCodePreference,
+    setDiarySectionVisible,
+    setShowEatAgainSuggestions,
     setMealReminderPreference,
     setPreferredHealthSource,
   } = usePreferencesStore();
@@ -1536,6 +1539,49 @@ export function SettingsScreen() {
               <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
             </View>
           )}
+        </View>
+
+        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+          Diary
+        </Text>
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={cardStyle}
+          testID="settings-diary-features-card"
+        >
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Visible categories
+          </Text>
+          <Text className="text-xs text-gray-400 mb-1">
+            Choose which categories appear in your diary.
+          </Text>
+          {(
+            [
+              ['breakfast', 'Breakfast'],
+              ['lunch', 'Lunch'],
+              ['dinner', 'Dinner'],
+              ['snack', 'Snacks'],
+              ['exercise', 'Exercise'],
+            ] as const
+          ).map(([section, label]) => (
+            <SettingsToggleRow
+              key={section}
+              label={label}
+              value={!preferences.hiddenDiarySections.includes(section)}
+              onValueChange={(visible) => setDiarySectionVisible(section, visible)}
+              isDark={isDark}
+              accessibilityLabel={`Show ${label} in diary`}
+            />
+          ))}
+          <SettingsToggleRow
+            label="Eat Again suggestions"
+            description="Show recent meals when a food category is empty."
+            value={preferences.showEatAgainSuggestions}
+            onValueChange={setShowEatAgainSuggestions}
+            isDark={isDark}
+            accessibilityLabel="Show Eat Again suggestions"
+            isLast
+          />
         </View>
 
         <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>

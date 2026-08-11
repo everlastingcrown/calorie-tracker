@@ -78,6 +78,8 @@ const SYNCED_PREFERENCE_KEYS = [
   'theme',
   'countryCode',
   'collapsedDiarySections',
+  'hiddenDiarySections',
+  'showEatAgainSuggestions',
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
@@ -93,6 +95,19 @@ function isValidPortablePreference(
   if (value === null) return true;
   if (typeof value !== 'string') return false;
   if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
+  if (key === 'showEatAgainSuggestions') return value === 'true' || value === 'false';
+  if (key === 'hiddenDiarySections') {
+    try {
+      const sections: unknown = JSON.parse(value);
+      const allowedSections = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'exercise']);
+      return (
+        Array.isArray(sections) &&
+        sections.every((section) => typeof section === 'string' && allowedSections.has(section))
+      );
+    } catch {
+      return false;
+    }
+  }
   if (key === 'mealReminderTime') return REMINDER_TIME_PATTERN.test(value);
   if (key === 'preferredHealthSource') {
     return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
@@ -601,7 +616,7 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) {
+    if (![1, 2, 3, 4, 5, 6].includes(version as number)) {
       throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
     }
     return parsed as RawExport;

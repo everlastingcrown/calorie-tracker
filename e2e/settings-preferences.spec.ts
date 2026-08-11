@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
+function localDate(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
+
 test.describe('Settings preferences', () => {
   test('groups settings into clear sections without duplicate data source links', async ({
     page,
@@ -55,6 +61,10 @@ test.describe('Settings preferences', () => {
       'rgb(17, 24, 39)'
     );
     await expect(page.getByTestId('settings-target-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.getByTestId('settings-diary-features-card')).toHaveCSS(
       'background-color',
       'rgb(31, 41, 55)'
     );
@@ -121,6 +131,8 @@ test.describe('Settings preferences', () => {
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: ['saved_meals'],
+      hiddenDiarySections: [],
+      showEatAgainSuggestions: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -128,6 +140,79 @@ test.describe('Settings preferences', () => {
     expect(
       await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))
     ).toBeNull();
+  });
+
+  test('persists diary category and Eat Again visibility', async ({ page }) => {
+    await page.addInitScript(
+      ({ previousDate }) => {
+        window.localStorage.setItem(
+          'calorie-tracker:foods',
+          JSON.stringify([
+            {
+              id: 'settings-repeat-oats',
+              name: 'Settings Repeat Oats',
+              caloriesPer100g: 180,
+              proteinPer100g: 6,
+              carbsPer100g: 30,
+              fatPer100g: 4,
+              servingSizeG: 100,
+              servingQuantity: 100,
+              servingUnit: 'g',
+              barcode: null,
+              source: 'user',
+              createdAt: `${previousDate}T07:00:00.000Z`,
+            },
+          ])
+        );
+        window.localStorage.setItem(
+          'calorie-tracker:diary-entries',
+          JSON.stringify([
+            {
+              id: 'settings-repeat-entry',
+              foodId: 'settings-repeat-oats',
+              date: previousDate,
+              mealType: 'breakfast',
+              quantityG: 100,
+              servingQuantity: 100,
+              servingUnit: 'g',
+              createdAt: `${previousDate}T07:30:00.000Z`,
+            },
+          ])
+        );
+      },
+      { previousDate: localDate(-1) }
+    );
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    for (const label of ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Exercise']) {
+      await expect(page.getByLabel(`Show ${label} in diary`)).toBeChecked();
+    }
+    await page.getByLabel('Show Lunch in diary').click();
+    await page.getByLabel('Show Eat Again suggestions').click();
+
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
+    await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
+    await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await expect(page.getByLabel('Show Lunch in diary')).not.toBeChecked();
+    await expect(page.getByLabel('Show Eat Again suggestions')).not.toBeChecked();
+    await page.getByLabel('Show Lunch in diary').click();
+    await page.getByLabel('Show Eat Again suggestions').click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+
+    await expect(page.getByTestId('meal-section-lunch')).toBeVisible();
+    await expect(page.getByLabel('Repeat this meal')).toBeVisible();
   });
 
   test('shows all supported food countries by name', async ({ page }) => {

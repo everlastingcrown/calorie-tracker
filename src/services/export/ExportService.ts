@@ -18,7 +18,7 @@ import type {
 
 export interface ExportData {
   exportedAt: string;
-  version: 5;
+  version: 6;
   foods: Food[];
   foodReferences: FoodReference[];
   diaryEntries: DiaryEntry[];
@@ -57,6 +57,8 @@ const SYNCED_PREFERENCE_KEYS = [
   'theme',
   'countryCode',
   'collapsedDiarySections',
+  'hiddenDiarySections',
+  'showEatAgainSuggestions',
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
@@ -104,7 +106,7 @@ export class ExportService {
 
     const data: ExportData = {
       exportedAt,
-      version: 5,
+      version: 6,
       foods: portableFoods,
       foodReferences: this.buildFoodReferences(
         referencedFoods.filter((food) => !PORTABLE_FOOD_SOURCES.has(food.source))

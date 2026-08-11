@@ -17,6 +17,7 @@ export type DiarySectionPreference =
   | 'dinner'
   | 'snack'
   | 'exercise';
+export type DiaryCategoryPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
 export type HealthSourcePreference = 'google_fit' | 'health_connect' | 'garmin' | null;
 
 export interface AppPreferences {
@@ -26,6 +27,8 @@ export interface AppPreferences {
   countryCode: CountryCodePreference;
   foodSeedVersionId: FoodSeedVersionPreference;
   collapsedDiarySections: DiarySectionPreference[];
+  hiddenDiarySections: DiaryCategoryPreference[];
+  showEatAgainSuggestions: boolean;
   mealReminderEnabled: boolean;
   mealReminderTime: string;
   preferredHealthSource: HealthSourcePreference;
@@ -49,6 +52,8 @@ interface PreferencesState {
   setCountryCodePreference: (countryCode: CountryCodePreference) => void;
   setFoodSeedVersionPreference: (versionId: FoodSeedVersionPreference) => void;
   setDiarySectionCollapsed: (section: DiarySectionPreference, collapsed: boolean) => void;
+  setDiarySectionVisible: (section: DiaryCategoryPreference, visible: boolean) => void;
+  setShowEatAgainSuggestions: (visible: boolean) => void;
   setMealReminderPreference: (enabled: boolean, time?: string) => void;
   setPreferredHealthSource: (source: HealthSourcePreference) => void;
 }
@@ -64,6 +69,13 @@ const DIARY_SECTIONS: DiarySectionPreference[] = [
   'snack',
   'exercise',
 ];
+const DIARY_CATEGORIES: DiaryCategoryPreference[] = [
+  'breakfast',
+  'lunch',
+  'dinner',
+  'snack',
+  'exercise',
+];
 const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
   measurementSystem: 'metric',
@@ -71,6 +83,8 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   countryCode: null,
   foodSeedVersionId: null,
   collapsedDiarySections: ['saved_meals'],
+  hiddenDiarySections: [],
+  showEatAgainSuggestions: true,
   mealReminderEnabled: false,
   mealReminderTime: '20:00',
   preferredHealthSource: null,
@@ -101,6 +115,11 @@ function isHealthSourcePreference(value: unknown): value is Exclude<HealthSource
 function normalizeCollapsedDiarySections(value: unknown): DiarySectionPreference[] {
   if (!Array.isArray(value)) return DEFAULT_PREFERENCES.collapsedDiarySections;
   return DIARY_SECTIONS.filter((section) => value.includes(section));
+}
+
+function normalizeHiddenDiarySections(value: unknown): DiaryCategoryPreference[] {
+  if (!Array.isArray(value)) return DEFAULT_PREFERENCES.hiddenDiarySections;
+  return DIARY_CATEGORIES.filter((section) => value.includes(section));
 }
 
 function normalizeCountryCodePreference(
@@ -152,6 +171,11 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
         ? raw.foodSeedVersionId
         : null,
     collapsedDiarySections: normalizeCollapsedDiarySections(raw?.collapsedDiarySections),
+    hiddenDiarySections: normalizeHiddenDiarySections(raw?.hiddenDiarySections),
+    showEatAgainSuggestions:
+      typeof raw?.showEatAgainSuggestions === 'boolean'
+        ? raw.showEatAgainSuggestions
+        : DEFAULT_PREFERENCES.showEatAgainSuggestions,
     mealReminderEnabled:
       typeof raw?.mealReminderEnabled === 'boolean'
         ? raw.mealReminderEnabled
@@ -231,6 +255,8 @@ function readPreferences(): AppPreferences {
   const countryCode = readNativePreferenceValue('countryCode');
   const foodSeedVersionId = readNativePreference('foodSeedVersionId');
   const collapsedDiarySections = readNativePreference('collapsedDiarySections');
+  const hiddenDiarySections = readNativePreference('hiddenDiarySections');
+  const showEatAgainSuggestions = readNativePreference('showEatAgainSuggestions');
   const mealReminderEnabled = readNativePreference('mealReminderEnabled');
   const mealReminderTime = readNativePreference('mealReminderTime');
   const preferredHealthSource = readNativePreference('preferredHealthSource');
@@ -258,6 +284,18 @@ function readPreferences(): AppPreferences {
         return DEFAULT_PREFERENCES.collapsedDiarySections;
       }
     })(),
+    hiddenDiarySections: (() => {
+      if (hiddenDiarySections === null) return DEFAULT_PREFERENCES.hiddenDiarySections;
+      try {
+        return normalizeHiddenDiarySections(JSON.parse(hiddenDiarySections));
+      } catch {
+        return DEFAULT_PREFERENCES.hiddenDiarySections;
+      }
+    })(),
+    showEatAgainSuggestions:
+      showEatAgainSuggestions === null
+        ? DEFAULT_PREFERENCES.showEatAgainSuggestions
+        : showEatAgainSuggestions === 'true',
     mealReminderEnabled: mealReminderEnabled === 'true',
     mealReminderTime:
       mealReminderTime && REMINDER_TIME_PATTERN.test(mealReminderTime)
@@ -354,6 +392,28 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       writeNativePreference('collapsedDiarySections', JSON.stringify(collapsedDiarySections));
     }
     set({ preferences: { ...get().preferences, collapsedDiarySections } });
+  },
+  setDiarySectionVisible: (section, visible) => {
+    const current = get().preferences.hiddenDiarySections;
+    const hiddenDiarySections = visible
+      ? current.filter((candidate) => candidate !== section)
+      : DIARY_CATEGORIES.filter(
+          (candidate) => candidate === section || current.includes(candidate)
+        );
+    if (shouldUseWebStorage()) {
+      writeWebPreferences({ ...readWebPreferences(), hiddenDiarySections });
+    } else {
+      writeNativePreference('hiddenDiarySections', JSON.stringify(hiddenDiarySections));
+    }
+    set({ preferences: { ...get().preferences, hiddenDiarySections } });
+  },
+  setShowEatAgainSuggestions: (showEatAgainSuggestions) => {
+    if (shouldUseWebStorage()) {
+      writeWebPreferences({ ...readWebPreferences(), showEatAgainSuggestions });
+    } else {
+      writeNativePreference('showEatAgainSuggestions', String(showEatAgainSuggestions));
+    }
+    set({ preferences: { ...get().preferences, showEatAgainSuggestions } });
   },
   setMealReminderPreference: (mealReminderEnabled, mealReminderTime) => {
     const nextTime =
