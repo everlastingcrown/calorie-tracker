@@ -118,5 +118,8 @@ test.describe('Diary information density', () => {
     await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toBeVisible();
     await savedMeals.getByRole('button', { name: /collapse saved meals/i }).click();
     await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toHaveCount(0);
+    await page.reload();
+    await expect(savedMeals.getByRole('button', { name: /expand saved meals/i })).toBeVisible();
+    await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toHaveCount(0);
   });
 });

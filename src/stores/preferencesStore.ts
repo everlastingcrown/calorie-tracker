@@ -9,7 +9,14 @@ export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type CountryCodePreference = string | null;
 export type FoodSeedVersionPreference = string | null;
-export type DiarySectionPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
+export type DiarySectionPreference =
+  | 'saved_meals'
+  | 'quick_add_foods'
+  | 'breakfast'
+  | 'lunch'
+  | 'dinner'
+  | 'snack'
+  | 'exercise';
 export type HealthSourcePreference = 'google_fit' | 'health_connect' | 'garmin' | null;
 
 export interface AppPreferences {
@@ -49,6 +56,8 @@ interface PreferencesState {
 const WEB_STORAGE_KEY = 'app-preferences';
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
 const DIARY_SECTIONS: DiarySectionPreference[] = [
+  'saved_meals',
+  'quick_add_foods',
   'breakfast',
   'lunch',
   'dinner',
@@ -61,7 +70,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   theme: 'system',
   countryCode: null,
   foodSeedVersionId: null,
-  collapsedDiarySections: [],
+  collapsedDiarySections: ['saved_meals'],
   mealReminderEnabled: false,
   mealReminderTime: '20:00',
   preferredHealthSource: null,
@@ -90,7 +99,7 @@ function isHealthSourcePreference(value: unknown): value is Exclude<HealthSource
 }
 
 function normalizeCollapsedDiarySections(value: unknown): DiarySectionPreference[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) return DEFAULT_PREFERENCES.collapsedDiarySections;
   return DIARY_SECTIONS.filter((section) => value.includes(section));
 }
 
@@ -240,10 +249,13 @@ function readPreferences(): AppPreferences {
       : detectedCountryCode,
     foodSeedVersionId: foodSeedVersionId || null,
     collapsedDiarySections: (() => {
+      if (collapsedDiarySections === null) {
+        return DEFAULT_PREFERENCES.collapsedDiarySections;
+      }
       try {
-        return normalizeCollapsedDiarySections(JSON.parse(collapsedDiarySections ?? '[]'));
+        return normalizeCollapsedDiarySections(JSON.parse(collapsedDiarySections));
       } catch {
-        return [];
+        return DEFAULT_PREFERENCES.collapsedDiarySections;
       }
     })(),
     mealReminderEnabled: mealReminderEnabled === 'true',

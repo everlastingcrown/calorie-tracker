@@ -120,7 +120,7 @@ test.describe('Settings preferences', () => {
       theme: 'dark',
       countryCode: 'AU',
       foodSeedVersionId: null,
-      collapsedDiarySections: [],
+      collapsedDiarySections: ['saved_meals'],
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,

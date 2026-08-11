@@ -49,6 +49,7 @@ import {
   formatEnergyPer100g,
   formatSignedEnergy,
   preferredEnergyInputToKcal,
+  type DiarySectionPreference,
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { SuggestionChip } from '@/components/SuggestionChip';
@@ -262,8 +263,6 @@ export function DiaryScreenContent() {
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [diarySummaryPage, setDiarySummaryPage] = useState<DiarySummaryPage>('calories');
-  const [showQuickAddFoodStrip, setShowQuickAddFoodStrip] = useState(true);
-  const [showSavedMealsStrip, setShowSavedMealsStrip] = useState(false);
   const [quickAddFoodMealType, setQuickAddFoodMealType] = useState<MealType>('snack');
   const [revealedQuickAddFood, setRevealedQuickAddFood] = useState<Food | null>(null);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
@@ -283,13 +282,15 @@ export function DiaryScreenContent() {
   }, [openMealActionMenu]);
 
   const toggleDiarySection = useCallback(
-    (section: MealType | 'exercise') => {
+    (section: DiarySectionPreference) => {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setOpenMealActionMenu(null);
       setDiarySectionCollapsed(section, !collapsedDiarySections.includes(section));
     },
     [collapsedDiarySections, setDiarySectionCollapsed]
   );
+  const savedMealsCollapsed = collapsedDiarySections.includes('saved_meals');
+  const quickAddFoodsCollapsed = collapsedDiarySections.includes('quick_add_foods');
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
     label: '',
@@ -2575,20 +2576,20 @@ export function DiaryScreenContent() {
 
           <View className="mb-3" testID="quick-add-saved-meals-category">
             <TouchableOpacity
-              onPress={() => setShowSavedMealsStrip((visible) => !visible)}
+              onPress={() => toggleDiarySection('saved_meals')}
               className="flex-row items-center justify-between mb-1.5 px-1 py-1"
               accessibilityRole="button"
-              accessibilityLabel={`${showSavedMealsStrip ? 'Collapse' : 'Expand'} Saved Meals`}
-              accessibilityState={{ expanded: showSavedMealsStrip }}
+              accessibilityLabel={`${savedMealsCollapsed ? 'Expand' : 'Collapse'} Saved Meals`}
+              accessibilityState={{ expanded: !savedMealsCollapsed }}
             >
               <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 Saved Meals
               </Text>
               <Text className="text-xs text-emerald-500 font-semibold">
-                {showSavedMealsStrip ? 'Hide' : 'Show'}
+                {savedMealsCollapsed ? 'Show' : 'Hide'}
               </Text>
             </TouchableOpacity>
-            {showSavedMealsStrip && (
+            {!savedMealsCollapsed && (
               <>
                 <View className="flex-row justify-end mb-1.5 px-1">
                   <TouchableOpacity
@@ -2654,20 +2655,20 @@ export function DiaryScreenContent() {
           {quickAddFoods.length > 0 && (
             <View className="mb-3" testID="quick-add-food-strip">
               <TouchableOpacity
-                onPress={() => setShowQuickAddFoodStrip((visible) => !visible)}
+                onPress={() => toggleDiarySection('quick_add_foods')}
                 className="flex-row items-center justify-between mb-1.5 px-1 py-1"
                 accessibilityRole="button"
-                accessibilityLabel={`${showQuickAddFoodStrip ? 'Collapse' : 'Expand'} Quick Add foods`}
-                accessibilityState={{ expanded: showQuickAddFoodStrip }}
+                accessibilityLabel={`${quickAddFoodsCollapsed ? 'Expand' : 'Collapse'} Quick Add foods`}
+                accessibilityState={{ expanded: !quickAddFoodsCollapsed }}
               >
                 <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                   Foods
                 </Text>
                 <Text className="text-xs text-emerald-500 font-semibold">
-                  {showQuickAddFoodStrip ? 'Hide' : 'Show'}
+                  {quickAddFoodsCollapsed ? 'Show' : 'Hide'}
                 </Text>
               </TouchableOpacity>
-              {showQuickAddFoodStrip && (
+              {!quickAddFoodsCollapsed && (
                 <>
                   <View className="flex-row mb-2" accessibilityRole="radiogroup">
                     {MEAL_TYPES.map((mealType, idx) => (

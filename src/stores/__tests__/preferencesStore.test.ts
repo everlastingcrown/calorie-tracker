@@ -51,7 +51,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'system',
       countryCode: 'AU',
       foodSeedVersionId: null,
-      collapsedDiarySections: [],
+      collapsedDiarySections: ['saved_meals'],
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -64,7 +64,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'system',
       countryCode: 'AU',
       foodSeedVersionId: null,
-      collapsedDiarySections: [],
+      collapsedDiarySections: ['saved_meals'],
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -107,6 +107,7 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setFoodSeedVersionPreference('2.0.0+20260719T091437Z');
     usePreferencesStore.getState().setDiarySectionCollapsed('breakfast', true);
     usePreferencesStore.getState().setDiarySectionCollapsed('exercise', true);
+    usePreferencesStore.getState().setDiarySectionCollapsed('quick_add_foods', true);
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -116,7 +117,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'dark',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
-      collapsedDiarySections: ['breakfast', 'exercise'],
+      collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -132,7 +133,7 @@ describe('preferencesStore web persistence', () => {
       theme: 'dark',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
-      collapsedDiarySections: ['breakfast', 'exercise'],
+      collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -239,23 +240,35 @@ describe('preferencesStore web persistence', () => {
 
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'collapsedDiarySections',
-      '["dinner"]',
+      '["saved_meals","dinner"]',
       expect.any(String),
+    ]);
+  });
+
+  it('keeps Saved Meals collapsed by default when native preferences are empty', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockReturnValue(null);
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.collapsedDiarySections).toEqual([
+      'saved_meals',
     ]);
   });
 
   it('restores collapsed diary sections from native app preferences', () => {
     delete (globalThis as { localStorage?: Storage }).localStorage;
     mockDb.getFirstSync.mockImplementation((_sql: string, [key]: [string]) =>
-      key === 'collapsedDiarySections' ? { value: '["breakfast","exercise"]' } : null
+      key === 'collapsedDiarySections' ? { value: '["quick_add_foods","breakfast"]' } : null
     );
     const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
 
     usePreferencesStore.getState().loadPreferences();
 
     expect(usePreferencesStore.getState().preferences.collapsedDiarySections).toEqual([
+      'quick_add_foods',
       'breakfast',
-      'exercise',
     ]);
   });
 
