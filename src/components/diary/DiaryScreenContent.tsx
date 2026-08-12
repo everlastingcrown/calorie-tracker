@@ -18,6 +18,7 @@ import {
   LayoutAnimation,
   PanResponder,
   useWindowDimensions,
+  type ViewProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -187,6 +188,17 @@ import {
 } from './diaryScreenTypes';
 import { useAddFoodMenu } from './useAddFoodMenu';
 import { ExerciseModals } from './ExerciseModals';
+
+function DiarySection({
+  section,
+  hiddenSections,
+  ...viewProps
+}: ViewProps & {
+  section: DiarySectionPreference;
+  hiddenSections: DiarySectionPreference[];
+}) {
+  return hiddenSections.includes(section) ? null : <View {...viewProps} />;
+}
 
 export function DiaryScreenContent() {
   const { isDark } = useResolvedTheme();
@@ -2782,7 +2794,6 @@ export function DiaryScreenContent() {
           </Modal>
 
           {MEAL_TYPES.map((mealType) => {
-            if (hiddenDiarySections.includes(mealType)) return null;
             const mealEntries = enrichedEntries.filter((e) => e.mealType === mealType);
             const mealCalories = mealEntries.reduce((sum, e) => sum + e.totalCalories, 0);
             const isMealCollapsed = collapsedDiarySections.includes(mealType);
@@ -2798,8 +2809,10 @@ export function DiaryScreenContent() {
               suggestionMealType === mealType && mealEntries.length > 0 ? suggestions : [];
 
             return (
-              <View
+              <DiarySection
                 key={mealType}
+                section={mealType}
+                hiddenSections={hiddenDiarySections}
                 className="mb-4"
                 testID={`meal-section-${mealType}`}
                 style={{
@@ -3112,15 +3125,16 @@ export function DiaryScreenContent() {
                     </ScrollView>
                   </View>
                 )}
-              </View>
+              </DiarySection>
             );
           })}
 
           {/* Exercise */}
-          <View
+          <DiarySection
+            section="exercise"
+            hiddenSections={hiddenDiarySections}
             className="mb-4"
             testID="exercise-section"
-            style={hiddenDiarySections.includes('exercise') ? { display: 'none' } : undefined}
           >
             <TouchableOpacity
               onPress={() => toggleDiarySection('exercise')}
@@ -3222,7 +3236,7 @@ export function DiaryScreenContent() {
                 )}
               </View>
             )}
-          </View>
+          </DiarySection>
         </ScrollView>
       </Animated.View>
 

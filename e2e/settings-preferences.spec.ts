@@ -192,13 +192,16 @@ test.describe('Settings preferences', () => {
       await expect(page.getByLabel(`Show ${label} in diary`)).toBeChecked();
     }
     await page.getByLabel('Show Lunch in diary').click();
+    await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
+    await expect(page.getByTestId('exercise-section')).toHaveCount(0);
     await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
+    await expect(page.getByTestId('exercise-section')).toHaveCount(0);
     await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
 
     await page
@@ -206,12 +209,15 @@ test.describe('Settings preferences', () => {
       .first()
       .click();
     await expect(page.getByLabel('Show Lunch in diary')).not.toBeChecked();
+    await expect(page.getByLabel('Show Exercise in diary')).not.toBeChecked();
     await expect(page.getByLabel('Show Eat Again suggestions')).not.toBeChecked();
     await page.getByLabel('Show Lunch in diary').click();
+    await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
     await page.getByRole('tab', { name: /diary/i }).first().click();
 
     await expect(page.getByTestId('meal-section-lunch')).toBeVisible();
+    await expect(page.getByTestId('exercise-section')).toBeVisible();
     await expect(page.getByLabel('Repeat this meal')).toBeVisible();
   });
 
