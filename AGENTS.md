@@ -119,10 +119,9 @@ first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
 
 - Every code change needs matching test updates. Add focused Jest tests for logic
   and repository behaviour; add Playwright coverage for user-visible web flows.
-- Run the smallest check that proves the change during development, then run
-  `npm run type-check` before pushing. CI also runs lint, format check, unit
-  tests, and web export.
-- Verify CI passes on a PR before handing it off. Fix any issues if it does not pass.
+- Run the smallest check that proves the change and mitigates against regressions
+  during development, then run `npm run type-check` before pushing. CI also runs lint,
+  format check, unit tests, and web export.
 - Run `npm run test:e2e` when routes, visible labels, tab structure, persistence,
   or major UI flows change.
 - Run `npm run test:calorie-widget-native` when touching `modules/calorie-widget`
