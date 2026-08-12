@@ -993,7 +993,7 @@ describe('BrandedFoodDatabaseService', () => {
     jest.doMock('expo-file-system', () => ({ File: MockFile }));
     const openFoodJsonStream = jest.fn(async () => undefined);
     const readFoodJsonChunk = jest.fn(async () => ({
-      foods: (JSON.parse(databasePayload) as { foods: unknown[] }).foods,
+      foodsJson: JSON.stringify((JSON.parse(databasePayload) as { foods: unknown[] }).foods),
       done: true,
     }));
     const closeFoodJsonStream = jest.fn();

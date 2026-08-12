@@ -13,10 +13,9 @@ class FoodJsonStreamTest {
         val first = stream.readChunk(1)
         val second = stream.readChunk(1)
         assertEquals(false, first.done)
-        assertEquals("one", (first.foods.single() as Map<*, *>)["id"])
-        assertEquals(listOf(1.0, true, null), (first.foods.single() as Map<*, *>)["nested"])
+        assertEquals("""[{"id":"one","nested":[1,true,null]}]""", first.foodsJson)
         assertEquals(true, second.done)
-        assertEquals("two", (second.foods.single() as Map<*, *>)["id"])
+        assertEquals("""[{"id":"two"}]""", second.foodsJson)
       }
     }
   }
@@ -37,7 +36,7 @@ class FoodJsonStreamTest {
         var done = false
         while (!done) {
           val chunk = stream.readChunk(2_000)
-          chunkSizes.add(chunk.foods.size)
+          chunkSizes.add(Regex("\\{\"id\"").findAll(chunk.foodsJson).count())
           done = chunk.done
         }
         assertEquals(listOf(2_000, 2_000, 2_000, 2_000, 2_000, 1), chunkSizes)

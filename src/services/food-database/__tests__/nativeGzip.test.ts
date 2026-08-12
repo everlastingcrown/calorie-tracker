@@ -50,8 +50,8 @@ describe('native gzip decompression', () => {
     const openFoodJsonStream = jest.fn(async () => undefined);
     const readFoodJsonChunk = jest
       .fn()
-      .mockResolvedValueOnce({ foods: [{ id: 'one' }], done: false })
-      .mockResolvedValueOnce({ foods: [{ id: 'two' }], done: true });
+      .mockResolvedValueOnce({ foodsJson: '[{"id":"one"}]', done: false })
+      .mockResolvedValueOnce({ foodsJson: '[{"id":"two"}]', done: true });
     const closeFoodJsonStream = jest.fn();
     jest.doMock('expo-modules-core', () => ({
       requireNativeModule: jest.fn(() => ({

@@ -54,7 +54,7 @@ class BrandedFoodDatabaseModule : Module() {
       val stream = foodJsonStreams[operationId]
         ?: throw IllegalStateException("Branded food database stream is unavailable.")
       val chunk = stream.readChunk(maxChunkSize)
-      mapOf("foods" to chunk.foods, "done" to chunk.done)
+      mapOf("foodsJson" to chunk.foodsJson, "done" to chunk.done)
     }
 
     Function("closeFoodJsonStream") { operationId: String ->

@@ -17,7 +17,7 @@ interface BrandedFoodDatabaseNativeModule {
   readFoodJsonChunk?: (
     operationId: string,
     maxChunkSize: number
-  ) => Promise<{ foods: readonly unknown[]; done: boolean }>;
+  ) => Promise<{ foodsJson: string; done: boolean }>;
   closeFoodJsonStream?: (operationId: string) => void;
 }
 
@@ -71,7 +71,14 @@ export async function* streamFoodJsonFileNative(
     while (true) {
       if (signal?.aborted) throw new Error('Database install cancelled.');
       const chunk = await module.readFoodJsonChunk(operationId, maxChunkSize);
-      if (chunk.foods.length > 0) yield chunk.foods;
+      let foods: unknown;
+      try {
+        foods = JSON.parse(chunk.foodsJson) as unknown;
+      } catch {
+        throw new Error('Branded food database is invalid.');
+      }
+      if (!Array.isArray(foods)) throw new Error('Branded food database is invalid.');
+      if (foods.length > 0) yield foods;
       if (chunk.done) return;
     }
   } finally {

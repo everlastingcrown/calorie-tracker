@@ -2,6 +2,7 @@ package com.calorietracker.brandedfooddatabase
 
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
+import com.google.gson.JsonParser
 import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.File
@@ -9,7 +10,7 @@ import java.io.FileInputStream
 import java.io.InputStreamReader
 
 internal data class FoodJsonChunk(
-  val foods: List<Any?>,
+  val foodsJson: String,
   val done: Boolean
 )
 
@@ -52,9 +53,12 @@ internal class FoodJsonStream(file: File) : Closeable {
     require(maxChunkSize > 0) { "Branded food database chunk size is invalid." }
     check(!done) { "Branded food database stream is complete." }
 
-    val foods = ArrayList<Any?>(maxChunkSize)
-    while (foods.size < maxChunkSize && reader.hasNext()) {
-      foods.add(readValue())
+    val foodsJson = StringBuilder("[")
+    var foodCount = 0
+    while (foodCount < maxChunkSize && reader.hasNext()) {
+      if (foodCount > 0) foodsJson.append(',')
+      foodsJson.append(JsonParser.parseReader(reader))
+      foodCount += 1
     }
 
     if (!reader.hasNext()) {
@@ -69,32 +73,8 @@ internal class FoodJsonStream(file: File) : Closeable {
       if (reader.peek() != JsonToken.END_DOCUMENT) invalid()
       done = true
     }
-    return FoodJsonChunk(foods, done)
-  }
-
-  private fun readValue(): Any? = when (reader.peek()) {
-    JsonToken.BEGIN_OBJECT -> {
-      val value = LinkedHashMap<String, Any?>()
-      reader.beginObject()
-      while (reader.hasNext()) value[reader.nextName()] = readValue()
-      reader.endObject()
-      value
-    }
-    JsonToken.BEGIN_ARRAY -> {
-      val value = ArrayList<Any?>()
-      reader.beginArray()
-      while (reader.hasNext()) value.add(readValue())
-      reader.endArray()
-      value
-    }
-    JsonToken.STRING -> reader.nextString()
-    JsonToken.NUMBER -> reader.nextDouble()
-    JsonToken.BOOLEAN -> reader.nextBoolean()
-    JsonToken.NULL -> {
-      reader.nextNull()
-      null
-    }
-    else -> invalid()
+    foodsJson.append(']')
+    return FoodJsonChunk(foodsJson.toString(), done)
   }
 
   override fun close() = reader.close()

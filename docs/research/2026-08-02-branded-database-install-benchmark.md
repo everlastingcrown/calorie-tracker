@@ -475,6 +475,13 @@ JSON reading to the existing Android native module and sends bounded 2,000-recor
 JavaScript. Per the board's request, that candidate must remain unmerged until its release build is
 tested on-device and the result is accepted.
 
+The first pre-merge device run of native-parser commit `b3934d7` completed in 33.951 s: 13.484 s
+normalization and 16.444 s SQLite writes, with FTS readiness verified. This recovers most of the
+regression but remains 18% above the 28.729 s v3 total. The stage split leaves bounded native
+object-to-JavaScript conversion as the next normalization target. The follow-up candidate serializes
+each 2,000-row native chunk as one JSON string and calls Hermes `JSON.parse` once per chunk, avoiding
+per-property bridge conversion while preserving bounded memory.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately
