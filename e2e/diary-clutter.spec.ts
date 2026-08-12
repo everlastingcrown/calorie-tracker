@@ -38,9 +38,7 @@ test.describe('Diary information density', () => {
     ).toBeVisible();
   });
 
-  test('swipes through calorie summaries and keeps saved meals under Quick Add', async ({
-    page,
-  }) => {
+  test('swipes through calorie summaries and keeps saved meals collapsible', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByText('Today').first()).toBeVisible();

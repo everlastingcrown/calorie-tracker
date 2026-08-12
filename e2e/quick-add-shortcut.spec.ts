@@ -70,7 +70,8 @@ test.describe('Quick-add food shortcut', () => {
     await page.goto('/');
 
     const strip = page.getByTestId('quick-add-food-strip');
-    await expect(strip.getByText('Foods', { exact: true })).toBeVisible();
+    await expect(strip.getByText('Quick Add', { exact: true })).toBeVisible();
+    await expect(page.getByText('Quick Add', { exact: true })).toHaveCount(1);
     const oatsShortcut = page.getByRole('button', { name: /quick-add shortcut oats/i });
     await expect(oatsShortcut).toBeVisible();
     await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();

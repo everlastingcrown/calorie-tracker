@@ -2,8 +2,8 @@ appId: com.github.everlastingcrown.calorietracker
 ---
 - clearState
 - launchApp
-- assertVisible: 'Quick Add'
 - assertVisible: 'Saved Meals'
+- assertNotVisible: 'Quick Add'
 - tapOn: 'Expand Saved Meals'
 - assertVisible: '+ New'
 - tapOn: 'Collapse Saved Meals'
