@@ -14,9 +14,9 @@ import {
   canProcessDatabaseFileNative,
   decompressGzipFileNative,
   matchesSha256FileNative,
+  streamFoodJsonFileNative,
 } from './nativeGzip';
 import { normalizeBrandedFood } from './brandedFoodNormalizer';
-import { streamFoodJsonChunks } from './streamFoodJson';
 import {
   isInstallDiagnosticsEnabled,
   reportInstallDiagnostics,
@@ -384,23 +384,6 @@ async function* normalizeFoodChunks(
   }
 }
 
-async function* decodedFileChunks(uri: string): AsyncGenerator<string> {
-  const handle = new File(uri).open();
-  const decoder = new TextDecoder();
-  try {
-    while (true) {
-      const bytes = handle.readBytes(64 * 1024);
-      if (bytes.byteLength === 0) break;
-      const text = decoder.decode(bytes, { stream: true });
-      if (text) yield text;
-    }
-    const remaining = decoder.decode();
-    if (remaining) yield remaining;
-  } finally {
-    handle.close();
-  }
-}
-
 async function* normalizeStreamedFoodChunks(
   uri: string,
   item: BrandedFoodDatabaseManifestItem,
@@ -411,9 +394,10 @@ async function* normalizeStreamedFoodChunks(
   let completedItems = 0;
   let startedAt = performance.now();
 
-  for await (const rawChunk of streamFoodJsonChunks(
-    decodedFileChunks(uri),
-    FOOD_NORMALIZATION_CHUNK_SIZE
+  for await (const rawChunk of streamFoodJsonFileNative(
+    uri,
+    FOOD_NORMALIZATION_CHUNK_SIZE,
+    signal
   )) {
     for (const rawFood of rawChunk) {
       throwIfInstallCancelled(signal);

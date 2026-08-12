@@ -987,29 +987,24 @@ describe('BrandedFoodDatabaseService', () => {
       getFreeDiskStorageAsync: jest.fn(async () => 10_000_000_000),
     }));
     const sha256File = jest.fn(async () => sha256HexBytes(compressedPayload));
-    const decompressedBytes = new TextEncoder().encode(databasePayload);
-    const close = jest.fn();
-    const open = jest.fn(() => {
-      let offset = 0;
-      return {
-        close,
-        readBytes: (length: number) => {
-          const result = decompressedBytes.slice(offset, offset + length);
-          offset += result.byteLength;
-          return result;
-        },
-      };
-    });
-    const MockFile = jest.fn(function (this: { open?: typeof open; size?: number }, uri: string) {
-      if (uri === decompressedUri) this.open = open;
-      else this.size = compressedPayload.byteLength;
+    const MockFile = jest.fn(function (this: { size?: number }, uri: string) {
+      if (uri !== decompressedUri) this.size = compressedPayload.byteLength;
     });
     jest.doMock('expo-file-system', () => ({ File: MockFile }));
+    const openFoodJsonStream = jest.fn(async () => undefined);
+    const readFoodJsonChunk = jest.fn(async () => ({
+      foods: (JSON.parse(databasePayload) as { foods: unknown[] }).foods,
+      done: true,
+    }));
+    const closeFoodJsonStream = jest.fn();
     jest.doMock('expo-modules-core', () => ({
       requireNativeModule: jest.fn(() => ({
         decompressGzip,
         cancelGzipDecompression: jest.fn(),
         sha256File,
+        openFoodJsonStream,
+        readFoodJsonChunk,
+        closeFoodJsonStream,
       })),
     }));
     jest.doMock('@/db/repositories/BrandedFoodDatabaseRepository', () => ({
@@ -1091,8 +1086,9 @@ describe('BrandedFoodDatabaseService', () => {
       1024 * 1024 * 1024,
       expect.any(String)
     );
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(openFoodJsonStream).toHaveBeenCalledWith(decompressedUri, expect.any(String));
+    expect(readFoodJsonChunk).toHaveBeenCalledWith(expect.any(String), 2_000);
+    expect(closeFoodJsonStream).toHaveBeenCalledWith(expect.any(String));
     expect(deleteAsync).toHaveBeenCalledWith(decompressedUri, { idempotent: true });
     expect(readAsStringAsync).not.toHaveBeenCalled();
     expect(repository.install).toHaveBeenCalled();

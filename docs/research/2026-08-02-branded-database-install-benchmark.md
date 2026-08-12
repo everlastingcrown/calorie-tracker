@@ -467,6 +467,14 @@ local Node/V8 comparison over 58,716 representative records reduced median parse
 record-at-a-time to 85.6 ms in 2,000-row batches (1.66 times faster). A fresh three-run Android
 release collection remains required after that follow-up merges.
 
+The first Android run after that merge improved total processing to 70.163 s and normalization to
+48.536 s, with SQLite writes at 17.516 s. This is still 2.44 times the v3 total and 63 times its
+normalization duration, confirming that the JavaScript character scanner itself—not only the number
+of promise resumptions—is unsuitable for the Android hot path. The next candidate moves incremental
+JSON reading to the existing Android native module and sends bounded 2,000-record batches to
+JavaScript. Per the board's request, that candidate must remain unmerged until its release build is
+tested on-device and the result is accepted.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately
