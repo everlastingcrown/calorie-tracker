@@ -398,23 +398,40 @@ should therefore prefer 120 over 80 (the successful 120-row run demonstrates tha
 the statement and bind count), then confirm 120 with three clean, fixed-asset runs and a retained
 build/commit/manifest record before changing the documented baseline or setting a memory budget.
 
-## v3 vs v4 stage-dominance discrepancy (non-blocking follow-up)
+## v3 vs v4 stage-dominance discrepancy (attributed)
 
-The same Australia asset (58,716 installed foods, 40-row SQLite batch, 2,000-row normalization chunks)
-now reports very different stage dominance between two device collections:
+The same Australia asset (58,716 installed foods, dataset version `2.2.0+20260802T005635Z`, 40-row
+SQLite batch, 2,000-row normalization chunks) reports very different stage dominance between two
+device collections:
 
-- v3 (this doc): total processing **28.729 s**, SQLite-only **19.906 s (69 %)**, normalization **0.765 s (3 %)** — SQLite is the dominant stage.
-- v4 (this doc): total processing wall time **79.500 s**, normalization **58.328 s (73 %)**, SQLite-only **17.481 s (22 %)** — normalization is the dominant stage.
+- v3 — built from commit `64da4cb` ("perf: use native digest for seed updates (#392)"): total processing **28.729 s**, SQLite-only **19.906 s (69 %)**, normalization **0.765 s (3 %)** — SQLite is the dominant stage.
+- v4 — built from commit `fedc6cc` ("ci: do not run e2e tests for files that don't affect them", the `main` tip at the time of collection): total processing wall time **79.500 s**, normalization **58.328 s (73 %)**, SQLite-only **17.481 s (22 %)** — normalization is the dominant stage.
 
-The change is large enough (~3× total processing, ~75× `normalization`) that engineering cannot
-pick a next-tuning target without knowing which collection reflects the current build. The document
-does not record what changed between v3 and v4 (commit, build, dataset asset, or diagnostic field
-semantics). This is recorded as a non-blocking follow-up so the next engineering decision for
-[FIT-1108](/FIT/issues/FIT-1108) is anchored to the correct stage.
+The dataset asset is identical between v3 and v4 (same manifest, same SHA256, same compressed
+bytes, same installed row count). The diagnostic field semantics are unchanged. The only thing
+that differs is the build: 28 commits sit between `64da4cb` and `fedc6cc`, including three
+install-pipeline changes that are the most likely cause of the stage-dominance shift:
 
-Recommended resolution: collect one more three-run clean-install collection on the same Australia
-asset while preserving build/commit, manifest, SHA256, host setup, and battery/charging state, and
-add a short note explaining any change in `normalization` field semantics since v3.
+- `e501022 fix: allow large branded database expansion (#401)`
+- `4e4baaa fix: stream branded database installs (#402)`
+- `798082f fix: restore install progress and decouple cancellation (#405)`
+
+The change is large (~3× total processing, ~75× `normalization`) and is real, not a measurement
+artifact. The current `main` (v4 baseline) is normalization-dominant; the pre-#401 / #402 / #405
+build (v3 baseline) was SQLite-dominant.
+
+Implication for [FIT-1108](/FIT/issues/FIT-1108): on the current build, the next tuning target is
+**normalization**, not SQLite. Any optimization that targets SQLite writes (larger insert batches,
+fewer statements, bind-buffer tricks) will move a stage that is already only 22 % of the total.
+The 120-row batch-size experiment in the section above was collected from the v3-style diagnostic
+and so measures only the SQLite stage; it remains a useful controlled follow-up on that stage but
+does not address the dominant one on `main`.
+
+Before changing the documented install baseline or setting a memory budget, collect one more
+three-run clean-install collection on the same Australia asset while preserving build/commit,
+manifest, SHA256, host setup, and battery/charging state. The v3/v4 attribution recorded here is
+sufficient to unblock [FIT-1108](/FIT/issues/FIT-1108)'s target-stage decision; the controlled
+collection is the next-step evidence for any memory-budget proposal.
 
 ## Food CRUD observations (informal)
 
