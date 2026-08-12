@@ -453,6 +453,20 @@ batches (18.0%). This is not a substitute for the Android release benchmark: the
 must repeat the fixed-asset three-run Australia collection and record total wall time, stage timings,
 peak/post-install PSS and RSS, build/commit, and verification results before release approval.
 
+The first board-run Android release check of merged commit `3b20955` did not reproduce that local
+improvement. It completed 58,716 rows and an FTS-ready search in 76.459 s, including 55.287 s of
+normalization and 17.181 s of SQLite writes. That remains 2.66 times the 28.729 s v3 baseline, with
+normalization still 72 times the v3 value. The run is useful negative throughput evidence but is not
+the required fixed-asset collection: it was a single run, reported `declaredFoodCount: null`, and did
+not include the required memory observations.
+
+The after-run exposed an additional async boundary below the generator handoff: the streaming parser
+still awaited `readJsonValue()` once per record. The follow-up parser change reads and parses up to
+2,000 array values in one async call, suspending only when its 64 KiB input buffer needs a refill. A
+local Node/V8 comparison over 58,716 representative records reduced median parser time from 142.2 ms
+record-at-a-time to 85.6 ms in 2,000-row batches (1.66 times faster). A fresh three-run Android
+release collection remains required after that follow-up merges.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately

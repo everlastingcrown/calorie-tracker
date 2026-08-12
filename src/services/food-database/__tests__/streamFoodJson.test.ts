@@ -63,4 +63,13 @@ describe('streamFoodJson', () => {
       for await (const batch of streamFoodJsonChunks(chunks('[]', 2), 0)) void batch;
     }).rejects.toThrow('Branded food database chunk size is invalid.');
   });
+
+  it.each(['[{"id":1},]', '[{"id":1}', '[{"id":1} true]'])(
+    'rejects malformed arrays while parsing bounded batches: %s',
+    async (payload) => {
+      await expect(async () => {
+        for await (const batch of streamFoodJsonChunks(chunks(payload, 3), 1_000)) void batch;
+      }).rejects.toThrow('Branded food database is invalid.');
+    }
+  );
 });
