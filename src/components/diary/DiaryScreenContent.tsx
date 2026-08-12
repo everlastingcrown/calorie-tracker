@@ -2586,10 +2586,6 @@ export function DiaryScreenContent() {
             </View>
           )}
 
-          <Text className="text-sm font-bold text-gray-700 dark:text-gray-200 mb-1 px-1">
-            Quick Add
-          </Text>
-
           <View className="mb-3" testID="quick-add-saved-meals-category">
             <TouchableOpacity
               onPress={() => toggleDiarySection('saved_meals')}
@@ -2678,7 +2674,7 @@ export function DiaryScreenContent() {
                 accessibilityState={{ expanded: !quickAddFoodsCollapsed }}
               >
                 <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                  Foods
+                  Quick Add
                 </Text>
                 <Text className="text-xs text-emerald-500 font-semibold">
                   {quickAddFoodsCollapsed ? 'Show' : 'Hide'}

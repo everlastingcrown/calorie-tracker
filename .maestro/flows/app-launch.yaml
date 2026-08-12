@@ -7,4 +7,5 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Accept health disclaimer'
 - tapOn: 'Accept health disclaimer'
 - tapOn: 'Start tracking'
-- assertVisible: 'Quick Add'
+- assertVisible: 'Saved Meals'
+- assertNotVisible: 'Quick Add'
