@@ -337,6 +337,44 @@ is not comparable without the missing host configuration.
 | 2   |    1,089,536 → 21,786,624 |   675,299 / 854,600 |           675,171 / 854,472 |
 | 3   |    1,056,768 → 21,671,936 | 879,882 / 1,059,040 |           646,876 / 825,008 |
 
+## v4 stage-separated Australia clean-install collection
+
+`benchmark-output/v4/midrange-debug-au-clean` contains three further clean installs of the same
+Australia asset reported in v3: dataset version `2.2.0+20260802T005635Z`, 3,732,141 compressed bytes,
+and 58,716 installed foods. The runs use 2,000-row normalization chunks and the default 40-row SQLite
+batch (1,468 reported batches). The run folder identifies a mid-range debug build, but does not retain
+the commit, manifest/SHA256, release-host setup, battery/charging state, or an external post-restart
+barcode/search check. It is therefore a three-run device observation, not a controlled replacement for
+the accepted baseline. `declaredFoodCount` is `null` in every diagnostic.
+
+All three installs completed, committed the expected 58,716 foods, and reported a successful first
+valid FTS search after commit. Thermal status was `0` before and after every run; no thermal throttling
+was reported. The diagnostic's `totalProcessingMs` is the processing wall time from downloaded bytes
+entering processing through commit, excluding download, FTS verification, and UI refresh as defined in
+the diagnostic contract.
+
+Median processing wall time was 79.500 s. Normalization was 58.328 s (73% of the median), while
+SQLite-only writes were 17.481 s (22%); normalization is consequently the largest measured processing
+stage in this collection. Maximum sampled memory was 529,865 KB PSS and 710,068 KB RSS. The
+post-install `dumpsys meminfo` median was 462,000 KB PSS / 636,720 KB RSS.
+
+| Run    | Total processing wall time | File read |  Checksum | Decompression | Normalization |   SQLite only | FTS search | Final UI refresh |
+| ------ | -------------------------: | --------: | --------: | ------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1      |              79,499.608 ms |  0.000 ms | 72.891 ms |    190.196 ms | 58,410.593 ms | 17,480.915 ms |  19.144 ms |       295.443 ms |
+| 2      |              79,277.036 ms |  0.000 ms | 87.914 ms |    197.942 ms | 58,322.060 ms | 17,183.919 ms |  14.156 ms |       283.689 ms |
+| 3      |              79,733.986 ms |  0.000 ms | 69.130 ms |    206.367 ms | 58,328.162 ms | 17,834.706 ms |   8.595 ms |       278.829 ms |
+| Median |              79,499.608 ms |  0.000 ms | 72.891 ms |    197.942 ms | 58,328.162 ms | 17,480.915 ms |  14.156 ms |       283.689 ms |
+
+The diagnostics in this collection do not emit separate JSON-parse or schema-validation fields, so no
+values are inferred for those stages. Download was 1,492.949 / 508.493 / 457.213 ms for runs 1–3 and,
+as elsewhere, is excluded from `totalProcessingMs`.
+
+| Run | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------------: | ------------------: | --------------------------: |
+| 1   |    1,060,864 → 21,704,704 |   492,976 / 667,688 |           462,000 / 636,720 |
+| 2   |    1,060,864 → 21,704,704 |   529,865 / 710,068 |           449,045 / 629,084 |
+| 3   |    1,056,768 → 21,671,936 |   491,795 / 668,828 |           462,566 / 639,664 |
+
 ### Australia SQL insert-batch-size experiment
 
 `midrange-debug-au-clean-insert-batch-size` is a separate, one-run-per-size experiment, not a fourth
