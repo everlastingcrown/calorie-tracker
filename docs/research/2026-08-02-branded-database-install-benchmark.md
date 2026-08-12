@@ -433,6 +433,26 @@ manifest, SHA256, host setup, and battery/charging state. The v3/v4 attribution 
 sufficient to unblock [FIT-1108](/FIT/issues/FIT-1108)'s target-stage decision; the controlled
 collection is the next-step evidence for any memory-budget proposal.
 
+### FIT-1108 normalization diagnosis and optimization
+
+The streamed-file path introduced by #402 parsed one food at a time through an async generator.
+That made the JavaScript runtime suspend and resume the generator 58,716 times for the Australia
+asset. The v4 diagnostic attributes file parsing to `normalization`, which accounts for the stage's
+increase from a 0.765 s median on v3 to 58.328 s on v4 even though `normalizeBrandedFood` itself did
+not change.
+
+FIT-1108 batches parser handoff at the existing 2,000-row bounded-ingestion boundary. It preserves
+64 KiB file reads, per-record validation and cancellation checks, 2,000-row normalized chunks, the
+40-row SQLite decision, transaction rollback, and post-commit FTS verification. At most one bounded
+raw batch and one bounded normalized batch coexist; the full decompressed file and full parsed array
+are never loaded into JavaScript memory.
+
+A local Node/V8 sanity benchmark over 58,716 representative records (10.1 MiB JSON, 64 KiB input
+chunks) reduced parser handoff wall time from 269.4 ms record-by-record to 220.9 ms in 2,000-row
+batches (18.0%). This is not a substitute for the Android release benchmark: the Release Engineer
+must repeat the fixed-asset three-run Australia collection and record total wall time, stage timings,
+peak/post-install PSS and RSS, build/commit, and verification results before release approval.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately
