@@ -467,6 +467,58 @@ local Node/V8 comparison over 58,716 representative records reduced median parse
 record-at-a-time to 85.6 ms in 2,000-row batches (1.66 times faster). A fresh three-run Android
 release collection remains required after that follow-up merges.
 
+The first Android run after that merge improved total processing to 70.163 s and normalization to
+48.536 s, with SQLite writes at 17.516 s. This is still 2.44 times the v3 total and 63 times its
+normalization duration, confirming that the JavaScript character scanner itself—not only the number
+of promise resumptions—is unsuitable for the Android hot path. The next candidate moves incremental
+JSON reading to the existing Android native module and sends bounded 2,000-record batches to
+JavaScript. Per the board's request, that candidate must remain unmerged until its release build is
+tested on-device and the result is accepted.
+
+The first pre-merge device run of native-parser commit `b3934d7` completed in 33.951 s: 13.484 s
+normalization and 16.444 s SQLite writes, with FTS readiness verified. This recovers most of the
+regression but remains 18% above the 28.729 s v3 total. The stage split leaves bounded native
+object-to-JavaScript conversion as the next normalization target. The follow-up candidate serializes
+each 2,000-row native chunk as one JSON string and calls Hermes `JSON.parse` once per chunk, avoiding
+per-property bridge conversion while preserving bounded memory.
+
+## v5 native-chunk serialization Australia clean-install collection
+
+`benchmark-output/v5/midrange-debug-au-clean` records the three-run follow-up for commit `7a10981`
+(`perf: serialize native food chunks`). It used the same clean-install setup as the preceding Australia
+collections: the `off-au` dataset version `2.2.0+20260802T005635Z`, 3,732,141 compressed bytes,
+2,000-row normalization chunks, and 40-row SQLite batches. Each run installed 58,716 foods in 1,468
+batches, completed successfully, reported a successful first valid FTS search, and recorded thermal
+status `0` before and after. As with v3 and v4, `declaredFoodCount` is `null` in the diagnostics.
+
+Median processing wall time was 28.098 s. Native-chunk serialization reduced normalization to 7.453 s
+(27% of processing), down from 58.328 s in v4; SQLite-only writes were 16.607 s (59%), again the
+largest measured stage. This returns processing to within 0.631 s (2.2%) of the v3 median and is
+51.402 s (64.7%) faster than v4. Maximum sampled memory was 593,172 KB PSS and 770,288 KB RSS. The
+post-install `dumpsys meminfo` median was 513,676 KB PSS / 689,996 KB RSS.
+
+| Run    | Total processing wall time | File read |  Checksum | Decompression | Normalization |   SQLite only | FTS search | Final UI refresh |
+| ------ | -------------------------: | --------: | --------: | ------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1      |              27,451.525 ms |  0.000 ms | 22.087 ms |    194.324 ms |  7,552.300 ms | 15,895.189 ms |   3.341 ms |       266.991 ms |
+| 2      |              28,097.816 ms |  0.000 ms | 79.769 ms |    205.787 ms |  7,446.211 ms | 16,702.910 ms |   9.171 ms |       268.581 ms |
+| 3      |              28,488.246 ms |  0.000 ms | 22.789 ms |    203.482 ms |  7,452.909 ms | 16,607.186 ms |  10.713 ms |       264.129 ms |
+| Median |              28,097.816 ms |  0.000 ms | 22.789 ms |    203.482 ms |  7,452.909 ms | 16,607.186 ms |   9.171 ms |       266.991 ms |
+
+Download was 830.780 / 446.641 / 807.786 ms for runs 1–3 and is excluded from
+`totalProcessingMs`. As in v4, the diagnostics do not emit separate JSON-parse or schema-validation
+durations, so none are inferred.
+
+| Run | DB bytes (before → after) | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| --- | ------------------------: | ------------------: | --------------------------: |
+| 1   |    1,060,864 → 21,704,704 |   572,802 / 749,328 |           513,676 / 689,996 |
+| 2   |    1,060,864 → 21,704,704 |   589,729 / 767,652 |           479,731 / 657,120 |
+| 3   |    1,077,248 → 21,909,504 |   593,172 / 770,288 |           545,421 / 722,136 |
+
+The v5 result confirms that batching the native-to-JavaScript handoff recovers the v4 regression.
+SQLite writes are now the dominant measured stage again; any further throughput work should therefore
+target that path, while a controlled collection retaining the manifest, SHA256, host setup, and
+battery/charging metadata is still required before setting a formal performance or memory budget.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately

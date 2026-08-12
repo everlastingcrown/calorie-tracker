@@ -45,4 +45,31 @@ describe('native gzip decompression', () => {
     await expect(decompressGzipFileNative('file:///cache/input.json.gz', 300)).resolves.toBeNull();
     expect(requireNativeModule).toHaveBeenCalledWith('BrandedFoodDatabase');
   });
+
+  it('streams bounded native JSON chunks and closes the reader', async () => {
+    const openFoodJsonStream = jest.fn(async () => undefined);
+    const readFoodJsonChunk = jest
+      .fn()
+      .mockResolvedValueOnce({ foodsJson: '[{"id":"one"}]', done: false })
+      .mockResolvedValueOnce({ foodsJson: '[{"id":"two"}]', done: true });
+    const closeFoodJsonStream = jest.fn();
+    jest.doMock('expo-modules-core', () => ({
+      requireNativeModule: jest.fn(() => ({
+        openFoodJsonStream,
+        readFoodJsonChunk,
+        closeFoodJsonStream,
+      })),
+    }));
+    const { streamFoodJsonFileNative } = require('../nativeGzip') as typeof import('../nativeGzip');
+    const chunks: (readonly unknown[])[] = [];
+
+    for await (const chunk of streamFoodJsonFileNative('file:///cache/foods.json', 2_000)) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([[{ id: 'one' }], [{ id: 'two' }]]);
+    expect(openFoodJsonStream).toHaveBeenCalledWith('file:///cache/foods.json', expect.any(String));
+    expect(readFoodJsonChunk).toHaveBeenCalledTimes(2);
+    expect(closeFoodJsonStream).toHaveBeenCalledWith(expect.any(String));
+  });
 });

@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class BrandedFoodDatabaseModule : Module() {
   private val cancellations = ConcurrentHashMap<String, AtomicBoolean>()
+  private val foodJsonStreams = ConcurrentHashMap<String, FoodJsonStream>()
 
   override fun definition() = ModuleDefinition {
     Name("BrandedFoodDatabase")
@@ -41,6 +42,23 @@ class BrandedFoodDatabaseModule : Module() {
 
     AsyncFunction("sha256File") { inputUri: String ->
       FileSha256.digest(fileFromUri(inputUri))
+    }
+
+    AsyncFunction("openFoodJsonStream") { inputUri: String, operationId: String ->
+      val stream = FoodJsonStream(fileFromUri(inputUri))
+      foodJsonStreams.put(operationId, stream)?.close()
+      null
+    }
+
+    AsyncFunction("readFoodJsonChunk") { operationId: String, maxChunkSize: Int ->
+      val stream = foodJsonStreams[operationId]
+        ?: throw IllegalStateException("Branded food database stream is unavailable.")
+      val chunk = stream.readChunk(maxChunkSize)
+      mapOf("foodsJson" to chunk.foodsJson, "done" to chunk.done)
+    }
+
+    Function("closeFoodJsonStream") { operationId: String ->
+      foodJsonStreams.remove(operationId)?.close()
     }
 
     Function("cancelGzipDecompression") { operationId: String ->
