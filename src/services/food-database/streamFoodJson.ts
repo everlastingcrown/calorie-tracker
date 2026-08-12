@@ -71,6 +71,85 @@ class AsyncCharacterReader {
     }
     return value;
   }
+
+  /**
+   * Parses a bounded run of array values without crossing the async boundary for each value.
+   * Only input-buffer refills suspend this method, which keeps large streams cheap on Hermes.
+   */
+  async readJsonArrayChunk(
+    maxChunkSize: number
+  ): Promise<{ values: readonly unknown[]; done: boolean }> {
+    const values: unknown[] = [];
+
+    while (values.length < maxChunkSize) {
+      while (true) {
+        while (this.offset < this.buffer.length && WHITESPACE.test(this.buffer[this.offset])) {
+          this.offset += 1;
+        }
+        if (this.offset < this.buffer.length) break;
+        if (!(await this.ensureBuffered())) {
+          throw new Error('Branded food database is invalid.');
+        }
+      }
+
+      const parts: string[] = [];
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+
+      while (true) {
+        if (this.offset >= this.buffer.length && !(await this.ensureBuffered())) break;
+
+        const start = this.offset;
+        while (this.offset < this.buffer.length) {
+          const character = this.buffer[this.offset];
+          if (!inString && depth === 0 && (character === ',' || character === ']')) break;
+
+          this.offset += 1;
+          if (inString) {
+            if (escaped) escaped = false;
+            else if (character === '\\') escaped = true;
+            else if (character === '"') inString = false;
+          } else if (character === '"') {
+            inString = true;
+          } else if (character === '{' || character === '[') {
+            depth += 1;
+          } else if (character === '}' || character === ']') {
+            depth -= 1;
+          }
+        }
+        if (this.offset > start) parts.push(this.buffer.slice(start, this.offset));
+        if (this.offset < this.buffer.length) break;
+      }
+
+      const rawValue = parts.join('').trim();
+      if (!rawValue || inString || depth !== 0) {
+        throw new Error('Branded food database is invalid.');
+      }
+      try {
+        values.push(JSON.parse(rawValue) as unknown);
+      } catch {
+        throw new Error('Branded food database is invalid.');
+      }
+
+      while (true) {
+        while (this.offset < this.buffer.length && WHITESPACE.test(this.buffer[this.offset])) {
+          this.offset += 1;
+        }
+        if (this.offset < this.buffer.length) break;
+        if (!(await this.ensureBuffered())) {
+          throw new Error('Branded food database is invalid.');
+        }
+      }
+
+      const delimiter = this.buffer[this.offset];
+      this.offset += 1;
+      if (delimiter === ']') return { values, done: true };
+      if (delimiter !== ',') throw new Error('Branded food database is invalid.');
+    }
+
+    return { values, done: false };
+  }
 }
 
 async function skipWhitespace(reader: AsyncCharacterReader): Promise<void> {
@@ -100,25 +179,11 @@ async function* readArrayChunks(
     return;
   }
 
-  let chunk: unknown[] = [];
-  while (true) {
-    const rawValue = await readJsonValue(reader);
-    try {
-      chunk.push(JSON.parse(rawValue) as unknown);
-    } catch {
-      throw new Error('Branded food database is invalid.');
-    }
-    await skipWhitespace(reader);
-    const delimiter = await reader.read();
-    if (delimiter === ']') {
-      yield chunk;
-      return;
-    }
-    if (delimiter !== ',') throw new Error('Branded food database is invalid.');
-    if (chunk.length >= maxChunkSize) {
-      yield chunk;
-      chunk = [];
-    }
+  let done = false;
+  while (!done) {
+    const result = await reader.readJsonArrayChunk(maxChunkSize);
+    done = result.done;
+    yield result.values;
   }
 }
 
