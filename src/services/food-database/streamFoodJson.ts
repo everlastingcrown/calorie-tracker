@@ -89,7 +89,10 @@ async function readJsonValue(
   return reader.readJsonValue(delimiters);
 }
 
-async function* readArray(reader: AsyncCharacterReader): AsyncGenerator<unknown> {
+async function* readArrayChunks(
+  reader: AsyncCharacterReader,
+  maxChunkSize: number
+): AsyncGenerator<readonly unknown[]> {
   await expectCharacter(reader, '[');
   await skipWhitespace(reader);
   if ((await reader.peek()) === ']') {
@@ -97,28 +100,48 @@ async function* readArray(reader: AsyncCharacterReader): AsyncGenerator<unknown>
     return;
   }
 
+  let chunk: unknown[] = [];
   while (true) {
     const rawValue = await readJsonValue(reader);
     try {
-      yield JSON.parse(rawValue) as unknown;
+      chunk.push(JSON.parse(rawValue) as unknown);
     } catch {
       throw new Error('Branded food database is invalid.');
     }
     await skipWhitespace(reader);
     const delimiter = await reader.read();
-    if (delimiter === ']') return;
+    if (delimiter === ']') {
+      yield chunk;
+      return;
+    }
     if (delimiter !== ',') throw new Error('Branded food database is invalid.');
+    if (chunk.length >= maxChunkSize) {
+      yield chunk;
+      chunk = [];
+    }
   }
 }
 
-/** Parses either a top-level food array or an object containing a top-level `foods` array. */
-export async function* streamFoodJson(chunks: AsyncIterable<string>): AsyncGenerator<unknown> {
+/**
+ * Parses either a top-level food array or an object containing a top-level `foods` array.
+ *
+ * Batching the output is important on Hermes: resuming an async generator once per food adds
+ * substantial overhead for large country databases. Input and output remain bounded by their
+ * respective chunk sizes.
+ */
+export async function* streamFoodJsonChunks(
+  chunks: AsyncIterable<string>,
+  maxChunkSize: number
+): AsyncGenerator<readonly unknown[]> {
+  if (!Number.isInteger(maxChunkSize) || maxChunkSize <= 0) {
+    throw new Error('Branded food database chunk size is invalid.');
+  }
   const reader = new AsyncCharacterReader(chunks);
   await skipWhitespace(reader);
   const first = await reader.peek();
 
   if (first === '[') {
-    yield* readArray(reader);
+    yield* readArrayChunks(reader, maxChunkSize);
   } else if (first === '{') {
     await reader.read();
     let foundFoods = false;
@@ -136,7 +159,7 @@ export async function* streamFoodJson(chunks: AsyncIterable<string>): AsyncGener
       if (key === 'foods') {
         if (foundFoods) throw new Error('Branded food database is invalid.');
         foundFoods = true;
-        yield* readArray(reader);
+        yield* readArrayChunks(reader, maxChunkSize);
       } else {
         await readJsonValue(reader);
       }
@@ -153,4 +176,11 @@ export async function* streamFoodJson(chunks: AsyncIterable<string>): AsyncGener
 
   await skipWhitespace(reader);
   if ((await reader.read()) !== null) throw new Error('Branded food database is invalid.');
+}
+
+/** Record-at-a-time compatibility wrapper for callers that do not need batched handoff. */
+export async function* streamFoodJson(chunks: AsyncIterable<string>): AsyncGenerator<unknown> {
+  for await (const chunk of streamFoodJsonChunks(chunks, 1)) {
+    yield chunk[0];
+  }
 }

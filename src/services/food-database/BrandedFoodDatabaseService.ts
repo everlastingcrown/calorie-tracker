@@ -16,7 +16,7 @@ import {
   matchesSha256FileNative,
 } from './nativeGzip';
 import { normalizeBrandedFood } from './brandedFoodNormalizer';
-import { streamFoodJson } from './streamFoodJson';
+import { streamFoodJsonChunks } from './streamFoodJson';
 import {
   isInstallDiagnosticsEnabled,
   reportInstallDiagnostics,
@@ -411,14 +411,19 @@ async function* normalizeStreamedFoodChunks(
   let completedItems = 0;
   let startedAt = performance.now();
 
-  for await (const rawFood of streamFoodJson(decodedFileChunks(uri))) {
-    throwIfInstallCancelled(signal);
-    try {
-      chunk.push(normalizeBrandedFood(rawFood, item));
-    } catch {
-      throw new Error('Branded food database is invalid.');
+  for await (const rawChunk of streamFoodJsonChunks(
+    decodedFileChunks(uri),
+    FOOD_NORMALIZATION_CHUNK_SIZE
+  )) {
+    for (const rawFood of rawChunk) {
+      throwIfInstallCancelled(signal);
+      try {
+        chunk.push(normalizeBrandedFood(rawFood, item));
+      } catch {
+        throw new Error('Branded food database is invalid.');
+      }
+      completedItems += 1;
     }
-    completedItems += 1;
     if (chunk.length < FOOD_NORMALIZATION_CHUNK_SIZE) continue;
 
     onChunkNormalized(performance.now() - startedAt, completedItems);

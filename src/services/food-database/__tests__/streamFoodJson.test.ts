@@ -1,4 +1,4 @@
-import { streamFoodJson } from '../streamFoodJson';
+import { streamFoodJson, streamFoodJsonChunks } from '../streamFoodJson';
 
 async function* chunks(value: string, chunkSize: number): AsyncGenerator<string> {
   for (let offset = 0; offset < value.length; offset += chunkSize) {
@@ -43,5 +43,24 @@ describe('streamFoodJson', () => {
       count += 1;
     }
     expect(count).toBe(10_000);
+  });
+
+  it('hands large streams off in bounded batches', async () => {
+    const payload = JSON.stringify(Array.from({ length: 2_001 }, (_, id) => ({ id })));
+    const batches: (readonly unknown[])[] = [];
+
+    for await (const batch of streamFoodJsonChunks(chunks(payload, 64), 1_000)) {
+      batches.push(batch);
+    }
+
+    expect(batches.map((batch) => batch.length)).toEqual([1_000, 1_000, 1]);
+    expect(batches[0][0]).toEqual({ id: 0 });
+    expect(batches[2][0]).toEqual({ id: 2_000 });
+  });
+
+  it('rejects invalid output batch sizes', async () => {
+    await expect(async () => {
+      for await (const batch of streamFoodJsonChunks(chunks('[]', 2), 0)) void batch;
+    }).rejects.toThrow('Branded food database chunk size is invalid.');
   });
 });
