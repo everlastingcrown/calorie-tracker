@@ -398,6 +398,72 @@ should therefore prefer 120 over 80 (the successful 120-row run demonstrates tha
 the statement and bind count), then confirm 120 with three clean, fixed-asset runs and a retained
 build/commit/manifest record before changing the documented baseline or setting a memory budget.
 
+## v3 vs v4 stage-dominance discrepancy (attributed)
+
+The same Australia asset (58,716 installed foods, dataset version `2.2.0+20260802T005635Z`, 40-row
+SQLite batch, 2,000-row normalization chunks) reports very different stage dominance between two
+device collections:
+
+- v3 — built from commit `64da4cb` ("perf: use native digest for seed updates (#392)"): total processing **28.729 s**, SQLite-only **19.906 s (69 %)**, normalization **0.765 s (3 %)** — SQLite is the dominant stage.
+- v4 — built from commit `fedc6cc` ("ci: do not run e2e tests for files that don't affect them", the `main` tip at the time of collection): total processing wall time **79.500 s**, normalization **58.328 s (73 %)**, SQLite-only **17.481 s (22 %)** — normalization is the dominant stage.
+
+The dataset asset is identical between v3 and v4 (same manifest, same SHA256, same compressed
+bytes, same installed row count). The diagnostic field semantics are unchanged. The only thing
+that differs is the build: 28 commits sit between `64da4cb` and `fedc6cc`, including three
+install-pipeline changes that are the most likely cause of the stage-dominance shift:
+
+- `e501022 fix: allow large branded database expansion (#401)`
+- `4e4baaa fix: stream branded database installs (#402)`
+- `798082f fix: restore install progress and decouple cancellation (#405)`
+
+The change is large (~3× total processing, ~75× `normalization`) and is real, not a measurement
+artifact. The current `main` (v4 baseline) is normalization-dominant; the pre-#401 / #402 / #405
+build (v3 baseline) was SQLite-dominant.
+
+Implication for [FIT-1108](/FIT/issues/FIT-1108): on the current build, the next tuning target is
+**normalization**, not SQLite. Any optimization that targets SQLite writes (larger insert batches,
+fewer statements, bind-buffer tricks) will move a stage that is already only 22 % of the total.
+The 120-row batch-size experiment in the section above was collected from the v3-style diagnostic
+and so measures only the SQLite stage; it remains a useful controlled follow-up on that stage but
+does not address the dominant one on `main`.
+
+Before changing the documented install baseline or setting a memory budget, collect one more
+three-run clean-install collection on the same Australia asset while preserving build/commit,
+manifest, SHA256, host setup, and battery/charging state. The v3/v4 attribution recorded here is
+sufficient to unblock [FIT-1108](/FIT/issues/FIT-1108)'s target-stage decision; the controlled
+collection is the next-step evidence for any memory-budget proposal.
+
+## Food CRUD observations (informal)
+
+The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately
+600,000-item US dataset installed, comparing cold startup, warm state, and a no-large-dataset
+baseline. The board-reported observations below are from interactive use of the app on the same
+mid-range primary device (`CPH2689 / Android 16`) used for the install benchmarks, not from a
+three-run instrumented CRUD measurement protocol. They are recorded here so the CRUD AC is at
+least partially evidenced, but they are not a substitute for a controlled, repeated, stage-attributed
+benchmark.
+
+| Dataset              | Approx item count | add latency | edit latency | delete latency | Cold vs warm state                         | Observation context                                                                            |
+| -------------------- | ----------------: | ----------: | -----------: | -------------: | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| US (large, target)   |          ~600,000 |       2–3 s |        2–3 s |          2–3 s | Warm (app already open, dataset installed) | Interactive use; feels sluggish and is the symptom tracked by [FIT-1109](/FIT/issues/FIT-1109) |
+| Australia (analogue) |            58,716 |        <1 s |         <1 s |           <1 s | Warm (app already open, dataset installed) | Interactive use; not noticeable, good user experience                                          |
+| Hong Kong (small)    |             2,896 |        <1 s |         <1 s |           <1 s | Warm (app already open, dataset installed) | Not re-measured in this collection; sub-second by extrapolation from AU                        |
+
+These observations are directional evidence that CRUD latency scales with the installed dataset
+size and that the US dataset crosses a user-visible threshold. The ~10× row-count difference between
+US and AU does not produce a 10× latency difference (2–3 s vs <1 s), which suggests the latency is
+driven by something that does not scale linearly with row count — consistent with a
+full-library reload, listener fan-out, sort/filter refresh, or FTS index interaction rather than
+per-row work. That hypothesis is for engineering to confirm under [FIT-1109](/FIT/issues/FIT-1109);
+the measurement here only justifies opening that work.
+
+The board decision required to close this issue's CRUD AC:
+
+1. Accept the observations above as the baseline and unblock [FIT-1108](/FIT/issues/FIT-1108) and
+   [FIT-1109](/FIT/issues/FIT-1109), or
+2. Require a controlled, instrumented, three-run CRUD benchmark on the US dataset (cold/warm/no-DB)
+   before unblocking, which this issue would need to stay open to capture.
+
 ## Bind-buffer micro-benchmark
 
 FIT-1012 includes a local micro-benchmark for the JavaScript bind construction that precedes each
