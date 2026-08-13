@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking } from 'react-native';
 
 import { AboutSection } from '../AboutSection';
-import { OPEN_SOURCE_REPOSITORY_ENABLED } from '../settingsOptions';
+import { OPEN_SOURCE_REPOSITORY_ENABLED, PRIVACY_POLICY_URL } from '../settingsOptions';
 
 describe('AboutSection', () => {
   it('keeps the repository link visible but disabled until production release', () => {
@@ -29,6 +29,22 @@ describe('AboutSection', () => {
 
     openUrl.mockRestore();
   });
+
+  it('opens the public privacy policy in the platform browser', () => {
+    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const screen = AboutSection({
+      cardStyle: {},
+      cardTitleStyle: {},
+      sectionTitleStyle: {},
+    });
+    const privacyLink = findByAccessibilityLabel(screen, 'Open privacy policy');
+
+    expect(privacyLink?.props.accessibilityRole).toBe('link');
+    privacyLink?.props.onPress?.();
+    expect(openUrl).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
+
+    openUrl.mockRestore();
+  });
 });
 
 function collectText(node: unknown): string[] {
@@ -45,6 +61,7 @@ function collectText(node: unknown): string[] {
 type AccessibleElementProps = {
   accessibilityHint?: string;
   accessibilityLabel?: string;
+  accessibilityRole?: string;
   accessibilityState?: { disabled?: boolean };
   children?: unknown;
   disabled?: boolean;

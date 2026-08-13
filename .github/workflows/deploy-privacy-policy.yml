@@ -1,0 +1,43 @@
+name: Deploy privacy policy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/privacy-policy.html'
+      - '.github/workflows/deploy-privacy-policy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish policy to GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build static policy site
+        run: |
+          mkdir -p _site/privacy
+          cp docs/privacy-policy.html _site/privacy/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

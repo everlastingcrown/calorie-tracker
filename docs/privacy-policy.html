@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Calorie Tracker Privacy Policy</title>
+    <style>
+      :root {
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        color: #17201c;
+        background: #f5faf7;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 48px 24px 72px;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      h2 {
+        margin-top: 2rem;
+      }
+      p,
+      li {
+        line-height: 1.65;
+      }
+      a {
+        color: #087443;
+      }
+      .summary {
+        padding: 16px 18px;
+        border: 1px solid #91c9aa;
+        border-radius: 12px;
+        background: #eaf7ef;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color: #ecf5ef;
+          background: #111814;
+        }
+        a {
+          color: #70dea5;
+        }
+        .summary {
+          border-color: #326848;
+          background: #18291f;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Calorie Tracker Privacy Policy</h1>
+      <p><strong>Effective date:</strong> August 13, 2026</p>
+
+      <p class="summary">
+        Calorie Tracker is local-first. Core calorie tracking works without an account or app
+        server. Your diary and profile stay on your device unless you choose to export or sync a
+        backup or connect a health provider.
+      </p>
+
+      <h2>Who this policy covers</h2>
+      <p>
+        This policy applies to the Calorie Tracker Android app and its development web version. It
+        explains what information the app handles, why it is used, where it goes, and the controls
+        available to you.
+      </p>
+
+      <h2>Information you enter or create</h2>
+      <p>The app may store the following information on your device:</p>
+      <ul>
+        <li>
+          food diary entries, dates, meal categories, quantities, calories, macronutrients,
+          favorites, recent-food preferences, and saved meals;
+        </li>
+        <li>
+          custom and quick-add foods, which can include a food name, nutrition values, serving
+          information, brand, country, and barcode;
+        </li>
+        <li>manual and imported exercise or calorie-burn entries;</li>
+        <li>
+          calorie and macronutrient targets, dietary preferences, measurement settings, theme,
+          reminder preferences, and other display preferences; and
+        </li>
+        <li>
+          body-metric inputs entered into the calorie target calculator. Calculator drafts remain on
+          the device and are not included in backup files; an applied calorie target can be backed
+          up.
+        </li>
+      </ul>
+      <p>
+        Native app records are stored in the app's on-device database and secure device storage as
+        appropriate. The development web version uses browser local storage. Calorie Tracker does
+        not operate an account database or app server for these records.
+      </p>
+
+      <h2>Health and fitness data</h2>
+      <p>
+        Health connections are optional. On Android, Calorie Tracker asks Health Connect for
+        read-only access to <strong>Active Calories Burned</strong> and
+        <strong>Total Calories Burned</strong>. With your permission, the app reads calorie values,
+        time ranges, source application identifiers, and last-modified times needed to import burn
+        entries and avoid duplicate totals. The app does not request Health Connect write access.
+      </p>
+      <p>
+        Health Connect data is read from the on-device Health Connect store. Imported burn entries
+        and their source details are stored in the Calorie Tracker database. They can also be in a
+        backup if you choose backup or sync. Health Connect data is used only to provide the
+        calorie-burn tracking and sync features visible in the app. It is not used for advertising,
+        credit decisions, data brokering, or unrelated profiling.
+      </p>
+      <p>
+        After you connect and permit a health provider, Calorie Tracker can periodically read
+        current health data while the app is active, and you can request a sync from Settings. You
+        can stop future sync by disconnecting the provider in the app or revoking its permission.
+      </p>
+      <p>
+        Garmin data can reach Calorie Tracker in either of two optional ways: through Health Connect
+        on your device, or through a direct Garmin connection when that connection is configured in
+        the app. A direct connection sends an OAuth authorization request to Garmin and uses the
+        resulting token to request daily calorie summaries and activity summaries from Garmin's
+        APIs. The app stores the resulting calorie and activity entries locally.
+      </p>
+      <p>
+        The development web version can optionally request read-only Google Fit activity access and
+        retrieve aggregated calorie-burn data from Google. This is separate from the primary Android
+        Health Connect path.
+      </p>
+
+      <h2>Backups, exports, and connected providers</h2>
+      <p>Backups are optional and happen only when you choose to use them:</p>
+      <ul>
+        <li>
+          <strong>JSON export.</strong> The app creates a portable file containing the backup data
+          described below and opens the device share sheet. You choose where the file is saved or
+          who receives it. Calorie Tracker cannot control a copy after you share it.
+        </li>
+        <li>
+          <strong>Google Drive.</strong> If you connect Google Drive, the app requests access only
+          to its private Drive application-data folder. It uploads and downloads the backup through
+          Google's APIs. Once connected, sync can run automatically while you use the app or when
+          you request it from Settings. The backup also contains the source device's model and a
+          randomly generated app-specific device identifier so the app can explain and resolve sync
+          conflicts.
+        </li>
+        <li>
+          <strong>Microsoft OneDrive.</strong> The codebase contains an optional OneDrive app-folder
+          backup integration, but it is disabled in current builds. If enabled in a future build,
+          connecting it would send the same backup payload to Microsoft's OneDrive application
+          folder using the permission shown during Microsoft authorization.
+        </li>
+      </ul>
+      <p>
+        Portable backups can contain diary and exercise history, user-created and quick-add foods,
+        references to installed food databases, saved meals, targets, profile and dietary
+        preferences, favorite and hidden-recent foods, reminder intent, display preferences, health
+        provider preference, imported health details, and deletion markers used to prevent deleted
+        health entries from being re-imported. Bundled and branded food database contents,
+        calculator drafts, credentials, authorization grants, notification permission and schedules,
+        provider connection status, and diagnostic caches are not included.
+      </p>
+
+      <h2>Credentials, tokens, and device identifiers</h2>
+      <p>
+        OAuth authorization takes place with Google, Garmin, or Microsoft in their browser or native
+        sign-in interface. Calorie Tracker receives access tokens needed for the connection you
+        selected. On supported native devices, tokens and connection status are stored in the
+        operating system's secure storage. They are not placed in portable backups. Tokens are sent
+        only to the provider that issued them when the app performs the requested provider
+        operation.
+      </p>
+      <p>
+        The Google Drive sync feature creates a random, app-specific device identifier and records
+        the device model. These values support multi-device conflict explanations. They stay in
+        secure device storage and the user's Drive backup; Calorie Tracker does not maintain a
+        central copy.
+      </p>
+
+      <h2>Food databases, barcode scanning, and GitHub</h2>
+      <p>
+        The app includes offline food data and can download optional food database updates and
+        country datasets from the Calorie Tracker Data project's GitHub release assets. Some records
+        in those datasets are derived from Open Food Facts and identify Open Food Facts as their
+        source. Calorie Tracker does <strong>not</strong> send your searches, scanned barcodes,
+        diary entries, or profile to Open Food Facts. Food searches and barcode matches use the
+        local installed database.
+      </p>
+      <p>
+        Camera access is optional and is used only to scan a barcode on your device. Calorie Tracker
+        does not upload camera images. When the app checks for or downloads a food database, GitHub
+        receives the ordinary network information associated with the request, such as an IP address
+        and user-agent information, under GitHub's own privacy terms.
+      </p>
+
+      <h2>Notifications</h2>
+      <p>
+        If you enable meal reminders, the app asks for notification permission and schedules the
+        reminder on your device. The operating-system permission and schedule remain device-local. A
+        backup can include only your reminder enabled/time preference so the app can ask you to
+        re-enable scheduling after a restore.
+      </p>
+
+      <h2>How information is shared</h2>
+      <p>
+        Calorie Tracker does not sell personal or sensitive data. It does not use personal or health
+        data for advertising, marketing profiles, creditworthiness, or data-broker activity. Data is
+        shared only at your direction through a manual export or optional provider connection, as
+        described above, or when required by law. Providers process data under their own terms and
+        privacy policies.
+      </p>
+
+      <h2>Retention, deletion, and your controls</h2>
+      <p>
+        Local records are retained until you delete them or remove the app. Provider backups and
+        exported files are retained by their destination until you delete them there. The controls
+        below let you manage each copy.
+      </p>
+      <ul>
+        <li>You can edit or delete individual diary, food, meal, target, and exercise records.</li>
+        <li>
+          Settings offers <strong>Clear all diary data</strong>, which deletes diary entries while
+          keeping foods, targets, and preferences.
+        </li>
+        <li>
+          You can disconnect Google, Garmin, or Health Connect. Disconnecting stops future app sync
+          and removes locally stored app credentials where applicable, but it does not automatically
+          delete already imported local entries or provider-held data.
+        </li>
+        <li>
+          Settings lets you permanently delete the Calorie Tracker backup from Google Drive while
+          keeping local data. You can also manage or revoke Health Connect permissions in Android's
+          Health Connect settings.
+        </li>
+        <li>
+          Uninstalling the native app normally removes its local app data, subject to
+          operating-system backup or retention behavior. Files you exported and backups held by a
+          provider remain until you delete them from their destination.
+        </li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>
+        Provider API requests and food database downloads use HTTPS. Native credentials are kept in
+        operating-system secure storage. No storage or transmission method can be guaranteed
+        completely secure, so protect exported files and the accounts and devices where you keep
+        them.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        Calorie Tracker is not directed to children, and its Health Connect features are not
+        intended for use in an application or service that solely targets children.
+      </p>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        This page will be updated when data practices materially change. The effective date above
+        identifies the current version. Each Android GitHub release also includes an immutable copy
+        of the policy that applied to that release.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        For privacy questions or requests, contact the Calorie Tracker maintainer through the
+        <a href="https://github.com/everlastingcrown">everlastingcrown GitHub profile</a>.
+      </p>
+    </main>
+  </body>
+</html>
