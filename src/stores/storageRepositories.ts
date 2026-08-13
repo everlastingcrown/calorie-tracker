@@ -90,8 +90,7 @@ export interface BurnEntryStorage {
 
 export interface FoodStorage {
   create(food: Food): void;
-  findAll(): Food[];
-  findAllIncludingQuickAdd(): Food[];
+  findAllPortable(): Food[];
   findByBarcode(barcode: string): Food | null;
   findByIds(ids: string[]): Food[];
   search(query: string, limit?: number, offset?: number): Food[];
@@ -399,11 +398,7 @@ class WebFoodStorage implements FoodStorage {
     addWebFood(food);
   }
 
-  findAll(): Food[] {
-    return findAllWebFoods();
-  }
-
-  findAllIncludingQuickAdd(): Food[] {
+  findAllPortable(): Food[] {
     return findAllWebFoodsIncludingQuickAdd();
   }
 
@@ -479,12 +474,8 @@ class NativeFoodStorage implements FoodStorage {
     this.repository().create(food);
   }
 
-  findAll(): Food[] {
-    return this.repository().findAll();
-  }
-
-  findAllIncludingQuickAdd(): Food[] {
-    return this.repository().findAllIncludingQuickAdd();
+  findAllPortable(): Food[] {
+    return this.repository().findAllPortable();
   }
 
   findByBarcode(barcode: string): Food | null {
