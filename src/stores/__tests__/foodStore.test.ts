@@ -8,6 +8,7 @@ const mockFoodRepository = {
   delete: jest.fn(),
   findAll: jest.fn(),
   findAllIncludingQuickAdd: jest.fn(),
+  findAllPortable: jest.fn(),
   findByBarcode: jest.fn(),
   findByIds: jest.fn(),
   findFrequent: jest.fn(),
@@ -61,6 +62,7 @@ describe('foodStore library foods', () => {
     globalThis.localStorage.clear();
     mockFoodRepository.findAll.mockReturnValue([]);
     mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
+    mockFoodRepository.findAllPortable.mockReturnValue([]);
     mockFoodRepository.findByBarcode.mockReturnValue(null);
     mockFoodRepository.findByIds.mockReturnValue([]);
     mockFoodRepository.findFrequent.mockReturnValue([]);
@@ -103,17 +105,52 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().allFoods).toEqual([libraryFood]);
   });
 
-  it('loads library foods and all food rows into separate store fields', () => {
+  it('loads portable foods once and excludes quick-add rows from the library', () => {
     const useFoodStore = loadFoodStore('android');
     const libraryFood = food('user');
     const quickAddFood = food('quick_add');
-    mockFoodRepository.findAll.mockReturnValue([libraryFood]);
-    mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([libraryFood, quickAddFood]);
+    mockFoodRepository.findAllPortable.mockReturnValue([libraryFood, quickAddFood]);
 
     useFoodStore.getState().loadFoods();
 
     expect(useFoodStore.getState().foods).toEqual([libraryFood]);
     expect(useFoodStore.getState().allFoods).toEqual([libraryFood, quickAddFood]);
+    expect(mockFoodRepository.findAllPortable).toHaveBeenCalledTimes(1);
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
+  });
+
+  it('keeps food CRUD bounded when a 600,000-row branded dataset is installed', () => {
+    const useFoodStore = loadFoodStore('android');
+    const personalFood = food('user');
+    const addedFood = { ...food('user'), id: 'added-food', name: 'Added food' };
+    const updatedFood = { ...personalFood, name: 'Updated food' };
+
+    // The large installed library remains behind repository search. Initial
+    // hydration returns only the portable rows that mutations need to update.
+    mockFoodRepository.findAllPortable.mockReturnValue([personalFood]);
+    mockFoodRepository.findAll.mockImplementation(() =>
+      Array.from({ length: 600_000 }, (_, index) => ({
+        ...food('branded_database'),
+        id: `branded-${index}`,
+      }))
+    );
+
+    useFoodStore.getState().loadFoods();
+    const startedAt = performance.now();
+    useFoodStore.getState().addFood(addedFood);
+    useFoodStore.getState().updateFood(updatedFood);
+    useFoodStore.getState().removeFood(addedFood.id);
+    const durationMs = performance.now() - startedAt;
+
+    expect(durationMs).toBeLessThan(500);
+    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
+    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
+    expect(useFoodStore.getState().foods).toEqual([updatedFood]);
+    expect(useFoodStore.getState().allFoods).toEqual([updatedFood]);
+    expect(mockFoodRepository.create).toHaveBeenCalledWith(addedFood);
+    expect(mockFoodRepository.update).toHaveBeenCalledWith(updatedFood);
+    expect(mockFoodRepository.delete).toHaveBeenCalledWith(addedFood.id);
   });
 
   it('delegates native food search to the repository with a result window', () => {

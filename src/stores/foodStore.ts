@@ -52,7 +52,14 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   hiddenRecentFoodIds: [],
   usageStats: new Map(),
   loadFoods: () => {
-    set({ foods: foodStorage.findAll(), allFoods: foodStorage.findAllIncludingQuickAdd() });
+    // Branded and bundled rows are searched in bounded repository windows and
+    // referenced rows are loaded by id. Hydrating them here would make every
+    // subsequent cache mutation scale with the installed dataset size.
+    const allFoods = foodStorage.findAllPortable();
+    set({
+      foods: allFoods.filter((food) => food.source !== 'quick_add'),
+      allFoods,
+    });
   },
   loadFoodsByIds: (ids) => {
     const loadedFoods = foodStorage.findByIds(ids);
