@@ -26,6 +26,9 @@ test.describe('Settings preferences', () => {
     await expect(page.getByText('Sync & backup', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
+    const privacyPolicyLink = page.getByRole('link', { name: /open privacy policy/i });
+    await expect(privacyPolicyLink).toBeVisible();
+    await expect(privacyPolicyLink).toBeEnabled();
     await expect(page.getByText('AI-assisted development', { exact: true })).toBeVisible();
     await expect(page.getByText(/AI tools were used to help develop this app/)).toBeVisible();
     const repositoryLink = page.getByRole('link', { name: /open source repository/i });
