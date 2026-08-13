@@ -22,6 +22,7 @@ test.describe('Settings preferences', () => {
     await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
     await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cloud sync', { exact: true })).toBeVisible();
     await expect(page.getByText('Sync & backup', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
@@ -34,6 +35,30 @@ test.describe('Settings preferences', () => {
       page.getByText('The repository will be available when the app is released to production.')
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /open data sources/i })).toHaveCount(1);
+
+    const sectionLabels = [
+      'Display and food data',
+      'Goals',
+      'Diary',
+      'Cloud sync',
+      'Connected services',
+      'Legal',
+      'About',
+      'Sync & backup',
+      'File backup',
+      'Diary data',
+    ];
+    const sectionPositions = await Promise.all(
+      sectionLabels.map(async (label) => {
+        const box = await page
+          .getByTestId('settings-screen')
+          .getByText(label, { exact: true })
+          .boundingBox();
+        expect(box, `${label} should have a layout position`).not.toBeNull();
+        return box!.y;
+      })
+    );
+    expect(sectionPositions).toEqual([...sectionPositions].sort((a, b) => a - b));
   });
 
   test('persists unit and theme preferences after reload', async ({ page }) => {
