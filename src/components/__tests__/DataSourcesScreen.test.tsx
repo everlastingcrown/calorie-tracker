@@ -679,14 +679,14 @@ describe('DataSourcesScreen', () => {
 
     expect(text).toContain('Download complete');
     expect(text).toContain('Validating foods');
-    expect(text).toContain('5 of 10 foods (50%)');
+    expect(text).toContain('5 of 10 foods');
     expect(text).toContain('Large databases can take a few minutes.');
     expect(progressBarProps?.accessibilityRole).toBe('progressbar');
     expect(progressBarProps?.accessibilityValue).toEqual({
       min: 0,
       max: 100,
       now: 64,
-      text: '5 of 10 foods (50%)',
+      text: '5 of 10 foods',
     });
   });
 
@@ -706,11 +706,11 @@ describe('DataSourcesScreen', () => {
     });
     const progressBar = findByTestID(screen, 'install-progress-off-us');
 
-    expect(collectText(screen).join(' ')).toContain('4,000 foods saved');
+    expect(collectText(screen).join(' ')).toContain('4,000 foods saved · exact total unavailable');
     expect((progressBar?.props as { accessibilityValue?: unknown }).accessibilityValue).toEqual({
       min: 0,
       max: 100,
-      text: '4,000 foods saved, in progress',
+      text: '4,000 foods saved · exact total unavailable, in progress',
     });
   });
 

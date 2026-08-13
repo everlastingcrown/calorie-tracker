@@ -54,7 +54,7 @@ export class WebBrandedFoodDatabaseRepository {
       options.throwIfCancelled?.();
       for (const food of foods) byId.set(food.id, food);
       processedItems += foods.length;
-      options.onRowsProcessed?.(processedItems);
+      options.onRowsProcessed?.(processedItems, options.totalItems);
     }
     // Consume the potentially failing ingestion before changing either storage key. Web is only a
     // test surface, but it should not advertise metadata for a payload that failed validation.

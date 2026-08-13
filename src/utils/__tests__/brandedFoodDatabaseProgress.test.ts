@@ -84,14 +84,14 @@ describe('branded food database progress', () => {
           completedItems: 1_200,
           totalItems: 1_000,
         })
-      ).toBe('1,000 of 1,000 foods (100%)');
+      ).toBe('1,000 of 1,000 foods');
       expect(
         formatInstallProgressDetail({
           stage: 'installing',
           completedItems: 20,
           totalItems: 40,
         })
-      ).toBe('20 of 40 foods saved (50%)');
+      ).toBe('20 of 40 foods saved');
     });
 
     it('shows completed records when a streamed release has no declared total', () => {
@@ -100,7 +100,7 @@ describe('branded food database progress', () => {
           stage: 'installing',
           completedItems: 4_000,
         })
-      ).toBe('4,000 foods saved');
+      ).toBe('4,000 foods saved · exact total unavailable');
     });
 
     it('keeps large download labels moving when the rounded percent is unchanged', () => {

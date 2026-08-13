@@ -77,14 +77,12 @@ export function formatInstallProgressDetail(
           ? 'foods indexed'
           : 'foods';
     if (progress.totalItems === undefined) {
-      return `${progress.completedItems.toLocaleString()} ${itemLabel}`;
+      return `${progress.completedItems.toLocaleString()} ${itemLabel} · exact total unavailable`;
     }
-    const stageRatio = stageProgressRatio(progress);
-    const percent = stageRatio === null ? null : Math.round(stageRatio * 100);
-    const count =
+    return (
       `${Math.min(progress.completedItems, progress.totalItems).toLocaleString()} of ` +
-      `${progress.totalItems.toLocaleString()} ${itemLabel}`;
-    return `${count}${percent === null ? '' : ` (${percent}%)`}`;
+      `${progress.totalItems.toLocaleString()} ${itemLabel}`
+    );
   }
   const stageRatio = stageProgressRatio(progress);
   if (stageRatio === null) return null;

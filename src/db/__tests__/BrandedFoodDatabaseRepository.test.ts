@@ -161,6 +161,17 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
+  it('reports processed and total rows through the install callback', async () => {
+    const onRowsProcessed = jest.fn();
+
+    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
+      totalItems: 1,
+      onRowsProcessed,
+    });
+
+    expect(onRowsProcessed).toHaveBeenCalledWith(1, 1);
+  });
+
   it('reports only SQLite execution time, excluding async chunk production', async () => {
     const diagnostics = jest.fn();
     const onCommitCompleted = jest.fn();

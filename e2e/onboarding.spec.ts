@@ -200,6 +200,7 @@ test.describe('First-run onboarding', () => {
       runAt: '2026-06-10T00:00:00.000Z',
       verified: true,
       releaseTag: 'food-seed-v2.0.0-20260610T000000Z',
+      assets: { manifest: 'https://example.test/setup.manifest.json' },
     };
     const databasePayload = JSON.stringify({
       foods: [
@@ -265,6 +266,15 @@ test.describe('First-run onboarding', () => {
         });
       }
     );
+    await page.route('https://example.test/setup.manifest.json', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          totals: { brandedSeedCount: 1, brandedSeedCountsByCountry: { us: 1 } },
+        }),
+      })
+    );
     await page.route('https://example.test/setup-us-branded-foods.json', async (route) => {
       downloadRequests += 1;
       await (downloadRequests === 1 ? cancelledDownloadReady : downloadReady);
@@ -280,7 +290,7 @@ test.describe('First-run onboarding', () => {
 
     await expect(page.getByLabel('First run onboarding')).toBeVisible();
     await expect(page.getByText(/Download the United States branded database now/)).toBeVisible();
-    await expect(page.getByText(/It adds packaged foods/)).toBeVisible();
+    await expect(page.getByText(/It adds 1 packaged food/)).toBeVisible();
     await expect(page.getByText(/and is \d+ B/)).toBeVisible();
     await expect(
       page.getByRole('button', { name: /skip branded database download/i })

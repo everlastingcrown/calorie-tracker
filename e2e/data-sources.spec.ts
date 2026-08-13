@@ -217,6 +217,18 @@ test.describe('Data sources attribution', () => {
         downloadUrl: 'https://example.test/e2e-us-branded-foods.json',
       }
     );
+    await page.route('https://example.test/unused.manifest.json', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          totals: {
+            brandedSeedCount: foods.length * 2,
+            brandedSeedCountsByCountry: { us: foods.length, au: foods.length },
+          },
+        }),
+      })
+    );
     const brandedVersion = {
       versionId: '2.0.0+20260610T000000Z',
       semver: '2.0.0',
@@ -332,6 +344,7 @@ test.describe('Data sources attribution', () => {
     await expect(
       dataSourcesScreen.getByText('United States', { exact: true }).first()
     ).toBeVisible();
+    await expect(dataSourcesScreen.getByText(/6,001 foods/).first()).toBeVisible();
     await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeHidden();
 
     await page.getByLabel(/show all branded databases/i).click();
@@ -346,6 +359,7 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(page.getByText('Download complete')).toBeVisible();
+    await expect(page.getByText(/of 6,001 foods/)).toBeVisible();
 
     await expect(
       page.getByLabel(

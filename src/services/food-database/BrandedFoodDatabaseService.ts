@@ -71,6 +71,7 @@ const versionIndexSchema = z.object({
       runAt: z.string(),
       verified: z.boolean(),
       releaseTag: z.string().min(1),
+      assets: z.object({ manifest: z.string().url() }).passthrough().optional(),
     })
   ),
 });
@@ -86,6 +87,13 @@ const githubReleaseSchema = z.object({
       browser_download_url: z.string().url(),
     })
   ),
+});
+
+const releaseFoodCountsSchema = z.object({
+  schemaVersion: z.literal(1),
+  totals: z.object({
+    brandedSeedCountsByCountry: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  }),
 });
 
 export type BrandedFoodDatabaseManifest = z.output<typeof manifestSchema>;
@@ -132,7 +140,8 @@ export interface BrandedFoodDatabaseInstallOptions {
 export interface BrandedFoodDatabaseStorageInstallOptions {
   onDiagnostics?: (diagnostics: BrandedFoodDatabaseStorageDiagnostics) => void;
   nowMs?: () => number;
-  onRowsProcessed?: (completedItems: number) => void;
+  totalItems?: number;
+  onRowsProcessed?: (completedItems: number, totalItems?: number) => void;
   throwIfCancelled?: () => void;
   onCommitStarted?: () => void;
   onCommitCompleted?: () => void;
@@ -295,7 +304,8 @@ function throwIfInstallCancelled(signal?: AbortSignal): void {
 
 function manifestFromGithubRelease(
   text: string,
-  version?: { versionId: string; releaseTag: string; runAt: string }
+  version?: { versionId: string; releaseTag: string; runAt: string },
+  foodCountsByCountry: Readonly<Record<string, number>> = {}
 ): BrandedFoodDatabaseManifest {
   const release = parseJson(text, githubReleaseSchema, 'Branded food database release');
   if (version && release.tag_name !== version.releaseTag) {
@@ -313,6 +323,9 @@ function manifestFromGithubRelease(
         countryCode,
         countryName: countryNameForCode(countryCode),
         version: version?.versionId ?? release.tag_name,
+        ...(foodCountsByCountry[countryCode.toLowerCase()] !== undefined
+          ? { foodCount: foodCountsByCountry[countryCode.toLowerCase()] }
+          : {}),
         url: asset.browser_download_url,
         sha256,
         sizeBytes: asset.size,
@@ -330,6 +343,28 @@ function manifestFromGithubRelease(
     generatedAt: version?.runAt ?? release.published_at ?? new Date(0).toISOString(),
     databases,
   };
+}
+
+function releaseManifestUrl(text: string): string | undefined {
+  const release = parseJson(text, githubReleaseSchema, 'Branded food database release');
+  return release.assets.find((asset) => asset.name === 'foods.manifest.json')?.browser_download_url;
+}
+
+async function fetchReleaseFoodCounts(
+  fetcher: typeof fetch,
+  url: string | undefined
+): Promise<Record<string, number>> {
+  if (!url) return {};
+  try {
+    const response = await fetcher(url);
+    if (!response.ok) return {};
+    const parsed = releaseFoodCountsSchema.safeParse(JSON.parse(await response.text()));
+    return parsed.success ? (parsed.data.totals.brandedSeedCountsByCountry ?? {}) : {};
+  } catch {
+    // Counts are additive metadata. Legacy or malformed manifests remain installable with
+    // indeterminate row progress and are still protected by payload validation.
+    return {};
+  }
 }
 
 function extractRawFoods(payload: unknown): unknown[] {
@@ -689,7 +724,12 @@ export class BrandedFoodDatabaseService {
             if (!releaseResponse.ok) {
               throw new Error('Could not load a verified branded food database release.');
             }
-            return manifestFromGithubRelease(await releaseResponse.text(), version);
+            const releaseText = await releaseResponse.text();
+            const counts = await fetchReleaseFoodCounts(
+              this.fetcher,
+              version.assets?.manifest ?? releaseManifestUrl(releaseText)
+            );
+            return manifestFromGithubRelease(releaseText, version, counts);
           })
         );
         return {
@@ -699,7 +739,8 @@ export class BrandedFoodDatabaseService {
         };
       } catch (error) {
         if (error instanceof Error && error.message.includes('verified branded')) throw error;
-        return manifestFromGithubRelease(text);
+        const counts = await fetchReleaseFoodCounts(this.fetcher, releaseManifestUrl(text));
+        return manifestFromGithubRelease(text, undefined, counts);
       }
     }
   }
@@ -913,7 +954,11 @@ export class BrandedFoodDatabaseService {
       bytes = new Uint8Array(0);
       download.bytes = bytes;
 
-      onProgress?.({ stage: 'parsing' });
+      onProgress?.({
+        stage: 'parsing',
+        completedItems: 0,
+        ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
+      });
       await waitForNextFrame();
       const streamedPayloadUri =
         nativeDecompression?.uri ?? (compression === 'none' ? download.fileUri : undefined);
@@ -933,6 +978,11 @@ export class BrandedFoodDatabaseService {
         if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
           throw new Error('Downloaded database food count did not match its manifest.');
         }
+        onProgress?.({
+          stage: 'parsing',
+          completedItems: rawFoods.length,
+          ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
+        });
         diagnostics.normalizationChunkCount = Math.ceil(
           rawFoods.length / FOOD_NORMALIZATION_CHUNK_SIZE
         );
@@ -979,13 +1029,14 @@ export class BrandedFoodDatabaseService {
         ? normalizeStreamedFoodChunks(streamedPayloadUri, item, recordNormalization, signal)
         : normalizeFoodChunks(rawFoods as unknown[], item, recordNormalization, signal);
       await this.getRepository().install(installed, foodChunks, {
+        totalItems: item.foodCount,
         nowMs: this.nowMs,
         throwIfCancelled: () => throwIfInstallCancelled(signal),
-        onRowsProcessed: (completedItems) => {
+        onRowsProcessed: (completedItems, totalItems) => {
           onProgress?.({
             stage: 'installing',
             completedItems,
-            ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
+            ...(totalItems !== undefined ? { totalItems } : {}),
           });
         },
         onCommitStarted: () => {

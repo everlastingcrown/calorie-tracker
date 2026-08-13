@@ -762,7 +762,7 @@ export function DataSourcesScreenContent({
                         installingDatabaseId === brandedDatabaseOptionId(database);
                       let progressLabel =
                         database.foodCount === undefined
-                          ? 'Food count calculated after download'
+                          ? 'Exact food count unavailable'
                           : `${database.foodCount.toLocaleString()} foods`;
                       const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
                       if (isInstalling) progressLabel = formatInstallProgressLabel(installProgress);
