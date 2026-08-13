@@ -200,7 +200,7 @@ function storage(): BrandedFoodDatabaseStorage & {
         ingestedChunkSizes.push(chunk.length);
         ingestedFoods.push(...chunk);
         processedItems += chunk.length;
-        options?.onRowsProcessed?.(processedItems);
+        options?.onRowsProcessed?.(processedItems, options.totalItems);
       }
     }),
     remove: jest.fn(),
@@ -425,30 +425,40 @@ describe('BrandedFoodDatabaseService', () => {
   });
 
   it('derives a branded database manifest from the data release assets', async () => {
-    const fetcher = jest.fn().mockResolvedValue(
-      response(
-        JSON.stringify({
-          tag_name: 'food-seed-2026-04-30',
-          published_at: '2026-06-11T06:30:48Z',
-          assets: [
-            {
-              name: 'foods-us.branded.json.gz',
-              size: 18488549,
-              digest: `sha256:${sha256Hex(databasePayload)}`,
-              browser_download_url:
-                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods-us.branded.json.gz',
-            },
-            {
-              name: 'foods.manifest.json',
-              size: 3184,
-              digest: 'sha256:fd6eec67b1e23713d470dd4534eed248e1c54969ac6ef865706c5a7fe2d93b95',
-              browser_download_url:
-                'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods.manifest.json',
-            },
-          ],
-        })
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            tag_name: 'food-seed-2026-04-30',
+            published_at: '2026-06-11T06:30:48Z',
+            assets: [
+              {
+                name: 'foods-us.branded.json.gz',
+                size: 18488549,
+                digest: `sha256:${sha256Hex(databasePayload)}`,
+                browser_download_url:
+                  'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods-us.branded.json.gz',
+              },
+              {
+                name: 'foods.manifest.json',
+                size: 3184,
+                digest: 'sha256:fd6eec67b1e23713d470dd4534eed248e1c54969ac6ef865706c5a7fe2d93b95',
+                browser_download_url:
+                  'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-2026-04-30/foods.manifest.json',
+              },
+            ],
+          })
+        )
       )
-    );
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            schemaVersion: 1,
+            totals: { brandedSeedCount: 1, brandedSeedCountsByCountry: { us: 1 } },
+          })
+        )
+      );
     const service = new BrandedFoodDatabaseService({
       fetcher,
       repository: storage(),
@@ -462,6 +472,7 @@ describe('BrandedFoodDatabaseService', () => {
           countryCode: 'US',
           countryName: 'United States',
           version: 'food-seed-2026-04-30',
+          foodCount: 1,
           sizeBytes: 18488549,
           compression: 'gzip',
           source: 'Open Food Facts',
@@ -477,6 +488,7 @@ describe('BrandedFoodDatabaseService', () => {
       runAt: '2026-07-24T04:31:55.000Z',
       verified: true,
       releaseTag: 'food-seed-v2.0.0-20260724T043155Z',
+      assets: { manifest: 'https://example.com/verified-manifest.json' },
     };
     const fetcher = jest
       .fn()
@@ -513,6 +525,14 @@ describe('BrandedFoodDatabaseService', () => {
             ],
           })
         )
+      )
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            schemaVersion: 1,
+            totals: { brandedSeedCount: 3, brandedSeedCountsByCountry: { us: 1, au: 2 } },
+          })
+        )
       );
     const service = new BrandedFoodDatabaseService({
       manifestUrl: 'https://example.com/foods.versions.json',
@@ -528,11 +548,67 @@ describe('BrandedFoodDatabaseService', () => {
           version: verifiedRelease.versionId,
           updatedAt: verifiedRelease.runAt,
           sizeBytes: 4096,
+          foodCount: 1,
         },
       ],
     });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
     expect(fetcher.mock.calls[1][0]).toContain(encodeURIComponent(verifiedRelease.releaseTag));
+    expect(fetcher.mock.calls[2][0]).toBe(verifiedRelease.assets.manifest);
+  });
+
+  it.each([
+    ['legacy', { schemaVersion: 1, totals: { brandedSeedCount: 1 } }],
+    [
+      'invalid',
+      {
+        schemaVersion: 1,
+        totals: { brandedSeedCount: 1, brandedSeedCountsByCountry: { us: -1 } },
+      },
+    ],
+  ])('keeps %s release manifests installable with an unknown total', async (_label, manifest) => {
+    const version = {
+      versionId: '2.0.0+20260724T043155Z',
+      runAt: '2026-07-24T04:31:55.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.0.0-20260724T043155Z',
+      assets: { manifest: 'https://example.com/manifest.json' },
+    };
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            schemaVersion: 1,
+            updatedAt: version.runAt,
+            latestVerified: version.versionId,
+            versions: [version],
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        response(
+          JSON.stringify({
+            tag_name: version.releaseTag,
+            assets: [
+              {
+                name: 'foods-us.branded.json.gz',
+                size: 4096,
+                digest: `sha256:${sha256Hex(databasePayload)}`,
+                browser_download_url: 'https://example.com/us.json.gz',
+              },
+            ],
+          })
+        )
+      )
+      .mockResolvedValueOnce(response(JSON.stringify(manifest)));
+
+    const result = await new BrandedFoodDatabaseService({
+      fetcher,
+      repository: storage(),
+    }).fetchManifest();
+
+    expect(result.databases[0]).not.toHaveProperty('foodCount');
   });
 
   it('validates the download hash before installing foods and metadata', async () => {
@@ -684,6 +760,16 @@ describe('BrandedFoodDatabaseService', () => {
     const stageCallIndexes = visibleStages.map(firstCallForStage);
     expect(stageCallIndexes.every((index) => index >= 0)).toBe(true);
     expect(stageCallIndexes).toEqual([...stageCallIndexes].sort((left, right) => left - right));
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'parsing',
+      completedItems: 0,
+      totalItems: 1,
+    });
+    expect(progress).toHaveBeenCalledWith({
+      stage: 'parsing',
+      completedItems: 1,
+      totalItems: 1,
+    });
     expect(progress).toHaveBeenCalledWith({
       stage: 'installing',
       completedItems: 0,

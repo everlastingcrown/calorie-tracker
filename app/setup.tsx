@@ -127,7 +127,9 @@ export default function SetupScreen() {
   const suggestedDatabaseFoodCount =
     suggestedDatabase?.foodCount === undefined
       ? 'packaged foods'
-      : `${suggestedDatabase.foodCount.toLocaleString()} packaged foods`;
+      : `${suggestedDatabase.foodCount.toLocaleString()} packaged food${
+          suggestedDatabase.foodCount === 1 ? '' : 's'
+        }`;
   const installPercent = installingDatabase ? progressPercent(installProgress) : null;
   const installProgressLabel = formatInstallProgressLabel(installProgress);
   const installProgressDetail = formatInstallProgressDetail(installProgress);

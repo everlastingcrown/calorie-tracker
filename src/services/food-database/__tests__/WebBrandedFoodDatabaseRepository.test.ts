@@ -93,6 +93,18 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
+  it('reports processed and total rows through the install callback', async () => {
+    const onRowsProcessed = jest.fn();
+
+    await new WebBrandedFoodDatabaseRepository().install(
+      database('off-us', 'United States'),
+      chunks(food('off-us-1', 'Cereal')),
+      { totalItems: 1, onRowsProcessed }
+    );
+
+    expect(onRowsProcessed).toHaveBeenCalledWith(1, 1);
+  });
+
   it('replaces an installed database entry and updated foods with the same ids', async () => {
     const repository = new WebBrandedFoodDatabaseRepository();
     const initialDatabase = database('off-us', 'United States', { version: '2026-05' });

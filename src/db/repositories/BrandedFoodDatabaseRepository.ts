@@ -195,7 +195,7 @@ export class BrandedFoodDatabaseRepository {
               processedRows += batchLength;
               sqliteBatchCount += 1;
             }
-            options.onRowsProcessed?.(processedRows);
+            options.onRowsProcessed?.(processedRows, options.totalItems);
           }
 
           options.throwIfCancelled?.();
