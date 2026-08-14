@@ -1,7 +1,9 @@
 import {
   calculateBmr,
   calculateGoalTargetCalories,
+  calculateSafeGoalTargetCalories,
   calculateTargetCalories,
+  CALORIE_TARGET_GUARDRAILS,
   getCalorieTargetBarSegments,
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
@@ -179,6 +181,84 @@ describe('calorie target utilities', () => {
       expect(
         calculateGoalTargetCalories({ ...input, goal: 'lose', rateKgPerWeek: 0.25 }).targetCalories
       ).toBe(2445);
+    });
+
+    it('accepts adult age and gradual-rate boundaries', () => {
+      const input = {
+        weightKg: 80,
+        heightCm: 180,
+        sex: 'male' as const,
+        activity: 'moderate' as const,
+        goal: 'lose' as const,
+        rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek,
+      };
+
+      expect(
+        calculateSafeGoalTargetCalories({
+          ...input,
+          age: CALORIE_TARGET_GUARDRAILS.minimumAge,
+        }).error
+      ).toBeNull();
+      expect(
+        calculateSafeGoalTargetCalories({
+          ...input,
+          age: CALORIE_TARGET_GUARDRAILS.maximumAge,
+        }).error
+      ).toBeNull();
+    });
+
+    it('rejects ages outside the adult calculator range', () => {
+      const input = {
+        weightKg: 80,
+        heightCm: 180,
+        sex: 'male' as const,
+        activity: 'moderate' as const,
+        goal: 'maintain' as const,
+      };
+
+      expect(calculateSafeGoalTargetCalories({ ...input, age: 17 }).error).toBe('age_out_of_range');
+      expect(calculateSafeGoalTargetCalories({ ...input, age: 101 }).error).toBe(
+        'age_out_of_range'
+      );
+    });
+
+    it('rejects weekly rates above the lose and gain limits', () => {
+      const input = {
+        weightKg: 80,
+        heightCm: 180,
+        age: 35,
+        sex: 'male' as const,
+        activity: 'moderate' as const,
+      };
+
+      expect(
+        calculateSafeGoalTargetCalories({
+          ...input,
+          goal: 'lose',
+          rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek + 0.01,
+        }).error
+      ).toBe('rate_out_of_range');
+      expect(
+        calculateSafeGoalTargetCalories({
+          ...input,
+          goal: 'gain',
+          rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek + 0.01,
+        }).error
+      ).toBe('rate_out_of_range');
+    });
+
+    it('returns no result when an extreme deficit falls below the calorie floor', () => {
+      expect(
+        calculateSafeGoalTargetCalories({
+          weightKg: 45,
+          heightCm: 145,
+          age: 100,
+          sex: 'female',
+          activity: 'sedentary',
+          goal: 'lose',
+          rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek,
+        })
+      ).toEqual({ result: null, error: 'target_below_minimum' });
     });
   });
 });

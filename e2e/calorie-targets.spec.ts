@@ -76,7 +76,8 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('36');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
-    await expect(page.getByText('Recommended target: 1905 kcal/day')).toBeVisible();
+    await expect(page.getByText('Estimated daily target: 1905 kcal/day')).toBeVisible();
+    await expect(page.getByText(/This is an estimate, not medical advice/)).toBeVisible();
     await expect(
       page.getByText(
         /BMR 1584 kcal\/day .* Maintenance 2455 kcal\/day .* Adjustment -550 kcal\/day/
@@ -118,7 +119,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('1');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
-    await expect(page.getByText('Recommended target: 1968 kcal/day')).toBeVisible();
+    await expect(page.getByText('Estimated daily target: 1968 kcal/day')).toBeVisible();
   });
 
   test('updates weekly diary details for the selected date on web', async ({ page }) => {

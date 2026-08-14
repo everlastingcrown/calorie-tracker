@@ -9,7 +9,8 @@ import {
   type CalculatorMeasurementDraft,
 } from '@/stores/calorieTargetCalculatorStore';
 import {
-  calculateGoalTargetCalories,
+  calculateSafeGoalTargetCalories,
+  CALORIE_TARGET_GUARDRAILS,
   inchesToCm,
   poundsToKg,
   type TargetCalculatorActivity,
@@ -123,20 +124,20 @@ export function CalorieTargetCalculator({
       !parsedWeight ||
       !calculatedHeightCm ||
       !parsedAge ||
-      parsedAge < 13 ||
-      parsedAge > 120 ||
+      parsedAge < CALORIE_TARGET_GUARDRAILS.minimumAge ||
+      parsedAge > CALORIE_TARGET_GUARDRAILS.maximumAge ||
       (goal !== 'maintain' && !parsedRate)
     ) {
       Alert.alert(
         'Invalid calculator values',
-        `Enter a valid weight and height, an age between 13 and 120${
+        `Enter a valid weight and height, an age between ${CALORIE_TARGET_GUARDRAILS.minimumAge} and ${CALORIE_TARGET_GUARDRAILS.maximumAge}${
           goal === 'maintain' ? '.' : ', and a weekly rate greater than 0.'
         }`
       );
       return;
     }
 
-    const nextResult = calculateGoalTargetCalories({
+    const calculation = calculateSafeGoalTargetCalories({
       weightKg: usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight),
       heightCm: calculatedHeightCm,
       age: parsedAge,
@@ -146,6 +147,21 @@ export function CalorieTargetCalculator({
       rateKgPerWeek:
         goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
     });
+    if (!calculation.result) {
+      const message =
+        calculation.error === 'rate_out_of_range'
+          ? goal === 'lose'
+            ? 'Enter a gradual weekly rate of up to 0.9 kg (2 lb).'
+            : 'Enter a gradual weekly rate of up to 0.45 kg (1 lb).'
+          : calculation.error === 'target_below_minimum'
+            ? `These inputs produce an estimate below ${CALORIE_TARGET_GUARDRAILS.minimumTargetCalories} kcal/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
+            : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
+      Alert.alert('Unable to calculate a safe estimate', message);
+      clearResult();
+      return;
+    }
+
+    const nextResult = calculation.result;
     setResult(nextResult);
     onResultChange?.(nextResult);
   }
@@ -337,6 +353,9 @@ export function CalorieTargetCalculator({
             keyboardType="numeric"
             accessibilityLabel="Calculator weekly rate input"
           />
+          <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+            Gradual limit: {goal === 'lose' ? '0.9 kg (2 lb)' : '0.45 kg (1 lb)'} per week.
+          </Text>
         </View>
       ) : null}
       <Pressable
@@ -350,7 +369,7 @@ export function CalorieTargetCalculator({
       {result ? (
         <View className="mt-3 rounded-xl border px-3 py-3" style={inputStyle}>
           <Text className="text-sm font-semibold mb-1" style={{ color: inputStyle.color }}>
-            Recommended target: {formatEnergy(result.targetCalories, preferences.units)}/day
+            Estimated daily target: {formatEnergy(result.targetCalories, preferences.units)}/day
           </Text>
           <Text className="text-xs" style={{ color: mutedColor }}>
             BMR {formatEnergy(result.bmr, preferences.units)}/day · Maintenance{' '}
@@ -362,6 +381,10 @@ export function CalorieTargetCalculator({
               {resultHint}
             </Text>
           ) : null}
+          <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+            This is an estimate, not medical advice. Consult a qualified healthcare professional
+            before making significant diet or weight changes.
+          </Text>
           {onApply ? (
             <Pressable
               onPress={() => onApply(result)}

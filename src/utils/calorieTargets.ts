@@ -156,6 +156,24 @@ export interface GoalTargetCalculatorInput {
   rateKgPerWeek?: number;
 }
 
+export const CALORIE_TARGET_GUARDRAILS = {
+  minimumAge: 18,
+  maximumAge: 100,
+  maximumLossRateKgPerWeek: 2 / 2.2046226218,
+  maximumGainRateKgPerWeek: (500 * 7) / 7700,
+  minimumTargetCalories: 1000,
+} as const;
+
+export type TargetCalculatorError =
+  | 'invalid_input'
+  | 'age_out_of_range'
+  | 'rate_out_of_range'
+  | 'target_below_minimum';
+
+export type SafeTargetCalculatorResult =
+  | { result: TargetCalculatorResult; error: null }
+  | { result: null; error: TargetCalculatorError };
+
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
   sedentary: 1.2,
   light: 1.375,
@@ -198,7 +216,7 @@ export function calculateTargetCalories(input: TargetCalculatorInput): TargetCal
       : direction === 'lose'
         ? -dailyRateAdjustment
         : dailyRateAdjustment;
-  const targetCalories = Math.max(1, tdee + dailyAdjustment);
+  const targetCalories = tdee + dailyAdjustment;
 
   return {
     bmr: Math.round(bmr),
@@ -222,4 +240,50 @@ export function calculateGoalTargetCalories(
     targetWeightKg,
     rateKgPerWeek: rateKgPerWeek ?? 0.5,
   });
+}
+
+/**
+ * Applies the product's adult-only, gradual-change, and minimum-intake guardrails.
+ * Unsafe calculations return an error instead of a calorie target that the UI could apply.
+ */
+export function calculateSafeGoalTargetCalories(
+  input: GoalTargetCalculatorInput
+): SafeTargetCalculatorResult {
+  const values = [input.weightKg, input.heightCm, input.age];
+  if (values.some((value) => !Number.isFinite(value) || value <= 0)) {
+    return { result: null, error: 'invalid_input' };
+  }
+
+  if (
+    input.age < CALORIE_TARGET_GUARDRAILS.minimumAge ||
+    input.age > CALORIE_TARGET_GUARDRAILS.maximumAge
+  ) {
+    return { result: null, error: 'age_out_of_range' };
+  }
+
+  if (input.goal !== 'maintain') {
+    const maximumRate =
+      input.goal === 'lose'
+        ? CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek
+        : CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek;
+    if (
+      input.rateKgPerWeek === undefined ||
+      !Number.isFinite(input.rateKgPerWeek) ||
+      input.rateKgPerWeek <= 0 ||
+      input.rateKgPerWeek > maximumRate
+    ) {
+      return { result: null, error: 'rate_out_of_range' };
+    }
+  }
+
+  const result = calculateGoalTargetCalories(input);
+  if (
+    result.bmr <= 0 ||
+    result.tdee <= 0 ||
+    result.targetCalories < CALORIE_TARGET_GUARDRAILS.minimumTargetCalories
+  ) {
+    return { result: null, error: 'target_below_minimum' };
+  }
+
+  return { result, error: null };
 }

@@ -116,7 +116,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
-    await expect(page.getByText('Recommended target: 2170 kcal/day')).toBeVisible();
+    await expect(page.getByText('Estimated daily target: 2170 kcal/day')).toBeVisible();
     await expect(page.getByText(/Maintenance 2720 kcal\/day/)).toBeVisible();
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
