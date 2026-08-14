@@ -1,23 +1,15 @@
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
-import { getExistingGoogleNativeAccessToken } from '@/services/auth/GoogleNativeAuthService';
 import { useBurnStore } from '@/stores/burnStore';
 import { localDateString } from '@/utils/date';
-import { GoogleFitWebService } from './GoogleFitWebService';
 import { GarminHealthService, type GarminOAuthConfig } from './GarminHealthService';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
 import type { BurnEntry, HealthReading } from '@/types';
 
-const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
-
-interface GoogleOAuthConfig {
-  webClientId?: string;
-  iosClientId?: string;
-}
 
 interface HealthAutoSyncStatus {
   lastAttemptedAt: string | null;
@@ -37,11 +29,6 @@ export interface HealthAutoSyncResult {
 
 export interface HealthAutoSyncOptions {
   force?: boolean;
-}
-
-function getGoogleOAuthConfig(): GoogleOAuthConfig {
-  const extra = Constants.expoConfig?.extra as { googleOAuth?: GoogleOAuthConfig } | undefined;
-  return extra?.googleOAuth ?? {};
 }
 
 function getGarminOAuthConfig(): GarminOAuthConfig {
@@ -86,7 +73,6 @@ function importActivityEntries(entries: BurnEntry[], force: boolean): boolean {
 
 export class HealthAutoSyncService {
   constructor(
-    private googleFitService = new GoogleFitWebService(),
     private garminService = new GarminHealthService(getGarminOAuthConfig()),
     private nativeHealthService: IHealthService | null = healthService,
     private platform: typeof Platform.OS = Platform.OS
@@ -108,12 +94,13 @@ export class HealthAutoSyncService {
     const date = localDateString(now);
     const activeProvider = await this.resolveActiveProvider();
     const force = Boolean(options.force);
-    const results =
-      activeProvider === 'garmin'
-        ? [await this.syncGarmin(date, force)]
-        : activeProvider === 'health_connect'
-          ? [await this.syncHealthConnect(date, force)]
-          : [await this.syncGoogleFit(date, force)];
+    const results = activeProvider
+      ? [
+          activeProvider === 'garmin'
+            ? await this.syncGarmin(date, force)
+            : await this.syncHealthConnect(date, force),
+        ]
+      : [];
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
@@ -123,7 +110,7 @@ export class HealthAutoSyncService {
     return { skipped: false, results };
   }
 
-  private async resolveActiveProvider(): Promise<HealthSyncProvider> {
+  private async resolveActiveProvider(): Promise<HealthSyncProvider | null> {
     const activeProvider = await getActiveHealthProvider();
     if (activeProvider) return activeProvider;
 
@@ -135,38 +122,7 @@ export class HealthAutoSyncService {
       if (garminToken) return 'garmin';
     }
 
-    return 'google_fit';
-  }
-
-  private async syncGoogleFit(date: string, force: boolean): Promise<SyncProviderResult> {
-    if (this.platform === 'web') {
-      return { provider: 'google_fit', attempted: false, imported: false, error: null };
-    }
-
-    try {
-      const token = await getExistingGoogleNativeAccessToken(
-        getGoogleOAuthConfig(),
-        GOOGLE_FIT_SCOPES
-      );
-      if (!token) {
-        return { provider: 'google_fit', attempted: false, imported: false, error: null };
-      }
-
-      const readings = await this.googleFitService.getCaloriesBurned(token.accessToken, date);
-      return {
-        provider: 'google_fit',
-        attempted: true,
-        imported: await importReadings(date, readings, force),
-        error: null,
-      };
-    } catch (error) {
-      return {
-        provider: 'google_fit',
-        attempted: true,
-        imported: false,
-        error: error instanceof Error ? error.message : 'Google Fit auto sync failed.',
-      };
-    }
+    return null;
   }
 
   private async syncGarmin(date: string, force: boolean): Promise<SyncProviderResult> {

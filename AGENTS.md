@@ -28,7 +28,7 @@ Principles:
 - SQLite on native via `expo-sqlite`; web uses localStorage-backed adapters.
 - Zustand stores sit above repository interfaces.
 - NativeWind/Tailwind for UI styling.
-- Health integrations: Health Connect/Google Fit/Garmin/Apple service wrappers.
+- Health integrations: Health Connect/Garmin/Apple service wrappers.
 - Jest unit tests, Playwright web E2E, Maestro Android E2E.
 
 ## Architecture and Key Locations

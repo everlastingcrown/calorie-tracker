@@ -533,6 +533,22 @@ describe('ImportService', () => {
       }
     });
 
+    it('migrates a legacy Google Fit backup preference to Health Connect', () => {
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          appPreferences: { preferredHealthSource: 'google_fit' },
+        })
+      );
+
+      service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['preferredHealthSource', 'health_connect', expect.any(String)]
+      );
+    });
+
     it('propagates a mid-restore database failure so SQLite rolls back the overwrite', () => {
       let serializedDatabase = 'pre-sync-database';
       (mockDb.withTransactionSync as jest.Mock).mockImplementation((fn: () => void) => {

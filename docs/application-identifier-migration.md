@@ -76,7 +76,7 @@ identifier. In Google Cloud Console:
    `com.github.everlastingcrown.calorietracker`.
 4. Replace `expo.extra.googleOAuth.androidClientId` and
    `expo.extra.googleOAuth.iosClientId` in `app.json` with the new client IDs
-   before testing Google Drive or Google Fit.
+   before testing Google Drive.
 
 Existing native client IDs issued for the previous application identifier will
 not authenticate the renamed app.
