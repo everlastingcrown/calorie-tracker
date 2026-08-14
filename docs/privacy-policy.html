@@ -134,9 +134,11 @@
         APIs. The app stores the resulting calorie and activity entries locally.
       </p>
       <p>
-        The development web version can optionally request read-only Google Fit activity access and
-        retrieve aggregated calorie-burn data from Google. This is separate from the primary Android
-        Health Connect path.
+        On Android, Calorie Tracker can optionally request read-only Google Fit activity access if
+        you choose the legacy Google Fit connection. The app sends an OAuth authorization request to
+        Google and uses the resulting token to retrieve aggregated calorie-burn data from the Google
+        Fit API. The development web version can use the same optional connection. This is separate
+        from the primary Android Health Connect path.
       </p>
 
       <h2>Backups, exports, and connected providers</h2>

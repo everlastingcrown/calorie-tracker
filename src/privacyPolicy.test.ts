@@ -19,6 +19,7 @@ describe('Play Store privacy policy', () => {
     'app-specific device identifier',
     'does not sell',
     'Retention, deletion, and your controls',
+    'On Android, Calorie Tracker can optionally request read-only Google Fit activity access',
   ])('covers the required disclosure: %s', (disclosure) => {
     expect(policy).toContain(disclosure);
   });
