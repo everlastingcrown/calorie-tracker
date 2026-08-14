@@ -3,7 +3,10 @@ import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/
 import type { Food, InstalledFoodDatabase } from '@/types';
 import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
 
-const FOOD_INSERT_BATCH_SIZE = 40;
+// The frozen-AU Android profile found 120 rows to be the fastest tested size: it reduced SQLite
+// time 37.9% versus 40 rows without a material sustained-memory increase. Keep this below the
+// verified 2,520-bind statement shape so installs remain bounded and use one prepared statement.
+const FOOD_INSERT_BATCH_SIZE = 120;
 const FOOD_COLUMN_COUNT = 21;
 const FOOD_BIND_BUFFER_SIZE = FOOD_INSERT_BATCH_SIZE * FOOD_COLUMN_COUNT;
 const UPSERT_FOOD_PREFIX = `INSERT INTO foods
