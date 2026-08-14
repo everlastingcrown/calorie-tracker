@@ -134,11 +134,9 @@
         APIs. The app stores the resulting calorie and activity entries locally.
       </p>
       <p>
-        On Android, Calorie Tracker can optionally request read-only Google Fit activity access if
-        you choose the legacy Google Fit connection. The app sends an OAuth authorization request to
-        Google and uses the resulting token to retrieve aggregated calorie-burn data from the Google
-        Fit API. The development web version can use the same optional connection. This is separate
-        from the primary Android Health Connect path.
+        Calorie Tracker no longer connects directly to the Google Fit API or requests Google Fit
+        OAuth scopes. Existing entries previously imported from Google Fit remain in your local
+        diary until you delete them. On Android, use Health Connect for future calorie-burn imports.
       </p>
 
       <h2>Backups, exports, and connected providers</h2>
@@ -236,9 +234,9 @@
           keeping foods, targets, and preferences.
         </li>
         <li>
-          You can disconnect Google, Garmin, or Health Connect. Disconnecting stops future app sync
-          and removes locally stored app credentials where applicable, but it does not automatically
-          delete already imported local entries or provider-held data.
+          You can disconnect Google Drive, Garmin, or Health Connect. Disconnecting stops future app
+          sync and removes locally stored app credentials where applicable, but it does not
+          automatically delete already imported local entries or provider-held data.
         </li>
         <li>
           Settings lets you permanently delete the Calorie Tracker backup from Google Drive while

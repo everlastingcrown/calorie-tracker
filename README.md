@@ -26,22 +26,21 @@ To run directly on a connected Android device or emulator:
 npx expo run:android
 ```
 
-## Google OAuth for Drive and Fit
+## Google OAuth for Drive
 
-Google Drive sync and Google Fit calorie import are disabled until the app has Google OAuth client IDs in Expo config. The app reads them from `expo.extra.googleOAuth` in [`app.json`](app.json).
+Google Drive sync is disabled until the app has Google OAuth client IDs in Expo config. The app reads them from `expo.extra.googleOAuth` in [`app.json`](app.json).
 
 The current OAuth-backed features request these scopes:
 
-| Feature           | API to enable in Google Cloud | Scope requested by the app                              |
-| ----------------- | ----------------------------- | ------------------------------------------------------- |
-| Google Drive sync | Google Drive API              | `https://www.googleapis.com/auth/drive.appdata`         |
-| Google Fit import | Fitness API                   | `https://www.googleapis.com/auth/fitness.activity.read` |
+| Feature           | API to enable in Google Cloud | Scope requested by the app                      |
+| ----------------- | ----------------------------- | ----------------------------------------------- |
+| Google Drive sync | Google Drive API              | `https://www.googleapis.com/auth/drive.appdata` |
 
 ### Create the Google Cloud OAuth application
 
 1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create or select the project used for Calorie Tracker testing.
-2. In **APIs & Services > Library**, enable **Google Drive API** and **Fitness API**.
-3. In **APIs & Services > OAuth consent screen**, configure the app name, support email, developer contact email, and test users. Add the two scopes listed above. Keep the app in testing mode unless it is ready for Google verification.
+2. In **APIs & Services > Library**, enable **Google Drive API**.
+3. In **APIs & Services > OAuth consent screen**, configure the app name, support email, developer contact email, and test users. Add the Drive scope listed above. Keep the app in testing mode unless it is ready for Google verification.
 4. In **APIs & Services > Credentials**, create OAuth client IDs for each platform you need to test:
    - **Android**: use package name `com.github.everlastingcrown.calorietracker` and the SHA-1 fingerprint for the certificate that signs the APK being tested.
    - **Web application**: use this for `npx expo start --web` testing. Add the local origin you will use, such as `http://localhost:8081`, to **Authorized JavaScript origins**. Add the matching redirect URL used by Expo AuthSession for that origin to **Authorized redirect URIs**.

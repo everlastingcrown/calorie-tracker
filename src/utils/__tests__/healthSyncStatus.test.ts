@@ -44,7 +44,7 @@ describe('health sync status formatting', () => {
     expect(
       formatManualHealthSyncResult({
         skipped: false,
-        results: [{ provider: 'google_fit', attempted: true, imported: true, error: null }],
+        results: [{ provider: 'health_connect', attempted: true, imported: true, error: null }],
       })
     ).toBe('Health data synced successfully.');
     expect(
@@ -60,7 +60,12 @@ describe('health sync status formatting', () => {
       formatManualHealthSyncResult({
         skipped: false,
         results: [
-          { provider: 'google_fit', attempted: true, imported: false, error: 'Permission denied.' },
+          {
+            provider: 'health_connect',
+            attempted: true,
+            imported: false,
+            error: 'Permission denied.',
+          },
         ],
       })
     ).toBe('Health sync failed: Permission denied.');

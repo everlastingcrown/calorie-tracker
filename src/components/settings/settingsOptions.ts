@@ -5,7 +5,6 @@ import type {
 } from '@/stores/preferencesStore';
 
 export const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
-export const GOOGLE_FIT_SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read'];
 export const GOOGLE_AUTH_REDIRECT_SCHEME = 'com.github.everlastingcrown.calorietracker';
 export const GOOGLE_AUTH_NATIVE_REDIRECT_URI = `${GOOGLE_AUTH_REDIRECT_SCHEME}:/oauthredirect`;
 export const GOOGLE_AUTH_REDIRECT_OPTIONS = { scheme: GOOGLE_AUTH_REDIRECT_SCHEME };
@@ -15,7 +14,6 @@ export const MICROSOFT_AUTH_DISCOVERY = {
   tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
 };
 export const ONEDRIVE_AUTH_REDIRECT_PATH = 'onedrive-oauth';
-export const FIT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 export const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
 // Set this build-time flag to true to restore the existing OneDrive settings and sync flow.
 export function isOneDriveSyncEnabled(value: string | undefined): boolean {

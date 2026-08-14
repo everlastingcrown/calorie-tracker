@@ -139,7 +139,14 @@ function validateAppPreferences(value: unknown): Record<string, string | null> |
       if (!isValidPortablePreference(key, preference)) {
         throw new Error(`Invalid app preference: ${key}`);
       }
-      return [[key, preference]];
+      return [
+        [
+          key,
+          key === 'preferredHealthSource' && preference === 'google_fit'
+            ? 'health_connect'
+            : preference,
+        ],
+      ];
     })
   );
 }

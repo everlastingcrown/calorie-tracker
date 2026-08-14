@@ -171,6 +171,18 @@ describe('preferencesStore web persistence', () => {
     });
   });
 
+  it('migrates a retired Google Fit preference to Health Connect', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({ preferredHealthSource: 'google_fit' })
+    );
+    const { usePreferencesStore } = loadPreferencesModule();
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.preferredHealthSource).toBe('health_connect');
+  });
+
   it('ignores unknown persisted diary sections and expands a section when requested', () => {
     globalThis.localStorage.setItem(
       'calorie-tracker:app-preferences',

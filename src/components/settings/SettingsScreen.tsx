@@ -28,7 +28,6 @@ import {
   type HealthSyncProvider,
 } from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
-import { GoogleFitWebService } from '@/services/health/GoogleFitWebService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
   signInWithGoogleNative,
@@ -77,13 +76,11 @@ import {
   hasGoogleOAuthConfig,
 } from './settingsAuth';
 import {
-  FIT_SYNC_INTERVAL_MS,
   GARMIN_AUTH_REDIRECT_PATH,
   GOOGLE_AUTH_NATIVE_REDIRECT_URI,
   GOOGLE_AUTH_REDIRECT_OPTIONS,
   GOOGLE_AUTH_REDIRECT_SCHEME,
   GOOGLE_DRIVE_SCOPES,
-  GOOGLE_FIT_SCOPES,
   MEASUREMENT_SYSTEM_OPTIONS,
   MICROSOFT_AUTH_DISCOVERY,
   ONEDRIVE_AUTH_REDIRECT_PATH,
@@ -136,14 +133,6 @@ function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
 }
 
 WebBrowser.maybeCompleteAuthSession();
-
-function formatFitStatus(
-  signedIn: boolean,
-  lastSyncedAt: string | null,
-  lastError: string | null
-): string {
-  return formatHealthSyncStatus(signedIn, lastSyncedAt, lastError);
-}
 
 function formatGarminStatus(
   connected: boolean,
@@ -320,20 +309,6 @@ export function SettingsScreen() {
     },
     GOOGLE_AUTH_REDIRECT_OPTIONS
   );
-  const [fitGoogleRequest, fitGoogleResponse, promptFitGoogleSignIn] = Google.useAuthRequest(
-    {
-      ...googleOAuthConfig,
-      clientId:
-        googleOAuthConfig.webClientId ??
-        googleOAuthConfig.iosClientId ??
-        googleOAuthConfig.androidClientId ??
-        'missing-google-oauth-client-id',
-      redirectUri: Platform.OS === 'web' ? undefined : GOOGLE_AUTH_NATIVE_REDIRECT_URI,
-      scopes: GOOGLE_FIT_SCOPES,
-      selectAccount: true,
-    },
-    GOOGLE_AUTH_REDIRECT_OPTIONS
-  );
   const oneDriveRedirectUri = AuthSession.makeRedirectUri({
     scheme: GOOGLE_AUTH_REDIRECT_SCHEME,
     path: ONEDRIVE_AUTH_REDIRECT_PATH,
@@ -406,11 +381,6 @@ export function SettingsScreen() {
   });
   const [oneDriveSignedIn, setOneDriveSignedIn] = useState(false);
   const [oneDriveSyncing, setOneDriveSyncing] = useState(false);
-  const [fitSignedIn, setFitSignedIn] = useState(false);
-  const [fitAccessToken, setFitAccessToken] = useState<string | null>(null);
-  const [fitLastSyncedAt, setFitLastSyncedAt] = useState<string | null>(null);
-  const [fitLastError, setFitLastError] = useState<string | null>(null);
-  const [fitSyncing, setFitSyncing] = useState(false);
   const [garminConnected, setGarminConnected] = useState(false);
   const [garminAccessToken, setGarminAccessToken] = useState<string | null>(null);
   const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
@@ -779,13 +749,6 @@ export function SettingsScreen() {
 
   const deactivateHealthProvider = useCallback(
     async (provider: HealthSyncProvider): Promise<void> => {
-      if (provider === 'google_fit') {
-        setFitSignedIn(false);
-        setFitAccessToken(null);
-        setFitLastError(null);
-        return;
-      }
-
       if (provider === 'health_connect') return;
 
       await garminService.disconnect();
@@ -820,92 +783,6 @@ export function SettingsScreen() {
       return confirmed;
     },
     [activeHealthProvider]
-  );
-
-  const handleFitSignIn = useCallback(async () => {
-    if (!isGoogleOAuthConfigured) {
-      Alert.alert(
-        'Google Fit is not configured',
-        'Add Google OAuth client IDs to app config before enabling Fit sync.'
-      );
-      return;
-    }
-    if (!(await canSwitchToHealthProvider('google_fit'))) return;
-
-    if (Platform.OS !== 'web') {
-      const date = localDateString();
-      setFitSyncing(true);
-      setFitLastError(null);
-      try {
-        const token = await signInWithGoogleNative(googleOAuthConfig, GOOGLE_FIT_SCOPES);
-        if (!token) return;
-
-        setFitAccessToken(token.accessToken);
-        setFitSignedIn(true);
-        await activateHealthProvider('google_fit');
-        const readings = await new GoogleFitWebService().getCaloriesBurned(token.accessToken, date);
-        const imported = importHealthReadings(date, readings, { force: true });
-        setFitLastSyncedAt(new Date().toISOString());
-        if (!imported) {
-          setFitLastError('No Google Fit calorie burn found for today.');
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to sign in with Google.';
-        setFitLastError(message);
-        Alert.alert('Google sign-in failed', message);
-      } finally {
-        setFitSyncing(false);
-      }
-      return;
-    }
-    await promptFitGoogleSignIn();
-  }, [
-    activateHealthProvider,
-    canSwitchToHealthProvider,
-    googleOAuthConfig,
-    importHealthReadings,
-    isGoogleOAuthConfigured,
-    promptFitGoogleSignIn,
-  ]);
-
-  const handleFitSync = useCallback(
-    async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
-      if (!(await canSwitchToHealthProvider('google_fit'))) return;
-
-      const date = localDateString();
-      setFitSyncing(true);
-      setFitLastError(null);
-      try {
-        const token = providedAccessToken ?? fitAccessToken;
-        if (!token) {
-          await handleFitSignIn();
-          return;
-        }
-
-        setFitSignedIn(true);
-        await activateHealthProvider('google_fit');
-        const readings = await new GoogleFitWebService().getCaloriesBurned(token, date);
-
-        const imported = importHealthReadings(date, readings, { force: options.force ?? true });
-        const syncedAt = new Date().toISOString();
-        setFitLastSyncedAt(syncedAt);
-        if (!imported) {
-          setFitLastError('No Google Fit calorie burn found for today.');
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to sync Google Fit.';
-        setFitLastError(message);
-      } finally {
-        setFitSyncing(false);
-      }
-    },
-    [
-      activateHealthProvider,
-      canSwitchToHealthProvider,
-      fitAccessToken,
-      handleFitSignIn,
-      importHealthReadings,
-    ]
   );
 
   const handleGarminSync = useCallback(
@@ -1195,16 +1072,6 @@ export function SettingsScreen() {
     setGarminLastError(null);
   }, [garminService, setPreferredHealthSource]);
 
-  const handleFitDisconnect = useCallback(async () => {
-    await clearActiveHealthProvider('google_fit');
-    setPreferredHealthSource(null);
-    setActiveHealthProviderState((provider) => (provider === 'google_fit' ? null : provider));
-    setFitSignedIn(false);
-    setFitAccessToken(null);
-    setFitLastError(null);
-    setManualHealthSyncMessage(null);
-  }, [setPreferredHealthSource]);
-
   const handleHealthConnectDisconnect = useCallback(async () => {
     await clearActiveHealthProvider('health_connect');
     setPreferredHealthSource(null);
@@ -1289,23 +1156,6 @@ export function SettingsScreen() {
   ]);
 
   useEffect(() => {
-    if (fitGoogleResponse?.type !== 'success') return;
-    const authentication = fitGoogleResponse.authentication;
-    if (!authentication?.accessToken) {
-      Alert.alert('Google sign-in failed', 'No access token was returned.');
-      return;
-    }
-
-    Promise.resolve().then(async () => {
-      if (!(await canSwitchToHealthProvider('google_fit'))) return;
-      setFitAccessToken(authentication.accessToken);
-      setFitSignedIn(true);
-      await activateHealthProvider('google_fit');
-      handleFitSync(authentication.accessToken);
-    });
-  }, [activateHealthProvider, canSwitchToHealthProvider, fitGoogleResponse, handleFitSync]);
-
-  useEffect(() => {
     if (garminResponse?.type !== 'success') return;
     const code = garminResponse.params.code;
     if (!code || !garminRequest?.codeVerifier || !garminOAuthConfig.clientId) {
@@ -1343,14 +1193,6 @@ export function SettingsScreen() {
     activateHealthProvider,
     canSwitchToHealthProvider,
   ]);
-
-  useEffect(() => {
-    if (!fitSignedIn) return;
-    const interval = setInterval(() => {
-      handleFitSync(undefined, { force: false });
-    }, FIT_SYNC_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [fitSignedIn, handleFitSync]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -2123,46 +1965,15 @@ export function SettingsScreen() {
             </Text>
           )}
 
-          {(Platform.OS === 'android' || Platform.OS === 'web') && (
-            <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
-              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                Google Fit
-              </Text>
-              <Text className="text-xs text-gray-400 mb-2">
-                {formatFitStatus(fitSignedIn, fitLastSyncedAt, fitLastError)}
-              </Text>
-              {fitSignedIn && activeHealthProvider === 'google_fit' ? (
-                <Pressable
-                  onPress={handleFitDisconnect}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Disconnect Google Fit"
-                >
-                  <Text className="text-white font-semibold">Disconnect</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={handleFitSignIn}
-                  disabled={fitSyncing || (Platform.OS === 'web' && !fitGoogleRequest)}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    activeHealthProvider && activeHealthProvider !== 'google_fit'
-                      ? 'Switch to Google Fit'
-                      : 'Connect Google Fit'
-                  }
-                >
-                  <Text className="text-white font-semibold">
-                    {fitSyncing
-                      ? 'Connecting...'
-                      : activeHealthProvider && activeHealthProvider !== 'google_fit'
-                        ? 'Switch provider'
-                        : 'Connect'}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+          <View className="border-t border-amber-200 dark:border-amber-800 pt-3 mb-3">
+            <Text className="text-sm font-semibold text-amber-700 dark:text-amber-300 mb-1">
+              Google Fit connection retired
+            </Text>
+            <Text className="text-xs text-gray-500 dark:text-gray-400">
+              Existing Google Fit imports stay in your diary. On Android, connect Health Connect
+              below to keep syncing calorie burn data.
+            </Text>
+          </View>
 
           <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
             <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>

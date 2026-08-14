@@ -15,7 +15,8 @@ test.describe('Connected health auto sync', () => {
     await expect(page.getByTestId('manual-health-sync-status')).toHaveText(
       'No connected health app is ready to sync.'
     );
-    await expect(page.getByRole('button', { name: /Connect Google Fit/i })).toBeEnabled();
+    await expect(page.getByText('Google Fit connection retired')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Connect Google Fit/i })).toHaveCount(0);
     await expect(page.getByText('Health Connect', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Health Connect/i })).toBeDisabled();
     await expect(page.getByText('Garmin', { exact: true })).toBeVisible();

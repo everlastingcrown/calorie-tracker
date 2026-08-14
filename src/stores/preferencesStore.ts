@@ -18,7 +18,7 @@ export type DiarySectionPreference =
   | 'snack'
   | 'exercise';
 export type DiaryCategoryPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
-export type HealthSourcePreference = 'google_fit' | 'health_connect' | 'garmin' | null;
+export type HealthSourcePreference = 'health_connect' | 'garmin' | null;
 
 export interface AppPreferences {
   units: UnitPreference;
@@ -109,7 +109,7 @@ function isThemePreference(value: unknown): value is ThemePreference {
 }
 
 function isHealthSourcePreference(value: unknown): value is Exclude<HealthSourcePreference, null> {
-  return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
+  return value === 'health_connect' || value === 'garmin';
 }
 
 function normalizeCollapsedDiarySections(value: unknown): DiarySectionPreference[] {
@@ -184,9 +184,13 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       typeof raw?.mealReminderTime === 'string' && REMINDER_TIME_PATTERN.test(raw.mealReminderTime)
         ? raw.mealReminderTime
         : DEFAULT_PREFERENCES.mealReminderTime,
-    preferredHealthSource: isHealthSourcePreference(raw?.preferredHealthSource)
-      ? raw.preferredHealthSource
-      : null,
+    preferredHealthSource:
+      (raw as { preferredHealthSource?: unknown } | null | undefined)?.preferredHealthSource ===
+      'google_fit'
+        ? 'health_connect'
+        : isHealthSourcePreference(raw?.preferredHealthSource)
+          ? raw.preferredHealthSource
+          : null,
   };
 }
 
@@ -301,9 +305,12 @@ function readPreferences(): AppPreferences {
       mealReminderTime && REMINDER_TIME_PATTERN.test(mealReminderTime)
         ? mealReminderTime
         : DEFAULT_PREFERENCES.mealReminderTime,
-    preferredHealthSource: isHealthSourcePreference(preferredHealthSource)
-      ? preferredHealthSource
-      : null,
+    preferredHealthSource:
+      preferredHealthSource === 'google_fit'
+        ? 'health_connect'
+        : isHealthSourcePreference(preferredHealthSource)
+          ? preferredHealthSource
+          : null,
   };
 }
 
