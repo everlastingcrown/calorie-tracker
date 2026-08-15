@@ -66,6 +66,7 @@ import {
 import { AboutSection } from './AboutSection';
 import { DataPrivacySection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
+import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
@@ -97,6 +98,10 @@ import {
   parseOptionalMacroTarget,
   parseRequiredMacroPercent,
 } from './settingsUtils';
+import {
+  recordHealthPermissionConsent,
+  type HealthPermissionDisclosureProvider,
+} from '@/services/health/HealthPermissionConsentStore';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
   'Syncs diary and exercise entries, custom and quick-add foods, references to installed food databases, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Bundled and branded food database content stays on this device. Device credentials, permissions, connection status, and notification schedules are not included.';
@@ -392,6 +397,9 @@ export function SettingsScreen() {
   const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
     null
   );
+  const [healthDisclosureProvider, setHealthDisclosureProvider] =
+    useState<HealthPermissionDisclosureProvider | null>(null);
+  const healthDisclosureResolverRef = useRef<((accepted: boolean) => void) | null>(null);
   const confirmedHealthProviderSwitchRef = useRef<HealthSyncProvider | null>(null);
   const handledOneDriveCodeRef = useRef<string | null>(null);
   useEffect(() => {
@@ -785,6 +793,39 @@ export function SettingsScreen() {
     [activeHealthProvider]
   );
 
+  const requestHealthPermissionConsent = useCallback(
+    (provider: HealthPermissionDisclosureProvider): Promise<boolean> => {
+      healthDisclosureResolverRef.current?.(false);
+      return new Promise((resolve) => {
+        healthDisclosureResolverRef.current = resolve;
+        setHealthDisclosureProvider(provider);
+      });
+    },
+    []
+  );
+
+  const dismissHealthPermissionDisclosure = useCallback(() => {
+    healthDisclosureResolverRef.current?.(false);
+    healthDisclosureResolverRef.current = null;
+    setHealthDisclosureProvider(null);
+  }, []);
+
+  const acceptHealthPermissionDisclosure = useCallback(async () => {
+    if (!healthDisclosureProvider) return;
+    try {
+      await recordHealthPermissionConsent(healthDisclosureProvider);
+    } catch {
+      Alert.alert(
+        'Unable to record consent',
+        'Calorie Tracker could not record your health data choice. Health Connect was not opened.'
+      );
+      return;
+    }
+    healthDisclosureResolverRef.current?.(true);
+    healthDisclosureResolverRef.current = null;
+    setHealthDisclosureProvider(null);
+  }, [healthDisclosureProvider]);
+
   const handleGarminSync = useCallback(
     async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
       if (!(await canSwitchToHealthProvider('garmin'))) return;
@@ -800,6 +841,8 @@ export function SettingsScreen() {
             setGarminLastError(message);
             return;
           }
+
+          if (!(await requestHealthPermissionConsent('garmin'))) return;
 
           const granted = await healthService.requestPermissions();
           if (!granted) {
@@ -869,6 +912,7 @@ export function SettingsScreen() {
       importHealthBurnEntries,
       isGarminOAuthConfigured,
       promptGarminSignIn,
+      requestHealthPermissionConsent,
     ]
   );
 
@@ -882,6 +926,8 @@ export function SettingsScreen() {
       return;
     }
 
+    if (!(await requestHealthPermissionConsent('health_connect'))) return;
+
     const granted = await healthService.requestPermissions();
     if (!granted) {
       Alert.alert(
@@ -892,7 +938,7 @@ export function SettingsScreen() {
     }
     await activateHealthProvider('health_connect');
     setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
-  }, [activateHealthProvider, canSwitchToHealthProvider]);
+  }, [activateHealthProvider, canSwitchToHealthProvider, requestHealthPermissionConsent]);
 
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
@@ -2115,6 +2161,12 @@ export function SettingsScreen() {
           setCountryCodePreference(countryCode);
           setCountryPickerOpen(false);
         }}
+      />
+      <HealthPermissionDisclosureModal
+        provider={healthDisclosureProvider}
+        isDark={isDark}
+        onAccept={acceptHealthPermissionDisclosure}
+        onDismiss={dismissHealthPermissionDisclosure}
       />
     </SafeAreaView>
   );
