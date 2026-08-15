@@ -63,7 +63,7 @@
   <body>
     <main>
       <h1>Calorie Tracker Privacy Policy</h1>
-      <p><strong>Effective date:</strong> August 13, 2026</p>
+      <p><strong>Effective date:</strong> August 15, 2026</p>
 
       <p class="summary">
         Calorie Tracker is local-first. Core calorie tracking works without an account or app
@@ -116,22 +116,25 @@
       </p>
       <p>
         Health Connect data is read from the on-device Health Connect store. Imported burn entries
-        and their source details are stored in the Calorie Tracker database. They can also be in a
-        backup if you choose backup or sync. Health Connect data is used only to provide the
-        calorie-burn tracking and sync features visible in the app. It is not used for advertising,
-        credit decisions, data brokering, or unrelated profiling.
+        and their source details are stored locally in the Calorie Tracker database. They leave the
+        device only if you choose a JSON export or enable a backup such as Google Drive. Health
+        Connect data is used only to import calorie burn into your diary, adjust your remaining
+        calorie target, and provide the sync features visible in the app. It is not used for
+        advertising, credit decisions, data brokering, or unrelated profiling.
       </p>
       <p>
         After you connect and permit a health provider, Calorie Tracker can periodically read
-        current health data while the app is active, and you can request a sync from Settings. You
-        can stop future sync by disconnecting the provider in the app or revoking its permission.
+        current-day health data about every ten minutes while the app is active and when it becomes
+        active, and you can request a sync from Settings. You can stop future sync by disconnecting
+        the provider in the app or revoking its permission.
       </p>
       <p>
-        Garmin data can reach Calorie Tracker in either of two optional ways: through Health Connect
-        on your device, or through a direct Garmin connection when that connection is configured in
-        the app. A direct connection sends an OAuth authorization request to Garmin and uses the
-        resulting token to request daily calorie summaries and activity summaries from Garmin's
-        APIs. The app stores the resulting calorie and activity entries locally.
+        On Android, Garmin calorie data reaches Calorie Tracker through Health Connect. This does
+        not sign you in to Garmin or give Calorie Tracker direct access to your Garmin account. A
+        direct Garmin connection can be used only on another supported platform when that connection
+        is configured in the app. That connection sends an OAuth authorization request to Garmin and
+        uses the resulting token to request daily calorie summaries and activity summaries from
+        Garmin's APIs. The app stores the resulting calorie and activity entries locally.
       </p>
       <p>
         Calorie Tracker no longer connects directly to the Google Fit API or requests Google Fit
