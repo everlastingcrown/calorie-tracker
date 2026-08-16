@@ -62,6 +62,18 @@ AAB, and records the commit SHA, AAB SHA-256, version, version code, and workflo
 run in `android-candidate.json`. The AAB and metadata are retained as a workflow
 artifact for auditing, while the bundle itself is uploaded only to `internal`.
 
+Both candidate build jobs use `setup-gradle` enhanced caching. Manual dry builds
+and tag builds can restore and save Gradle User Home entries; pull-request builds
+remain read-only if that trigger is re-enabled. Enhanced caching keys exact
+entries by runner OS, job, workflow, and commit SHA, then restores compatible
+entries across the two candidate jobs. The commit SHA covers the checked-in
+Gradle wrapper source, Expo/app build configuration, config plugins, and npm
+dependency lockfile that deterministically produce the native project. Cache
+restore happens only after `expo prebuild --clean`: the generated `android/`
+project is recreated on every run and is never cached. A successful run's
+`Setup Gradle` job summary records restored and saved cache entries; rerunning
+the same immutable tag should report an exact cache match.
+
 Pull requests affecting the release path and manual dispatches of
 `release-android.yml` run an isolated dry build with a temporary key. Dry builds
 cannot access `play-internal`, signing secrets, OIDC credentials, or Play.
