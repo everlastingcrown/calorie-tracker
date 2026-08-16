@@ -306,18 +306,19 @@ test.describe('Settings preferences', () => {
       .click();
 
     await page.getByRole('button', { name: /use light theme/i }).click();
+    await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
+      'System (Dark)'
+    );
     await page.getByRole('button', { name: /use system theme/i }).click();
     await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
       'System (Dark)'
     );
 
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.reload();
     await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
       'System (Light)'
     );
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.reload();
     await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
       'System (Dark)'
     );
