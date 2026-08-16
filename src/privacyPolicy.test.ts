@@ -9,6 +9,11 @@ describe('Play Store privacy policy', () => {
     expect(PRIVACY_POLICY_URL).toBe('https://everlastingcrown.github.io/calorie-tracker/privacy/');
   });
 
+  it('publishes the board-approved privacy mailbox instead of a profile contact', () => {
+    expect(policy).toContain('mailto:everlasting.crown.developer@gmail.com');
+    expect(policy).not.toContain('href="https://github.com/everlastingcrown"');
+  });
+
   it.each([
     'Active Calories Burned',
     'Total Calories Burned',

@@ -42,14 +42,16 @@ release target commit and attaches it to the GitHub pre-release as
 the stable Pages URL remains the current user-facing policy. The release tag and
 commit also identify the exact source policy even while the repository is private.
 
-## Publication checklist and open decisions
+## Publication checklist
 
 The repository owner and Product Owner must complete these before publication:
 
 - approve the policy text and ensure it matches the Play Console Data safety and
   Health apps declarations;
-- confirm whether the public contact should remain the maintainer's GitHub profile
-  or be replaced with a monitored privacy email address;
+- use `everlasting.crown.developer@gmail.com` as the public privacy contact in the
+  policy, Play Console, and Health Connect / Health apps declaration;
+- verify the dedicated privacy mailbox forwards to or is monitored by an active
+  responder before every Play submission;
 - confirm GitHub Pages can serve this private repository publicly, or select the
   alternative public host described above; and
 - verify the live page after deployment and before each Play submission.
