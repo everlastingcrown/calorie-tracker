@@ -398,6 +398,13 @@ should therefore prefer 120 over 80 (the successful 120-row run demonstrates tha
 the statement and bind count), then confirm 120 with three clean, fixed-asset runs and a retained
 build/commit/manifest record before changing the documented baseline or setting a memory budget.
 
+FIT-1117 implements the measured 120-row configuration while retaining the 2,000-row normalization
+boundary, one prepared statement and bind buffer, the long-lived-connection transaction, incremental
+FTS triggers, and cancellation checks between SQLite batches. The required pre-merge gate is three
+clean frozen-Australia release-build runs using the procedure above, including post-commit and
+post-restart row-count, barcode, and FTS verification. Record the candidate commit and manifest with
+the run artifacts; do not merge if rollback, cancellation, FTS readiness, or memory behavior regresses.
+
 ## v3 vs v4 stage-dominance discrepancy (attributed)
 
 The same Australia asset (58,716 installed foods, dataset version `2.2.0+20260802T005635Z`, 40-row

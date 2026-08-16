@@ -135,8 +135,8 @@ describe('BrandedFoodDatabaseRepository', () => {
     );
   });
 
-  it('reduces native calls by inserting up to 40 foods per statement', async () => {
-    const foods = Array.from({ length: 41 }, (_, index) => ({
+  it('reduces native calls by inserting up to 120 foods per statement', async () => {
+    const foods = Array.from({ length: 121 }, (_, index) => ({
       ...food,
       id: `${food.id}-${index}`,
     }));
@@ -149,15 +149,15 @@ describe('BrandedFoodDatabaseRepository', () => {
 
     expect(db.prepareAsync).toHaveBeenCalledTimes(1);
     expect(foodUpsertStatement.executeAsync).toHaveBeenCalledTimes(2);
-    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(40 * 21);
-    expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(40 * 21);
+    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(120 * 21);
+    expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(120 * 21);
     expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toBe(
       foodUpsertStatement.executeAsync.mock.calls[1][0]
     );
     expect(executedParams[0][0]).toBe(`${food.id}-0`);
-    expect(executedParams[0][39 * 21]).toBe(`${food.id}-39`);
-    expect(executedParams[1][0]).toBe(`${food.id}-40`);
-    expect(executedParams[1][39 * 21]).toBe(`${food.id}-40`);
+    expect(executedParams[0][119 * 21]).toBe(`${food.id}-119`);
+    expect(executedParams[1][0]).toBe(`${food.id}-120`);
+    expect(executedParams[1][119 * 21]).toBe(`${food.id}-120`);
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -216,7 +216,7 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(onCommitCompleted).toHaveBeenCalledTimes(1);
     expect(diagnostics).toHaveBeenCalledWith({
       sqliteWritesMs: 14,
-      sqliteBatchSize: 40,
+      sqliteBatchSize: 120,
       sqliteBatchCount: 1,
       sqliteRowCount: 1,
       databaseSizeBeforeBytes: 8192,
@@ -227,7 +227,7 @@ describe('BrandedFoodDatabaseRepository', () => {
   });
 
   it('rolls back chunked ingestion when cancellation is requested between batches', async () => {
-    const foods = Array.from({ length: 41 }, (_, index) => ({
+    const foods = Array.from({ length: 121 }, (_, index) => ({
       ...food,
       id: `${food.id}-${index}`,
     }));
