@@ -519,6 +519,59 @@ SQLite writes are now the dominant measured stage again; any further throughput 
 target that path, while a controlled collection retaining the manifest, SHA256, host setup, and
 battery/charging metadata is still required before setting a formal performance or memory budget.
 
+## v6 Australia clean-install collection
+
+`benchmark-output/v6/midrange-debug-au-clean` records a further three-run Australia clean-install
+collection on 2026-08-16. The diagnostics identify the newer `off-au` dataset version
+`2.4.0+20260813T060508Z`: 3,769,713 compressed bytes and 59,175 installed foods. Each run used
+2,000-row normalization chunks and 40-row SQLite batches, completed successfully, committed all
+59,175 foods, and reported a successful first valid FTS search. The diagnostic records
+`declaredFoodCount: null`, so the declared count cannot be independently verified from this run
+folder.
+
+The three runs remained thermally unthrottled (`Thermal Status: 0` before and after each run). The
+folder does not retain the build commit, manifest/SHA256, benchmark host setup, battery/charging
+state, or a post-restart barcode/search check. It is therefore a useful three-run device observation,
+not a controlled replacement for the accepted baseline or a release-budget input.
+
+Median processing wall time was **28.027 s**. SQLite-only writes were **16.700 s (60%)**, remaining
+the largest measured processing stage; normalization was **7.616 s (27%)**. Peak sampled memory
+reached **606,266 KB PSS / 769,920 KB RSS**. The median post-install `dumpsys meminfo` snapshot was
+**477,949 KB PSS / 646,492 KB RSS**.
+
+| Run    | Total processing wall time | File read |   Checksum | Decompression | Normalization |   SQLite only | FTS search | Final UI refresh |
+| ------ | -------------------------: | --------: | ---------: | ------------: | ------------: | ------------: | ---------: | ---------------: |
+| 1      |              28,493.307 ms |  0.000 ms |  20.349 ms |    208.573 ms |  7,908.730 ms | 16,700.346 ms |   4.168 ms |       300.577 ms |
+| 2      |              27,999.494 ms |  0.000 ms | 205.978 ms |    211.807 ms |  7,615.962 ms | 16,445.532 ms |  17.015 ms |       268.991 ms |
+| 3      |              28,026.806 ms |  0.000 ms |  76.669 ms |    198.679 ms |  7,561.513 ms | 16,702.751 ms |  10.609 ms |       277.075 ms |
+| Median |              28,026.806 ms |  0.000 ms |  76.669 ms |    208.573 ms |  7,615.962 ms | 16,700.346 ms |  10.609 ms |       277.075 ms |
+
+Download was 1,174.336 / 503.826 / 810.061 ms for runs 1–3 and remains excluded from
+`totalProcessingMs`. The diagnostics do not emit separate JSON-parse or schema-validation durations,
+so no values are inferred for those stages.
+
+| Run              | DB bytes (before → after) | SQLite batches | Peak PSS / RSS (KB) | Post-install PSS / RSS (KB) |
+| ---------------- | ------------------------: | -------------: | ------------------: | --------------------------: |
+| 1                |    1,073,152 → 21,946,368 |          1,480 |   606,266 / 769,920 |           477,949 / 640,236 |
+| 2                |    1,089,536 → 21,958,656 |          1,480 |   562,755 / 733,720 |           475,923 / 646,492 |
+| 3                |    1,069,056 → 21,901,312 |          1,480 |   591,196 / 763,556 |           557,295 / 729,140 |
+| Median / maximum |    1,073,152 → 21,946,368 |          1,480 |   606,266 / 769,920 |           477,949 / 646,492 |
+
+### v5 comparison and implication
+
+The v6 asset contains 459 more foods (+0.8%) and is 37,572 bytes larger compressed (+1.0%) than
+v5. Its median processing time is 71 ms lower (−0.3%), while median normalization is 163 ms higher
+(+2.2%) and SQLite-only writes are 93 ms higher (+0.6%). These differences are within ordinary
+three-run device variation, particularly because the v6 folder does not preserve a commit or frozen
+asset/host metadata. The evidence supports that native-chunk serialization continues to avoid the v4
+normalization regression on the current asset; it does not establish a cross-build speedup.
+
+Relative to v5, v6's maximum sampled PSS/RSS is 13,094 / −368 KB (+2.2% / −0.0%), while its median
+post-install PSS/RSS is 35,727 / −43,504 KB (−7.0% / −6.3%). The post-install memory samples vary
+substantially between runs, so neither collection justifies a new memory budget. SQLite writes remain
+the appropriate throughput target; a controlled follow-up should retain the exact build commit,
+manifest SHA256, frozen-host configuration, battery/charging state, and post-restart verification.
+
 ## Food CRUD observations (informal)
 
 The acceptance criteria for this issue require CRUD add/edit/delete latency with the approximately
