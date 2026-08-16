@@ -83,6 +83,28 @@ describe('Android release workflow contracts', () => {
     expect(dryJob).not.toContain('ANDROID_UPLOAD_KEYSTORE_BASE64');
   });
 
+  it('restores and saves enhanced Gradle caches for reusable candidate builds', () => {
+    const dryJob = candidate.slice(
+      candidate.indexOf('  dry-build:'),
+      candidate.indexOf('  build-and-upload:')
+    );
+    const taggedJob = candidate.slice(candidate.indexOf('  build-and-upload:'));
+
+    for (const job of [dryJob, taggedJob]) {
+      expect(job).toContain('uses: gradle/actions/setup-gradle@v6');
+      expect(job).toContain('cache-provider: enhanced');
+      expect(job).toContain('gradle-home-cache-strict-match: false');
+      expect(job.indexOf('npx expo prebuild --platform android --clean')).toBeLessThan(
+        job.indexOf('uses: gradle/actions/setup-gradle@v6')
+      );
+      expect(job).not.toMatch(/actions\/cache[^\n]*gradle/i);
+    }
+
+    expect(dryJob).toContain("cache-read-only: ${{ github.event_name == 'pull_request' }}");
+    expect(taggedJob).toContain('cache-read-only: false');
+    expect(candidate.match(/--build-cache/g)).toHaveLength(2);
+  });
+
   it('uses OIDC and one application-wide mutation lock', () => {
     for (const workflow of [candidate, promotion]) {
       expect(workflow).toContain('id-token: write');
