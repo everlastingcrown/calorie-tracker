@@ -272,7 +272,7 @@ function executeImport(
 }
 
 export function SettingsScreen() {
-  const { isDark, resolvedTheme } = useResolvedTheme();
+  const { isDark, systemTheme } = useResolvedTheme();
   const googleOAuthConfig = getGoogleOAuthConfig();
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const microsoftOAuthConfig = getMicrosoftOAuthConfig();
@@ -1371,7 +1371,7 @@ export function SettingsScreen() {
               const selected = preferences.theme === option.value;
               const label =
                 option.value === 'system'
-                  ? `System (${resolvedTheme === 'dark' ? 'Dark' : 'Light'})`
+                  ? `System (${systemTheme === 'dark' ? 'Dark' : 'Light'})`
                   : option.label;
               const rounded =
                 index === 0
