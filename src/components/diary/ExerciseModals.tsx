@@ -6,6 +6,7 @@ import {
   modalKeyboardBackdropStyle,
   modalKeyboardSheetStyle,
 } from '@/components/ModalKeyboardView';
+import { FoodNameText } from '@/components/FoodNameText';
 import { EXERCISE_PRESETS, type ExercisePreset } from '@/utils/exerciseBurn';
 import { EXERCISE_DETAILS_SHEET_MAX_HEIGHT } from '@/utils/exerciseDetailsSheetLayout';
 import { formatEnergy } from '@/stores/preferencesStore';
@@ -188,9 +189,11 @@ export function ExerciseModals({
             style={[modalKeyboardSheetStyle, { maxHeight: EXERCISE_DETAILS_SHEET_MAX_HEIGHT }]}
           >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-            <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1">
-              {selectedBurnDetails?.entry.name ?? 'Exercise details'}
-            </Text>
+            <FoodNameText
+              name={selectedBurnDetails?.entry.name ?? 'Exercise details'}
+              className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
+              testID="exercise-details-name"
+            />
             <Text className="text-sm text-gray-400 mb-5">
               {selectedBurnDetails?.details.isSyncedTotal
                 ? 'TDEE offset calculation'

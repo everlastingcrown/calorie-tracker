@@ -3201,13 +3201,12 @@ export function DiaryScreenContent() {
                           }
                           accessibilityRole="button"
                         >
-                          <View className="flex-1 mr-3">
-                            <Text
+                          <View className="flex-1 mr-3" style={{ minWidth: 0 }}>
+                            <FoodNameText
+                              name={entry.name}
                               className="text-gray-900 dark:text-gray-50 font-medium"
-                              numberOfLines={1}
-                            >
-                              {entry.name}
-                            </Text>
+                              testID={`exercise-entry-name-${entry.id}`}
+                            />
                             <Text className="text-gray-400 text-xs mt-0.5">
                               {burnEntrySubtitle(entry, burnDetails)}
                               {isChild ? ' · Included in daily total' : ''}

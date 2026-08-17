@@ -3,6 +3,71 @@ import { readFile } from 'node:fs/promises';
 import { openExerciseFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie burn manual entry', () => {
+  test('wraps a long exercise description in the diary and details sheet', async ({ page }) => {
+    const longName =
+      '45 min easy jog with four 30 second hill sprints followed by a gentle stretching cooldown';
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript((name) => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: 'long-exercise-name',
+            name,
+            date,
+            durationMinutes: 60,
+            caloriesBurned: 420,
+            createdAt: `${date}T12:00:00.000Z`,
+            sourceType: 'synced_total_calories',
+            syncedAt: `${date}T12:00:00.000Z`,
+            sourceName: 'Health Connect',
+          },
+        ])
+      );
+    }, longName);
+
+    await page.goto('/');
+
+    const diaryName = page.getByTestId('exercise-entry-name-long-exercise-name');
+    await expect(diaryName).toHaveText(longName);
+    await expect(diaryName).not.toHaveCSS('text-overflow', 'ellipsis');
+    await expect
+      .poll(async () =>
+        diaryName.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getClientRects().length > 1;
+        })
+      )
+      .toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+        )
+      )
+      .toBe(true);
+
+    await page.getByRole('button', { name: `${longName} details` }).click();
+
+    const detailsName = page.getByTestId('exercise-details-name');
+    await expect(detailsName).toHaveText(longName);
+    await expect(detailsName).not.toHaveCSS('text-overflow', 'ellipsis');
+    await expect
+      .poll(async () =>
+        detailsName.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getClientRects().length > 1;
+        })
+      )
+      .toBe(true);
+  });
+
   test('logs exercise from a preset without reducing current calories', async ({ page }) => {
     await page.goto('/');
 
