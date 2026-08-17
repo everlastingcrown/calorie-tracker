@@ -10,6 +10,14 @@ export interface GoogleNativeAuthToken {
   accessToken: string;
 }
 
+function configureGoogleSignin(config: GoogleNativeAuthConfig, scopes: string[]): void {
+  GoogleSignin.configure({
+    scopes,
+    webClientId: config.webClientId,
+    iosClientId: config.iosClientId,
+  });
+}
+
 export async function signInWithGoogleNative(
   config: GoogleNativeAuthConfig,
   scopes: string[],
@@ -23,11 +31,7 @@ export async function signInWithGoogleNative(
     throw new Error('Google sign-in needs an iOS OAuth client ID.');
   }
 
-  GoogleSignin.configure({
-    scopes,
-    webClientId: config.webClientId,
-    iosClientId: config.iosClientId,
-  });
+  configureGoogleSignin(config, scopes);
 
   if (platform === 'android') {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -58,11 +62,7 @@ export async function getExistingGoogleNativeAccessToken(
 ): Promise<GoogleNativeAuthToken | null> {
   if (platform === 'web') return null;
 
-  GoogleSignin.configure({
-    scopes,
-    webClientId: config.webClientId,
-    iosClientId: config.iosClientId,
-  });
+  configureGoogleSignin(config, scopes);
 
   const currentUser = GoogleSignin.getCurrentUser();
   if (!currentUser) return null;
@@ -72,8 +72,14 @@ export async function getExistingGoogleNativeAccessToken(
 }
 
 export async function signOutGoogleNative(
+  config: GoogleNativeAuthConfig,
+  scopes: string[],
   platform: typeof Platform.OS = Platform.OS
 ): Promise<void> {
   if (platform === 'web') return;
+
+  // Native module state does not survive every app lifecycle transition. Configure the
+  // client on the disconnect path too so a cold-start sign-out can forget the account.
+  configureGoogleSignin(config, scopes);
   await GoogleSignin.signOut();
 }
