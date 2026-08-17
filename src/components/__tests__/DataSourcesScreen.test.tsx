@@ -616,13 +616,52 @@ describe('DataSourcesScreen', () => {
     });
   });
 
-  it('uses the failed install retry action when one is available', () => {
-    const onRetryDatabases = jest.fn();
-    const onRetryInstall = jest.fn();
+  it('renders each install failure beside its dataset with a local retry action', () => {
+    const onInstallDatabase = jest.fn();
     const screen = DataSourcesScreenContent({
       attributions: [],
       availableDatabases: brandedDatabases,
-      databaseError: 'Could not download United States database.',
+      databaseError: null,
+      databaseInstallErrors: {
+        'off-us:2026-06': 'Download timed out.',
+        'off-au:2026-06': 'Not enough storage.',
+      },
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      showAllDatabases: false,
+      userCountryCode: 'US',
+      onCancelInstall: jest.fn(),
+      onInstallDatabase,
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    const usError = findByTestID(screen, 'install-error-off-us-2026-06');
+    const auError = findByTestID(screen, 'install-error-off-au-2026-06');
+    const retry = findByAccessibilityLabel(
+      screen,
+      'Retry United States branded food database version 2026-06 install'
+    );
+
+    (retry?.props as { onPress: () => void }).onPress();
+
+    expect(normaliseText(collectText(usError).join(' '))).toContain(
+      'United States version 2026-06 failed to install Download timed out.'
+    );
+    expect(normaliseText(collectText(auError).join(' '))).toContain(
+      'Australia version 2026-06 failed to install Not enough storage.'
+    );
+    expect(onInstallDatabase).toHaveBeenCalledWith(brandedDatabases[0]);
+  });
+
+  it('keeps a failed alternate version visible when the country is collapsed', () => {
+    const alternateVersion = { ...brandedDatabases[0], version: '2026-05' };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [brandedDatabases[0], alternateVersion],
+      databaseError: null,
+      databaseInstallErrors: { 'off-us:2026-05': 'Checksum did not match.' },
       installedDatabases: [],
       installingDatabaseId: null,
       installProgress: null,
@@ -630,15 +669,16 @@ describe('DataSourcesScreen', () => {
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
       onRemoveDatabase: jest.fn(),
-      onRetryDatabases,
-      onRetryInstall,
+      onRetryDatabases: jest.fn(),
     });
-    const retry = findByAccessibilityLabel(screen, 'Retry branded food database install');
 
-    (retry?.props as { onPress: () => void }).onPress();
-
-    expect(onRetryInstall).toHaveBeenCalledTimes(1);
-    expect(onRetryDatabases).not.toHaveBeenCalled();
+    expect(findByTestID(screen, 'install-error-off-us-2026-05')).toBeTruthy();
+    expect(
+      findByAccessibilityLabel(
+        screen,
+        'Retry United States branded food database version 2026-05 install'
+      )
+    ).toBeTruthy();
   });
 
   it('renders record progress with a compact completed-download step', async () => {

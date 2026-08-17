@@ -229,6 +229,11 @@ test.describe('Data sources attribution', () => {
         }),
       })
     );
+    let australiaDownloadAttempts = 0;
+    await page.route('https://example.test/e2e-au-branded-foods.json', (route) => {
+      australiaDownloadAttempts += 1;
+      return route.abort('failed');
+    });
     const brandedVersion = {
       versionId: '2.0.0+20260610T000000Z',
       semver: '2.0.0',
@@ -352,6 +357,26 @@ test.describe('Data sources attribution', () => {
 
     await page
       .getByRole('button', {
+        name: `Download Australia branded food database version ${brandedVersion.versionId}`,
+      })
+      .click();
+    const australiaInstallError = page.getByTestId(
+      `install-error-off-au-${brandedVersion.versionId}`
+    );
+    await expect(australiaInstallError).toContainText(
+      `Australia version ${brandedVersion.versionId} failed to install`
+    );
+    const retryAustraliaInstall = page.getByRole('button', {
+      name: `Retry Australia branded food database version ${brandedVersion.versionId} install`,
+    });
+    await retryAustraliaInstall.click();
+    await expect.poll(() => australiaDownloadAttempts).toBe(2);
+    await page.getByLabel(/show all branded databases/i).click();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeVisible();
+    await expect(retryAustraliaInstall).toBeVisible();
+
+    await page
+      .getByRole('button', {
         name: `Download United States branded food database version ${brandedVersion.versionId}`,
       })
       .click();
@@ -368,11 +393,10 @@ test.describe('Data sources attribution', () => {
     ).toBeVisible();
     await expect(page.getByTestId('branded-database-tile-off-us')).toHaveCount(1);
 
-    await page.getByLabel(/show all branded databases/i).click();
     await expect(
       dataSourcesScreen.getByText('United States', { exact: true }).first()
     ).toBeVisible();
-    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeHidden();
+    await expect(dataSourcesScreen.getByText('Australia', { exact: true }).first()).toBeVisible();
     await page
       .getByRole('button', { name: /browse united states branded food database versions/i })
       .click();
