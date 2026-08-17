@@ -1049,8 +1049,8 @@ export function SettingsScreen() {
     await service.signOut();
     setDriveSignedIn(false);
     setDriveStatus(await service.getStatus());
-    await signOutGoogleNative();
-  }, []);
+    await signOutGoogleNative(googleOAuthConfig, GOOGLE_DRIVE_SCOPES);
+  }, [googleOAuthConfig]);
 
   const confirmDriveSignOut = useCallback(() => {
     confirmGoogleDriveDisconnect(() => {

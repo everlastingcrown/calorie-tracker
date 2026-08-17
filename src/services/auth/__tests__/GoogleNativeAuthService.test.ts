@@ -84,16 +84,36 @@ describe('GoogleNativeAuthService', () => {
   });
 
   it('clears the native Google account choice on sign-out', async () => {
-    mockedGoogleSignin.signOut.mockResolvedValue(null);
+    mockedGoogleSignin.signOut.mockImplementation(async () => {
+      if (mockedGoogleSignin.configure.mock.calls.length === 0) {
+        throw new Error('apiClient is null - call configure() first');
+      }
+      return null;
+    });
 
-    await expect(signOutGoogleNative('android')).resolves.toBeUndefined();
+    await expect(
+      signOutGoogleNative(
+        { webClientId: 'web-client.apps.googleusercontent.com' },
+        ['https://www.googleapis.com/auth/drive.appdata'],
+        'android'
+      )
+    ).resolves.toBeUndefined();
 
+    expect(mockedGoogleSignin.configure).toHaveBeenCalledWith({
+      scopes: ['https://www.googleapis.com/auth/drive.appdata'],
+      webClientId: 'web-client.apps.googleusercontent.com',
+      iosClientId: undefined,
+    });
     expect(mockedGoogleSignin.signOut).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.configure.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.signOut.mock.invocationCallOrder[0]
+    );
   });
 
   it('does not use native Google sign-out on web', async () => {
-    await expect(signOutGoogleNative('web')).resolves.toBeUndefined();
+    await expect(signOutGoogleNative({}, [], 'web')).resolves.toBeUndefined();
 
+    expect(mockedGoogleSignin.configure).not.toHaveBeenCalled();
     expect(mockedGoogleSignin.signOut).not.toHaveBeenCalled();
   });
 });
