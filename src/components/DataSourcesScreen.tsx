@@ -51,6 +51,7 @@ interface DataSourcesScreenContentProps {
   attributions: FoodSourceAttribution[];
   availableDatabases: BrandedFoodDatabaseManifestItem[];
   databaseError: string | null;
+  databaseInstallErrors?: Record<string, string>;
   installProgress: BrandedFoodDatabaseProgress | null;
   installedDatabases: InstalledFoodDatabase[];
   installingDatabaseId: string | null;
@@ -73,7 +74,6 @@ interface DataSourcesScreenContentProps {
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRemoveDatabase: (database: InstalledFoodDatabase) => void;
   onRetryDatabases: () => void;
-  onRetryInstall?: () => void;
   onSelectSeedVersion?: (version: FoodSeedVersion) => void;
   onToggleBrandedDatabaseVersions?: (databaseId: string) => void;
   onBrandedDatabaseVersionFilterChange?: (databaseId: string, filter: string) => void;
@@ -281,6 +281,7 @@ export function DataSourcesScreenContent({
   attributions = foodSourceAttributions,
   availableDatabases,
   databaseError,
+  databaseInstallErrors = {},
   installProgress,
   installedDatabases,
   installingDatabaseId,
@@ -303,7 +304,6 @@ export function DataSourcesScreenContent({
   onInstallDatabase,
   onRemoveDatabase,
   onRetryDatabases,
-  onRetryInstall,
   onSelectSeedVersion,
   onToggleBrandedDatabaseVersions,
   onBrandedDatabaseVersionFilterChange,
@@ -349,7 +349,10 @@ export function DataSourcesScreenContent({
       ? databaseGroups.filter(
           (group) =>
             normaliseCountryCode(group.countryCode) === normalisedUserCountryCode ||
-            installedById.has(group.id)
+            installedById.has(group.id) ||
+            group.versions.some(
+              (database) => databaseInstallErrors[brandedDatabaseOptionId(database)]
+            )
         )
       : databaseGroups;
 
@@ -613,12 +616,26 @@ export function DataSourcesScreenContent({
                     : newestFilteredVersions;
                 const sortedBoundedVersions =
                   versionSort === 'newest' ? boundedVersions : [...boundedVersions].reverse();
-                const visibleVersions =
+                const normallyVisibleVersions =
                   group.versions.length > 1 && !expanded
                     ? installed
                       ? []
                       : newestFilteredVersions.slice(0, 1)
                     : sortedBoundedVersions;
+                const failedVersions = group.versions.filter(
+                  (database) => databaseInstallErrors[brandedDatabaseOptionId(database)]
+                );
+                const visibleVersions = [
+                  ...normallyVisibleVersions,
+                  ...failedVersions.filter(
+                    (failedVersion) =>
+                      !normallyVisibleVersions.some(
+                        (visibleVersion) =>
+                          brandedDatabaseOptionId(visibleVersion) ===
+                          brandedDatabaseOptionId(failedVersion)
+                      )
+                  ),
+                ];
                 return (
                   <View
                     key={group.id}
@@ -758,6 +775,7 @@ export function DataSourcesScreenContent({
                       </View>
                     ) : null}
                     {visibleVersions.map((database) => {
+                      const installError = databaseInstallErrors[brandedDatabaseOptionId(database)];
                       const isInstalling =
                         installingDatabaseId === brandedDatabaseOptionId(database);
                       let progressLabel =
@@ -888,6 +906,41 @@ export function DataSourcesScreenContent({
                               {installed ? 'Use this version' : 'Download database'}
                             </Text>
                           </Pressable>
+                          {installError ? (
+                            <View
+                              className="rounded-xl border px-3 py-3 mt-2"
+                              style={{
+                                borderColor: isDark ? '#f87171' : '#fecaca',
+                                backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+                              }}
+                              accessibilityLiveRegion="assertive"
+                              accessibilityLabel={`${group.countryName} branded food database version ${database.version} install failed: ${installError}`}
+                              testID={`install-error-${database.id}-${database.version}`}
+                            >
+                              <Text className="text-sm font-semibold" style={{ color: '#dc2626' }}>
+                                {group.countryName} version {database.version} failed to install
+                              </Text>
+                              <Text className="text-sm mt-1 mb-2" style={{ color: '#dc2626' }}>
+                                {installError}
+                              </Text>
+                              <Pressable
+                                onPress={() => onInstallDatabase(database)}
+                                disabled={installingDatabaseId !== null}
+                                className="rounded-xl px-3 py-2 self-start border"
+                                style={{ borderColor: '#dc2626' }}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Retry ${group.countryName} branded food database version ${database.version} install`}
+                                accessibilityState={{ disabled: installingDatabaseId !== null }}
+                              >
+                                <Text
+                                  className="text-sm font-semibold"
+                                  style={{ color: '#dc2626' }}
+                                >
+                                  Retry install
+                                </Text>
+                              </Pressable>
+                            </View>
+                          ) : null}
                         </View>
                       );
                     })}
@@ -900,15 +953,11 @@ export function DataSourcesScreenContent({
                     {databaseError}
                   </Text>
                   <Pressable
-                    onPress={onRetryInstall ?? onRetryDatabases}
+                    onPress={onRetryDatabases}
                     className="rounded-xl px-3 py-2 self-start border"
                     style={{ borderColor: cardStyle.borderColor }}
                     accessibilityRole="button"
-                    accessibilityLabel={
-                      onRetryInstall
-                        ? 'Retry branded food database install'
-                        : 'Retry branded food database load'
-                    }
+                    accessibilityLabel="Retry branded food database load"
                   >
                     <Text className="text-sm font-semibold" style={{ color: labelColor }}>
                       Retry
@@ -1020,14 +1069,12 @@ export function DataSourcesScreen({
   const [installedDatabases, setInstalledDatabases] = useState<InstalledFoodDatabase[]>([]);
   const [loadingDatabases, setLoadingDatabases] = useState(true);
   const [databaseError, setDatabaseError] = useState<string | null>(null);
+  const [databaseInstallErrors, setDatabaseInstallErrors] = useState<Record<string, string>>({});
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const showSlowInstallMessage = useSlowInstallMessage(
     installingDatabaseId !== null,
     installProgress?.stage
-  );
-  const [failedDatabase, setFailedDatabase] = useState<BrandedFoodDatabaseManifestItem | null>(
-    null
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>([]);
@@ -1052,7 +1099,6 @@ export function DataSourcesScreen({
   const loadBrandedDatabases = useCallback(async () => {
     setLoadingDatabases(true);
     setDatabaseError(null);
-    setFailedDatabase(null);
     try {
       const [manifest, installed] = await Promise.all([
         service.fetchManifest(),
@@ -1117,7 +1163,11 @@ export function DataSourcesScreen({
     installAbortController.current = abortController;
     setInstallingDatabaseId(brandedDatabaseOptionId(database));
     setDatabaseError(null);
-    setFailedDatabase(null);
+    setDatabaseInstallErrors((errors) => {
+      const nextErrors = { ...errors };
+      delete nextErrors[brandedDatabaseOptionId(database)];
+      return nextErrors;
+    });
     setInstallProgress(null);
     try {
       await service.install(database, setInstallProgress, {
@@ -1129,8 +1179,11 @@ export function DataSourcesScreen({
       if (isBrandedFoodDatabaseInstallCancelledError(error)) {
         return;
       }
-      setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
-      setFailedDatabase(database);
+      setDatabaseInstallErrors((errors) => ({
+        ...errors,
+        [brandedDatabaseOptionId(database)]:
+          error instanceof Error ? error.message : 'Could not install database.',
+      }));
     } finally {
       if (installAbortController.current === abortController) {
         installAbortController.current = null;
@@ -1147,7 +1200,6 @@ export function DataSourcesScreen({
   const removeDatabase = (database: InstalledFoodDatabase) => {
     if (installAbortController.current) return;
     setDatabaseError(null);
-    setFailedDatabase(null);
     try {
       service.remove(database);
       refreshFoodLibraryAfterDatabaseInstall();
@@ -1162,6 +1214,7 @@ export function DataSourcesScreen({
       attributions={attributions}
       availableDatabases={availableDatabases}
       databaseError={databaseError}
+      databaseInstallErrors={databaseInstallErrors}
       installedDatabases={installedDatabases}
       installingDatabaseId={installingDatabaseId}
       showSlowInstallMessage={showSlowInstallMessage}
@@ -1204,7 +1257,6 @@ export function DataSourcesScreen({
         )
       }
       onRetryDatabases={() => void loadBrandedDatabases()}
-      onRetryInstall={failedDatabase ? () => void installDatabase(failedDatabase) : undefined}
       onSelectSeedVersion={(version) => {
         if (!isFoodSeedVersionSupported(version)) {
           setSeedVersionError(
