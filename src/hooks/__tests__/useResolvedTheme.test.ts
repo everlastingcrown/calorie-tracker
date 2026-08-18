@@ -1,4 +1,22 @@
-import { resolveSystemTheme, resolveThemePreference } from '../useResolvedTheme';
+import React from 'react';
+import {
+  resolveSystemTheme,
+  resolveThemePreference,
+  useResolvedThemeForPlatform,
+} from '../useResolvedTheme';
+
+const mockUseColorScheme = jest.fn<'light' | 'dark' | null, []>();
+const mockPreferences: { theme: 'system' | 'light' | 'dark' } = { theme: 'system' };
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockUseColorScheme(),
+}));
+
+jest.mock('@/stores/preferencesStore', () => ({
+  usePreferencesStore: (
+    selector: (state: { preferences: typeof mockPreferences }) => typeof mockPreferences
+  ) => selector({ preferences: mockPreferences }),
+}));
 
 describe('resolveThemePreference', () => {
   it('keeps explicit light and dark preferences unchanged', () => {
@@ -46,5 +64,100 @@ describe('resolveSystemTheme', () => {
 
   it('uses an independent device appearance source even under an explicit app theme', () => {
     expect(resolveSystemTheme('light', 'light', 'dark', 'light', true)).toBe('dark');
+  });
+});
+
+describe('useResolvedTheme platform behavior', () => {
+  const originalWindow = globalThis.window;
+  const onStoreChange = jest.fn();
+  let unsubscribe: (() => void) | undefined;
+
+  beforeEach(() => {
+    mockPreferences.theme = 'system';
+    mockUseColorScheme.mockReturnValue('dark');
+    onStoreChange.mockClear();
+    jest.spyOn(React, 'useSyncExternalStore').mockImplementation((subscribe, getSnapshot) => {
+      unsubscribe = subscribe(onStoreChange);
+      return getSnapshot();
+    });
+    jest.spyOn(React, 'useLayoutEffect').mockImplementation((effect) => {
+      effect();
+    });
+  });
+
+  afterEach(() => {
+    unsubscribe?.();
+    unsubscribe = undefined;
+    jest.restoreAllMocks();
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: originalWindow,
+    });
+  });
+
+  it('does not access matchMedia on Android when window exists without that API', () => {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: {},
+    });
+
+    const result = useResolvedThemeForPlatform('android');
+
+    expect(result.resolvedTheme).toBe('dark');
+    expect(result.systemTheme).toBe('dark');
+  });
+
+  it('reacts to web prefers-color-scheme changes', () => {
+    let matches = true;
+    let onChange: (() => void) | undefined;
+    const mediaQuery = {
+      get matches() {
+        return matches;
+      },
+      addEventListener: jest.fn((_event: string, listener: () => void) => {
+        onChange = listener;
+      }),
+      removeEventListener: jest.fn(),
+    };
+    const matchMedia = jest.fn(() => mediaQuery);
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: { matchMedia },
+    });
+
+    expect(useResolvedThemeForPlatform('web').systemTheme).toBe('dark');
+    expect(React.useSyncExternalStore).toHaveBeenCalled();
+    expect(matchMedia).toHaveBeenCalled();
+    expect(mediaQuery.addEventListener).toHaveBeenCalled();
+
+    matches = false;
+    onChange?.();
+
+    expect(onStoreChange).toHaveBeenCalledTimes(1);
+    expect(useResolvedThemeForPlatform('web').systemTheme).toBe('light');
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+  });
+
+  it('is safe during web SSR when window is unavailable', () => {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    const result = useResolvedThemeForPlatform('web');
+
+    expect(result.systemTheme).toBe('light');
+  });
+
+  it('keeps explicit Light and Dark preferences unchanged', () => {
+    mockPreferences.theme = 'light';
+    expect(useResolvedThemeForPlatform('android').resolvedTheme).toBe('light');
+
+    mockPreferences.theme = 'dark';
+    expect(useResolvedThemeForPlatform('android').resolvedTheme).toBe('dark');
   });
 });

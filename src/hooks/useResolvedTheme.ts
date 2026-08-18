@@ -12,21 +12,32 @@ let lastKnownSystemTheme: ResolvedTheme = 'light';
 let lastObservedThemePreference: ThemePreference | null = null;
 
 function readWebSystemTheme(): ResolvedTheme {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light';
 }
 
 function subscribeToWebSystemTheme(onStoreChange: () => void): () => void {
-  if (typeof window === 'undefined') return () => undefined;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => undefined;
+  }
 
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   mediaQuery.addEventListener('change', onStoreChange);
   return () => mediaQuery.removeEventListener('change', onStoreChange);
 }
 
-function useWebSystemTheme(): ResolvedTheme {
-  return React.useSyncExternalStore(subscribeToWebSystemTheme, readWebSystemTheme, () => 'light');
+const readLightTheme = (): ResolvedTheme => 'light';
+const subscribeToDisabledWebSystemTheme = (): (() => void) => () => undefined;
+
+function useWebSystemTheme(enabled: boolean): ResolvedTheme {
+  return React.useSyncExternalStore(
+    enabled ? subscribeToWebSystemTheme : subscribeToDisabledWebSystemTheme,
+    enabled ? readWebSystemTheme : readLightTheme,
+    readLightTheme
+  );
 }
 
 export function resolveThemePreference(
@@ -64,17 +75,17 @@ export function resolveSystemTheme(
   return systemFallback;
 }
 
-export function useResolvedTheme() {
+export function useResolvedThemeForPlatform(platformOS: string) {
   const colorScheme = useColorScheme();
-  const webSystemTheme = useWebSystemTheme();
+  const webSystemTheme = useWebSystemTheme(platformOS === 'web');
   const preferences = usePreferencesStore((state) => state.preferences);
-  const deviceColorScheme = Platform.OS === 'web' ? webSystemTheme : colorScheme;
+  const deviceColorScheme = platformOS === 'web' ? webSystemTheme : colorScheme;
   const systemTheme = resolveSystemTheme(
     preferences.theme,
     lastObservedThemePreference,
     deviceColorScheme,
     lastKnownSystemTheme,
-    Platform.OS === 'web'
+    platformOS === 'web'
   );
 
   React.useLayoutEffect(() => {
@@ -90,4 +101,8 @@ export function useResolvedTheme() {
   const isDark = resolvedTheme === 'dark';
 
   return { isDark, themePreference: preferences.theme, resolvedTheme, systemTheme };
+}
+
+export function useResolvedTheme() {
+  return useResolvedThemeForPlatform(Platform.OS);
 }
