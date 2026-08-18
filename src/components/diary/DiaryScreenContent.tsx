@@ -4690,9 +4690,12 @@ export function DiaryScreenContent() {
                   <Text className="text-center text-gray-500 dark:text-gray-400 text-sm">
                     Total:{' '}
                     {formatEnergy(
-                      eatAgainItems.reduce((sum, { entry, quantityStr, unit }) => {
-                        const qty = parseFloat(quantityStr);
-                        return sum + (isNaN(qty) ? 0 : servingCalories(entry.food, qty, unit));
+                      eatAgainItems.reduce((sum, item) => {
+                        const quantityG = adjustableMealItemToGrams(item);
+                        return (
+                          sum +
+                          (quantityG == null ? 0 : (item.food.caloriesPer100g * quantityG) / 100)
+                        );
                       }, 0),
                       units
                     )}
@@ -4912,8 +4915,11 @@ export function DiaryScreenContent() {
                     Total:{' '}
                     {formatEnergy(
                       logComboItems.reduce((sum, item) => {
-                        const qty = parseFloat(item.quantityStr);
-                        return sum + (isNaN(qty) ? 0 : servingCalories(item.food, qty, item.unit));
+                        const quantityG = adjustableMealItemToGrams(item);
+                        return (
+                          sum +
+                          (quantityG == null ? 0 : (item.food.caloriesPer100g * quantityG) / 100)
+                        );
                       }, 0),
                       units
                     )}
@@ -5052,15 +5058,27 @@ export function DiaryScreenContent() {
                           {availableServingUnitOptions(item.food).map((option, unitIdx) => (
                             <TouchableOpacity
                               key={option.key}
-                              onPress={() =>
+                              onPress={() => {
                                 setEditComboItems((prev) =>
                                   prev.map((prevItem, i) =>
                                     i === idx
-                                      ? convertAdjustableMealItemUnit(prevItem, option)
+                                      ? convertAdjustableMealItemUnit(
+                                          {
+                                            ...prevItem,
+                                            quantityStr:
+                                              editComboQuantityDrafts[idx] ?? prevItem.quantityStr,
+                                          },
+                                          option
+                                        )
                                       : prevItem
                                   )
-                                )
-                              }
+                                );
+                                setEditComboQuantityDrafts((drafts) => {
+                                  const nextDrafts = { ...drafts };
+                                  delete nextDrafts[idx];
+                                  return nextDrafts;
+                                });
+                              }}
                               className={`px-3 py-2 rounded-xl mb-2${unitIdx > 0 ? ' ml-2' : ''}${
                                 item.servingOptionKey === option.key
                                   ? ' bg-emerald-500'

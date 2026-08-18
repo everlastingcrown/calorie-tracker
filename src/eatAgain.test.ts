@@ -229,7 +229,8 @@ describe('selectGroupToRepeat', () => {
     const changed = selectEatAgainServingOption(item, options[1]);
     expect(changed.servingOptionKey).toBe(options[1].key);
     expect(options.filter((option) => option.key === changed.servingOptionKey)).toHaveLength(1);
-    expect(changed.quantityStr).toBe('0.5');
+    expect(changed.quantityStr).toBe('1');
+    expect(changed.gramsPerUnit).toBe(60);
   });
 
   it('keeps a zero-amount item available to include again', () => {

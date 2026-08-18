@@ -55,3 +55,34 @@ describe('toggleAdjustableMealItemIncluded', () => {
     expect(adjustableMealItemToGrams(restoredItem)).toBe(240);
   });
 });
+
+describe('convertAdjustableMealItemUnit', () => {
+  it('preserves the entered serving quantity and uses the selected serving weight', () => {
+    const portionFood: Food = {
+      ...food,
+      source: 'branded_database',
+      servingSizeG: 40,
+      servingUnit: 'serving',
+      servingWeightsG: { serving: 40 },
+      servingSizes: [
+        { description: '1 slice', grams: 40, quantity: 1, unit: 'serving' },
+        { description: '2 slices', grams: 80, quantity: 1, unit: 'serving' },
+      ],
+    };
+    const item = adjustableMealItemFromFood(portionFood, 40, 'serving', 1);
+    const twoSlices = availableServingUnitOptions(portionFood).find(
+      (option) => option.gramsPerUnit === 80
+    );
+
+    expect(twoSlices).toBeDefined();
+    const changed = convertAdjustableMealItemUnit({ ...item, quantityStr: '1.5' }, twoSlices!);
+
+    expect(changed).toMatchObject({
+      quantityStr: '1.5',
+      unit: 'serving',
+      servingOptionKey: twoSlices!.key,
+      gramsPerUnit: 80,
+    });
+    expect(adjustableMealItemToGrams(changed)).toBe(120);
+  });
+});
