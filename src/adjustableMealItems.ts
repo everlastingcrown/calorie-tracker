@@ -1,7 +1,6 @@
 import {
   availableServingUnitOptions,
   defaultServingInputString,
-  defaultServingQuantity,
   defaultServingUnit,
   formatServingQuantity,
   servingQuantityFromGrams,
@@ -16,6 +15,10 @@ export interface AdjustableMealItem {
   unit: ServingUnit;
   servingOptionKey: string;
   gramsPerUnit: number | null;
+  defaultQuantityStr: string;
+  defaultUnit: ServingUnit;
+  defaultServingOptionKey: string;
+  defaultGramsPerUnit: number | null;
 }
 
 export function adjustableMealItemFromFood(
@@ -55,12 +58,19 @@ export function adjustableMealItemFromFood(
               servingWeightsG: food.servingWeightsG,
             })
           : parseFloat(defaultServingInputString(food));
+  const quantityStr = formatServingQuantity(quantity);
+  const servingOptionKey = servingOption?.key ?? unit;
+  const resolvedGramsPerUnit = servingOption?.gramsPerUnit ?? null;
   return {
     food,
-    quantityStr: formatServingQuantity(quantity),
+    quantityStr,
     unit,
-    servingOptionKey: servingOption?.key ?? unit,
-    gramsPerUnit: servingOption?.gramsPerUnit ?? null,
+    servingOptionKey,
+    gramsPerUnit: resolvedGramsPerUnit,
+    defaultQuantityStr: quantityStr,
+    defaultUnit: unit,
+    defaultServingOptionKey: servingOptionKey,
+    defaultGramsPerUnit: resolvedGramsPerUnit,
   };
 }
 
@@ -122,9 +132,12 @@ export function convertAdjustableMealItemUnit<T extends AdjustableMealItem>(
 }
 
 export function toggleAdjustableMealItemIncluded<T extends AdjustableMealItem>(item: T): T {
+  if (item.quantityStr !== '0') return { ...item, quantityStr: '0' };
   return {
     ...item,
-    quantityStr:
-      item.quantityStr === '0' ? formatServingQuantity(defaultServingQuantity(item.food)) : '0',
+    quantityStr: item.defaultQuantityStr,
+    unit: item.defaultUnit,
+    servingOptionKey: item.defaultServingOptionKey,
+    gramsPerUnit: item.defaultGramsPerUnit,
   };
 }
