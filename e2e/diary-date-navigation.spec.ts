@@ -53,6 +53,44 @@ test.describe('Diary date navigation', () => {
     await expect(dateLabel).toHaveText('Today');
   });
 
+  test('switches days without animating the diary content', async ({ page }) => {
+    await page.goto('/');
+
+    const diaryContent = page.getByTestId('diary-day-content');
+    await expect(diaryContent).toHaveCSS('opacity', '1');
+    await expect(diaryContent).toHaveCSS('transform', 'none');
+
+    const [styleSamples] = await Promise.all([
+      diaryContent.evaluate(
+        (element) =>
+          new Promise<{ opacity: string; transform: string }[]>((resolve) => {
+            const samples: { opacity: string; transform: string }[] = [];
+            const startedAt = performance.now();
+
+            const sample = () => {
+              const style = window.getComputedStyle(element);
+              samples.push({ opacity: style.opacity, transform: style.transform });
+              if (performance.now() - startedAt < 220) {
+                requestAnimationFrame(sample);
+              } else {
+                resolve(samples);
+              }
+            };
+
+            requestAnimationFrame(sample);
+          })
+      ),
+      page.getByRole('button', { name: 'Previous day' }).click(),
+    ]);
+
+    await expect(page.getByTestId('diary-date-label')).toHaveText('Yesterday', {
+      timeout: DAY_SWITCH_TIMEOUT_MS,
+    });
+    expect(styleSamples).not.toHaveLength(0);
+    expect(styleSamples.every(({ opacity }) => opacity === '1')).toBe(true);
+    expect(styleSamples.every(({ transform }) => transform === 'none')).toBe(true);
+  });
+
   test('jumps to a picked date and keeps it after tab navigation', async ({ page }) => {
     await page.goto('/');
 

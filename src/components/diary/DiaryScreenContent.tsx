@@ -14,7 +14,6 @@ import {
   Keyboard,
   Platform,
   ActivityIndicator,
-  Animated,
   LayoutAnimation,
   PanResponder,
   useWindowDimensions,
@@ -412,8 +411,6 @@ export function DiaryScreenContent() {
   const [diaryLoading, setDiaryLoading] = useState(false);
   const [diaryLoadError, setDiaryLoadError] = useState<string | null>(null);
   const loadedDiaryDate = useRef<string | null>(null);
-  const dayTransitionOpacity = useMemo(() => new Animated.Value(1), []);
-  const dayTransitionTranslateX = useMemo(() => new Animated.Value(0), []);
   const [today, setToday] = useState(() => localDateString());
 
   // Auto-update today at midnight
@@ -2104,47 +2101,20 @@ export function DiaryScreenContent() {
     }
   }
 
-  const animateProgrammaticDayTransition = useCallback(
-    (offset: -1 | 1) => {
-      dayTransitionOpacity.stopAnimation();
-      dayTransitionTranslateX.stopAnimation();
-      dayTransitionOpacity.setValue(0.86);
-      dayTransitionTranslateX.setValue(offset > 0 ? 18 : -18);
-
-      Animated.parallel([
-        Animated.timing(dayTransitionOpacity, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-        Animated.timing(dayTransitionTranslateX, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    },
-    [dayTransitionOpacity, dayTransitionTranslateX]
-  );
-
   const navigateToAdjacentDate = useCallback(
     (offset: -1 | 1) => {
       const nextDate = dateOffset(selectedDate, offset);
 
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       navigateToDate(nextDate, { showLoading: false });
-      animateProgrammaticDayTransition(offset);
     },
-    [animateProgrammaticDayTransition, navigateToDate, selectedDate]
+    [navigateToDate, selectedDate]
   );
 
   const navigateBackToToday = useCallback(() => {
     if (selectedDate === today) return;
 
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     navigateToDate(today, { showLoading: false });
-    animateProgrammaticDayTransition(selectedDate < today ? 1 : -1);
-  }, [animateProgrammaticDayTransition, navigateToDate, selectedDate, today]);
+  }, [navigateToDate, selectedDate, today]);
 
   const openDatePicker = useCallback(() => {
     setShowDatePickerModal(true);
@@ -2155,12 +2125,10 @@ export function DiaryScreenContent() {
       setShowDatePickerModal(false);
       if (nextDate === selectedDate) return;
 
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       prefetchDiaryScreenData(nextDate);
       navigateToDate(nextDate, { showLoading: false });
-      animateProgrammaticDayTransition(nextDate > selectedDate ? 1 : -1);
     },
-    [animateProgrammaticDayTransition, navigateToDate, prefetchDiaryScreenData, selectedDate]
+    [navigateToDate, prefetchDiaryScreenData, selectedDate]
   );
 
   const moveDiarySummaryPage = useCallback((direction: -1 | 1) => {
@@ -2565,14 +2533,7 @@ export function DiaryScreenContent() {
       )}
 
       {/* Meal sections */}
-      <Animated.View
-        className="flex-1"
-        testID="diary-day-content"
-        style={{
-          opacity: dayTransitionOpacity,
-          transform: [{ translateX: dayTransitionTranslateX }],
-        }}
-      >
+      <View className="flex-1" testID="diary-day-content">
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
@@ -3233,7 +3194,7 @@ export function DiaryScreenContent() {
             )}
           </DiarySection>
         </ScrollView>
-      </Animated.View>
+      </View>
 
       {deletedDiaryEntryUndo && (
         <View
