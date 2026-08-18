@@ -294,6 +294,10 @@ test.describe('Meal templates', () => {
             servingUnit: 'serving',
             servingDescription: '1 bar (45 g)',
             servingWeightsG: { serving: 45 },
+            servingSizes: [
+              { description: '1 bar (45 g)', grams: 45, quantity: 1, unit: 'bar' },
+              { description: '2 bars (90 g)', grams: 90, quantity: 1, unit: 'bar' },
+            ],
             barcode: null,
             source: 'branded_database',
             countryCode: 'US',
@@ -340,11 +344,18 @@ test.describe('Meal templates', () => {
       page.getByRole('textbox', { name: /saved meal quantity for template protein bar/i })
     ).toHaveValue('0.5');
     await expect(page.getByText('Total: 90 kcal')).toBeVisible();
+    const quantity = page.getByRole('textbox', {
+      name: /saved meal quantity for template protein bar/i,
+    });
+    await quantity.fill('1.5');
+    await page.getByRole('button', { name: /saved meal quantity unit 2 bars/i }).click();
+    await expect(quantity).toHaveValue('1.5');
+    await expect(page.getByText('Total: 540 kcal')).toBeVisible();
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
-    await expect(page.getByText(/0.5 serving/).first()).toBeVisible();
-    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('90');
+    await expect(page.getByText(/1.5 serving/).first()).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('540');
   });
 
   test('allows individual item serving adjustments before logging a template', async ({ page }) => {
@@ -706,12 +717,15 @@ test.describe('Meal templates', () => {
     await expect(regularServing).toHaveAccessibleName(/1 regular bar, high, selected/i);
     await expect(miniServing).toHaveAccessibleName(/1 mini bar, high$/i);
 
-    await miniServing.click();
-    await expect(miniServing).toHaveAccessibleName(/1 mini bar, high, selected/i);
-    await expect(regularServing).toHaveAccessibleName(/1 regular bar, high$/i);
     await page
       .getByRole('textbox', { name: /meal item quantity for multi serving chocolate/i })
       .fill('2');
+    await miniServing.click();
+    await expect(miniServing).toHaveAccessibleName(/1 mini bar, high, selected/i);
+    await expect(regularServing).toHaveAccessibleName(/1 regular bar, high$/i);
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for multi serving chocolate/i })
+    ).toHaveValue('2');
     await page.getByRole('textbox', { name: /meal name input/i }).fill('Mini Chocolate');
     await page.getByRole('button', { name: /save meal/i }).click();
 

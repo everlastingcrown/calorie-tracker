@@ -105,8 +105,17 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
               <TouchableOpacity
                 key={option.key}
                 onPress={() => {
+                  const key = itemKey(item, index);
+                  const quantityStr = quantityDrafts[key] ?? item.quantityStr;
                   onQuantityDraftChange?.(index, null);
-                  updateItem(index, (current) => convertAdjustableMealItemUnit(current, option));
+                  updateItem(index, (current) =>
+                    convertAdjustableMealItemUnit({ ...current, quantityStr }, option)
+                  );
+                  setQuantityDrafts((drafts) => {
+                    const nextDrafts = { ...drafts };
+                    delete nextDrafts[key];
+                    return nextDrafts;
+                  });
                 }}
                 className={`px-3 py-2 rounded-xl mb-2${optionIndex > 0 ? ' ml-2' : ''}${
                   item.servingOptionKey === option.key

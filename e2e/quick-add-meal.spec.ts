@@ -101,17 +101,18 @@ test.describe('Quick Add Meal', () => {
     const twoSlices = page.getByRole('button', { name: /repeat quantity unit 2 slices/i });
     await expect(oneSlice).toHaveClass(/bg-emerald-500/);
     await expect(twoSlices).not.toHaveClass(/bg-emerald-500/);
-    await twoSlices.click();
-    await expect(oneSlice).not.toHaveClass(/bg-emerald-500/);
-    await expect(twoSlices).toHaveClass(/bg-emerald-500/);
     const toastQuantity = page.getByRole('textbox', {
       name: /repeat quantity for quick meal toast/i,
     });
-    await expect(toastQuantity).toHaveValue('0.5');
+    await toastQuantity.fill('1.5');
+    await twoSlices.click();
+    await expect(oneSlice).not.toHaveClass(/bg-emerald-500/);
+    await expect(twoSlices).toHaveClass(/bg-emerald-500/);
+    await expect(toastQuantity).toHaveValue('1.5');
+    await expect(page.getByText('Total: 570 kcal')).toBeVisible();
     await toastQuantity.click();
-    await toastQuantity.press('End');
-    await toastQuantity.press('Backspace');
-    await toastQuantity.press('Backspace');
+    await toastQuantity.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await toastQuantity.press('0');
     await expect(toastQuantity).toHaveValue('0');
     await expect(page.getByText(/not included · 0 servings/i)).not.toBeVisible();
     await toastQuantity.pressSequentially('.5');

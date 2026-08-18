@@ -102,29 +102,8 @@ export function convertAdjustableMealItemUnit<T extends AdjustableMealItem>(
   option: ServingUnitOption
 ): T {
   if (item.servingOptionKey === option.key) return item;
-  const currentQuantityG = adjustableMealItemToGrams(item);
-  if (currentQuantityG == null || currentQuantityG === 0) {
-    return {
-      ...item,
-      unit: option.unit,
-      servingOptionKey: option.key,
-      gramsPerUnit: option.gramsPerUnit ?? null,
-    };
-  }
   return {
     ...item,
-    quantityStr: formatServingQuantity(
-      option.gramsPerUnit != null
-        ? currentQuantityG / option.gramsPerUnit
-        : servingQuantityFromGrams({
-            foodName: item.food.name,
-            quantityG: currentQuantityG,
-            unit: option.unit,
-            servingSizeG: item.food.servingSizeG,
-            servingUnit: item.food.servingUnit,
-            servingWeightsG: item.food.servingWeightsG,
-          })
-    ),
     unit: option.unit,
     servingOptionKey: option.key,
     gramsPerUnit: option.gramsPerUnit ?? null,
