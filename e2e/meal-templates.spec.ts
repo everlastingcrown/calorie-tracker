@@ -534,9 +534,16 @@ test.describe('Meal templates', () => {
       .click();
     await page.getByRole('button', { name: /breakfast templates/i }).click();
     await page.getByRole('button', { name: /log gram breakfast to breakfast/i }).click();
+    const gramQuantityInput = page.getByRole('textbox', {
+      name: /saved meal quantity for template oats/i,
+    });
+    await page.getByRole('button', { name: /remove template oats from saved meal/i }).click();
+    await expect(gramQuantityInput).toHaveValue('0');
+    await page.getByRole('button', { name: /include template oats in saved meal/i }).click();
+    await expect(gramQuantityInput).toHaveValue('240');
     await expect(
-      page.getByRole('textbox', { name: /saved meal quantity for template oats/i })
-    ).toHaveValue('240');
+      page.getByRole('button', { name: /saved meal quantity unit g,.*selected/i })
+    ).toBeVisible();
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText(/240 g/).first()).toBeVisible();
