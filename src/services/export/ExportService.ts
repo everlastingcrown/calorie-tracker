@@ -62,6 +62,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
+  'mealTypeTimeBuckets',
   'favoriteFoodIds',
   'hiddenRecentFoodIds',
 ] as const;

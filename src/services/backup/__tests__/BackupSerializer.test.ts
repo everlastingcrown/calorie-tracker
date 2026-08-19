@@ -147,6 +147,9 @@ const fixture: ExportData = {
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'health_connect',
+    mealTypeTimeBuckets: JSON.stringify([
+      { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
+    ]),
     favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-1']),
     hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
   },

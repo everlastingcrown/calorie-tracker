@@ -92,6 +92,9 @@ const validV2Backup = {
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'health_connect',
+    mealTypeTimeBuckets: JSON.stringify([
+      { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
+    ]),
     favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-1']),
     hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     calorieTargetCalculatorDraft: JSON.stringify({ age: '35', weight: '80' }),
@@ -518,13 +521,18 @@ describe('ImportService', () => {
       );
     });
 
-    it('rejects malformed portable reminder, health-source, or food-list preferences', () => {
+    it('rejects malformed portable reminder, health-source, meal-bucket, or food-list preferences', () => {
       for (const appPreferences of [
         { mealReminderEnabled: 'yes' },
         { mealReminderTime: '25:00' },
         { preferredHealthSource: 'unknown_provider' },
         { showEatAgainSuggestions: 'sometimes' },
         { hiddenDiarySections: JSON.stringify(['lunch', 'unknown']) },
+        {
+          mealTypeTimeBuckets: JSON.stringify([
+            { startTime: '18:00', endTime: '17:00', mealType: 'dinner' },
+          ]),
+        },
         { favoriteFoodIds: 'not-json' },
         { hiddenRecentFoodIds: JSON.stringify(['valid-id', 42]) },
       ]) {

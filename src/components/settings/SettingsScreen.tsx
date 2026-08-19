@@ -50,6 +50,9 @@ import type { MacroTargetMode, Target } from '@/types';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
 import { formatHealthSyncStatus, formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
+import { MEAL_TYPES } from '@/eatAgain';
+import { MEAL_LABELS } from '@/components/diary/diaryScreenConstants';
+import { isValidMealTypeTimeBucket, type MealTypeTimeBucket } from '@/utils/mealTypeTimeBuckets';
 import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
 import {
   GoogleDriveSyncService,
@@ -339,6 +342,7 @@ export function SettingsScreen() {
     setShowEatAgainSuggestions,
     setMealReminderPreference,
     setPreferredHealthSource,
+    setMealTypeTimeBuckets,
   } = usePreferencesStore();
   const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
   const importHealthBurnEntries = useBurnStore((state) => state.importHealthBurnEntries);
@@ -358,6 +362,8 @@ export function SettingsScreen() {
   const fatInputValue = fatTargetOverride ?? currentMacroTargetInputs.fat;
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
+  const [mealBucketDrafts, setMealBucketDrafts] = useState<MealTypeTimeBucket[] | null>(null);
+  const displayedMealBuckets = mealBucketDrafts ?? preferences.mealTypeTimeBuckets;
 
   const storedReminderTime = parseStoredReminderTime(preferences.mealReminderTime);
   const [reminderEnabled, setReminderEnabled] = useState(false);
@@ -606,6 +612,26 @@ export function SettingsScreen() {
     if (reminderEnabled) {
       await scheduleDailyReminder(time);
     }
+  }
+
+  function updateMealBucketDraft(
+    index: number,
+    update: Partial<MealTypeTimeBucket>
+  ): MealTypeTimeBucket[] {
+    const next = displayedMealBuckets.map((bucket, bucketIndex) =>
+      bucketIndex === index ? { ...bucket, ...update } : bucket
+    );
+    setMealBucketDrafts(next);
+    return next;
+  }
+
+  function saveMealBuckets(buckets = displayedMealBuckets) {
+    if (!buckets.every(isValidMealTypeTimeBucket)) {
+      Alert.alert('Invalid time range', 'Use 24-hour times and make the end later than the start.');
+      return;
+    }
+    setMealTypeTimeBuckets(buckets);
+    setMealBucketDrafts(null);
   }
 
   const handleExport = useCallback(async () => {
@@ -1614,6 +1640,87 @@ export function SettingsScreen() {
             accessibilityLabel="Show Eat Again suggestions"
             isLast
           />
+        </View>
+
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={cardStyle}
+          testID="settings-meal-type-defaults-card"
+        >
+          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+            Automatic meal type
+          </Text>
+          <Text className="text-xs text-gray-400 mb-3">
+            New entries use the first matching local-time range. Times outside these ranges use
+            Snacks.
+          </Text>
+          {displayedMealBuckets.map((bucket, index) => (
+            <View
+              key={index}
+              className={index > 0 ? 'border-t pt-3 mt-3' : ''}
+              style={index > 0 ? { borderColor: cardStyle.borderColor } : undefined}
+            >
+              <View className="flex-row items-center mb-2">
+                <TextInput
+                  className="rounded-xl px-3 py-2 flex-1 text-center"
+                  style={inputStyle}
+                  value={bucket.startTime}
+                  onChangeText={(startTime) => updateMealBucketDraft(index, { startTime })}
+                  placeholder="08:00"
+                  placeholderTextColor="#9ca3af"
+                  maxLength={5}
+                  keyboardType="numbers-and-punctuation"
+                  accessibilityLabel={`Meal range ${index + 1} start time`}
+                />
+                <Text className="text-gray-400 mx-2">to</Text>
+                <TextInput
+                  className="rounded-xl px-3 py-2 flex-1 text-center"
+                  style={inputStyle}
+                  value={bucket.endTime}
+                  onChangeText={(endTime) => updateMealBucketDraft(index, { endTime })}
+                  placeholder="10:00"
+                  placeholderTextColor="#9ca3af"
+                  maxLength={5}
+                  keyboardType="numbers-and-punctuation"
+                  accessibilityLabel={`Meal range ${index + 1} end time`}
+                />
+                <Pressable
+                  onPress={() => saveMealBuckets()}
+                  className="bg-emerald-500 rounded-xl px-3 py-2 ml-2"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Save meal range ${index + 1}`}
+                >
+                  <Text className="text-white font-semibold">Save</Text>
+                </Pressable>
+              </View>
+              <View className="flex-row">
+                {MEAL_TYPES.map((mealType, mealIndex) => {
+                  const selected = bucket.mealType === mealType;
+                  return (
+                    <Pressable
+                      key={mealType}
+                      onPress={() => {
+                        const next = updateMealBucketDraft(index, { mealType });
+                        saveMealBuckets(next);
+                      }}
+                      className={`flex-1 rounded-lg py-2 items-center${mealIndex > 0 ? ' ml-1.5' : ''}`}
+                      style={{ backgroundColor: selected ? '#10b981' : inputStyle.backgroundColor }}
+                      accessibilityRole="button"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={`Meal range ${index + 1} ${MEAL_LABELS[mealType]}`}
+                    >
+                      <Text
+                        className="text-xs font-semibold"
+                        style={{ color: selected ? '#ffffff' : inputStyle.color }}
+                      >
+                        {MEAL_LABELS[mealType]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
         </View>
 
         {Platform.OS !== 'web' && (

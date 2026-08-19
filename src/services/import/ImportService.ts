@@ -20,6 +20,7 @@ import type {
   HealthSyncDetail,
 } from '@/types';
 import type { FoodReference, FoodReferenceSourceType } from '@/services/export/ExportService';
+import { isValidMealTypeTimeBucket } from '@/utils/mealTypeTimeBuckets';
 
 export type ImportMode = 'overwrite' | 'merge';
 
@@ -83,6 +84,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
+  'mealTypeTimeBuckets',
   'favoriteFoodIds',
   'hiddenRecentFoodIds',
 ] as const;
@@ -111,6 +113,16 @@ function isValidPortablePreference(
   if (key === 'mealReminderTime') return REMINDER_TIME_PATTERN.test(value);
   if (key === 'preferredHealthSource') {
     return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
+  }
+  if (key === 'mealTypeTimeBuckets') {
+    try {
+      const buckets: unknown = JSON.parse(value);
+      return (
+        Array.isArray(buckets) && buckets.length > 0 && buckets.every(isValidMealTypeTimeBucket)
+      );
+    } catch {
+      return false;
+    }
   }
   if (key === 'favoriteFoodIds' || key === 'hiddenRecentFoodIds') {
     try {

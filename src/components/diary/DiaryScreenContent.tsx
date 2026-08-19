@@ -103,6 +103,7 @@ import {
 import { rankSimilarFoods } from '@/utils/similarFoods';
 import { dateOffset, localDateString } from '@/utils/date';
 import { buildQuickAddFoods } from '@/utils/quickAddFoods';
+import { mealTypeForTime } from '@/utils/mealTypeTimeBuckets';
 import {
   getEntryMacroTotals,
   getComparableMacroTotals,
@@ -262,6 +263,7 @@ export function DiaryScreenContent() {
   const showEatAgainSuggestions = usePreferencesStore(
     (state) => state.preferences.showEatAgainSuggestions
   );
+  const mealTypeTimeBuckets = usePreferencesStore((state) => state.preferences.mealTypeTimeBuckets);
   const setDiarySectionCollapsed = usePreferencesStore((state) => state.setDiarySectionCollapsed);
   const addFoodTooltipDismissed = useAddFoodTooltipStore((state) => state.dismissed);
   const addFoodTooltipHydrated = useAddFoodTooltipStore((state) => state.hydrated);
@@ -987,8 +989,9 @@ export function DiaryScreenContent() {
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
   }
 
-  function openQuickAddModal(mealType: MealType = 'snack') {
-    setQuickForm((current) => ({ ...current, mealType }));
+  function openQuickAddModal(mealType?: MealType) {
+    const nextMealType = mealType ?? mealTypeForTime(new Date(), mealTypeTimeBuckets);
+    setQuickForm((current) => ({ ...current, mealType: nextMealType }));
     setShowQuickAddModal(true);
   }
 
@@ -1099,24 +1102,29 @@ export function DiaryScreenContent() {
     ]);
   }
 
-  const openFoodSearchModal = useCallback((mealType: MealType = 'breakfast') => {
-    setShowAddModal(false);
-    setSelectedLibraryFood(null);
-    setLibraryFoodQuantity(defaultServingInputString({ servingSizeG: null }));
-    setLibraryFoodUnit('g');
-    setLibraryFoodMealType(mealType);
-    setLibraryFoodQuery('');
-    setDebouncedLibraryFoodQuery('');
-    setLibraryFoodCategoryFilter(null);
-    setLibraryFoodSort('best');
-    setShowLibrarySortMenu(false);
-    setShowLibraryFilters(false);
-    setRevealedLibrarySourceFoodId(null);
-    setShowLibraryFoodModal(true);
-  }, []);
+  const openFoodSearchModal = useCallback(
+    (mealType?: MealType) => {
+      const nextMealType = mealType ?? mealTypeForTime(new Date(), mealTypeTimeBuckets);
+      setShowAddModal(false);
+      setSelectedLibraryFood(null);
+      setLibraryFoodQuantity(defaultServingInputString({ servingSizeG: null }));
+      setLibraryFoodUnit('g');
+      setLibraryFoodMealType(nextMealType);
+      setLibraryFoodQuery('');
+      setDebouncedLibraryFoodQuery('');
+      setLibraryFoodCategoryFilter(null);
+      setLibraryFoodSort('best');
+      setShowLibrarySortMenu(false);
+      setShowLibraryFilters(false);
+      setRevealedLibrarySourceFoodId(null);
+      setShowLibraryFoodModal(true);
+    },
+    [mealTypeTimeBuckets]
+  );
 
   function openManualFoodModal() {
     setShowLibraryFoodModal(false);
+    setForm((current) => ({ ...current, mealType: libraryFoodMealType }));
     setShowAddModal(true);
   }
 
@@ -3528,6 +3536,7 @@ export function DiaryScreenContent() {
                   onPress={() => setQuickForm((f) => ({ ...f, mealType: mt }))}
                   accessibilityRole="button"
                   accessibilityLabel={MEAL_LABELS[mt]}
+                  accessibilityState={{ checked: quickForm.mealType === mt }}
                   className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickForm.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
@@ -3726,6 +3735,9 @@ export function DiaryScreenContent() {
                 <TouchableOpacity
                   key={mt}
                   onPress={() => setForm((f) => ({ ...f, mealType: mt }))}
+                  accessibilityRole="button"
+                  accessibilityLabel={MEAL_LABELS[mt]}
+                  accessibilityState={{ checked: form.mealType === mt }}
                   className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${form.mealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
@@ -4060,6 +4072,7 @@ export function DiaryScreenContent() {
                       onPress={() => setLibraryFoodMealType(mt)}
                       accessibilityRole="button"
                       accessibilityLabel={MEAL_LABELS[mt]}
+                      accessibilityState={{ checked: libraryFoodMealType === mt }}
                       className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${libraryFoodMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text

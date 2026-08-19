@@ -168,6 +168,9 @@ describe('ExportService', () => {
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'health_connect',
+        mealTypeTimeBuckets: JSON.stringify([
+          { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
+        ]),
         favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
         hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
         calorieTargetCalculatorDraft: JSON.stringify({ age: '35', weight: '80' }),
@@ -183,6 +186,9 @@ describe('ExportService', () => {
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
       preferredHealthSource: 'health_connect',
+      mealTypeTimeBuckets: JSON.stringify([
+        { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
+      ]),
       hiddenDiarySections: JSON.stringify(['lunch']),
       showEatAgainSuggestions: 'false',
       favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
