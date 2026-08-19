@@ -10,6 +10,12 @@ test.describe('Diary library foods', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript((name) => {
       window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
+        })
+      );
+      window.localStorage.setItem(
         'calorie-tracker:foods',
         JSON.stringify([
           {
@@ -48,6 +54,14 @@ test.describe('Diary library foods', () => {
 
   test('opens the food library from a meal and logs the food to that meal', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
+        })
+      );
+    });
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();

@@ -6,8 +6,6 @@ import { clearWebDiaryEntriesForTests } from '../webDiaryEntries';
 const mockFoodRepository = {
   create: jest.fn(),
   delete: jest.fn(),
-  findAll: jest.fn(),
-  findAllIncludingQuickAdd: jest.fn(),
   findAllPortable: jest.fn(),
   findByBarcode: jest.fn(),
   findByIds: jest.fn(),
@@ -60,8 +58,6 @@ describe('foodStore library foods', () => {
     jest.clearAllMocks();
     installMockLocalStorage();
     globalThis.localStorage.clear();
-    mockFoodRepository.findAll.mockReturnValue([]);
-    mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([]);
     mockFoodRepository.findAllPortable.mockReturnValue([]);
     mockFoodRepository.findByBarcode.mockReturnValue(null);
     mockFoodRepository.findByIds.mockReturnValue([]);
@@ -81,7 +77,6 @@ describe('foodStore library foods', () => {
 
     expect(useFoodStore.getState().findFoodByBarcode('012345678905')).toBe(libraryFood);
     expect(mockFoodRepository.findByBarcode).toHaveBeenCalledWith('012345678905');
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
   });
 
   it('does not append quick-add foods to the in-memory food library', () => {
@@ -116,8 +111,6 @@ describe('foodStore library foods', () => {
     expect(useFoodStore.getState().foods).toEqual([libraryFood]);
     expect(useFoodStore.getState().allFoods).toEqual([libraryFood, quickAddFood]);
     expect(mockFoodRepository.findAllPortable).toHaveBeenCalledTimes(1);
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
   });
 
   it('keeps food CRUD bounded when a 600,000-row branded dataset is installed', () => {
@@ -129,13 +122,6 @@ describe('foodStore library foods', () => {
     // The large installed library remains behind repository search. Initial
     // hydration returns only the portable rows that mutations need to update.
     mockFoodRepository.findAllPortable.mockReturnValue([personalFood]);
-    mockFoodRepository.findAll.mockImplementation(() =>
-      Array.from({ length: 600_000 }, (_, index) => ({
-        ...food('branded_database'),
-        id: `branded-${index}`,
-      }))
-    );
-
     useFoodStore.getState().loadFoods();
     const startedAt = performance.now();
     useFoodStore.getState().addFood(addedFood);
@@ -144,8 +130,6 @@ describe('foodStore library foods', () => {
     const durationMs = performance.now() - startedAt;
 
     expect(durationMs).toBeLessThan(500);
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
     expect(useFoodStore.getState().foods).toEqual([updatedFood]);
     expect(useFoodStore.getState().allFoods).toEqual([updatedFood]);
     expect(mockFoodRepository.create).toHaveBeenCalledWith(addedFood);
@@ -175,8 +159,6 @@ describe('foodStore library foods', () => {
 
     expect(mockFoodRepository.findByIds).toHaveBeenCalledWith(['referenced']);
     expect(useFoodStore.getState().allFoods).toEqual([existingFood, referencedFood]);
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
   });
 
   it('returns only requested prompt foods without loading or changing the food cache', () => {
@@ -186,8 +168,6 @@ describe('foodStore library foods', () => {
 
     expect(useFoodStore.getState().getFoodsByIds(['referenced'])).toEqual([referencedFood]);
     expect(mockFoodRepository.findByIds).toHaveBeenCalledWith(['referenced']);
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
     expect(useFoodStore.getState().allFoods).toEqual([]);
   });
 
@@ -228,8 +208,6 @@ describe('foodStore library foods', () => {
     useFoodStore.getState().refreshUsageForFood(libraryFood.id);
 
     expect(mockFoodRepository.getUsageStat).toHaveBeenCalledWith(libraryFood.id);
-    expect(mockFoodRepository.findAll).not.toHaveBeenCalled();
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
     expect(mockFoodRepository.getUsageStats).not.toHaveBeenCalled();
     expect(mockFoodRepository.findFrequent).toHaveBeenCalledWith(undefined);
     expect(mockFoodRepository.findRecent).toHaveBeenCalledWith(undefined);

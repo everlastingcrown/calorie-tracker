@@ -234,22 +234,6 @@ export class FoodRepository {
     });
   }
 
-  findAll(): Food[] {
-    return withDatabaseErrorHandling('load foods', () => {
-      const rows = this.db.getAllSync<FoodRow>(
-        "SELECT * FROM foods WHERE source != 'quick_add' ORDER BY name ASC"
-      );
-      return rows.map(rowToFood);
-    });
-  }
-
-  findAllIncludingQuickAdd(): Food[] {
-    return withDatabaseErrorHandling('load foods', () => {
-      const rows = this.db.getAllSync<FoodRow>('SELECT * FROM foods ORDER BY name ASC');
-      return rows.map(rowToFood);
-    });
-  }
-
   findAllPortable(): Food[] {
     return withDatabaseErrorHandling('load portable foods', () => {
       const rows = this.db.getAllSync<FoodRow>(
