@@ -98,10 +98,8 @@ import {
   parseOptionalMacroTarget,
   parseRequiredMacroPercent,
 } from './settingsUtils';
-import {
-  recordHealthPermissionConsent,
-  type HealthPermissionDisclosureProvider,
-} from '@/services/health/HealthPermissionConsentStore';
+import type { HealthPermissionDisclosureProvider } from '@/services/health/HealthPermissionConsentStore';
+import { continueHealthPermissionDisclosure } from './healthPermissionDisclosureFlow';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
   'Syncs diary and exercise entries, custom and quick-add foods, references to installed food databases, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Bundled and branded food database content stays on this device. Device credentials, permissions, connection status, and notification schedules are not included.';
@@ -812,16 +810,9 @@ export function SettingsScreen() {
 
   const acceptHealthPermissionDisclosure = useCallback(async () => {
     if (!healthDisclosureProvider) return;
-    try {
-      await recordHealthPermissionConsent(healthDisclosureProvider);
-    } catch {
-      Alert.alert(
-        'Unable to record consent',
-        'Calorie Tracker could not record your health data choice. Health Connect was not opened.'
-      );
-      return;
-    }
-    healthDisclosureResolverRef.current?.(true);
+    await continueHealthPermissionDisclosure(healthDisclosureProvider, () => {
+      healthDisclosureResolverRef.current?.(true);
+    });
     healthDisclosureResolverRef.current = null;
     setHealthDisclosureProvider(null);
   }, [healthDisclosureProvider]);
