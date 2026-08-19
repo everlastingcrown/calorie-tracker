@@ -187,6 +187,7 @@ function streamedResponse(chunks: string[]): Response {
 function storage(): BrandedFoodDatabaseStorage & {
   install: jest.Mock;
   remove: jest.Mock;
+  rollbackInstall: jest.Mock;
   ingestedFoods: Food[];
   ingestedChunkSizes: number[];
 } {
@@ -202,8 +203,13 @@ function storage(): BrandedFoodDatabaseStorage & {
         processedItems += chunk.length;
         options?.onRowsProcessed?.(processedItems, options.totalItems);
       }
+      options?.throwIfCancelled?.();
+      options?.onCommitStarted?.();
+      options?.throwIfCancelled?.();
+      options?.onCommitCompleted?.();
     }),
     remove: jest.fn(),
+    rollbackInstall: jest.fn(),
     ingestedFoods,
     ingestedChunkSizes,
   };
@@ -939,38 +945,77 @@ describe('BrandedFoodDatabaseService', () => {
     );
   });
 
-  it.each(['downloading', 'validating', 'decompressing', 'parsing', 'installing'] as const)(
-    'cancels cleanly during the %s stage',
-    async (stage) => {
-      const repository = storage();
-      const abortController = new AbortController();
-      const service = new BrandedFoodDatabaseService({
-        fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
-        repository,
-        getAvailableStorageBytes: () => null,
-      });
+  it.each([
+    'downloading',
+    'validating',
+    'decompressing',
+    'parsing',
+    'installing',
+    'finalizing',
+  ] as const)('cancels cleanly during the %s stage', async (stage) => {
+    const repository = storage();
+    const abortController = new AbortController();
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+      getAvailableStorageBytes: () => null,
+    });
 
-      await expect(
-        service.install(
-          {
-            id: 'off-us',
-            countryCode: 'US',
-            countryName: 'United States',
-            version: '2026-06',
-            foodCount: 1,
-            url: 'https://example.com/us.json',
-            sha256: sha256Hex(databasePayload),
-            source: 'Open Food Facts',
-          },
-          (progress) => {
-            if (progress.stage === stage) abortController.abort();
-          },
-          { signal: abortController.signal }
-        )
-      ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
-      expect(repository.findInstalled()).toEqual([]);
-    }
-  );
+    await expect(
+      service.install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+        },
+        (progress) => {
+          if (progress.stage === stage) abortController.abort();
+        },
+        { signal: abortController.signal }
+      )
+    ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+    expect(repository.findInstalled()).toEqual([]);
+  });
+
+  it('removes a committed install when cancellation arrives during final refresh', async () => {
+    const abortController = new AbortController();
+    const repository = storage();
+    const finalizeAfterCommit = jest.fn(() => {
+      if (!abortController.signal.aborted) abortController.abort();
+    });
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+      getAvailableStorageBytes: () => null,
+    });
+
+    await expect(
+      service.install(
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+        },
+        undefined,
+        { signal: abortController.signal, finalizeAfterCommit }
+      )
+    ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+
+    expect(repository.rollbackInstall).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'off-us' })
+    );
+    expect(finalizeAfterCommit).toHaveBeenCalledTimes(2);
+  });
 
   it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
     setPlatformOS('ios');

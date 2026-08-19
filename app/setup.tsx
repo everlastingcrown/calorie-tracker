@@ -134,7 +134,7 @@ export default function SetupScreen() {
   const installProgressLabel = formatInstallProgressLabel(installProgress);
   const installProgressDetail = formatInstallProgressDetail(installProgress);
   const downloadComplete = isDownloadComplete(installProgress);
-  const isFinalizingInstall = installProgress?.stage === 'finalizing';
+  const isCancellingInstall = installProgress?.stage === 'cancelling';
   const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
   const showSlowInstallMessage = useSlowInstallMessage(installingDatabase, installProgress?.stage);
   const inputStyle = {
@@ -212,6 +212,8 @@ export default function SetupScreen() {
   }
 
   function cancelDatabaseInstall() {
+    if (!installAbortController.current) return;
+    setInstallProgress({ stage: 'cancelling' });
     installAbortController.current?.abort();
   }
 
@@ -386,19 +388,17 @@ export default function SetupScreen() {
                   ) : null}
                   <Pressable
                     onPress={cancelDatabaseInstall}
-                    disabled={isFinalizingInstall}
                     className="mt-4 rounded-lg border px-4 py-3 items-center"
                     style={{ borderColor: cardStyle.borderColor }}
                     accessibilityRole="button"
                     accessibilityLabel={
-                      isFinalizingInstall
-                        ? 'Onboarding branded database finishing installation'
+                      isCancellingInstall
+                        ? 'Cancelling onboarding branded database install'
                         : 'Cancel onboarding branded database install'
                     }
-                    accessibilityState={{ disabled: isFinalizingInstall }}
                   >
                     <Text className="font-semibold text-sm" style={{ color: labelColor }}>
-                      {isFinalizingInstall ? 'Finishing installation...' : 'Cancel'}
+                      {isCancellingInstall ? 'Cancelling...' : 'Cancel'}
                     </Text>
                   </Pressable>
                 </View>

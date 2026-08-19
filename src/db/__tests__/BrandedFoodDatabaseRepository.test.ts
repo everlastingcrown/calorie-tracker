@@ -252,7 +252,7 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 
-  it('enters a non-cancellable final commit stage only after the last cancellation check', async () => {
+  it('keeps cancellation active until the final transaction write completes', async () => {
     const events: string[] = [];
 
     await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
@@ -260,8 +260,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       onCommitStarted: () => events.push('commit-started'),
     });
 
-    expect(events.at(-2)).toBe('cancel-check');
-    expect(events.at(-1)).toBe('commit-started');
+    expect(events.slice(-3)).toEqual(['cancel-check', 'commit-started', 'cancel-check']);
   });
 
   it('removes orphaned metadata left without branded foods on launch', () => {
@@ -271,6 +270,21 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(db.runSync).toHaveBeenCalledWith(
       expect.stringContaining("foods.source = 'branded_database'")
     );
+  });
+
+  it('rolls back a committed install without deleting foods referenced by user history', () => {
+    new BrandedFoodDatabaseRepository(db).rollbackInstall(database);
+
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
+      [database.countryCode]
+    );
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('meal_combo_items'), [
+      database.countryCode,
+    ]);
+    expect(db.runSync).toHaveBeenCalledWith('DELETE FROM installed_food_databases WHERE id = ?', [
+      database.id,
+    ]);
   });
 
   it('does not write installed metadata when a later ingestion chunk is invalid', async () => {

@@ -109,6 +109,7 @@ export type BrandedFoodDatabaseProgressStage =
   | 'installing'
   | 'finalizing'
   | 'optimizing'
+  | 'cancelling'
   | 'complete';
 
 export interface BrandedFoodDatabaseProgress {
@@ -155,6 +156,7 @@ export interface BrandedFoodDatabaseStorage {
     options?: BrandedFoodDatabaseStorageInstallOptions
   ) => void | Promise<void>;
   remove: (database: InstalledFoodDatabase) => void;
+  rollbackInstall?: (database: InstalledFoodDatabase) => void;
 }
 
 interface DownloadBytesResult {
@@ -753,12 +755,12 @@ export class BrandedFoodDatabaseService {
     const releaseMutation = beginMutation();
     const abortController = new AbortController();
     const requestedSignal = options.signal;
-    let commitStarted = false;
     const forwardCancellation = () => {
-      if (!commitStarted) abortController.abort();
+      abortController.abort();
     };
     const temporaryFileUris = new Set<string>();
     const signal = abortController.signal;
+    let committedDatabase: InstalledFoodDatabase | null = null;
     let activeStage: BrandedFoodDatabaseDiagnosticStage = 'download';
     let diagnosticsReported = false;
     const diagnostics: BrandedFoodDatabaseInstallDiagnostics = {
@@ -1040,10 +1042,10 @@ export class BrandedFoodDatabaseService {
           });
         },
         onCommitStarted: () => {
-          commitStarted = true;
           onProgress?.({ stage: 'finalizing' });
         },
         onCommitCompleted: () => {
+          committedDatabase = installed;
           diagnostics.totalProcessingMs = this.nowMs() - processingStartedAt;
         },
         onDiagnostics: storageDiagnosticsEnabled
@@ -1059,15 +1061,24 @@ export class BrandedFoodDatabaseService {
             }
           : undefined,
       });
+      throwIfInstallCancelled(signal);
       diagnostics.totalProcessingMs ??= this.nowMs() - processingStartedAt;
       onProgress?.({ stage: 'optimizing' });
       await waitForNextFrame();
+      throwIfInstallCancelled(signal);
       await timeStage('finalUiRefresh', () => options.finalizeAfterCommit?.());
+      throwIfInstallCancelled(signal);
       onProgress?.({ stage: 'complete' });
       finishDiagnostics('complete');
       return installed;
     } catch (error) {
       const cancelled = isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted;
+      if (cancelled && committedDatabase) {
+        const repository = this.getRepository();
+        (repository.rollbackInstall ?? repository.remove).call(repository, committedDatabase);
+        committedDatabase = null;
+        await options.finalizeAfterCommit?.();
+      }
       finishDiagnostics(cancelled ? 'cancelled' : 'failed');
       if (cancelled && !isBrandedFoodDatabaseInstallCancelledError(error)) {
         throw new BrandedFoodDatabaseInstallCancelledError();

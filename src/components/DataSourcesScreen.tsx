@@ -791,7 +791,7 @@ export function DataSourcesScreenContent({
                         isInstalling && showInstallActivityIndicator(installProgress);
                       const progressDetail = formatInstallProgressDetail(installProgress);
                       const downloadComplete = isInstalling && isDownloadComplete(installProgress);
-                      const isFinalizing = isInstalling && installProgress?.stage === 'finalizing';
+                      const isCancelling = isInstalling && installProgress?.stage === 'cancelling';
                       return (
                         <View
                           key={`${database.id}:${database.version}`}
@@ -872,19 +872,17 @@ export function DataSourcesScreenContent({
                           {isInstalling ? (
                             <Pressable
                               onPress={onCancelInstall}
-                              disabled={isFinalizing}
                               className="rounded-xl px-3 py-2 mb-2 items-center border"
                               style={{ borderColor: cardStyle.borderColor }}
                               accessibilityRole="button"
                               accessibilityLabel={
-                                isFinalizing
-                                  ? `${group.countryName} branded food database finishing installation`
+                                isCancelling
+                                  ? `Cancelling ${group.countryName} branded food database install`
                                   : `Cancel ${group.countryName} branded food database install`
                               }
-                              accessibilityState={{ disabled: isFinalizing }}
                             >
                               <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                                {isFinalizing ? 'Finishing installation...' : 'Cancel'}
+                                {isCancelling ? 'Cancelling...' : 'Cancel'}
                               </Text>
                             </Pressable>
                           ) : null}
@@ -1194,6 +1192,8 @@ export function DataSourcesScreen({
   };
 
   const cancelInstallDatabase = () => {
+    if (!installAbortController.current) return;
+    setInstallProgress({ stage: 'cancelling' });
     installAbortController.current?.abort();
   };
 
