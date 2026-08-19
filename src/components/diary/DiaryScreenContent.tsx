@@ -2705,7 +2705,7 @@ export function DiaryScreenContent() {
                           </TouchableOpacity>
                           <FoodQualityIndicator
                             quality={food.quality}
-                            className="absolute -right-1 -top-1"
+                            className="absolute right-1 top-1"
                           />
                         </View>
                       );

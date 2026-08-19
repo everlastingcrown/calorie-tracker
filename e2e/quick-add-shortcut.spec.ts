@@ -76,8 +76,24 @@ test.describe('Quick-add food shortcut', () => {
     await expect(oatsShortcut).toBeVisible();
     await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
-    await expect(strip.getByRole('button', { name: 'High food data quality' })).toHaveText('H');
+    const highQualityIndicator = strip.getByRole('button', { name: 'High food data quality' });
+    await expect(highQualityIndicator).toHaveText('H');
     await expect(strip.getByRole('button', { name: 'Medium food data quality' })).toHaveText('M');
+
+    const [shortcutChipBounds, indicatorBounds] = await Promise.all([
+      highQualityIndicator.locator('..').boundingBox(),
+      highQualityIndicator.boundingBox(),
+    ]);
+    expect(shortcutChipBounds).not.toBeNull();
+    expect(indicatorBounds).not.toBeNull();
+    expect(indicatorBounds!.y).toBeGreaterThanOrEqual(shortcutChipBounds!.y);
+    expect(indicatorBounds!.x + indicatorBounds!.width).toBeLessThanOrEqual(
+      shortcutChipBounds!.x + shortcutChipBounds!.width
+    );
+    await expect(strip).toHaveScreenshot('diary-quick-add-quality-indicators.png');
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await highQualityIndicator.click();
 
     await oatsShortcut.click({ delay: 600 });
     const fullNameSheet = page.getByTestId('quick-add-full-food-name');
