@@ -1376,7 +1376,8 @@ export function DiaryScreenContent() {
               selectLibraryFood(food);
             }
           }}
-          className="px-2 py-2"
+          className="items-center justify-center px-0.5"
+          style={{ minWidth: 44, minHeight: 44 }}
           accessibilityRole="button"
           accessibilityLabel={
             savedFood
@@ -1384,7 +1385,11 @@ export function DiaryScreenContent() {
               : `Import ${food.name}`
           }
         >
-          <Text className="text-emerald-500 text-sm">{savedFood ? 'Quick Add' : 'Import'}</Text>
+          <View className="px-1 py-1" testID={`food-search-row-action-visual-${food.id}`}>
+            <Text className="text-emerald-500 text-xs font-medium">
+              {savedFood ? 'Quick Add' : 'Import'}
+            </Text>
+          </View>
         </TouchableOpacity>
         {options.canDismissRecent && (
           <TouchableOpacity
