@@ -10,6 +10,12 @@ test.describe('Diary library foods', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript((name) => {
       window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
+        })
+      );
+      window.localStorage.setItem(
         'calorie-tracker:foods',
         JSON.stringify([
           {

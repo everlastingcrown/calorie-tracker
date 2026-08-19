@@ -562,6 +562,14 @@ test.describe('Meal templates', () => {
 
   test('saves a diary meal as a template and logs edited item servings', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 640 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
+        })
+      );
+    });
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
