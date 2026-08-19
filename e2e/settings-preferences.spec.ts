@@ -8,6 +8,30 @@ function localDate(offsetDays: number): string {
 }
 
 test.describe('Settings preferences', () => {
+  test('edits and persists automatic meal-type ranges', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    await page.getByRole('textbox', { name: /meal range 1 start time/i }).fill('06:30');
+    await page.getByRole('textbox', { name: /meal range 1 end time/i }).fill('09:30');
+    await page.getByRole('button', { name: /meal range 1 lunch/i }).click();
+    await page.reload();
+
+    await expect(page.getByRole('textbox', { name: /meal range 1 start time/i })).toHaveValue(
+      '06:30'
+    );
+    await expect(page.getByRole('textbox', { name: /meal range 1 end time/i })).toHaveValue(
+      '09:30'
+    );
+    await expect(page.getByRole('button', { name: /meal range 1 lunch/i })).toHaveCSS(
+      'background-color',
+      'rgb(16, 185, 129)'
+    );
+  });
+
   test('groups settings into clear sections without duplicate data source links', async ({
     page,
   }) => {
@@ -164,6 +188,11 @@ test.describe('Settings preferences', () => {
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
+      mealTypeTimeBuckets: [
+        { startTime: '00:00', endTime: '10:00', mealType: 'breakfast' },
+        { startTime: '10:00', endTime: '14:00', mealType: 'lunch' },
+        { startTime: '17:00', endTime: '21:00', mealType: 'dinner' },
+      ],
     });
     expect(
       await page.evaluate(() => window.localStorage.getItem('calorie-tracker:usda-api-key'))

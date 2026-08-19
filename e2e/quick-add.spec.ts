@@ -6,6 +6,25 @@ function quickAddModal(page: import('@playwright/test').Page) {
 }
 
 test.describe('Quick Add Calories', () => {
+  test('uses the configured time bucket and still allows a one-tap override', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'dinner' }],
+        })
+      );
+    });
+    await page.goto('/');
+    await openQuickAddFromRadial(page);
+
+    const dinner = quickAddModal(page).getByRole('button', { name: /^dinner$/i });
+    const lunch = quickAddModal(page).getByRole('button', { name: /^lunch$/i });
+    await expect(dinner).toHaveClass(/bg-emerald-500/);
+    await lunch.click();
+    await expect(lunch).toHaveClass(/bg-emerald-500/);
+  });
+
   test('single add button exposes quick-add through the radial menu', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /add food to diary/i })).toBeVisible();

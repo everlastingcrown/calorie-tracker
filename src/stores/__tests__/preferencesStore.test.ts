@@ -57,6 +57,11 @@ describe('preferencesStore web persistence', () => {
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
+      mealTypeTimeBuckets: [
+        { startTime: '00:00', endTime: '10:00', mealType: 'breakfast' },
+        { startTime: '10:00', endTime: '14:00', mealType: 'lunch' },
+        { startTime: '17:00', endTime: '21:00', mealType: 'dinner' },
+      ],
     });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -72,6 +77,11 @@ describe('preferencesStore web persistence', () => {
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
+      mealTypeTimeBuckets: [
+        { startTime: '00:00', endTime: '10:00', mealType: 'breakfast' },
+        { startTime: '10:00', endTime: '14:00', mealType: 'lunch' },
+        { startTime: '17:00', endTime: '21:00', mealType: 'dinner' },
+      ],
     });
   });
 
@@ -114,6 +124,9 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setDiarySectionCollapsed('quick_add_foods', true);
     usePreferencesStore.getState().setDiarySectionVisible('lunch', false);
     usePreferencesStore.getState().setShowEatAgainSuggestions(false);
+    usePreferencesStore
+      .getState()
+      .setMealTypeTimeBuckets([{ startTime: '08:00', endTime: '11:00', mealType: 'snack' }]);
 
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
@@ -129,6 +142,7 @@ describe('preferencesStore web persistence', () => {
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
+      mealTypeTimeBuckets: [{ startTime: '08:00', endTime: '11:00', mealType: 'snack' }],
     });
 
     jest.resetModules();
@@ -147,6 +161,7 @@ describe('preferencesStore web persistence', () => {
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
+      mealTypeTimeBuckets: [{ startTime: '08:00', endTime: '11:00', mealType: 'snack' }],
     });
   });
 

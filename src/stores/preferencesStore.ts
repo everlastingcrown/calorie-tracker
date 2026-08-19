@@ -3,6 +3,11 @@ import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
 import { getDatabase } from '@/db/database';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
+import {
+  DEFAULT_MEAL_TYPE_TIME_BUCKETS,
+  normalizeMealTypeTimeBuckets,
+  type MealTypeTimeBucket,
+} from '@/utils/mealTypeTimeBuckets';
 
 export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
@@ -32,6 +37,7 @@ export interface AppPreferences {
   mealReminderEnabled: boolean;
   mealReminderTime: string;
   preferredHealthSource: HealthSourcePreference;
+  mealTypeTimeBuckets: MealTypeTimeBucket[];
 }
 
 interface PreferenceRow {
@@ -56,6 +62,7 @@ interface PreferencesState {
   setShowEatAgainSuggestions: (visible: boolean) => void;
   setMealReminderPreference: (enabled: boolean, time?: string) => void;
   setPreferredHealthSource: (source: HealthSourcePreference) => void;
+  setMealTypeTimeBuckets: (buckets: MealTypeTimeBucket[]) => void;
 }
 
 const WEB_STORAGE_KEY = 'app-preferences';
@@ -88,6 +95,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   mealReminderEnabled: false,
   mealReminderTime: '20:00',
   preferredHealthSource: null,
+  mealTypeTimeBuckets: DEFAULT_MEAL_TYPE_TIME_BUCKETS,
 };
 
 const REMINDER_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -191,6 +199,7 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
         : isHealthSourcePreference(raw?.preferredHealthSource)
           ? raw.preferredHealthSource
           : null,
+    mealTypeTimeBuckets: normalizeMealTypeTimeBuckets(raw?.mealTypeTimeBuckets),
   };
 }
 
@@ -264,6 +273,7 @@ function readPreferences(): AppPreferences {
   const mealReminderEnabled = readNativePreference('mealReminderEnabled');
   const mealReminderTime = readNativePreference('mealReminderTime');
   const preferredHealthSource = readNativePreference('preferredHealthSource');
+  const mealTypeTimeBuckets = readNativePreference('mealTypeTimeBuckets');
   const detectedCountryCode = countryCode.exists ? null : detectCountryCodeFromDeviceLocale();
   if (!countryCode.exists && detectedCountryCode) {
     writeNativePreference('countryCode', detectedCountryCode);
@@ -311,6 +321,14 @@ function readPreferences(): AppPreferences {
         : isHealthSourcePreference(preferredHealthSource)
           ? preferredHealthSource
           : null,
+    mealTypeTimeBuckets: (() => {
+      if (mealTypeTimeBuckets === null) return normalizeMealTypeTimeBuckets(null);
+      try {
+        return normalizeMealTypeTimeBuckets(JSON.parse(mealTypeTimeBuckets));
+      } catch {
+        return normalizeMealTypeTimeBuckets(null);
+      }
+    })(),
   };
 }
 
@@ -448,5 +466,14 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       writeNativePreference('preferredHealthSource', preferredHealthSource);
     }
     set({ preferences: { ...get().preferences, preferredHealthSource } });
+  },
+  setMealTypeTimeBuckets: (buckets) => {
+    const mealTypeTimeBuckets = normalizeMealTypeTimeBuckets(buckets);
+    if (shouldUseWebStorage()) {
+      writeWebPreferences({ ...readWebPreferences(), mealTypeTimeBuckets });
+    } else {
+      writeNativePreference('mealTypeTimeBuckets', JSON.stringify(mealTypeTimeBuckets));
+    }
+    set({ preferences: { ...get().preferences, mealTypeTimeBuckets } });
   },
 }));

@@ -34,6 +34,7 @@ import {
   usePreferencesStore,
   type UnitPreference,
 } from '@/stores/preferencesStore';
+import { mealTypeForTime } from '@/utils/mealTypeTimeBuckets';
 import { formatDatabaseErrorMessage } from '@/db/errors';
 import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSearchService';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
@@ -326,6 +327,7 @@ export default function SearchScreen() {
   const { loadSuggestionsForMeal } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
+  const mealTypeTimeBuckets = usePreferencesStore((state) => state.preferences.mealTypeTimeBuckets);
 
   const [query, setQuery] = useState('');
   const [foodResultLimit, setFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
@@ -514,7 +516,7 @@ export default function SearchScreen() {
 
   function openQuickAdd(food: Food) {
     setQuickAddFood(food);
-    setQuickAddMealType('breakfast');
+    setQuickAddMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
     setQuickAddUnit(defaultServingUnit(food));
     setQuickAddQuantity(defaultServingInputString(food));
   }
@@ -1207,6 +1209,9 @@ export default function SearchScreen() {
                 <TouchableOpacity
                   key={mt}
                   onPress={() => setQuickAddMealType(mt)}
+                  accessibilityRole="button"
+                  accessibilityLabel={MEAL_LABELS[mt]}
+                  accessibilityState={{ checked: quickAddMealType === mt }}
                   className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickAddMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text

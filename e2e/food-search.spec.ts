@@ -21,6 +21,43 @@ async function finishOnboardingWithSeedFoods(page: import('@playwright/test').Pa
 }
 
 test.describe('Diary food database search', () => {
+  test('preselects the configured meal type in the full add flow', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'dinner' }],
+        })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'automatic-meal-oats',
+            name: 'Automatic Meal Oats',
+            caloriesPer100g: 370,
+            proteinPer100g: 13,
+            carbsPer100g: 68,
+            fatPer100g: 7,
+            servingSizeG: 100,
+            servingQuantity: 100,
+            servingUnit: 'g',
+            servingDescription: '100 g',
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-08-19T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('automatic meal');
+    await page.getByRole('button', { name: /select automatic meal oats/i }).click();
+
+    await expect(page.getByRole('button', { name: /^dinner$/i })).toHaveClass(/bg-emerald-500/);
+  });
+
   test('removes the standalone Search tab', async ({ page }) => {
     await page.goto('/');
 
