@@ -1,0 +1,11 @@
+<resources>
+  <color name="widget_background">#1F2937</color>
+  <color name="widget_border">#374151</color>
+  <color name="widget_current">#10B981</color>
+  <color name="widget_target_text">#E5E7EB</color>
+  <color name="widget_muted_text">#9CA3AF</color>
+  <color name="widget_within_target">#10B981</color>
+  <color name="widget_under_target">#374151</color>
+  <color name="widget_hatch">#4B5563</color>
+  <color name="widget_over_target">#6366F1</color>
+</resources>

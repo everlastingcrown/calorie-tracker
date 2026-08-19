@@ -56,23 +56,26 @@ describe('CalorieWidget native SQL', () => {
     expect(providerSource).toContain('SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0))');
   });
 
-  it('shows diary intake as the primary count and uses exercise for budget progress', () => {
+  it('shows only the diary current and exercise-adjusted target values', () => {
     const providerSource = readProjectFile(
       'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
     );
+    const layout = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/layout/calorie_widget.xml'
+    );
 
     expect(providerSource).toContain(
-      'views.setTextViewText(R.id.widget_calories, "${stats.intake.calories} kcal")'
+      'views.setTextViewText(R.id.widget_calories, stats.intakeCalories.toString())'
     );
-    expect(providerSource).toContain('it + exerciseAdjustment');
+    expect(providerSource).toContain('it + burnCalories.coerceAtLeast(0)');
     expect(providerSource).toContain(
       'readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories)'
     );
-    expect(providerSource).toContain('intake.calories.coerceAtLeast(0).toDouble() / it');
-    expect(providerSource).toContain('" after exercise"');
-    expect(providerSource).not.toContain(
-      'views.setTextViewText(R.id.widget_calories, "${stats.netCalories} kcal")'
-    );
+    expect(layout).toContain('android:id="@+id/widget_calories"');
+    expect(layout).toContain('android:id="@+id/widget_target"');
+    expect(layout).not.toContain('widget_status');
+    expect(layout).not.toContain('widget_macros');
+    expect(layout).not.toContain('widget_add_button');
   });
 
   it('matches the diary interpolation and rounding for synced total calories', () => {
@@ -80,15 +83,90 @@ describe('CalorieWidget native SQL', () => {
       'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
     );
 
-    expect(providerSource).toContain('val rawCalories = cursor.getDouble(0).roundToInt()');
-    expect(providerSource).toContain(
-      'rawCalories - interpolatedTargetCalories(targetCalories, today, syncedAt)'
-    );
+    expect(providerSource).toContain('calories = cursor.getDouble(0).roundToInt()');
+    expect(providerSource).toContain('(entry.calories - interpolatedTargetCalories(');
     expect(providerSource).toContain(').coerceAtLeast(0)');
     expect(providerSource).toContain(
       'val ratio = ((sync - start).toDouble() / (end - start).toDouble()).coerceIn(0.0, 1.0)'
     );
     expect(providerSource).toContain('add(Calendar.DAY_OF_MONTH, 1)');
     expect(providerSource).toContain('(targetCalories * ratio).roundToInt()');
+  });
+
+  it('does not double count an active-calorie child of a synced provider total', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(providerSource).toContain('entry.isSyncedActiveChildOf(entries)');
+    expect(providerSource).toContain('sourceType != "synced_active_calories"');
+    expect(providerSource).toContain('candidate.sourceType == "synced_total_calories"');
+    expect(providerSource).toContain('candidate.sourceName.trim().equals(sourceName.trim()');
+  });
+
+  it('uses the diary bar colors and treatments for under and over target', () => {
+    const colors = readProjectFile('modules/calorie-widget/android/src/main/res/values/colors.xml');
+    const progressLayout = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/layout/calorie_widget_progress.xml'
+    );
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(colors).toContain('<color name="widget_within_target">#10B981</color>');
+    expect(colors).toContain('<color name="widget_under_target">#E5E7EB</color>');
+    expect(colors).toContain('<color name="widget_over_target">#818CF8</color>');
+    expect(progressLayout).toContain('@string/widget_hatch_texture');
+    expect(progressLayout).toContain('android:id="@+id/widget_progress_under"');
+    expect(progressLayout).toContain('android:id="@+id/widget_progress_over"');
+    expect(providerSource).toContain('val barMaximum: Int = if (isOverTarget) intakeCalories');
+    expect(providerSource).toContain('val barProgress: Int = if (isOverTarget) adjustedTarget');
+  });
+
+  it('switches between aligned small and large layouts when resized', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+    const widgetInfo = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/xml/calorie_widget_info.xml'
+    );
+    const smallLayout = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/layout/calorie_widget_small.xml'
+    );
+
+    expect(providerSource).toContain('override fun onAppWidgetOptionsChanged');
+    expect(providerSource).toContain('R.layout.calorie_widget_small');
+    expect(providerSource).toContain('R.layout.calorie_widget');
+    expect(widgetInfo).toContain('android:targetCellWidth="2"');
+    expect(widgetInfo).toContain('android:previewLayout="@layout/calorie_widget"');
+    expect(smallLayout).toContain('android:id="@+id/widget_calories"');
+    expect(smallLayout).toContain('android:id="@+id/widget_target"');
+    expect(smallLayout).toContain('@layout/calorie_widget_progress');
+  });
+
+  it('opens the diary and refreshes at Android’s minimum periodic cadence', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+    const widgetInfo = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/xml/calorie_widget_info.xml'
+    );
+
+    expect(providerSource).toContain('Uri.parse("calorie-tracker:///")');
+    expect(providerSource).not.toContain('quickAdd=1');
+    expect(widgetInfo).toContain('android:updatePeriodMillis="1800000"');
+  });
+
+  it('falls back across databases that predate optional health columns', () => {
+    const providerSource = readProjectFile(
+      'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
+    );
+
+    expect(providerSource).toContain('tableHasColumn(db, "targets", "maintenance_calories")');
+    expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "source_type")');
+    expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "synced_at")');
+    expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "source_name")');
+    expect(providerSource).toContain('catch (_: Exception)');
+    expect(providerSource).toContain('WidgetStats()');
   });
 });

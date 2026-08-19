@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import java.io.File
 import java.text.SimpleDateFormat
@@ -26,6 +28,15 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     appWidgetIds.forEach { updateWidgetAsync(context, appWidgetManager, it) }
   }
 
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: Bundle
+  ) {
+    updateWidgetAsync(context, appWidgetManager, appWidgetId)
+  }
+
   override fun onReceive(context: Context, intent: Intent) {
     super.onReceive(context, intent)
     if (intent.action == ACTION_REFRESH) {
@@ -39,6 +50,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
     private const val EXTRA_DATABASE_PATH = "databasePath"
     private const val PREFS_NAME = "calorie_widget"
     private const val PREF_DATABASE_PATH = "databasePath"
+    private const val COMPACT_WIDTH_DP = 220
     private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val DATE_TIME_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
     private val ISO_FORMATTER = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US)
@@ -83,15 +95,38 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       databasePath: String? = null
     ) {
       val stats = readTodayStats(context, databasePath)
-      val views = RemoteViews(context.packageName, R.layout.calorie_widget)
+      val minWidth = appWidgetManager.getAppWidgetOptions(appWidgetId)
+        .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+      val layout = if (minWidth < COMPACT_WIDTH_DP) {
+        R.layout.calorie_widget_small
+      } else {
+        R.layout.calorie_widget
+      }
+      val views = RemoteViews(context.packageName, layout)
 
-      views.setTextViewText(R.id.widget_calories, "${stats.intake.calories} kcal")
-      views.setTextViewText(R.id.widget_target, stats.targetText)
-      views.setTextViewText(R.id.widget_status, stats.statusText)
-      views.setTextViewText(R.id.widget_macros, stats.macroText)
-      views.setProgressBar(R.id.widget_progress, 100, stats.progressPercent, false)
-      views.setOnClickPendingIntent(R.id.widget_root, openAddFoodIntent(context))
-      views.setOnClickPendingIntent(R.id.widget_add_button, openAddFoodIntent(context))
+      views.setTextViewText(R.id.widget_calories, stats.intakeCalories.toString())
+      views.setTextViewText(R.id.widget_target, stats.adjustedTarget?.toString() ?: "—")
+      views.setViewVisibility(
+        R.id.widget_under_bar,
+        if (stats.isOverTarget) View.GONE else View.VISIBLE
+      )
+      views.setViewVisibility(
+        R.id.widget_progress_over,
+        if (stats.isOverTarget) View.VISIBLE else View.GONE
+      )
+      views.setProgressBar(
+        R.id.widget_progress_under,
+        stats.barMaximum,
+        stats.barProgress,
+        false
+      )
+      views.setProgressBar(
+        R.id.widget_progress_over,
+        stats.barMaximum,
+        stats.barProgress,
+        false
+      )
+      views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(context))
 
       appWidgetManager.updateAppWidget(appWidgetId, views)
     }
@@ -104,90 +139,118 @@ class CalorieWidgetProvider : AppWidgetProvider() {
 
       return try {
         SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-          val intake = db.rawQuery(
-            """
-              SELECT
-                COALESCE(SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0)), 0),
-                COALESCE(SUM(f.protein_per_100g * d.quantity_g / 100.0), 0),
-                COALESCE(SUM(f.carbs_per_100g * d.quantity_g / 100.0), 0),
-                COALESCE(SUM(f.fat_per_100g * d.quantity_g / 100.0), 0)
-              FROM diary_entries d
-              INNER JOIN foods f ON f.id = d.food_id
-              WHERE d.date = ?
-            """.trimIndent(),
-            arrayOf(today)
-          ).use { cursor ->
-            if (cursor.moveToFirst()) {
-              IntakeStats(
-                calories = cursor.getDouble(0).roundToInt(),
-                protein = cursor.getDouble(1),
-                carbs = cursor.getDouble(2),
-                fat = cursor.getDouble(3)
-              )
-            } else {
-              IntakeStats()
-            }
-          }
-
-          val target = db.rawQuery(
-            """
-              SELECT calories, maintenance_calories, protein_g, carbs_g, fat_g
-              FROM targets
-              WHERE effective_from <= ?
-              ORDER BY effective_from DESC, rowid DESC
-              LIMIT 1
-            """.trimIndent(),
-            arrayOf(today)
-          ).use { cursor ->
-            if (cursor.moveToFirst()) {
-              TargetStats(
-                calories = cursor.getDouble(0).roundToInt(),
-                maintenanceCalories = if (cursor.isNull(1)) null else cursor.getDouble(1).roundToInt(),
-                protein = if (cursor.isNull(2)) null else cursor.getDouble(2),
-                carbs = if (cursor.isNull(3)) null else cursor.getDouble(3),
-                fat = if (cursor.isNull(4)) null else cursor.getDouble(4)
-              )
-            } else {
-              null
-            }
-          }
-
+          val intakeCalories = readIntakeCalories(db, today)
+          val target = readTarget(db, today)
           WidgetStats(
-            intake,
+            intakeCalories,
             readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories),
-            target
+            target?.calories
           )
         }
       } catch (_: Exception) {
+        // Older or partially migrated app databases must leave a useful widget shell, not crash.
         WidgetStats()
       }
     }
 
-    private fun readBurnCalories(db: SQLiteDatabase, today: String, targetCalories: Int?): Int {
-      var total = 0.0
+    private fun readIntakeCalories(db: SQLiteDatabase, today: String): Int =
       db.rawQuery(
         """
-          SELECT calories_burned, source_type, synced_at, created_at
+          SELECT COALESCE(SUM(ROUND(f.calories_per_100g * d.quantity_g / 100.0)), 0)
+          FROM diary_entries d
+          INNER JOIN foods f ON f.id = d.food_id
+          WHERE d.date = ?
+        """.trimIndent(),
+        arrayOf(today)
+      ).use { cursor ->
+        if (cursor.moveToFirst()) cursor.getDouble(0).roundToInt() else 0
+      }
+
+    private fun readTarget(db: SQLiteDatabase, today: String): TargetStats? {
+      if (!tableExists(db, "targets")) return null
+      val maintenanceExpression =
+        if (tableHasColumn(db, "targets", "maintenance_calories")) "maintenance_calories" else "NULL"
+
+      return db.rawQuery(
+        """
+          SELECT calories, $maintenanceExpression
+          FROM targets
+          WHERE effective_from <= ?
+          ORDER BY effective_from DESC, rowid DESC
+          LIMIT 1
+        """.trimIndent(),
+        arrayOf(today)
+      ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        TargetStats(
+          calories = cursor.getDouble(0).roundToInt(),
+          maintenanceCalories = if (cursor.isNull(1)) null else cursor.getDouble(1).roundToInt()
+        )
+      }
+    }
+
+    private fun readBurnCalories(db: SQLiteDatabase, today: String, targetCalories: Int?): Int {
+      if (!tableExists(db, "burn_entries")) return 0
+      val sourceTypeExpression =
+        if (tableHasColumn(db, "burn_entries", "source_type")) "source_type" else "'manual'"
+      val syncedAtExpression =
+        if (tableHasColumn(db, "burn_entries", "synced_at")) "synced_at" else "NULL"
+      val sourceNameExpression =
+        if (tableHasColumn(db, "burn_entries", "source_name")) "source_name" else "NULL"
+
+      val entries = db.rawQuery(
+        """
+          SELECT calories_burned, $sourceTypeExpression, $syncedAtExpression, created_at, $sourceNameExpression
           FROM burn_entries
           WHERE date = ?
         """.trimIndent(),
         arrayOf(today)
       ).use { cursor ->
-        while (cursor.moveToNext()) {
-          val rawCalories = cursor.getDouble(0).roundToInt()
-          val sourceType = cursor.getString(1)
-          if (sourceType == "synced_total_calories" && targetCalories != null && targetCalories > 0) {
-            val syncedAt = if (cursor.isNull(2)) cursor.getString(3) else cursor.getString(2)
-            total += (
-              rawCalories - interpolatedTargetCalories(targetCalories, today, syncedAt)
-            ).coerceAtLeast(0)
-          } else {
-            total += rawCalories
+        buildList {
+          while (cursor.moveToNext()) {
+            add(
+              BurnStats(
+                calories = cursor.getDouble(0).roundToInt(),
+                sourceType = cursor.getString(1),
+                syncedAt = if (cursor.isNull(2)) null else cursor.getString(2),
+                createdAt = cursor.getString(3),
+                sourceName = if (cursor.isNull(4)) null else cursor.getString(4)
+              )
+            )
           }
         }
       }
-      return total.roundToInt()
+
+      return entries.sumOf { entry ->
+        if (entry.isSyncedActiveChildOf(entries)) {
+          0
+        } else if (
+          entry.sourceType == "synced_total_calories" && targetCalories != null && targetCalories > 0
+        ) {
+          (entry.calories - interpolatedTargetCalories(
+            targetCalories,
+            today,
+            entry.syncedAt ?: entry.createdAt
+          )).coerceAtLeast(0)
+        } else {
+          entry.calories
+        }
+      }
     }
+
+    private fun tableExists(db: SQLiteDatabase, table: String): Boolean =
+      db.rawQuery(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+        arrayOf(table)
+      ).use { it.moveToFirst() }
+
+    private fun tableHasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+      db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+        val nameIndex = cursor.getColumnIndex("name")
+        var found = false
+        while (cursor.moveToNext() && !found) found = cursor.getString(nameIndex) == column
+        found
+      }
 
     private fun interpolatedTargetCalories(
       targetCalories: Int,
@@ -227,8 +290,8 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         .firstOrNull { it.exists() }
     }
 
-    private fun openAddFoodIntent(context: Context): PendingIntent {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("calorie-tracker:///?quickAdd=1")).apply {
+    private fun openDiaryIntent(context: Context): PendingIntent {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("calorie-tracker:///")).apply {
         setPackage(context.packageName)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
       }
@@ -243,63 +306,36 @@ class CalorieWidgetProvider : AppWidgetProvider() {
   }
 }
 
-private data class IntakeStats(
-  val calories: Int = 0,
-  val protein: Double = 0.0,
-  val carbs: Double = 0.0,
-  val fat: Double = 0.0
-)
-
 private data class TargetStats(
   val calories: Int,
-  val maintenanceCalories: Int?,
-  val protein: Double?,
-  val carbs: Double?,
-  val fat: Double?
+  val maintenanceCalories: Int?
 )
 
-private data class WidgetStats(
-  val intake: IntakeStats = IntakeStats(),
-  val burnCalories: Int = 0,
-  val target: TargetStats? = null
+private data class BurnStats(
+  val calories: Int,
+  val sourceType: String,
+  val syncedAt: String?,
+  val createdAt: String,
+  val sourceName: String?
 ) {
-  private val exerciseAdjustment: Int = burnCalories.coerceAtLeast(0)
-  private val adjustedBudget: Int? =
-    target?.calories?.takeIf { it > 0 }?.let { it + exerciseAdjustment }
-
-  val progressPercent: Int =
-    adjustedBudget
-      ?.let { ((intake.calories.coerceAtLeast(0).toDouble() / it) * 100).roundToInt().coerceIn(0, 100) }
-      ?: 0
-
-  val targetText: String =
-    target?.let {
-      val budgetText =
-        if (exerciseAdjustment > 0) "$adjustedBudget kcal adjusted budget" else "${it.calories} kcal target"
-      "${intake.calories.coerceAtLeast(0)} / $budgetText"
-    } ?: "No target set"
-
-  val statusText: String =
-    target?.let {
-      val budget = adjustedBudget ?: it.calories
-      val remaining = budget - intake.calories.coerceAtLeast(0)
-      val suffix = if (exerciseAdjustment > 0) " after exercise" else ""
-      if (remaining >= 0) "$remaining kcal remaining$suffix" else "${kotlin.math.abs(remaining)} kcal over"
-    } ?: "${intake.calories} kcal intake - $burnCalories burned"
-
-  val macroText: String =
-    listOf(
-      macroText("P", intake.protein, target?.protein),
-      macroText("C", intake.carbs, target?.carbs),
-      macroText("F", intake.fat, target?.fat)
-    ).joinToString("  ")
-
-  private fun macroText(label: String, value: Double, targetValue: Double?): String {
-    val roundedValue = value.roundToInt()
-    return if (targetValue != null) {
-      "$label $roundedValue/${targetValue.roundToInt()}g"
-    } else {
-      "$label ${roundedValue}g"
+  fun isSyncedActiveChildOf(entries: List<BurnStats>): Boolean {
+    if (sourceType != "synced_active_calories" || sourceName.isNullOrBlank()) return false
+    return entries.any { candidate ->
+      candidate.sourceType == "synced_total_calories" &&
+        !candidate.sourceName.isNullOrBlank() &&
+        candidate.sourceName.trim().equals(sourceName.trim(), ignoreCase = true)
     }
   }
+}
+
+private data class WidgetStats(
+  val intakeCalories: Int = 0,
+  val burnCalories: Int = 0,
+  val targetCalories: Int? = null
+) {
+  val adjustedTarget: Int? =
+    targetCalories?.takeIf { it > 0 }?.let { it + burnCalories.coerceAtLeast(0) }
+  val isOverTarget: Boolean = adjustedTarget?.let { intakeCalories > it } ?: false
+  val barMaximum: Int = if (isOverTarget) intakeCalories.coerceAtLeast(1) else adjustedTarget ?: 1
+  val barProgress: Int = if (isOverTarget) adjustedTarget ?: 0 else intakeCalories.coerceAtLeast(0)
 }
