@@ -388,7 +388,23 @@ test.describe('Diary food database search', () => {
     await page.getByRole('textbox', { name: /search food databases/i }).fill('quick add oats');
 
     await expect(page.getByText(/1 cup · high/i)).toBeVisible();
-    await page.getByRole('button', { name: /quick add quick add oats, 1 cup/i }).click();
+    const quickAddButton = page.getByRole('button', {
+      name: /quick add quick add oats, 1 cup/i,
+    });
+    const quickAddVisual = page.getByTestId('food-search-row-action-visual-quick-add-oats');
+    const [touchTarget, visualButton] = await Promise.all([
+      quickAddButton.boundingBox(),
+      quickAddVisual.boundingBox(),
+    ]);
+
+    expect(touchTarget?.width).toBeGreaterThanOrEqual(44);
+    expect(touchTarget?.height).toBeGreaterThanOrEqual(44);
+    expect(visualButton?.width).toBeLessThan(touchTarget?.width ?? 0);
+    expect(visualButton?.height).toBeLessThan(touchTarget?.height ?? 0);
+    expect(visualButton?.width).toBeLessThanOrEqual(64);
+    expect(visualButton?.height).toBeLessThanOrEqual(28);
+
+    await quickAddButton.click();
 
     await expect(page.getByRole('button', { name: /edit quick add oats diary/i })).toBeVisible();
     await expect
