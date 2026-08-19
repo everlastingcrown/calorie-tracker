@@ -2683,7 +2683,6 @@ export function DiaryScreenContent() {
                             activeOpacity={0.6}
                             accessibilityRole="button"
                             accessibilityLabel={`Quick-add ${food.name}`}
-                            accessibilityHint="Long press to show the full food name"
                           >
                             <FoodNameText
                               name={food.name}
