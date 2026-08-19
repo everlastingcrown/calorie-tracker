@@ -1,7 +1,6 @@
 import { ExportService } from '../ExportService';
 
 const mockFoodRepository = {
-  findAllIncludingQuickAdd: jest.fn(),
   findAllPortable: jest.fn(),
   findByIds: jest.fn(),
 };
@@ -49,20 +48,6 @@ jest.mock('@/db/repositories/MealComboRepository', () => ({
 describe('ExportService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockFoodRepository.findAllIncludingQuickAdd.mockReturnValue([
-      {
-        id: 'quick-food',
-        name: 'Quick add',
-        caloriesPer100g: 250,
-        proteinPer100g: 0,
-        carbsPer100g: 0,
-        fatPer100g: 0,
-        servingSizeG: null,
-        barcode: null,
-        source: 'quick_add',
-        createdAt: '2026-05-22T00:00:00.000Z',
-      },
-    ]);
     mockFoodRepository.findAllPortable.mockReturnValue([
       {
         id: 'custom-food',
@@ -106,7 +91,6 @@ describe('ExportService', () => {
 
     expect(mockFoodRepository.findAllPortable).toHaveBeenCalled();
     expect(data.foods).toEqual(mockFoodRepository.findAllPortable.mock.results[0].value);
-    expect(mockFoodRepository.findAllIncludingQuickAdd).not.toHaveBeenCalled();
   });
 
   it('exports database foods as source references instead of full records', () => {

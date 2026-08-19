@@ -144,40 +144,6 @@ describe('FoodRepository', () => {
     });
   });
 
-  describe('findAll', () => {
-    it('returns library food records mapped to Food objects', () => {
-      (mockDb.getAllSync as jest.Mock).mockReturnValue([
-        {
-          id: mockFood.id,
-          name: mockFood.name,
-          calories_per_100g: mockFood.caloriesPer100g,
-          protein_per_100g: mockFood.proteinPer100g,
-          carbs_per_100g: mockFood.carbsPer100g,
-          fat_per_100g: mockFood.fatPer100g,
-          serving_size_g: mockFood.servingSizeG,
-          serving_quantity: mockFood.servingQuantity,
-          serving_unit: mockFood.servingUnit,
-          serving_description: mockFood.servingDescription,
-          serving_weights_g: JSON.stringify(mockFood.servingWeightsG),
-          barcode: mockFood.barcode,
-          source: mockFood.source,
-          country_code: mockFood.countryCode,
-          brand_name: mockFood.brandName,
-          image_url: mockFood.imageUrl,
-          license: mockFood.license,
-          source_updated_at: mockFood.sourceUpdatedAt,
-          created_at: mockFood.createdAt,
-        },
-      ]);
-      const results = repo.findAll();
-      expect(mockDb.getAllSync).toHaveBeenCalledWith(
-        expect.stringContaining("source != 'quick_add'")
-      );
-      expect(results).toHaveLength(1);
-      expect(results[0]).toEqual(mockFood);
-    });
-  });
-
   describe('findByIds', () => {
     it('loads only the requested food rows', () => {
       (mockDb.getAllSync as jest.Mock).mockReturnValue([
@@ -216,39 +182,6 @@ describe('FoodRepository', () => {
     it('does not query the database when no ids are requested', () => {
       expect(repo.findByIds([])).toEqual([]);
       expect(mockDb.getAllSync).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('findAllIncludingQuickAdd', () => {
-    it('returns all food records without filtering quick-add foods', () => {
-      (mockDb.getAllSync as jest.Mock).mockReturnValue([
-        {
-          id: mockFood.id,
-          name: mockFood.name,
-          calories_per_100g: mockFood.caloriesPer100g,
-          protein_per_100g: mockFood.proteinPer100g,
-          carbs_per_100g: mockFood.carbsPer100g,
-          fat_per_100g: mockFood.fatPer100g,
-          serving_size_g: mockFood.servingSizeG,
-          serving_quantity: mockFood.servingQuantity,
-          serving_unit: mockFood.servingUnit,
-          serving_description: mockFood.servingDescription,
-          serving_weights_g: JSON.stringify(mockFood.servingWeightsG),
-          barcode: mockFood.barcode,
-          source: mockFood.source,
-          country_code: mockFood.countryCode,
-          brand_name: mockFood.brandName,
-          image_url: mockFood.imageUrl,
-          license: mockFood.license,
-          source_updated_at: mockFood.sourceUpdatedAt,
-          created_at: mockFood.createdAt,
-        },
-      ]);
-
-      const results = repo.findAllIncludingQuickAdd();
-
-      expect(mockDb.getAllSync).toHaveBeenCalledWith('SELECT * FROM foods ORDER BY name ASC');
-      expect(results).toEqual([mockFood]);
     });
   });
 
