@@ -133,6 +133,9 @@ describe('CalorieWidget native SQL', () => {
     const smallLayout = readProjectFile(
       'modules/calorie-widget/android/src/main/res/layout/calorie_widget_small.xml'
     );
+    const largeLayout = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/layout/calorie_widget.xml'
+    );
 
     expect(providerSource).toContain('override fun onAppWidgetOptionsChanged');
     expect(providerSource).toContain('R.layout.calorie_widget_small');
@@ -142,6 +145,10 @@ describe('CalorieWidget native SQL', () => {
     expect(smallLayout).toContain('android:id="@+id/widget_calories"');
     expect(smallLayout).toContain('android:id="@+id/widget_target"');
     expect(smallLayout).toContain('@layout/calorie_widget_progress');
+    expect(smallLayout).toContain('android:baselineAligned="true"');
+    expect(largeLayout).toContain('android:baselineAligned="true"');
+    expect(smallLayout).not.toContain('android:gravity="baseline"');
+    expect(largeLayout).not.toContain('android:gravity="baseline"');
   });
 
   it('opens the diary and refreshes at Android’s minimum periodic cadence', () => {
