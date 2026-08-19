@@ -1,0 +1,31 @@
+Track what you eat, understand what you burn, and see how both affect your daily calorie target — without creating an account.
+
+Calorie Tracker is an open-source, local-first app focused on one job: making calorie tracking quick and clear. Your diary, foods, targets, saved meals, and preferences are stored on your device. Core logging works offline and does not depend on an app server.
+
+LOG FOOD IN SECONDS
+
+• Search installed food databases on your device
+• Scan a barcode with the optional camera permission
+• Add a quick calorie entry when you already know the number
+• Create custom foods and save meals you eat often
+• Review calories and macronutrients across your diary and history
+
+TRACK INTAKE AND BURN TOGETHER
+
+Set a calorie target, log meals, and add exercise or calorie-burn entries in the same daily view. On Android, you can optionally grant Health Connect read-only access to Active Calories Burned and Total Calories Burned. Garmin data can be imported when Garmin Connect makes it available through Health Connect. Calorie Tracker does not request permission to write health data.
+
+YOUR DATA STAYS UNDER YOUR CONTROL
+
+Calorie Tracker has no account database or advertising profile. Food searches, barcode matches, diary entries, and profile information are processed locally. The camera is used on-device only for barcode scanning; images are not uploaded.
+
+Backups are optional. You can export a portable JSON backup or connect Google Drive, where the app uses its private application-data folder. Data leaves your device only when you choose an export, enable a backup, connect a health provider, or download a food database update.
+
+PERMISSIONS ARE OPTIONAL AND EXPLAINED
+
+• Health Connect: read calorie-burn data you choose to share
+• Camera: scan food barcodes on your device
+• Notifications and exact alarms: schedule meal reminders you enable
+
+You can keep using core calorie logging without connecting Health Connect or Google Drive. Disconnect providers, revoke permissions, delete diary records, or remove a Drive backup whenever you choose.
+
+Built for Android. Local-first by design. Open source for transparency.
