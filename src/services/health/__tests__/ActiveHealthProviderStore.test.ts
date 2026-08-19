@@ -5,7 +5,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 import * as SecureStore from 'expo-secure-store';
-import { getActiveHealthProvider } from '../ActiveHealthProviderStore';
+import { getActiveHealthProvider, healthSyncProviderLabel } from '../ActiveHealthProviderStore';
 
 describe('ActiveHealthProviderStore', () => {
   beforeEach(() => {
@@ -17,5 +17,10 @@ describe('ActiveHealthProviderStore', () => {
 
     await expect(getActiveHealthProvider()).resolves.toBeNull();
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('active-health-sync-provider');
+  });
+
+  it('labels stored provider values as upstream Health Connect source choices', () => {
+    expect(healthSyncProviderLabel('health_connect')).toBe('All connected apps');
+    expect(healthSyncProviderLabel('garmin')).toBe('Garmin via bridge');
   });
 });

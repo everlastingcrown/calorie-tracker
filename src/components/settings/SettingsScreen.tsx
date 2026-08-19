@@ -166,14 +166,14 @@ function confirmHealthProviderSwitch(
 
   const activeLabel = healthSyncProviderLabel(activeProvider);
   const nextLabel = healthSyncProviderLabel(nextProvider);
-  const message = `Switch from ${activeLabel} to ${nextLabel}? Only one health sync provider can be active at a time. Existing synced entries stay in your diary, but unsynced provider state may be lost.`;
+  const message = `Switch from ${activeLabel} to ${nextLabel}? Only one Health Connect source can be selected at a time. Existing synced entries stay in your diary, but unsynced source state may be lost.`;
 
   if (Platform.OS === 'web' && typeof globalThis.confirm === 'function') {
     return Promise.resolve(globalThis.confirm(message));
   }
 
   return new Promise((resolve) => {
-    Alert.alert('Switch health sync provider?', message, [
+    Alert.alert('Switch Health Connect source?', message, [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
       { text: `Use ${nextLabel}`, style: 'destructive', onPress: () => resolve(true) },
     ]);
@@ -2096,16 +2096,17 @@ export function SettingsScreen() {
             Health sync
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            Choose one source for calorie burn, then use the single sync button below.
+            Health Connect aggregates calorie burn from multiple health apps. Choose which upstream
+            source Calorie Tracker should read, then use the single sync button below.
           </Text>
           <Text className="text-xs font-semibold mb-4" style={cardTitleStyle}>
-            Active provider:{' '}
+            Selected source:{' '}
             {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
           </Text>
           {!activeHealthProvider && preferences.preferredHealthSource && (
             <Text className="text-xs text-amber-600 dark:text-amber-400 mb-4">
-              Restored preference: {healthSyncProviderLabel(preferences.preferredHealthSource)}.
-              Connect it again to authenticate and grant device permissions.
+              Restored source: {healthSyncProviderLabel(preferences.preferredHealthSource)}. Connect
+              it again to authenticate and grant device permissions.
             </Text>
           )}
 
@@ -2119,79 +2120,88 @@ export function SettingsScreen() {
             </Text>
           </View>
 
-          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
+          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
             <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
               Health Connect
             </Text>
-            <Text className="text-xs text-gray-400 mb-2">
+            <Text className="text-xs text-gray-400 mb-3">
               {Platform.OS === 'android'
-                ? 'Import calories from Samsung Health, Fitbit, and other Health Connect apps.'
-                : 'Available on supported Android devices.'}
+                ? 'Choose one upstream provider. Health Connect remains the single connection used to read calorie data.'
+                : 'Available on supported Android devices. Garmin bridge setup remains available below.'}
             </Text>
-            {activeHealthProvider === 'health_connect' ? (
-              <Pressable
-                onPress={handleHealthConnectDisconnect}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                accessibilityRole="button"
-                accessibilityLabel="Disconnect Health Connect"
-              >
-                <Text className="text-white font-semibold">Disconnect</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={handleHealthConnectConnect}
-                disabled={Platform.OS !== 'android'}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  activeHealthProvider ? 'Switch to Health Connect' : 'Connect Health Connect'
-                }
-              >
-                <Text className="text-white font-semibold">
-                  {activeHealthProvider ? 'Switch provider' : 'Connect'}
-                </Text>
-              </Pressable>
-            )}
-          </View>
 
-          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
-            <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-              Garmin
-            </Text>
-            <Text className="text-xs text-gray-400 mb-2">
-              {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
-            </Text>
-            {garminConnected && activeHealthProvider === 'garmin' ? (
-              <Pressable
-                onPress={handleGarminDisconnect}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                accessibilityRole="button"
-                accessibilityLabel="Disconnect Garmin"
-              >
-                <Text className="text-white font-semibold">Disconnect</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={() => handleGarminSync()}
-                disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                accessibilityRole="button"
-                accessibilityLabel={
-                  activeHealthProvider && activeHealthProvider !== 'garmin'
-                    ? 'Switch to Garmin'
-                    : 'Connect Garmin'
-                }
-              >
-                <Text className="text-white font-semibold">
-                  {garminSyncing
-                    ? 'Connecting...'
-                    : activeHealthProvider && activeHealthProvider !== 'garmin'
-                      ? 'Switch provider'
-                      : 'Connect'}
-                </Text>
-              </Pressable>
-            )}
+            <View className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-3">
+              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+                All connected apps
+              </Text>
+              <Text className="text-xs text-gray-400 mb-2">
+                Read the calories Health Connect aggregates from Samsung Health, Fitbit, and other
+                connected apps.
+              </Text>
+              {activeHealthProvider === 'health_connect' ? (
+                <Pressable
+                  onPress={handleHealthConnectDisconnect}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Disconnect Health Connect source"
+                >
+                  <Text className="text-white font-semibold">Disconnect source</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleHealthConnectConnect}
+                  disabled={Platform.OS !== 'android'}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel="Use all Health Connect sources"
+                >
+                  <Text className="text-white font-semibold">
+                    {activeHealthProvider ? 'Switch source' : 'Use this source'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+
+            <View className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3">
+              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+                Garmin via bridge
+              </Text>
+              <Text className="text-xs text-gray-400 mb-1">
+                {Platform.OS === 'android'
+                  ? 'Read only Garmin records delivered through Health Connect using the local Garmin bridge.'
+                  : 'Set up the Garmin bridge now; Android reads its Garmin records through Health Connect.'}
+              </Text>
+              <Text className="text-xs text-gray-400 mb-2">
+                {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
+              </Text>
+              {garminConnected && activeHealthProvider === 'garmin' ? (
+                <Pressable
+                  onPress={handleGarminDisconnect}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Disconnect Garmin bridge"
+                >
+                  <Text className="text-white font-semibold">Disconnect source</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => handleGarminSync()}
+                  disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
+                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Use Garmin via bridge"
+                >
+                  <Text className="text-white font-semibold">
+                    {garminSyncing
+                      ? 'Connecting...'
+                      : activeHealthProvider && activeHealthProvider !== 'garmin'
+                        ? 'Switch source'
+                        : 'Use this source'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           {manualHealthSyncMessage ? (

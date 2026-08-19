@@ -5,8 +5,8 @@ const ACTIVE_HEALTH_PROVIDER_KEY = 'active-health-sync-provider';
 export type HealthSyncProvider = 'health_connect' | 'garmin';
 
 export function healthSyncProviderLabel(provider: HealthSyncProvider): string {
-  if (provider === 'health_connect') return 'Health Connect';
-  return 'Garmin';
+  if (provider === 'health_connect') return 'All connected apps';
+  return 'Garmin via bridge';
 }
 
 function isHealthSyncProvider(value: unknown): value is HealthSyncProvider {
