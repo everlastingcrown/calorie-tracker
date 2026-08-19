@@ -542,7 +542,7 @@ describe('DataSourcesScreen', () => {
     });
   });
 
-  it('disables cancellation while the atomic install commit finishes', () => {
+  it('keeps cancellation enabled while the atomic install commit finishes', () => {
     const onCancelInstall = jest.fn();
     const screen = DataSourcesScreenContent({
       attributions: [],
@@ -557,13 +557,37 @@ describe('DataSourcesScreen', () => {
       onRemoveDatabase: jest.fn(),
       onRetryDatabases: jest.fn(),
     });
-    const finishing = findByAccessibilityLabel(
+    const cancel = findByAccessibilityLabel(
       screen,
-      'United States branded food database finishing installation'
+      'Cancel United States branded food database install'
     );
 
-    expect(collectText(screen).join(' ')).toContain('Finishing installation...');
-    expect((finishing?.props as { disabled?: boolean }).disabled).toBe(true);
+    expect(collectText(screen).join(' ')).toContain('Cancel');
+    expect((cancel?.props as { disabled?: boolean }).disabled).not.toBe(true);
+    (cancel?.props as { onPress: () => void }).onPress();
+    expect(onCancelInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows immediate feedback while cancellation cleanup is in flight', () => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [brandedDatabases[0]],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: { stage: 'cancelling' },
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    expect(collectText(screen).join(' ')).toContain('Cancelling installation');
+    expect(collectText(screen).join(' ')).toContain('Cancelling...');
+    expect(
+      findByAccessibilityLabel(screen, 'Cancelling United States branded food database install')
+    ).toBeTruthy();
   });
 
   it('shows only determinate progress while download bytes have a total', () => {

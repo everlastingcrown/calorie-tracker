@@ -49,6 +49,7 @@ export function progressPercent(progress: BrandedFoodDatabaseProgress | null): n
 }
 
 export function formatInstallProgressLabel(progress: BrandedFoodDatabaseProgress | null): string {
+  if (progress?.stage === 'cancelling') return 'Cancelling installation';
   if (progress?.stage === 'manifest') return 'Preparing download';
   if (progress?.stage === 'processing') return 'Preparing downloaded file';
   if (progress?.stage === 'validating') return 'Verifying download';
@@ -106,5 +107,5 @@ export function showInstallActivityIndicator(
 }
 
 export function isDownloadComplete(progress: BrandedFoodDatabaseProgress | null): boolean {
-  return progress !== null && !['manifest', 'downloading'].includes(progress.stage);
+  return progress !== null && !['manifest', 'downloading', 'cancelling'].includes(progress.stage);
 }

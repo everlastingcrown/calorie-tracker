@@ -32,7 +32,8 @@ export class WebBrandedFoodDatabaseRepository {
     foodChunks: AsyncIterable<readonly Food[]>,
     options: BrandedFoodDatabaseStorageInstallOptions
   ): Promise<void> {
-    const currentInstalled = this.findInstalled();
+    const currentInstalled = readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY);
+    const currentFoods = readWebStorageArray<Food>(FOODS_STORAGE_KEY);
     const installed = currentInstalled.filter((item) => item.id !== database.id);
 
     const referencedFoodIds = new Set([
@@ -41,7 +42,7 @@ export class WebBrandedFoodDatabaseRepository {
     ]);
     const isVersionChange = currentInstalled.some((item) => item.id === database.id);
     const countryCode = database.countryCode.toUpperCase();
-    const retainedFoods = readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
+    const retainedFoods = currentFoods.filter(
       (food) =>
         !isVersionChange ||
         food.source !== 'branded_database' ||
@@ -60,8 +61,18 @@ export class WebBrandedFoodDatabaseRepository {
     // test surface, but it should not advertise metadata for a payload that failed validation.
     options.throwIfCancelled?.();
     options.onCommitStarted?.();
-    writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
-    writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
+    try {
+      writeWebStorageArray(FOODS_STORAGE_KEY, sortFoodsByName([...byId.values()]));
+      options.throwIfCancelled?.();
+      writeWebStorageArray(DATABASES_STORAGE_KEY, [...installed, database]);
+      options.throwIfCancelled?.();
+    } catch (error) {
+      // localStorage has no transaction primitive, so restore both snapshots before surfacing a
+      // cancellation or write failure.
+      writeWebStorageArray(FOODS_STORAGE_KEY, currentFoods);
+      writeWebStorageArray(DATABASES_STORAGE_KEY, currentInstalled);
+      throw error;
+    }
     options.onCommitCompleted?.();
   }
 
@@ -77,6 +88,27 @@ export class WebBrandedFoodDatabaseRepository {
       readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
         (food) =>
           food.source !== 'branded_database' || food.countryCode?.toUpperCase() !== countryCode
+      )
+    );
+  }
+
+  rollbackInstall(database: InstalledFoodDatabase): void {
+    writeWebStorageArray(
+      DATABASES_STORAGE_KEY,
+      this.findInstalled().filter((item) => item.id !== database.id)
+    );
+    const referencedFoodIds = new Set([
+      ...readWebStorageArray<{ foodId: string }>('diary-entries').map((entry) => entry.foodId),
+      ...readWebStorageArray<{ foodId: string }>('meal-combo-items').map((item) => item.foodId),
+    ]);
+    const countryCode = database.countryCode.toUpperCase();
+    writeWebStorageArray(
+      FOODS_STORAGE_KEY,
+      readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
+        (food) =>
+          food.source !== 'branded_database' ||
+          food.countryCode?.toUpperCase() !== countryCode ||
+          referencedFoodIds.has(food.id)
       )
     );
   }

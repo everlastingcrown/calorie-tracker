@@ -70,6 +70,7 @@ describe('branded food database progress', () => {
       [{ stage: 'parsing' as const }, 'Validating foods'],
       [{ stage: 'installing' as const }, 'Installing foods'],
       [{ stage: 'optimizing' as const }, 'Optimizing offline search'],
+      [{ stage: 'cancelling' as const }, 'Cancelling installation'],
       [{ stage: 'complete' as const }, 'Ready for offline search'],
       [{ stage: 'downloading' as const, receivedBytes: 1, totalBytes: 4 }, 'Downloading'],
       [null, 'Downloading'],
@@ -126,6 +127,7 @@ describe('branded food database progress', () => {
         showInstallActivityIndicator({ stage: 'parsing', completedItems: 1, totalItems: 10 })
       ).toBe(false);
       expect(showInstallActivityIndicator({ stage: 'installing' })).toBe(true);
+      expect(showInstallActivityIndicator({ stage: 'cancelling' })).toBe(true);
     });
 
     it('hides the activity indicator only after the install completes', () => {

@@ -234,6 +234,9 @@ export class BrandedFoodDatabaseRepository {
               ]
             )
           );
+          // Cancellation can arrive while the final metadata write is awaiting native SQLite.
+          // Throwing before the transaction callback returns keeps the entire install atomic.
+          options.throwIfCancelled?.();
         } finally {
           await measureSqliteCall(() => foodUpsertStatement.finalizeAsync());
         }
@@ -299,6 +302,24 @@ export class BrandedFoodDatabaseRepository {
           `DELETE FROM foods
            WHERE source = 'branded_database'
              AND UPPER(country_code) = UPPER(?)`,
+          [database.countryCode]
+        );
+        this.db.runSync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
+      });
+    });
+  }
+
+  rollbackInstall(database: InstalledFoodDatabase): void {
+    withDatabaseErrorHandling('roll back branded food database install', () => {
+      this.db.withTransactionSync(() => {
+        this.db.runSync(
+          `DELETE FROM foods
+           WHERE source = 'branded_database'
+             AND UPPER(country_code) = UPPER(?)
+             AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+             AND NOT EXISTS (
+               SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+             )`,
           [database.countryCode]
         );
         this.db.runSync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);

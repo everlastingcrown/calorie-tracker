@@ -193,6 +193,52 @@ describe('WebBrandedFoodDatabaseRepository', () => {
     ]);
   });
 
+  it('restores both storage snapshots when cancellation arrives during commit', async () => {
+    const existingDatabase = database('off-us', 'United States', { version: '2026-05' });
+    const existingFood = food('existing', 'Existing Food');
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [existingDatabase]);
+    writeWebStorageArray(FOODS_STORAGE_KEY, [existingFood]);
+    const cancelled = new Error('cancelled');
+    const throwIfCancelled = jest
+      .fn()
+      .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => {
+        throw cancelled;
+      });
+
+    await expect(
+      new WebBrandedFoodDatabaseRepository().install(
+        database('off-us', 'United States', { version: '2026-06' }),
+        chunks(food('new', 'New Food')),
+        { throwIfCancelled }
+      )
+    ).rejects.toThrow('cancelled');
+
+    expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([
+      existingDatabase,
+    ]);
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY)).toEqual([existingFood]);
+  });
+
+  it('rolls back installed rows while retaining foods referenced by user history', async () => {
+    const repository = new WebBrandedFoodDatabaseRepository();
+    const installed = database('off-us', 'United States');
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [installed]);
+    writeWebStorageArray(FOODS_STORAGE_KEY, [
+      food('referenced', 'Referenced Food'),
+      food('partial', 'Partial Food'),
+    ]);
+    writeWebStorageArray('diary-entries', [{ foodId: 'referenced' }]);
+
+    repository.rollbackInstall(installed);
+
+    expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([]);
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
+      'referenced',
+    ]);
+  });
+
   it('removes installed metadata and branded foods for that country only', () => {
     const repository = new WebBrandedFoodDatabaseRepository();
     const unitedStates = database('off-us', 'United States');
