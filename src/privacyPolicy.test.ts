@@ -19,7 +19,6 @@ describe('Play Store privacy policy', () => {
     'Total Calories Burned',
     'Google Drive',
     'Garmin',
-    'Microsoft OneDrive',
     'Open Food Facts',
     'app-specific device identifier',
     'does not sell',
@@ -27,5 +26,27 @@ describe('Play Store privacy policy', () => {
     'Calorie Tracker no longer connects directly to the Google Fit API',
   ])('covers the required disclosure: %s', (disclosure) => {
     expect(policy).toContain(disclosure);
+  });
+
+  it('describes Garmin only as part of the Health Connect data flow', () => {
+    const healthSection = policy.slice(
+      policy.indexOf('<h2>Health and fitness data</h2>'),
+      policy.indexOf('<h2>Backups, exports, and connected providers</h2>')
+    );
+
+    expect(policy.match(/Garmin/g)).toEqual(healthSection.match(/Garmin/g));
+    expect(healthSection).toContain('Garmin Connect app has delivered to\n        Health Connect');
+    expect(policy).not.toContain('Garmin OAuth');
+    expect(policy).not.toContain("Garmin's APIs");
+  });
+
+  it('covers only integrations enabled in current builds', () => {
+    expect(policy).not.toContain('Microsoft OneDrive');
+    expect(policy).toContain('when you connect or request a sync from Settings');
+  });
+
+  it('explains the user-directed Open Food Facts product link', () => {
+    expect(policy).toContain('does <strong>not</strong> automatically send');
+    expect(policy).toContain('the food barcode in the URL');
   });
 });

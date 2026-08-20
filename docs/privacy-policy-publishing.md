@@ -56,6 +56,19 @@ The repository owner and Product Owner must complete these before publication:
   alternative public host described above; and
 - verify the live page after deployment and before each Play submission.
 
-This draft describes the implementation audited for FIT-1105. It is product
-documentation, not legal advice; the repository owner should obtain legal review
-appropriate to the countries where the app is offered.
+The policy was last audited against the implementation for FIT-1181 on August 20, 2026. That review covered on-device storage, Health Connect (including Garmin data
+delivered through Health Connect), Google Drive and JSON backups, food-database
+downloads, Open Food Facts links, camera barcode scanning, notifications, exports,
+retention, deletion, and sharing. Disabled OneDrive code and the unconfigured legacy
+direct Garmin client are not described as current product data flows.
+
+The repository evidence remains consistent with the existing Data safety guidance:
+Health Connect processing is local unless the user includes imported entries in a
+JSON export or Google Drive backup; Google Drive uses its private application-data
+folder; and there is no sale, advertising use, or automatic Open Food Facts upload.
+The repository owner must still compare these statements with the live Play Console
+answers and the final release artifact before submission because agents cannot inspect
+the private console state from this repository.
+
+This is product documentation, not legal advice; the repository owner should obtain
+legal review appropriate to the countries where the app is offered.

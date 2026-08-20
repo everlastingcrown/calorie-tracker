@@ -63,12 +63,13 @@
   <body>
     <main>
       <h1>Calorie Tracker Privacy Policy</h1>
-      <p><strong>Effective date:</strong> August 16, 2026</p>
+      <p><strong>Effective date:</strong> August 20, 2026</p>
 
       <p class="summary">
         Calorie Tracker is local-first. Core calorie tracking works without an account or app
         server. Your diary and profile stay on your device unless you choose to export or sync a
-        backup or connect a health provider.
+        backup. Optional Health Connect imports also remain on your device unless you include them
+        in an export or backup.
       </p>
 
       <h2>Who this policy covers</h2>
@@ -123,18 +124,16 @@
         advertising, credit decisions, data brokering, or unrelated profiling.
       </p>
       <p>
+        This Health Connect flow also covers Garmin. If you choose Garmin as the source, Calorie
+        Tracker reads only Garmin calorie records that the Garmin Connect app has delivered to
+        Health Connect. Calorie Tracker does not sign you in to Garmin, receive Garmin credentials
+        or tokens, or access your Garmin account or Garmin APIs directly.
+      </p>
+      <p>
         After you connect and permit a health provider, Calorie Tracker can periodically read
         current-day health data about every ten minutes while the app is active and when it becomes
         active, and you can request a sync from Settings. You can stop future sync by disconnecting
         the provider in the app or revoking its permission.
-      </p>
-      <p>
-        On Android, Garmin calorie data reaches Calorie Tracker through Health Connect. This does
-        not sign you in to Garmin or give Calorie Tracker direct access to your Garmin account. A
-        direct Garmin connection can be used only on another supported platform when that connection
-        is configured in the app. That connection sends an OAuth authorization request to Garmin and
-        uses the resulting token to request daily calorie summaries and activity summaries from
-        Garmin's APIs. The app stores the resulting calorie and activity entries locally.
       </p>
       <p>
         Calorie Tracker no longer connects directly to the Google Fit API or requests Google Fit
@@ -153,16 +152,9 @@
         <li>
           <strong>Google Drive.</strong> If you connect Google Drive, the app requests access only
           to its private Drive application-data folder. It uploads and downloads the backup through
-          Google's APIs. Once connected, sync can run automatically while you use the app or when
-          you request it from Settings. The backup also contains the source device's model and a
-          randomly generated app-specific device identifier so the app can explain and resolve sync
-          conflicts.
-        </li>
-        <li>
-          <strong>Microsoft OneDrive.</strong> The codebase contains an optional OneDrive app-folder
-          backup integration, but it is disabled in current builds. If enabled in a future build,
-          connecting it would send the same backup payload to Microsoft's OneDrive application
-          folder using the permission shown during Microsoft authorization.
+          Google's APIs when you connect or request a sync from Settings. The backup also contains
+          the source device's model and a randomly generated app-specific device identifier so the
+          app can explain and resolve sync conflicts.
         </li>
       </ul>
       <p>
@@ -177,12 +169,11 @@
 
       <h2>Credentials, tokens, and device identifiers</h2>
       <p>
-        OAuth authorization takes place with Google, Garmin, or Microsoft in their browser or native
-        sign-in interface. Calorie Tracker receives access tokens needed for the connection you
-        selected. On supported native devices, tokens and connection status are stored in the
-        operating system's secure storage. They are not placed in portable backups. Tokens are sent
-        only to the provider that issued them when the app performs the requested provider
-        operation.
+        Google Drive authorization takes place with Google in its browser or native sign-in
+        interface. Calorie Tracker receives the Google access token needed for that connection. On
+        supported native devices, the token and connection status are stored in the operating
+        system's secure storage. They are not placed in portable backups. The token is sent only to
+        Google when the app performs the requested Drive operation.
       </p>
       <p>
         The Google Drive sync feature creates a random, app-specific device identifier and records
@@ -196,9 +187,12 @@
         The app includes offline food data and can download optional food database updates and
         country datasets from the Calorie Tracker Data project's GitHub release assets. Some records
         in those datasets are derived from Open Food Facts and identify Open Food Facts as their
-        source. Calorie Tracker does <strong>not</strong> send your searches, scanned barcodes,
-        diary entries, or profile to Open Food Facts. Food searches and barcode matches use the
-        local installed database.
+        source. Food searches and barcode matches use the local installed database; Calorie Tracker
+        does <strong>not</strong> automatically send your searches, scanned barcodes, diary entries,
+        or profile to Open Food Facts. If you explicitly choose
+        <strong>Open in Open Food Facts</strong> for a food, the app opens that food's public Open
+        Food Facts product URL in your browser. That request includes the food barcode in the URL
+        and ordinary network information under Open Food Facts' privacy terms.
       </p>
       <p>
         Camera access is optional and is used only to scan a barcode on your device. Calorie Tracker
@@ -237,9 +231,9 @@
           keeping foods, targets, and preferences.
         </li>
         <li>
-          You can disconnect Google Drive, Garmin, or Health Connect. Disconnecting stops future app
-          sync and removes locally stored app credentials where applicable, but it does not
-          automatically delete already imported local entries or provider-held data.
+          You can disconnect Google Drive or your selected Health Connect source. Disconnecting
+          stops future app sync and removes locally stored app credentials where applicable, but it
+          does not automatically delete already imported local entries or provider-held data.
         </li>
         <li>
           Settings lets you permanently delete the Calorie Tracker backup from Google Drive while
