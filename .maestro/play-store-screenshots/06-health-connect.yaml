@@ -1,0 +1,15 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Connect Health Connect'
+    direction: DOWN
+- assertVisible: 'Health Connect'
+- assertVisible: 'Available on supported Android devices.'
+- tapOn: 'Connect Health Connect'
+- assertVisible: 'Before Health Connect opens'
+- assertVisible: 'read-only permissions'
+- assertVisible: 'stored locally on this device'
+- assertVisible: 'Continue to Health Connect'

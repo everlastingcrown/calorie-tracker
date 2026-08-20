@@ -1,0 +1,9 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- tapOn: 'Select Chicken salad'
+- assertVisible: 'Chicken salad'
+- assertVisible: '450 kcal per 100g'
+- assertVisible: 'Library food quantity'
+- assertVisible: '= 450 kcal'
+- assertVisible: 'Add selected food to diary'
+- hideKeyboard

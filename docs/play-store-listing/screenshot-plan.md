@@ -8,6 +8,9 @@
 - Capture the app UI without caption text baked in. Add the approved caption as a simple high-contrast header during final Play creative assembly, preserving the app screen at a readable scale.
 - Review the final set at thumbnail size and on a phone. The first three images must communicate the product without requiring the description.
 
+The local implementation is invoked with `npm run screenshots:play-store`; options and generated
+output are documented in `README.md` in this directory.
+
 ## Ordered shot list
 
 | Order | Screen and state                                                                                                                | Approved caption                      | What the shot proves                                                                      |

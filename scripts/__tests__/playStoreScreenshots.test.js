@@ -1,0 +1,159 @@
+const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const sharp = require('sharp');
+const { afterEach, beforeEach, describe, expect, it } = require('@jest/globals');
+const { assembleScreenshots } = require('../play-store-screenshots/assemble');
+const {
+  CAPTIONS,
+  SCREENSHOT_HEIGHT,
+  SCREENSHOT_WIDTH,
+} = require('../play-store-screenshots/config');
+const { createFixture, DEMO_DATE, DEMO_FILENAME } = require('../play-store-screenshots/fixture');
+
+describe('Play Store screenshot fixture', () => {
+  it('is a deterministic version-6 backup with seven complete days and no identity data', () => {
+    const fixture = createFixture();
+    const dates = [...new Set(fixture.diaryEntries.map((entry) => entry.date))];
+    const demoEntries = fixture.diaryEntries.filter((entry) => entry.date === DEMO_DATE);
+    const foodsById = new Map(fixture.foods.map((food) => [food.id, food]));
+    const demoCalories = demoEntries.reduce(
+      (total, entry) =>
+        total + (foodsById.get(entry.foodId).caloriesPer100g * entry.quantityG) / 100,
+      0
+    );
+
+    expect(fixture.version).toBe(6);
+    expect(DEMO_FILENAME).toMatch(/\.json$/);
+    expect(dates).toEqual([
+      '2026-08-14',
+      '2026-08-15',
+      '2026-08-16',
+      '2026-08-17',
+      '2026-08-18',
+      '2026-08-19',
+      '2026-08-20',
+    ]);
+    expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect(demoCalories).toBe(1350);
+    expect(fixture.targets).toEqual([
+      expect.objectContaining({ calories: 2100, effectiveFrom: '2026-08-14' }),
+    ]);
+    expect(fixture.burnEntries.find((entry) => entry.date === DEMO_DATE)).toEqual(
+      expect.objectContaining({
+        caloriesBurned: 320,
+        sourceType: 'synced_active_calories',
+        sourceName: 'Health Connect',
+      })
+    );
+    expect(fixture.foods.every((food) => food.proteinPer100g >= 0)).toBe(true);
+    expect(fixture.foods.every((food) => food.carbsPer100g >= 0)).toBe(true);
+    expect(fixture.foods.every((food) => food.fatPer100g >= 0)).toBe(true);
+    expect(fixture.appPreferences).toEqual(
+      expect.objectContaining({ theme: 'light', countryCode: 'AU', units: 'metric' })
+    );
+    expect(fixture.userProfile).toBeNull();
+    expect(fixture.foodReferences).toEqual([]);
+    const serialized = JSON.stringify(fixture);
+    expect(serialized).not.toMatch(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/);
+    expect(serialized).not.toMatch(/account|anonymousId|device identifier/i);
+  });
+});
+
+describe('Play Store screenshot assembler', () => {
+  let tempRoot;
+
+  beforeEach(async () => {
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'play-store-screenshots-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempRoot, { recursive: true, force: true });
+  });
+
+  it('uses the exact approved caption order and emits verified RGB creatives', async () => {
+    expect(CAPTIONS).toEqual([
+      { id: '01-diary', caption: 'Your calories, clear at a glance' },
+      { id: '02-add-menu', caption: 'Log food in seconds' },
+      { id: '03-food-search', caption: 'Search foods offline' },
+      { id: '04-serving', caption: 'Amounts that match your meal' },
+      { id: '05-history', caption: 'See the pattern, not just the day' },
+      { id: '06-health-connect', caption: 'Bring in calories burned' },
+      { id: '07-data-sources', caption: 'Food data you control' },
+      { id: '08-backup', caption: 'Back up only when you choose' },
+    ]);
+    const rawDir = path.join(tempRoot, 'raw');
+    const finalDir = path.join(tempRoot, 'final');
+    await fs.mkdir(rawDir);
+    for (const [index, shot] of CAPTIONS.entries()) {
+      await sharp({
+        create: {
+          width: SCREENSHOT_WIDTH,
+          height: SCREENSHOT_HEIGHT,
+          channels: 3,
+          background: { r: 20 + index, g: 80, b: 140 },
+        },
+      })
+        .png()
+        .toFile(path.join(rawDir, `${shot.id}.png`));
+    }
+
+    const result = await assembleScreenshots({
+      rawDir,
+      finalDir,
+      metadata: {
+        generatedAt: '2026-08-20T10:00:00.000Z',
+        appVersion: '1.0.0',
+        commit: 'a'.repeat(40),
+        capture: { width: SCREENSHOT_WIDTH, height: SCREENSHOT_HEIGHT },
+      },
+    });
+
+    expect(result.entries).toHaveLength(8);
+    expect(result.entries.map((entry) => entry.caption)).toEqual(
+      CAPTIONS.map((shot) => shot.caption)
+    );
+    for (const entry of result.entries) {
+      expect(entry.rawSha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(entry.finalSha256).toMatch(/^[a-f0-9]{64}$/);
+      const finalPath = path.join(tempRoot, entry.final);
+      const image = await sharp(finalPath).metadata();
+      expect(image).toEqual(
+        expect.objectContaining({
+          width: SCREENSHOT_WIDTH,
+          height: SCREENSHOT_HEIGHT,
+          format: 'png',
+          channels: 3,
+          hasAlpha: false,
+          space: 'srgb',
+        })
+      );
+      const digest = crypto
+        .createHash('sha256')
+        .update(await fs.readFile(finalPath))
+        .digest('hex');
+      expect(digest).toBe(entry.finalSha256);
+    }
+    const contact = await sharp(result.contactSheet).metadata();
+    expect(contact).toEqual(expect.objectContaining({ width: 864, height: 872, format: 'png' }));
+    const manifest = JSON.parse(await fs.readFile(result.manifestPath, 'utf8'));
+    expect(manifest).toEqual(
+      expect.objectContaining({
+        schemaVersion: 1,
+        appVersion: '1.0.0',
+        commit: 'a'.repeat(40),
+        output: expect.objectContaining({
+          width: 1080,
+          height: 1920,
+          alpha: false,
+        }),
+        screenshots: expect.arrayContaining([
+          expect.objectContaining({ order: 1, final: 'final/01-diary.png' }),
+          expect.objectContaining({ order: 8, final: 'final/08-backup.png' }),
+        ]),
+      })
+    );
+    expect(manifest.contactSheet.sha256).toMatch(/^[a-f0-9]{64}$/);
+  });
+});

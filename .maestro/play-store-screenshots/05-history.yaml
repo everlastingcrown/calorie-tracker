@@ -1,0 +1,13 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'History'
+- assertVisible: 'Calories over time'
+- scrollUntilVisible:
+    element:
+      text: 'Weekly nutrition'
+    direction: DOWN
+- assertVisible: 'Trend'
+- assertVisible: 'Weekly nutrition'
+- assertVisible: 'Macro averages'
+- assertNotVisible: 'Could not load'

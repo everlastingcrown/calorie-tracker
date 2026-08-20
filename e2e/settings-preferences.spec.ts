@@ -68,11 +68,12 @@ test.describe('Settings preferences', () => {
       'Goals',
       'Diary',
       'Cloud sync',
+      'Sync & backup',
+      'File backup',
       'Connected services',
       'Legal',
       'About',
-      'Sync & backup',
-      'File backup',
+      'Delete data',
       'Diary data',
     ];
     const sectionPositions = await Promise.all(

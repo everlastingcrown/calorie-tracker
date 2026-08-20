@@ -1,0 +1,16 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Diary'
+- tapOn: 'Add food to diary'
+- tapOn: 'Choose from food library'
+- tapOn: 'Search food databases'
+- inputText: 'chicken'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Chicken salad'
+    timeout: 10000
+- assertVisible: 'Grilled chicken breast'
+- assertVisible: 'Chicken rice bowl'
+- assertVisible: 'Searches installed food databases on this device.'
+- assertNotVisible: 'Food library needs a retry'

@@ -1,0 +1,13 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'File backup'
+    direction: DOWN
+- assertVisible: 'Cloud backup — Google Drive'
+- assertVisible: 'File backup'
+- assertVisible: 'Export data as JSON'
+- assertVisible: 'Import from JSON backup'
+- assertNotVisible: 'Diary data'

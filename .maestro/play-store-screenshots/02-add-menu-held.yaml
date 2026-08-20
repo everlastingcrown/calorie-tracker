@@ -1,0 +1,8 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- assertVisible: 'Add action menu'
+- assertVisible: 'Quick add calories'
+- assertVisible: 'Quick add meal'
+- assertVisible: 'Templates'
+- assertVisible: 'Scan product barcode'
+- assertVisible: 'Add exercise burn'

@@ -9,6 +9,7 @@
     "start": "expo start",
     "prestart": "npm run sync:food-seed-assets",
     "android": "expo run:android",
+    "screenshots:play-store": "node scripts/play-store-screenshots/run.js",
     "preandroid": "npm run sync:food-seed-assets",
     "ios": "expo run:ios",
     "preios": "npm run sync:food-seed-assets",
@@ -94,6 +95,7 @@
     "prettier": "^3.3.0",
     "react-test-renderer": "19.2.0",
     "semver": "^7.7.2",
+    "sharp": "^0.35.3",
     "tailwindcss": "^3.4.0",
     "typescript": "~5.9.2"
   }

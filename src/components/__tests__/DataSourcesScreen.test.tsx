@@ -255,6 +255,7 @@ describe('DataSourcesScreen', () => {
       installProgress: null,
       loadingDatabases: false,
       seedVersions: [version],
+      showSeedVersions: true,
       selectedSeedVersionId: null,
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
@@ -299,6 +300,7 @@ describe('DataSourcesScreen', () => {
           },
         },
       ],
+      showSeedVersions: true,
       onCancelInstall: jest.fn(),
       onInstallDatabase: jest.fn(),
       onRemoveDatabase: jest.fn(),
@@ -343,6 +345,7 @@ describe('DataSourcesScreen', () => {
       installProgress: null,
       loadingDatabases: false,
       seedVersions: [pending, latest, active],
+      showSeedVersions: true,
       latestVerifiedSeedVersionId: latest.versionId,
       selectedSeedVersionId: active.versionId,
       onCancelInstall: jest.fn(),
@@ -362,6 +365,56 @@ describe('DataSourcesScreen', () => {
 
     const pendingButton = findByAccessibilityLabel(screen, `Use food seed ${pending.versionId}`);
     expect((pendingButton?.props as { disabled: boolean }).disabled).toBe(true);
+  });
+
+  it('collapses seed version history behind an explicit disclosure by default', () => {
+    const version = {
+      versionId: '2.1.0+20260720T080000Z',
+      semver: '2.1.0',
+      compatibility: 'compatible' as const,
+      runAt: '2026-07-20T08:00:00.000Z',
+      verified: true,
+      releaseTag: 'food-seed-v2.1.0-20260720T080000Z',
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: 'https://example.com/foods.seed.json.gz',
+        brandedTemplate: 'https://example.com/foods-{country}.branded.json.gz',
+        manifest: 'https://example.com/foods.manifest.json',
+        sha256: 'd'.repeat(64),
+      },
+    };
+    const onShowSeedVersionsChange = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedVersions: [version],
+      selectedSeedVersionId: version.versionId,
+      userCountryCode: 'AU',
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onShowSeedVersionsChange,
+    });
+
+    const text = normaliseText(collectText(screen).join(' '));
+    expect(text).toContain('Active version 2.1.0');
+    expect(text).toContain('Browse seed versions');
+    expect(text).toContain('Australia');
+    expect(text).not.toContain('Backward-compatible schema');
+    expect(findByAccessibilityLabel(screen, `Use food seed ${version.versionId}`)).toBeNull();
+
+    (
+      findByAccessibilityLabel(screen, 'Browse seed versions')?.props as
+        | { onPress?: () => void }
+        | undefined
+    )?.onPress?.();
+    expect(onShowSeedVersionsChange).toHaveBeenCalledWith(true);
   });
 
   it('orders the branded database matching the user country first', () => {
