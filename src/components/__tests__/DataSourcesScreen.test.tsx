@@ -821,6 +821,71 @@ describe('DataSourcesScreen', () => {
     expect(onRemoveDatabase).toHaveBeenCalledWith(installedDatabase);
   });
 
+  it('shows an accessible busy state and prevents leaving during database removal', () => {
+    const installedDatabase = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 600_000,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 4096,
+      installedAt: '2026-06-10T00:00:00.000Z',
+      updatedAt: '2026-06-10T00:00:00.000Z',
+    };
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [installedDatabase],
+      installingDatabaseId: null,
+      removingDatabaseId: installedDatabase.id,
+      installProgress: null,
+      loadingDatabases: false,
+      onBack: jest.fn(),
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    const button = findByAccessibilityLabel(screen, 'Removing United States branded food database');
+    const backButton = findByAccessibilityLabel(screen, 'Back to settings');
+
+    expect(collectText(screen).join(' ')).toContain('Removing...');
+    expect((button?.props as { accessibilityState?: unknown }).accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    });
+    expect((backButton?.props as { accessibilityState?: unknown }).accessibilityState).toEqual({
+      disabled: true,
+    });
+  });
+
+  it.each([
+    ['success', 'United States branded food database removed.'],
+    ['error', 'Could not remove database.'],
+  ] as const)('shows the database removal %s state', (type, message) => {
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      removalStatus: { type, message },
+      installProgress: null,
+      loadingDatabases: false,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+
+    expect(collectText(screen).join(' ')).toContain(message);
+  });
+
   it('shows one tile with an active version box and expandable alternate releases', () => {
     const installedDatabase = {
       id: 'off-us',
