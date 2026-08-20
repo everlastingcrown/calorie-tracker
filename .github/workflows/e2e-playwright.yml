@@ -3,28 +3,12 @@ name: E2E (Playwright)
 on:
   push:
     branches: [main]
-    # Keep this as an exclusion list: new app, test, dependency, and workflow
-    # files run E2E by default unless they are known not to affect it.
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.maestro/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/dependabot.yml'
-      - '.github/workflows/e2e-maestro.yml'
-      - '.github/workflows/promote-android.yml'
-      - '.github/workflows/release-android.yml'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.maestro/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/dependabot.yml'
-      - '.github/workflows/e2e-maestro.yml'
-      - '.github/workflows/promote-android.yml'
-      - '.github/workflows/release-android.yml'
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   playwright:
@@ -37,21 +21,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check for Playwright-relevant changes
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          predicate-quantifier: every
+          filters: |
+            playwright:
+              # Keep this as an exclusion list: new app, test, dependency, and
+              # workflow files run E2E unless they are known not to affect it.
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.maestro/**'
+              - '!.github/ISSUE_TEMPLATE/**'
+              - '!.github/dependabot.yml'
+              - '!.github/workflows/e2e-maestro.yml'
+              - '!.github/workflows/promote-android.yml'
+              - '!.github/workflows/release-android.yml'
+
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.playwright == 'true'
         with:
           node-version: 24
           cache: npm
 
       - name: Install dependencies
+        if: steps.changes.outputs.playwright == 'true'
         run: npm ci --include=dev
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run Playwright tests
+        if: steps.changes.outputs.playwright == 'true'
         run: npm run test:e2e
 
+      - name: Summarize skipped Playwright run
+        if: steps.changes.outputs.playwright != 'true'
+        run: echo '### Playwright tests skipped — no relevant files changed.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Playwright report
-        if: always()
+        if: always() && steps.changes.outputs.playwright == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
