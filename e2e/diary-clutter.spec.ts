@@ -120,4 +120,22 @@ test.describe('Diary information density', () => {
     await expect(savedMeals.getByRole('button', { name: /expand saved meals/i })).toBeVisible();
     await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toHaveCount(0);
   });
+
+  for (const width of [320, 390]) {
+    test(`keeps all diary summaries the same height at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+
+      const summary = page.getByTestId('diary-summary-swipe-area');
+      const calorieHeight = (await summary.boundingBox())?.height;
+      expect(calorieHeight).toBe(80);
+
+      await page.getByRole('button', { name: /show macros diary summary/i }).click();
+      expect((await summary.boundingBox())?.height).toBe(calorieHeight);
+
+      await page.getByRole('button', { name: /show weekly diary summary/i }).click();
+      expect((await summary.boundingBox())?.height).toBe(calorieHeight);
+      await expect(page.getByLabel(/daily calorie totals for the last seven days/i)).toBeVisible();
+    });
+  }
 });

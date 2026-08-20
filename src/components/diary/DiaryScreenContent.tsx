@@ -104,13 +104,7 @@ import { rankSimilarFoods } from '@/utils/similarFoods';
 import { dateOffset, localDateString } from '@/utils/date';
 import { buildQuickAddFoods } from '@/utils/quickAddFoods';
 import { mealTypeForTime } from '@/utils/mealTypeTimeBuckets';
-import {
-  getEntryMacroTotals,
-  getComparableMacroTotals,
-  getMacroSummaryForEntries,
-  getMacroTargetPercentages,
-  getWeeklyMacroAverages,
-} from '@/utils/nutritionBreakdown';
+import { getEntryMacroTotals, getMacroSummaryForEntries } from '@/utils/nutritionBreakdown';
 import type { BurnEntry, DiaryEntry, Food, ServingUnit } from '@/types';
 import {
   MEAL_TYPES,
@@ -149,6 +143,7 @@ import {
 import {
   BARCODE_SCANNER_TYPES,
   DELETE_UNDO_MS,
+  DIARY_SUMMARY_HEIGHT,
   DIARY_SUMMARY_PAGES,
   DIARY_SUMMARY_SWIPE_DISTANCE,
   DIARY_SUMMARY_SWIPE_RATIO,
@@ -599,21 +594,6 @@ export function DiaryScreenContent() {
         }))
       ),
     [enrichedEntries]
-  );
-
-  const comparableMacroTotals = useMemo(
-    () => getComparableMacroTotals(dailyMacroSummary, currentTarget),
-    [currentTarget, dailyMacroSummary]
-  );
-
-  const weeklyMacroAverages = useMemo(
-    () => getWeeklyMacroAverages(weeklyEntries, foodMap, 7),
-    [weeklyEntries, foodMap]
-  );
-
-  const macroTargetPercentages = useMemo(
-    () => getMacroTargetPercentages(currentTarget),
-    [currentTarget]
   );
 
   const maxWeeklyCal = useMemo(
@@ -2266,13 +2246,14 @@ export function DiaryScreenContent() {
         </View>
 
         <View
+          style={{ height: DIARY_SUMMARY_HEIGHT }}
           testID="diary-summary-swipe-area"
           accessibilityLabel={`${diarySummaryPage} diary summary, swipe left or right for more`}
           {...(Platform.OS === 'web' ? {} : diarySummarySwipeResponder.panHandlers)}
           {...diarySummaryWebMouseHandlers}
         >
           {diarySummaryPage === 'calories' && (
-            <>
+            <View testID="diary-calorie-details">
               <View className="flex-row items-end justify-between">
                 <View>
                   <Text className="text-xs text-gray-400">Current</Text>
@@ -2309,39 +2290,37 @@ export function DiaryScreenContent() {
                   />
                 </View>
               )}
-            </>
+            </View>
           )}
 
           {diarySummaryPage !== 'calories' && (
-            <View testID="diary-summary-detail-swipe-area">
+            <View className="h-full" testID="diary-summary-detail-swipe-area">
               {diarySummaryPage === 'weekly' && (
-                /* Weekly overview strip */
-                <View className="bg-white dark:bg-gray-800 py-2" testID="diary-weekly-details">
-                  <View className="flex-row items-center justify-between px-1 mb-2">
+                <View
+                  className="h-full bg-white dark:bg-gray-800 justify-between"
+                  testID="diary-weekly-details"
+                >
+                  <View className="flex-row items-center justify-between">
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                       Weekly average
                     </Text>
-                    <Text className="text-xs text-gray-500 dark:text-gray-400">
+                    <Text
+                      className="text-xl font-bold text-gray-900 dark:text-gray-50"
+                      accessibilityLabel={`${formatEnergy(weeklyAverage, units)} average per day${
+                        targetCalories === null
+                          ? ''
+                          : weeklyTargetDelta !== null && weeklyTargetDelta > 0
+                            ? `, ${formatEnergy(weeklyTargetDelta, units)} over target`
+                            : `, ${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under target`
+                      }`}
+                    >
                       {formatEnergy(weeklyAverage, units)}/day
-                      {targetCalories !== null && (
-                        <>
-                          {' · '}
-                          <Text
-                            className={
-                              weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                                ? 'text-red-500'
-                                : 'text-emerald-600'
-                            }
-                          >
-                            {weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                              ? `${formatEnergy(weeklyTargetDelta, units)} over`
-                              : `${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under`}
-                          </Text>
-                        </>
-                      )}
                     </Text>
                   </View>
-                  <View className="flex-row">
+                  <View
+                    className="flex-row"
+                    accessibilityLabel="Daily calorie totals for the last seven days"
+                  >
                     {weeklyTotals.map(({ date, calories }) => {
                       const isSelected = date === selectedDate;
                       const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
@@ -2361,18 +2340,24 @@ export function DiaryScreenContent() {
                       return (
                         <TouchableOpacity
                           key={date}
-                          className="flex-1 items-center"
+                          className="flex-1 h-12 items-center justify-end"
                           onPress={() => navigateToDate(date)}
                           activeOpacity={0.6}
+                          hitSlop={{ left: 2, right: 2 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${new Date(`${date}T00:00:00`).toLocaleDateString(
+                            'en-US',
+                            {
+                              weekday: 'long',
+                              month: 'short',
+                              day: 'numeric',
+                            }
+                          )}, ${formatEnergy(calories, units)}${isSelected ? ', selected' : ''}`}
+                          accessibilityState={{ selected: isSelected }}
                         >
-                          <Text
-                            className={`text-xs font-medium ${isSelected ? 'text-emerald-600' : 'text-gray-400'}`}
-                          >
-                            {dayLetter}
-                          </Text>
                           <View
-                            style={{ height: 28, width: 16 }}
-                            className="bg-gray-100 dark:bg-gray-700 rounded-sm my-1 justify-end overflow-hidden"
+                            style={{ height: 28, width: 12 }}
+                            className="bg-gray-100 dark:bg-gray-700 rounded-sm justify-end overflow-hidden"
                           >
                             {barHeight > 0 && (
                               <View
@@ -2382,10 +2367,9 @@ export function DiaryScreenContent() {
                             )}
                           </View>
                           <Text
-                            className={`text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-300 dark:text-gray-500'}`}
-                            numberOfLines={1}
+                            className={`text-xs leading-3 ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-gray-500'}`}
                           >
-                            {calories > 0 ? `${calories}` : '–'}
+                            {dayLetter}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -2395,39 +2379,40 @@ export function DiaryScreenContent() {
               )}
 
               {diarySummaryPage === 'macros' && (
-                /* Daily macro breakdown */
-                <View className="bg-white dark:bg-gray-800 py-3" testID="diary-macro-details">
-                  <View className="flex-row items-center justify-between mb-2">
+                <View
+                  className="h-full bg-white dark:bg-gray-800 justify-between py-1"
+                  testID="diary-macro-details"
+                >
+                  <View className="flex-row items-center justify-between">
                     <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                       Macros
                     </Text>
-                    {dailyMacroSummary.unknownEntries > 0 ? (
-                      <Text className="text-xs text-amber-600 dark:text-amber-300">
-                        {formatMacroValue(dailyMacroSummary.unknownGrams)}g unknown
-                      </Text>
-                    ) : (
-                      <Text className="text-xs text-gray-400">
-                        7-day avg {formatMacroLine(weeklyMacroAverages)}
+                    {dailyMacroSummary.unknownEntries > 0 && (
+                      <Text
+                        className="text-xs text-amber-600 dark:text-amber-300"
+                        accessibilityLabel={`${formatMacroValue(dailyMacroSummary.unknownGrams)} grams logged without macro data`}
+                      >
+                        Some data unknown
                       </Text>
                     )}
                   </View>
 
                   {dailyMacroSummary.knownEntries === 0 ? (
-                    <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-3">
-                      <Text className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                        Unknown
+                    <View className="flex-1 justify-center">
+                      <Text className="text-lg font-semibold text-gray-700 dark:text-gray-200">
+                        Macros unknown
                       </Text>
-                      <Text className="text-xs text-amber-700 dark:text-amber-200 mt-0.5">
-                        {formatMacroValue(dailyMacroSummary.unknownGrams)}g logged without macro
-                        data.
-                      </Text>
-                      <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        Add foods with protein, carbs, and fat to see known macros.
+                      <Text className="text-xs text-gray-500 dark:text-gray-400">
+                        Add foods with protein, carbs, and fat.
                       </Text>
                     </View>
                   ) : (
                     <>
-                      <View className="h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row mb-3">
+                      <View
+                        className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row"
+                        accessible
+                        accessibilityLabel={`Macro split: protein ${dailyMacroSummary.percentages.protein}%, carbs ${dailyMacroSummary.percentages.carbs}%, fat ${dailyMacroSummary.percentages.fat}%`}
+                      >
                         {MACRO_CONFIG.map((macro) => (
                           <View
                             key={macro.key}
@@ -2437,64 +2422,38 @@ export function DiaryScreenContent() {
                         ))}
                       </View>
                       <View className="flex-row">
-                        {MACRO_CONFIG.map((macro, idx) => {
+                        {MACRO_CONFIG.map((macro) => {
                           const target = currentTarget?.[macro.targetKey] ?? null;
-                          const targetPct = macroTargetPercentages?.[macro.key] ?? null;
                           const targetMode = currentTarget?.macroTargetMode ?? 'grams';
-                          const comparisonValue =
-                            targetMode === 'grams'
-                              ? comparableMacroTotals[macro.key]
-                              : dailyMacroSummary.percentages[macro.key];
+                          const targetLabel =
+                            targetMode === 'percentage'
+                              ? `${currentTarget?.[macro.targetPercentageKey] ?? 0}% target`
+                              : target !== null
+                                ? `${formatMacroValue(target)} gram target`
+                                : 'no target';
                           return (
-                            <View key={macro.key} className={`flex-1${idx > 0 ? ' ml-2' : ''}`}>
-                              <View className="flex-row items-center mb-0.5">
+                            <View
+                              key={macro.key}
+                              className="flex-1"
+                              accessible
+                              accessibilityLabel={`${macro.label}, ${formatMacroValue(dailyMacroSummary.totals[macro.key])} grams, ${dailyMacroSummary.percentages[macro.key]}%, ${targetLabel}`}
+                            >
+                              <View className="flex-row items-center">
                                 <View
                                   className="w-2 h-2 rounded-full mr-1.5"
                                   style={{ backgroundColor: macro.color }}
                                 />
-                                <Text className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                                <Text className="text-xs text-gray-500 dark:text-gray-400">
                                   {macro.label}
                                 </Text>
                               </View>
-                              <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
+                              <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
                                 {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
-                              </Text>
-                              <Text className="text-xs text-gray-400">
-                                {dailyMacroSummary.percentages[macro.key]}%
-                                {targetMode === 'percentage' && targetPct !== null
-                                  ? ` · ${comparisonValue}% of ${targetPct}% target`
-                                  : target !== null
-                                    ? ` · ${formatMacroValue(comparisonValue)}/${formatMacroValue(target)}g target${targetPct !== null ? ` (${targetPct}%)` : ''}`
-                                    : ''}
                               </Text>
                             </View>
                           );
                         })}
                       </View>
-                      {dailyMacroSummary.unknownEntries > 0 && (
-                        <View className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-xl px-3 py-2.5 mt-3">
-                          <View className="flex-row items-center justify-between">
-                            <View className="flex-row items-center">
-                              <View className="w-2 h-2 rounded-full mr-1.5 bg-amber-500" />
-                              <Text className="text-xs text-amber-700 dark:text-amber-200 font-semibold">
-                                Unknown
-                              </Text>
-                            </View>
-                            <Text className="text-sm text-amber-800 dark:text-amber-100 font-semibold">
-                              {formatMacroValue(dailyMacroSummary.unknownGrams)}g
-                            </Text>
-                          </View>
-                          <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Excluded from macro totals
-                            {currentTarget?.macroTargetMode === 'grams'
-                              ? ' and split evenly for gram target comparison.'
-                              : '.'}
-                          </Text>
-                        </View>
-                      )}
-                      <Text className="text-xs text-gray-400 mt-2">
-                        7-day avg {formatMacroLine(weeklyMacroAverages)}
-                      </Text>
                     </>
                   )}
                 </View>
