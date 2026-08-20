@@ -13,19 +13,19 @@ jest.mock('expo-secure-store', () => ({
 describe('HealthPermissionConsentStore', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('records provider-specific affirmative consent with its version and timestamp', async () => {
+  it('records Health Connect consent with its version and timestamp', async () => {
     const acceptedAt = '2026-08-15T12:00:00.000Z';
 
-    await expect(recordHealthPermissionConsent('garmin', acceptedAt)).resolves.toEqual({
+    await expect(recordHealthPermissionConsent('health_connect', acceptedAt)).resolves.toEqual({
       acceptedAt,
-      provider: 'garmin',
+      provider: 'health_connect',
       version: HEALTH_PERMISSION_DISCLOSURE_VERSION,
     });
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
-      'health-permission-disclosure-consent:garmin',
+      'health-permission-disclosure-consent:health_connect',
       JSON.stringify({
         acceptedAt,
-        provider: 'garmin',
+        provider: 'health_connect',
         version: HEALTH_PERMISSION_DISCLOSURE_VERSION,
       })
     );

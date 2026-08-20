@@ -14,7 +14,6 @@ export const MICROSOFT_AUTH_DISCOVERY = {
   tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
 };
 export const ONEDRIVE_AUTH_REDIRECT_PATH = 'onedrive-oauth';
-export const GARMIN_AUTH_REDIRECT_PATH = 'garmin-oauth';
 // Set this build-time flag to true to restore the existing OneDrive settings and sync flow.
 export function isOneDriveSyncEnabled(value: string | undefined): boolean {
   return value === 'true';

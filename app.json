@@ -66,14 +66,6 @@
       },
       "microsoftOAuth": {
         "clientId": ""
-      },
-      "garminOAuth": {
-        "clientId": "",
-        "authorizationEndpoint": "https://apis.garmin.com/oauth-service/oauth/authorize",
-        "tokenEndpoint": "https://apis.garmin.com/oauth-service/oauth/token",
-        "activityEndpoint": "https://apis.garmin.com/wellness-api/rest/activities",
-        "dailyEndpoint": "https://apis.garmin.com/wellness-api/rest/dailies",
-        "scopes": ["ACTIVITY_EXPORT", "HEALTH_EXPORT"]
       }
     }
   }

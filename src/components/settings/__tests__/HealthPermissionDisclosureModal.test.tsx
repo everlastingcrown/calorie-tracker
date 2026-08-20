@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  GARMIN_HEALTH_CONNECT_DISCLOSURE_TEXT,
   HEALTH_PERMISSION_DISCLOSURE_TEXT,
   HealthPermissionDisclosureModal,
 } from '../HealthPermissionDisclosureModal';
@@ -32,17 +31,6 @@ describe('HealthPermissionDisclosureModal', () => {
 
     findByAccessibilityLabel(screen, 'Continue to Health Connect')?.props.onPress?.();
     expect(onAccept).toHaveBeenCalledTimes(1);
-  });
-
-  it('explains that Android Garmin data uses Health Connect, not direct OAuth', () => {
-    const screen = HealthPermissionDisclosureModal({
-      isDark: true,
-      onAccept: jest.fn(),
-      onDismiss: jest.fn(),
-      provider: 'garmin',
-    });
-
-    expect(collectText(screen).join(' ')).toContain(GARMIN_HEALTH_CONNECT_DISCLOSURE_TEXT);
   });
 });
 

@@ -5,15 +5,6 @@ jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
 }));
 
-jest.mock('expo-constants', () => ({
-  expoConfig: {
-    extra: {
-      googleOAuth: { webClientId: 'google-web-client' },
-      garminOAuth: { clientId: 'garmin-client' },
-    },
-  },
-}));
-
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
@@ -26,29 +17,29 @@ jest.mock('@/stores/burnStore', () => ({
   },
 }));
 
-jest.mock('../index', () => ({
-  healthService: {
-    getCaloriesBurned: jest.fn(),
+const mockLoadPreferences = jest.fn();
+const mockPreferences = { preferredHealthSource: null as string | null };
+jest.mock('@/stores/preferencesStore', () => ({
+  usePreferencesStore: {
+    getState: jest.fn(() => ({
+      loadPreferences: mockLoadPreferences,
+      preferences: mockPreferences,
+    })),
   },
 }));
 
-import { Platform } from 'react-native';
+jest.mock('../index', () => ({
+  healthService: null,
+}));
+
 import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
 import { HealthAutoSyncService } from '../HealthAutoSyncService';
 
-const garminService = {
-  getStatus: jest.fn(),
-  getStoredToken: jest.fn(),
-  getCaloriesBurned: jest.fn(),
-  getActivityBurnEntries: jest.fn(),
-  markSynced: jest.fn(),
-  markError: jest.fn(),
-};
-
 const nativeHealthService = {
   isAvailable: jest.fn(),
   requestPermissions: jest.fn(),
+  getDataOrigins: jest.fn(),
   getCaloriesBurned: jest.fn(),
 };
 
@@ -56,35 +47,15 @@ describe('HealthAutoSyncService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers().setSystemTime(new Date('2026-06-02T12:00:00.000Z'));
-    Platform.OS = 'android';
+    mockPreferences.preferredHealthSource = null;
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
-    (useBurnStore.getState as jest.Mock).mockReturnValue({
-      importHealthReadings: jest.fn(() => ({ id: 'health-google-fit-2026-06-02' })),
-      importHealthBurnEntries: jest.fn(() => []),
-    });
-    garminService.getStatus.mockResolvedValue({
-      connected: false,
-      lastSyncedAt: null,
-      lastError: null,
-    });
-    garminService.getStoredToken.mockResolvedValue(null);
-    garminService.getCaloriesBurned.mockResolvedValue([
-      { type: 'total_calories', value: 200, date: '2026-06-02', source: 'Garmin' },
-    ]);
-    garminService.getActivityBurnEntries.mockResolvedValue([]);
-    garminService.markSynced.mockResolvedValue({
-      connected: true,
-      lastSyncedAt: '2026-06-02T12:00:00.000Z',
-      lastError: null,
-    });
-    garminService.markError.mockResolvedValue({
-      connected: true,
-      lastSyncedAt: null,
-      lastError: 'failed',
-    });
+    nativeHealthService.isAvailable.mockResolvedValue(true);
     nativeHealthService.getCaloriesBurned.mockResolvedValue([
-      { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Garmin Health Connect' },
+      { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
     ]);
+    (useBurnStore.getState as jest.Mock).mockReturnValue({
+      importHealthReadings: jest.fn(() => ({ id: 'health-health-connect-2026-06-02' })),
+    });
   });
 
   afterEach(() => {
@@ -92,12 +63,14 @@ describe('HealthAutoSyncService', () => {
   });
 
   it('skips background syncs until the 10 minute interval has elapsed', async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
-      JSON.stringify({ lastAttemptedAt: '2026-06-02T11:55:01.000Z' })
-    );
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'health-auto-sync-status') {
+        return JSON.stringify({ lastAttemptedAt: '2026-06-02T11:55:01.000Z' });
+      }
+      return 'health_connect';
+    });
 
     const result = await new HealthAutoSyncService(
-      garminService as never,
       nativeHealthService,
       'android'
     ).syncConnectedHealthApps();
@@ -107,148 +80,74 @@ describe('HealthAutoSyncService', () => {
 
   it('returns safely without native credential storage on web', async () => {
     const result = await new HealthAutoSyncService(
-      garminService as never,
       nativeHealthService,
       'web'
     ).syncConnectedHealthApps({ force: true });
 
     expect(result).toEqual({ skipped: false, results: [] });
     expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
-    expect(garminService.getStatus).not.toHaveBeenCalled();
   });
 
-  it('only syncs the active Garmin provider', async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
-      if (key === 'active-health-sync-provider') return 'garmin';
-      return null;
-    });
-    garminService.getStatus.mockResolvedValue({
-      connected: true,
-      lastSyncedAt: '2026-06-02T11:00:00.000Z',
-      lastError: null,
-    });
-
+  it('does not sync until Health Connect is connected', async () => {
     const result = await new HealthAutoSyncService(
-      garminService as never,
-      nativeHealthService,
-      'android'
-    ).syncConnectedHealthApps();
-
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
-      preferredSource: 'garmin',
-    });
-    expect(result.results).toHaveLength(1);
-    expect(result.results[0]).toMatchObject({ provider: 'garmin', attempted: true });
-  });
-
-  it('syncs calories from non-Garmin Health Connect providers', async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
-      if (key === 'active-health-sync-provider') return 'health_connect';
-      return null;
-    });
-    nativeHealthService.isAvailable.mockResolvedValue(true);
-    nativeHealthService.getCaloriesBurned.mockResolvedValue([
-      {
-        type: 'total_calories',
-        value: 2100,
-        date: '2026-06-02',
-        source: 'Health Connect',
-      },
-    ]);
-    const importHealthReadings = jest.fn(() => ({
-      id: 'health-health-connect-2026-06-02',
-    }));
-    (useBurnStore.getState as jest.Mock).mockReturnValue({
-      importHealthReadings,
-      importHealthBurnEntries: jest.fn(() => []),
-    });
-
-    const result = await new HealthAutoSyncService(
-      garminService as never,
       nativeHealthService,
       'android'
     ).syncConnectedHealthApps({ force: true });
 
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02');
-    expect(importHealthReadings).toHaveBeenCalledWith(
-      '2026-06-02',
-      [
-        {
-          type: 'total_calories',
-          value: 2100,
-          date: '2026-06-02',
-          source: 'Health Connect',
-        },
-      ],
-      { force: true }
+    expect(result).toEqual({ skipped: false, results: [] });
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+
+  it('restricts automatic sync to the persisted Health Connect origin', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
     );
+    mockPreferences.preferredHealthSource = 'com.garmin.android.apps.connectmobile';
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ force: true });
+
+    expect(mockLoadPreferences).toHaveBeenCalled();
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+      dataOrigin: 'com.garmin.android.apps.connectmobile',
+    });
     expect(result.results).toEqual([
       { provider: 'health_connect', attempted: true, imported: true, error: null },
     ]);
-    expect(garminService.markSynced).not.toHaveBeenCalled();
   });
 
-  it('syncs connected Android Garmin data through Health Connect', async () => {
-    garminService.getStatus.mockResolvedValue({
-      connected: true,
-      lastSyncedAt: '2026-06-02T11:00:00.000Z',
-      lastError: null,
-    });
+  it('uses the explicit all-sources default when no origin is selected', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
 
-    await new HealthAutoSyncService(
-      garminService as never,
-      nativeHealthService,
-      'android'
-    ).syncConnectedHealthApps();
+    await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps({
+      force: true,
+    });
 
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
-      preferredSource: 'garmin',
+      dataOrigin: null,
     });
-    expect(garminService.markSynced).toHaveBeenCalled();
   });
 
-  it('uses stored Garmin OAuth tokens off Android', async () => {
-    Platform.OS = 'ios';
-    garminService.getStoredToken.mockResolvedValue({ accessToken: 'garmin-token' });
-
-    await new HealthAutoSyncService(
-      garminService as never,
-      nativeHealthService,
-      'ios'
-    ).syncConnectedHealthApps();
-
-    expect(garminService.getCaloriesBurned).toHaveBeenCalledWith('garmin-token', '2026-06-02');
-    expect(garminService.getActivityBurnEntries).toHaveBeenCalledWith('garmin-token', '2026-06-02');
-    expect(garminService.markSynced).toHaveBeenCalled();
-  });
-
-  it('imports individual Garmin activities alongside the daily total', async () => {
-    Platform.OS = 'ios';
-    garminService.getStoredToken.mockResolvedValue({ accessToken: 'garmin-token' });
-    const activity = {
-      id: 'garmin-activity-run-1',
-      name: 'Morning run',
-      date: '2026-06-02',
-      durationMinutes: 30,
-      caloriesBurned: 320,
-      createdAt: '2026-06-02T07:00:00.000Z',
-      sourceType: 'synced_active_calories',
-      sourceName: 'Garmin',
-    };
-    garminService.getActivityBurnEntries.mockResolvedValue([activity]);
-    const importHealthBurnEntries = jest.fn(() => [activity]);
-    (useBurnStore.getState as jest.Mock).mockReturnValue({
-      importHealthReadings: jest.fn(() => ({ id: 'health-garmin-2026-06-02' })),
-      importHealthBurnEntries,
-    });
+  it('reports an unavailable Health Connect device without importing', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    nativeHealthService.isAvailable.mockResolvedValue(false);
 
     const result = await new HealthAutoSyncService(
-      garminService as never,
       nativeHealthService,
-      'ios'
-    ).syncConnectedHealthApps();
+      'android'
+    ).syncConnectedHealthApps({ force: true });
 
-    expect(importHealthBurnEntries).toHaveBeenCalledWith([activity], { force: false });
-    expect(result.results[0]).toMatchObject({ imported: true });
+    expect(result.results[0]).toEqual({
+      provider: 'health_connect',
+      attempted: true,
+      imported: false,
+      error: 'Health Connect is unavailable on this device.',
+    });
   });
 });

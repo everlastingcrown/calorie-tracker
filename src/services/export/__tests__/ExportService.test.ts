@@ -151,7 +151,7 @@ describe('ExportService', () => {
         showEatAgainSuggestions: 'false',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
-        preferredHealthSource: 'health_connect',
+        preferredHealthSource: 'com.garmin.android.apps.connectmobile',
         mealTypeTimeBuckets: JSON.stringify([
           { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
         ]),
@@ -169,7 +169,7 @@ describe('ExportService', () => {
     expect(data.appPreferences).toMatchObject({
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
-      preferredHealthSource: 'health_connect',
+      preferredHealthSource: 'com.garmin.android.apps.connectmobile',
       mealTypeTimeBuckets: JSON.stringify([
         { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
       ]),

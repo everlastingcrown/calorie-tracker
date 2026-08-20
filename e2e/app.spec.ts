@@ -58,10 +58,10 @@ test.describe('Tab navigation', () => {
       .first()
       .click();
 
-    const garminSection = page.getByText('Garmin via bridge', { exact: true });
-    await expect(garminSection).not.toBeInViewport();
-    await garminSection.scrollIntoViewIfNeeded();
-    await expect(garminSection).toBeInViewport();
+    const healthConnectSection = page.getByText('Health Connect', { exact: true });
+    await expect(healthConnectSection).not.toBeInViewport();
+    await healthConnectSection.scrollIntoViewIfNeeded();
+    await expect(healthConnectSection).toBeInViewport();
   });
 
   test('navigates to History tab', async ({ page }) => {

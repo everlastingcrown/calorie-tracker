@@ -91,7 +91,7 @@ const validV2Backup = {
     showEatAgainSuggestions: 'false',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
-    preferredHealthSource: 'health_connect',
+    preferredHealthSource: 'com.garmin.android.apps.connectmobile',
     mealTypeTimeBuckets: JSON.stringify([
       { startTime: '08:00', endTime: '11:00', mealType: 'breakfast' },
     ]),
@@ -463,7 +463,7 @@ describe('ImportService', () => {
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
-        ['preferredHealthSource', 'health_connect', expect.any(String)]
+        ['preferredHealthSource', 'com.garmin.android.apps.connectmobile', expect.any(String)]
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
@@ -541,7 +541,7 @@ describe('ImportService', () => {
       }
     });
 
-    it('migrates a legacy Google Fit backup preference to Health Connect', () => {
+    it('clears a legacy provider backup preference to the all-sources default', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
@@ -553,7 +553,7 @@ describe('ImportService', () => {
 
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
-        ['preferredHealthSource', 'health_connect', expect.any(String)]
+        ['preferredHealthSource', null, expect.any(String)]
       );
     });
 

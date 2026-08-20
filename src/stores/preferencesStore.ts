@@ -23,7 +23,7 @@ export type DiarySectionPreference =
   | 'snack'
   | 'exercise';
 export type DiaryCategoryPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
-export type HealthSourcePreference = 'health_connect' | 'garmin' | null;
+export type HealthSourcePreference = string | null;
 
 export interface AppPreferences {
   units: UnitPreference;
@@ -117,7 +117,16 @@ function isThemePreference(value: unknown): value is ThemePreference {
 }
 
 function isHealthSourcePreference(value: unknown): value is Exclude<HealthSourcePreference, null> {
-  return value === 'health_connect' || value === 'garmin';
+  return (
+    typeof value === 'string' &&
+    value.length <= 255 &&
+    /^[A-Za-z0-9]+(?:\.[A-Za-z0-9_-]+)+$/.test(value)
+  );
+}
+
+function normalizeHealthSourcePreference(value: unknown): HealthSourcePreference {
+  if (value === 'google_fit' || value === 'health_connect' || value === 'garmin') return null;
+  return isHealthSourcePreference(value) ? value : null;
 }
 
 function normalizeCollapsedDiarySections(value: unknown): DiarySectionPreference[] {
@@ -192,13 +201,7 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       typeof raw?.mealReminderTime === 'string' && REMINDER_TIME_PATTERN.test(raw.mealReminderTime)
         ? raw.mealReminderTime
         : DEFAULT_PREFERENCES.mealReminderTime,
-    preferredHealthSource:
-      (raw as { preferredHealthSource?: unknown } | null | undefined)?.preferredHealthSource ===
-      'google_fit'
-        ? 'health_connect'
-        : isHealthSourcePreference(raw?.preferredHealthSource)
-          ? raw.preferredHealthSource
-          : null,
+    preferredHealthSource: normalizeHealthSourcePreference(raw?.preferredHealthSource),
     mealTypeTimeBuckets: normalizeMealTypeTimeBuckets(raw?.mealTypeTimeBuckets),
   };
 }
@@ -315,12 +318,7 @@ function readPreferences(): AppPreferences {
       mealReminderTime && REMINDER_TIME_PATTERN.test(mealReminderTime)
         ? mealReminderTime
         : DEFAULT_PREFERENCES.mealReminderTime,
-    preferredHealthSource:
-      preferredHealthSource === 'google_fit'
-        ? 'health_connect'
-        : isHealthSourcePreference(preferredHealthSource)
-          ? preferredHealthSource
-          : null,
+    preferredHealthSource: normalizeHealthSourcePreference(preferredHealthSource),
     mealTypeTimeBuckets: (() => {
       if (mealTypeTimeBuckets === null) return normalizeMealTypeTimeBuckets(null);
       try {

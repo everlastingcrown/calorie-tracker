@@ -46,6 +46,25 @@ describe('GoogleHealthService', () => {
     await expect(service().requestPermissions()).resolves.toBe(false);
   });
 
+  it('reports only calorie origins returned by Health Connect', async () => {
+    mockHealthConnect.readRecords
+      .mockResolvedValueOnce({
+        records: [
+          { metadata: { dataOrigin: 'com.samsung.android.app.health' } },
+          { metadata: { dataOrigin: 'com.garmin.android.apps.connectmobile' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        records: [{ metadata: { dataOrigin: 'com.garmin.android.apps.connectmobile' } }],
+      });
+
+    await expect(service().getDataOrigins()).resolves.toEqual([
+      { id: 'com.garmin.android.apps.connectmobile', label: 'Garmin' },
+      { id: 'com.samsung.android.app.health', label: 'Samsung Health' },
+    ]);
+    expect(mockHealthConnect.readRecords).toHaveBeenCalledTimes(2);
+  });
+
   it('reads total calories from Garmin Health Connect aggregates', async () => {
     mockHealthConnect.aggregateRecord
       .mockResolvedValueOnce({
@@ -140,7 +159,7 @@ describe('GoogleHealthService', () => {
         type: 'total_calories',
         source: 'Garmin Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
-        sourceSyncedAt: '2026-04-14T18:15:00.000Z',
+        sourceSyncedAt: '2026-04-14T23:30:00.000Z',
       }),
     ]);
   });
@@ -187,13 +206,15 @@ describe('GoogleHealthService', () => {
       });
 
     await expect(
-      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+      service().getCaloriesBurned('2026-04-14', {
+        dataOrigin: 'com.garmin.android.apps.connectmobile',
+      })
     ).resolves.toEqual([
       expect.objectContaining({
         type: 'total_calories',
         value: 2182,
         date: '2026-04-14',
-        source: 'Garmin Health Connect',
+        source: 'Garmin via Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
         sourceSyncedAt: '2026-04-14T22:10:00.000Z',
       }),
@@ -218,9 +239,11 @@ describe('GoogleHealthService', () => {
     mockHealthConnect.readRecords.mockRejectedValueOnce(new Error('native read failed'));
 
     await expect(
-      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+      service().getCaloriesBurned('2026-04-14', {
+        dataOrigin: 'com.garmin.android.apps.connectmobile',
+      })
     ).rejects.toThrow(
-      'Garmin Health Connect calorie sync failed: unable to read calorie records. Check Health Connect permissions, then retry.'
+      'Garmin via Health Connect calorie sync failed: unable to read calorie records. Check Health Connect permissions, then retry.'
     );
     expect(mockHealthConnect.aggregateRecord).not.toHaveBeenCalled();
   });
@@ -241,9 +264,11 @@ describe('GoogleHealthService', () => {
     mockHealthConnect.aggregateRecord.mockRejectedValueOnce(new Error('native aggregate failed'));
 
     await expect(
-      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+      service().getCaloriesBurned('2026-04-14', {
+        dataOrigin: 'com.garmin.android.apps.connectmobile',
+      })
     ).rejects.toThrow(
-      'Garmin Health Connect calorie sync failed: unable to calculate calorie totals. Check Health Connect permissions, then retry.'
+      'Garmin via Health Connect calorie sync failed: unable to calculate calorie totals. Check Health Connect permissions, then retry.'
     );
   });
 
@@ -290,13 +315,15 @@ describe('GoogleHealthService', () => {
       });
 
     await expect(
-      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+      service().getCaloriesBurned('2026-04-14', {
+        dataOrigin: 'com.garmin.android.apps.connectmobile',
+      })
     ).resolves.toEqual([
       {
         type: 'total_calories',
         value: 2182,
         date: '2026-04-14',
-        source: 'Garmin Health Connect',
+        source: 'Garmin via Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
         sourceSyncedAt: '2026-04-14T22:10:00.000Z',
         syncDetails: [
@@ -347,7 +374,9 @@ describe('GoogleHealthService', () => {
       });
 
     await expect(
-      service().getCaloriesBurned('2026-04-14', { preferredSource: 'garmin' })
+      service().getCaloriesBurned('2026-04-14', {
+        dataOrigin: 'com.garmin.android.apps.connectmobile',
+      })
     ).resolves.toEqual([]);
     expect(mockHealthConnect.aggregateRecord).not.toHaveBeenCalled();
   });

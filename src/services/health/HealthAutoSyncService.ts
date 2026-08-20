@@ -1,12 +1,11 @@
 import { AppState, Platform } from 'react-native';
-import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import { localDateString } from '@/utils/date';
-import { GarminHealthService, type GarminOAuthConfig } from './GarminHealthService';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
-import type { BurnEntry, HealthReading } from '@/types';
+import type { HealthReading } from '@/types';
 
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
@@ -29,11 +28,6 @@ export interface HealthAutoSyncResult {
 
 export interface HealthAutoSyncOptions {
   force?: boolean;
-}
-
-function getGarminOAuthConfig(): GarminOAuthConfig {
-  const extra = Constants.expoConfig?.extra as { garminOAuth?: GarminOAuthConfig } | undefined;
-  return extra?.garminOAuth ?? {};
 }
 
 function shouldSync(status: HealthAutoSyncStatus, now: Date): boolean {
@@ -67,13 +61,8 @@ async function importReadings(
   return Boolean(useBurnStore.getState().importHealthReadings(date, readings, { force }));
 }
 
-function importActivityEntries(entries: BurnEntry[], force: boolean): boolean {
-  return useBurnStore.getState().importHealthBurnEntries(entries, { force }).length > 0;
-}
-
 export class HealthAutoSyncService {
   constructor(
-    private garminService = new GarminHealthService(getGarminOAuthConfig()),
     private nativeHealthService: IHealthService | null = healthService,
     private platform: typeof Platform.OS = Platform.OS
   ) {}
@@ -92,15 +81,9 @@ export class HealthAutoSyncService {
     }
 
     const date = localDateString(now);
-    const activeProvider = await this.resolveActiveProvider();
+    const activeProvider = await getActiveHealthProvider();
     const force = Boolean(options.force);
-    const results = activeProvider
-      ? [
-          activeProvider === 'garmin'
-            ? await this.syncGarmin(date, force)
-            : await this.syncHealthConnect(date, force),
-        ]
-      : [];
+    const results = activeProvider ? [await this.syncHealthConnect(date, force)] : [];
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
@@ -108,66 +91,6 @@ export class HealthAutoSyncService {
     }
 
     return { skipped: false, results };
-  }
-
-  private async resolveActiveProvider(): Promise<HealthSyncProvider | null> {
-    const activeProvider = await getActiveHealthProvider();
-    if (activeProvider) return activeProvider;
-
-    const garminStatus = await this.garminService.getStatus();
-    if (garminStatus.connected) return 'garmin';
-
-    if (this.platform !== 'android') {
-      const garminToken = await this.garminService.getStoredToken();
-      if (garminToken) return 'garmin';
-    }
-
-    return null;
-  }
-
-  private async syncGarmin(date: string, force: boolean): Promise<SyncProviderResult> {
-    try {
-      if (this.platform === 'android') {
-        const status = await this.garminService.getStatus();
-        if (!status.connected || !this.nativeHealthService) {
-          return { provider: 'garmin', attempted: false, imported: false, error: null };
-        }
-
-        const readings = await this.nativeHealthService.getCaloriesBurned(date, {
-          preferredSource: 'garmin',
-        });
-        const imported = await importReadings(date, readings, force);
-        await this.garminService.markSynced();
-        return { provider: 'garmin', attempted: true, imported, error: null };
-      }
-
-      const token = (await this.garminService.getStoredToken())?.accessToken;
-      if (!token) {
-        return { provider: 'garmin', attempted: false, imported: false, error: null };
-      }
-
-      const [readings, activities] = await Promise.all([
-        this.garminService.getCaloriesBurned(token, date),
-        this.garminService.getActivityBurnEntries(token, date),
-      ]);
-      const importedDaily = await importReadings(date, readings, force);
-      const importedActivities = importActivityEntries(activities, force);
-      await this.garminService.markSynced();
-      return {
-        provider: 'garmin',
-        attempted: true,
-        imported: importedDaily || importedActivities,
-        error: null,
-      };
-    } catch (error) {
-      await this.garminService.markError(error);
-      return {
-        provider: 'garmin',
-        attempted: true,
-        imported: false,
-        error: error instanceof Error ? error.message : 'Garmin auto sync failed.',
-      };
-    }
   }
 
   private async syncHealthConnect(date: string, force: boolean): Promise<SyncProviderResult> {
@@ -189,7 +112,9 @@ export class HealthAutoSyncService {
           error: 'Health Connect is unavailable on this device.',
         };
       }
-      const readings = await this.nativeHealthService.getCaloriesBurned(date);
+      usePreferencesStore.getState().loadPreferences();
+      const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
+      const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
       return {
         provider: 'health_connect',
         attempted: true,
