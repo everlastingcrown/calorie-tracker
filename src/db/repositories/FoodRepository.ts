@@ -331,12 +331,15 @@ export class FoodRepository {
   findFrequent(limit: number = 5): Food[] {
     return withDatabaseErrorHandling('load frequent foods', () => {
       const rows = this.db.getAllSync<FoodRow>(
-        `SELECT f.*, COUNT(d.id) as use_count
-       FROM foods f
-       INNER JOIN diary_entries d ON f.id = d.food_id
+        `SELECT f.*, usage.use_count
+       FROM (
+         SELECT food_id, COUNT(id) AS use_count
+         FROM diary_entries
+         GROUP BY food_id
+       ) AS usage
+       CROSS JOIN foods f ON f.id = usage.food_id
        WHERE f.source != 'quick_add'
-       GROUP BY f.id
-       ORDER BY use_count DESC
+       ORDER BY usage.use_count DESC
        LIMIT ?`,
         [limit]
       );
@@ -352,13 +355,16 @@ export class FoodRepository {
           ? `AND f.id NOT IN (${hiddenFoodIds.map(() => '?').join(', ')})`
           : '';
       const rows = this.db.getAllSync<FoodRow>(
-        `SELECT f.*, MAX(d.created_at) as last_used
-       FROM foods f
-       INNER JOIN diary_entries d ON f.id = d.food_id
+        `SELECT f.*, usage.last_used
+       FROM (
+         SELECT food_id, MAX(created_at) AS last_used
+         FROM diary_entries
+         GROUP BY food_id
+       ) AS usage
+       CROSS JOIN foods f ON f.id = usage.food_id
        WHERE f.source != 'quick_add'
        ${hiddenFilter}
-       GROUP BY f.id
-       ORDER BY last_used DESC
+       ORDER BY usage.last_used DESC
        LIMIT ?`,
         [...hiddenFoodIds, limit]
       );

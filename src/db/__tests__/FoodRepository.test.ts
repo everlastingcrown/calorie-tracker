@@ -442,7 +442,9 @@ describe('FoodRepository', () => {
       ]);
       const results = repo.findFrequent(5);
       expect(mockDb.getAllSync).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY use_count'),
+        expect.stringMatching(
+          /FROM \([\s\S]*FROM diary_entries[\s\S]*CROSS JOIN foods[\s\S]*ORDER BY usage\.use_count/
+        ),
         [5]
       );
       expect(results).toHaveLength(1);
@@ -484,7 +486,9 @@ describe('FoodRepository', () => {
       ]);
       const results = repo.findRecent(5);
       expect(mockDb.getAllSync).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY last_used'),
+        expect.stringMatching(
+          /FROM \([\s\S]*FROM diary_entries[\s\S]*CROSS JOIN foods[\s\S]*ORDER BY usage\.last_used/
+        ),
         [5]
       );
       expect(results).toHaveLength(1);
