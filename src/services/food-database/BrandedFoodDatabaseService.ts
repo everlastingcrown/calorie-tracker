@@ -155,7 +155,7 @@ export interface BrandedFoodDatabaseStorage {
     foodChunks: AsyncIterable<readonly Food[]>,
     options?: BrandedFoodDatabaseStorageInstallOptions
   ) => void | Promise<void>;
-  remove: (database: InstalledFoodDatabase) => void;
+  remove: (database: InstalledFoodDatabase) => void | Promise<void>;
   rollbackInstall?: (database: InstalledFoodDatabase) => void;
 }
 
@@ -697,10 +697,10 @@ export class BrandedFoodDatabaseService {
     return this.getRepository().findInstalled();
   }
 
-  remove(database: InstalledFoodDatabase): void {
+  async remove(database: InstalledFoodDatabase): Promise<void> {
     const releaseMutation = beginMutation();
     try {
-      this.getRepository().remove(database);
+      await this.getRepository().remove(database);
     } finally {
       releaseMutation();
     }

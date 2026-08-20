@@ -295,16 +295,16 @@ export class BrandedFoodDatabaseRepository {
     return pageCount && pageSize ? pageCount.page_count * pageSize.page_size : null;
   }
 
-  remove(database: InstalledFoodDatabase): void {
-    withDatabaseErrorHandling('remove branded food database', () => {
-      this.db.withTransactionSync(() => {
-        this.db.runSync(
+  async remove(database: InstalledFoodDatabase): Promise<void> {
+    await withDatabaseErrorHandlingAsync('remove branded food database', async () => {
+      await this.db.withTransactionAsync(async () => {
+        await this.db.runAsync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
              AND UPPER(country_code) = UPPER(?)`,
           [database.countryCode]
         );
-        this.db.runSync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
+        await this.db.runAsync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
       });
     });
   }

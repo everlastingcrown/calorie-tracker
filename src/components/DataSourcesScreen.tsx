@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePreventRemove } from '@react-navigation/native';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -55,6 +56,8 @@ interface DataSourcesScreenContentProps {
   installProgress: BrandedFoodDatabaseProgress | null;
   installedDatabases: InstalledFoodDatabase[];
   installingDatabaseId: string | null;
+  removingDatabaseId?: string | null;
+  removalStatus?: DatabaseRemovalStatus | null;
   showSlowInstallMessage?: boolean;
   loadingDatabases: boolean;
   loadingSeedVersions?: boolean;
@@ -83,6 +86,11 @@ interface DataSourcesScreenContentProps {
   ) => void;
   onShowAllBrandedDatabaseVersionsChange?: (databaseId: string, showAll: boolean) => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
+}
+
+export interface DatabaseRemovalStatus {
+  type: 'success' | 'error';
+  message: string;
 }
 
 export type BrandedDatabaseVersionSort = 'newest' | 'oldest';
@@ -285,6 +293,8 @@ export function DataSourcesScreenContent({
   installProgress,
   installedDatabases,
   installingDatabaseId,
+  removingDatabaseId = null,
+  removalStatus = null,
   showSlowInstallMessage = false,
   loadingDatabases,
   loadingSeedVersions = false,
@@ -320,6 +330,7 @@ export function DataSourcesScreenContent({
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
+  const databaseMutationInFlight = installingDatabaseId !== null || removingDatabaseId !== null;
   const activeSeedVersion = seedVersions.find(
     (version) => version.versionId === selectedSeedVersionId
   );
@@ -363,6 +374,7 @@ export function DataSourcesScreenContent({
           {onBack && (
             <Pressable
               onPress={onBack}
+              disabled={removingDatabaseId !== null}
               className="rounded-xl px-3 py-2 mr-3 border"
               style={{
                 borderColor: cardStyle.borderColor,
@@ -370,6 +382,7 @@ export function DataSourcesScreenContent({
               }}
               accessibilityRole="button"
               accessibilityLabel="Back to settings"
+              accessibilityState={{ disabled: removingDatabaseId !== null }}
             >
               <Text className="font-semibold" style={{ color: titleColor }}>
                 Back
@@ -595,6 +608,7 @@ export function DataSourcesScreenContent({
               ) : null}
               {visibleDatabaseGroups.map((group) => {
                 const installed = installedById.get(group.id);
+                const isRemoving = removingDatabaseId === installed?.id;
                 const isSuggested =
                   normaliseCountryCode(group.countryCode) === normalisedUserCountryCode;
                 const expanded = expandedBrandedDatabaseIds.includes(group.id);
@@ -688,15 +702,28 @@ export function DataSourcesScreenContent({
                         </Text>
                         <Pressable
                           onPress={() => onRemoveDatabase(installed)}
-                          disabled={installingDatabaseId !== null}
+                          disabled={databaseMutationInFlight}
                           className="rounded-xl px-3 py-2 items-center border"
                           style={{ borderColor: '#dc2626' }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove ${group.countryName} branded food database`}
+                          accessibilityLabel={`${isRemoving ? 'Removing' : 'Remove'} ${group.countryName} branded food database`}
+                          accessibilityState={{
+                            disabled: databaseMutationInFlight,
+                            busy: isRemoving,
+                          }}
                         >
-                          <Text className="text-sm font-semibold" style={{ color: '#dc2626' }}>
-                            Remove database
-                          </Text>
+                          <View className="flex-row items-center justify-center">
+                            {isRemoving ? (
+                              <ActivityIndicator
+                                size="small"
+                                color="#dc2626"
+                                style={{ marginRight: 8 }}
+                              />
+                            ) : null}
+                            <Text className="text-sm font-semibold" style={{ color: '#dc2626' }}>
+                              {isRemoving ? 'Removing...' : 'Remove database'}
+                            </Text>
+                          </View>
                         </Pressable>
                       </View>
                     ) : null}
@@ -888,7 +915,7 @@ export function DataSourcesScreenContent({
                           ) : null}
                           <Pressable
                             onPress={() => onInstallDatabase(database)}
-                            disabled={isInstalling || installingDatabaseId !== null}
+                            disabled={isInstalling || databaseMutationInFlight}
                             className="rounded-xl px-3 py-2 items-center border"
                             style={{
                               borderColor: '#10b981',
@@ -897,7 +924,7 @@ export function DataSourcesScreenContent({
                             accessibilityRole="button"
                             accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${database.version}`}
                             accessibilityState={{
-                              disabled: isInstalling || installingDatabaseId !== null,
+                              disabled: isInstalling || databaseMutationInFlight,
                             }}
                           >
                             <Text className="text-sm font-semibold text-white">
@@ -923,12 +950,12 @@ export function DataSourcesScreenContent({
                               </Text>
                               <Pressable
                                 onPress={() => onInstallDatabase(database)}
-                                disabled={installingDatabaseId !== null}
+                                disabled={databaseMutationInFlight}
                                 className="rounded-xl px-3 py-2 self-start border"
                                 style={{ borderColor: '#dc2626' }}
                                 accessibilityRole="button"
                                 accessibilityLabel={`Retry ${group.countryName} branded food database version ${database.version} install`}
-                                accessibilityState={{ disabled: installingDatabaseId !== null }}
+                                accessibilityState={{ disabled: databaseMutationInFlight }}
                               >
                                 <Text
                                   className="text-sm font-semibold"
@@ -962,6 +989,15 @@ export function DataSourcesScreenContent({
                     </Text>
                   </Pressable>
                 </View>
+              ) : null}
+              {removalStatus ? (
+                <Text
+                  className="text-sm mt-3"
+                  style={{ color: removalStatus.type === 'success' ? '#059669' : '#dc2626' }}
+                  accessibilityRole="alert"
+                >
+                  {removalStatus.message}
+                </Text>
               ) : null}
             </View>
           )}
@@ -1069,6 +1105,8 @@ export function DataSourcesScreen({
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [databaseInstallErrors, setDatabaseInstallErrors] = useState<Record<string, string>>({});
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
+  const [removingDatabaseId, setRemovingDatabaseId] = useState<string | null>(null);
+  const [removalStatus, setRemovalStatus] = useState<DatabaseRemovalStatus | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
   const showSlowInstallMessage = useSlowInstallMessage(
     installingDatabaseId !== null,
@@ -1093,6 +1131,14 @@ export function DataSourcesScreen({
   const [installingSeedVersionId, setInstallingSeedVersionId] = useState<string | null>(null);
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
+  const removalInFlight = useRef(false);
+
+  usePreventRemove(removingDatabaseId !== null, () => {
+    Alert.alert(
+      'Database removal in progress',
+      'Wait for the food database removal to finish before leaving this screen.'
+    );
+  });
 
   const loadBrandedDatabases = useCallback(async () => {
     setLoadingDatabases(true);
@@ -1197,15 +1243,31 @@ export function DataSourcesScreen({
     installAbortController.current?.abort();
   };
 
-  const removeDatabase = (database: InstalledFoodDatabase) => {
-    if (installAbortController.current) return;
+  const removeDatabase = async (database: InstalledFoodDatabase) => {
+    if (installAbortController.current || removalInFlight.current) return;
+    removalInFlight.current = true;
     setDatabaseError(null);
+    setRemovalStatus(null);
+    setRemovingDatabaseId(database.id);
     try {
-      service.remove(database);
+      // Let React commit the busy state before starting work that may touch hundreds of
+      // thousands of SQLite rows. Native removal then stays off the JS thread via runAsync.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      await service.remove(database);
       refreshFoodLibraryAfterDatabaseInstall();
       setInstalledDatabases(service.getInstalledDatabases());
+      setRemovalStatus({
+        type: 'success',
+        message: `${database.countryName} branded food database removed.`,
+      });
     } catch (error) {
-      setDatabaseError(error instanceof Error ? error.message : 'Could not remove database.');
+      setRemovalStatus({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Could not remove database.',
+      });
+    } finally {
+      removalInFlight.current = false;
+      setRemovingDatabaseId(null);
     }
   };
 
@@ -1217,6 +1279,8 @@ export function DataSourcesScreen({
       databaseInstallErrors={databaseInstallErrors}
       installedDatabases={installedDatabases}
       installingDatabaseId={installingDatabaseId}
+      removingDatabaseId={removingDatabaseId}
+      removalStatus={removalStatus}
       showSlowInstallMessage={showSlowInstallMessage}
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
@@ -1235,7 +1299,7 @@ export function DataSourcesScreen({
       onBack={onBack}
       onCancelInstall={cancelInstallDatabase}
       onInstallDatabase={(database) => void installDatabase(database)}
-      onRemoveDatabase={removeDatabase}
+      onRemoveDatabase={(database) => void removeDatabase(database)}
       onToggleBrandedDatabaseVersions={(databaseId) =>
         setExpandedBrandedDatabaseIds((expandedIds) =>
           expandedIds.includes(databaseId)

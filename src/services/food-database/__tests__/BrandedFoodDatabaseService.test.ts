@@ -365,7 +365,7 @@ describe('BrandedFoodDatabaseService', () => {
 
     const firstInstall = service.install(item);
     await expect(service.install(item)).rejects.toBeInstanceOf(BrandedFoodDatabaseBusyError);
-    expect(() =>
+    await expect(
       service.remove({
         ...item,
         license: null,
@@ -373,7 +373,7 @@ describe('BrandedFoodDatabaseService', () => {
         installedAt: '2026-06-10T00:00:00.000Z',
         updatedAt: '2026-06-10T00:00:00.000Z',
       })
-    ).toThrow(BrandedFoodDatabaseBusyError);
+    ).rejects.toBeInstanceOf(BrandedFoodDatabaseBusyError);
     resolveFetch(response(databasePayload));
     await firstInstall;
   });
@@ -654,7 +654,7 @@ describe('BrandedFoodDatabaseService', () => {
     expect(progress).toHaveBeenCalledWith({ stage: 'complete' });
   });
 
-  it('removes an installed database through storage', () => {
+  it('removes an installed database through storage', async () => {
     const repository = storage();
     const service = new BrandedFoodDatabaseService({
       fetcher: jest.fn(),
@@ -674,7 +674,7 @@ describe('BrandedFoodDatabaseService', () => {
       updatedAt: '2026-06-10T00:00:00.000Z',
     };
 
-    service.remove(installed);
+    await service.remove(installed);
 
     expect(repository.remove).toHaveBeenCalledWith(installed);
   });

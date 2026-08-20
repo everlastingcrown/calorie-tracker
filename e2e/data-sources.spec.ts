@@ -496,6 +496,7 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /open data sources/i }).click();
     await page.getByRole('button', { name: /remove united states branded food database/i }).click();
 
+    await expect(page.getByText('United States branded food database removed.')).toBeVisible();
     await expect(
       page.getByLabel(
         `Active United States branded food database version ${olderBrandedVersion.versionId}`
