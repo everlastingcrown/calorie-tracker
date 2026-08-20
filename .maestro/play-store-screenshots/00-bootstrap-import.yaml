@@ -5,6 +5,15 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'First run onboarding'
 - scrollUntilVisible:
     element:
+      text: '(Retry onboarding branded database load|Skip branded database download)'
+    direction: DOWN
+- runFlow:
+    when:
+      visible: 'Skip branded database download'
+    commands:
+      - tapOn: 'Skip branded database download'
+- scrollUntilVisible:
+    element:
       text: 'Accept health disclaimer'
     direction: DOWN
 - tapOn: 'Accept health disclaimer'
@@ -19,6 +28,7 @@ appId: com.github.everlastingcrown.calorietracker
     element:
       text: 'Import from JSON backup'
     direction: DOWN
+    timeout: 90000
 - tapOn: 'Import from JSON backup'
 - extendedWaitUntil:
     visible: 'calorie-tracker-play-store-demo-v6.json'
