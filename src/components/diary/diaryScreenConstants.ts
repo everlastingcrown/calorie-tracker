@@ -8,6 +8,7 @@ export type EatAgainFilterType = (typeof EAT_AGAIN_FILTER_TYPES)[number];
 export const DIARY_SUMMARY_PAGES = ['calories', 'macros', 'weekly'] as const;
 export type DiarySummaryPage = (typeof DIARY_SUMMARY_PAGES)[number];
 
+export const DIARY_SUMMARY_HEIGHT = 80;
 export const DIARY_SUMMARY_SWIPE_DISTANCE = 44;
 export const DIARY_SUMMARY_SWIPE_RATIO = 1.4;
 export const FOOD_SEARCH_PAGE_SIZE = 40;
@@ -75,6 +76,7 @@ export const MACRO_CONFIG: {
   color: string;
   bg: string;
   targetKey: 'proteinG' | 'carbsG' | 'fatG';
+  targetPercentageKey: 'proteinPercent' | 'carbsPercent' | 'fatPercent';
 }[] = [
   {
     key: 'protein',
@@ -83,6 +85,7 @@ export const MACRO_CONFIG: {
     color: '#2563eb',
     bg: 'bg-blue-500',
     targetKey: 'proteinG',
+    targetPercentageKey: 'proteinPercent',
   },
   {
     key: 'carbs',
@@ -91,6 +94,7 @@ export const MACRO_CONFIG: {
     color: '#10b981',
     bg: 'bg-emerald-500',
     targetKey: 'carbsG',
+    targetPercentageKey: 'carbsPercent',
   },
   {
     key: 'fat',
@@ -99,5 +103,6 @@ export const MACRO_CONFIG: {
     color: '#f59e0b',
     bg: 'bg-amber-500',
     targetKey: 'fatG',
+    targetPercentageKey: 'fatPercent',
   },
 ];

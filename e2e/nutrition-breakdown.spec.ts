@@ -25,9 +25,7 @@ async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
 }
 
 test.describe('Nutrition breakdown', () => {
-  test('shows daily macro totals, percentages, per-meal macros, and weekly averages', async ({
-    page,
-  }) => {
+  test('shows a compact daily macro summary and per-meal macros', async ({ page }) => {
     await page.goto('/');
 
     await page
@@ -47,9 +45,9 @@ test.describe('Nutrition breakdown', () => {
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();
     await expect(page.getByText('20g').first()).toBeVisible();
-    await expect(page.getByText(/28% .*30% target/).first()).toBeVisible();
+    await expect(page.getByLabel(/protein, 20 grams, 28%, 30% target/i)).toBeVisible();
     await expect(page.getByText(/P 20g .* C 30g .* F 10g/).first()).toBeVisible();
-    await expect(page.getByText(/7-day avg P 2.9g .* C 4.3g .* F 1.4g/).first()).toBeVisible();
+    await expect(page.getByTestId('diary-macro-details').getByText(/7-day avg/i)).toHaveCount(0);
   });
 
   test('labels quick-added calories as unknown macro data', async ({ page }) => {
@@ -61,12 +59,11 @@ test.describe('Nutrition breakdown', () => {
 
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(
-      page.getByTestId('diary-macro-details').getByText('Unknown', { exact: true })
+      page.getByTestId('diary-macro-details').getByText('Macros unknown', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByTestId('diary-macro-details').getByText('100g logged without macro data.')
+      page.getByRole('button', { name: /edit quick add diary entry/i }).getByText(/macros unknown/i)
     ).toBeVisible();
-    await expect(page.getByText('Macros unknown')).toBeVisible();
   });
 
   test('shows unknown grams for foods logged without macro data', async ({ page }) => {
@@ -76,10 +73,7 @@ test.describe('Nutrition breakdown', () => {
 
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(
-      page.getByTestId('diary-macro-details').getByText('Unknown', { exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByTestId('diary-macro-details').getByText('125g logged without macro data.')
+      page.getByTestId('diary-macro-details').getByText('Macros unknown', { exact: true })
     ).toBeVisible();
     await expect(page.getByText('NaN')).toHaveCount(0);
     await expect(page.getByText('undefined')).toHaveCount(0);
