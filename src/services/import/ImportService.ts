@@ -112,7 +112,12 @@ function isValidPortablePreference(
   }
   if (key === 'mealReminderTime') return REMINDER_TIME_PATTERN.test(value);
   if (key === 'preferredHealthSource') {
-    return value === 'google_fit' || value === 'health_connect' || value === 'garmin';
+    return (
+      value === 'google_fit' ||
+      value === 'health_connect' ||
+      value === 'garmin' ||
+      (value.length <= 255 && /^[A-Za-z0-9]+(?:\.[A-Za-z0-9_-]+)+$/.test(value))
+    );
   }
   if (key === 'mealTypeTimeBuckets') {
     try {
@@ -154,8 +159,11 @@ function validateAppPreferences(value: unknown): Record<string, string | null> |
       return [
         [
           key,
-          key === 'preferredHealthSource' && preference === 'google_fit'
-            ? 'health_connect'
+          key === 'preferredHealthSource' &&
+          (preference === 'google_fit' ||
+            preference === 'health_connect' ||
+            preference === 'garmin')
+            ? null
             : preference,
         ],
       ];

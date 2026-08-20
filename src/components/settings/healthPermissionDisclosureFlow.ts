@@ -5,7 +5,6 @@ import {
 } from '@/services/health/HealthPermissionConsentStore';
 
 const PROVIDER_LABELS: Record<HealthPermissionDisclosureProvider, string> = {
-  garmin: 'Garmin',
   health_connect: 'Health Connect',
 };
 

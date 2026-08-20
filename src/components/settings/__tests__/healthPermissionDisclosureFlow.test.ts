@@ -20,10 +20,7 @@ describe('continueHealthPermissionDisclosure', () => {
     warnSpy.mockRestore();
   });
 
-  it.each<[HealthPermissionDisclosureProvider, string]>([
-    ['health_connect', 'Health Connect'],
-    ['garmin', 'Garmin'],
-  ])(
+  it.each<[HealthPermissionDisclosureProvider, string]>([['health_connect', 'Health Connect']])(
     'continues the %s permission request when consent storage fails',
     async (provider, providerLabel) => {
       const storageError = new Error('SecureStore unavailable');

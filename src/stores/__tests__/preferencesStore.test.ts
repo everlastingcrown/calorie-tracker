@@ -170,23 +170,25 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().loadPreferences();
 
     usePreferencesStore.getState().setMealReminderPreference(true, '07:45');
-    usePreferencesStore.getState().setPreferredHealthSource('health_connect');
+    usePreferencesStore
+      .getState()
+      .setPreferredHealthSource('com.garmin.android.apps.connectmobile');
 
     expect(usePreferencesStore.getState().preferences).toMatchObject({
       mealReminderEnabled: true,
       mealReminderTime: '07:45',
-      preferredHealthSource: 'health_connect',
+      preferredHealthSource: 'com.garmin.android.apps.connectmobile',
     });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
     ).toMatchObject({
       mealReminderEnabled: true,
       mealReminderTime: '07:45',
-      preferredHealthSource: 'health_connect',
+      preferredHealthSource: 'com.garmin.android.apps.connectmobile',
     });
   });
 
-  it('migrates a retired Google Fit preference to Health Connect', () => {
+  it('clears a retired provider preference so all Health Connect sources are the default', () => {
     globalThis.localStorage.setItem(
       'calorie-tracker:app-preferences',
       JSON.stringify({ preferredHealthSource: 'google_fit' })
@@ -195,7 +197,7 @@ describe('preferencesStore web persistence', () => {
 
     usePreferencesStore.getState().loadPreferences();
 
-    expect(usePreferencesStore.getState().preferences.preferredHealthSource).toBe('health_connect');
+    expect(usePreferencesStore.getState().preferences.preferredHealthSource).toBeNull();
   });
 
   it('ignores unknown persisted diary sections and expands a section when requested', () => {
@@ -312,6 +314,27 @@ describe('preferencesStore web persistence', () => {
       'false',
       expect.any(String),
     ]);
+  });
+
+  it('persists and restores a native Health Connect data origin', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    const dataOrigin = 'com.garmin.android.apps.connectmobile';
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+
+    usePreferencesStore.getState().setPreferredHealthSource(dataOrigin);
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'preferredHealthSource',
+      dataOrigin,
+      expect.any(String),
+    ]);
+
+    mockDb.getFirstSync.mockImplementation((_sql: string, [key]: [string]) =>
+      key === 'preferredHealthSource' ? { value: dataOrigin } : null
+    );
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.preferredHealthSource).toBe(dataOrigin);
   });
 
   it('keeps Saved Meals collapsed by default when native preferences are empty', () => {

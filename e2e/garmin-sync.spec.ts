@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Garmin Health Connect source settings', () => {
-  test('keeps Garmin bridge setup inside Health Connect on web', async ({ page }) => {
+test.describe('Retired Garmin connection settings', () => {
+  test('does not expose Garmin as a provider, bridge, or account route', async ({ page }) => {
     await page.goto('/');
 
     await page
@@ -10,8 +10,8 @@ test.describe('Garmin Health Connect source settings', () => {
       .click();
 
     await expect(page.getByText('Health Connect', { exact: true })).toBeVisible();
-    await expect(page.getByText('Garmin via bridge', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use Garmin via bridge' })).toBeEnabled();
-    await expect(page.getByText('Garmin', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Connect Health Connect' })).toHaveCount(1);
+    await expect(page.getByText(/Garmin/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Garmin/i })).toHaveCount(0);
   });
 });

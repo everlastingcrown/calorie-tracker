@@ -4,9 +4,6 @@ import type { HealthPermissionDisclosureProvider } from '@/services/health/Healt
 export const HEALTH_PERMISSION_DISCLOSURE_TEXT =
   'Calorie Tracker reads Active Calories Burned and Total Calories Burned from Health Connect to import calorie burn into your diary and adjust your remaining calorie target. After you connect, the app automatically checks current-day calories about every ten minutes while the app is active and when it becomes active. Imported entries and source details are stored locally on this device. They leave the device only if you choose a JSON export or enable a backup such as Google Drive.';
 
-export const GARMIN_HEALTH_CONNECT_DISCLOSURE_TEXT =
-  'On Android, Garmin calorie data reaches Calorie Tracker through Health Connect. This does not sign you in to Garmin or give Calorie Tracker direct access to your Garmin account.';
-
 interface HealthPermissionDisclosureModalProps {
   isDark: boolean;
   onAccept: () => void;
@@ -46,11 +43,6 @@ export function HealthPermissionDisclosureModal({
             <Text className="text-sm leading-5" style={{ color: secondaryTextColor }}>
               {HEALTH_PERMISSION_DISCLOSURE_TEXT}
             </Text>
-            {provider === 'garmin' ? (
-              <Text className="text-sm leading-5 mt-3" style={{ color: secondaryTextColor }}>
-                {GARMIN_HEALTH_CONNECT_DISCLOSURE_TEXT}
-              </Text>
-            ) : null}
             <Text className="text-sm leading-5 mt-3" style={{ color: secondaryTextColor }}>
               Continue to choose whether to allow these read-only permissions in Health Connect. You
               can deny them there, or cancel now.

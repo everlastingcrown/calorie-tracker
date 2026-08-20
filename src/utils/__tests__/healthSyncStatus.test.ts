@@ -50,7 +50,7 @@ describe('health sync status formatting', () => {
     expect(
       formatManualHealthSyncResult({
         skipped: false,
-        results: [{ provider: 'garmin', attempted: true, imported: false, error: null }],
+        results: [{ provider: 'health_connect', attempted: true, imported: false, error: null }],
       })
     ).toBe('Health sync complete. No new calorie burn data found for today.');
     expect(formatManualHealthSyncResult({ skipped: false, results: [] })).toBe(

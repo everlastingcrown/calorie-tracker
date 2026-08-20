@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-export type HealthPermissionDisclosureProvider = 'health_connect' | 'garmin';
+export type HealthPermissionDisclosureProvider = 'health_connect';
 
 export const HEALTH_PERMISSION_DISCLOSURE_VERSION = 1;
 

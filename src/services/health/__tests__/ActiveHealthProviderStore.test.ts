@@ -5,7 +5,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 import * as SecureStore from 'expo-secure-store';
-import { getActiveHealthProvider, healthSyncProviderLabel } from '../ActiveHealthProviderStore';
+import { getActiveHealthProvider } from '../ActiveHealthProviderStore';
 
 describe('ActiveHealthProviderStore', () => {
   beforeEach(() => {
@@ -13,14 +13,26 @@ describe('ActiveHealthProviderStore', () => {
   });
 
   it('retires a stored Google Fit provider instead of returning it', async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue('google_fit');
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'google_fit' : null
+    );
 
     await expect(getActiveHealthProvider()).resolves.toBeNull();
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('active-health-sync-provider');
   });
 
-  it('labels stored provider values as upstream Health Connect source choices', () => {
-    expect(healthSyncProviderLabel('health_connect')).toBe('All connected apps');
-    expect(healthSyncProviderLabel('garmin')).toBe('Garmin via bridge');
+  it('clears the retired Garmin connection and removes credentials', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'garmin' : null
+    );
+
+    await expect(getActiveHealthProvider()).resolves.toBeNull();
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('active-health-sync-provider');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('garmin-health-token');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('garmin-health-status');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      'health-connect-single-provider-migration-v1',
+      'complete'
+    );
   });
 });

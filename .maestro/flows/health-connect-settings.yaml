@@ -1,0 +1,19 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- tapOn: 'Use Dark theme'
+- scrollUntilVisible:
+    element:
+      text: 'Connect Health Connect'
+    direction: DOWN
+- assertVisible: 'Health Connect'
+- assertVisible: 'Connect Health Connect'
+- assertNotVisible: 'Garmin via bridge'

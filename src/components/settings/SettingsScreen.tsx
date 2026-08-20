@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,15 +19,14 @@ import { router } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { GarminHealthService } from '@/services/health/GarminHealthService';
 import {
   clearActiveHealthProvider,
   getActiveHealthProvider,
-  healthSyncProviderLabel,
   setActiveHealthProvider,
   type HealthSyncProvider,
 } from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
+import type { HealthDataOrigin } from '@/services/health/HealthService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
   reauthorizeWithGoogleNative,
@@ -39,7 +38,6 @@ import { FileTransport } from '@/services/backup/FileTransport';
 import type { ImportMode, MissingFoodSource } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
-import { useBurnStore } from '@/stores/burnStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
@@ -49,7 +47,7 @@ import { HealthDisclaimer } from '@/components/HealthDisclaimer';
 import { SyncMessageBanner } from '@/components/SyncMessageBanner';
 import type { MacroTargetMode, Target } from '@/types';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
-import { formatHealthSyncStatus, formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
+import { formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
 import { MEAL_TYPES } from '@/eatAgain';
 import { MEAL_LABELS } from '@/components/diary/diaryScreenConstants';
@@ -75,13 +73,11 @@ import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
 import {
-  getGarminOAuthConfig,
   getGoogleOAuthConfig,
   getMicrosoftOAuthConfig,
   hasGoogleOAuthConfig,
 } from './settingsAuth';
 import {
-  GARMIN_AUTH_REDIRECT_PATH,
   GOOGLE_AUTH_NATIVE_REDIRECT_URI,
   GOOGLE_AUTH_REDIRECT_OPTIONS,
   GOOGLE_AUTH_REDIRECT_SCHEME,
@@ -141,14 +137,6 @@ function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
 
 WebBrowser.maybeCompleteAuthSession();
 
-function formatGarminStatus(
-  connected: boolean,
-  lastSyncedAt: string | null,
-  lastError: string | null
-): string {
-  return formatHealthSyncStatus(connected, lastSyncedAt, lastError);
-}
-
 function getInitialOnlineState(): boolean {
   if (Platform.OS !== 'web') return true;
   return typeof navigator === 'undefined' ? true : navigator.onLine;
@@ -159,22 +147,15 @@ function parseStoredReminderTime(value: string): ReminderTime {
   return { hour, minute };
 }
 
-function confirmHealthProviderSwitch(
-  activeProvider: HealthSyncProvider | null,
-  nextProvider: HealthSyncProvider
-): Promise<boolean> {
-  if (!activeProvider || activeProvider === nextProvider) return Promise.resolve(true);
-
-  const activeLabel = healthSyncProviderLabel(activeProvider);
-  const nextLabel = healthSyncProviderLabel(nextProvider);
-  const message = `Switch from ${activeLabel} to ${nextLabel}? Only one Health Connect source can be selected at a time. Existing synced entries stay in your diary, but unsynced source state may be lost.`;
+function confirmHealthSourceSwitch(currentLabel: string, nextLabel: string): Promise<boolean> {
+  const message = `Switch from ${currentLabel} to ${nextLabel}? Future syncs will use only the new Health Connect source. Existing imported entries stay in your diary.`;
 
   if (Platform.OS === 'web' && typeof globalThis.confirm === 'function') {
     return Promise.resolve(globalThis.confirm(message));
   }
 
   return new Promise((resolve) => {
-    Alert.alert('Switch Health Connect source?', message, [
+    Alert.alert('Change Health Connect source?', message, [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
       { text: `Use ${nextLabel}`, style: 'destructive', onPress: () => resolve(true) },
     ]);
@@ -200,46 +181,6 @@ function writeLastExportDate(isoString: string): void {
   } catch {
     // best-effort; don't block export flow
   }
-}
-
-async function exchangeGarminCode(
-  service: GarminHealthService,
-  clientId: string,
-  code: string,
-  redirectUri: string,
-  codeVerifier: string
-) {
-  const response = await fetch(service.getTokenEndpoint(), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: clientId,
-      code,
-      redirect_uri: redirectUri,
-      code_verifier: codeVerifier,
-    }).toString(),
-  });
-  if (!response.ok) {
-    throw new Error(`Garmin authorization failed (${response.status})`);
-  }
-
-  const token = (await response.json()) as {
-    access_token?: string;
-    refresh_token?: string;
-    expires_in?: number;
-  };
-  if (!token.access_token) {
-    throw new Error('Garmin authorization did not return an access token.');
-  }
-  return {
-    accessToken: token.access_token,
-    refreshToken: token.refresh_token ?? null,
-    expiresAt:
-      token.expires_in != null
-        ? new Date(Date.now() + token.expires_in * 1000).toISOString()
-        : null,
-  };
 }
 
 function executeImport(
@@ -279,29 +220,6 @@ export function SettingsScreen() {
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const microsoftOAuthConfig = getMicrosoftOAuthConfig();
   const isMicrosoftOAuthConfigured = Boolean(microsoftOAuthConfig.clientId);
-  const garminOAuthConfig = useMemo(() => getGarminOAuthConfig(), []);
-  const garminService = useMemo(
-    () => new GarminHealthService(garminOAuthConfig),
-    [garminOAuthConfig]
-  );
-  const isGarminOAuthConfigured = garminService.isConfigured();
-  const garminRedirectUri = AuthSession.makeRedirectUri({
-    scheme: GOOGLE_AUTH_REDIRECT_SCHEME,
-    path: GARMIN_AUTH_REDIRECT_PATH,
-  });
-  const [garminRequest, garminResponse, promptGarminSignIn] = AuthSession.useAuthRequest(
-    {
-      clientId: garminOAuthConfig.clientId ?? 'missing-garmin-oauth-client-id',
-      redirectUri: garminRedirectUri,
-      responseType: AuthSession.ResponseType.Code,
-      scopes: garminService.getScopes(),
-      usePKCE: true,
-    },
-    {
-      authorizationEndpoint: garminService.getAuthorizationEndpoint(),
-      tokenEndpoint: garminService.getTokenEndpoint(),
-    }
-  );
   const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest(
     {
       ...googleOAuthConfig,
@@ -345,8 +263,6 @@ export function SettingsScreen() {
     setPreferredHealthSource,
     setMealTypeTimeBuckets,
   } = usePreferencesStore();
-  const importHealthReadings = useBurnStore((state) => state.importHealthReadings);
-  const importHealthBurnEntries = useBurnStore((state) => state.importHealthBurnEntries);
   const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [macroTargetModeOverride, setMacroTargetModeOverride] = useState<MacroTargetMode | null>(
     null
@@ -391,11 +307,7 @@ export function SettingsScreen() {
   });
   const [oneDriveSignedIn, setOneDriveSignedIn] = useState(false);
   const [oneDriveSyncing, setOneDriveSyncing] = useState(false);
-  const [garminConnected, setGarminConnected] = useState(false);
-  const [garminAccessToken, setGarminAccessToken] = useState<string | null>(null);
-  const [garminLastSyncedAt, setGarminLastSyncedAt] = useState<string | null>(null);
-  const [garminLastError, setGarminLastError] = useState<string | null>(null);
-  const [garminSyncing, setGarminSyncing] = useState(false);
+  const [healthDataOrigins, setHealthDataOrigins] = useState<HealthDataOrigin[]>([]);
   const [manualHealthSyncing, setManualHealthSyncing] = useState(false);
   const [manualHealthSyncMessage, setManualHealthSyncMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(getInitialOnlineState);
@@ -405,7 +317,6 @@ export function SettingsScreen() {
   const [healthDisclosureProvider, setHealthDisclosureProvider] =
     useState<HealthPermissionDisclosureProvider | null>(null);
   const healthDisclosureResolverRef = useRef<((accepted: boolean) => void) | null>(null);
-  const confirmedHealthProviderSwitchRef = useRef<HealthSyncProvider | null>(null);
   const handledOneDriveCodeRef = useRef<string | null>(null);
   useEffect(() => {
     loadPreferences();
@@ -430,26 +341,16 @@ export function SettingsScreen() {
         oneDriveService.getStoredToken().then((token) => setOneDriveSignedIn(Boolean(token)));
       }
     }
-    garminService.getStatus().then((status) => {
-      setGarminConnected(status.connected);
-      setGarminLastSyncedAt(status.lastSyncedAt);
-      setGarminLastError(status.lastError);
-    });
-    garminService.getStoredToken().then((token) => {
-      setGarminAccessToken(token?.accessToken ?? null);
-      setGarminConnected((connected) => connected || Boolean(token));
-    });
     getActiveHealthProvider().then((provider) => {
       setActiveHealthProviderState(provider);
-      if (provider) setPreferredHealthSource(provider);
+      if (provider && Platform.OS === 'android' && healthService) {
+        healthService
+          .getDataOrigins()
+          .then(setHealthDataOrigins)
+          .catch(() => undefined);
+      }
     });
-  }, [
-    garminService,
-    loadCurrentTarget,
-    loadPreferences,
-    setMealReminderPreference,
-    setPreferredHealthSource,
-  ]);
+  }, [loadCurrentTarget, loadPreferences, setMealReminderPreference]);
 
   function handleMacroTargetModeChange(mode: MacroTargetMode) {
     setMacroTargetModeOverride(mode);
@@ -810,42 +711,28 @@ export function SettingsScreen() {
     await promptOneDriveSignIn();
   }, [isMicrosoftOAuthConfigured, promptOneDriveSignIn]);
 
-  const deactivateHealthProvider = useCallback(
-    async (provider: HealthSyncProvider): Promise<void> => {
-      if (provider === 'health_connect') return;
-
-      await garminService.disconnect();
-      setGarminConnected(false);
-      setGarminAccessToken(null);
-      setGarminLastSyncedAt(null);
-      setGarminLastError(null);
-    },
-    [garminService]
-  );
-
   const activateHealthProvider = useCallback(
     async (provider: HealthSyncProvider): Promise<void> => {
-      if (activeHealthProvider && activeHealthProvider !== provider) {
-        await deactivateHealthProvider(activeHealthProvider);
-      }
       await setActiveHealthProvider(provider);
-      setPreferredHealthSource(provider);
       setActiveHealthProviderState(provider);
-      confirmedHealthProviderSwitchRef.current = null;
     },
-    [activeHealthProvider, deactivateHealthProvider, setPreferredHealthSource]
+    []
   );
 
-  const canSwitchToHealthProvider = useCallback(
-    async (provider: HealthSyncProvider): Promise<boolean> => {
-      if (confirmedHealthProviderSwitchRef.current === provider) return true;
-      const confirmed = await confirmHealthProviderSwitch(activeHealthProvider, provider);
-      if (confirmed && activeHealthProvider && activeHealthProvider !== provider) {
-        confirmedHealthProviderSwitchRef.current = provider;
-      }
-      return confirmed;
+  const handleHealthSourceChange = useCallback(
+    async (nextOrigin: string | null, nextLabel: string) => {
+      if (preferences.preferredHealthSource === nextOrigin) return;
+      const currentLabel = preferences.preferredHealthSource
+        ? (healthDataOrigins.find((origin) => origin.id === preferences.preferredHealthSource)
+            ?.label ?? 'Previously selected source')
+        : 'All Health Connect sources';
+      if (!(await confirmHealthSourceSwitch(currentLabel, nextLabel))) return;
+      setPreferredHealthSource(nextOrigin);
+      setManualHealthSyncMessage(
+        `Health Connect source changed to ${nextLabel}. Existing imported entries were kept.`
+      );
     },
-    [activeHealthProvider]
+    [healthDataOrigins, preferences.preferredHealthSource, setPreferredHealthSource]
   );
 
   const requestHealthPermissionConsent = useCallback(
@@ -874,98 +761,7 @@ export function SettingsScreen() {
     setHealthDisclosureProvider(null);
   }, [healthDisclosureProvider]);
 
-  const handleGarminSync = useCallback(
-    async (providedAccessToken?: string, options: { force?: boolean } = { force: true }) => {
-      if (!(await canSwitchToHealthProvider('garmin'))) return;
-
-      const date = localDateString();
-      setGarminSyncing(true);
-      setGarminLastError(null);
-      try {
-        if (Platform.OS === 'android') {
-          if (!healthService || !(await healthService.isAvailable())) {
-            const message = 'Health Connect is unavailable on this device.';
-            await garminService.markError(new Error(message));
-            setGarminLastError(message);
-            return;
-          }
-
-          if (!(await requestHealthPermissionConsent('garmin'))) return;
-
-          const granted = await healthService.requestPermissions();
-          if (!granted) {
-            const message = 'Health Connect calorie permission was not granted.';
-            await garminService.markError(new Error(message));
-            setGarminLastError(message);
-            return;
-          }
-
-          const readings = await healthService.getCaloriesBurned(date, {
-            preferredSource: 'garmin',
-          });
-          const imported = importHealthReadings(date, readings, { force: options.force ?? true });
-          const status = await garminService.markSynced();
-          await activateHealthProvider('garmin');
-          setGarminConnected(true);
-          setGarminLastSyncedAt(status.lastSyncedAt);
-          setGarminLastError(imported ? null : 'No Garmin calorie burn found for today.');
-          return;
-        }
-
-        const token =
-          providedAccessToken ??
-          garminAccessToken ??
-          (await garminService.getStoredToken())?.accessToken;
-        if (!token) {
-          if (!isGarminOAuthConfigured) {
-            Alert.alert(
-              'Garmin is not configured',
-              'Add Garmin OAuth credentials to app config before enabling Garmin sync.'
-            );
-            return;
-          }
-          await promptGarminSignIn();
-          return;
-        }
-
-        setGarminAccessToken(token);
-        setGarminConnected(true);
-        await activateHealthProvider('garmin');
-        const [readings, activities] = await Promise.all([
-          garminService.getCaloriesBurned(token, date),
-          garminService.getActivityBurnEntries(token, date),
-        ]);
-        const importedDaily = importHealthReadings(date, readings, {
-          force: options.force ?? true,
-        });
-        importHealthBurnEntries(activities, { force: options.force ?? true });
-        const status = await garminService.markSynced();
-        setGarminLastSyncedAt(status.lastSyncedAt);
-        setGarminLastError(
-          activities.length || importedDaily ? null : 'No Garmin calorie burn found for today.'
-        );
-      } catch (error) {
-        const status = await garminService.markError(error);
-        setGarminLastError(status.lastError);
-      } finally {
-        setGarminSyncing(false);
-      }
-    },
-    [
-      activateHealthProvider,
-      canSwitchToHealthProvider,
-      garminAccessToken,
-      garminService,
-      importHealthReadings,
-      importHealthBurnEntries,
-      isGarminOAuthConfigured,
-      promptGarminSignIn,
-      requestHealthPermissionConsent,
-    ]
-  );
-
   const handleHealthConnectConnect = useCallback(async () => {
-    if (!(await canSwitchToHealthProvider('health_connect'))) return;
     if (Platform.OS !== 'android' || !healthService || !(await healthService.isAvailable())) {
       Alert.alert(
         'Health Connect is unavailable',
@@ -985,8 +781,16 @@ export function SettingsScreen() {
       return;
     }
     await activateHealthProvider('health_connect');
-    setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
-  }, [activateHealthProvider, canSwitchToHealthProvider, requestHealthPermissionConsent]);
+    try {
+      setHealthDataOrigins(await healthService.getDataOrigins());
+      setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
+    } catch (error) {
+      setHealthDataOrigins([]);
+      setManualHealthSyncMessage(
+        `Health Connect is connected, but sources could not be loaded: ${error instanceof Error ? error.message : 'Please try again.'}`
+      );
+    }
+  }, [activateHealthProvider, requestHealthPermissionConsent]);
 
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
@@ -1155,21 +959,11 @@ export function SettingsScreen() {
     setOneDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
   }, []);
 
-  const handleGarminDisconnect = useCallback(async () => {
-    await garminService.disconnect();
-    await clearActiveHealthProvider('garmin');
-    setPreferredHealthSource(null);
-    setActiveHealthProviderState((provider) => (provider === 'garmin' ? null : provider));
-    setGarminConnected(false);
-    setGarminAccessToken(null);
-    setGarminLastSyncedAt(null);
-    setGarminLastError(null);
-  }, [garminService, setPreferredHealthSource]);
-
   const handleHealthConnectDisconnect = useCallback(async () => {
     await clearActiveHealthProvider('health_connect');
     setPreferredHealthSource(null);
-    setActiveHealthProviderState((provider) => (provider === 'health_connect' ? null : provider));
+    setActiveHealthProviderState(null);
+    setHealthDataOrigins([]);
     setManualHealthSyncMessage(null);
   }, [setPreferredHealthSource]);
 
@@ -1247,45 +1041,6 @@ export function SettingsScreen() {
     oneDriveRedirectUri,
     oneDriveRequest,
     oneDriveResponse,
-  ]);
-
-  useEffect(() => {
-    if (garminResponse?.type !== 'success') return;
-    const code = garminResponse.params.code;
-    if (!code || !garminRequest?.codeVerifier || !garminOAuthConfig.clientId) {
-      Alert.alert('Garmin sign-in failed', 'No authorization code was returned.');
-      return;
-    }
-
-    exchangeGarminCode(
-      garminService,
-      garminOAuthConfig.clientId,
-      code,
-      garminRedirectUri,
-      garminRequest.codeVerifier
-    )
-      .then(async (token) => {
-        if (!(await canSwitchToHealthProvider('garmin'))) return;
-        await garminService.saveToken(token);
-        setGarminAccessToken(token.accessToken);
-        setGarminConnected(true);
-        await activateHealthProvider('garmin');
-        return handleGarminSync(token.accessToken);
-      })
-      .catch((error) => {
-        const message = error instanceof Error ? error.message : 'Unable to sign in with Garmin.';
-        setGarminLastError(message);
-        Alert.alert('Garmin sign-in failed', message);
-      });
-  }, [
-    garminOAuthConfig.clientId,
-    garminRedirectUri,
-    garminRequest?.codeVerifier,
-    garminResponse,
-    garminService,
-    handleGarminSync,
-    activateHealthProvider,
-    canSwitchToHealthProvider,
   ]);
 
   useEffect(() => {
@@ -2124,106 +1879,85 @@ export function SettingsScreen() {
         </Text>
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Health sync
+            Health Connect
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            Health Connect aggregates calorie burn from multiple health apps. Choose which upstream
-            source Calorie Tracker should read, then use the single sync button below.
+            Connect once, then choose the one upstream Health Connect source Calorie Tracker should
+            use for calorie sync.
           </Text>
-          <Text className="text-xs font-semibold mb-4" style={cardTitleStyle}>
-            Selected source:{' '}
-            {activeHealthProvider ? healthSyncProviderLabel(activeHealthProvider) : 'None'}
-          </Text>
-          {!activeHealthProvider && preferences.preferredHealthSource && (
-            <Text className="text-xs text-amber-600 dark:text-amber-400 mb-4">
-              Restored source: {healthSyncProviderLabel(preferences.preferredHealthSource)}. Connect
-              it again to authenticate and grant device permissions.
-            </Text>
-          )}
+          {activeHealthProvider ? (
+            <>
+              <Pressable
+                onPress={handleHealthConnectDisconnect}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
+                accessibilityRole="button"
+                accessibilityLabel="Disconnect Health Connect"
+              >
+                <Text className="text-white font-semibold">Disconnect Health Connect</Text>
+              </Pressable>
 
-          <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
-            <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-              Health Connect
-            </Text>
-            <Text className="text-xs text-gray-400 mb-3">
-              {Platform.OS === 'android'
-                ? 'Choose one upstream provider. Health Connect remains the single connection used to read calorie data.'
-                : 'Available on supported Android devices. Garmin bridge setup remains available below.'}
-            </Text>
-
-            <View className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-3">
-              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                All connected apps
-              </Text>
-              <Text className="text-xs text-gray-400 mb-2">
-                Read the calories Health Connect aggregates from Samsung Health, Fitbit, and other
-                connected apps.
-              </Text>
-              {activeHealthProvider === 'health_connect' ? (
+              <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
+                <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+                  Calorie source
+                </Text>
+                <Text className="text-xs text-gray-400 mb-3">
+                  Choose one reported source to avoid duplicate calories, or keep the all-sources
+                  default.
+                </Text>
                 <Pressable
-                  onPress={handleHealthConnectDisconnect}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Disconnect Health Connect source"
-                >
-                  <Text className="text-white font-semibold">Disconnect source</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={handleHealthConnectConnect}
-                  disabled={Platform.OS !== 'android'}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                  onPress={() => handleHealthSourceChange(null, 'All Health Connect sources')}
+                  className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
                   accessibilityRole="button"
                   accessibilityLabel="Use all Health Connect sources"
                 >
-                  <Text className="text-white font-semibold">
-                    {activeHealthProvider ? 'Switch source' : 'Use this source'}
+                  <Text className="text-sm font-semibold" style={cardTitleStyle}>
+                    {preferences.preferredHealthSource === null ? '✓ ' : ''}All Health Connect
+                    sources
                   </Text>
                 </Pressable>
-              )}
-            </View>
-
-            <View className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3">
-              <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                Garmin via bridge
-              </Text>
-              <Text className="text-xs text-gray-400 mb-1">
-                {Platform.OS === 'android'
-                  ? 'Read only Garmin records delivered through Health Connect using the local Garmin bridge.'
-                  : 'Set up the Garmin bridge now; Android reads its Garmin records through Health Connect.'}
-              </Text>
-              <Text className="text-xs text-gray-400 mb-2">
-                {formatGarminStatus(garminConnected, garminLastSyncedAt, garminLastError)}
-              </Text>
-              {garminConnected && activeHealthProvider === 'garmin' ? (
-                <Pressable
-                  onPress={handleGarminDisconnect}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Disconnect Garmin bridge"
-                >
-                  <Text className="text-white font-semibold">Disconnect source</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={() => handleGarminSync()}
-                  disabled={garminSyncing || (isGarminOAuthConfigured && !garminRequest)}
-                  className="bg-gray-700 rounded-xl py-2.5 px-4 items-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Use Garmin via bridge"
-                >
-                  <Text className="text-white font-semibold">
-                    {garminSyncing
-                      ? 'Connecting...'
-                      : activeHealthProvider && activeHealthProvider !== 'garmin'
-                        ? 'Switch source'
-                        : 'Use this source'}
+                {healthDataOrigins.map((origin) => (
+                  <Pressable
+                    key={origin.id}
+                    onPress={() => handleHealthSourceChange(origin.id, origin.label)}
+                    className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${origin.label} Health Connect source`}
+                  >
+                    <Text className="text-sm font-semibold" style={cardTitleStyle}>
+                      {preferences.preferredHealthSource === origin.id ? '✓ ' : ''}
+                      {origin.label}
+                    </Text>
+                    <Text className="text-xs text-gray-400 mt-1">Reported by Health Connect</Text>
+                  </Pressable>
+                ))}
+                {preferences.preferredHealthSource &&
+                !healthDataOrigins.some(
+                  (origin) => origin.id === preferences.preferredHealthSource
+                ) ? (
+                  <Text className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                    The previously selected source is not currently reported by Health Connect.
+                    Choose another source before syncing.
                   </Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
+                ) : null}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text className="text-xs text-gray-400 mb-3">
+                Available on supported Android devices.
+              </Text>
+              <Pressable
+                onPress={handleHealthConnectConnect}
+                disabled={Platform.OS !== 'android'}
+                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
+                style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                accessibilityRole="button"
+                accessibilityLabel="Connect Health Connect"
+              >
+                <Text className="text-white font-semibold">Connect Health Connect</Text>
+              </Pressable>
+            </>
+          )}
 
           {manualHealthSyncMessage ? (
             <Text
@@ -2236,10 +1970,28 @@ export function SettingsScreen() {
           ) : null}
           <Pressable
             onPress={handleManualHealthSync}
-            disabled={manualHealthSyncing}
+            disabled={
+              manualHealthSyncing ||
+              !activeHealthProvider ||
+              Boolean(
+                preferences.preferredHealthSource &&
+                !healthDataOrigins.some((origin) => origin.id === preferences.preferredHealthSource)
+              )
+            }
             className="bg-blue-600 rounded-xl py-3 px-5 items-center"
             accessibilityRole="button"
             accessibilityLabel="Sync health data now"
+            accessibilityState={{
+              disabled:
+                manualHealthSyncing ||
+                !activeHealthProvider ||
+                Boolean(
+                  preferences.preferredHealthSource &&
+                  !healthDataOrigins.some(
+                    (origin) => origin.id === preferences.preferredHealthSource
+                  )
+                ),
+            }}
           >
             <View className="flex-row items-center justify-center">
               {manualHealthSyncing ? (

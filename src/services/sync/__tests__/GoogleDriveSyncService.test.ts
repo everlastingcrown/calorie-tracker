@@ -340,7 +340,7 @@ describe('GoogleDriveSyncService', () => {
         units: 'kcal',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
-        preferredHealthSource: 'health_connect',
+        preferredHealthSource: 'com.garmin.android.apps.connectmobile',
         favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-remote']),
         hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
       },
@@ -360,7 +360,7 @@ describe('GoogleDriveSyncService', () => {
     expect(importData.mock.calls[0][0].appPreferences).toMatchObject({
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
-      preferredHealthSource: 'health_connect',
+      preferredHealthSource: 'com.garmin.android.apps.connectmobile',
       favoriteFoodIds: JSON.stringify(['missing-branded-food', 'food-remote']),
       hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     });

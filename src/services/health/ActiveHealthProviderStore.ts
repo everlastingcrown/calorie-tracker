@@ -1,21 +1,28 @@
 import * as SecureStore from 'expo-secure-store';
 
 const ACTIVE_HEALTH_PROVIDER_KEY = 'active-health-sync-provider';
+const SINGLE_PROVIDER_MIGRATION_KEY = 'health-connect-single-provider-migration-v1';
+const LEGACY_GARMIN_KEYS = ['garmin-health-token', 'garmin-health-status'] as const;
 
-export type HealthSyncProvider = 'health_connect' | 'garmin';
-
-export function healthSyncProviderLabel(provider: HealthSyncProvider): string {
-  if (provider === 'health_connect') return 'All connected apps';
-  return 'Garmin via bridge';
-}
+export type HealthSyncProvider = 'health_connect';
 
 function isHealthSyncProvider(value: unknown): value is HealthSyncProvider {
-  return value === 'health_connect' || value === 'garmin';
+  return value === 'health_connect';
 }
 
 export async function getActiveHealthProvider(): Promise<HealthSyncProvider | null> {
   try {
+    const migrationComplete =
+      (await SecureStore.getItemAsync(SINGLE_PROVIDER_MIGRATION_KEY)) === 'complete';
+    if (!migrationComplete) {
+      await Promise.all(LEGACY_GARMIN_KEYS.map((key) => SecureStore.deleteItemAsync(key)));
+      await SecureStore.setItemAsync(SINGLE_PROVIDER_MIGRATION_KEY, 'complete');
+    }
     const stored = await SecureStore.getItemAsync(ACTIVE_HEALTH_PROVIDER_KEY);
+    if (stored === 'garmin') {
+      await SecureStore.deleteItemAsync(ACTIVE_HEALTH_PROVIDER_KEY);
+      return null;
+    }
     if (stored === 'google_fit') {
       await SecureStore.deleteItemAsync(ACTIVE_HEALTH_PROVIDER_KEY);
       return null;

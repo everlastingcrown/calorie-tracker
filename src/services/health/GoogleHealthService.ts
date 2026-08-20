@@ -1,5 +1,5 @@
 import type { IHealthService } from './HealthService';
-import type { HealthCaloriesOptions } from './HealthService';
+import type { HealthCaloriesOptions, HealthDataOrigin } from './HealthService';
 import type { HealthReading, HealthSyncDetail } from '@/types';
 
 const CALORIE_PERMISSIONS = [
@@ -62,31 +62,38 @@ function isPermissionGranted(
 }
 
 function sourceFromOrigins(...originGroups: Array<string[] | undefined>): string {
-  const origins = originGroups.flatMap((group) => group ?? []);
-  return origins.some((origin) => origin.toLowerCase().includes('garmin'))
+  const origins = Array.from(new Set(originGroups.flatMap((group) => group ?? [])));
+  return origins.length === 1 && origins[0].toLowerCase().includes('garmin')
     ? 'Garmin Health Connect'
     : 'Health Connect';
 }
 
-function garminOriginsFromRecords(...recordGroups: CalorieRecord[][]): string[] {
+function originsFromRecords(...recordGroups: CalorieRecord[][]): string[] {
   return Array.from(
     new Set(
       recordGroups
         .flat()
         .map((record) => record.metadata?.dataOrigin)
         .filter((origin): origin is string => Boolean(origin))
-        .filter((origin) => origin.toLowerCase().includes('garmin'))
     )
-  );
+  ).sort();
 }
 
-function sourceSyncTimeFromRecords(records: CalorieRecord[], source: string): string | null {
-  const normalizedSource = source.toLowerCase();
-  const matchingRecords = records.filter((record) => {
-    const origin = record.metadata?.dataOrigin?.toLowerCase() ?? '';
-    return !normalizedSource.includes('garmin') || origin.includes('garmin');
-  });
-  const syncTimes = matchingRecords
+export function healthDataOriginLabel(origin: string): string {
+  const normalized = origin.toLowerCase();
+  if (normalized.includes('garmin')) return 'Garmin';
+  if (normalized.includes('samsung')) return 'Samsung Health';
+  if (normalized.includes('fitbit')) return 'Fitbit';
+  if (normalized.includes('google') && normalized.includes('fit')) return 'Google Fit';
+
+  const packageSegment = origin.split('.').filter(Boolean).pop() ?? origin;
+  return packageSegment
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function sourceSyncTimeFromRecords(records: CalorieRecord[]): string | null {
+  const syncTimes = records
     .map((record) => record.metadata?.lastModifiedTime)
     .filter((syncedAt): syncedAt is string => Boolean(syncedAt))
     .filter((syncedAt) => !Number.isNaN(new Date(syncedAt).getTime()))
@@ -201,9 +208,11 @@ function syncDetailsFromRecords(
 
 function healthConnectCaloriesError(
   operation: 'aggregate' | 'read',
-  preferredSource: HealthCaloriesOptions['preferredSource']
+  dataOrigin: HealthCaloriesOptions['dataOrigin']
 ): Error {
-  const sourceName = preferredSource === 'garmin' ? 'Garmin Health Connect' : 'Health Connect';
+  const sourceName = dataOrigin
+    ? `${healthDataOriginLabel(dataOrigin)} via Health Connect`
+    : 'Health Connect';
   const action = operation === 'read' ? 'read calorie records' : 'calculate calorie totals';
   return new Error(
     `${sourceName} calorie sync failed: unable to ${action}. Check Health Connect permissions, then retry.`
@@ -214,7 +223,7 @@ async function readCalorieRecords(
   readRecords: HealthConnectModule['readRecords'],
   recordType: HealthConnectRecordType,
   timeRangeFilter: HealthConnectTimeRangeFilter,
-  preferredSource: HealthCaloriesOptions['preferredSource']
+  dataOrigin: HealthCaloriesOptions['dataOrigin']
 ): Promise<{ records: CalorieRecord[] }> {
   try {
     return await readRecords(recordType, {
@@ -222,7 +231,7 @@ async function readCalorieRecords(
       pageSize: 500,
     });
   } catch {
-    throw healthConnectCaloriesError('read', preferredSource);
+    throw healthConnectCaloriesError('read', dataOrigin);
   }
 }
 
@@ -233,12 +242,12 @@ async function aggregateCalories(
     timeRangeFilter: HealthConnectTimeRangeFilter;
     dataOriginFilter?: string[];
   },
-  preferredSource: HealthCaloriesOptions['preferredSource']
+  dataOrigin: HealthCaloriesOptions['dataOrigin']
 ): Promise<CalorieAggregate> {
   try {
     return (await aggregateRecord(options)) as CalorieAggregate;
   } catch {
-    throw healthConnectCaloriesError('aggregate', preferredSource);
+    throw healthConnectCaloriesError('aggregate', dataOrigin);
   }
 }
 
@@ -268,6 +277,27 @@ export class GoogleHealthService implements IHealthService {
     );
   }
 
+  async getDataOrigins(): Promise<HealthDataOrigin[]> {
+    if (!(await this.isAvailable())) return [];
+    const { readRecords } = await this.loadHealthConnect();
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - 30);
+    const timeRangeFilter = {
+      operator: 'between' as const,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+    };
+    const [activeRecords, totalRecords] = await Promise.all([
+      readCalorieRecords(readRecords, 'ActiveCaloriesBurned', timeRangeFilter, null),
+      readCalorieRecords(readRecords, 'TotalCaloriesBurned', timeRangeFilter, null),
+    ]);
+    return originsFromRecords(activeRecords.records, totalRecords.records).map((id) => ({
+      id,
+      label: healthDataOriginLabel(id),
+    }));
+  }
+
   async getCaloriesBurned(
     date: string,
     options: HealthCaloriesOptions = {}
@@ -281,26 +311,16 @@ export class GoogleHealthService implements IHealthService {
       endTime,
     };
     const [activeRecords, totalRecords] = await Promise.all([
-      readCalorieRecords(
-        readRecords,
-        'ActiveCaloriesBurned',
-        timeRangeFilter,
-        options.preferredSource
-      ),
-      readCalorieRecords(
-        readRecords,
-        'TotalCaloriesBurned',
-        timeRangeFilter,
-        options.preferredSource
-      ),
+      readCalorieRecords(readRecords, 'ActiveCaloriesBurned', timeRangeFilter, options.dataOrigin),
+      readCalorieRecords(readRecords, 'TotalCaloriesBurned', timeRangeFilter, options.dataOrigin),
     ]);
 
-    const dataOriginFilter =
-      options.preferredSource === 'garmin'
-        ? garminOriginsFromRecords(activeRecords.records, totalRecords.records)
-        : undefined;
+    const dataOriginFilter = options.dataOrigin ? [options.dataOrigin] : undefined;
 
-    if (options.preferredSource === 'garmin' && !dataOriginFilter?.length) {
+    if (
+      options.dataOrigin &&
+      !originsFromRecords(activeRecords.records, totalRecords.records).includes(options.dataOrigin)
+    ) {
       return [];
     }
 
@@ -314,7 +334,7 @@ export class GoogleHealthService implements IHealthService {
           recordType: 'ActiveCaloriesBurned',
           ...aggregateOptions,
         },
-        options.preferredSource
+        options.dataOrigin
       ),
       aggregateCalories(
         aggregateRecord,
@@ -322,7 +342,7 @@ export class GoogleHealthService implements IHealthService {
           recordType: 'TotalCaloriesBurned',
           ...aggregateOptions,
         },
-        options.preferredSource
+        options.dataOrigin
       ),
     ]);
     const activeCalories = activeAggregate.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
@@ -350,13 +370,11 @@ export class GoogleHealthService implements IHealthService {
           ),
         ]
       : undefined;
-    const source =
-      options.preferredSource === 'garmin'
-        ? 'Garmin Health Connect'
-        : sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
+    const source = options.dataOrigin
+      ? `${healthDataOriginLabel(options.dataOrigin)} via Health Connect`
+      : sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
     const sourceSyncedAt = sourceSyncTimeFromRecords(
-      totalCalories > 0 ? totalRecords.records : activeRecords.records,
-      source
+      totalCalories > 0 ? filteredTotalRecords : filteredActiveRecords
     );
 
     if (totalCalories > 0) {
