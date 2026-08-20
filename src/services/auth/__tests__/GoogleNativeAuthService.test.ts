@@ -7,6 +7,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
     signIn: jest.fn(),
     addScopes: jest.fn(),
     getTokens: jest.fn(),
+    clearCachedAccessToken: jest.fn(),
     signOut: jest.fn(),
   },
 }));
@@ -14,7 +15,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
 const { GoogleSignin } = require('@react-native-google-signin/google-signin') as {
   GoogleSignin: typeof GoogleSigninModule.GoogleSignin;
 };
-const { signInWithGoogleNative, signOutGoogleNative } =
+const { reauthorizeWithGoogleNative, signInWithGoogleNative, signOutGoogleNative } =
   require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
 const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 
@@ -73,6 +74,67 @@ describe('GoogleNativeAuthService', () => {
     mockedGoogleSignin.signIn.mockResolvedValue({ type: 'cancelled', data: null });
 
     await expect(signInWithGoogleNative({}, ['scope'], 'android')).resolves.toBeNull();
+    expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
+  });
+
+  it('clears an invalid cached Android credential before fresh interactive sign-in', async () => {
+    mockedGoogleSignin.clearCachedAccessToken.mockResolvedValue(null);
+    mockedGoogleSignin.signOut.mockResolvedValue(null);
+
+    await expect(
+      reauthorizeWithGoogleNative(
+        { webClientId: 'web-client.apps.googleusercontent.com' },
+        ['https://www.googleapis.com/auth/drive.appdata'],
+        'revoked-access-token',
+        'android'
+      )
+    ).resolves.toEqual({ accessToken: 'access-token' });
+
+    expect(mockedGoogleSignin.clearCachedAccessToken).toHaveBeenCalledWith('revoked-access-token');
+    expect(mockedGoogleSignin.signOut).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.signIn).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.clearCachedAccessToken.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.signOut.mock.invocationCallOrder[0]
+    );
+    expect(mockedGoogleSignin.signOut.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.signIn.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('leaves the user signed out when fresh consent is cancelled', async () => {
+    mockedGoogleSignin.clearCachedAccessToken.mockResolvedValue(null);
+    mockedGoogleSignin.signOut.mockResolvedValue(null);
+    mockedGoogleSignin.signIn.mockResolvedValue({ type: 'cancelled', data: null });
+
+    await expect(
+      reauthorizeWithGoogleNative({}, ['scope'], 'revoked-access-token', 'android')
+    ).resolves.toBeNull();
+
+    expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
+  });
+
+  it('continues fresh consent when the revoked token cannot be evicted', async () => {
+    mockedGoogleSignin.clearCachedAccessToken.mockRejectedValue(new Error('invalid token'));
+    mockedGoogleSignin.signOut.mockResolvedValue(null);
+
+    await expect(
+      reauthorizeWithGoogleNative({}, ['scope'], 'revoked-access-token', 'android')
+    ).resolves.toEqual({ accessToken: 'access-token' });
+
+    expect(mockedGoogleSignin.signOut).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the reset credential signed out when the consent network request fails', async () => {
+    mockedGoogleSignin.clearCachedAccessToken.mockResolvedValue(null);
+    mockedGoogleSignin.signOut.mockResolvedValue(null);
+    mockedGoogleSignin.signIn.mockRejectedValue(new TypeError('Network request failed'));
+
+    await expect(
+      reauthorizeWithGoogleNative({}, ['scope'], 'revoked-access-token', 'android')
+    ).rejects.toThrow('Network request failed');
+
+    expect(mockedGoogleSignin.signOut).toHaveBeenCalledTimes(1);
     expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
   });
 
