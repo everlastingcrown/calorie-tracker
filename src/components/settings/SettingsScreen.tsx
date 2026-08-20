@@ -30,6 +30,7 @@ import {
 import { healthService } from '@/services/health';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
+  reauthorizeWithGoogleNative,
   signInWithGoogleNative,
   signOutGoogleNative,
 } from '@/services/auth/GoogleNativeAuthService';
@@ -734,39 +735,69 @@ export function SettingsScreen() {
     }
   }, []);
 
-  const handleGoogleSignIn = useCallback(async () => {
-    if (!isGoogleOAuthConfigured) {
-      Alert.alert(
-        'Google Drive is not configured',
-        'Add Google OAuth client IDs to app config before enabling Drive sync.'
-      );
-      return;
-    }
-    if (Platform.OS !== 'web') {
-      try {
-        const token = await signInWithGoogleNative(googleOAuthConfig, GOOGLE_DRIVE_SCOPES);
-        if (!token) return;
-
-        const service = new GoogleDriveSyncService(getDatabase());
-        await service.saveToken({ accessToken: token.accessToken, expiresAt: null });
-        setDriveSignedIn(true);
-        setDriveSyncing(true);
-        const status = await service.syncNow(token.accessToken);
-        setDriveStatus(status);
-        setDriveSignedIn(status.state !== 'signed_out');
-        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
-      } catch (error) {
+  const connectGoogleDrive = useCallback(
+    async (forceReauthorization: boolean) => {
+      if (!isGoogleOAuthConfigured) {
         Alert.alert(
-          'Google sign-in failed',
-          error instanceof Error ? error.message : 'Unable to sign in with Google.'
+          'Google Drive is not configured',
+          'Add Google OAuth client IDs to app config before enabling Drive sync.'
         );
-      } finally {
-        setDriveSyncing(false);
+        return;
       }
-      return;
-    }
-    await promptDriveGoogleSignIn();
-  }, [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]);
+
+      const service = new GoogleDriveSyncService(getDatabase());
+      const cachedAccessToken = forceReauthorization
+        ? (await service.getStoredToken())?.accessToken
+        : undefined;
+
+      if (forceReauthorization) {
+        // The stored token is already known to be invalid. Remove it before consent so a
+        // cancellation or network failure cannot leave the app appearing connected.
+        await service.signOut();
+        setDriveSignedIn(false);
+        setDriveStatus(await service.getStatus());
+      }
+
+      if (Platform.OS !== 'web') {
+        try {
+          const token = forceReauthorization
+            ? await reauthorizeWithGoogleNative(
+                googleOAuthConfig,
+                GOOGLE_DRIVE_SCOPES,
+                cachedAccessToken
+              )
+            : await signInWithGoogleNative(googleOAuthConfig, GOOGLE_DRIVE_SCOPES);
+          if (!token) return;
+
+          await service.saveToken({ accessToken: token.accessToken, expiresAt: null });
+          setDriveSignedIn(true);
+          setDriveSyncing(true);
+          const status = await service.syncNow(token.accessToken);
+          setDriveStatus(status);
+          setDriveSignedIn(status.state !== 'signed_out');
+          showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
+        } catch (error) {
+          Alert.alert(
+            forceReauthorization ? 'Google Drive reconnect failed' : 'Google sign-in failed',
+            error instanceof Error ? error.message : 'Unable to sign in with Google.'
+          );
+        } finally {
+          setDriveSyncing(false);
+        }
+        return;
+      }
+      await promptDriveGoogleSignIn();
+    },
+    [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]
+  );
+
+  const handleGoogleSignIn = useCallback(async () => {
+    await connectGoogleDrive(false);
+  }, [connectGoogleDrive]);
+
+  const handleGoogleReconnect = useCallback(async () => {
+    await connectGoogleDrive(true);
+  }, [connectGoogleDrive]);
 
   const handleOneDriveSignIn = useCallback(async () => {
     if (!isMicrosoftOAuthConfigured) {
@@ -2005,7 +2036,7 @@ export function SettingsScreen() {
                 }
                 onAction={
                   driveStatus.failureCode === 'authentication'
-                    ? handleGoogleSignIn
+                    ? handleGoogleReconnect
                     : driveStatus.failureCode === 'missing_food_sources'
                       ? () => router.push('/settings/data-sources')
                       : driveStatus.retryable

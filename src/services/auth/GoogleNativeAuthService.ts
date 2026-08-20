@@ -18,11 +18,10 @@ function configureGoogleSignin(config: GoogleNativeAuthConfig, scopes: string[])
   });
 }
 
-export async function signInWithGoogleNative(
+function assertNativeGoogleSignInAvailable(
   config: GoogleNativeAuthConfig,
-  scopes: string[],
-  platform: typeof Platform.OS = Platform.OS
-): Promise<GoogleNativeAuthToken | null> {
+  platform: typeof Platform.OS
+): void {
   if (platform === 'web') {
     throw new Error('Native Google sign-in is not available on web.');
   }
@@ -30,13 +29,9 @@ export async function signInWithGoogleNative(
   if (platform === 'ios' && !config.iosClientId) {
     throw new Error('Google sign-in needs an iOS OAuth client ID.');
   }
+}
 
-  configureGoogleSignin(config, scopes);
-
-  if (platform === 'android') {
-    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  }
-
+async function startGoogleSignIn(scopes: string[]): Promise<GoogleNativeAuthToken | null> {
   const response = await GoogleSignin.signIn();
   if (response.type === 'cancelled') {
     return null;
@@ -53,6 +48,49 @@ export async function signInWithGoogleNative(
   }
 
   return { accessToken: tokens.accessToken };
+}
+
+export async function signInWithGoogleNative(
+  config: GoogleNativeAuthConfig,
+  scopes: string[],
+  platform: typeof Platform.OS = Platform.OS
+): Promise<GoogleNativeAuthToken | null> {
+  assertNativeGoogleSignInAvailable(config, platform);
+
+  configureGoogleSignin(config, scopes);
+
+  if (platform === 'android') {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  }
+
+  return startGoogleSignIn(scopes);
+}
+
+/** Clears a revoked native credential before starting a fresh interactive consent flow. */
+export async function reauthorizeWithGoogleNative(
+  config: GoogleNativeAuthConfig,
+  scopes: string[],
+  cachedAccessToken?: string,
+  platform: typeof Platform.OS = Platform.OS
+): Promise<GoogleNativeAuthToken | null> {
+  assertNativeGoogleSignInAvailable(config, platform);
+  configureGoogleSignin(config, scopes);
+
+  if (platform === 'android') {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    if (cachedAccessToken) {
+      try {
+        await GoogleSignin.clearCachedAccessToken(cachedAccessToken);
+      } catch {
+        // A revoked token may no longer be clearable. Signing out below still resets the
+        // selected account and prevents the stale credential from blocking fresh consent.
+      }
+    }
+  }
+
+  // Forget the SDK's selected account so signIn cannot silently reuse the revoked grant.
+  await GoogleSignin.signOut();
+  return startGoogleSignIn(scopes);
 }
 
 export async function getExistingGoogleNativeAccessToken(
