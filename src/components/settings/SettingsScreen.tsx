@@ -2141,16 +2141,6 @@ export function SettingsScreen() {
             </Text>
           )}
 
-          <View className="border-t border-amber-200 dark:border-amber-800 pt-3 mb-3">
-            <Text className="text-sm font-semibold text-amber-700 dark:text-amber-300 mb-1">
-              Google Fit connection retired
-            </Text>
-            <Text className="text-xs text-gray-500 dark:text-gray-400">
-              Existing Google Fit imports stay in your diary. On Android, connect Health Connect
-              below to keep syncing calorie burn data.
-            </Text>
-          </View>
-
           <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
             <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
               Health Connect
