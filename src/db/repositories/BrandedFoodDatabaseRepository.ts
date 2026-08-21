@@ -4,8 +4,8 @@ import type { Food, InstalledFoodDatabase } from '@/types';
 import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
 
 // The frozen-AU Android profile found 120 rows to be the fastest tested size: it reduced SQLite
-// time 37.9% versus 40 rows without a material sustained-memory increase. Keep this below the
-// verified 2,520-bind statement shape so installs remain bounded and use one prepared statement.
+// time 37.9% versus 40 rows without a material sustained-memory increase. At 21 binds per row, the
+// 2,520-bind statement uses 7.7% of Expo SDK 55's bundled SQLITE_MAX_VARIABLE_NUMBER (32,766).
 const FOOD_INSERT_BATCH_SIZE = 120;
 const FOOD_COLUMN_COUNT = 21;
 const FOOD_BIND_BUFFER_SIZE = FOOD_INSERT_BATCH_SIZE * FOOD_COLUMN_COUNT;
