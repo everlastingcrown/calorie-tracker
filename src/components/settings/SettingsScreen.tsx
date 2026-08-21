@@ -142,6 +142,13 @@ function getInitialOnlineState(): boolean {
   return typeof navigator === 'undefined' ? true : navigator.onLine;
 }
 
+function formatDriveDiffField(field: string): string {
+  return field
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/^./, (character) => character.toUpperCase());
+}
+
 function parseStoredReminderTime(value: string): ReminderTime {
   const [hour, minute] = value.split(':').map(Number);
   return { hour, minute };
@@ -1738,17 +1745,58 @@ export function SettingsScreen() {
                   </Text>
                 </Pressable>
                 {driveDiffVisible ? (
-                  <View className="mb-2" testID="drive-sync-diff">
+                  <ScrollView
+                    className="mb-2"
+                    style={{ maxHeight: 320 }}
+                    nestedScrollEnabled
+                    persistentScrollbar
+                    testID="drive-sync-diff"
+                    accessibilityLabel="Google Drive sync field differences"
+                  >
                     {driveStatus.conflict.differences.map((difference) => (
-                      <Text
+                      <View
                         key={difference.label}
-                        className="text-xs text-amber-800 dark:text-amber-200 mb-1"
+                        className="rounded-lg border border-amber-300 dark:border-amber-700 px-2 py-2 mb-2"
                       >
-                        {difference.label}: {difference.changedCount} changed (this device{' '}
-                        {difference.localCount}, Drive {difference.remoteCount})
-                      </Text>
+                        <Text className="text-xs font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                          {difference.label}: {difference.changedCount} changed (this device{' '}
+                          {difference.localCount}, Drive {difference.remoteCount})
+                        </Text>
+                        {(difference.records ?? []).map((record) => (
+                          <View
+                            key={record.id}
+                            className="border-t border-amber-200 dark:border-amber-800 pt-1 mt-1"
+                            accessibilityLabel={`${difference.label} record ${record.label}, ${record.status.replace('_', ' ')}`}
+                          >
+                            <Text className="text-xs font-semibold text-amber-900 dark:text-amber-100">
+                              {record.label}
+                              {record.status === 'local_only'
+                                ? ' — This device only'
+                                : record.status === 'remote_only'
+                                  ? ' — Drive only'
+                                  : ''}
+                            </Text>
+                            {record.fields.map((field) => (
+                              <View key={field.field} className="mt-1">
+                                <Text className="text-xs text-amber-900 dark:text-amber-100">
+                                  {formatDriveDiffField(field.field)}
+                                </Text>
+                                <Text
+                                  className="text-xs text-amber-800 dark:text-amber-200"
+                                  accessibilityLabel={`${formatDriveDiffField(field.field)}, this device ${field.localValue}, Drive ${field.remoteValue}`}
+                                >
+                                  This device: {field.localValue}
+                                </Text>
+                                <Text className="text-xs text-amber-800 dark:text-amber-200">
+                                  Drive: {field.remoteValue}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        ))}
+                      </View>
                     ))}
-                  </View>
+                  </ScrollView>
                 ) : null}
                 <View className="flex-row gap-2">
                   <Pressable
