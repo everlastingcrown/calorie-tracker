@@ -393,17 +393,16 @@ the installed count.
 The 120-row batch is the fastest observed configuration and does not show a material sustained-memory
 increase relative to the experiment's 40-row run (post-install PSS/RSS is lower). Its sampled peak is
 only 2.4%/1.9% above that 40-row run, whereas the one 80-row peak is much higher; a single sample cannot
-tell whether that 80-row spike is batch-related or ordinary run variance. The next implementation choice
-should therefore prefer 120 over 80 (the successful 120-row run demonstrates that this build accepts
-the statement and bind count), then confirm 120 with three clean, fixed-asset runs and a retained
-build/commit/manifest record before changing the documented baseline or setting a memory budget.
+tell whether that 80-row spike is batch-related or ordinary run variance.
 
-FIT-1117 implements the measured 120-row configuration while retaining the 2,000-row normalization
-boundary, one prepared statement and bind buffer, the long-lived-connection transaction, incremental
-FTS triggers, and cancellation checks between SQLite batches. The required pre-merge gate is three
-clean frozen-Australia release-build runs using the procedure above, including post-commit and
-post-restart row-count, barcode, and FTS verification. Record the candidate commit and manifest with
-the run artifacts; do not merge if rollback, cancellation, FTS readiness, or memory behavior regresses.
+[FIT-1117](/FIT/issues/FIT-1117) implemented the measured 120-row configuration while retaining the
+2,000-row normalization boundary, one prepared statement and bind buffer, the long-lived-connection
+transaction, incremental FTS triggers, and cancellation checks between SQLite batches. Under
+[FIT-1055](/FIT/issues/FIT-1055), the board accepted the directional 40 / 80 / 120 comparison above as
+sufficient evidence and waived the previously proposed three-run frozen-Australia release matrix. If
+install time, rollback, cancellation, FTS readiness, or memory behavior regresses, a future performance
+spike should re-baseline with clean fixed-asset runs and retain the build, commit, manifest, row-count,
+barcode, and FTS verification artifacts.
 
 ## v3 vs v4 stage-dominance discrepancy (attributed)
 
