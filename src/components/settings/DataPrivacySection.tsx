@@ -9,6 +9,7 @@ interface DataPrivacySectionProps extends Pick<
   importing: boolean;
   lastExportedAt: string | null;
   onClearDiaryData: () => void;
+  onDiaryExport: () => void;
   onExport: () => void;
   onImport: () => void;
 }
@@ -19,6 +20,7 @@ export function DataPrivacySection({
   importing,
   lastExportedAt,
   onClearDiaryData,
+  onDiaryExport,
   onExport,
   onImport,
   sectionTitleStyle,
@@ -79,8 +81,17 @@ export function DataPrivacySection({
           Diary data
         </Text>
         <Text className="text-xs text-gray-400 mb-3">
-          Delete logged diary entries while keeping foods, targets, and preferences.
+          Export logged foods to a CSV for spreadsheets, or delete diary entries while keeping
+          foods, targets, and preferences.
         </Text>
+        <Pressable
+          onPress={onDiaryExport}
+          className="bg-emerald-600 rounded-xl py-3 px-5 items-center mb-3"
+          accessibilityRole="button"
+          accessibilityLabel="Open food diary CSV export"
+        >
+          <Text className="text-white font-semibold text-base">Export food diary as CSV</Text>
+        </Pressable>
         <Pressable
           onPress={onClearDiaryData}
           className="bg-red-600 rounded-xl py-3 px-5 items-center"

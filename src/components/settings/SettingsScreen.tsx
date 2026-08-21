@@ -2075,6 +2075,7 @@ export function SettingsScreen() {
           importing={importing}
           lastExportedAt={lastExportedAt}
           onClearDiaryData={confirmClearDiaryData}
+          onDiaryExport={() => router.push('/settings/diary-export')}
           onExport={handleExport}
           onImport={handleImport}
         />
