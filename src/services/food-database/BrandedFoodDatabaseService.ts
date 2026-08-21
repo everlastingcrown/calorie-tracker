@@ -5,6 +5,11 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BrandedFoodDatabaseRepository } from '@/db/repositories/BrandedFoodDatabaseRepository';
 import { getDatabase } from '@/db/database';
 import type { Food, InstalledFoodDatabase } from '@/types';
+import {
+  ManifestCache,
+  type ManifestCacheStorage,
+  type ManifestFetchOptions,
+} from '@/services/manifest-cache/ManifestCache';
 import { decompressFoodSeedText, type FoodSeedCompression } from '../food-seed/compression';
 import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
@@ -129,6 +134,9 @@ export interface BrandedFoodDatabaseServiceOptions {
   clock?: () => Date;
   nowMs?: () => number;
   getAvailableStorageBytes?: () => number | null | Promise<number | null>;
+  cacheStorage?: ManifestCacheStorage;
+  cacheTtlMs?: number;
+  cacheNow?: () => number;
 }
 
 export interface BrandedFoodDatabaseInstallOptions {
@@ -675,6 +683,7 @@ export class BrandedFoodDatabaseService {
   private clock: () => Date;
   private nowMs: () => number;
   private getAvailableStorageBytes: () => number | null | Promise<number | null>;
+  private manifestCache: ManifestCache<BrandedFoodDatabaseManifest>;
 
   constructor(options: BrandedFoodDatabaseServiceOptions = {}) {
     this.manifestUrl = options.manifestUrl ?? getManifestUrl();
@@ -691,6 +700,17 @@ export class BrandedFoodDatabaseService {
         Platform.OS !== 'web' && typeof FileSystem.getFreeDiskStorageAsync === 'function'
           ? FileSystem.getFreeDiskStorageAsync()
           : null);
+    this.manifestCache = new ManifestCache(
+      'branded-food-database-manifest',
+      this.manifestUrl,
+      (value) => {
+        const parsed = manifestSchema.safeParse(value);
+        return parsed.success ? parsed.data : null;
+      },
+      options.cacheStorage,
+      options.cacheTtlMs,
+      options.cacheNow
+    );
   }
 
   getInstalledDatabases(): InstalledFoodDatabase[] {
@@ -706,7 +726,13 @@ export class BrandedFoodDatabaseService {
     }
   }
 
-  async fetchManifest(): Promise<BrandedFoodDatabaseManifest> {
+  async fetchManifest(
+    options: ManifestFetchOptions<BrandedFoodDatabaseManifest> = {}
+  ): Promise<BrandedFoodDatabaseManifest> {
+    return this.manifestCache.fetch(() => this.fetchManifestFromNetwork(), options);
+  }
+
+  private async fetchManifestFromNetwork(): Promise<BrandedFoodDatabaseManifest> {
     const response = await this.fetcher(this.manifestUrl);
     if (!response.ok) throw new Error('Could not load branded food database list.');
     const text = await response.text();

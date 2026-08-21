@@ -60,7 +60,11 @@ interface DataSourcesScreenContentProps {
   removalStatus?: DatabaseRemovalStatus | null;
   showSlowInstallMessage?: boolean;
   loadingDatabases: boolean;
+  refreshingDatabases?: boolean;
+  databaseManifestUpdatedAt?: string | null;
   loadingSeedVersions?: boolean;
+  refreshingSeedVersions?: boolean;
+  seedIndexUpdatedAt?: string | null;
   installingSeedVersionId?: string | null;
   seedVersionError?: string | null;
   seedVersions?: FoodSeedVersion[];
@@ -77,6 +81,8 @@ interface DataSourcesScreenContentProps {
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRemoveDatabase: (database: InstalledFoodDatabase) => void;
   onRetryDatabases: () => void;
+  onRefreshDatabases?: () => void;
+  onRefreshSeedVersions?: () => void;
   onSelectSeedVersion?: (version: FoodSeedVersion) => void;
   onToggleBrandedDatabaseVersions?: (databaseId: string) => void;
   onBrandedDatabaseVersionFilterChange?: (databaseId: string, filter: string) => void;
@@ -194,13 +200,29 @@ export function scheduleDataSourcesLoad(load: () => void) {
 }
 
 export async function loadFoodSeedVersionOptions(
-  service: Pick<FoodSeedVersionService, 'fetchIndex'>
-): Promise<{ versions: FoodSeedVersion[]; latestVerifiedVersionId: string | null }> {
-  const index = await service.fetchIndex();
+  service: Pick<FoodSeedVersionService, 'fetchIndex'>,
+  options: Parameters<FoodSeedVersionService['fetchIndex']>[0] = {}
+): Promise<{
+  versions: FoodSeedVersion[];
+  latestVerifiedVersionId: string | null;
+  updatedAt: string;
+}> {
+  const index = await service.fetchIndex(options);
   return {
     versions: foodSeedVersionsNewestFirst(index),
     latestVerifiedVersionId: index.latestVerified,
+    updatedAt: index.updatedAt,
   };
+}
+
+function formatManifestUpdatedAt(updatedAt: string | null | undefined): string | null {
+  if (!updatedAt) return null;
+  const parsed = Date.parse(updatedAt);
+  if (!Number.isFinite(parsed)) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(parsed);
 }
 
 export function orderSuggestedBrandedDatabases(
@@ -297,7 +319,11 @@ export function DataSourcesScreenContent({
   removalStatus = null,
   showSlowInstallMessage = false,
   loadingDatabases,
+  refreshingDatabases = false,
+  databaseManifestUpdatedAt = null,
   loadingSeedVersions = false,
+  refreshingSeedVersions = false,
+  seedIndexUpdatedAt = null,
   installingSeedVersionId = null,
   seedVersionError = null,
   seedVersions = [],
@@ -314,6 +340,8 @@ export function DataSourcesScreenContent({
   onInstallDatabase,
   onRemoveDatabase,
   onRetryDatabases,
+  onRefreshDatabases,
+  onRefreshSeedVersions,
   onSelectSeedVersion,
   onToggleBrandedDatabaseVersions,
   onBrandedDatabaseVersionFilterChange,
@@ -399,12 +427,31 @@ export function DataSourcesScreenContent({
         </Text>
 
         <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={{ color: titleColor }}>
-            Bundled food seed
-          </Text>
+          <View className="flex-row items-start justify-between mb-1">
+            <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
+              Bundled food seed
+            </Text>
+            {onRefreshSeedVersions ? (
+              <Pressable
+                onPress={onRefreshSeedVersions}
+                disabled={refreshingSeedVersions}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh bundled food seed versions"
+              >
+                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
+                  {refreshingSeedVersions ? 'Refreshing...' : 'Refresh'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Text className="text-xs mb-2" style={{ color: mutedColor }}>
             Pin the built-in food library to a verified release.
           </Text>
+          {formatManifestUpdatedAt(seedIndexUpdatedAt) ? (
+            <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+              Last updated {formatManifestUpdatedAt(seedIndexUpdatedAt)}
+            </Text>
+          ) : null}
           {!loadingSeedVersions && activeSeedVersion ? (
             <View
               className="rounded-xl border px-3 py-3 mb-3"
@@ -561,14 +608,29 @@ export function DataSourcesScreenContent({
         </View>
 
         <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-          <View className="flex-row items-start justify-between mb-2">
+          <View className="flex-row items-start justify-between mb-1">
             <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
               Branded food databases
             </Text>
-            <Text className="text-xs font-semibold" style={{ color: mutedColor }}>
-              Optional
-            </Text>
+            {onRefreshDatabases ? (
+              <Pressable
+                onPress={onRefreshDatabases}
+                disabled={refreshingDatabases}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh branded food databases"
+              >
+                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
+                  {refreshingDatabases ? 'Refreshing...' : 'Refresh'}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
+          <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+            Optional
+            {formatManifestUpdatedAt(databaseManifestUpdatedAt)
+              ? ` · Last updated ${formatManifestUpdatedAt(databaseManifestUpdatedAt)}`
+              : ''}
+          </Text>
           {loadingDatabases ? (
             <Text className="text-sm" style={{ color: labelColor }}>
               Loading available databases...
@@ -1102,6 +1164,8 @@ export function DataSourcesScreen({
   );
   const [installedDatabases, setInstalledDatabases] = useState<InstalledFoodDatabase[]>([]);
   const [loadingDatabases, setLoadingDatabases] = useState(true);
+  const [refreshingDatabases, setRefreshingDatabases] = useState(false);
+  const [databaseManifestUpdatedAt, setDatabaseManifestUpdatedAt] = useState<string | null>(null);
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [databaseInstallErrors, setDatabaseInstallErrors] = useState<Record<string, string>>({});
   const [installingDatabaseId, setInstallingDatabaseId] = useState<string | null>(null);
@@ -1128,6 +1192,8 @@ export function DataSourcesScreen({
     null
   );
   const [loadingSeedVersions, setLoadingSeedVersions] = useState(true);
+  const [refreshingSeedVersions, setRefreshingSeedVersions] = useState(false);
+  const [seedIndexUpdatedAt, setSeedIndexUpdatedAt] = useState<string | null>(null);
   const [installingSeedVersionId, setInstallingSeedVersionId] = useState<string | null>(null);
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
@@ -1140,36 +1206,63 @@ export function DataSourcesScreen({
     );
   });
 
-  const loadBrandedDatabases = useCallback(async () => {
-    setLoadingDatabases(true);
-    setDatabaseError(null);
-    try {
-      const [manifest, installed] = await Promise.all([
-        service.fetchManifest(),
-        Promise.resolve(service.getInstalledDatabases()),
-      ]);
-      setAvailableDatabases(manifest.databases);
-      setInstalledDatabases(installed);
-    } catch (error) {
-      setDatabaseError(error instanceof Error ? error.message : 'Could not load databases.');
-    } finally {
-      setLoadingDatabases(false);
-    }
-  }, [service]);
+  const loadBrandedDatabases = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh) setRefreshingDatabases(true);
+      else setLoadingDatabases(true);
+      setDatabaseError(null);
+      try {
+        const [manifest, installed] = await Promise.all([
+          service.fetchManifest({
+            forceRefresh,
+            onBackgroundRefresh: (refreshed) => {
+              setAvailableDatabases(refreshed.databases);
+              setDatabaseManifestUpdatedAt(refreshed.generatedAt);
+            },
+          }),
+          Promise.resolve(service.getInstalledDatabases()),
+        ]);
+        setAvailableDatabases(manifest.databases);
+        setDatabaseManifestUpdatedAt(manifest.generatedAt);
+        setInstalledDatabases(installed);
+      } catch (error) {
+        setDatabaseError(error instanceof Error ? error.message : 'Could not load databases.');
+      } finally {
+        if (forceRefresh) setRefreshingDatabases(false);
+        else setLoadingDatabases(false);
+      }
+    },
+    [service]
+  );
 
-  const loadSeedVersions = useCallback(async () => {
-    setLoadingSeedVersions(true);
-    setSeedVersionError(null);
-    try {
-      const options = await loadFoodSeedVersionOptions(seedService);
-      setSeedVersions(options.versions);
-      setLatestVerifiedSeedVersionId(options.latestVerifiedVersionId);
-    } catch (error) {
-      setSeedVersionError(error instanceof Error ? error.message : 'Could not load seed versions.');
-    } finally {
-      setLoadingSeedVersions(false);
-    }
-  }, [seedService]);
+  const loadSeedVersions = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh) setRefreshingSeedVersions(true);
+      else setLoadingSeedVersions(true);
+      setSeedVersionError(null);
+      try {
+        const options = await loadFoodSeedVersionOptions(seedService, {
+          forceRefresh,
+          onBackgroundRefresh: (refreshed) => {
+            setSeedVersions(foodSeedVersionsNewestFirst(refreshed));
+            setLatestVerifiedSeedVersionId(refreshed.latestVerified);
+            setSeedIndexUpdatedAt(refreshed.updatedAt);
+          },
+        });
+        setSeedVersions(options.versions);
+        setLatestVerifiedSeedVersionId(options.latestVerifiedVersionId);
+        setSeedIndexUpdatedAt(options.updatedAt);
+      } catch (error) {
+        setSeedVersionError(
+          error instanceof Error ? error.message : 'Could not load seed versions.'
+        );
+      } finally {
+        if (forceRefresh) setRefreshingSeedVersions(false);
+        else setLoadingSeedVersions(false);
+      }
+    },
+    [seedService]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -1284,7 +1377,11 @@ export function DataSourcesScreen({
       showSlowInstallMessage={showSlowInstallMessage}
       installProgress={installProgress}
       loadingDatabases={loadingDatabases}
+      refreshingDatabases={refreshingDatabases}
+      databaseManifestUpdatedAt={databaseManifestUpdatedAt}
       loadingSeedVersions={loadingSeedVersions}
+      refreshingSeedVersions={refreshingSeedVersions}
+      seedIndexUpdatedAt={seedIndexUpdatedAt}
       installingSeedVersionId={installingSeedVersionId}
       seedVersionError={seedVersionError}
       seedVersions={seedVersions}
@@ -1321,6 +1418,8 @@ export function DataSourcesScreen({
         )
       }
       onRetryDatabases={() => void loadBrandedDatabases()}
+      onRefreshDatabases={() => void loadBrandedDatabases(true)}
+      onRefreshSeedVersions={() => void loadSeedVersions(true)}
       onSelectSeedVersion={(version) => {
         if (!isFoodSeedVersionSupported(version)) {
           setSeedVersionError(
