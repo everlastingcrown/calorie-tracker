@@ -8,6 +8,9 @@ import type { CloudBackupToken } from './CloudBackupSyncService';
 import type { MissingFoodSource } from '@/services/import/ImportService';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
+import { buildGoogleDriveDiff, type GoogleDriveDiffItem } from './GoogleDriveDiff';
+
+export type { GoogleDriveDiffItem } from './GoogleDriveDiff';
 
 export type GoogleDriveToken = CloudBackupToken;
 export type GoogleDriveSyncState = 'signed_out' | 'synced' | 'pending' | 'conflict' | 'error';
@@ -27,13 +30,6 @@ export type GoogleDriveSyncOutcome = 'success' | 'rolled_back';
 export interface GoogleDriveDeviceContext {
   model: string;
   anonymousId: string;
-}
-
-export interface GoogleDriveDiffItem {
-  label: string;
-  localCount: number;
-  remoteCount: number;
-  changedCount: number;
 }
 
 export interface GoogleDriveConflictDetails {
@@ -292,54 +288,6 @@ function parseRemoteBackup(json: string): GoogleDriveBackupEnvelope {
   };
 }
 
-function changedIds(local: Array<{ id: string }>, remote: Array<{ id: string }>): number {
-  const localById = new Map(local.map((item) => [item.id, JSON.stringify(item)]));
-  const remoteById = new Map(remote.map((item) => [item.id, JSON.stringify(item)]));
-  const ids = new Set([...localById.keys(), ...remoteById.keys()]);
-  let changed = 0;
-  for (const id of ids) {
-    if (localById.get(id) !== remoteById.get(id)) changed++;
-  }
-  return changed;
-}
-
-function buildDiff(local: ExportData, remote: ExportData): GoogleDriveDiffItem[] {
-  const groups: Array<[string, Array<{ id: string }>, Array<{ id: string }>]> = [
-    ['Diary entries', local.diaryEntries ?? [], remote.diaryEntries ?? []],
-    ['Burn entries', local.burnEntries ?? [], remote.burnEntries ?? []],
-    [
-      'Deleted health entries',
-      local.deletedHealthBurnEntries ?? [],
-      remote.deletedHealthBurnEntries ?? [],
-    ],
-    [
-      'Custom foods',
-      (local.foods ?? []).filter((food) => food.source === 'user'),
-      (remote.foods ?? []).filter((food) => food.source === 'user'),
-    ],
-    ['Saved meals', local.mealCombos ?? [], remote.mealCombos ?? []],
-    ['Calorie targets', local.targets ?? [], remote.targets ?? []],
-  ];
-  const differences = groups.map(([label, localItems, remoteItems]) => ({
-    label,
-    localCount: localItems.length,
-    remoteCount: remoteItems.length,
-    changedCount: changedIds(localItems, remoteItems),
-  }));
-  const settingsChanged =
-    JSON.stringify([local.userProfile, local.appPreferences]) ===
-    JSON.stringify([remote.userProfile, remote.appPreferences])
-      ? 0
-      : 1;
-  differences.push({
-    label: 'Settings',
-    localCount: local.userProfile ? 1 : 0,
-    remoteCount: remote.userProfile ? 1 : 0,
-    changedCount: settingsChanged,
-  });
-  return differences.filter((item) => item.changedCount > 0);
-}
-
 function hasLocalContentToProtect(data: ExportData): boolean {
   return (
     (data.diaryEntries?.length ?? 0) > 0 ||
@@ -593,7 +541,7 @@ export class GoogleDriveSyncService {
           localModifiedAt: local.exportedAt,
           remoteModifiedAt: remote.exportedAt,
           remoteDevice: remote.sourceDevice,
-          differences: buildDiff(local, remote.data),
+          differences: buildGoogleDriveDiff(local, remote.data),
         },
       };
       await this.safeSaveStatus(status);
