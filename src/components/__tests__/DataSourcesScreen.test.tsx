@@ -167,7 +167,42 @@ describe('DataSourcesScreen', () => {
     const options = await loadFoodSeedVersionOptions({ fetchIndex, installVersion } as never);
 
     expect(installVersion).not.toHaveBeenCalled();
-    expect(options).toEqual({ versions: [], latestVerifiedVersionId: null });
+    expect(options).toEqual({
+      versions: [],
+      latestVerifiedVersionId: null,
+      updatedAt: '2026-07-22T08:46:42.000Z',
+    });
+  });
+
+  it('exposes independent manifest refresh controls and last-updated metadata', () => {
+    const onRefreshDatabases = jest.fn();
+    const onRefreshSeedVersions = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      databaseManifestUpdatedAt: '2026-07-22T08:46:42.000Z',
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedIndexUpdatedAt: '2026-07-23T08:46:42.000Z',
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onRefreshDatabases,
+      onRefreshSeedVersions,
+    });
+
+    const brandedRefresh = findByAccessibilityLabel(screen, 'Refresh branded food databases');
+    const seedRefresh = findByAccessibilityLabel(screen, 'Refresh bundled food seed versions');
+    (brandedRefresh?.props as { onPress: () => void }).onPress();
+    (seedRefresh?.props as { onPress: () => void }).onPress();
+
+    expect(onRefreshDatabases).toHaveBeenCalledTimes(1);
+    expect(onRefreshSeedVersions).toHaveBeenCalledTimes(1);
+    expect(normaliseText(collectText(screen).join(' '))).toContain('Last updated');
   });
 
   it('lists verified seed versions and allows an explicit compatible pick', () => {

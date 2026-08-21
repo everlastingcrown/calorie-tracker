@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { sha256HexBytes } from '@/services/food-database/sha256';
+import type { ManifestCacheStorage } from '@/services/manifest-cache/ManifestCache';
 import {
   foodSeedVersionsNewestFirst,
   FoodSeedVersionService,
@@ -109,6 +110,23 @@ describe('FoodSeedVersionService', () => {
 
     await expect(service.fetchIndex()).resolves.toEqual(index);
     expect(fetcher).toHaveBeenCalledWith('https://example.com/versions.json');
+  });
+
+  it('reuses the persisted index within its cache TTL', async () => {
+    const values = new Map<string, string>();
+    const cacheStorage: ManifestCacheStorage = {
+      read: async (key) => values.get(key) ?? null,
+      write: async (key, value) => {
+        values.set(key, value);
+      },
+    };
+    const fetcher = jest.fn().mockResolvedValue({ ok: true, json: async () => index });
+    const service = new FoodSeedVersionService({ fetcher, cacheStorage });
+
+    await service.fetchIndex();
+    await service.fetchIndex();
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it('fails cleanly for malformed indexes', async () => {

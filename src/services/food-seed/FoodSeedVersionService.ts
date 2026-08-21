@@ -7,6 +7,11 @@ import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSear
 import { replaceWebBundledFoods } from '@/stores/webFoods';
 import type { Food } from '@/types';
 import { normalizeFoodQuality } from '@/utils/foodQuality';
+import {
+  ManifestCache,
+  type ManifestCacheStorage,
+  type ManifestFetchOptions,
+} from '@/services/manifest-cache/ManifestCache';
 import { decompressFoodSeedText, type FoodSeedCompression } from './compression';
 
 export const FOOD_SEED_VERSION_INDEX_URL =
@@ -77,6 +82,9 @@ export interface FoodSeedVersionServiceOptions {
   fetcher?: typeof fetch;
   getInstalledVersionId?: () => string | null;
   installFoods?: (versionId: string, foods: Food[]) => void | Promise<void>;
+  cacheStorage?: ManifestCacheStorage;
+  cacheTtlMs?: number;
+  now?: () => number;
 }
 
 function defaultInstalledVersionId(): string | null {
@@ -155,21 +163,37 @@ export class FoodSeedVersionService {
   private readonly fetcher: typeof fetch;
   private readonly getInstalledVersionId: () => string | null;
   private readonly installFoods: (versionId: string, foods: Food[]) => void | Promise<void>;
+  private readonly indexCache: ManifestCache<FoodSeedVersionIndex>;
 
   constructor(options: FoodSeedVersionServiceOptions = {}) {
     this.indexUrl = options.indexUrl ?? FOOD_SEED_VERSION_INDEX_URL;
     this.fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
     this.getInstalledVersionId = options.getInstalledVersionId ?? defaultInstalledVersionId;
     this.installFoods = options.installFoods ?? defaultInstallFoods;
+    this.indexCache = new ManifestCache(
+      'food-seed-version-index',
+      this.indexUrl,
+      (value) => {
+        const parsed = indexSchema.safeParse(value);
+        return parsed.success ? parsed.data : null;
+      },
+      options.cacheStorage,
+      options.cacheTtlMs,
+      options.now
+    );
   }
 
-  async fetchIndex(): Promise<FoodSeedVersionIndex> {
-    const response = await this.fetcher(this.indexUrl);
-    if (!response.ok) throw new Error('Could not load food seed versions.');
+  async fetchIndex(
+    options: ManifestFetchOptions<FoodSeedVersionIndex> = {}
+  ): Promise<FoodSeedVersionIndex> {
+    return this.indexCache.fetch(async () => {
+      const response = await this.fetcher(this.indexUrl);
+      if (!response.ok) throw new Error('Could not load food seed versions.');
 
-    const parsed = indexSchema.safeParse(await response.json());
-    if (!parsed.success) throw new Error('Food seed version index is invalid.');
-    return parsed.data;
+      const parsed = indexSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error('Food seed version index is invalid.');
+      return parsed.data;
+    }, options);
   }
 
   async installVersion(version: FoodSeedVersion): Promise<boolean> {

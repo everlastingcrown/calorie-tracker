@@ -12,6 +12,7 @@ import {
 import { sha256Hex, sha256HexBytes } from '../sha256';
 import type { BrandedFoodDatabaseStorage } from '../BrandedFoodDatabaseService';
 import type { Food } from '@/types';
+import type { ManifestCacheStorage } from '@/services/manifest-cache/ManifestCache';
 
 jest.mock('expo-file-system', () => ({
   File: jest.fn(),
@@ -428,6 +429,35 @@ describe('BrandedFoodDatabaseService', () => {
     await expect(service.fetchManifest()).resolves.toMatchObject({
       databases: [{ id: 'off-us', countryCode: 'US' }],
     });
+  });
+
+  it('reuses the persisted branded manifest within its cache TTL', async () => {
+    const values = new Map<string, string>();
+    const cacheStorage: ManifestCacheStorage = {
+      read: async (key) => values.get(key) ?? null,
+      write: async (key, value) => {
+        values.set(key, value);
+      },
+    };
+    const fetcher = jest.fn().mockResolvedValue(
+      response(
+        JSON.stringify({
+          schemaVersion: 1,
+          generatedAt: '2026-06-10T00:00:00.000Z',
+          databases: [],
+        })
+      )
+    );
+    const service = new BrandedFoodDatabaseService({
+      fetcher,
+      cacheStorage,
+      repository: storage(),
+    });
+
+    await service.fetchManifest();
+    await service.fetchManifest();
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it('derives a branded database manifest from the data release assets', async () => {
