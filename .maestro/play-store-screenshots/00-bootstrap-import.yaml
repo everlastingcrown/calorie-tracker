@@ -24,6 +24,13 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Finish onboarding'
 - assertVisible: 'Diary'
 - tapOn: 'Settings'
+# Change settings to kJ
+- scrollUntilVisible:
+    element:
+      text: 'cal'
+    direction: DOWN
+    timeout: 30000
+- tapOn: 'cal'
 - scrollUntilVisible:
     element:
       text: 'Import from JSON backup'

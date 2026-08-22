@@ -6,4 +6,3 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Library food quantity'
 - assertVisible: '= 450 kcal'
 - assertVisible: 'Add selected food to diary'
-- hideKeyboard
