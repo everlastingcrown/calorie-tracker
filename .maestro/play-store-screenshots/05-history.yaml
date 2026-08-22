@@ -7,6 +7,7 @@ appId: com.github.everlastingcrown.calorietracker
     element:
       text: 'Weekly nutrition'
     direction: DOWN
+    centerElement: true
 - assertVisible: 'Trend'
 - assertVisible: 'Weekly nutrition'
 - assertVisible: 'Macro averages'
