@@ -24,12 +24,6 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Finish onboarding'
 - assertVisible: 'Diary'
 - tapOn: 'Settings'
-# Change settings to kJ.
-- runFlow:
-    file: scroll-settings-until-visible.yaml
-    env:
-      TARGET_TEXT: 'cal'
-- tapOn: 'cal'
 - runFlow:
     file: scroll-settings-until-visible.yaml
     env:

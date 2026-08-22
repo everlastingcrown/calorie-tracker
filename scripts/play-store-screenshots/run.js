@@ -327,7 +327,7 @@ async function captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log })
     String(y),
     String(x),
     String(y),
-    '15000',
+    '30000',
   ]);
   await new Promise((resolve) => setTimeout(resolve, 1000));
   try {

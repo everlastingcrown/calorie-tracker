@@ -148,7 +148,7 @@ function createFixture(demoDate = DEMO_DATE) {
     mealCombos: [],
     mealComboItems: [],
     appPreferences: {
-      units: 'metric',
+      units: 'imperial',
       measurementSystem: 'metric',
       theme: 'light',
       countryCode: 'AU',
