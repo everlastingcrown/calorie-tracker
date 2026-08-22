@@ -4,12 +4,13 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Settings'
 - tapOn: 'Open data sources and databases'
 - extendedWaitUntil:
-    visible: 'Browse seed versions'
+    visible:
+        text: 'Browse [0-9]+ versions'
     timeout: 30000
 - assertVisible: 'Bundled food seed'
 - assertVisible: 'Active version'
 - assertVisible: 'Branded food databases'
 - assertVisible: 'Australia'
-- assertVisible: 'Optional'
+- assertVisible: 'Optional.*'
 - assertNotVisible: 'Could not load'
 - assertNotVisible: 'Food library needs a retry'
