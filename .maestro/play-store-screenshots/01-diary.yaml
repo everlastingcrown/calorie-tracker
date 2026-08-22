@@ -3,7 +3,7 @@ appId: com.github.everlastingcrown.calorietracker
 - launchApp
 - tapOn: 'Diary'
 - assertVisible: 'Today'
-- assertVisible: '1350 kcal'
+- assertVisible: '1425 kcal'
 - assertVisible: '2420 kcal'
 - assertVisible: 'Breakfast'
 - assertVisible: 'Lunch'

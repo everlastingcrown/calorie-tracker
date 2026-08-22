@@ -100,8 +100,20 @@ describe('Play Store screenshot fixture', () => {
     expect(fixture.version).toBe(6);
     expect(DEMO_FILENAME).toMatch(/\.json$/);
     expect(dates).toEqual(Array.from({ length: 7 }, (_, index) => dateOffset(demoDate, index - 6)));
-    expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch', 'dinner']);
-    expect(demoCalories).toBe(1350);
+    expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch']);
+    expect(demoCalories).toBe(1425);
+    const historicalCalories = dates
+      .slice(0, -1)
+      .map((date) =>
+        fixture.diaryEntries
+          .filter((entry) => entry.date === date)
+          .reduce(
+            (total, entry) =>
+              total + (foodsById.get(entry.foodId).caloriesPer100g * entry.quantityG) / 100,
+            0
+          )
+      );
+    expect(historicalCalories.every((calories) => calories >= 2000 && calories <= 2200)).toBe(true);
     expect(fixture.targets).toEqual([
       expect.objectContaining({ calories: 2100, effectiveFrom: dateOffset(demoDate, -6) }),
     ]);

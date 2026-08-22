@@ -4,5 +4,5 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Chicken salad'
 - assertVisible: '450 kcal per 100g'
 - assertVisible: 'Library food quantity'
-- assertVisible: '= 450 kcal'
+- assertVisible: '= 900 kcal'
 - assertVisible: 'Add selected food to diary'
