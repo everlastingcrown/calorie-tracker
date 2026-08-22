@@ -11,6 +11,22 @@ const {
   SCREENSHOT_WIDTH,
 } = require('../play-store-screenshots/config');
 const { createFixture, DEMO_DATE, DEMO_FILENAME } = require('../play-store-screenshots/fixture');
+const { parseArgs } = require('../play-store-screenshots/run');
+
+describe('Play Store screenshot runner options', () => {
+  it('keeps a started emulator running only when requested', () => {
+    expect(parseArgs([])).toEqual({
+      apk: null,
+      keepEmulatorRunning: false,
+      useRunningEmulator: false,
+    });
+    expect(parseArgs(['--keep-emulator-running'])).toEqual({
+      apk: null,
+      keepEmulatorRunning: true,
+      useRunningEmulator: false,
+    });
+  });
+});
 
 describe('Play Store screenshot fixture', () => {
   it('is a deterministic version-6 backup with seven complete days and no identity data', () => {

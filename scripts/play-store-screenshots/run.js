@@ -17,10 +17,11 @@ const projectRoot = path.resolve(__dirname, '../..');
 const appId = 'com.github.everlastingcrown.calorietracker';
 
 function parseArgs(argv) {
-  const options = { apk: null, useRunningEmulator: false };
+  const options = { apk: null, keepEmulatorRunning: false, useRunningEmulator: false };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--use-running-emulator') options.useRunningEmulator = true;
+    else if (argument === '--keep-emulator-running') options.keepEmulatorRunning = true;
     else if (argument === '--apk') {
       options.apk = argv[index + 1] ? path.resolve(argv[++index]) : null;
       if (!options.apk) throw new Error('--apk requires a file path');
@@ -185,9 +186,11 @@ async function main() {
     log(`Partial screenshots and diagnostics are preserved in ${outputRoot}`);
     process.exitCode = 1;
   } finally {
-    if (startedEmulator && serial) {
+    if (startedEmulator && serial && !options.keepEmulatorRunning) {
       await adb(serial, ['emu', 'kill'], { tolerateFailure: true });
       log(`Stopped emulator ${serial}.`);
+    } else if (startedEmulator && serial) {
+      log(`Leaving emulator ${serial} running (--keep-emulator-running).`);
     } else if (emulatorProcess && !emulatorProcess.killed) {
       emulatorProcess.kill();
     }
@@ -327,4 +330,6 @@ async function captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log })
   }
 }
 
-void main();
+if (require.main === module) void main();
+
+module.exports = { parseArgs };

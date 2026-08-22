@@ -24,10 +24,11 @@ raw and captioned assets to `build/play-store-screenshots/<version>/`. That igno
 contains a contact sheet, a hash manifest, and capture logs. If a capture fails, partial output and
 diagnostics are retained.
 
-For faster local iteration, reuse the only running emulator with
+For faster local iteration, append `--keep-emulator-running` to leave an emulator started by the
+script available for retrying failed flows. On later runs, reuse the only running emulator with
 `npm run screenshots:play-store -- --use-running-emulator`. To install an already-built release APK,
-add `--apk /absolute/path/to/app-release.apk`. A reused emulator is left running; one started by the
-script is stopped even after failure.
+add `--apk /absolute/path/to/app-release.apk`. A reused emulator is always left running; otherwise
+the script stops its emulator, even after failure.
 
 ## Upload notes
 
