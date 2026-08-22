@@ -8,8 +8,17 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Breakfast'
 - assertVisible: 'Lunch'
 - scrollUntilVisible:
-    element:
-      text: 'Health Connect active calories'
+    element: "Health Connect active calories"
     direction: DOWN
+    #centerElement: true # Keeps scrolling until the item is pushed past the bottom ~30% of the screen
+- repeat:
+    while:
+      notVisible: "Breakfast"
+    commands:
+      - swipe:
+          start: 50%, 75%
+          end: 50%, 80%
+          duration: 200
 - assertVisible: 'Health Connect active calories'
+- assertVisible: 'Breakfast'
 - assertNotVisible: 'Food library needs a retry'

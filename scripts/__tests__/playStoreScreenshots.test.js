@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const sharp = require('sharp');
-const { afterEach, beforeEach, describe, expect, it } = require('@jest/globals');
+const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const { assembleScreenshots } = require('../play-store-screenshots/assemble');
 const {
   CAPTIONS,
@@ -16,7 +16,7 @@ const {
   DEMO_DATE,
   DEMO_FILENAME,
 } = require('../play-store-screenshots/fixture');
-const { parseArgs } = require('../play-store-screenshots/run');
+const { demoDateAtNoonMillis, freezeClock, parseArgs } = require('../play-store-screenshots/run');
 
 describe('Play Store screenshot runner options', () => {
   it('keeps a started emulator running only when requested', () => {
@@ -30,6 +30,32 @@ describe('Play Store screenshot runner options', () => {
       keepEmulatorRunning: true,
       useRunningEmulator: false,
     });
+  });
+
+  it('sets the demo clock through AlarmManager shell commands', async () => {
+    const adb = jest.fn(async (_serial, args) => (args.at(-1) === '+%Y-%m-%d' ? DEMO_DATE : ''));
+
+    await freezeClock('emulator-5554', adb);
+
+    expect(adb).toHaveBeenCalledWith('emulator-5554', [
+      'shell',
+      'cmd',
+      'alarm',
+      'set-timezone',
+      'Australia/Brisbane',
+    ]);
+    expect(adb).toHaveBeenCalledWith('emulator-5554', [
+      'shell',
+      'cmd',
+      'alarm',
+      'set-time',
+      String(demoDateAtNoonMillis(DEMO_DATE)),
+    ]);
+    expect(adb).not.toHaveBeenCalledWith('emulator-5554', expect.arrayContaining(['setprop']));
+  });
+
+  it('uses Brisbane noon for the fixed demo date', () => {
+    expect(demoDateAtNoonMillis('2026-08-20')).toBe(Date.parse('2026-08-20T02:00:00Z'));
   });
 });
 

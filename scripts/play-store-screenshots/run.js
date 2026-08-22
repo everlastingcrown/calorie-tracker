@@ -10,7 +10,7 @@ const { setTimeout } = require('node:timers');
 const { promisify } = require('node:util');
 const { assembleScreenshots } = require('./assemble');
 const { CAPTIONS, SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } = require('./config');
-const { createFixture, DEMO_DATE, DEMO_FILENAME } = require('./fixture');
+const { createFixture, DEMO_DATE, DEMO_FILENAME, DEMO_TIME_ZONE } = require('./fixture');
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(__dirname, '../..');
@@ -259,12 +259,19 @@ async function configureDevice(serial, adb) {
 async function freezeClock(serial, adb) {
   await adb(serial, ['shell', 'settings', 'put', 'global', 'auto_time', '0']);
   await adb(serial, ['shell', 'settings', 'put', 'global', 'auto_time_zone', '0']);
-  await adb(serial, ['shell', 'setprop', 'persist.sys.timezone', 'Australia/Brisbane']);
-  const [year, month, day] = DEMO_DATE.split('-');
-  await adb(serial, ['shell', 'su', '0', 'date', `${month}${day}1200${year}.00`]);
+  // `persist.sys.timezone` is a protected property on current emulator images.
+  // The AlarmManager shell command is the supported adb interface for both values.
+  await adb(serial, ['shell', 'cmd', 'alarm', 'set-timezone', DEMO_TIME_ZONE]);
+  await adb(serial, ['shell', 'cmd', 'alarm', 'set-time', String(demoDateAtNoonMillis(DEMO_DATE))]);
   const date = await adb(serial, ['shell', 'date', '+%Y-%m-%d']);
   if (date !== DEMO_DATE) throw new Error(`Emulator date freeze failed; received ${date}`);
   await adb(serial, ['shell', 'am', 'force-stop', appId]);
+}
+
+function demoDateAtNoonMillis(date) {
+  // Brisbane has a fixed UTC+10 offset, so noon also avoids a date boundary when
+  // validating the clock after the timezone change.
+  return Date.parse(`${date}T12:00:00+10:00`);
 }
 
 async function maestro(run, logsDir, filename) {
@@ -333,4 +340,4 @@ async function captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log })
 
 if (require.main === module) void main();
 
-module.exports = { parseArgs };
+module.exports = { demoDateAtNoonMillis, freezeClock, parseArgs };
