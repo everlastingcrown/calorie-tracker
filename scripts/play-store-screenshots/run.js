@@ -49,8 +49,11 @@ async function main() {
     process.stdout.write(line);
     fs.appendFileSync(logFile, line);
   };
-  const run = async (command, args, { tolerateFailure = false } = {}) => {
+  const run = async (command, args, { tolerateFailure = false, streamOutput = false } = {}) => {
     log(`$ ${command} ${args.join(' ')}`);
+    if (streamOutput) {
+      return runStreaming(command, args, { cwd: projectRoot, logFile, tolerateFailure });
+    }
     try {
       const result = await execFileAsync(command, args, {
         cwd: projectRoot,
@@ -197,6 +200,58 @@ async function main() {
   }
 }
 
+function runStreaming(command, args, { cwd, logFile, tolerateFailure }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const forward = (stream, output, destination) => {
+      stream.on('data', (chunk) => {
+        const text = chunk.toString();
+        output(text);
+        destination.write(chunk);
+        fs.appendFileSync(logFile, chunk);
+      });
+    };
+
+    forward(
+      child.stdout,
+      (chunk) => {
+        stdout += chunk;
+      },
+      process.stdout
+    );
+    forward(
+      child.stderr,
+      (chunk) => {
+        stderr += chunk;
+      },
+      process.stderr
+    );
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      if (code === 0) {
+        resolve(stdout.trim());
+        return;
+      }
+      if (tolerateFailure) {
+        resolve('');
+        return;
+      }
+      const error = new Error(
+        `${command} exited with ${signal ? `signal ${signal}` : `code ${code}`}`
+      );
+      error.stdout = stdout;
+      error.stderr = stderr;
+      reject(error);
+    });
+  });
+}
+
 async function emulatorSerials(run) {
   const output = await run('adb', ['devices']);
   return output
@@ -276,7 +331,7 @@ function demoDateAtNoonMillis(date) {
 
 async function maestro(run, logsDir, filename) {
   const flow = path.join('.maestro', 'play-store-screenshots', filename);
-  await run('maestro', ['test', flow]);
+  await run('maestro', ['test', flow], { streamOutput: true });
   await fsp.appendFile(path.join(logsDir, 'completed-flows.log'), `${filename}\n`);
 }
 
@@ -340,4 +395,4 @@ async function captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log })
 
 if (require.main === module) void main();
 
-module.exports = { demoDateAtNoonMillis, freezeClock, parseArgs };
+module.exports = { demoDateAtNoonMillis, freezeClock, maestro, parseArgs };

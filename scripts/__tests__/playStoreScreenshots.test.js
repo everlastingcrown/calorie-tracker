@@ -16,7 +16,12 @@ const {
   DEMO_DATE,
   DEMO_FILENAME,
 } = require('../play-store-screenshots/fixture');
-const { demoDateAtNoonMillis, freezeClock, parseArgs } = require('../play-store-screenshots/run');
+const {
+  demoDateAtNoonMillis,
+  freezeClock,
+  maestro,
+  parseArgs,
+} = require('../play-store-screenshots/run');
 
 describe('Play Store screenshot runner options', () => {
   it('keeps a started emulator running only when requested', () => {
@@ -56,6 +61,26 @@ describe('Play Store screenshot runner options', () => {
 
   it('uses Brisbane noon for the fixed demo date', () => {
     expect(demoDateAtNoonMillis('2026-08-20')).toBe(Date.parse('2026-08-20T02:00:00Z'));
+  });
+
+  it('streams each Maestro flow while recording its completion', async () => {
+    const logsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'play-store-screenshots-logs-'));
+    const run = jest.fn().mockResolvedValue('');
+
+    try {
+      await maestro(run, logsDir, '01-diary.yaml');
+
+      expect(run).toHaveBeenCalledWith(
+        'maestro',
+        ['test', path.join('.maestro', 'play-store-screenshots', '01-diary.yaml')],
+        { streamOutput: true }
+      );
+      await expect(fs.readFile(path.join(logsDir, 'completed-flows.log'), 'utf8')).resolves.toBe(
+        '01-diary.yaml\n'
+      );
+    } finally {
+      await fs.rm(logsDir, { recursive: true, force: true });
+    }
   });
 });
 
