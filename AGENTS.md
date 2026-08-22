@@ -179,6 +179,6 @@ must be explicit devDependencies.
   `android-vX.Y.Z` tag, records its digest, and uploads it to Play internal
   testing. `.github/workflows/promote-android.yml` promotes that same bundle
   through closed, open, and production tracks without rebuilding.
-- `.github/workflows/e2e-maestro.yml` is temporarily disabled because the
-  release flow emits an AAB rather than the installable APK artifact Maestro needs.
-  Re-enable it only after providing a suitable Android test artifact.
+- `.github/workflows/e2e-maestro.yml` builds its own x86_64 release APK and runs
+  the post-clear Google Drive restore flow on an emulator. Android candidate
+  builds depend on this instrumented regression passing before producing an AAB.

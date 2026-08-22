@@ -110,10 +110,15 @@ jobs:
       - name: Export web app
         run: npx expo export --platform web
 
+  android-instrumented:
+    name: Instrumented Android regression
+    needs: [resolve, verify]
+    uses: ./.github/workflows/e2e-maestro.yml
+
   dry-build:
     name: Dry-build signed AAB
     if: needs.resolve.outputs.dry_run == 'true'
-    needs: [resolve, verify]
+    needs: [resolve, verify, android-instrumented]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -171,7 +176,7 @@ jobs:
   build-and-upload:
     name: Build once and upload to internal
     if: needs.resolve.outputs.dry_run == 'false'
-    needs: [resolve, verify]
+    needs: [resolve, verify, android-instrumented]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: play-internal

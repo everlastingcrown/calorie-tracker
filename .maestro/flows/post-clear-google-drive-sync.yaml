@@ -1,0 +1,40 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+# Create a real local backup before clearing Android package data. The loopback
+# server stands in for Drive/OAuth so this remains deterministic and secret-free.
+- clearState
+- launchApp
+- tapOn: 'Accept health disclaimer'
+- tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Daily calorie target'
+    direction: DOWN
+- tapOn: 'Daily calorie target input'
+- eraseText: 4
+- inputText: '2468'
+- tapOn: 'Save daily calorie target'
+- scrollUntilVisible:
+    element:
+      text: 'Sign in with Google'
+    direction: DOWN
+- tapOn: 'Sign in with Google'
+- assertVisible: 'Sync now'
+
+# This invokes `pm clear` for the installed package, removing SQLite, SecureStore,
+# the sync fingerprint, and the prior OAuth grant while preserving remote backup state.
+- clearState
+- launchApp
+- tapOn: 'Accept health disclaimer'
+- tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Sign in with Google'
+    direction: DOWN
+- tapOn: 'Sign in with Google'
+- assertVisible: 'Sync now'
+- assertNotVisible: 'This device and Google Drive have different data'
+- tapOn: 'Diary'
+- assertVisible: '2468 kcal'

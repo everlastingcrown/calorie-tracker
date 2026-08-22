@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { getGoogleDriveE2EConfig } from '@/services/sync/GoogleDriveE2EConfig';
 
 export interface GoogleNativeAuthConfig {
   webClientId?: string;
@@ -56,6 +57,11 @@ export async function signInWithGoogleNative(
   platform: typeof Platform.OS = Platform.OS
 ): Promise<GoogleNativeAuthToken | null> {
   assertNativeGoogleSignInAvailable(config, platform);
+
+  const e2eConfig = getGoogleDriveE2EConfig();
+  if (platform === 'android' && e2eConfig) {
+    return { accessToken: e2eConfig.accessToken };
+  }
 
   configureGoogleSignin(config, scopes);
 

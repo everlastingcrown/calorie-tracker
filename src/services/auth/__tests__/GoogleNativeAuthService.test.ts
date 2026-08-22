@@ -12,8 +12,15 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
   },
 }));
 
+jest.mock('@/services/sync/GoogleDriveE2EConfig', () => ({
+  getGoogleDriveE2EConfig: jest.fn(),
+}));
+
 const { GoogleSignin } = require('@react-native-google-signin/google-signin') as {
   GoogleSignin: typeof GoogleSigninModule.GoogleSignin;
+};
+const { getGoogleDriveE2EConfig } = require('@/services/sync/GoogleDriveE2EConfig') as {
+  getGoogleDriveE2EConfig: jest.Mock;
 };
 const { reauthorizeWithGoogleNative, signInWithGoogleNative, signOutGoogleNative } =
   require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
@@ -22,6 +29,7 @@ const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 describe('GoogleNativeAuthService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getGoogleDriveE2EConfig.mockReturnValue(null);
     mockedGoogleSignin.hasPlayServices.mockResolvedValue(true);
     mockedGoogleSignin.signIn.mockResolvedValue({
       type: 'success',
@@ -68,6 +76,22 @@ describe('GoogleNativeAuthService', () => {
       scopes: ['https://www.googleapis.com/auth/drive.appdata'],
     });
     expect(mockedGoogleSignin.getTokens).toHaveBeenCalled();
+  });
+
+  it('uses the loopback grant without invoking Google Play Services in Android E2E builds', async () => {
+    getGoogleDriveE2EConfig.mockReturnValue({
+      accessToken: 'maestro-loopback-token',
+      apiUrl: 'http://10.0.2.2:8787/drive/v3',
+      uploadUrl: 'http://10.0.2.2:8787/upload/drive/v3',
+    });
+
+    await expect(signInWithGoogleNative({}, ['scope'], 'android')).resolves.toEqual({
+      accessToken: 'maestro-loopback-token',
+    });
+
+    expect(mockedGoogleSignin.configure).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.hasPlayServices).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
   });
 
   it('returns null when the user cancels sign-in', async () => {

@@ -115,6 +115,31 @@ sign-in use the native Google Sign-In SDK, so they do not rely on an Expo
 AuthSession redirect after consent. Web still uses Expo AuthSession and must
 keep the matching web redirect URI registered in Google Cloud.
 
+### Reproduce post-clear Drive restore on an emulator
+
+The Android CI regression uses Maestro, an installable release APK, and a
+loopback Drive server. The fake grant avoids storing a Google account in CI;
+the app still performs the complete native SQLite/SecureStore export, package
+data clear, first-sync restore, and store refresh path.
+
+With an Android 33+ emulator running:
+
+```sh
+export EXPO_PUBLIC_GOOGLE_DRIVE_E2E=1
+export EXPO_PUBLIC_GOOGLE_DRIVE_E2E_BASE_URL=http://10.0.2.2:8787
+npx expo prebuild --platform android --clean
+(cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
+node scripts/google-drive-e2e-server.js &
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+maestro test .maestro/flows/post-clear-google-drive-sync.yaml
+```
+
+The flow first uploads a `2468 kcal` target, invokes Android package-data clear,
+repeats onboarding and the test consent grant, then verifies Drive restores the
+target without showing a conflict. Use `adb logcat` alongside the flow when
+debugging a native crash. Never enable the E2E variables for a distributable
+build; the app rejects any E2E endpoint outside emulator loopback.
+
 ## Release
 
 Android candidates are built and signed once on GitHub-hosted runners, uploaded

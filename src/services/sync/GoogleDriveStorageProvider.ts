@@ -1,4 +1,5 @@
 import type { CloudBackupFile, CloudBackupStorageProvider } from './CloudBackupSyncService';
+import { getGoogleDriveE2EConfig } from './GoogleDriveE2EConfig';
 
 const DRIVE_API_URL = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3';
@@ -67,6 +68,15 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
   readonly id = 'google-drive';
   readonly displayName = 'Google Drive';
 
+  private readonly apiUrl: string;
+  private readonly uploadUrl: string;
+
+  constructor() {
+    const e2eConfig = getGoogleDriveE2EConfig();
+    this.apiUrl = e2eConfig?.apiUrl ?? DRIVE_API_URL;
+    this.uploadUrl = e2eConfig?.uploadUrl ?? DRIVE_UPLOAD_URL;
+  }
+
   async findBackup(accessToken: string, signal?: AbortSignal): Promise<CloudBackupFile | null> {
     const params = new URLSearchParams({
       spaces: 'appDataFolder',
@@ -74,7 +84,7 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
       pageSize: '1',
       q: fileQuery(),
     });
-    const response = await fetch(`${DRIVE_API_URL}/files?${params.toString()}`, {
+    const response = await fetch(`${this.apiUrl}/files?${params.toString()}`, {
       headers: authHeaders(accessToken),
       signal,
     });
@@ -89,7 +99,7 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     file: CloudBackupFile,
     signal?: AbortSignal
   ): Promise<string> {
-    const response = await fetch(`${DRIVE_API_URL}/files/${file.id}?alt=media`, {
+    const response = await fetch(`${this.apiUrl}/files/${file.id}?alt=media`, {
       headers: authHeaders(accessToken),
       signal,
     });
@@ -112,8 +122,8 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     };
     const { boundary, body } = makeMultipartBody(metadata, json);
     const url = existingFile
-      ? `${DRIVE_UPLOAD_URL}/files/${existingFile.id}?uploadType=multipart&fields=id,modifiedTime`
-      : `${DRIVE_UPLOAD_URL}/files?uploadType=multipart&fields=id,modifiedTime`;
+      ? `${this.uploadUrl}/files/${existingFile.id}?uploadType=multipart&fields=id,modifiedTime`
+      : `${this.uploadUrl}/files?uploadType=multipart&fields=id,modifiedTime`;
     const response = await fetch(url, {
       method: existingFile ? 'PATCH' : 'POST',
       headers: {
@@ -131,7 +141,7 @@ export class GoogleDriveStorageProvider implements CloudBackupStorageProvider {
     file: CloudBackupFile,
     signal?: AbortSignal
   ): Promise<void> {
-    const response = await fetch(`${DRIVE_API_URL}/files/${file.id}`, {
+    const response = await fetch(`${this.apiUrl}/files/${file.id}`, {
       method: 'DELETE',
       headers: authHeaders(accessToken),
       signal,

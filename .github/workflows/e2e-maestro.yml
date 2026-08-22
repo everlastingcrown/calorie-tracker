@@ -1,165 +1,86 @@
-name: E2E (Maestro - Android) [disabled]
+name: E2E (Maestro - Android)
 
 on:
-  # Disabled while Android builds publish AABs only. Maestro needs an installable
-  # APK artifact, so keep this workflow manual until that test artifact returns.
+  workflow_call:
   workflow_dispatch:
-    inputs:
-      run-id:
-        description: 'Build Android APK workflow run ID to download the APK artifact from. Defaults to the latest successful main run.'
-        required: false
-        type: string
-      checkout-ref:
-        description: 'Git ref containing the Maestro flows to test. Defaults to the APK build commit.'
-        required: false
-        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/e2e-maestro.yml'
+      - '.github/workflows/release-android.yml'
+      - '.maestro/**'
+      - 'app.config.js'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/google-drive-e2e-server.js'
+      - 'src/services/auth/**'
+      - 'src/services/backup/**'
+      - 'src/services/export/**'
+      - 'src/services/import/**'
+      - 'src/services/sync/**'
+      - 'src/stores/**'
+
+permissions:
+  contents: read
 
 jobs:
-  inspect-upstream-build:
-    name: Inspect Upstream Android Build
-    if: ${{ false }}
-    runs-on: ubuntu-latest
-    outputs:
-      should_run: ${{ steps.inspect.outputs.should_run }}
-      upstream_run_id: ${{ steps.inspect.outputs.upstream_run_id }}
-      checkout_ref: ${{ steps.inspect.outputs.checkout_ref }}
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Resolve Android build run
-        id: inspect
-        uses: actions/github-script@v7
-        env:
-          REQUESTED_RUN_ID: ${{ inputs.run-id }}
-          REQUESTED_CHECKOUT_REF: ${{ inputs.checkout-ref }}
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const workflowId = 'release-android.yml';
-            let runId;
-            let checkoutRef;
-            let jobs;
-
-            async function getBuildJob(candidateRunId) {
-              const candidateJobs = await github.paginate(
-                github.rest.actions.listJobsForWorkflowRun,
-                { owner, repo, run_id: candidateRunId, per_page: 100 },
-              );
-
-              return candidateJobs.find((job) => job.name === 'Build Release APK');
-            }
-
-            if (context.eventName === 'workflow_run') {
-              if (context.payload.workflow_run.conclusion !== 'success') {
-                core.info(`Upstream workflow conclusion: ${context.payload.workflow_run.conclusion}`);
-                core.setOutput('should_run', 'false');
-                return;
-              }
-
-              runId = context.payload.workflow_run.id;
-              checkoutRef = context.payload.workflow_run.head_sha;
-            } else {
-              const requestedRunId = process.env.REQUESTED_RUN_ID?.trim();
-              const requestedCheckoutRef = process.env.REQUESTED_CHECKOUT_REF?.trim();
-
-              if (requestedRunId) {
-                runId = Number(requestedRunId);
-
-                if (!Number.isInteger(runId)) {
-                  core.setFailed(`Invalid run-id input: ${requestedRunId}`);
-                  return;
-                }
-              } else {
-                const runs = await github.paginate(
-                  github.rest.actions.listWorkflowRuns,
-                  {
-                    owner,
-                    repo,
-                    workflow_id: workflowId,
-                    branch: 'main',
-                    status: 'success',
-                    per_page: 20,
-                  },
-                );
-                let latestSuccessfulRun;
-
-                for (const candidateRun of runs) {
-                  const buildJob = await getBuildJob(candidateRun.id);
-
-                  if (buildJob?.conclusion === 'success') {
-                    latestSuccessfulRun = candidateRun;
-                    jobs = [buildJob];
-                    break;
-                  }
-                }
-
-                if (!latestSuccessfulRun) {
-                  core.setFailed('Could not find a successful "Build Release APK" job in recent "Build Android APK" workflow runs on main.');
-                  return;
-                }
-
-                runId = latestSuccessfulRun.id;
-              }
-
-              const run = await github.rest.actions.getWorkflowRun({
-                owner,
-                repo,
-                run_id: runId,
-              });
-
-              if (run.data.name !== 'Build Android APK') {
-                core.setFailed(`Run ${runId} is "${run.data.name}", not "Build Android APK".`);
-                return;
-              }
-
-              if (run.data.conclusion !== 'success') {
-                core.setFailed(`Build Android APK run ${runId} concluded with ${run.data.conclusion}.`);
-                return;
-              }
-
-              checkoutRef = requestedCheckoutRef || run.data.head_sha;
-            }
-
-            jobs ??= await github.paginate(
-              github.rest.actions.listJobsForWorkflowRun,
-              { owner, repo, run_id: runId, per_page: 100 },
-            );
-            const buildJob = jobs.find((job) => job.name === 'Build Release APK');
-
-            if (!buildJob) {
-              core.setFailed('Could not find the upstream "Build Release APK" job.');
-              return;
-            }
-
-            core.info(`Upstream build job conclusion: ${buildJob.conclusion}`);
-            if (buildJob.conclusion !== 'success') {
-              if (context.eventName === 'workflow_dispatch') {
-                core.setFailed(`Build Release APK job for run ${runId} concluded with ${buildJob.conclusion}.`);
-                return;
-              }
-
-              core.setOutput('should_run', 'false');
-              return;
-            }
-
-            core.setOutput('should_run', 'true');
-            core.setOutput('upstream_run_id', String(runId));
-            core.setOutput('checkout_ref', checkoutRef);
-
-  maestro:
-    name: Maestro Android E2E
-    needs: inspect-upstream-build
+  post-clear-drive-sync:
+    name: Post-clear Drive restore
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: ${{ needs.inspect-upstream-build.outputs.should_run == 'true' }}
-    permissions:
-      actions: read
-      contents: read
+    env:
+      EXPO_PUBLIC_GOOGLE_DRIVE_E2E: '1'
+      EXPO_PUBLIC_GOOGLE_DRIVE_E2E_BASE_URL: 'http://10.0.2.2:8787'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
         with:
-          ref: ${{ needs.inspect-upstream-build.outputs.checkout_ref }}
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prebuild instrumented Android project
+        run: npx expo prebuild --platform android --clean
+        env:
+          CI: true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: enhanced
+
+      - name: Build installable release APK
+        run: cd android && ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64
+
+      - name: Resolve APK
+        run: |
+          apk_path=$(find android/app/build -name 'app-release.apk' -type f | head -1)
+          test -n "$apk_path"
+          echo "APK_PATH=$GITHUB_WORKSPACE/$apk_path" >> "$GITHUB_ENV"
+
+      - name: Cache Maestro
+        id: cache-maestro
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro
+          key: maestro-${{ runner.os }}-1.38.0
+
+      - name: Install Maestro
+        if: steps.cache-maestro.outputs.cache-hit != 'true'
+        run: curl -Ls 'https://get.maestro.mobile.dev' | VERSION=1.38.0 bash
+
+      - name: Add Maestro to PATH
+        run: echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Enable KVM
         run: |
@@ -167,44 +88,34 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Download release APK
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          run-id: ${{ needs.inspect-upstream-build.outputs.upstream_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: apk
-
-      - name: Set APK path
-        run: |
-          APK_PATH="apk/app-release.apk"
-          if [ ! -f "$APK_PATH" ]; then
-            echo "ERROR: APK not found at $APK_PATH"
-            exit 1
-          fi
-          echo "Found APK: $APK_PATH"
-          echo "APK_PATH=$GITHUB_WORKSPACE/$APK_PATH" >> $GITHUB_ENV
-
-      - name: Cache Maestro binary
-        id: cache-maestro
-        uses: actions/cache@v4
-        with:
-          path: ~/.maestro
-          key: maestro-${{ runner.os }}-1.38.0
-          restore-keys: maestro-${{ runner.os }}-
-
-      - name: Install Maestro
-        if: steps.cache-maestro.outputs.cache-hit != 'true'
-        run: |
-          curl -Ls "https://get.maestro.mobile.dev" | VERSION=1.38.0 bash
-
-      - name: Add Maestro to PATH
-        run: echo "$HOME/.maestro/bin" >> $GITHUB_PATH
-
-      - name: Run Maestro flows
+      - name: Run post-clear sync and crash sweep
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
           target: default
           arch: x86_64
-          script: adb install -t "$APK_PATH" && maestro test .maestro/flows/
+          script: |
+            set -o pipefail
+            node scripts/google-drive-e2e-server.js > google-drive-e2e-server.log 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+            adb install -t "$APK_PATH"
+            adb logcat -c
+            maestro test .maestro/flows/post-clear-google-drive-sync.yaml
+            adb logcat -d -v threadtime > post-clear-google-drive-logcat.txt
+            if grep -A 80 'FATAL EXCEPTION' post-clear-google-drive-logcat.txt | grep -q 'com.github.everlastingcrown.calorietracker'; then
+              echo 'Calorie Tracker crashed during the post-clear Drive restore.' >&2
+              exit 1
+            fi
+
+      - name: Upload Android diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-clear-google-drive-diagnostics
+          path: |
+            google-drive-e2e-server.log
+            post-clear-google-drive-logcat.txt
+            ~/.maestro/tests/
+          if-no-files-found: warn
+          retention-days: 7
