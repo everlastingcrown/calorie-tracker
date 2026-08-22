@@ -10,7 +10,12 @@ const {
   SCREENSHOT_HEIGHT,
   SCREENSHOT_WIDTH,
 } = require('../play-store-screenshots/config');
-const { createFixture, DEMO_DATE, DEMO_FILENAME } = require('../play-store-screenshots/fixture');
+const {
+  createFixture,
+  dateOffset,
+  DEMO_DATE,
+  DEMO_FILENAME,
+} = require('../play-store-screenshots/fixture');
 const { parseArgs } = require('../play-store-screenshots/run');
 
 describe('Play Store screenshot runner options', () => {
@@ -29,10 +34,11 @@ describe('Play Store screenshot runner options', () => {
 });
 
 describe('Play Store screenshot fixture', () => {
-  it('is a deterministic version-6 backup with seven complete days and no identity data', () => {
-    const fixture = createFixture();
+  it('creates a version-6 backup through the supplied current day with no identity data', () => {
+    const demoDate = '2026-08-20';
+    const fixture = createFixture(demoDate);
     const dates = [...new Set(fixture.diaryEntries.map((entry) => entry.date))];
-    const demoEntries = fixture.diaryEntries.filter((entry) => entry.date === DEMO_DATE);
+    const demoEntries = fixture.diaryEntries.filter((entry) => entry.date === demoDate);
     const foodsById = new Map(fixture.foods.map((food) => [food.id, food]));
     const demoCalories = demoEntries.reduce(
       (total, entry) =>
@@ -42,21 +48,16 @@ describe('Play Store screenshot fixture', () => {
 
     expect(fixture.version).toBe(6);
     expect(DEMO_FILENAME).toMatch(/\.json$/);
-    expect(dates).toEqual([
-      '2026-08-14',
-      '2026-08-15',
-      '2026-08-16',
-      '2026-08-17',
-      '2026-08-18',
-      '2026-08-19',
-      '2026-08-20',
-    ]);
+    expect(dates).toEqual(Array.from({ length: 7 }, (_, index) => dateOffset(demoDate, index - 6)));
     expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch', 'dinner']);
     expect(demoCalories).toBe(1350);
     expect(fixture.targets).toEqual([
-      expect.objectContaining({ calories: 2100, effectiveFrom: '2026-08-14' }),
+      expect.objectContaining({ calories: 2100, effectiveFrom: dateOffset(demoDate, -6) }),
     ]);
-    expect(fixture.burnEntries.find((entry) => entry.date === DEMO_DATE)).toEqual(
+    expect(fixture.foods.every((food) => food.createdAt === '2026-08-14T06:00:00+10:00')).toBe(
+      true
+    );
+    expect(fixture.burnEntries.find((entry) => entry.date === demoDate)).toEqual(
       expect.objectContaining({
         caloriesBurned: 320,
         sourceType: 'synced_active_calories',
@@ -74,6 +75,11 @@ describe('Play Store screenshot fixture', () => {
     const serialized = JSON.stringify(fixture);
     expect(serialized).not.toMatch(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/);
     expect(serialized).not.toMatch(/account|anonymousId|device identifier/i);
+  });
+
+  it('defaults to the current Brisbane calendar day', () => {
+    const fixture = createFixture();
+    expect(fixture.diaryEntries.some((entry) => entry.date === DEMO_DATE)).toBe(true);
   });
 });
 

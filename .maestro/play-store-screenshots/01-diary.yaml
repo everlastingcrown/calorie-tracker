@@ -3,9 +3,13 @@ appId: com.github.everlastingcrown.calorietracker
 - launchApp
 - tapOn: 'Diary'
 - assertVisible: 'Today'
-- assertVisible: '1350 kcal'
-- assertVisible: '2100 kcal'
+- assertVisible: '5648 kJ'
+- assertVisible: '10125 kJ'
 - assertVisible: 'Breakfast'
 - assertVisible: 'Lunch'
+- scrollUntilVisible:
+    element:
+      text: 'Health Connect active calories'
+    direction: DOWN
 - assertVisible: 'Health Connect active calories'
 - assertNotVisible: 'Food library needs a retry'

@@ -260,7 +260,8 @@ async function freezeClock(serial, adb) {
   await adb(serial, ['shell', 'settings', 'put', 'global', 'auto_time', '0']);
   await adb(serial, ['shell', 'settings', 'put', 'global', 'auto_time_zone', '0']);
   await adb(serial, ['shell', 'setprop', 'persist.sys.timezone', 'Australia/Brisbane']);
-  await adb(serial, ['shell', 'su', '0', 'date', '082012002026.00']);
+  const [year, month, day] = DEMO_DATE.split('-');
+  await adb(serial, ['shell', 'su', '0', 'date', `${month}${day}1200${year}.00`]);
   const date = await adb(serial, ['shell', 'date', '+%Y-%m-%d']);
   if (date !== DEMO_DATE) throw new Error(`Emulator date freeze failed; received ${date}`);
   await adb(serial, ['shell', 'am', 'force-stop', appId]);

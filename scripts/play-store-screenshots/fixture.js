@@ -1,5 +1,27 @@
-const DEMO_DATE = '2026-08-20';
+const DEMO_TIME_ZONE = 'Australia/Brisbane';
 const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v6.json';
+
+function currentDemoDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: DEMO_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(
+    parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value])
+  );
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function dateOffset(date, days) {
+  const [year, month, day] = date.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day));
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
+const DEMO_DATE = currentDemoDate();
 
 const foods = [
   ['rolled-oats-bowl', 'Rolled oats bowl', 350, 14, 58, 8],
@@ -39,20 +61,30 @@ const foods = [
   imageUrl: null,
   license: null,
   sourceUpdatedAt: null,
-  createdAt: '2026-08-14T06:00:00+10:00',
+  createdAt: null,
 }));
 
-const days = [
-  ['2026-08-14', [0.9, 0.9, 0.95], 260],
-  ['2026-08-15', [1.05, 0.95, 1], 380],
-  ['2026-08-16', [1, 1.1, 0.9], 290],
-  ['2026-08-17', [0.95, 1, 1.05], 410],
-  ['2026-08-18', [1.1, 0.9, 1], 340],
-  ['2026-08-19', [1, 1.05, 0.95], 275],
-  [DEMO_DATE, [1, 1, 1], 320],
+const dayDetails = [
+  [[0.9, 0.9, 0.95], 260],
+  [[1.05, 0.95, 1], 380],
+  [[1, 1.1, 0.9], 290],
+  [[0.95, 1, 1.05], 410],
+  [[1.1, 0.9, 1], 340],
+  [[1, 1.05, 0.95], 275],
+  [[1, 1, 1], 320],
 ];
 
-function createFixture() {
+function createFixture(demoDate = DEMO_DATE) {
+  const days = dayDetails.map(([quantities, caloriesBurned], index) => [
+    dateOffset(demoDate, index - (dayDetails.length - 1)),
+    quantities,
+    caloriesBurned,
+  ]);
+  const firstDate = days[0][0];
+  const fixtureFoods = foods.map((food) => ({
+    ...food,
+    createdAt: `${firstDate}T06:00:00+10:00`,
+  }));
   const mealTypes = ['breakfast', 'lunch', 'dinner'];
   const diaryEntries = days.flatMap(([date, quantities]) =>
     quantities.map((quantity, index) => ({
@@ -91,8 +123,8 @@ function createFixture() {
 
   return {
     version: 6,
-    exportedAt: '2026-08-20T20:05:00+10:00',
-    foods,
+    exportedAt: `${demoDate}T20:05:00+10:00`,
+    foods: fixtureFoods,
     foodReferences: [],
     diaryEntries,
     burnEntries,
@@ -109,7 +141,7 @@ function createFixture() {
         proteinPercent: null,
         carbsPercent: null,
         fatPercent: null,
-        effectiveFrom: '2026-08-14',
+        effectiveFrom: firstDate,
       },
     ],
     userProfile: null,
@@ -137,4 +169,11 @@ function createFixture() {
   };
 }
 
-module.exports = { createFixture, DEMO_DATE, DEMO_FILENAME };
+module.exports = {
+  createFixture,
+  currentDemoDate,
+  dateOffset,
+  DEMO_DATE,
+  DEMO_FILENAME,
+  DEMO_TIME_ZONE,
+};
