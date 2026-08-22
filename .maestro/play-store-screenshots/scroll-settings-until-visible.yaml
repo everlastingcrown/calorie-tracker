@@ -1,0 +1,29 @@
+# Scroll inside Settings from its left gutter rather than the screen centre.
+# The centre can land on a text input, which captures the gesture and prevents
+# the Settings ScrollView from moving.
+# Required env: TARGET_TEXT
+appId: com.github.everlastingcrown.calorietracker
+---
+- evalScript: ${output.settingsTargetVisible = false}
+- evalScript: ${output.settingsScrollAttempts = 0}
+- runFlow:
+    when:
+      visible:
+        text: '${TARGET_TEXT}'
+    commands:
+      - evalScript: ${output.settingsTargetVisible = true}
+- repeat:
+    while:
+      true: ${!output.settingsTargetVisible && output.settingsScrollAttempts < 12}
+    commands:
+      - swipe:
+          start: 6%, 80%
+          end: 6%, 30%
+      - evalScript: ${output.settingsScrollAttempts = output.settingsScrollAttempts + 1}
+      - runFlow:
+          when:
+            visible:
+              text: '${TARGET_TEXT}'
+          commands:
+            - evalScript: ${output.settingsTargetVisible = true}
+- assertTrue: ${output.settingsTargetVisible}

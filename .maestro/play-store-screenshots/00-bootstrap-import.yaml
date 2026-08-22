@@ -24,18 +24,16 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Finish onboarding'
 - assertVisible: 'Diary'
 - tapOn: 'Settings'
-# Change settings to kJ
-- scrollUntilVisible:
-    element:
-      text: 'cal'
-    direction: DOWN
-    timeout: 30000
+# Change settings to kJ.
+- runFlow:
+    file: scroll-settings-until-visible.yaml
+    env:
+      TARGET_TEXT: 'cal'
 - tapOn: 'cal'
-- scrollUntilVisible:
-    element:
-      text: 'Import from JSON backup'
-    direction: DOWN
-    timeout: 90000
+- runFlow:
+    file: scroll-settings-until-visible.yaml
+    env:
+      TARGET_TEXT: 'Import from JSON backup'
 - tapOn: 'Import from JSON backup'
 - extendedWaitUntil:
     visible: 'calorie-tracker-play-store-demo-v6.json'
