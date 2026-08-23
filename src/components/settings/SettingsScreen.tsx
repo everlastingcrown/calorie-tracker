@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as AuthSession from 'expo-auth-session';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Google from 'expo-auth-session/providers/google';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
@@ -66,7 +66,7 @@ import {
   type ReminderTime,
 } from '@/services/notifications/NotificationService';
 import { AboutSection } from './AboutSection';
-import { DataPrivacySection } from './DataPrivacySection';
+import { DiaryDataSection, FileBackupSection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
 import { SettingsToggleRow } from './SettingsToggleRow';
@@ -101,9 +101,6 @@ import {
 } from './settingsUtils';
 import type { HealthPermissionDisclosureProvider } from '@/services/health/HealthPermissionConsentStore';
 import { continueHealthPermissionDisclosure } from './healthPermissionDisclosureFlow';
-
-const PORTABLE_BACKUP_COVERAGE_COPY =
-  'Syncs diary and exercise entries, custom and quick-add foods, references to installed food databases, saved meals, favorite and hidden recent foods, calorie targets, profile, display preferences, reminder intent, and preferred health source. Bundled and branded food database content stays on this device. Device credentials, permissions, connection status, and notification schedules are not included.';
 
 function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
   if (sources.length === 0) return;
@@ -1603,13 +1600,15 @@ export function SettingsScreen() {
             testID="settings-offline-banner"
           />
         ) : null}
-        <Text
-          className="text-xs font-semibold uppercase mt-2 mb-2"
-          style={sectionTitleStyle}
-          testID="settings-cloud-sync-section"
-        >
-          Cloud sync
-        </Text>
+        <FileBackupSection
+          cardStyle={cardStyle}
+          cardTitleStyle={cardTitleStyle}
+          sectionTitleStyle={sectionTitleStyle}
+          importing={importing}
+          lastExportedAt={lastExportedAt}
+          onExport={handleExport}
+          onImport={handleImport}
+        />
         {ONEDRIVE_SYNC_ENABLED ? (
           Platform.OS !== 'web' ? (
             <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
@@ -1689,7 +1688,9 @@ export function SettingsScreen() {
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Cloud backup — Google Drive
             </Text>
-            <Text className="text-xs text-gray-400 mb-3">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
+            <Text className="text-xs text-gray-400 mb-3">
+              Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
+            </Text>
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
@@ -1929,7 +1930,9 @@ export function SettingsScreen() {
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Cloud backup — Google Drive
             </Text>
-            <Text className="text-xs text-gray-400 mb-2">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
+            <Text className="text-xs text-gray-400 mb-2">
+              Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
+            </Text>
             <Text className="text-xs text-gray-400">
               Available on Android and iOS. Web still works without sync.
             </Text>
@@ -2082,16 +2085,12 @@ export function SettingsScreen() {
           cardTitleStyle={cardTitleStyle}
           sectionTitleStyle={sectionTitleStyle}
         />
-        <DataPrivacySection
+        <DiaryDataSection
           cardStyle={cardStyle}
           cardTitleStyle={cardTitleStyle}
           sectionTitleStyle={sectionTitleStyle}
-          importing={importing}
-          lastExportedAt={lastExportedAt}
           onClearDiaryData={confirmClearDiaryData}
-          onDiaryExport={() => router.push('/settings/diary-export')}
-          onExport={handleExport}
-          onImport={handleImport}
+          onDiaryExport={() => router.push('/settings/diary-export' as Href)}
         />
       </ScrollView>
       <FoodCountryPickerModal

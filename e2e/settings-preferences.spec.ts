@@ -46,7 +46,6 @@ test.describe('Settings preferences', () => {
     await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
     await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
-    await expect(page.getByText('Cloud sync', { exact: true })).toBeVisible();
     await expect(page.getByText('Sync & backup', { exact: true })).toBeVisible();
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
@@ -67,7 +66,6 @@ test.describe('Settings preferences', () => {
       'Display and food data',
       'Goals',
       'Diary',
-      'Cloud sync',
       'Sync & backup',
       'File backup',
       'Connected services',

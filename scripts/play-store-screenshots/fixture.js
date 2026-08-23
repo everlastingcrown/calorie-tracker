@@ -1,5 +1,6 @@
 const DEMO_TIME_ZONE = 'Australia/Brisbane';
 const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v6.json';
+const BRANDED_DEMO_FILENAME = 'calorie-tracker-play-store-branded-demo-v3.json';
 
 function currentDemoDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -153,8 +154,8 @@ function createFixture(demoDate = DEMO_DATE) {
       measurementSystem: 'metric',
       theme: 'light',
       countryCode: 'AU',
-      collapsedDiarySections: JSON.stringify(['saved_meals', 'quick_add']),
-      hiddenDiarySections: JSON.stringify(['snack']),
+      collapsedDiarySections: JSON.stringify(['saved_meals', 'quick_add_foods']),
+      hiddenDiarySections: JSON.stringify(['dinner', 'snack']),
       showEatAgainSuggestions: 'false',
       mealReminderEnabled: 'false',
       mealReminderTime: '20:00',
@@ -170,7 +171,66 @@ function createFixture(demoDate = DEMO_DATE) {
   };
 }
 
+// Version 3 backups may contain external food rows. Keep these fictional products in a separate,
+// screenshot-only merge fixture: current version 6 backups correctly reference installed database
+// foods instead of copying them between devices.
+function createBrandedFixture(demoDate = DEMO_DATE) {
+  const createdAt = `${dateOffset(demoDate, -6)}T06:00:00+10:00`;
+  const products = [
+    ['berry-granola', 'Granola berry almond', 'Harbour Pantry', 438, 11, 61, 17, 45],
+    ['honey-granola', 'Granola honey oat', 'Sunrise Table', 421, 9, 68, 13, 40],
+    ['coconut-granola', 'Granola coconut seed', 'Banksia Kitchen', 465, 12, 54, 22, 45],
+  ];
+
+  return {
+    version: 3,
+    exportedAt: `${demoDate}T20:06:00+10:00`,
+    foods: products.map(([id, name, brandName, calories, protein, carbs, fat, servingSizeG]) => ({
+      id: `demo-branded-${id}`,
+      name,
+      caloriesPer100g: calories,
+      proteinPer100g: protein,
+      carbsPer100g: carbs,
+      fatPer100g: fat,
+      quality: 'high',
+      servingSizeG,
+      servingQuantity: 1,
+      servingUnit: 'serving',
+      servingDescription: `${servingSizeG} g serving`,
+      servingWeightsG: { serving: servingSizeG },
+      servingSizes: [
+        {
+          grams: servingSizeG,
+          quantity: 1,
+          unit: 'serving',
+          description: `${servingSizeG} g serving`,
+          source: 'package label',
+          quality: 'high',
+          confidence: 1,
+        },
+      ],
+      barcode: null,
+      source: 'branded_database',
+      countryCode: 'AU',
+      brandName,
+      imageUrl: null,
+      license: 'Fictional screenshot fixture',
+      sourceUpdatedAt: `${demoDate}T05:00:00+10:00`,
+      createdAt,
+    })),
+    diaryEntries: [],
+    burnEntries: [],
+    targets: [],
+    userProfile: null,
+    mealCombos: [],
+    mealComboItems: [],
+    appPreferences: null,
+  };
+}
+
 module.exports = {
+  BRANDED_DEMO_FILENAME,
+  createBrandedFixture,
   createFixture,
   currentDemoDate,
   dateOffset,

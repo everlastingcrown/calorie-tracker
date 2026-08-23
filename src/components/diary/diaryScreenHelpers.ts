@@ -100,13 +100,22 @@ export function foodSearchNutritionSummary(food: Food, units: UnitPreference): s
 }
 
 export function formatMacroValue(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+  return Number(value.toFixed(1)).toString();
 }
 
 export function formatMacroLine(totals: MacroTotals): string {
   return MACRO_CONFIG.map(
     (macro) => `${macro.shortLabel} ${formatMacroValue(totals[macro.key])}g`
   ).join(' · ');
+}
+
+export function formatFoodMacrosForGrams(food: Food, grams: number): string {
+  const scale = grams / 100;
+  return formatMacroLine({
+    protein: food.proteinPer100g * scale,
+    carbs: food.carbsPer100g * scale,
+    fat: food.fatPer100g * scale,
+  });
 }
 
 export function showDatabaseError(error: unknown, fallback: string): void {

@@ -7,6 +7,9 @@ appId: com.github.everlastingcrown.calorietracker
     element:
       text: 'Weekly nutrition'
     direction: DOWN
+    speed: 60
+    timeout: 20000
+    visibilityPercentage: 100
     centerElement: true
 - assertVisible: 'Trend'
 - assertVisible: 'Weekly nutrition'

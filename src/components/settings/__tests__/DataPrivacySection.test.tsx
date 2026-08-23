@@ -16,7 +16,11 @@ describe('Settings backup and deletion sections', () => {
       onExport: jest.fn(),
       onImport: jest.fn(),
     });
-    const deletion = DiaryDataSection({ ...styles, onClearDiaryData: jest.fn() });
+    const deletion = DiaryDataSection({
+      ...styles,
+      onClearDiaryData: jest.fn(),
+      onDiaryExport: jest.fn(),
+    });
 
     expect(collectText(backup).join(' ')).toContain('Sync & backup File backup');
     expect(collectText(backup).join(' ')).not.toContain('Clear all diary data');

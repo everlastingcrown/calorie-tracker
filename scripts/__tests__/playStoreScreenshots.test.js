@@ -11,6 +11,8 @@ const {
   SCREENSHOT_WIDTH,
 } = require('../play-store-screenshots/config');
 const {
+  BRANDED_DEMO_FILENAME,
+  createBrandedFixture,
   createFixture,
   dateOffset,
   DEMO_DATE,
@@ -131,7 +133,7 @@ describe('Play Store screenshot fixture', () => {
     expect(fixture.foods.every((food) => food.carbsPer100g >= 0)).toBe(true);
     expect(fixture.foods.every((food) => food.fatPer100g >= 0)).toBe(true);
     expect(fixture.appPreferences).toEqual(
-      expect.objectContaining({ theme: 'light', countryCode: 'AU', units: 'metric' })
+      expect.objectContaining({ theme: 'light', countryCode: 'AU', units: 'imperial' })
     );
     expect(fixture.userProfile).toBeNull();
     expect(fixture.foodReferences).toEqual([]);
@@ -143,6 +145,20 @@ describe('Play Store screenshot fixture', () => {
   it('defaults to the current Brisbane calendar day', () => {
     const fixture = createFixture();
     expect(fixture.diaryEntries.some((entry) => entry.date === DEMO_DATE)).toBe(true);
+  });
+
+  it('creates a small fictional branded search fixture without real trademarks', () => {
+    const fixture = createBrandedFixture('2026-08-20');
+
+    expect(BRANDED_DEMO_FILENAME).toMatch(/\.json$/);
+    expect(fixture.version).toBe(3);
+    expect(fixture.foods).toHaveLength(3);
+    expect(fixture.foods.every((food) => food.source === 'branded_database')).toBe(true);
+    expect(fixture.foods.every((food) => food.countryCode === 'AU' && food.brandName)).toBe(true);
+    expect(fixture.foods.map((food) => food.name)).toEqual(
+      expect.arrayContaining(['Berry almond granola', 'Honey oat granola', 'Coconut seed granola'])
+    );
+    expect(JSON.stringify(fixture)).not.toMatch(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/);
   });
 });
 

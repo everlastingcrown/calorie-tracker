@@ -28,16 +28,16 @@ appId: com.github.everlastingcrown.calorietracker
     file: scroll-settings-until-visible.yaml
     env:
       TARGET_TEXT: 'Import from JSON backup'
-- tapOn: 'Import from JSON backup'
-- extendedWaitUntil:
-    visible: 'calorie-tracker-play-store-demo-v6.json'
-    timeout: 10000
-- tapOn: 'calorie-tracker-play-store-demo-v6.json'
-- assertVisible: 'Import backup'
-- tapOn: 'Overwrite all data'
-- assertVisible: 'Import complete'
-- tapOn: 'OK'
-- assertNotVisible: 'Import failed'
+- runFlow:
+    file: import-json-backup.yaml
+    env:
+      BACKUP_FILENAME: 'calorie-tracker-play-store-demo-v6.json'
+      IMPORT_ACTION: 'Overwrite all data'
+- runFlow:
+    file: import-json-backup.yaml
+    env:
+      BACKUP_FILENAME: 'calorie-tracker-play-store-branded-demo-v3.json'
+      IMPORT_ACTION: 'Add missing only'
 - tapOn: 'Diary'
 - runFlow:
     when:

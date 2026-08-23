@@ -133,7 +133,6 @@ import {
   formatServingAmount,
   formatServingQuantity,
   foodSearchServing,
-  servingCalories,
   servingQuantityFromGrams,
   servingQuantityToGrams,
   servingUnitDisplayLabel,
@@ -164,6 +163,7 @@ import {
 import {
   burnEntrySubtitle,
   foodSearchNutritionSummary,
+  formatFoodMacrosForGrams,
   formatDateLabel,
   formatMacroLine,
   formatMacroValue,
@@ -769,16 +769,27 @@ export function DiaryScreenContent() {
   );
   const libraryActiveFilterCount = libraryActiveFilterChips.length;
   const libraryFilterToggleLabel = libraryFoodFilterToggleLabel(libraryActiveFilterCount);
-  const libraryFoodPreviewCalories =
-    selectedLibraryFood && libraryFoodQuantity && !isNaN(parseFloat(libraryFoodQuantity))
+  const parsedLibraryFoodQuantity = parseFloat(libraryFoodQuantity);
+  const libraryFoodPreviewGrams =
+    selectedLibraryFood && libraryFoodQuantity && !isNaN(parsedLibraryFoodQuantity)
       ? libraryServingGramsPerUnit != null
-        ? Math.round(
-            (selectedLibraryFood.caloriesPer100g *
-              parseFloat(libraryFoodQuantity) *
-              libraryServingGramsPerUnit) /
-              100
-          )
-        : servingCalories(selectedLibraryFood, parseFloat(libraryFoodQuantity), libraryFoodUnit)
+        ? parsedLibraryFoodQuantity * libraryServingGramsPerUnit
+        : servingQuantityToGrams({
+            foodName: selectedLibraryFood.name,
+            quantity: parsedLibraryFoodQuantity,
+            unit: libraryFoodUnit,
+            servingSizeG: selectedLibraryFood.servingSizeG,
+            servingUnit: selectedLibraryFood.servingUnit,
+            servingWeightsG: selectedLibraryFood.servingWeightsG,
+          })
+      : null;
+  const libraryFoodPreviewCalories =
+    selectedLibraryFood && libraryFoodPreviewGrams !== null
+      ? Math.round((selectedLibraryFood.caloriesPer100g * libraryFoodPreviewGrams) / 100)
+      : null;
+  const libraryFoodPreviewMacroLine =
+    selectedLibraryFood && libraryFoodPreviewGrams !== null
+      ? formatFoodMacrosForGrams(selectedLibraryFood, libraryFoodPreviewGrams)
       : null;
 
   useEffect(() => {
@@ -4021,9 +4032,21 @@ export function DiaryScreenContent() {
                 </ScrollView>
 
                 {libraryFoodPreviewCalories !== null && (
-                  <Text className="text-gray-400 text-sm text-center mb-5">
-                    = {formatEnergy(libraryFoodPreviewCalories, units)}
-                  </Text>
+                  <View
+                    className="rounded-xl bg-emerald-50 dark:bg-emerald-950 px-4 py-3 mb-5"
+                    accessibilityLabel={`Serving nutrition, ${formatEnergy(libraryFoodPreviewCalories, units)}, ${libraryFoodPreviewMacroLine}`}
+                    testID="library-food-serving-nutrition"
+                  >
+                    <Text className="text-emerald-700 dark:text-emerald-300 text-base font-bold text-center">
+                      = {formatEnergy(libraryFoodPreviewCalories, units)}
+                    </Text>
+                    <Text className="text-emerald-700 dark:text-emerald-300 text-sm text-center mt-1">
+                      {libraryFoodPreviewMacroLine}
+                    </Text>
+                    <Text className="text-gray-500 dark:text-gray-400 text-xs text-center mt-1">
+                      Protein · Carbs · Fat
+                    </Text>
+                  </View>
                 )}
 
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">

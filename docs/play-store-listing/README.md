@@ -19,10 +19,16 @@ npm run screenshots:play-store
 ```
 
 The command starts and later stops the emulator, installs the release app, imports deterministic
-fictional data through the production JSON import UI, captures all eight asserted states, and writes
+fictional data through the production JSON import UI, merges a small screenshot-only fixture of
+fictional branded products, captures all eight asserted states, and writes
 raw and captioned assets to `build/play-store-screenshots/<version>/`. That ignored directory also
 contains a contact sheet, a hash manifest, and capture logs. If a capture fails, partial output and
 diagnostics are retained.
+
+The branded fixture deliberately uses the legacy v3 import shape because current portable backups
+reference installed branded databases instead of copying their rows. Its names and brands are
+fictional, it is only generated under the ignored build output, and it does not alter the v6 backup
+contract.
 
 For faster local iteration, append `--keep-emulator-running` to leave an emulator started by the
 script available for retrying failed flows. On later runs, reuse the only running emulator with

@@ -1,0 +1,17 @@
+# Required env: BACKUP_FILENAME, IMPORT_ACTION
+appId: com.github.everlastingcrown.calorietracker
+---
+- tapOn: 'Import from JSON backup'
+- extendedWaitUntil:
+    visible: '${BACKUP_FILENAME}'
+    timeout: 10000
+- tapOn: '${BACKUP_FILENAME}'
+- extendedWaitUntil:
+    visible: 'Import backup'
+    timeout: 10000
+- tapOn: '${IMPORT_ACTION}'
+- extendedWaitUntil:
+    visible: 'Import complete'
+    timeout: 15000
+- tapOn: 'OK'
+- assertNotVisible: 'Import failed'

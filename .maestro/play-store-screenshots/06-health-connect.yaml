@@ -8,3 +8,5 @@ appId: com.github.everlastingcrown.calorietracker
       TARGET_TEXT: 'Connect Health Connect'
 - assertVisible: 'Health Connect'
 - assertVisible: 'Available on supported Android devices.'
+- assertVisible: 'Connect Health Connect'
+- assertVisible: 'Sync health data now'

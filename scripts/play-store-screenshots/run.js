@@ -10,7 +10,14 @@ const { setTimeout } = require('node:timers');
 const { promisify } = require('node:util');
 const { assembleScreenshots } = require('./assemble');
 const { CAPTIONS, SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } = require('./config');
-const { createFixture, DEMO_DATE, DEMO_FILENAME, DEMO_TIME_ZONE } = require('./fixture');
+const {
+  BRANDED_DEMO_FILENAME,
+  createBrandedFixture,
+  createFixture,
+  DEMO_DATE,
+  DEMO_FILENAME,
+  DEMO_TIME_ZONE,
+} = require('./fixture');
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(__dirname, '../..');
@@ -135,6 +142,9 @@ async function main() {
     const fixturePath = path.join(outputRoot, DEMO_FILENAME);
     await fsp.writeFile(fixturePath, `${JSON.stringify(createFixture(), null, 2)}\n`);
     await adb(serial, ['push', fixturePath, `/sdcard/Download/${DEMO_FILENAME}`]);
+    const brandedFixturePath = path.join(outputRoot, BRANDED_DEMO_FILENAME);
+    await fsp.writeFile(brandedFixturePath, `${JSON.stringify(createBrandedFixture(), null, 2)}\n`);
+    await adb(serial, ['push', brandedFixturePath, `/sdcard/Download/${BRANDED_DEMO_FILENAME}`]);
 
     await maestro(run, logsDir, '00-bootstrap-import.yaml');
     await maestro(run, logsDir, '07-data-sources.yaml');

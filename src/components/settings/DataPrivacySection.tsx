@@ -2,32 +2,40 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { formatExportDate } from './settingsUtils';
 import type { SettingsSectionStyles } from './settingsStyles';
 
-interface DataPrivacySectionProps extends Pick<
+interface FileBackupSectionProps extends Pick<
   SettingsSectionStyles,
   'cardStyle' | 'cardTitleStyle' | 'sectionTitleStyle'
 > {
   importing: boolean;
   lastExportedAt: string | null;
-  onClearDiaryData: () => void;
-  onDiaryExport: () => void;
   onExport: () => void;
   onImport: () => void;
 }
 
-export function DataPrivacySection({
+interface DiaryDataSectionProps extends Pick<
+  SettingsSectionStyles,
+  'cardStyle' | 'cardTitleStyle' | 'sectionTitleStyle'
+> {
+  onClearDiaryData: () => void;
+  onDiaryExport: () => void;
+}
+
+export function FileBackupSection({
   cardStyle,
   cardTitleStyle,
   importing,
   lastExportedAt,
-  onClearDiaryData,
-  onDiaryExport,
   onExport,
   onImport,
   sectionTitleStyle,
-}: DataPrivacySectionProps) {
+}: FileBackupSectionProps) {
   return (
     <>
-      <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+      <Text
+        className="text-xs font-semibold uppercase mt-2 mb-2"
+        style={sectionTitleStyle}
+        testID="settings-backup-section"
+      >
         Sync &amp; backup
       </Text>
       {Platform.OS !== 'web' ? (
@@ -36,8 +44,7 @@ export function DataPrivacySection({
             File backup
           </Text>
           <Text className="text-xs text-gray-400 mb-2">
-            Export a portable JSON file to save or share manually. Importing restores the same data
-            as cloud sync.
+            Keep a portable JSON copy yourself. It contains the same app data as cloud backup.
           </Text>
           {lastExportedAt ? (
             <Text className="text-xs text-gray-400 mb-3">
@@ -49,6 +56,8 @@ export function DataPrivacySection({
           <Pressable
             onPress={onExport}
             className="bg-blue-600 rounded-xl py-3 px-5 items-center mb-3"
+            accessibilityRole="button"
+            accessibilityLabel="Export data as JSON"
           >
             <Text className="text-white font-semibold text-base">Export data as JSON</Text>
           </Pressable>
@@ -56,6 +65,9 @@ export function DataPrivacySection({
             onPress={onImport}
             disabled={importing}
             className="bg-gray-700 rounded-xl py-3 px-5 items-center"
+            accessibilityRole="button"
+            accessibilityLabel="Import from JSON backup"
+            accessibilityState={{ disabled: importing }}
           >
             <Text className="text-white font-semibold text-base">
               {importing ? 'Importing…' : 'Import from JSON backup'}
@@ -75,7 +87,22 @@ export function DataPrivacySection({
           </Pressable>
         </View>
       )}
+    </>
+  );
+}
 
+export function DiaryDataSection({
+  cardStyle,
+  cardTitleStyle,
+  onClearDiaryData,
+  onDiaryExport,
+  sectionTitleStyle,
+}: DiaryDataSectionProps) {
+  return (
+    <>
+      <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+        Delete data
+      </Text>
       <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
         <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
           Diary data
