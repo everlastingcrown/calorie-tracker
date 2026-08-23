@@ -277,6 +277,11 @@ export class GoogleHealthService implements IHealthService {
     );
   }
 
+  async disconnect(): Promise<void> {
+    const { revokeAllPermissions } = await this.loadHealthConnect();
+    await revokeAllPermissions();
+  }
+
   async getDataOrigins(): Promise<HealthDataOrigin[]> {
     if (!(await this.isAvailable())) return [];
     const { readRecords } = await this.loadHealthConnect();
