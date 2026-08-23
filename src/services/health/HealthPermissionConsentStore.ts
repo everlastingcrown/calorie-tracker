@@ -13,7 +13,8 @@ export interface HealthPermissionConsentRecord {
 const STORAGE_KEY_PREFIX = 'health-permission-disclosure-consent';
 
 function storageKey(provider: HealthPermissionDisclosureProvider): string {
-  return `${STORAGE_KEY_PREFIX}:${provider}`;
+  // SecureStore keys may only contain alphanumeric characters, `.`, `-`, and `_`.
+  return `${STORAGE_KEY_PREFIX}-${provider}`;
 }
 
 export async function recordHealthPermissionConsent(
