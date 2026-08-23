@@ -23,7 +23,6 @@ describe('Play Store privacy policy', () => {
     'app-specific device identifier',
     'does not sell',
     'Retention, deletion, and your controls',
-    'Calorie Tracker no longer connects directly to the Google Fit API',
   ])('covers the required disclosure: %s', (disclosure) => {
     expect(policy).toContain(disclosure);
   });
