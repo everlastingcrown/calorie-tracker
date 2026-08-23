@@ -156,7 +156,7 @@ describe('Play Store screenshot fixture', () => {
     expect(fixture.foods.every((food) => food.source === 'branded_database')).toBe(true);
     expect(fixture.foods.every((food) => food.countryCode === 'AU' && food.brandName)).toBe(true);
     expect(fixture.foods.map((food) => food.name)).toEqual(
-      expect.arrayContaining(['Berry almond granola', 'Honey oat granola', 'Coconut seed granola'])
+      expect.arrayContaining(['Granola berry almond', 'Granola honey oat', 'Granola coconut seed'])
     );
     expect(JSON.stringify(fixture)).not.toMatch(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/);
   });

@@ -1,3 +1,7 @@
+// Tests use fixed UTC instants for calendar-day boundaries and formatted timestamps.
+// Pin the process timezone so their results do not depend on the developer's machine.
+process.env.TZ = 'UTC';
+
 module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/app', '<rootDir>/src', '<rootDir>/scripts'],

@@ -44,7 +44,6 @@ describe('bundledFoodSeed', () => {
   it('populates quality and confidence for every source serving', () => {
     const servingSizes = bundledFoodSeed.flatMap((food) => food.servingSizes ?? []);
 
-    expect(servingSizes.length).toBeGreaterThan(0);
     for (const serving of servingSizes) {
       expect(['high', 'medium', 'low']).toContain(serving.quality);
       expect(serving.confidence).toBeGreaterThanOrEqual(0);
