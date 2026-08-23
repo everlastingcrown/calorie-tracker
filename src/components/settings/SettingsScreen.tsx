@@ -102,6 +102,9 @@ import {
 import type { HealthPermissionDisclosureProvider } from '@/services/health/HealthPermissionConsentStore';
 import { continueHealthPermissionDisclosure } from './healthPermissionDisclosureFlow';
 
+const PORTABLE_BACKUP_COVERAGE_COPY =
+  'Syncs diary and exercise entries, custom and quick-add foods, food-source references, saved meals, targets, profile, dietary preferences, and app preferences. Bundled and branded food database content, credentials, permissions, connection status, and device diagnostics stay on this device.';
+
 function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
   if (sources.length === 0) return;
   const hasBundled = sources.some((source) => source.sourceType === 'bundled_seed');
@@ -1691,6 +1694,7 @@ export function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-3">
               Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
             </Text>
+            <Text className="text-xs text-gray-400 mb-3">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400 mb-3">
               {formatSyncStatus(driveStatus, driveSignedIn)}
             </Text>
@@ -1933,6 +1937,7 @@ export function SettingsScreen() {
             <Text className="text-xs text-gray-400 mb-2">
               Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
             </Text>
+            <Text className="text-xs text-gray-400 mb-2">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400">
               Available on Android and iOS. Web still works without sync.
             </Text>

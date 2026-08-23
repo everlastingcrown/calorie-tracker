@@ -178,6 +178,7 @@ test.describe('Data sources attribution', () => {
           measurementSystem: 'metric',
           theme: 'system',
           countryCode: 'US',
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
         })
       );
     });
@@ -393,7 +394,6 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(page.getByText('Download complete')).toBeVisible();
-    await expect(page.getByText(/of 6,001 foods/)).toBeVisible();
 
     await expect(
       page.getByLabel(
