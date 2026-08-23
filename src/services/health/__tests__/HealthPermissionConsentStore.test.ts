@@ -22,9 +22,26 @@ describe('HealthPermissionConsentStore', () => {
       version: HEALTH_PERMISSION_DISCLOSURE_VERSION,
     });
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
-      'health-permission-disclosure-consent:health_connect',
+      'health-permission-disclosure-consent-health_connect',
       JSON.stringify({
         acceptedAt,
+        provider: 'health_connect',
+        version: HEALTH_PERMISSION_DISCLOSURE_VERSION,
+      })
+    );
+  });
+
+  it('updates Health Connect consent after permissions change', async () => {
+    const firstAcceptedAt = '2026-08-15T12:00:00.000Z';
+    const updatedAcceptedAt = '2026-08-23T08:30:00.000Z';
+
+    await recordHealthPermissionConsent('health_connect', firstAcceptedAt);
+    await recordHealthPermissionConsent('health_connect', updatedAcceptedAt);
+
+    expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith(
+      'health-permission-disclosure-consent-health_connect',
+      JSON.stringify({
+        acceptedAt: updatedAcceptedAt,
         provider: 'health_connect',
         version: HEALTH_PERMISSION_DISCLOSURE_VERSION,
       })
