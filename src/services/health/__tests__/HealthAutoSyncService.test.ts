@@ -39,6 +39,7 @@ import { HealthAutoSyncService } from '../HealthAutoSyncService';
 const nativeHealthService = {
   isAvailable: jest.fn(),
   requestPermissions: jest.fn(),
+  disconnect: jest.fn(),
   getDataOrigins: jest.fn(),
   getCaloriesBurned: jest.fn(),
 };

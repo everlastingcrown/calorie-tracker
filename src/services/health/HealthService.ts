@@ -12,6 +12,7 @@ export interface HealthDataOrigin {
 export interface IHealthService {
   isAvailable(): Promise<boolean>;
   requestPermissions(): Promise<boolean>;
+  disconnect(): Promise<void>;
   getDataOrigins(): Promise<HealthDataOrigin[]>;
   getCaloriesBurned(date: string, options?: HealthCaloriesOptions): Promise<HealthReading[]>;
 }

@@ -4,6 +4,7 @@ const mockHealthConnect = {
   getSdkStatus: jest.fn(),
   initialize: jest.fn(),
   requestPermission: jest.fn(),
+  revokeAllPermissions: jest.fn(),
   aggregateRecord: jest.fn(),
   readRecords: jest.fn(),
   SdkAvailabilityStatus: {
@@ -44,6 +45,14 @@ describe('GoogleHealthService', () => {
     ]);
 
     await expect(service().requestPermissions()).resolves.toBe(false);
+  });
+
+  it('revokes all Health Connect permissions when disconnected', async () => {
+    mockHealthConnect.revokeAllPermissions.mockResolvedValue(undefined);
+
+    await expect(service().disconnect()).resolves.toBeUndefined();
+
+    expect(mockHealthConnect.revokeAllPermissions).toHaveBeenCalledTimes(1);
   });
 
   it('reports only calorie origins returned by Health Connect', async () => {

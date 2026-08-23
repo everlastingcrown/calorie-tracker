@@ -81,12 +81,13 @@ the Health apps declaration, and the privacy policy in the same release.
 | Google Drive backup        | Same portable health fields as JSON, plus the rest of the versioned backup. Credentials and Health Connect grants are excluded. | Optional multi-device backup and restore.                                                                             | Retained in the user's private Drive app-data folder until deleted from Settings/Drive.                                                              | Transmitted to Google Drive over HTTPS after Drive connection.                                                                                    | For Data safety, treat Fitness info as optional collection for app functionality because it can leave the device in the backup. Verify the exact console answer against the shipped build. |
 
 Deleting an imported burn entry creates a portable tombstone so a later sync does
-not recreate it. Disconnecting a provider stops future sync but intentionally does
-not delete already imported entries or provider-held data. "Clear all diary data"
-clears food diary entries, not burn entries; health burn entries are deleted
-individually. Settings also lets users disconnect providers, delete the Drive
-backup, and revoke Health Connect access in Android settings. The public privacy
-policy describes these retention and deletion boundaries.
+not recreate it. Disconnecting Health Connect revokes all Health Connect permissions
+granted to the app and stops future sync; reconnecting therefore opens the normal
+permission flow again. Disconnecting does not delete already imported entries or
+provider-held data. "Clear all diary data" clears food diary entries, not burn
+entries; health burn entries are deleted individually. Settings also lets users
+disconnect providers and delete the Drive backup. The public privacy policy
+describes these retention and deletion boundaries.
 
 ## Disclosure and claims review
 

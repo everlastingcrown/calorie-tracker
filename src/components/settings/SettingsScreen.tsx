@@ -72,6 +72,7 @@ import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureMod
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
+import { disconnectHealthConnect } from './healthConnectDisconnect';
 import {
   getGoogleOAuthConfig,
   getMicrosoftOAuthConfig,
@@ -967,11 +968,24 @@ export function SettingsScreen() {
   }, []);
 
   const handleHealthConnectDisconnect = useCallback(async () => {
-    await clearActiveHealthProvider('health_connect');
-    setPreferredHealthSource(null);
-    setActiveHealthProviderState(null);
-    setHealthDataOrigins([]);
-    setManualHealthSyncMessage(null);
+    if (!healthService) return;
+
+    try {
+      await disconnectHealthConnect(healthService, () =>
+        clearActiveHealthProvider('health_connect')
+      );
+      setPreferredHealthSource(null);
+      setActiveHealthProviderState(null);
+      setHealthDataOrigins([]);
+      setManualHealthSyncMessage(null);
+    } catch (error) {
+      Alert.alert(
+        'Health Connect disconnect failed',
+        error instanceof Error
+          ? error.message
+          : 'Unable to revoke Health Connect permissions. Please try again.'
+      );
+    }
   }, [setPreferredHealthSource]);
 
   useEffect(() => {
