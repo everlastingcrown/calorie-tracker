@@ -5,7 +5,9 @@ appId: com.github.everlastingcrown.calorietracker
 - runFlow:
     file: scroll-settings-until-visible.yaml
     env:
-      TARGET_TEXT: 'Connect Health Connect'
+      TARGET_TEXT: 'Connected Services'
+      TARGET_ANCHOR: 'TOP'
+      TARGET_MARGIN_PERCENT: '5%'
 - assertVisible: 'Health Connect'
 - assertVisible: 'Available on supported Android devices.'
 - assertVisible: 'Connect Health Connect'
