@@ -3,6 +3,7 @@ import { InteractionManager } from 'react-native';
 
 import {
   DataSourcesScreenContent,
+  confirmBrandedDatabaseRemoval,
   filterAndSortBrandedDatabaseVersions,
   groupBrandedDatabases,
   isBrandedDatabaseDowngrade,
@@ -80,6 +81,29 @@ describe('DataSourcesScreen', () => {
   beforeEach(() => {
     mockLoadFoods.mockClear();
     mockLoadFrequentAndRecent.mockClear();
+  });
+
+  it('explains that referenced foods remain usable before database removal', async () => {
+    const confirm = jest.fn().mockReturnValue(true);
+    Object.defineProperty(globalThis, 'confirm', { configurable: true, value: confirm });
+    const installedDatabase = {
+      id: 'off-us',
+      countryCode: 'US',
+      countryName: 'United States',
+      version: '2026-06',
+      foodCount: 1250,
+      source: 'Open Food Facts',
+      license: 'ODbL 1.0',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 4096,
+      installedAt: '2026-06-10T00:00:00.000Z',
+      updatedAt: '2026-06-10T00:00:00.000Z',
+    };
+
+    await expect(confirmBrandedDatabaseRemoval(installedDatabase)).resolves.toBe(true);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('diary entries or saved meals'));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('continue to work'));
+    Reflect.deleteProperty(globalThis, 'confirm');
   });
 
   it('renders attribution, available branded databases, and links', async () => {

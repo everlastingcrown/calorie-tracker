@@ -338,11 +338,15 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(new BrandedFoodDatabaseRepository(db).findInstalled()).toEqual([database]);
   });
 
-  it('removes branded foods for the installed country asynchronously in one transaction', async () => {
+  it('removes unreferenced branded foods while keeping diary and saved-meal foods', async () => {
     await new BrandedFoodDatabaseRepository(db).remove(database);
 
     expect(db.withTransactionAsync).toHaveBeenCalledTimes(1);
-    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM foods'), [
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
+      [database.countryCode]
+    );
+    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('meal_combo_items'), [
       database.countryCode,
     ]);
     expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM installed_food_databases WHERE id = ?', [
