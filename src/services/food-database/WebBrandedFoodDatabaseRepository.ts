@@ -83,11 +83,17 @@ export class WebBrandedFoodDatabaseRepository {
     );
 
     const countryCode = database.countryCode.toUpperCase();
+    const referencedFoodIds = new Set([
+      ...readWebStorageArray<{ foodId: string }>('diary-entries').map((entry) => entry.foodId),
+      ...readWebStorageArray<{ foodId: string }>('meal-combo-items').map((item) => item.foodId),
+    ]);
     writeWebStorageArray(
       FOODS_STORAGE_KEY,
       readWebStorageArray<Food>(FOODS_STORAGE_KEY).filter(
         (food) =>
-          food.source !== 'branded_database' || food.countryCode?.toUpperCase() !== countryCode
+          food.source !== 'branded_database' ||
+          food.countryCode?.toUpperCase() !== countryCode ||
+          referencedFoodIds.has(food.id)
       )
     );
   }

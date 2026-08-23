@@ -258,4 +258,25 @@ describe('WebBrandedFoodDatabaseRepository', () => {
       'user-food',
     ]);
   });
+
+  it('keeps branded foods referenced by diary entries and saved meals when removed', () => {
+    const repository = new WebBrandedFoodDatabaseRepository();
+    const unitedStates = database('off-us', 'United States');
+    writeWebStorageArray(DATABASES_STORAGE_KEY, [unitedStates]);
+    writeWebStorageArray(FOODS_STORAGE_KEY, [
+      food('diary-food', 'Diary Food'),
+      food('saved-meal-food', 'Saved Meal Food'),
+      food('unreferenced', 'Unreferenced Food'),
+    ]);
+    writeWebStorageArray('diary-entries', [{ foodId: 'diary-food' }]);
+    writeWebStorageArray('meal-combo-items', [{ foodId: 'saved-meal-food' }]);
+
+    repository.remove(unitedStates);
+
+    expect(readWebStorageArray<InstalledFoodDatabase>(DATABASES_STORAGE_KEY)).toEqual([]);
+    expect(readWebStorageArray<Food>(FOODS_STORAGE_KEY).map((item) => item.id)).toEqual([
+      'diary-food',
+      'saved-meal-food',
+    ]);
+  });
 });

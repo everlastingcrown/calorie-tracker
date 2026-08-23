@@ -190,6 +190,19 @@ function confirmBrandedDatabaseDowngrade(
   });
 }
 
+export function confirmBrandedDatabaseRemoval(database: InstalledFoodDatabase): Promise<boolean> {
+  const message = `Foods from the ${database.countryName} database that are already used in diary entries or saved meals will be kept so those records continue to work. All other foods from this database will be removed.`;
+  if (typeof globalThis.confirm === 'function') {
+    return Promise.resolve(globalThis.confirm(message));
+  }
+  return new Promise((resolve) => {
+    Alert.alert('Remove branded food database?', message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Remove database', style: 'destructive', onPress: () => resolve(true) },
+    ]);
+  });
+}
+
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
   const normalised = countryCode?.trim().toUpperCase();
   return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
@@ -1338,6 +1351,7 @@ export function DataSourcesScreen({
 
   const removeDatabase = async (database: InstalledFoodDatabase) => {
     if (installAbortController.current || removalInFlight.current) return;
+    if (!(await confirmBrandedDatabaseRemoval(database))) return;
     removalInFlight.current = true;
     setDatabaseError(null);
     setRemovalStatus(null);

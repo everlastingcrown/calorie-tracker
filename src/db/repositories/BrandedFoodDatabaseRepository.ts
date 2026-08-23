@@ -301,7 +301,11 @@ export class BrandedFoodDatabaseRepository {
         await this.db.runAsync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
-             AND UPPER(country_code) = UPPER(?)`,
+             AND UPPER(country_code) = UPPER(?)
+             AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+             AND NOT EXISTS (
+               SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+             )`,
           [database.countryCode]
         );
         await this.db.runAsync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);

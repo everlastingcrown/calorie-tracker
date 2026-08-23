@@ -486,15 +486,28 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 
-    await expect(page.getByText('E2E Branded Cereal', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /select e2e branded cereal/i })).toBeVisible();
+    await page.getByRole('button', { name: /select e2e branded cereal/i }).click();
+    await page.getByRole('button', { name: /add selected food to diary/i }).click();
+    await expect(
+      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal')
+    ).toBeVisible();
 
-    await page.getByRole('button', { name: /close food library/i }).click();
     await page
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
     await page.getByRole('button', { name: /open data sources/i }).click();
+    const removalDialog = new Promise<void>((resolve) => {
+      page.once('dialog', async (dialog) => {
+        expect(dialog.message()).toContain('diary entries or saved meals');
+        expect(dialog.message()).toContain('continue to work');
+        await dialog.accept();
+        resolve();
+      });
+    });
     await page.getByRole('button', { name: /remove united states branded food database/i }).click();
+    await removalDialog;
 
     await expect(page.getByText('United States branded food database removed.')).toBeVisible();
     await expect(
@@ -511,6 +524,10 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 
-    await expect(page.getByText('E2E Branded Cereal', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /select e2e branded cereal/i })).toBeVisible();
+    await page.getByRole('button', { name: /close food library/i }).click();
+    await expect(
+      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal')
+    ).toBeVisible();
   });
 });
