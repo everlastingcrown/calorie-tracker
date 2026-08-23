@@ -5,7 +5,13 @@ appId: com.github.everlastingcrown.calorietracker
 - runFlow:
     file: scroll-settings-until-visible.yaml
     env:
-      TARGET_TEXT: 'File backup'
+      TARGET_TEXT: 'Cloud backup — Google Drive'
+- scrollUntilVisible:
+    element:
+      text: 'Sync & backup'
+    direction: UP
+    speed: 10
+    visibilityPercentage: 100
 - assertVisible: 'Sync & backup'
 - assertVisible: 'File backup'
 - assertVisible: 'Export data as JSON'
