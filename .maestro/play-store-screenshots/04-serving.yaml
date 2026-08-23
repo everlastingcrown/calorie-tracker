@@ -1,0 +1,11 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- tapOn: 'Select Granola berry almond'
+- assertVisible: 'Granola berry almond'
+- assertVisible: '438 kcal per 100g'
+- assertVisible: 'Library food quantity'
+- assertVisible: '= 197 kcal'
+- assertVisible: '.*Protein.*'
+- assertVisible: '.*Carbs.*'
+- assertVisible: '.*Fat.*'
+- assertVisible: 'Add selected food to diary'

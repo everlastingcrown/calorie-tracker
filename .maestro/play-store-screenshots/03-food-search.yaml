@@ -1,0 +1,23 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Diary'
+- tapOn: 'Add food to diary'
+# Handle the "one time" tooltip pop up
+- runFlow:
+    when:
+      visible: 'Tap to dismiss'
+    commands:
+      - tapOn: 'Tap to dismiss'
+      - tapOn: 'Add food to diary'
+- tapOn: 'Search food databases'
+- inputText: 'gran'
+#- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Granola berry almond'
+    timeout: 10000
+- assertVisible: 'Branded foods'
+- assertVisible: 'Harbour Pantry'
+- assertVisible: 'Sunrise Table'
+- assertVisible: 'Banksia Kitchen'
+- assertNotVisible: 'Food library needs a retry'

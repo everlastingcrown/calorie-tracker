@@ -1,0 +1,83 @@
+# Scroll inside Settings from a configurable left gutter rather than the screen
+# centre, where a text input can capture the gesture.
+# Required env: TARGET_TEXT
+# Optional env:
+#   SCROLL_X: 6% or 10% (default: 6%)
+#   SCROLL_SPEED: SLOW, NORMAL, or FAST (default: NORMAL)
+#   TARGET_ANCHOR: NONE, TOP, or BOTTOM (default: NONE)
+#   TARGET_MARGIN_PERCENT: 5%-30% in 5-point increments (default: 5%)
+appId: com.github.everlastingcrown.calorietracker
+env:
+  SCROLL_X: ${SCROLL_X || '6%'}
+  SCROLL_SPEED: ${SCROLL_SPEED || 'NORMAL'}
+  TARGET_ANCHOR: ${TARGET_ANCHOR || 'NONE'}
+  TARGET_MARGIN_PERCENT: ${TARGET_MARGIN_PERCENT || '5%'}
+---
+- evalScript: ${output.settingsTargetVisible = false}
+- evalScript: ${output.settingsScrollAttempts = 0}
+- evalScript: ${output.settingsScrollX = parseFloat(SCROLL_X)}
+- evalScript: ${output.settingsScrollSpeed = SCROLL_SPEED.toUpperCase()}
+- evalScript: ${output.settingsTargetAnchor = TARGET_ANCHOR.toUpperCase()}
+- evalScript: ${output.settingsTargetMargin = parseFloat(TARGET_MARGIN_PERCENT)}
+- assertTrue: ${output.settingsScrollX === 6 || output.settingsScrollX === 10}
+- assertTrue: ${output.settingsScrollSpeed === 'SLOW' || output.settingsScrollSpeed === 'NORMAL' || output.settingsScrollSpeed === 'FAST'}
+- assertTrue: ${output.settingsTargetAnchor === 'NONE' || output.settingsTargetAnchor === 'TOP' || output.settingsTargetAnchor === 'BOTTOM'}
+- assertTrue: ${output.settingsTargetAnchor === 'NONE' || (output.settingsTargetMargin >= 5 && output.settingsTargetMargin <= 30 && output.settingsTargetMargin % 5 === 0)}
+- runFlow:
+    when:
+      visible:
+        text: '${TARGET_TEXT}'
+    commands:
+      - evalScript: ${output.settingsTargetVisible = true}
+- repeat:
+    while:
+      true: ${!output.settingsTargetVisible && output.settingsScrollAttempts < 12}
+    commands:
+      - runFlow:
+          file: swipe-settings-preset.yaml
+          env:
+            SWIPE_X: ${output.settingsScrollX}
+            SWIPE_ACTION: ${'DISCOVER_' + output.settingsScrollSpeed}
+      - evalScript: ${output.settingsScrollAttempts = output.settingsScrollAttempts + 1}
+      - runFlow:
+          when:
+            visible:
+              text: '${TARGET_TEXT}'
+          commands:
+            - evalScript: ${output.settingsTargetVisible = true}
+- assertTrue: ${output.settingsTargetVisible}
+- runFlow:
+    when:
+      true: ${output.settingsTargetAnchor !== 'NONE'}
+    commands:
+      # Cross the selected edge in 5-point steps, then return to visibility and
+      # add the requested number of 5-point margin steps.
+      - evalScript: ${output.settingsAnchorAttempts = 0}
+      - repeat:
+          while:
+            true: ${output.settingsTargetVisible && output.settingsAnchorAttempts < 22}
+          commands:
+            - runFlow:
+                file: swipe-settings-preset.yaml
+                env:
+                  SWIPE_X: ${output.settingsScrollX}
+                  SWIPE_ACTION: "${output.settingsTargetAnchor === 'TOP' ? 'EDGE_UP' : 'EDGE_DOWN'}"
+            - evalScript: ${output.settingsAnchorAttempts = output.settingsAnchorAttempts + 1}
+            - evalScript: ${output.settingsTargetVisible = false}
+            - runFlow:
+                when:
+                  visible:
+                    text: '${TARGET_TEXT}'
+                commands:
+                  - evalScript: ${output.settingsTargetVisible = true}
+      - assertTrue: ${!output.settingsTargetVisible}
+      - repeat:
+          times: ${output.settingsTargetMargin / 5 + 1}
+          commands:
+            - runFlow:
+                file: swipe-settings-preset.yaml
+                env:
+                  SWIPE_X: ${output.settingsScrollX}
+                  SWIPE_ACTION: "${output.settingsTargetAnchor === 'TOP' ? 'EDGE_DOWN' : 'EDGE_UP'}"
+      - assertVisible:
+          text: '${TARGET_TEXT}'

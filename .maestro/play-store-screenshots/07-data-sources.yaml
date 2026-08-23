@@ -1,0 +1,28 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- runFlow:
+    file: scroll-settings-until-visible.yaml
+    env:
+      TARGET_TEXT: 'Data sources and databases'
+- tapOn: 'Open data sources and databases'
+- extendedWaitUntil:
+    visible: 'Australia'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: 'Branded food databases'
+    direction: DOWN
+    speed: 60
+    timeout: 20000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible: 'Bundled food seed'
+- assertVisible: 'Active version'
+- assertVisible: 'Branded food databases'
+- assertVisible: 'Australia'
+- assertVisible: 'Optional.*'
+- assertVisible: 'Download database'
+- assertNotVisible: 'Could not load'
+- assertNotVisible: 'Food library needs a retry'

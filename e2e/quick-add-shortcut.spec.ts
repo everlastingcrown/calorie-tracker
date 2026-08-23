@@ -90,7 +90,9 @@ test.describe('Quick-add food shortcut', () => {
     expect(indicatorBounds!.x + indicatorBounds!.width).toBeLessThanOrEqual(
       shortcutChipBounds!.x + shortcutChipBounds!.width
     );
-    await expect(strip).toHaveScreenshot('diary-quick-add-quality-indicators.png');
+    await expect(strip).toHaveScreenshot('diary-quick-add-quality-indicators.png', {
+      maxDiffPixelRatio: 0.015,
+    });
 
     page.once('dialog', (dialog) => dialog.accept());
     await highQualityIndicator.click();

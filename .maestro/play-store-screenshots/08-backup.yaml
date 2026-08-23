@@ -1,0 +1,16 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- runFlow:
+    file: scroll-settings-until-visible.yaml
+    env:
+      TARGET_TEXT: 'Sync & backup'
+      TARGET_ANCHOR: 'TOP'
+      TARGET_MARGIN_PERCENT: '5%'
+- assertVisible: 'Sync & backup'
+- assertVisible: 'File backup'
+- assertVisible: 'Export data as JSON'
+- assertVisible: 'Import from JSON backup'
+- assertVisible: 'Cloud backup — Google Drive'
+- assertVisible: 'Sign in with Google'

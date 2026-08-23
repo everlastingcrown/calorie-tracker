@@ -1,0 +1,27 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Diary'
+- scrollUntilVisible:
+    element:
+      text: 'Today'
+    direction: UP
+    speed: 80
+    timeout: 15000
+- assertVisible: 'Today'
+- assertVisible: '1425 kcal'
+- assertVisible: '2420 kcal'
+- assertVisible: 'Breakfast'
+- assertVisible: 'Lunch'
+- scrollUntilVisible:
+    element:
+      text: 'Lunch'
+    direction: DOWN
+    speed: 60
+    timeout: 20000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible: 'Health Connect active calories'
+- assertVisible: 'Breakfast'
+- assertVisible: 'Lunch'
+- assertNotVisible: 'Food library needs a retry'

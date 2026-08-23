@@ -1,0 +1,38 @@
+import React from 'react';
+import { DiaryDataSection, FileBackupSection } from '../DataPrivacySection';
+
+describe('Settings backup and deletion sections', () => {
+  const styles = {
+    cardStyle: { backgroundColor: '#fff', borderColor: '#eee' },
+    cardTitleStyle: { color: '#111' },
+    sectionTitleStyle: { color: '#666' },
+  };
+
+  it('keeps portable file backup separate from destructive diary deletion', () => {
+    const backup = FileBackupSection({
+      ...styles,
+      importing: false,
+      lastExportedAt: null,
+      onExport: jest.fn(),
+      onImport: jest.fn(),
+    });
+    const deletion = DiaryDataSection({
+      ...styles,
+      onClearDiaryData: jest.fn(),
+      onDiaryExport: jest.fn(),
+    });
+
+    expect(collectText(backup).join(' ')).toContain('Sync & backup File backup');
+    expect(collectText(backup).join(' ')).not.toContain('Clear all diary data');
+    expect(collectText(deletion).join(' ')).toContain('Delete data Diary data');
+  });
+});
+
+function collectText(node: unknown): string[] {
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (!React.isValidElement(node)) {
+    if (Array.isArray(node)) return node.flatMap(collectText);
+    return [];
+  }
+  return collectText((node.props as { children?: unknown }).children);
+}

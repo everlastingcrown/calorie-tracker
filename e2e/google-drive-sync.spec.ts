@@ -13,10 +13,11 @@ test.describe('Google Drive sync settings', () => {
     await expect(
       page.getByText(/Syncs diary and exercise entries, custom and quick-add foods/i)
     ).toBeVisible();
-    await expect(page.getByText(/Bundled and branded food database content stays/i)).toBeVisible();
-    await expect(page.getByText(/reminder intent, and preferred health source/i)).toBeVisible();
     await expect(
-      page.getByText(/Device credentials, permissions, connection status/i)
+      page.getByText(/food-source references, saved meals, targets, profile/i)
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Bundled and branded food database content, credentials, permissions/i)
     ).toBeVisible();
     await expect(page.getByText('OneDrive sync')).toHaveCount(0);
     await expect(page.getByText('Web still works without sync.')).toHaveCount(1);

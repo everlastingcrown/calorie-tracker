@@ -126,7 +126,13 @@ test.describe('Calorie burn manual entry', () => {
     await page.addInitScript(() => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const syncedAt = `${date}T12:00:00.000Z`;
+      // TDEE interpolation is calculated against the selected local calendar day.
+      // Keep noon local while retaining a valid ISO 8601 timestamp in every browser timezone.
+      const offsetMinutes = -today.getTimezoneOffset();
+      const offsetSign = offsetMinutes >= 0 ? '+' : '-';
+      const offsetHours = String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0');
+      const offsetRemainder = String(Math.abs(offsetMinutes) % 60).padStart(2, '0');
+      const syncedAt = `${date}T12:00:00.000${offsetSign}${offsetHours}:${offsetRemainder}`;
       const importedAt = `${date}T23:59:00.000Z`;
 
       window.localStorage.setItem(

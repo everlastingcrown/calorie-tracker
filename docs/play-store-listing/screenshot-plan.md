@@ -8,6 +8,9 @@
 - Capture the app UI without caption text baked in. Add the approved caption as a simple high-contrast header during final Play creative assembly, preserving the app screen at a readable scale.
 - Review the final set at thumbnail size and on a phone. The first three images must communicate the product without requiring the description.
 
+The local implementation is invoked with `npm run screenshots:play-store`; options and generated
+output are documented in `README.md` in this directory.
+
 ## Ordered shot list
 
 | Order | Screen and state                                                                                                                | Approved caption                      | What the shot proves                                                                      |
@@ -24,9 +27,11 @@
 ## Capture data recipe
 
 - Daily target: 2,100 kcal.
-- Food total: about 1,350 kcal across three meal sections.
+- Food total: about 1,425 kcal across breakfast and lunch, with dinner and snacks still to come.
 - Burn entry: about 320 kcal from Health Connect.
-- Use recognizable generic foods with plausible servings and macros; avoid third-party trademarks in the first three screenshots.
+- Use recognizable generic foods with plausible servings and macros. The search and serving shots
+  use fictional Australian brands from the screenshot fixture so branded-database grouping is
+  visible without showing a real third-party trademark.
 - Seed at least seven days of varied history so the trend is visually meaningful without implying guaranteed weight loss or health outcomes.
 
 ## Final review checklist

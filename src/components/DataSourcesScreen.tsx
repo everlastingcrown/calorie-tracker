@@ -75,6 +75,7 @@ interface DataSourcesScreenContentProps {
   brandedDatabaseVersionSorts?: Record<string, BrandedDatabaseVersionSort>;
   showAllBrandedDatabaseVersionIds?: string[];
   showAllDatabases?: boolean;
+  showSeedVersions?: boolean;
   userCountryCode?: string | null;
   onBack?: () => void;
   onCancelInstall: () => void;
@@ -92,6 +93,7 @@ interface DataSourcesScreenContentProps {
   ) => void;
   onShowAllBrandedDatabaseVersionsChange?: (databaseId: string, showAll: boolean) => void;
   onShowAllDatabasesChange?: (showAllDatabases: boolean) => void;
+  onShowSeedVersionsChange?: (showSeedVersions: boolean) => void;
 }
 
 export interface DatabaseRemovalStatus {
@@ -347,6 +349,7 @@ export function DataSourcesScreenContent({
   brandedDatabaseVersionSorts = {},
   showAllBrandedDatabaseVersionIds = [],
   showAllDatabases = false,
+  showSeedVersions = false,
   userCountryCode,
   onBack,
   onCancelInstall,
@@ -361,6 +364,7 @@ export function DataSourcesScreenContent({
   onBrandedDatabaseVersionSortChange,
   onShowAllBrandedDatabaseVersionsChange,
   onShowAllDatabasesChange,
+  onShowSeedVersionsChange,
 }: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
@@ -534,85 +538,100 @@ export function DataSourcesScreenContent({
               No verified seed versions are available right now.
             </Text>
           ) : null}
-          {seedVersions.map((version) => {
-            const selected = version.versionId === selectedSeedVersionId;
-            const supported = isFoodSeedVersionSupported(version);
-            const installing = version.versionId === installingSeedVersionId;
-            const selectable = version.verified && supported;
-            return (
-              <View
-                key={version.versionId}
-                className="border-t py-3"
-                style={{ borderColor: cardStyle.borderColor }}
-              >
-                <View className="flex-row items-start justify-between gap-2">
-                  <View className="flex-1">
-                    <Text className="text-sm font-semibold" style={{ color: titleColor }}>
-                      Version {version.semver}
-                    </Text>
-                    <Text
-                      className="text-xs mt-1"
-                      style={{ color: mutedColor }}
-                      numberOfLines={2}
-                      ellipsizeMode="middle"
-                    >
-                      {version.versionId}
-                    </Text>
-                  </View>
-                  <View className="items-end">
-                    <Text
-                      className="text-xs font-semibold"
-                      style={{ color: version.verified ? '#059669' : '#d97706' }}
-                    >
-                      {version.verified ? 'Verified' : 'Unverified'}
-                    </Text>
-                    <Text
-                      className="text-xs font-semibold mt-1"
-                      style={{ color: supported ? '#059669' : '#dc2626' }}
-                    >
-                      {supported ? 'Compatible' : 'Requires newer app'}
-                    </Text>
-                  </View>
-                </View>
-                <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-                  Run {formatSeedRunAt(version.runAt)}
-                </Text>
-                <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
-                  {version.compatibility === 'non-backward-compatible'
-                    ? 'Breaking schema release'
-                    : 'Backward-compatible schema'}
-                </Text>
-                <Pressable
-                  onPress={() => onSelectSeedVersion?.(version)}
-                  disabled={selected || !selectable || installingSeedVersionId !== null}
-                  className="rounded-xl px-3 py-2 items-center border"
-                  style={{
-                    borderColor: supported ? '#10b981' : cardStyle.borderColor,
-                    backgroundColor: selected ? '#059669' : 'transparent',
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use food seed ${version.versionId}`}
-                  accessibilityState={{
-                    disabled: selected || !selectable || installingSeedVersionId !== null,
-                    selected,
-                  }}
+          {seedVersions.length > 0 ? (
+            <Pressable
+              onPress={() => onShowSeedVersionsChange?.(!showSeedVersions)}
+              className="rounded-xl px-3 py-2 items-center border"
+              style={{ borderColor: cardStyle.borderColor }}
+              accessibilityRole="button"
+              accessibilityLabel={showSeedVersions ? 'Hide seed versions' : 'Browse seed versions'}
+              accessibilityState={{ expanded: showSeedVersions }}
+            >
+              <Text className="text-sm font-semibold" style={{ color: labelColor }}>
+                {showSeedVersions ? 'Hide seed versions' : 'Browse seed versions'}
+              </Text>
+            </Pressable>
+          ) : null}
+          {showSeedVersions &&
+            seedVersions.map((version) => {
+              const selected = version.versionId === selectedSeedVersionId;
+              const supported = isFoodSeedVersionSupported(version);
+              const installing = version.versionId === installingSeedVersionId;
+              const selectable = version.verified && supported;
+              return (
+                <View
+                  key={version.versionId}
+                  className="border-t py-3"
+                  style={{ borderColor: cardStyle.borderColor }}
                 >
-                  <Text
-                    className="text-sm font-semibold"
-                    style={{ color: selected ? '#ffffff' : selectable ? '#059669' : mutedColor }}
-                  >
-                    {installing
-                      ? 'Applying...'
-                      : selected
-                        ? 'Selected'
-                        : selectable
-                          ? 'Use this version'
-                          : 'Unavailable'}
+                  <View className="flex-row items-start justify-between gap-2">
+                    <View className="flex-1">
+                      <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                        Version {version.semver}
+                      </Text>
+                      <Text
+                        className="text-xs mt-1"
+                        style={{ color: mutedColor }}
+                        numberOfLines={2}
+                        ellipsizeMode="middle"
+                      >
+                        {version.versionId}
+                      </Text>
+                    </View>
+                    <View className="items-end">
+                      <Text
+                        className="text-xs font-semibold"
+                        style={{ color: version.verified ? '#059669' : '#d97706' }}
+                      >
+                        {version.verified ? 'Verified' : 'Unverified'}
+                      </Text>
+                      <Text
+                        className="text-xs font-semibold mt-1"
+                        style={{ color: supported ? '#059669' : '#dc2626' }}
+                      >
+                        {supported ? 'Compatible' : 'Requires newer app'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+                    Run {formatSeedRunAt(version.runAt)}
                   </Text>
-                </Pressable>
-              </View>
-            );
-          })}
+                  <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
+                    {version.compatibility === 'non-backward-compatible'
+                      ? 'Breaking schema release'
+                      : 'Backward-compatible schema'}
+                  </Text>
+                  <Pressable
+                    onPress={() => onSelectSeedVersion?.(version)}
+                    disabled={selected || !selectable || installingSeedVersionId !== null}
+                    className="rounded-xl px-3 py-2 items-center border"
+                    style={{
+                      borderColor: supported ? '#10b981' : cardStyle.borderColor,
+                      backgroundColor: selected ? '#059669' : 'transparent',
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use food seed ${version.versionId}`}
+                    accessibilityState={{
+                      disabled: selected || !selectable || installingSeedVersionId !== null,
+                      selected,
+                    }}
+                  >
+                    <Text
+                      className="text-sm font-semibold"
+                      style={{ color: selected ? '#ffffff' : selectable ? '#059669' : mutedColor }}
+                    >
+                      {installing
+                        ? 'Applying...'
+                        : selected
+                          ? 'Selected'
+                          : selectable
+                            ? 'Use this version'
+                            : 'Unavailable'}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
           {seedVersionError ? (
             <Text className="text-sm mt-2" style={{ color: '#dc2626' }}>
               {seedVersionError}
@@ -1190,6 +1209,7 @@ export function DataSourcesScreen({
     installProgress?.stage
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
+  const [showSeedVersions, setShowSeedVersions] = useState(false);
   const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>([]);
   const [brandedDatabaseVersionFilters, setBrandedDatabaseVersionFilters] = useState<
     Record<string, string>
@@ -1406,6 +1426,7 @@ export function DataSourcesScreen({
       brandedDatabaseVersionSorts={brandedDatabaseVersionSorts}
       showAllBrandedDatabaseVersionIds={showAllBrandedDatabaseVersionIds}
       showAllDatabases={showAllDatabases}
+      showSeedVersions={showSeedVersions}
       userCountryCode={userCountryCode}
       onBack={onBack}
       onCancelInstall={cancelInstallDatabase}
@@ -1458,6 +1479,7 @@ export function DataSourcesScreen({
         })();
       }}
       onShowAllDatabasesChange={setShowAllDatabases}
+      onShowSeedVersionsChange={setShowSeedVersions}
     />
   );
 }

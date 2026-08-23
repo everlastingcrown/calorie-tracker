@@ -1,0 +1,46 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'First run onboarding'
+- scrollUntilVisible:
+    element:
+      text: '(Retry onboarding branded database load|Skip branded database download)'
+    direction: DOWN
+- runFlow:
+    when:
+      visible: 'Skip branded database download'
+    commands:
+      - tapOn: 'Skip branded database download'
+- scrollUntilVisible:
+    element:
+      text: 'Accept health disclaimer'
+    direction: DOWN
+- tapOn: 'Accept health disclaimer'
+- scrollUntilVisible:
+    element:
+      text: 'Finish onboarding'
+    direction: DOWN
+- tapOn: 'Finish onboarding'
+- assertVisible: 'Diary'
+- tapOn: 'Settings'
+- runFlow:
+    file: scroll-settings-until-visible.yaml
+    env:
+      TARGET_TEXT: 'Import from JSON backup'
+- runFlow:
+    file: import-json-backup.yaml
+    env:
+      BACKUP_FILENAME: 'calorie-tracker-play-store-demo-v6.json'
+      IMPORT_ACTION: 'Overwrite all data'
+- runFlow:
+    file: import-json-backup.yaml
+    env:
+      BACKUP_FILENAME: 'calorie-tracker-play-store-branded-demo-v3.json'
+      IMPORT_ACTION: 'Add missing only'
+- tapOn: 'Diary'
+- runFlow:
+    when:
+      visible: 'Tip: Press and hold Add food for quick actions. Tap to dismiss.'
+    commands:
+      - tapOn: 'Tip: Press and hold Add food for quick actions. Tap to dismiss.'

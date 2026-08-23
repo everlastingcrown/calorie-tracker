@@ -171,14 +171,67 @@ test.describe('Diary library foods', () => {
   test('shows every stored serving description and resets its quantity to one', async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'multiple-source-servings',
+            name: 'Multiple Source Servings Chocolate',
+            caloriesPer100g: 521,
+            proteinPer100g: 7.6,
+            carbsPer100g: 56,
+            fatPer100g: 30.6,
+            quality: 'high',
+            servingSizeG: 20,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 bar mini',
+            servingWeightsG: {},
+            servingSizes: [
+              {
+                description: '1 bar mini',
+                quantity: 1,
+                grams: 20,
+                unit: 'serving',
+                quality: 'high',
+              },
+              {
+                description: '1 bar regular',
+                quantity: 1,
+                grams: 45,
+                unit: 'serving',
+                quality: 'high',
+              },
+              {
+                description: '1 egg medium',
+                quantity: 1,
+                grams: 35,
+                unit: 'serving',
+                quality: 'high',
+              },
+              {
+                description: '1 square',
+                quantity: 1,
+                grams: 8,
+                unit: 'serving',
+                quality: 'medium',
+              },
+            ],
+            barcode: null,
+            source: 'openfoodfacts',
+            createdAt: '2026-08-23T00:00:00.000Z',
+          },
+        ])
+      );
+    });
     await page.goto('/');
 
     await page.getByRole('button', { name: /add food from library to breakfast/i }).click();
-    await page.getByRole('textbox', { name: /search food databases/i }).fill('Chocolate, milk');
     await page
-      .getByRole('button', { name: /select chocolate, milk/i })
-      .first()
-      .click();
+      .getByRole('textbox', { name: /search food databases/i })
+      .fill('multiple source servings');
+    await page.getByRole('button', { name: /select multiple source servings chocolate/i }).click();
 
     await expect(
       page.getByRole('button', { name: /library food unit 1 bar mini, high/i })

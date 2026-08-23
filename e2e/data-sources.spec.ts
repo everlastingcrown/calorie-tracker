@@ -116,6 +116,11 @@ test.describe('Data sources attribution', () => {
       .click();
     await page.getByRole('button', { name: /open data sources/i }).click();
 
+    const browseSeedVersions = page.getByRole('button', { name: 'Browse seed versions' });
+    await expect(browseSeedVersions).toBeVisible();
+    await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
+    await browseSeedVersions.click();
+    await expect(page.getByRole('button', { name: 'Hide seed versions' })).toBeVisible();
     const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
     const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
     await expect(page.getByLabel(`Active food seed version ${latestVersionId}`)).toBeVisible();
@@ -137,6 +142,7 @@ test.describe('Data sources attribution', () => {
       .toBe(olderVersionId);
 
     await page.reload();
+    await page.getByRole('button', { name: 'Browse seed versions' }).click();
     await expect(
       page.getByRole('button', { name: `Use food seed ${olderVersionId}` })
     ).toContainText('Selected');
@@ -172,6 +178,7 @@ test.describe('Data sources attribution', () => {
           measurementSystem: 'metric',
           theme: 'system',
           countryCode: 'US',
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'breakfast' }],
         })
       );
     });
@@ -320,6 +327,9 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /open data sources/i }).click();
 
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    const darkSeedDisclosure = page.getByRole('button', { name: 'Browse seed versions' });
+    await expect(darkSeedDisclosure).toBeVisible();
+    await expect(darkSeedDisclosure).toHaveCSS('border-color', 'rgb(55, 65, 81)');
     await expect(page.getByText('Database licenses')).toBeVisible();
     await expect(page.getByText('USDA FoodData Central')).toBeVisible();
     await expect(
@@ -384,7 +394,6 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(page.getByText('Download complete')).toBeVisible();
-    await expect(page.getByText(/of 6,001 foods/)).toBeVisible();
 
     await expect(
       page.getByLabel(

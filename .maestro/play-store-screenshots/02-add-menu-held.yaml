@@ -1,0 +1,13 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+# Radial actions are icon-only. Match their React Native testIDs instead of text.
+- assertVisible:
+    id: 'add-radial-quick-add'
+- assertVisible:
+    id: 'add-radial-quick-add-meal'
+- assertVisible:
+    id: 'add-radial-templates'
+- assertVisible:
+    id: 'add-radial-scan'
+- assertVisible:
+    id: 'add-radial-exercise'

@@ -1,0 +1,74 @@
+# Swipe uses literal coordinates because Maestro 2.5 parses relative coordinates
+# before evaluating flow parameters.
+appId: com.github.everlastingcrown.calorietracker
+---
+- runFlow:
+    when:
+      true: ${SWIPE_X == 6 && SWIPE_ACTION === 'DISCOVER_SLOW'}
+    commands:
+      - swipe:
+          start: 6%, 80%
+          end: 6%, 55%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 6 && SWIPE_ACTION === 'DISCOVER_NORMAL'}
+    commands:
+      - swipe:
+          start: 6%, 80%
+          end: 6%, 30%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 6 && SWIPE_ACTION === 'DISCOVER_FAST'}
+    commands:
+      - swipe:
+          start: 6%, 90%
+          end: 6%, 20%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 6 && SWIPE_ACTION === 'EDGE_UP'}
+    commands:
+      - swipe:
+          start: 6%, 55%
+          end: 6%, 50%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 6 && SWIPE_ACTION === 'EDGE_DOWN'}
+    commands:
+      - swipe:
+          start: 6%, 45%
+          end: 6%, 50%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 10 && SWIPE_ACTION === 'DISCOVER_SLOW'}
+    commands:
+      - swipe:
+          start: 10%, 80%
+          end: 10%, 55%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 10 && SWIPE_ACTION === 'DISCOVER_NORMAL'}
+    commands:
+      - swipe:
+          start: 10%, 80%
+          end: 10%, 30%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 10 && SWIPE_ACTION === 'DISCOVER_FAST'}
+    commands:
+      - swipe:
+          start: 10%, 90%
+          end: 10%, 20%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 10 && SWIPE_ACTION === 'EDGE_UP'}
+    commands:
+      - swipe:
+          start: 10%, 55%
+          end: 10%, 50%
+- runFlow:
+    when:
+      true: ${SWIPE_X == 10 && SWIPE_ACTION === 'EDGE_DOWN'}
+    commands:
+      - swipe:
+          start: 10%, 45%
+          end: 10%, 50%
