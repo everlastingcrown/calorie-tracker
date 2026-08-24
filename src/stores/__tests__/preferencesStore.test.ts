@@ -123,6 +123,8 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setDiarySectionCollapsed('exercise', true);
     usePreferencesStore.getState().setDiarySectionCollapsed('quick_add_foods', true);
     usePreferencesStore.getState().setDiarySectionVisible('lunch', false);
+    usePreferencesStore.getState().setDiarySectionVisible('saved_meals', false);
+    usePreferencesStore.getState().setDiarySectionVisible('quick_add_foods', false);
     usePreferencesStore.getState().setShowEatAgainSuggestions(false);
     usePreferencesStore
       .getState()
@@ -137,7 +139,7 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
-      hiddenDiarySections: ['lunch'],
+      hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
@@ -156,7 +158,7 @@ describe('preferencesStore web persistence', () => {
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
-      hiddenDiarySections: ['lunch'],
+      hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
@@ -224,6 +226,18 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setDiarySectionVisible('lunch', true);
 
     expect(usePreferencesStore.getState().preferences.hiddenDiarySections).toEqual([]);
+  });
+
+  it('keeps new categories visible when upgrading legacy web preferences', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({ hiddenDiarySections: ['lunch'] })
+    );
+    const { usePreferencesStore } = loadPreferencesModule();
+
+    usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().preferences.hiddenDiarySections).toEqual(['lunch']);
   });
 
   it('formats energy in the selected unit', () => {
@@ -302,11 +316,13 @@ describe('preferencesStore web persistence', () => {
     const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
 
     usePreferencesStore.getState().setDiarySectionVisible('dinner', false);
+    usePreferencesStore.getState().setDiarySectionVisible('saved_meals', false);
+    usePreferencesStore.getState().setDiarySectionVisible('quick_add_foods', false);
     usePreferencesStore.getState().setShowEatAgainSuggestions(false);
 
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'hiddenDiarySections',
-      '["dinner"]',
+      '["saved_meals","quick_add_foods","dinner"]',
       expect.any(String),
     ]);
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [

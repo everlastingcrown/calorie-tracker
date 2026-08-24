@@ -1,0 +1,24 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Visible categories'
+    direction: DOWN
+- assertVisible: 'Saved Meals'
+- assertVisible: 'Quick Add'
+- tapOn: 'Show Saved Meals in diary'
+- tapOn: 'Show Quick Add in diary'
+- tapOn: 'Diary'
+- assertNotVisible: 'Saved Meals'
+- longPressOn: 'Add food to diary'
+- assertNotVisible: 'Quick add calories'
+- assertNotVisible: 'Templates'

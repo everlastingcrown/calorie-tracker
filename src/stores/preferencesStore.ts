@@ -22,7 +22,14 @@ export type DiarySectionPreference =
   | 'dinner'
   | 'snack'
   | 'exercise';
-export type DiaryCategoryPreference = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'exercise';
+export type DiaryCategoryPreference =
+  | 'saved_meals'
+  | 'quick_add_foods'
+  | 'breakfast'
+  | 'lunch'
+  | 'dinner'
+  | 'snack'
+  | 'exercise';
 export type HealthSourcePreference = string | null;
 
 export interface AppPreferences {
@@ -77,6 +84,8 @@ const DIARY_SECTIONS: DiarySectionPreference[] = [
   'exercise',
 ];
 const DIARY_CATEGORIES: DiaryCategoryPreference[] = [
+  'saved_meals',
+  'quick_add_foods',
   'breakfast',
   'lunch',
   'dinner',

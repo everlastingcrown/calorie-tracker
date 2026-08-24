@@ -303,6 +303,8 @@ export function DiaryScreenContent() {
   );
   const savedMealsCollapsed = collapsedDiarySections.includes('saved_meals');
   const quickAddFoodsCollapsed = collapsedDiarySections.includes('quick_add_foods');
+  const savedMealsVisible = !hiddenDiarySections.includes('saved_meals');
+  const quickAddVisible = !hiddenDiarySections.includes('quick_add_foods');
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
     label: '',
@@ -1147,8 +1149,11 @@ export function DiaryScreenContent() {
     openEatAgainModal,
     openExerciseModal,
     openFoodSearchModal,
-    openQuickAddModal,
+    openQuickAddModal: () => {
+      if (quickAddVisible) openQuickAddModal();
+    },
     openTemplatesModal: () => {
+      if (!savedMealsVisible) return;
       setTemplateTargetMealType(null);
       setMealCombosStep('list');
       setShowMealCombosModal(true);
@@ -2530,7 +2535,12 @@ export function DiaryScreenContent() {
             </View>
           )}
 
-          <View className="mb-3" testID="quick-add-saved-meals-category">
+          <DiarySection
+            section="saved_meals"
+            hiddenSections={hiddenDiarySections}
+            className="mb-3"
+            testID="quick-add-saved-meals-category"
+          >
             <TouchableOpacity
               onPress={() => toggleDiarySection('saved_meals')}
               className="flex-row items-center justify-between mb-1.5 px-1 py-1"
@@ -2606,9 +2616,9 @@ export function DiaryScreenContent() {
                 )}
               </>
             )}
-          </View>
+          </DiarySection>
 
-          {quickAddFoods.length > 0 && (
+          {quickAddVisible && quickAddFoods.length > 0 && (
             <View className="mb-3" testID="quick-add-food-strip">
               <TouchableOpacity
                 onPress={() => toggleDiarySection('quick_add_foods')}
@@ -2972,20 +2982,22 @@ export function DiaryScreenContent() {
                       elevation: 6,
                     }}
                   >
-                    <TouchableOpacity
-                      onPress={() => {
-                        setOpenMealActionMenu(null);
-                        openQuickAddModal(mealType);
-                      }}
-                      className="px-3 py-2.5"
-                      accessibilityRole="button"
-                      accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
-                    >
-                      <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                        Quick add
-                      </Text>
-                    </TouchableOpacity>
-                    {mealEntries.length > 0 && (
+                    {quickAddVisible && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openQuickAddModal(mealType);
+                        }}
+                        className="px-3 py-2.5"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Quick add calories to ${MEAL_LABELS[mealType]}`}
+                      >
+                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                          Quick add
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {savedMealsVisible && mealEntries.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
                           setOpenMealActionMenu(null);
@@ -3000,19 +3012,21 @@ export function DiaryScreenContent() {
                         </Text>
                       </TouchableOpacity>
                     )}
-                    <TouchableOpacity
-                      onPress={() => {
-                        setOpenMealActionMenu(null);
-                        openTemplatesForMeal(mealType);
-                      }}
-                      className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                      accessibilityRole="button"
-                      accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
-                    >
-                      <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                        Templates
-                      </Text>
-                    </TouchableOpacity>
+                    {savedMealsVisible && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setOpenMealActionMenu(null);
+                          openTemplatesForMeal(mealType);
+                        }}
+                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                        accessibilityRole="button"
+                        accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
+                      >
+                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                          Templates
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                     {recentGroupsForType.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
@@ -3210,34 +3224,36 @@ export function DiaryScreenContent() {
           className="absolute inset-0"
           accessibilityLabel="Add action menu"
         >
-          <TouchableOpacity
-            onPress={() => handleAddRadialOptionPress('quick_add')}
-            accessibilityLabel="Quick add calories"
-            accessibilityRole="button"
-            testID="add-radial-quick-add"
-            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
-              addRadialActiveAction === 'quick_add'
-                ? 'bg-emerald-500 border-emerald-500'
-                : 'bg-white dark:bg-gray-800 border-emerald-500'
-            }`}
-            style={{
-              right: ADD_RADIAL_OPTIONS.quick_add.right,
-              bottom: ADD_RADIAL_OPTIONS.quick_add.bottom,
-              elevation: 7,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 3 },
-              shadowOpacity: 0.18,
-              shadowRadius: 5,
-            }}
-          >
-            <Text
-              className={`text-xl font-bold ${
-                addRadialActiveAction === 'quick_add' ? 'text-white' : 'text-emerald-500'
+          {quickAddVisible && (
+            <TouchableOpacity
+              onPress={() => handleAddRadialOptionPress('quick_add')}
+              accessibilityLabel="Quick add calories"
+              accessibilityRole="button"
+              testID="add-radial-quick-add"
+              className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+                addRadialActiveAction === 'quick_add'
+                  ? 'bg-emerald-500 border-emerald-500'
+                  : 'bg-white dark:bg-gray-800 border-emerald-500'
               }`}
+              style={{
+                right: ADD_RADIAL_OPTIONS.quick_add.right,
+                bottom: ADD_RADIAL_OPTIONS.quick_add.bottom,
+                elevation: 7,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: 0.18,
+                shadowRadius: 5,
+              }}
             >
-              ⚡
-            </Text>
-          </TouchableOpacity>
+              <Text
+                className={`text-xl font-bold ${
+                  addRadialActiveAction === 'quick_add' ? 'text-white' : 'text-emerald-500'
+                }`}
+              >
+                ⚡
+              </Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             onPress={() => handleAddRadialOptionPress('quick_add_meal')}
@@ -3268,32 +3284,34 @@ export function DiaryScreenContent() {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => handleAddRadialOptionPress('templates')}
-            accessibilityLabel="Templates"
-            accessibilityRole="button"
-            testID="add-radial-templates"
-            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
-              addRadialActiveAction === 'templates'
-                ? 'bg-violet-500 border-violet-500'
-                : 'bg-white dark:bg-gray-800 border-violet-500'
-            }`}
-            style={{
-              right: ADD_RADIAL_OPTIONS.templates.right,
-              bottom: ADD_RADIAL_OPTIONS.templates.bottom,
-              elevation: 7,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 3 },
-              shadowOpacity: 0.18,
-              shadowRadius: 5,
-            }}
-          >
-            <Ionicons
-              name="albums-outline"
-              size={25}
-              color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
-            />
-          </TouchableOpacity>
+          {savedMealsVisible && (
+            <TouchableOpacity
+              onPress={() => handleAddRadialOptionPress('templates')}
+              accessibilityLabel="Templates"
+              accessibilityRole="button"
+              testID="add-radial-templates"
+              className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+                addRadialActiveAction === 'templates'
+                  ? 'bg-violet-500 border-violet-500'
+                  : 'bg-white dark:bg-gray-800 border-violet-500'
+              }`}
+              style={{
+                right: ADD_RADIAL_OPTIONS.templates.right,
+                bottom: ADD_RADIAL_OPTIONS.templates.bottom,
+                elevation: 7,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: 0.18,
+                shadowRadius: 5,
+              }}
+            >
+              <Ionicons
+                name="albums-outline"
+                size={25}
+                color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
+              />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             onPress={() => handleAddRadialOptionPress('exercise')}
