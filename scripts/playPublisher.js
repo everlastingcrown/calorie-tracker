@@ -4,6 +4,8 @@ const path = require('node:path');
 const { resolveAndroidReleaseTag } = require('./resolveAndroidReleaseTag');
 
 const PACKAGE_NAME = 'com.github.everlastingcrown.calorietracker';
+const DRAFT_APP_TRACKS = new Set(['internal', 'alpha']);
+const DRAFT_APP_ERROR = /only releases with status draft may be created on draft app/i;
 const PROMOTIONS = {
   promote_closed: { source: 'internal', destination: 'alpha', status: 'completed' },
   promote_open: { source: 'alpha', destination: 'beta', status: 'completed' },
@@ -106,6 +108,32 @@ function releaseForDestination(sourceRelease, rule) {
   return release;
 }
 
+function errorMessages(error) {
+  return [
+    error?.message,
+    error?.response?.data?.error?.message,
+    ...(error?.response?.data?.error?.errors ?? []).map((item) => item?.message),
+  ].filter(Boolean);
+}
+
+function isDraftAppReleaseError(error) {
+  return errorMessages(error).some((message) => DRAFT_APP_ERROR.test(message));
+}
+
+function draftRelease(release) {
+  const next = cloneRelease(release);
+  next.status = 'draft';
+  delete next.userFraction;
+  return next;
+}
+
+function draftAppTrackError(track, cause) {
+  return new Error(
+    `Cannot publish to ${track} while the app is in draft status; graduate the app out of draft before retrying.`,
+    { cause }
+  );
+}
+
 function rolloutRelease(release, action) {
   const rule = ROLLOUTS[action];
 
@@ -140,6 +168,8 @@ function rolloutRelease(release, action) {
 }
 
 function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
+  const pendingTrackUpdates = new Map();
+
   async function createEdit() {
     const response = await androidPublisher.edits.insert({ packageName });
     const editId = response.data.id;
@@ -173,24 +203,59 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
     return { track, releases: response.data.releases ?? [] };
   }
 
-  async function updateTrack(editId, track, releases) {
+  async function applyTrackUpdate(editId, track, releases) {
     await androidPublisher.edits.tracks.update({
       packageName,
       editId,
       track,
       requestBody: { track, releases },
     });
+    pendingTrackUpdates.set(editId, { track, releases });
+  }
+
+  async function retryDraftAppTrackUpdate(editId, track, releases, error) {
+    if (!DRAFT_APP_TRACKS.has(track)) throw draftAppTrackError(track, error);
+
+    const draftReleases = releases.map(draftRelease);
+    await applyTrackUpdate(editId, track, draftReleases);
+    return 'draft';
+  }
+
+  async function updateTrack(editId, track, releases) {
+    try {
+      await applyTrackUpdate(editId, track, releases);
+      return releases[0]?.status;
+    } catch (error) {
+      if (!isDraftAppReleaseError(error)) throw error;
+      return retryDraftAppTrackUpdate(editId, track, releases, error);
+    }
   }
 
   async function inEdit(operation) {
     const editId = await createEdit();
     try {
       const result = await operation(editId);
-      await commitEdit(editId);
+      try {
+        await commitEdit(editId);
+      } catch (error) {
+        if (!isDraftAppReleaseError(error)) throw error;
+
+        const pending = pendingTrackUpdates.get(editId);
+        if (!pending) throw error;
+        result.releaseStatus = await retryDraftAppTrackUpdate(
+          editId,
+          pending.track,
+          pending.releases,
+          error
+        );
+        await commitEdit(editId);
+      }
       return result;
     } catch (error) {
       await discardEdit(editId);
       throw error;
+    } finally {
+      pendingTrackUpdates.delete(editId);
     }
   }
 
@@ -214,12 +279,12 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
 
         const internal = await getTrack(editId, 'internal');
         const existing = findVersionRelease(internal, versionCode);
-        await updateTrack(editId, 'internal', [
+        const releaseStatus = await updateTrack(editId, 'internal', [
           existing
             ? releaseForDestination(existing, { status: 'completed' })
             : { name: version, status: 'completed', versionCodes: [String(versionCode)] },
         ]);
-        return { track: 'internal', version, versionCode };
+        return { track: 'internal', version, versionCode, releaseStatus };
       });
     },
 
@@ -234,8 +299,10 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
         if (rule.destination === 'production') {
           assertNoActiveProductionRollout(destination, versionCode);
         }
-        await updateTrack(editId, rule.destination, [releaseForDestination(sourceRelease, rule)]);
-        return { source: rule.source, destination: rule.destination, versionCode };
+        const releaseStatus = await updateTrack(editId, rule.destination, [
+          releaseForDestination(sourceRelease, rule),
+        ]);
+        return { source: rule.source, destination: rule.destination, versionCode, releaseStatus };
       });
     },
 
