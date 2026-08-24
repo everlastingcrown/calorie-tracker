@@ -9,11 +9,15 @@ import {
   ScrollView,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePreventRemove } from '@react-navigation/native';
+import {
+  DatabaseVersionList,
+  filterAndSortDatabaseVersions,
+  type DatabaseVersionSort,
+} from '@/components/DatabaseVersionList';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -70,6 +74,9 @@ interface DataSourcesScreenContentProps {
   seedVersions?: FoodSeedVersion[];
   latestVerifiedSeedVersionId?: string | null;
   selectedSeedVersionId?: string | null;
+  seedVersionFilter?: string;
+  seedVersionSort?: DatabaseVersionSort;
+  showAllSeedVersions?: boolean;
   expandedBrandedDatabaseIds?: string[];
   brandedDatabaseVersionFilters?: Record<string, string>;
   brandedDatabaseVersionSorts?: Record<string, BrandedDatabaseVersionSort>;
@@ -85,6 +92,9 @@ interface DataSourcesScreenContentProps {
   onRefreshDatabases?: () => void;
   onRefreshSeedVersions?: () => void;
   onSelectSeedVersion?: (version: FoodSeedVersion) => void;
+  onSeedVersionFilterChange?: (filter: string) => void;
+  onSeedVersionSortChange?: (sort: DatabaseVersionSort) => void;
+  onShowAllSeedVersionsChange?: (showAll: boolean) => void;
   onToggleBrandedDatabaseVersions?: (databaseId: string) => void;
   onBrandedDatabaseVersionFilterChange?: (databaseId: string, filter: string) => void;
   onBrandedDatabaseVersionSortChange?: (
@@ -101,7 +111,7 @@ export interface DatabaseRemovalStatus {
   message: string;
 }
 
-export type BrandedDatabaseVersionSort = 'newest' | 'oldest';
+export type BrandedDatabaseVersionSort = DatabaseVersionSort;
 
 export interface BrandedFoodDatabaseGroup {
   id: string;
@@ -275,43 +285,15 @@ export function groupBrandedDatabases(
   return [...groups.values()];
 }
 
-function brandedDatabaseReleaseTime(database: BrandedFoodDatabaseManifestItem): number | null {
-  if (!database.updatedAt) return null;
-  const releaseTime = Date.parse(database.updatedAt);
-  return Number.isFinite(releaseTime) ? releaseTime : null;
-}
-
 export function filterAndSortBrandedDatabaseVersions(
   versions: BrandedFoodDatabaseManifestItem[],
   filter: string,
   sort: BrandedDatabaseVersionSort
 ): BrandedFoodDatabaseManifestItem[] {
-  const query = filter.trim().toLocaleLowerCase();
-  const filtered = query
-    ? versions.filter((database) => {
-        const releaseTime = brandedDatabaseReleaseTime(database);
-        const releaseDate =
-          releaseTime === null ? '' : databaseReleaseDateFormatter.format(releaseTime);
-        const foodCount = database.foodCount;
-        return [
-          database.version,
-          database.updatedAt ?? '',
-          releaseDate,
-          foodCount === undefined ? '' : String(foodCount),
-          foodCount === undefined ? '' : foodCount.toLocaleString(),
-        ].some((value) => value.toLocaleLowerCase().includes(query));
-      })
-    : versions;
-
-  return [...filtered].sort((a, b) => {
-    const aTime = brandedDatabaseReleaseTime(a);
-    const bTime = brandedDatabaseReleaseTime(b);
-    let newestFirst: number;
-    if (aTime !== null && bTime !== null) newestFirst = bTime - aTime;
-    else if (aTime !== null) newestFirst = -1;
-    else if (bTime !== null) newestFirst = 1;
-    else newestFirst = b.version.localeCompare(a.version, undefined, { numeric: true });
-    return sort === 'newest' ? newestFirst : -newestFirst;
+  return filterAndSortDatabaseVersions(versions, filter, sort, {
+    getVersion: (database) => database.version,
+    getUpdatedAt: (database) => database.updatedAt,
+    getFoodCount: (database) => database.foodCount,
   });
 }
 
@@ -344,6 +326,9 @@ export function DataSourcesScreenContent({
   seedVersions = [],
   latestVerifiedSeedVersionId = null,
   selectedSeedVersionId = null,
+  seedVersionFilter = '',
+  seedVersionSort = 'newest',
+  showAllSeedVersions = false,
   expandedBrandedDatabaseIds = [],
   brandedDatabaseVersionFilters = {},
   brandedDatabaseVersionSorts = {},
@@ -359,6 +344,9 @@ export function DataSourcesScreenContent({
   onRefreshDatabases,
   onRefreshSeedVersions,
   onSelectSeedVersion,
+  onSeedVersionFilterChange,
+  onSeedVersionSortChange,
+  onShowAllSeedVersionsChange,
   onToggleBrandedDatabaseVersions,
   onBrandedDatabaseVersionFilterChange,
   onBrandedDatabaseVersionSortChange,
@@ -538,32 +526,33 @@ export function DataSourcesScreenContent({
               No verified seed versions are available right now.
             </Text>
           ) : null}
-          {seedVersions.length > 0 ? (
-            <Pressable
-              onPress={() => onShowSeedVersionsChange?.(!showSeedVersions)}
-              className="rounded-xl px-3 py-2 items-center border"
-              style={{ borderColor: cardStyle.borderColor }}
-              accessibilityRole="button"
-              accessibilityLabel={showSeedVersions ? 'Hide seed versions' : 'Browse seed versions'}
-              accessibilityState={{ expanded: showSeedVersions }}
-            >
-              <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                {showSeedVersions ? 'Hide seed versions' : 'Browse seed versions'}
-              </Text>
-            </Pressable>
-          ) : null}
-          {showSeedVersions &&
-            seedVersions.map((version) => {
+          <DatabaseVersionList
+            kind="seeded"
+            versions={seedVersions}
+            expanded={showSeedVersions}
+            filter={seedVersionFilter}
+            sort={seedVersionSort}
+            showAll={showAllSeedVersions}
+            accessibilityName="seed versions"
+            borderColor={cardStyle.borderColor}
+            backgroundColor={cardStyle.backgroundColor}
+            textColor={labelColor}
+            mutedColor={mutedColor}
+            getKey={(version) => version.versionId}
+            getVersion={(version) => version.versionId}
+            getUpdatedAt={(version) => version.runAt}
+            getSearchValues={(version) => [version.semver, version.compatibility]}
+            onExpandedChange={onShowSeedVersionsChange}
+            onFilterChange={onSeedVersionFilterChange}
+            onSortChange={onSeedVersionSortChange}
+            onShowAllChange={onShowAllSeedVersionsChange}
+            renderVersion={(version) => {
               const selected = version.versionId === selectedSeedVersionId;
               const supported = isFoodSeedVersionSupported(version);
               const installing = version.versionId === installingSeedVersionId;
               const selectable = version.verified && supported;
               return (
-                <View
-                  key={version.versionId}
-                  className="border-t py-3"
-                  style={{ borderColor: cardStyle.borderColor }}
-                >
+                <View className="border-t py-3" style={{ borderColor: cardStyle.borderColor }}>
                   <View className="flex-row items-start justify-between gap-2">
                     <View className="flex-1">
                       <Text className="text-sm font-semibold" style={{ color: titleColor }}>
@@ -631,7 +620,8 @@ export function DataSourcesScreenContent({
                   </Pressable>
                 </View>
               );
-            })}
+            }}
+          />
           {seedVersionError ? (
             <Text className="text-sm mt-2" style={{ color: '#dc2626' }}>
               {seedVersionError}
@@ -711,39 +701,10 @@ export function DataSourcesScreenContent({
                   : group.versions;
                 const versionFilter = brandedDatabaseVersionFilters[group.id] ?? '';
                 const versionSort = brandedDatabaseVersionSorts[group.id] ?? 'newest';
-                const newestFilteredVersions = filterAndSortBrandedDatabaseVersions(
-                  availableVersions,
-                  versionFilter,
-                  'newest'
-                );
                 const showAllVersions = showAllBrandedDatabaseVersionIds.includes(group.id);
-                const hasManyAlternateVersions = availableVersions.length > 5;
-                const boundedVersions =
-                  hasManyAlternateVersions && !showAllVersions
-                    ? newestFilteredVersions.slice(0, 5)
-                    : newestFilteredVersions;
-                const sortedBoundedVersions =
-                  versionSort === 'newest' ? boundedVersions : [...boundedVersions].reverse();
-                const normallyVisibleVersions =
-                  group.versions.length > 1 && !expanded
-                    ? installed
-                      ? []
-                      : newestFilteredVersions.slice(0, 1)
-                    : sortedBoundedVersions;
                 const failedVersions = group.versions.filter(
                   (database) => databaseInstallErrors[brandedDatabaseOptionId(database)]
                 );
-                const visibleVersions = [
-                  ...normallyVisibleVersions,
-                  ...failedVersions.filter(
-                    (failedVersion) =>
-                      !normallyVisibleVersions.some(
-                        (visibleVersion) =>
-                          brandedDatabaseOptionId(visibleVersion) ===
-                          brandedDatabaseOptionId(failedVersion)
-                      )
-                  ),
-                ];
                 return (
                   <View
                     key={group.id}
@@ -821,248 +782,210 @@ export function DataSourcesScreenContent({
                         </Pressable>
                       </View>
                     ) : null}
-                    {group.versions.length > 1 ? (
-                      <Pressable
-                        onPress={() => onToggleBrandedDatabaseVersions?.(group.id)}
-                        className="rounded-xl px-3 py-2 mb-2 items-center border"
-                        style={{ borderColor: cardStyle.borderColor }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${expanded ? 'Hide' : 'Browse'} ${group.countryName} branded food database versions`}
-                        accessibilityState={{ expanded }}
-                      >
-                        <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                          {expanded ? 'Hide versions' : `Browse ${group.versions.length} versions`}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                    {expanded && hasManyAlternateVersions ? (
-                      <View className="mb-2">
-                        <TextInput
-                          value={versionFilter}
-                          onChangeText={(filter) =>
-                            onBrandedDatabaseVersionFilterChange?.(group.id, filter)
-                          }
-                          placeholder="Filter versions"
-                          placeholderTextColor={mutedColor}
-                          className="rounded-xl border px-3 py-2 text-sm mb-2"
-                          style={{
-                            borderColor: cardStyle.borderColor,
-                            backgroundColor: cardStyle.backgroundColor,
-                            color: titleColor,
-                          }}
-                          accessibilityLabel={`Filter ${group.countryName} branded food database versions`}
-                        />
-                        <View className="flex-row gap-2">
-                          <Pressable
-                            onPress={() =>
-                              onBrandedDatabaseVersionSortChange?.(
-                                group.id,
-                                versionSort === 'newest' ? 'oldest' : 'newest'
-                              )
-                            }
-                            className="rounded-xl px-3 py-2 flex-1 items-center border"
+                    <DatabaseVersionList
+                      kind="branded"
+                      versions={availableVersions}
+                      expanded={expanded}
+                      filter={versionFilter}
+                      sort={versionSort}
+                      showAll={showAllVersions}
+                      accessibilityName={`${group.countryName} branded food database versions`}
+                      collapsedItemCount={installed ? 0 : 1}
+                      alwaysVisibleVersions={failedVersions}
+                      borderColor={cardStyle.borderColor}
+                      backgroundColor={cardStyle.backgroundColor}
+                      textColor={labelColor}
+                      mutedColor={mutedColor}
+                      getKey={brandedDatabaseOptionId}
+                      getVersion={(database) => database.version}
+                      getUpdatedAt={(database) => database.updatedAt}
+                      getFoodCount={(database) => database.foodCount}
+                      onExpandedChange={() => onToggleBrandedDatabaseVersions?.(group.id)}
+                      onFilterChange={(filter) =>
+                        onBrandedDatabaseVersionFilterChange?.(group.id, filter)
+                      }
+                      onSortChange={(sort) => onBrandedDatabaseVersionSortChange?.(group.id, sort)}
+                      onShowAllChange={(showAll) =>
+                        onShowAllBrandedDatabaseVersionsChange?.(group.id, showAll)
+                      }
+                      renderVersion={(database) => {
+                        const installError =
+                          databaseInstallErrors[brandedDatabaseOptionId(database)];
+                        const isInstalling =
+                          installingDatabaseId === brandedDatabaseOptionId(database);
+                        let progressLabel =
+                          database.foodCount === undefined
+                            ? 'Exact food count unavailable'
+                            : `${database.foodCount.toLocaleString()} foods`;
+                        const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
+                        if (isInstalling)
+                          progressLabel = formatInstallProgressLabel(installProgress);
+                        const percentComplete = isInstalling
+                          ? progressPercent(installProgress)
+                          : null;
+                        const showActivity =
+                          isInstalling && showInstallActivityIndicator(installProgress);
+                        const progressDetail = formatInstallProgressDetail(installProgress);
+                        const downloadComplete =
+                          isInstalling && isDownloadComplete(installProgress);
+                        const isCancelling =
+                          isInstalling && installProgress?.stage === 'cancelling';
+                        return (
+                          <View
+                            className="border-t py-3"
                             style={{ borderColor: cardStyle.borderColor }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Sort ${group.countryName} branded food database versions ${versionSort === 'newest' ? 'oldest first' : 'newest first'}`}
                           >
-                            <Text className="text-xs font-semibold" style={{ color: labelColor }}>
-                              {versionSort === 'newest' ? 'Newest first' : 'Oldest first'}
+                            <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                              Version {database.version}
                             </Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() =>
-                              onShowAllBrandedDatabaseVersionsChange?.(group.id, !showAllVersions)
-                            }
-                            className="rounded-xl px-3 py-2 flex-1 items-center border"
-                            style={{ borderColor: cardStyle.borderColor }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${showAllVersions ? 'Show latest 5' : 'Show all'} ${group.countryName} branded food database versions`}
-                          >
-                            <Text className="text-xs font-semibold" style={{ color: labelColor }}>
-                              {showAllVersions ? 'Show latest 5' : 'Show all'}
-                            </Text>
-                          </Pressable>
-                        </View>
-                        <View
-                          accessible
-                          accessibilityLiveRegion="polite"
-                          accessibilityLabel={`${visibleVersions.length} of ${newestFilteredVersions.length} ${group.countryName} branded food database versions shown, sorted ${versionSort} first`}
-                        >
-                          <Text className="text-xs mt-2" style={{ color: mutedColor }}>
-                            Showing {visibleVersions.length} of {newestFilteredVersions.length} ·{' '}
-                            {versionSort === 'newest' ? 'Newest first' : 'Oldest first'}
-                          </Text>
-                        </View>
-                      </View>
-                    ) : null}
-                    {visibleVersions.map((database) => {
-                      const installError = databaseInstallErrors[brandedDatabaseOptionId(database)];
-                      const isInstalling =
-                        installingDatabaseId === brandedDatabaseOptionId(database);
-                      let progressLabel =
-                        database.foodCount === undefined
-                          ? 'Exact food count unavailable'
-                          : `${database.foodCount.toLocaleString()} foods`;
-                      const sizeLabel = formatBytes(database.sizeBytes ?? undefined);
-                      if (isInstalling) progressLabel = formatInstallProgressLabel(installProgress);
-                      const percentComplete = isInstalling
-                        ? progressPercent(installProgress)
-                        : null;
-                      const showActivity =
-                        isInstalling && showInstallActivityIndicator(installProgress);
-                      const progressDetail = formatInstallProgressDetail(installProgress);
-                      const downloadComplete = isInstalling && isDownloadComplete(installProgress);
-                      const isCancelling = isInstalling && installProgress?.stage === 'cancelling';
-                      return (
-                        <View
-                          key={`${database.id}:${database.version}`}
-                          className="border-t py-3"
-                          style={{ borderColor: cardStyle.borderColor }}
-                        >
-                          <Text className="text-sm font-semibold" style={{ color: titleColor }}>
-                            Version {database.version}
-                          </Text>
-                          <Text
-                            className="text-xs mt-1 mb-2"
-                            style={{ color: mutedColor }}
-                            accessibilityLiveRegion={isInstalling ? 'polite' : undefined}
-                          >
-                            {isInstalling
-                              ? progressLabel
-                              : [
-                                  database.updatedAt
-                                    ? `Released ${databaseReleaseDateFormatter.format(
-                                        new Date(database.updatedAt)
-                                      )}`
-                                    : null,
-                                  sizeLabel,
-                                  progressLabel,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                          </Text>
-                          {isInstalling ? (
-                            <View className="mb-3">
-                              {showActivity ? (
-                                <ActivityIndicator
-                                  size="small"
-                                  color="#10b981"
-                                  accessibilityLabel={`${group.countryName} ${progressLabel}, in progress`}
-                                />
-                              ) : null}
-                              {percentComplete !== null ? (
-                                <View
-                                  className="h-2 rounded-full overflow-hidden"
-                                  style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                                  accessibilityRole="progressbar"
-                                  accessibilityLabel={`${group.countryName} ${progressLabel.toLowerCase()} progress`}
-                                  accessibilityValue={{
-                                    min: 0,
-                                    max: 100,
-                                    ...(showActivity ? {} : { now: percentComplete }),
-                                    text: showActivity
-                                      ? `${progressDetail ?? progressLabel}, in progress`
-                                      : (progressDetail ?? progressLabel),
-                                  }}
-                                  testID={`install-progress-${database.id}`}
-                                >
-                                  <SmoothProgressFill percent={percentComplete} />
-                                </View>
-                              ) : null}
-                              {progressDetail ? (
-                                <Text className="text-xs mt-2" style={{ color: mutedColor }}>
-                                  {progressDetail}
-                                </Text>
-                              ) : null}
-                              {downloadComplete ? (
-                                <Text
-                                  className="text-xs mt-2"
-                                  style={{ color: mutedColor }}
-                                  accessibilityLabel="Download complete"
-                                >
-                                  ✓ Download complete
-                                </Text>
-                              ) : null}
-                              {showSlowInstallMessage ? (
-                                <Text className="text-xs mt-2" style={{ color: mutedColor }}>
-                                  Large databases can take a few minutes.
-                                </Text>
-                              ) : null}
-                            </View>
-                          ) : null}
-                          {isInstalling ? (
-                            <Pressable
-                              onPress={onCancelInstall}
-                              className="rounded-xl px-3 py-2 mb-2 items-center border"
-                              style={{ borderColor: cardStyle.borderColor }}
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                isCancelling
-                                  ? `Cancelling ${group.countryName} branded food database install`
-                                  : `Cancel ${group.countryName} branded food database install`
-                              }
+                            <Text
+                              className="text-xs mt-1 mb-2"
+                              style={{ color: mutedColor }}
+                              accessibilityLiveRegion={isInstalling ? 'polite' : undefined}
                             >
-                              <Text className="text-sm font-semibold" style={{ color: labelColor }}>
-                                {isCancelling ? 'Cancelling...' : 'Cancel'}
+                              {isInstalling
+                                ? progressLabel
+                                : [
+                                    database.updatedAt
+                                      ? `Released ${databaseReleaseDateFormatter.format(
+                                          new Date(database.updatedAt)
+                                        )}`
+                                      : null,
+                                    sizeLabel,
+                                    progressLabel,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </Text>
+                            {isInstalling ? (
+                              <View className="mb-3">
+                                {showActivity ? (
+                                  <ActivityIndicator
+                                    size="small"
+                                    color="#10b981"
+                                    accessibilityLabel={`${group.countryName} ${progressLabel}, in progress`}
+                                  />
+                                ) : null}
+                                {percentComplete !== null ? (
+                                  <View
+                                    className="h-2 rounded-full overflow-hidden"
+                                    style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                                    accessibilityRole="progressbar"
+                                    accessibilityLabel={`${group.countryName} ${progressLabel.toLowerCase()} progress`}
+                                    accessibilityValue={{
+                                      min: 0,
+                                      max: 100,
+                                      ...(showActivity ? {} : { now: percentComplete }),
+                                      text: showActivity
+                                        ? `${progressDetail ?? progressLabel}, in progress`
+                                        : (progressDetail ?? progressLabel),
+                                    }}
+                                    testID={`install-progress-${database.id}`}
+                                  >
+                                    <SmoothProgressFill percent={percentComplete} />
+                                  </View>
+                                ) : null}
+                                {progressDetail ? (
+                                  <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                                    {progressDetail}
+                                  </Text>
+                                ) : null}
+                                {downloadComplete ? (
+                                  <Text
+                                    className="text-xs mt-2"
+                                    style={{ color: mutedColor }}
+                                    accessibilityLabel="Download complete"
+                                  >
+                                    ✓ Download complete
+                                  </Text>
+                                ) : null}
+                                {showSlowInstallMessage ? (
+                                  <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                                    Large databases can take a few minutes.
+                                  </Text>
+                                ) : null}
+                              </View>
+                            ) : null}
+                            {isInstalling ? (
+                              <Pressable
+                                onPress={onCancelInstall}
+                                className="rounded-xl px-3 py-2 mb-2 items-center border"
+                                style={{ borderColor: cardStyle.borderColor }}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  isCancelling
+                                    ? `Cancelling ${group.countryName} branded food database install`
+                                    : `Cancel ${group.countryName} branded food database install`
+                                }
+                              >
+                                <Text
+                                  className="text-sm font-semibold"
+                                  style={{ color: labelColor }}
+                                >
+                                  {isCancelling ? 'Cancelling...' : 'Cancel'}
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                            <Pressable
+                              onPress={() => onInstallDatabase(database)}
+                              disabled={isInstalling || databaseMutationInFlight}
+                              className="rounded-xl px-3 py-2 items-center border"
+                              style={{
+                                borderColor: '#10b981',
+                                backgroundColor: isInstalling ? '#d1d5db' : '#059669',
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${database.version}`}
+                              accessibilityState={{
+                                disabled: isInstalling || databaseMutationInFlight,
+                              }}
+                            >
+                              <Text className="text-sm font-semibold text-white">
+                                {installed ? 'Use this version' : 'Download database'}
                               </Text>
                             </Pressable>
-                          ) : null}
-                          <Pressable
-                            onPress={() => onInstallDatabase(database)}
-                            disabled={isInstalling || databaseMutationInFlight}
-                            className="rounded-xl px-3 py-2 items-center border"
-                            style={{
-                              borderColor: '#10b981',
-                              backgroundColor: isInstalling ? '#d1d5db' : '#059669',
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${database.version}`}
-                            accessibilityState={{
-                              disabled: isInstalling || databaseMutationInFlight,
-                            }}
-                          >
-                            <Text className="text-sm font-semibold text-white">
-                              {installed ? 'Use this version' : 'Download database'}
-                            </Text>
-                          </Pressable>
-                          {installError ? (
-                            <View
-                              className="rounded-xl border px-3 py-3 mt-2"
-                              style={{
-                                borderColor: isDark ? '#f87171' : '#fecaca',
-                                backgroundColor: isDark ? '#450a0a' : '#fef2f2',
-                              }}
-                              accessibilityLiveRegion="assertive"
-                              accessibilityLabel={`${group.countryName} branded food database version ${database.version} install failed: ${installError}`}
-                              testID={`install-error-${database.id}-${database.version}`}
-                            >
-                              <Text className="text-sm font-semibold" style={{ color: '#dc2626' }}>
-                                {group.countryName} version {database.version} failed to install
-                              </Text>
-                              <Text className="text-sm mt-1 mb-2" style={{ color: '#dc2626' }}>
-                                {installError}
-                              </Text>
-                              <Pressable
-                                onPress={() => onInstallDatabase(database)}
-                                disabled={databaseMutationInFlight}
-                                className="rounded-xl px-3 py-2 self-start border"
-                                style={{ borderColor: '#dc2626' }}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Retry ${group.countryName} branded food database version ${database.version} install`}
-                                accessibilityState={{ disabled: databaseMutationInFlight }}
+                            {installError ? (
+                              <View
+                                className="rounded-xl border px-3 py-3 mt-2"
+                                style={{
+                                  borderColor: isDark ? '#f87171' : '#fecaca',
+                                  backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+                                }}
+                                accessibilityLiveRegion="assertive"
+                                accessibilityLabel={`${group.countryName} branded food database version ${database.version} install failed: ${installError}`}
+                                testID={`install-error-${database.id}-${database.version}`}
                               >
                                 <Text
                                   className="text-sm font-semibold"
                                   style={{ color: '#dc2626' }}
                                 >
-                                  Retry install
+                                  {group.countryName} version {database.version} failed to install
                                 </Text>
-                              </Pressable>
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })}
+                                <Text className="text-sm mt-1 mb-2" style={{ color: '#dc2626' }}>
+                                  {installError}
+                                </Text>
+                                <Pressable
+                                  onPress={() => onInstallDatabase(database)}
+                                  disabled={databaseMutationInFlight}
+                                  className="rounded-xl px-3 py-2 self-start border"
+                                  style={{ borderColor: '#dc2626' }}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Retry ${group.countryName} branded food database version ${database.version} install`}
+                                  accessibilityState={{ disabled: databaseMutationInFlight }}
+                                >
+                                  <Text
+                                    className="text-sm font-semibold"
+                                    style={{ color: '#dc2626' }}
+                                  >
+                                    Retry install
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            ) : null}
+                          </View>
+                        );
+                      }}
+                    />
                   </View>
                 );
               })}
@@ -1210,6 +1133,9 @@ export function DataSourcesScreen({
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [showSeedVersions, setShowSeedVersions] = useState(false);
+  const [seedVersionFilter, setSeedVersionFilter] = useState('');
+  const [seedVersionSort, setSeedVersionSort] = useState<DatabaseVersionSort>('newest');
+  const [showAllSeedVersions, setShowAllSeedVersions] = useState(false);
   const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>([]);
   const [brandedDatabaseVersionFilters, setBrandedDatabaseVersionFilters] = useState<
     Record<string, string>
@@ -1421,6 +1347,9 @@ export function DataSourcesScreen({
       seedVersions={seedVersions}
       latestVerifiedSeedVersionId={latestVerifiedSeedVersionId}
       selectedSeedVersionId={selectedSeedVersionId}
+      seedVersionFilter={seedVersionFilter}
+      seedVersionSort={seedVersionSort}
+      showAllSeedVersions={showAllSeedVersions}
       expandedBrandedDatabaseIds={expandedBrandedDatabaseIds}
       brandedDatabaseVersionFilters={brandedDatabaseVersionFilters}
       brandedDatabaseVersionSorts={brandedDatabaseVersionSorts}
@@ -1478,6 +1407,9 @@ export function DataSourcesScreen({
           }
         })();
       }}
+      onSeedVersionFilterChange={setSeedVersionFilter}
+      onSeedVersionSortChange={setSeedVersionSort}
+      onShowAllSeedVersionsChange={setShowAllSeedVersions}
       onShowAllDatabasesChange={setShowAllDatabases}
       onShowSeedVersionsChange={setShowSeedVersions}
     />

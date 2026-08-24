@@ -14,6 +14,7 @@ import {
 } from '../DataSourcesScreen';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import type { BrandedFoodDatabaseManifestItem } from '@/services/food-database';
+import { DatabaseVersionList } from '../DatabaseVersionList';
 
 jest.mock('@/hooks/useResolvedTheme', () => ({
   useResolvedTheme: () => ({ isDark: false }),
@@ -415,6 +416,90 @@ describe('DataSourcesScreen', () => {
         | undefined
     )?.onPress?.();
     expect(onShowSeedVersionsChange).toHaveBeenCalledWith(true);
+  });
+
+  it('filters, sorts, and paginates seeded releases through the shared version list', () => {
+    const versions = Array.from({ length: 7 }, (_, index) => {
+      const release = index + 1;
+      return {
+        versionId: `2.0.${release}+2026080${release}T080000Z`,
+        semver: `2.0.${release}`,
+        compatibility: 'compatible' as const,
+        runAt: `2026-08-0${release}T08:00:00.000Z`,
+        verified: true,
+        releaseTag: `food-seed-v2.0.${release}`,
+        compression: {
+          codec: 'gzip' as const,
+          mediaType: 'application/gzip',
+          fileExtension: '.gz',
+        },
+        assets: {
+          generic: `https://example.com/2.0.${release}.json.gz`,
+          brandedTemplate: 'https://example.com/foods-{country}.json.gz',
+          manifest: `https://example.com/2.0.${release}-manifest.json`,
+          sha256: 'e'.repeat(64),
+        },
+      };
+    });
+    const onFilterChange = jest.fn();
+    const onSortChange = jest.fn();
+    const onShowAllChange = jest.fn();
+    const baseProps = {
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      seedVersions: versions,
+      showSeedVersions: true,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+      onSeedVersionFilterChange: onFilterChange,
+      onSeedVersionSortChange: onSortChange,
+      onShowAllSeedVersionsChange: onShowAllChange,
+    };
+    const cappedScreen = DataSourcesScreenContent(baseProps);
+    const cappedText = normaliseText(collectText(cappedScreen).join(' '));
+
+    expect(cappedText).toContain('Version 2.0.7');
+    expect(cappedText).toContain('Version 2.0.3');
+    expect(cappedText).not.toContain('Version 2.0.2');
+    expect(
+      findByAccessibilityLabel(cappedScreen, '5 of 7 seed versions shown, sorted newest first')
+    ).toBeTruthy();
+
+    (
+      findByAccessibilityLabel(cappedScreen, 'Filter seed versions')?.props as {
+        onChangeText: (filter: string) => void;
+      }
+    ).onChangeText('2.0.1');
+    expect(onFilterChange).toHaveBeenCalledWith('2.0.1');
+
+    (
+      findByAccessibilityLabel(cappedScreen, 'Sort seed versions oldest first')?.props as {
+        onPress: () => void;
+      }
+    ).onPress();
+    expect(onSortChange).toHaveBeenCalledWith('oldest');
+
+    (
+      findByAccessibilityLabel(cappedScreen, 'Show all seed versions')?.props as {
+        onPress: () => void;
+      }
+    ).onPress();
+    expect(onShowAllChange).toHaveBeenCalledWith(true);
+
+    const filteredScreen = DataSourcesScreenContent({
+      ...baseProps,
+      seedVersionFilter: '2.0.1',
+    });
+    const filteredText = normaliseText(collectText(filteredScreen).join(' '));
+    expect(filteredText).toContain('Version 2.0.1');
+    expect(filteredText).not.toContain('Version 2.0.7');
   });
 
   it('orders the branded database matching the user country first', () => {
@@ -1200,6 +1285,8 @@ describe('DataSourcesScreen', () => {
 });
 
 function collectText(node: unknown): string[] {
+  const expandedNode = expandDatabaseVersionList(node);
+  if (expandedNode !== node) return collectText(expandedNode);
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (!React.isValidElement(node)) {
     if (Array.isArray(node)) return node.flatMap(collectText);
@@ -1215,6 +1302,8 @@ function normaliseText(text: string): string {
 }
 
 function findByAccessibilityLabel(node: unknown, label: string): React.ReactElement | null {
+  const expandedNode = expandDatabaseVersionList(node);
+  if (expandedNode !== node) return findByAccessibilityLabel(expandedNode, label);
   if (!React.isValidElement(node)) {
     if (Array.isArray(node)) {
       for (const child of node) {
@@ -1231,6 +1320,8 @@ function findByAccessibilityLabel(node: unknown, label: string): React.ReactElem
 }
 
 function findAllByTestID(node: unknown, testID: string): React.ReactElement[] {
+  const expandedNode = expandDatabaseVersionList(node);
+  if (expandedNode !== node) return findAllByTestID(expandedNode, testID);
   if (!React.isValidElement(node)) {
     return Array.isArray(node) ? node.flatMap((child) => findAllByTestID(child, testID)) : [];
   }
@@ -1239,6 +1330,8 @@ function findAllByTestID(node: unknown, testID: string): React.ReactElement[] {
 }
 
 function findByTestID(node: unknown, testID: string): React.ReactElement | null {
+  const expandedNode = expandDatabaseVersionList(node);
+  if (expandedNode !== node) return findByTestID(expandedNode, testID);
   if (!React.isValidElement(node)) {
     if (Array.isArray(node)) {
       for (const child of node) {
@@ -1252,4 +1345,9 @@ function findByTestID(node: unknown, testID: string): React.ReactElement | null 
   const props = node.props as { testID?: string; children?: unknown };
   if (props.testID === testID) return node;
   return findByTestID(props.children, testID);
+}
+
+function expandDatabaseVersionList(node: unknown): unknown {
+  if (!React.isValidElement(node) || node.type !== DatabaseVersionList) return node;
+  return DatabaseVersionList(node.props as never);
 }
