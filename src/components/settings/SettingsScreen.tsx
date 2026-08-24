@@ -49,9 +49,12 @@ import type { MacroTargetMode, Target } from '@/types';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
 import { formatManualHealthSyncResult } from '@/utils/healthSyncStatus';
 import { localDateString } from '@/utils/date';
-import { MEAL_TYPES } from '@/eatAgain';
 import { MEAL_LABELS } from '@/components/diary/diaryScreenConstants';
-import { isValidMealTypeTimeBucket, type MealTypeTimeBucket } from '@/utils/mealTypeTimeBuckets';
+import {
+  findMealTypeTimeBucketOverlaps,
+  isValidMealTypeTimeBucket,
+  type MealTypeTimeBucket,
+} from '@/utils/mealTypeTimeBuckets';
 import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
 import {
   GoogleDriveSyncService,
@@ -289,6 +292,10 @@ export function SettingsScreen() {
   const selectedFoodCountryLabel = getFoodCountryPreferenceLabel(preferences.countryCode);
   const [mealBucketDrafts, setMealBucketDrafts] = useState<MealTypeTimeBucket[] | null>(null);
   const displayedMealBuckets = mealBucketDrafts ?? preferences.mealTypeTimeBuckets;
+  const mealBucketOverlaps = findMealTypeTimeBucketOverlaps(displayedMealBuckets);
+  const mealBucketRangesValid = displayedMealBuckets.every(isValidMealTypeTimeBucket);
+  const mealBucketSaveDisabled = !mealBucketRangesValid || mealBucketOverlaps.length > 0;
+  const [mealBucketSaveMessage, setMealBucketSaveMessage] = useState<string | null>(null);
 
   const storedReminderTime = parseStoredReminderTime(preferences.mealReminderTime);
   const [reminderEnabled, setReminderEnabled] = useState(false);
@@ -524,24 +531,19 @@ export function SettingsScreen() {
     }
   }
 
-  function updateMealBucketDraft(
-    index: number,
-    update: Partial<MealTypeTimeBucket>
-  ): MealTypeTimeBucket[] {
+  function updateMealBucketDraft(index: number, update: Partial<MealTypeTimeBucket>) {
     const next = displayedMealBuckets.map((bucket, bucketIndex) =>
       bucketIndex === index ? { ...bucket, ...update } : bucket
     );
     setMealBucketDrafts(next);
-    return next;
+    setMealBucketSaveMessage(null);
   }
 
-  function saveMealBuckets(buckets = displayedMealBuckets) {
-    if (!buckets.every(isValidMealTypeTimeBucket)) {
-      Alert.alert('Invalid time range', 'Use 24-hour times and make the end later than the start.');
-      return;
-    }
-    setMealTypeTimeBuckets(buckets);
+  function saveMealBuckets() {
+    if (mealBucketSaveDisabled) return;
+    setMealTypeTimeBuckets(displayedMealBuckets);
     setMealBucketDrafts(null);
+    setMealBucketSaveMessage('Meal times saved.');
   }
 
   const handleExport = useCallback(async () => {
@@ -832,7 +834,7 @@ export function SettingsScreen() {
         setDriveSyncing(false);
       }
     },
-    [driveStatus.lastSyncedAt, handleGoogleSignIn]
+    [driveStatus.lastSyncedAt, handleGoogleSignIn, setDriveDiffVisible]
   );
 
   const handleDriveConflictResolution = useCallback(
@@ -952,7 +954,7 @@ export function SettingsScreen() {
     } finally {
       setDriveRemoving(false);
     }
-  }, []);
+  }, [setDriveDiffVisible]);
 
   const confirmDriveRemoval = useCallback(() => {
     confirmGoogleDriveRemoval(() => {
@@ -1460,8 +1462,7 @@ export function SettingsScreen() {
             Automatic meal type
           </Text>
           <Text className="text-xs text-gray-400 mb-3">
-            New entries use the first matching local-time range. Times outside these ranges use
-            Snacks.
+            Set one local-time range for each meal category. Times outside these ranges use Snacks.
           </Text>
           {displayedMealBuckets.map((bucket, index) => (
             <View
@@ -1469,6 +1470,9 @@ export function SettingsScreen() {
               className={index > 0 ? 'border-t pt-3 mt-3' : ''}
               style={index > 0 ? { borderColor: cardStyle.borderColor } : undefined}
             >
+              <Text className="text-sm font-semibold mb-2" style={labelStyle}>
+                {MEAL_LABELS[bucket.mealType]}
+              </Text>
               <View className="flex-row items-center mb-2">
                 <TextInput
                   className="rounded-xl px-3 py-2 flex-1 text-center"
@@ -1493,43 +1497,50 @@ export function SettingsScreen() {
                   keyboardType="numbers-and-punctuation"
                   accessibilityLabel={`Meal range ${index + 1} end time`}
                 />
-                <Pressable
-                  onPress={() => saveMealBuckets()}
-                  className="bg-emerald-500 rounded-xl px-3 py-2 ml-2"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Save meal range ${index + 1}`}
-                >
-                  <Text className="text-white font-semibold">Save</Text>
-                </Pressable>
-              </View>
-              <View className="flex-row">
-                {MEAL_TYPES.map((mealType, mealIndex) => {
-                  const selected = bucket.mealType === mealType;
-                  return (
-                    <Pressable
-                      key={mealType}
-                      onPress={() => {
-                        const next = updateMealBucketDraft(index, { mealType });
-                        saveMealBuckets(next);
-                      }}
-                      className={`flex-1 rounded-lg py-2 items-center${mealIndex > 0 ? ' ml-1.5' : ''}`}
-                      style={{ backgroundColor: selected ? '#10b981' : inputStyle.backgroundColor }}
-                      accessibilityRole="button"
-                      accessibilityState={{ checked: selected }}
-                      accessibilityLabel={`Meal range ${index + 1} ${MEAL_LABELS[mealType]}`}
-                    >
-                      <Text
-                        className="text-xs font-semibold"
-                        style={{ color: selected ? '#ffffff' : inputStyle.color }}
-                      >
-                        {MEAL_LABELS[mealType]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
               </View>
             </View>
           ))}
+          {!mealBucketRangesValid ? (
+            <Text
+              className="text-sm text-red-600 dark:text-red-400 mb-3"
+              accessibilityRole="alert"
+              testID="meal-time-range-error"
+            >
+              Use 24-hour times and make each end later than its start.
+            </Text>
+          ) : null}
+          {mealBucketOverlaps.map(({ firstIndex, secondIndex }) => (
+            <Text
+              key={`${firstIndex}-${secondIndex}`}
+              className="text-sm text-red-600 dark:text-red-400 mb-3"
+              accessibilityRole="alert"
+              testID="meal-time-overlap-error"
+            >
+              {MEAL_LABELS[displayedMealBuckets[firstIndex].mealType]} and{' '}
+              {MEAL_LABELS[displayedMealBuckets[secondIndex].mealType]} overlap. Adjust one of these
+              time ranges.
+            </Text>
+          ))}
+          {mealBucketSaveMessage ? (
+            <Text
+              className="text-sm text-emerald-600 dark:text-emerald-400 mb-3"
+              accessibilityLiveRegion="polite"
+              testID="meal-time-save-feedback"
+            >
+              {mealBucketSaveMessage}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={saveMealBuckets}
+            disabled={mealBucketSaveDisabled}
+            className="bg-emerald-500 rounded-xl py-3 px-5 items-center"
+            style={mealBucketSaveDisabled ? { opacity: 0.5 } : undefined}
+            accessibilityRole="button"
+            accessibilityLabel="Save automatic meal times"
+            accessibilityState={{ disabled: mealBucketSaveDisabled }}
+          >
+            <Text className="text-white font-semibold">Save meal times</Text>
+          </Pressable>
         </View>
 
         {Platform.OS !== 'web' && (

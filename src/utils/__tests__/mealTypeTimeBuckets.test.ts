@@ -1,5 +1,6 @@
 import {
   DEFAULT_MEAL_TYPE_TIME_BUCKETS,
+  findMealTypeTimeBucketOverlaps,
   mealTypeForTime,
   normalizeMealTypeTimeBuckets,
 } from '../mealTypeTimeBuckets';
@@ -31,5 +32,31 @@ describe('normalizeMealTypeTimeBuckets', () => {
     expect(
       normalizeMealTypeTimeBuckets([{ startTime: '18:00', endTime: '17:00', mealType: 'dinner' }])
     ).toEqual(DEFAULT_MEAL_TYPE_TIME_BUCKETS);
+  });
+});
+
+describe('findMealTypeTimeBucketOverlaps', () => {
+  it('reports every pair of overlapping valid ranges', () => {
+    expect(
+      findMealTypeTimeBucketOverlaps([
+        { startTime: '06:00', endTime: '11:00', mealType: 'breakfast' },
+        { startTime: '10:00', endTime: '13:00', mealType: 'lunch' },
+        { startTime: '10:30', endTime: '12:00', mealType: 'dinner' },
+      ])
+    ).toEqual([
+      { firstIndex: 0, secondIndex: 1 },
+      { firstIndex: 0, secondIndex: 2 },
+      { firstIndex: 1, secondIndex: 2 },
+    ]);
+  });
+
+  it('allows adjacent ranges and ignores invalid drafts', () => {
+    expect(
+      findMealTypeTimeBucketOverlaps([
+        { startTime: '06:00', endTime: '10:00', mealType: 'breakfast' },
+        { startTime: '10:00', endTime: '14:00', mealType: 'lunch' },
+        { startTime: 'not a time', endTime: '18:00', mealType: 'dinner' },
+      ])
+    ).toEqual([]);
   });
 });
