@@ -6,6 +6,11 @@ export interface MealTypeTimeBucket {
   mealType: MealType;
 }
 
+export interface MealTypeTimeBucketOverlap {
+  firstIndex: number;
+  secondIndex: number;
+}
+
 export const DEFAULT_MEAL_TYPE_TIME_BUCKETS: MealTypeTimeBucket[] = [
   { startTime: '00:00', endTime: '10:00', mealType: 'breakfast' },
   { startTime: '10:00', endTime: '14:00', mealType: 'lunch' },
@@ -34,6 +39,28 @@ export function normalizeMealTypeTimeBuckets(value: unknown): MealTypeTimeBucket
     return DEFAULT_MEAL_TYPE_TIME_BUCKETS.map((bucket) => ({ ...bucket }));
   }
   return value.map((bucket) => ({ ...bucket }));
+}
+
+export function findMealTypeTimeBucketOverlaps(
+  buckets: readonly MealTypeTimeBucket[]
+): MealTypeTimeBucketOverlap[] {
+  const overlaps: MealTypeTimeBucketOverlap[] = [];
+
+  for (let firstIndex = 0; firstIndex < buckets.length; firstIndex += 1) {
+    const first = buckets[firstIndex];
+    if (!isValidMealTypeTimeBucket(first)) continue;
+
+    for (let secondIndex = firstIndex + 1; secondIndex < buckets.length; secondIndex += 1) {
+      const second = buckets[secondIndex];
+      if (!isValidMealTypeTimeBucket(second)) continue;
+
+      if (first.startTime < second.endTime && second.startTime < first.endTime) {
+        overlaps.push({ firstIndex, secondIndex });
+      }
+    }
+  }
+
+  return overlaps;
 }
 
 export function mealTypeForTime(

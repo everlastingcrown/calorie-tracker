@@ -8,7 +8,7 @@ function localDate(offsetDays: number): string {
 }
 
 test.describe('Settings preferences', () => {
-  test('edits and persists automatic meal-type ranges', async ({ page }) => {
+  test('validates and persists automatic meal-type ranges with save feedback', async ({ page }) => {
     await page.goto('/');
     await page
       .getByRole('tab', { name: /settings/i })
@@ -16,8 +16,16 @@ test.describe('Settings preferences', () => {
       .click();
 
     await page.getByRole('textbox', { name: /meal range 1 start time/i }).fill('06:30');
+    await page.getByRole('textbox', { name: /meal range 1 end time/i }).fill('10:30');
+
+    const saveButton = page.getByRole('button', { name: /save automatic meal times/i });
+    await expect(page.getByText(/Breakfast and Lunch overlap/i)).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+
     await page.getByRole('textbox', { name: /meal range 1 end time/i }).fill('09:30');
-    await page.getByRole('button', { name: /meal range 1 lunch/i }).click();
+    await expect(page.getByText(/overlap/i)).toHaveCount(0);
+    await saveButton.click();
+    await expect(page.getByText('Meal times saved.')).toBeVisible();
     await page.reload();
 
     await expect(page.getByRole('textbox', { name: /meal range 1 start time/i })).toHaveValue(
@@ -26,10 +34,33 @@ test.describe('Settings preferences', () => {
     await expect(page.getByRole('textbox', { name: /meal range 1 end time/i })).toHaveValue(
       '09:30'
     );
-    await expect(page.getByRole('button', { name: /meal range 1 lunch/i })).toHaveCSS(
-      'background-color',
-      'rgb(16, 185, 129)'
-    );
+    await expect(
+      page.getByTestId('settings-meal-type-defaults-card').getByText('Breakfast', { exact: true })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /meal range 1 lunch/i })).toHaveCount(0);
+  });
+
+  test('meal-time settings fit the smallest phone width in another locale', async ({ browser }) => {
+    const context = await browser.newContext({
+      locale: 'de-DE',
+      viewport: { width: 320, height: 640 },
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    const card = page.getByTestId('settings-meal-type-defaults-card');
+    await expect(card).toBeVisible();
+    const cardBox = await card.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(cardBox!.x).toBeGreaterThanOrEqual(0);
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(320);
+    await expect(page.getByRole('button', { name: /save automatic meal times/i })).toBeEnabled();
+
+    await context.close();
   });
 
   test('groups settings into clear sections without duplicate data source links', async ({
