@@ -2,12 +2,36 @@ const { describe, expect, it, jest } = require('@jest/globals');
 
 const { createPlayPublisher, resolveVersion, rolloutRelease } = require('../playPublisher');
 
-function mockApi(tracks, uploadVersionCode = 10020031) {
+function mockApi(
+  tracks,
+  uploadVersionCode = 10020031,
+  { appStatus = 'published', draftErrorPhase = 'commit' } = {}
+) {
   let editNumber = 0;
+  let lastUpdatedTrack;
+  const draftAppError = () => ({
+    response: {
+      status: 400,
+      data: {
+        error: {
+          message: 'Only releases with status draft may be created on draft app.',
+        },
+      },
+    },
+  });
   const api = {
     edits: {
       insert: jest.fn(async () => ({ data: { id: `edit-${++editNumber}` } })),
-      commit: jest.fn(async () => ({ data: {} })),
+      commit: jest.fn(async () => {
+        if (
+          appStatus === 'draft' &&
+          draftErrorPhase === 'commit' &&
+          tracks[lastUpdatedTrack]?.releases.some((candidate) => candidate.status !== 'draft')
+        ) {
+          throw draftAppError();
+        }
+        return { data: {} };
+      }),
       delete: jest.fn(async () => ({ data: {} })),
       bundles: {
         upload: jest.fn(async () => ({ data: { versionCode: uploadVersionCode } })),
@@ -15,7 +39,15 @@ function mockApi(tracks, uploadVersionCode = 10020031) {
       tracks: {
         get: jest.fn(async ({ track }) => ({ data: tracks[track] ?? { track, releases: [] } })),
         update: jest.fn(async ({ track, requestBody }) => {
+          if (
+            appStatus === 'draft' &&
+            draftErrorPhase === 'update' &&
+            requestBody.releases.some((candidate) => candidate.status !== 'draft')
+          ) {
+            throw draftAppError();
+          }
           tracks[track] = requestBody;
+          lastUpdatedTrack = track;
           return { data: requestBody };
         }),
       },
@@ -58,6 +90,52 @@ describe('Play Publisher', () => {
     await publisher.uploadCandidate({ bundlePath, version: '1.2.3', versionCode });
 
     expect(tracks.internal.releases[0]).toEqual(release);
+  });
+
+  it.each(['update', 'commit'])(
+    'uploads internal and promotes closed when a draft app rejects during %s',
+    async (draftErrorPhase) => {
+      const tracks = { internal: { track: 'internal', releases: [] } };
+      const api = mockApi(tracks, versionCode, { appStatus: 'draft', draftErrorPhase });
+      const publisher = createPlayPublisher(api);
+
+      const uploaded = await publisher.uploadCandidate({
+        bundlePath,
+        version: '1.2.3',
+        versionCode,
+      });
+      const promoted = await publisher.promote({ action: 'promote_closed', versionCode });
+
+      expect(uploaded.releaseStatus).toBe('draft');
+      expect(promoted.releaseStatus).toBe('draft');
+      expect(tracks.internal.releases[0]).toMatchObject({
+        status: 'draft',
+        versionCodes: [String(versionCode)],
+      });
+      expect(tracks.alpha.releases[0]).toMatchObject({
+        status: 'draft',
+        versionCodes: [String(versionCode)],
+      });
+      expect(api.edits.commit).toHaveBeenCalledTimes(draftErrorPhase === 'commit' ? 4 : 2);
+    }
+  );
+
+  it.each([
+    ['promote_open', 'alpha', 'beta'],
+    ['promote_production_full', 'beta', 'production'],
+  ])('rejects %s with an actionable error for a draft app', async (action, source, destination) => {
+    const api = mockApi(
+      { [source]: { track: source, releases: [{ ...release, status: 'draft' }] } },
+      versionCode,
+      { appStatus: 'draft' }
+    );
+    const publisher = createPlayPublisher(api);
+
+    await expect(publisher.promote({ action, versionCode })).rejects.toThrow(
+      `Cannot publish to ${destination} while the app is in draft status; graduate the app out of draft before retrying.`
+    );
+    expect(api.edits.commit).toHaveBeenCalledTimes(1);
+    expect(api.edits.delete).toHaveBeenCalledTimes(1);
   });
 
   it('replaces a previous internal release with a newer candidate', async () => {

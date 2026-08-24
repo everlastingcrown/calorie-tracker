@@ -120,6 +120,14 @@ A stale Play edit is rejected rather than retried against changed state. All
 candidate uploads and promotions share one application-wide GitHub Actions
 concurrency group.
 
+While the Play application itself is still in draft status, Google accepts only
+draft releases. The publisher detects that API response and retries `internal`
+and `alpha` writes as draft releases so the pre-review setup can continue. It
+does not apply that fallback to `beta` or `production`; those actions fail with
+an error directing the maintainer to graduate the application first. Once the
+application is no longer in draft, every action retains its normal completed or
+staged release status.
+
 ## One-time GitHub environment setup
 
 Create these GitHub Environments:
