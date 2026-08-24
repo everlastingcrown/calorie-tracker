@@ -101,7 +101,15 @@ function isValidPortablePreference(
   if (key === 'hiddenDiarySections') {
     try {
       const sections: unknown = JSON.parse(value);
-      const allowedSections = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'exercise']);
+      const allowedSections = new Set([
+        'saved_meals',
+        'quick_add_foods',
+        'breakfast',
+        'lunch',
+        'dinner',
+        'snack',
+        'exercise',
+      ]);
       return (
         Array.isArray(sections) &&
         sections.every((section) => typeof section === 'string' && allowedSections.has(section))

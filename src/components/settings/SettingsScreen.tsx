@@ -1422,6 +1422,8 @@ export function SettingsScreen() {
           </Text>
           {(
             [
+              ['saved_meals', 'Saved Meals'],
+              ['quick_add_foods', 'Quick Add'],
               ['breakfast', 'Breakfast'],
               ['lunch', 'Lunch'],
               ['dinner', 'Dinner'],

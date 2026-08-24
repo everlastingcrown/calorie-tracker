@@ -244,9 +244,19 @@ test.describe('Settings preferences', () => {
       .first()
       .click();
 
-    for (const label of ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Exercise']) {
+    for (const label of [
+      'Saved Meals',
+      'Quick Add',
+      'Breakfast',
+      'Lunch',
+      'Dinner',
+      'Snacks',
+      'Exercise',
+    ]) {
       await expect(page.getByLabel(`Show ${label} in diary`)).toBeChecked();
     }
+    await page.getByLabel('Show Saved Meals in diary').click();
+    await page.getByLabel('Show Quick Add in diary').click();
     await page.getByLabel('Show Lunch in diary').click();
     await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
@@ -254,10 +264,28 @@ test.describe('Settings preferences', () => {
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
     await expect(page.getByTestId('exercise-section')).toHaveCount(0);
+    await expect(page.getByTestId('quick-add-saved-meals-category')).toHaveCount(0);
+    await expect(page.getByTestId('quick-add-food-strip')).toHaveCount(0);
     await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
+
+    const addButton = page.getByRole('button', { name: /add food to diary/i });
+    const addBox = await addButton.boundingBox();
+    expect(addBox).not.toBeNull();
+    await page.mouse.move(addBox!.x + addBox!.width / 2, addBox!.y + addBox!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await expect(page.getByRole('button', { name: /^quick add calories$/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^templates$/i })).toHaveCount(0);
+    await page.mouse.up();
+
+    await page.getByLabel('More actions for Breakfast').click();
+    await expect(page.getByLabel('Quick add calories to Breakfast')).toHaveCount(0);
+    await expect(page.getByLabel('Breakfast templates')).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
     await expect(page.getByTestId('exercise-section')).toHaveCount(0);
+    await expect(page.getByTestId('quick-add-saved-meals-category')).toHaveCount(0);
+    await expect(page.getByTestId('quick-add-food-strip')).toHaveCount(0);
     await expect(page.getByLabel('Repeat this meal')).toHaveCount(0);
 
     await page
@@ -266,7 +294,11 @@ test.describe('Settings preferences', () => {
       .click();
     await expect(page.getByLabel('Show Lunch in diary')).not.toBeChecked();
     await expect(page.getByLabel('Show Exercise in diary')).not.toBeChecked();
+    await expect(page.getByLabel('Show Saved Meals in diary')).not.toBeChecked();
+    await expect(page.getByLabel('Show Quick Add in diary')).not.toBeChecked();
     await expect(page.getByLabel('Show Eat Again suggestions')).not.toBeChecked();
+    await page.getByLabel('Show Saved Meals in diary').click();
+    await page.getByLabel('Show Quick Add in diary').click();
     await page.getByLabel('Show Lunch in diary').click();
     await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
@@ -274,6 +306,8 @@ test.describe('Settings preferences', () => {
 
     await expect(page.getByTestId('meal-section-lunch')).toBeVisible();
     await expect(page.getByTestId('exercise-section')).toBeVisible();
+    await expect(page.getByTestId('quick-add-saved-meals-category')).toBeVisible();
+    await expect(page.getByTestId('quick-add-food-strip')).toBeVisible();
     await expect(page.getByLabel('Repeat this meal')).toBeVisible();
   });
 

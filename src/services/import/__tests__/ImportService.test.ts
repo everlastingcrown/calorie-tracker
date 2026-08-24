@@ -541,6 +541,23 @@ describe('ImportService', () => {
       }
     });
 
+    it('restores Saved Meals and Quick Add diary visibility preferences', () => {
+      const hiddenDiarySections = JSON.stringify(['saved_meals', 'quick_add_foods']);
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          appPreferences: { hiddenDiarySections },
+        })
+      );
+
+      service.importData(raw, 'overwrite');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['hiddenDiarySections', hiddenDiarySections, expect.any(String)]
+      );
+    });
+
     it('clears a legacy provider backup preference to the all-sources default', () => {
       const raw = service.parse(
         JSON.stringify({
