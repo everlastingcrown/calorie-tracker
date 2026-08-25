@@ -26,6 +26,7 @@ async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
 
 test.describe('Nutrition breakdown', () => {
   test('shows a compact daily macro summary and per-meal macros', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
 
     await page
@@ -44,10 +45,16 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();
-    await expect(page.getByText('20g').first()).toBeVisible();
-    await expect(page.getByLabel(/protein, 20 grams, 28%, 30% target/i)).toBeVisible();
+    await expect(page.getByText('28 / 30%').first()).toBeVisible();
+    await expect(page.getByLabel(/protein, 28 percent current, 30 percent target/i)).toBeVisible();
+    await expect(page.getByTestId('diary-macro-protein-progress')).toBeVisible();
     await expect(page.getByText(/P 20g .* C 30g .* F 10g/).first()).toBeVisible();
     await expect(page.getByTestId('diary-macro-details').getByText(/7-day avg/i)).toHaveCount(0);
+
+    const summaryBox = await page.getByTestId('diary-macro-target-summary').boundingBox();
+    expect(summaryBox).not.toBeNull();
+    expect(summaryBox!.x + summaryBox!.width).toBeLessThanOrEqual(320);
+    expect((await page.getByTestId('diary-summary-swipe-area').boundingBox())?.height).toBe(80);
   });
 
   test('labels quick-added calories as unknown macro data', async ({ page }) => {
