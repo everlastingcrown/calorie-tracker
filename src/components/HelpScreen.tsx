@@ -1,82 +1,223 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 
+export type HelpRoute =
+  | '/'
+  | '/history'
+  | '/settings'
+  | '/settings/data-sources'
+  | '/settings/diary-export';
+
 interface HelpScreenProps {
   onBack?: () => void;
+  onNavigate?: (route: HelpRoute) => void;
 }
 
-interface HelpSection {
+export interface HelpEntry {
+  feature: string;
   title: string;
   description: string;
-  steps?: string[];
+  action?: { label: string; route: HelpRoute };
 }
 
-const HELP_SECTIONS: HelpSection[] = [
+export interface HelpCategory {
+  id: 'diary' | 'foods' | 'goals' | 'sync-data' | 'settings-privacy';
+  title: string;
+  summary: string;
+  entries: HelpEntry[];
+}
+
+export const HELP_CATEGORIES: HelpCategory[] = [
   {
-    title: 'How Calorie Tracker works',
-    description:
-      'Your daily diary compares food energy with your calorie target. Exercise calories are added back to the amount remaining. Your diary, custom foods, targets, and preferences stay on this device unless you export a backup or enable a sync service.',
-  },
-  {
-    title: 'Log food and drinks',
-    description:
-      'Use the Diary for meals you eat today or on another date. Food entries include energy and, when available, protein, carbohydrates, and fat.',
-    steps: [
-      'Open Diary and choose Breakfast, Lunch, Dinner, or Snacks.',
-      'Search the food library, scan a product barcode, or choose Quick add for an energy-only entry.',
-      'Choose the serving and amount, then add it to the diary. Tap an existing entry to edit or remove it.',
+    id: 'diary',
+    title: 'Diary',
+    summary: 'Log food and exercise, repeat meals, and move between days.',
+    entries: [
+      {
+        feature: 'food-logging',
+        title: 'Log food and drinks',
+        description:
+          'Choose a meal, then search, scan a barcode, create a food, or use Quick Add for calories without full nutrition details. Tap a logged item to edit or delete it.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'quick-add-shortcuts',
+        title: 'Quick Add shortcuts',
+        description:
+          'The Diary Quick Add row logs recent and favourite foods with their last serving in one tap. Choose the destination meal before logging.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'saved-meals',
+        title: 'Saved Meals',
+        description:
+          'Save a reusable group of foods, adjust its servings, and log the whole meal from the Saved Meals area.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'eat-again',
+        title: 'Eat Again',
+        description:
+          'Repeat a recent meal from the add menu or an empty diary category, with a chance to change quantities and the destination meal.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'exercise',
+        title: 'Exercise and remaining calories',
+        description:
+          'Add calories burned from the Diary add menu. Exercise increases the amount remaining for that day; connected health data can add burn entries too.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'diary-navigation',
+        title: 'Dates and diary sections',
+        description:
+          'Use the date controls to review another day. Meal sections and Quick Add can be collapsed, and those choices are remembered.',
+        action: { label: 'Open Diary', route: '/' },
+      },
     ],
   },
   {
-    title: 'Repeat common meals',
-    description:
-      'Recent foods, favourites, suggestions, and meal templates reduce repeated typing. Meal templates save a group of foods and their serving amounts for reuse.',
-    steps: [
-      'From Diary, open the add menu and choose Quick add meal to log a recent meal again.',
-      'To build a reusable group, open the meal template area, name the template, add foods, and save it.',
-      'Select a saved template when adding food to log the full group at once.',
+    id: 'foods',
+    title: 'Foods',
+    summary: 'Find reliable food data and manage offline sources.',
+    entries: [
+      {
+        feature: 'food-search',
+        title: 'Search, servings, and favourites',
+        description:
+          'Search the on-device library, review serving units and data-quality indicators, and star foods you use often. Product barcodes search installed data.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'custom-foods',
+        title: 'Create custom foods',
+        description:
+          'When a food is missing, create it with calories and optional macros. Custom foods remain available for future diary entries.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'branded-databases',
+        title: 'Branded food databases',
+        description:
+          'Settings → Data sources lists optional country databases. Download one for broader offline search; you can switch versions or remove unused foods later.',
+        action: { label: 'Manage food databases', route: '/settings/data-sources' },
+      },
     ],
   },
   {
-    title: 'Track exercise',
-    description:
-      'Exercise entries record calories burned. They increase the daily amount remaining, so the diary shows food intake in the context of activity.',
-    steps: [
-      'Open the Diary add menu and choose Add exercise.',
-      'Enter the activity, duration, and calories burned, then save.',
-      'You can also connect a supported health service in Settings to import active calories.',
+    id: 'goals',
+    title: 'Goals & insights',
+    summary: 'Set targets and understand daily, weekly, and longer-term progress.',
+    entries: [
+      {
+        feature: 'calorie-targets',
+        title: 'Calorie and macro targets',
+        description:
+          'Set a daily calorie target or estimate one from body metrics. Optional protein, carbohydrate, and fat targets support grams or percentages.',
+        action: { label: 'Open target settings', route: '/settings' },
+      },
+      {
+        feature: 'nutrition-summary',
+        title: 'Daily and weekly nutrition',
+        description:
+          'Swipe the Diary summary to see calorie or macro progress and seven-day averages. Missing macro data is shown as unknown rather than estimated.',
+        action: { label: 'Open Diary', route: '/' },
+      },
+      {
+        feature: 'history-trends',
+        title: 'History, trends, and planning',
+        description:
+          'History compares days and weeks, charts longer trends, and can copy a privacy-conscious planning prompt for use with an AI tool you choose.',
+        action: { label: 'Open History', route: '/history' },
+      },
     ],
   },
   {
-    title: 'Review progress',
-    description:
-      'Diary summary pages show daily and seven-day energy and macro information. History provides weekly summaries and longer trends based on entries stored on your device.',
-    steps: [
-      'Use the date controls in Diary to review or log another day.',
-      'Swipe the calorie summary on Diary for the weekly average and nutrition breakdown.',
-      'Open History to compare days, move between weeks, and review trends.',
+    id: 'sync-data',
+    title: 'Sync & data',
+    summary: 'Import activity, move your records, and understand what stays local.',
+    entries: [
+      {
+        feature: 'health-connect',
+        title: 'Health Connect',
+        description:
+          'On supported Android devices, connect Health Connect and choose one upstream source—or all sources—for calorie burn. Sync runs automatically and can be started manually.',
+        action: { label: 'Open sync settings', route: '/settings' },
+      },
+      {
+        feature: 'cloud-sync',
+        title: 'Cloud sync',
+        description:
+          'Google Drive sync stores an app-only backup and reports conflicts before replacing a changed copy. OneDrive appears only in builds where it is enabled.',
+        action: { label: 'Open sync settings', route: '/settings' },
+      },
+      {
+        feature: 'json-backup',
+        title: 'Manual backup and restore',
+        description:
+          'Export a portable JSON backup before changing devices or clearing app data. Import can merge records or replace local data.',
+        action: { label: 'Open data settings', route: '/settings' },
+      },
+      {
+        feature: 'csv-export',
+        title: 'Diary CSV export',
+        description:
+          'Export logged foods for a chosen date range as CSV when you want to review them in a spreadsheet.',
+        action: { label: 'Export diary CSV', route: '/settings/diary-export' },
+      },
     ],
   },
   {
-    title: 'Set goals and preferences',
-    description:
-      'Settings controls your daily calorie target, optional macro targets, units, measurement system, theme, food country, reminders, and connected services.',
-    steps: [
-      'Open Settings and enter a daily calorie target, or use the target calculator.',
-      'Optionally set protein, carbohydrate, and fat targets in grams or percentages.',
-      'Choose display and food preferences; changes apply throughout the app.',
+    id: 'settings-privacy',
+    title: 'Settings & privacy',
+    summary: 'Personalise the app while keeping control of your data.',
+    entries: [
+      {
+        feature: 'display-preferences',
+        title: 'Units, theme, and food country',
+        description:
+          'Choose calories or kilojoules, metric or imperial measurements, light or dark theme, and the country used to prioritise food sources.',
+        action: { label: 'Open Settings', route: '/settings' },
+      },
+      {
+        feature: 'diary-flags',
+        title: 'Diary category controls',
+        description:
+          'Settings → Diary can show or hide Saved Meals, Quick Add, meal categories, Exercise, and Eat Again suggestions without deleting data.',
+        action: { label: 'Open diary settings', route: '/settings' },
+      },
+      {
+        feature: 'meal-preferences',
+        title: 'Meal times and reminders',
+        description:
+          'Set local-time ranges for automatic meal selection. On mobile, an optional daily reminder can prompt you at the time you choose.',
+        action: { label: 'Open diary settings', route: '/settings' },
+      },
+      {
+        feature: 'android-widget',
+        title: 'Android home-screen widget',
+        description:
+          'Add the Calorie Tracker widget from the Android widget picker to see today’s intake, burn, and remaining calories at a glance.',
+      },
+      {
+        feature: 'local-privacy',
+        title: 'Local-first privacy',
+        description:
+          'Core tracking works offline without an account. Your records stay on this device unless you export them or connect a sync service; connections can be revoked in Settings.',
+        action: { label: 'Open privacy settings', route: '/settings' },
+      },
     ],
-  },
-  {
-    title: 'Manage and protect your data',
-    description:
-      'Core tracking works offline and does not require an account. Use export to create a portable backup before changing devices or clearing app data. Import can merge a backup or replace local data; replace only when you intend to overwrite it.',
   },
 ];
 
-export function HelpScreen({ onBack }: HelpScreenProps) {
+export function HelpScreen({ onBack, onNavigate }: HelpScreenProps) {
   const { isDark } = useResolvedTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const sectionOffsets = useRef<Partial<Record<HelpCategory['id'], number>>>({});
+  const [expandedSections, setExpandedSections] = useState<HelpCategory['id'][]>(['diary']);
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
     backgroundColor: isDark ? '#1f2937' : '#ffffff',
@@ -86,9 +227,25 @@ export function HelpScreen({ onBack }: HelpScreenProps) {
   const bodyColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
 
+  function toggleSection(id: HelpCategory['id']) {
+    setExpandedSections((current) =>
+      current.includes(id) ? current.filter((sectionId) => sectionId !== id) : [...current, id]
+    );
+  }
+
+  function jumpToSection(id: HelpCategory['id']) {
+    setExpandedSections((current) => (current.includes(id) ? current : [...current, id]));
+    const y = sectionOffsets.current[id];
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  }
+
+  function recordSectionOffset(id: HelpCategory['id'], event: LayoutChangeEvent) {
+    sectionOffsets.current[id] = event.nativeEvent.layout.y;
+  }
+
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor }} testID="help-screen">
-      <ScrollView className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
+      <ScrollView ref={scrollRef} className="flex-1" contentContainerClassName="px-6 pt-6 pb-8">
         <View className="flex-row items-center mb-5">
           {onBack ? (
             <Pressable
@@ -108,38 +265,95 @@ export function HelpScreen({ onBack }: HelpScreenProps) {
           </Text>
         </View>
 
-        <Text className="text-sm mb-5" style={{ color: mutedColor }}>
-          Learn the basics, understand your numbers, and find the quickest way to common actions.
+        <Text className="text-sm mb-4" style={{ color: mutedColor }}>
+          Pick a topic below. Each guide points to the screen where you can take action.
         </Text>
 
-        {HELP_SECTIONS.map((section) => (
-          <View key={section.title} className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-            <Text className="text-base font-semibold mb-2" style={{ color: titleColor }}>
-              {section.title}
-            </Text>
-            <Text className="text-sm leading-5" style={{ color: bodyColor }}>
-              {section.description}
-            </Text>
-            {section.steps?.map((step, index) => (
-              <View key={step} className="flex-row mt-3">
-                <View
-                  className="w-6 h-6 rounded-full items-center justify-center mr-3"
-                  style={{ backgroundColor: isDark ? '#065f46' : '#d1fae5' }}
-                >
-                  <Text
-                    className="text-xs font-bold"
-                    style={{ color: isDark ? '#a7f3d0' : '#047857' }}
-                  >
-                    {index + 1}
+        <View className="flex-row flex-wrap mb-4" accessibilityLabel="Help topics">
+          {HELP_CATEGORIES.map((category) => (
+            <Pressable
+              key={category.id}
+              onPress={() => jumpToSection(category.id)}
+              className="rounded-full border px-3 py-2 mr-2 mb-2"
+              style={cardStyle}
+              accessibilityRole="link"
+              accessibilityLabel={`Jump to ${category.title}`}
+            >
+              <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+                {category.title}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {HELP_CATEGORIES.map((category) => {
+          const expanded = expandedSections.includes(category.id);
+          return (
+            <View
+              key={category.id}
+              onLayout={(event) => recordSectionOffset(category.id, event)}
+              className="rounded-2xl mb-4 border overflow-hidden"
+              style={cardStyle}
+              testID={`help-category-${category.id}`}
+            >
+              <Pressable
+                onPress={() => toggleSection(category.id)}
+                className="px-4 py-4 flex-row items-center"
+                accessibilityRole="button"
+                accessibilityLabel={`${expanded ? 'Collapse' : 'Expand'} ${category.title} help`}
+                accessibilityState={{ expanded }}
+              >
+                <View className="flex-1 pr-3">
+                  <Text className="text-base font-semibold mb-1" style={{ color: titleColor }}>
+                    {category.title}
+                  </Text>
+                  <Text className="text-xs leading-5" style={{ color: mutedColor }}>
+                    {category.summary}
                   </Text>
                 </View>
-                <Text className="text-sm leading-5 flex-1" style={{ color: bodyColor }}>
-                  {step}
+                <Text className="text-xl font-semibold" style={{ color: mutedColor }}>
+                  {expanded ? '−' : '+'}
                 </Text>
-              </View>
-            ))}
-          </View>
-        ))}
+              </Pressable>
+
+              {expanded ? (
+                <View className="border-t px-4 pb-1" style={{ borderColor: cardStyle.borderColor }}>
+                  {category.entries.map((entry, index) => (
+                    <View
+                      key={entry.feature}
+                      className={index > 0 ? 'border-t py-4' : 'py-4'}
+                      style={index > 0 ? { borderColor: cardStyle.borderColor } : undefined}
+                      testID={`help-feature-${entry.feature}`}
+                    >
+                      <Text className="text-sm font-semibold mb-1" style={{ color: titleColor }}>
+                        {entry.title}
+                      </Text>
+                      <Text className="text-sm leading-5" style={{ color: bodyColor }}>
+                        {entry.description}
+                      </Text>
+                      {entry.action && onNavigate ? (
+                        <Pressable
+                          onPress={() => onNavigate(entry.action!.route)}
+                          className="self-start mt-2 rounded-lg border px-3 py-2"
+                          style={{ borderColor: isDark ? '#10b981' : '#059669' }}
+                          accessibilityRole="link"
+                          accessibilityLabel={entry.action.label}
+                        >
+                          <Text
+                            className="text-sm font-semibold"
+                            style={{ color: isDark ? '#6ee7b7' : '#047857' }}
+                          >
+                            {entry.action.label} →
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
