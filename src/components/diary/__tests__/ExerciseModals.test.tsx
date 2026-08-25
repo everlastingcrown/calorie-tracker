@@ -31,6 +31,25 @@ function exerciseDetailsName(node: unknown): string | null {
   return exerciseDetailsName(props.children);
 }
 
+function renderExerciseDetails(entry: BurnEntry, maintenanceCalories: number | null = null) {
+  const screen = ExerciseModals({
+    applyExercisePreset: jest.fn(),
+    closeExerciseModal: jest.fn(),
+    editingBurnEntry: null,
+    exerciseDetailsBreakdownMaxHeight: 400,
+    exerciseForm: { name: '', durationMinutes: '30', calories: '', presetId: null },
+    handleAddExercise: jest.fn(),
+    selectedBurnDetails: { entry, details: getBurnDisplayDetails(entry, maintenanceCalories) },
+    setExerciseForm: jest.fn(),
+    setSelectedBurnDetails: jest.fn(),
+    showExerciseModal: false,
+    units: 'imperial',
+    updateExerciseDuration: jest.fn(),
+  });
+
+  return React.Children.toArray(screen.props.children)[1];
+}
+
 describe('ExerciseModals', () => {
   it('snapshots unified Health Connect exercise details', () => {
     const entry: BurnEntry = {
@@ -44,21 +63,7 @@ describe('ExerciseModals', () => {
       syncedAt: '2026-08-25T08:00:00.000Z',
       sourceName: 'Fitbit via Health Connect',
     };
-    const screen = ExerciseModals({
-      applyExercisePreset: jest.fn(),
-      closeExerciseModal: jest.fn(),
-      editingBurnEntry: null,
-      exerciseDetailsBreakdownMaxHeight: 400,
-      exerciseForm: { name: '', durationMinutes: '30', calories: '', presetId: null },
-      handleAddExercise: jest.fn(),
-      selectedBurnDetails: { entry, details: getBurnDisplayDetails(entry, null) },
-      setExerciseForm: jest.fn(),
-      setSelectedBurnDetails: jest.fn(),
-      showExerciseModal: false,
-      units: 'imperial',
-      updateExerciseDuration: jest.fn(),
-    });
-    const detailsModal = React.Children.toArray(screen.props.children)[1];
+    const detailsModal = renderExerciseDetails(entry);
 
     expect({ name: exerciseDetailsName(detailsModal), contents: collectText(detailsModal) })
       .toMatchInlineSnapshot(`
@@ -78,6 +83,51 @@ describe('ExerciseModals', () => {
           "Done",
         ],
         "name": "Health Connect active calories",
+      }
+    `);
+  });
+
+  it('keeps the TDEE calculation label for legacy synced-total entries', () => {
+    const entry: BurnEntry = {
+      id: 'health-google-fit-2026-08-25',
+      name: 'Google Fit TDEE offset',
+      date: '2026-08-25',
+      durationMinutes: 0,
+      caloriesBurned: 2600,
+      createdAt: '2026-08-25T12:00:00.000Z',
+      sourceType: 'synced_total_calories',
+      syncedAt: '2026-08-25T12:00:00.000Z',
+      sourceName: 'Google Fit',
+    };
+    const detailsModal = renderExerciseDetails(entry, 2400);
+
+    expect({ name: exerciseDetailsName(detailsModal), contents: collectText(detailsModal) })
+      .toMatchInlineSnapshot(`
+      {
+        "contents": [
+          "Health Connect · TDEE offset calculation",
+          "Source",
+          "Google Fit",
+          "Type",
+          "Total calories",
+          "Duration",
+          "Not provided",
+          "Synced total burn",
+          "2600 kcal",
+          "Maintenance baseline to sync time",
+          "1200 kcal",
+          "Calculation date",
+          "2026-08-25",
+          "Source sync time",
+          "Aug 25, 2026, 12:00 PM",
+          "Calories above baseline",
+          "1400 kcal",
+          "Displayed offset",
+          "1400 kcal",
+          "2600 kcal synced total - 1200 kcal interpolated maintenance baseline = 1400 kcal offset.",
+          "Done",
+        ],
+        "name": "Google Fit TDEE offset",
       }
     `);
   });

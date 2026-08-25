@@ -196,7 +196,7 @@ export function ExerciseModals({
             />
             <Text className="text-sm text-gray-400 mb-5">
               {selectedBurnDetails?.entry.sourceType?.startsWith('synced_')
-                ? `Health Connect · ${selectedBurnDetails.details.isSyncedTotal ? 'TDEE offset' : 'Active calories'}`
+                ? `Health Connect · ${selectedBurnDetails.details.isSyncedTotal ? 'TDEE offset calculation' : 'Active calories'}`
                 : 'Exercise entry'}
             </Text>
             <ScrollView
