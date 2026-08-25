@@ -76,9 +76,8 @@ export function burnEntrySubtitle(entry: BurnEntry, details: BurnDisplayDetails)
   }
 
   if (entry.sourceType === 'synced_active_calories') {
-    return `${entry.durationMinutes} min${
-      entry.sourceName ? ` · Synced from ${entry.sourceName}` : ' · Synced exercise calories'
-    }`;
+    const duration = entry.durationMinutes > 0 ? ` · ${entry.durationMinutes} min` : '';
+    return `Active calories${duration} · ${entry.sourceName ?? 'Health Connect'}`;
   }
 
   return `${entry.durationMinutes} min`;
