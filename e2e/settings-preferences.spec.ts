@@ -38,6 +38,22 @@ test.describe('Settings preferences', () => {
       page.getByTestId('settings-meal-type-defaults-card').getByText('Breakfast', { exact: true })
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /meal range 1 lunch/i })).toHaveCount(0);
+
+    const expectedMeal = await page.evaluate(() => {
+      const now = new Date();
+      const localTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      if (localTime >= '06:30' && localTime < '09:30') return 'Breakfast';
+      if (localTime >= '10:00' && localTime < '14:00') return 'Lunch';
+      if (localTime >= '17:00' && localTime < '21:00') return 'Dinner';
+      return 'Snacks';
+    });
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await openQuickAddFromRadial(page);
+    await expect(
+      page
+        .getByTestId('quick-add-modal-sheet')
+        .getByRole('button', { name: new RegExp(`^${expectedMeal}$`, 'i') })
+    ).toHaveClass(/bg-emerald-500/);
   });
 
   test('meal-time settings fit the smallest phone width in another locale', async ({ browser }) => {

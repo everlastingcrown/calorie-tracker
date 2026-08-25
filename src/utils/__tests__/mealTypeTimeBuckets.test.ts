@@ -24,6 +24,14 @@ describe('mealTypeForTime', () => {
       ])
     ).toBe('dinner');
   });
+
+  it('falls back to snacks when no configured period matches', () => {
+    expect(
+      mealTypeForTime(new Date('2026-08-19T15:30:00'), [
+        { startTime: '06:00', endTime: '10:00', mealType: 'breakfast' },
+      ])
+    ).toBe('snack');
+  });
 });
 
 describe('normalizeMealTypeTimeBuckets', () => {

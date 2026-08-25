@@ -275,7 +275,17 @@ export function DiaryScreenContent() {
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [diarySummaryPage, setDiarySummaryPage] = useState<DiarySummaryPage>('calories');
-  const [quickAddFoodMealType, setQuickAddFoodMealType] = useState<MealType>('snack');
+  const [quickAddFoodMealTypeOverride, setQuickAddFoodMealTypeOverride] = useState<{
+    mealType: MealType;
+    buckets: typeof mealTypeTimeBuckets;
+  } | null>(null);
+  const quickAddFoodMealType =
+    quickAddFoodMealTypeOverride?.buckets === mealTypeTimeBuckets
+      ? quickAddFoodMealTypeOverride.mealType
+      : mealTypeForTime(new Date(), mealTypeTimeBuckets);
+  function setQuickAddFoodMealType(mealType: MealType) {
+    setQuickAddFoodMealTypeOverride({ mealType, buckets: mealTypeTimeBuckets });
+  }
   const [revealedQuickAddFood, setRevealedQuickAddFood] = useState<Food | null>(null);
   const [openMealActionMenu, setOpenMealActionMenu] = useState<MealType | null>(null);
 
@@ -1145,7 +1155,10 @@ export function DiaryScreenContent() {
     addFoodTooltipDismissed,
     addFoodTooltipHydrated,
     dismissAddFoodTooltip,
-    openBarcodeScanner,
+    openBarcodeScanner: () => {
+      setLibraryFoodMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
+      void openBarcodeScanner();
+    },
     openEatAgainModal,
     openExerciseModal,
     openFoodSearchModal,
@@ -1839,14 +1852,17 @@ export function DiaryScreenContent() {
   function openEatAgainModal(filterType: EatAgainFilterType = 'all') {
     setEatAgainStep('pick');
     setEatAgainFilterType(filterType);
+    setEatAgainTargetMealType(
+      filterType === 'all' ? mealTypeForTime(new Date(), mealTypeTimeBuckets) : filterType
+    );
     setShowEatAgainModal(true);
   }
 
-  function selectGroupToRepeat(group: RecentMealGroup) {
+  function selectGroupToRepeat(group: RecentMealGroup, targetMealType = eatAgainTargetMealType) {
     const selection = buildGroupToRepeatSelection(group);
     eatAgainQuantityDrafts.current = {};
     setEatAgainItems(selection.items);
-    setEatAgainTargetMealType(selection.targetMealType);
+    setEatAgainTargetMealType(targetMealType);
     setEatAgainStep(selection.step);
     setShowEatAgainModal(true);
   }
@@ -1919,7 +1935,7 @@ export function DiaryScreenContent() {
     setLogComboServings('1');
     logComboQuantityDrafts.current = {};
     setLogComboItems(scaleAdjustableMealItems(combo.items, 1));
-    setLogComboMealType('breakfast');
+    setLogComboMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
     setMealCombosStep('log');
     setShowMealCombosModal(true);
   }
@@ -2855,7 +2871,7 @@ export function DiaryScreenContent() {
                             {recentGroupsForType.slice(0, 2).map((group) => (
                               <TouchableOpacity
                                 key={`${group.date}|${group.mealType}`}
-                                onPress={() => selectGroupToRepeat(group)}
+                                onPress={() => selectGroupToRepeat(group, mealType)}
                                 className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-100 dark:border-gray-700"
                                 activeOpacity={0.6}
                                 accessibilityLabel="Repeat this meal"
@@ -4634,6 +4650,9 @@ export function DiaryScreenContent() {
                     <TouchableOpacity
                       key={mt}
                       onPress={() => setEatAgainTargetMealType(mt)}
+                      accessibilityRole="button"
+                      accessibilityLabel={MEAL_LABELS[mt]}
+                      accessibilityState={{ selected: eatAgainTargetMealType === mt }}
                       className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${eatAgainTargetMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text
@@ -4846,6 +4865,9 @@ export function DiaryScreenContent() {
                     <TouchableOpacity
                       key={mt}
                       onPress={() => setLogComboMealType(mt)}
+                      accessibilityRole="button"
+                      accessibilityLabel={MEAL_LABELS[mt]}
+                      accessibilityState={{ selected: logComboMealType === mt }}
                       className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${logComboMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                     >
                       <Text

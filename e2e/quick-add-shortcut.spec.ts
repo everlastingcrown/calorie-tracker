@@ -65,12 +65,23 @@ test.describe('Quick-add food shortcut', () => {
         'calorie-tracker:favoriteFoodIds',
         JSON.stringify(['favorite-coffee'])
       );
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          ...JSON.parse(window.localStorage.getItem('calorie-tracker:app-preferences') ?? '{}'),
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'dinner' }],
+        })
+      );
     });
 
     await page.goto('/');
 
     const strip = page.getByTestId('quick-add-food-strip');
     await expect(strip.getByText('Quick Add', { exact: true })).toBeVisible();
+    await expect(strip.getByRole('radio', { name: /quick-add to dinner/i })).toHaveClass(
+      /bg-emerald-500/
+    );
+    await strip.getByRole('radio', { name: /quick-add to snacks/i }).click();
     await expect(page.getByText('Quick Add', { exact: true })).toHaveCount(1);
     const oatsShortcut = page.getByRole('button', { name: /quick-add shortcut oats/i });
     await expect(oatsShortcut).toBeVisible();
