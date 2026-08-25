@@ -68,6 +68,7 @@ export function mealTypeForTime(
   buckets: readonly MealTypeTimeBucket[],
   fallback: MealType = 'snack'
 ): MealType {
+  // Snacks are the default because configured meal ranges intentionally may leave gaps.
   const localTime = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   return (
     buckets.find((bucket) => localTime >= bucket.startTime && localTime < bucket.endTime)

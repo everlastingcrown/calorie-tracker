@@ -100,12 +100,19 @@ test.describe('Meal templates', () => {
           },
         ])
       );
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'dinner' }],
+        })
+      );
     });
 
     await page.goto('/');
     await openTemplatesFromRadial(page);
     await expect(page.getByRole('dialog').getByText('Saved Meals', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^log radial breakfast$/i }).click();
+    await expect(page.getByRole('button', { name: /^dinner$/i })).toHaveClass(/bg-emerald-500/);
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Radial Template Toast').first()).toBeVisible();

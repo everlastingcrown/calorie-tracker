@@ -87,6 +87,12 @@ test.describe('Quick Add Meal', () => {
             },
           ])
         );
+        window.localStorage.setItem(
+          'calorie-tracker:app-preferences',
+          JSON.stringify({
+            mealTypeTimeBuckets: [{ startTime: '00:00', endTime: '23:59', mealType: 'dinner' }],
+          })
+        );
       },
       { previousDate: localDate(-1) }
     );
@@ -97,6 +103,11 @@ test.describe('Quick Add Meal', () => {
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
     await page.getByText(/Quick Meal Oats \(150 g\).*Quick Meal Toast \(1 serving\)/).click();
     await expect(page.getByText('Confirm', { exact: true })).toBeVisible();
+    const dinner = page.getByRole('button', { name: /^dinner$/i });
+    const breakfast = page.getByRole('button', { name: /^breakfast$/i });
+    await expect(dinner).toHaveClass(/bg-emerald-500/);
+    await breakfast.click();
+    await expect(breakfast).toHaveClass(/bg-emerald-500/);
     const oneSlice = page.getByRole('button', { name: /repeat quantity unit 1 slice/i });
     const twoSlices = page.getByRole('button', { name: /repeat quantity unit 2 slices/i });
     await expect(oneSlice).toHaveClass(/bg-emerald-500/);
