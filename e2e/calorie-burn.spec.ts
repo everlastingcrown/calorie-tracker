@@ -338,15 +338,15 @@ test.describe('Calorie burn manual entry', () => {
         'calorie-tracker:burn-entries',
         JSON.stringify([
           {
-            id: `health-garmin-health-connect-${date}`,
-            name: 'Garmin Health Connect calories',
+            id: `health-fitbit-via-health-connect-${date}`,
+            name: 'Health Connect active calories',
             date,
-            durationMinutes: 0,
+            durationMinutes: 60,
             caloriesBurned: 180,
             createdAt: `${date}T09:00:00.000Z`,
             sourceType: 'synced_active_calories',
             syncedAt: `${date}T09:00:00.000Z`,
-            sourceName: 'Garmin Health Connect',
+            sourceName: 'Fitbit via Health Connect',
           },
         ])
       );
@@ -362,8 +362,17 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText(/180 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+180 kcal').first()).toBeVisible();
     await expect(page.getByText('320 kcal net')).toHaveCount(0);
-    await expect(page.getByText('Garmin Health Connect calories')).toBeVisible();
-    await expect(page.getByText('Synced from Garmin Health Connect')).toBeVisible();
+    await expect(page.getByText('Health Connect active calories')).toBeVisible();
+    await expect(
+      page.getByText('Active calories · 60 min · Fitbit via Health Connect')
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /Health Connect active calories details/i }).click();
+    await expect(page.getByText('Health Connect · Active calories')).toBeVisible();
+    await expect(page.getByText('Type', { exact: true })).toBeVisible();
+    await expect(page.getByText('Duration', { exact: true })).toBeVisible();
+    await expect(page.getByText('Source', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Close exercise details/i }).click();
 
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(

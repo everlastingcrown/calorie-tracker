@@ -52,6 +52,19 @@ function isAutomaticHealthBurnEntryId(id: string): boolean {
   return id.startsWith('health-') || id.startsWith('garmin-activity-');
 }
 
+function healthRecordDurationMinutes(readings: HealthReading[]): number {
+  const times = readings
+    .flatMap((reading) => reading.syncDetails ?? [])
+    .filter((detail) => detail.usedInImport !== false)
+    .flatMap((detail) => [detail.startTime, detail.endTime])
+    .filter((value): value is string => Boolean(value))
+    .map((value) => new Date(value).getTime())
+    .filter(Number.isFinite);
+  if (times.length < 2) return 0;
+
+  return Math.max(0, Math.round((Math.max(...times) - Math.min(...times)) / 60_000));
+}
+
 function isDeletedHealthBurnEntry(id: string): boolean {
   if (deletedHealthBurnEntryIds.has(id)) return true;
   return burnEntryStorage.isHealthEntryDeleted(id);
@@ -93,9 +106,9 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
   const syncDetails = readingsToImport.flatMap((reading) => reading.syncDetails ?? []);
   return {
     id: healthBurnId(source, date),
-    name: hasTotalCalories ? `${source} TDEE offset` : `${source} calories`,
+    name: hasTotalCalories ? 'Health Connect TDEE offset' : 'Health Connect active calories',
     date,
-    durationMinutes: 0,
+    durationMinutes: healthRecordDurationMinutes(readingsToImport),
     caloriesBurned,
     createdAt: syncedAt,
     sourceType: hasTotalCalories ? 'synced_total_calories' : 'synced_active_calories',

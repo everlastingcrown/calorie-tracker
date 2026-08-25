@@ -3132,7 +3132,7 @@ export function DiaryScreenContent() {
                 ) : (
                   orderBurnEntriesWithSyncedChildren(burnEntries).map((entry, idx) => {
                     const burnDetails = getBurnDisplayDetails(entry, maintenanceCalories, units);
-                    const canEditBurn = !burnDetails.isSyncedTotal;
+                    const canEditBurn = !entry.sourceType?.startsWith('synced_');
                     const isChild = isSyncedBurnChild(entry, burnEntries);
 
                     return (

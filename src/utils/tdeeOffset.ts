@@ -52,6 +52,17 @@ function syncDetailBreakdown(
   });
 }
 
+function burnRecordType(entry: BurnEntry): string {
+  if (entry.sourceType === 'synced_active_calories') return 'Active calories';
+  if (entry.sourceType === 'synced_total_calories') return 'Total calories';
+  return 'Manual exercise';
+}
+
+function burnDuration(entry: BurnEntry): string {
+  if (entry.durationMinutes > 0) return `${entry.durationMinutes} min`;
+  return entry.sourceType?.startsWith('synced_') ? 'Not provided' : '0 min';
+}
+
 export function interpolateTdeeToSyncTime(
   dailyTdee: number,
   date: string,
@@ -91,8 +102,9 @@ export function getBurnDisplayDetails(
       explanation: null,
       breakdown: [
         { label: 'Entry date', value: entry.date },
+        { label: 'Type', value: burnRecordType(entry) },
         { label: 'Calories burned', value: formatEnergy(rawCalories, units) },
-        { label: 'Duration', value: `${entry.durationMinutes} min` },
+        { label: 'Duration', value: burnDuration(entry) },
         { label: 'Source', value: entry.sourceName ?? 'Manual' },
         ...syncDetailBreakdown(entry, units),
       ],
@@ -114,6 +126,8 @@ export function getBurnDisplayDetails(
         'Set a calorie target to compare synced total burn against estimated maintenance.',
       breakdown: [
         { label: 'Source', value: entry.sourceName ?? 'Health sync' },
+        { label: 'Type', value: burnRecordType(entry) },
+        { label: 'Duration', value: burnDuration(entry) },
         { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
         { label: 'Calculation date', value: entry.date },
         { label: 'Source sync time', value: syncedAt },
@@ -141,6 +155,8 @@ export function getBurnDisplayDetails(
     )} interpolated maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
     breakdown: [
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
+      { label: 'Type', value: burnRecordType(entry) },
+      { label: 'Duration', value: burnDuration(entry) },
       { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
       {
         label: 'Maintenance baseline to sync time',

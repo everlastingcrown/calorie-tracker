@@ -228,7 +228,7 @@ describe('burnStore', () => {
 
     expect(imported).toMatchObject({
       id: 'health-google-fit-2026-04-14',
-      name: 'Google Fit calories',
+      name: 'Health Connect active calories',
       caloriesBurned: 120,
       sourceType: 'synced_active_calories',
       sourceName: 'Google Fit',
@@ -261,7 +261,7 @@ describe('burnStore', () => {
 
     expect(imported).toMatchObject({
       id: 'health-garmin-health-connect-2026-04-14',
-      name: 'Garmin Health Connect TDEE offset',
+      name: 'Health Connect TDEE offset',
       caloriesBurned: 2200,
       sourceType: 'synced_total_calories',
       sourceName: 'Garmin Health Connect',
@@ -326,6 +326,7 @@ describe('burnStore', () => {
         usedInImport: true,
       },
     ]);
+    expect(imported?.durationMinutes).toBe(1042);
   });
 
   it('keeps synced total calorie entries on the imported Health Connect date', () => {

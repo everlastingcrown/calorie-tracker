@@ -61,6 +61,8 @@ describe('tdeeOffset', () => {
     );
     expect(details.breakdown).toEqual([
       { label: 'Source', value: 'Google Fit' },
+      { label: 'Type', value: 'Total calories' },
+      { label: 'Duration', value: 'Not provided' },
       { label: 'Synced total burn', value: '1400 kcal' },
       { label: 'Maintenance baseline to sync time', value: '1200 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },

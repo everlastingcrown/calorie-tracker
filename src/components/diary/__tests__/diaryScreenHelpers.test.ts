@@ -1,4 +1,11 @@
-import { formatDateLabel, formatFoodMacrosForGrams, formatMacroLine } from '../diaryScreenHelpers';
+import { getBurnDisplayDetails } from '@/utils/tdeeOffset';
+import type { BurnEntry } from '@/types';
+import {
+  burnEntrySubtitle,
+  formatDateLabel,
+  formatFoodMacrosForGrams,
+  formatMacroLine,
+} from '../diaryScreenHelpers';
 
 describe('diary screen helpers', () => {
   it('formats relative diary dates', () => {
@@ -28,5 +35,35 @@ describe('diary screen helpers', () => {
         45
       )
     ).toBe('P 5g · C 27.4g · F 7.7g');
+  });
+
+  it('presents Health Connect record type, duration, and source in the diary row', () => {
+    const entry: BurnEntry = {
+      id: 'health-fitbit-via-health-connect-2026-08-25',
+      name: 'Health Connect active calories',
+      date: '2026-08-25',
+      durationMinutes: 45,
+      caloriesBurned: 320,
+      createdAt: '2026-08-25T08:00:00.000Z',
+      sourceType: 'synced_active_calories',
+      sourceName: 'Fitbit via Health Connect',
+    };
+
+    expect(burnEntrySubtitle(entry, getBurnDisplayDetails(entry, null))).toBe(
+      'Active calories · 45 min · Fitbit via Health Connect'
+    );
+  });
+
+  it('keeps legacy manual diary entries unchanged', () => {
+    const entry: BurnEntry = {
+      id: 'legacy-google-fit-entry',
+      name: 'Imported morning walk',
+      date: '2024-05-01',
+      durationMinutes: 30,
+      caloriesBurned: 180,
+      createdAt: '2024-05-01T08:00:00.000Z',
+    };
+
+    expect(burnEntrySubtitle(entry, getBurnDisplayDetails(entry, null))).toBe('30 min');
   });
 });
