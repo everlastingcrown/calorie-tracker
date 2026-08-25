@@ -33,6 +33,7 @@ import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
+import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -154,7 +155,6 @@ import {
   FOOD_SEARCH_DEBOUNCE_MS,
   FOOD_SEARCH_PAGE_SIZE,
   FOOD_SEARCH_SECTION_PAGE_SIZE,
-  MACRO_CONFIG,
   MEAL_LABELS,
   TARGET_STATUS_STYLES,
   type DiarySummaryPage,
@@ -2439,54 +2439,7 @@ export function DiaryScreenContent() {
                       </Text>
                     </View>
                   ) : (
-                    <>
-                      <View
-                        className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex-row"
-                        accessible
-                        accessibilityLabel={`Macro split: protein ${dailyMacroSummary.percentages.protein}%, carbs ${dailyMacroSummary.percentages.carbs}%, fat ${dailyMacroSummary.percentages.fat}%`}
-                      >
-                        {MACRO_CONFIG.map((macro) => (
-                          <View
-                            key={macro.key}
-                            className={macro.bg}
-                            style={{ width: `${dailyMacroSummary.percentages[macro.key]}%` }}
-                          />
-                        ))}
-                      </View>
-                      <View className="flex-row">
-                        {MACRO_CONFIG.map((macro) => {
-                          const target = currentTarget?.[macro.targetKey] ?? null;
-                          const targetMode = currentTarget?.macroTargetMode ?? 'grams';
-                          const targetLabel =
-                            targetMode === 'percentage'
-                              ? `${currentTarget?.[macro.targetPercentageKey] ?? 0}% target`
-                              : target !== null
-                                ? `${formatMacroValue(target)} gram target`
-                                : 'no target';
-                          return (
-                            <View
-                              key={macro.key}
-                              className="flex-1"
-                              accessible
-                              accessibilityLabel={`${macro.label}, ${formatMacroValue(dailyMacroSummary.totals[macro.key])} grams, ${dailyMacroSummary.percentages[macro.key]}%, ${targetLabel}`}
-                            >
-                              <View className="flex-row items-center">
-                                <View
-                                  className="w-2 h-2 rounded-full mr-1.5"
-                                  style={{ backgroundColor: macro.color }}
-                                />
-                                <Text className="text-xs text-gray-500 dark:text-gray-400">
-                                  {macro.label}
-                                </Text>
-                              </View>
-                              <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
-                                {formatMacroValue(dailyMacroSummary.totals[macro.key])}g
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </>
+                    <MacroTargetSummary summary={dailyMacroSummary} target={currentTarget} />
                   )}
                 </View>
               )}
