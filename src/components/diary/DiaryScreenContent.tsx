@@ -58,7 +58,7 @@ import { formatDatabaseErrorMessage } from '@/db/errors';
 import {
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
-  getWeeklyAverageCalories,
+  summarizeDiaryWeek,
 } from '@/utils/calorieTargets';
 import {
   getBurnDisplayDetails,
@@ -203,8 +203,11 @@ export function DiaryScreenContent() {
   const params = useLocalSearchParams<{ quickAdd?: string }>();
   const {
     entries: burnEntries,
+    weeklyEntries: weeklyBurnEntries,
     loadEntriesForDate: loadBurnEntriesForDate,
     prefetchEntriesForDate: prefetchBurnEntriesForDate,
+    loadWeeklyData: loadWeeklyBurnData,
+    prefetchWeeklyData: prefetchWeeklyBurnData,
     addEntry: addBurnEntry,
     updateEntry: updateBurnEntry,
     removeEntry: removeBurnEntry,
@@ -241,7 +244,8 @@ export function DiaryScreenContent() {
   const { favoriteFoodIds, loadFavorites, toggleFavoriteFood } = useFavoriteFoodStore();
   const { combos, comboItems, loadCombos, createCombo, updateCombo, deleteCombo } =
     useMealComboStore();
-  const { currentTarget, loadCurrentTarget, prefetchCurrentTarget } = useTargetsStore();
+  const { currentTarget, loadCurrentTarget, prefetchCurrentTarget, getTargetForDate } =
+    useTargetsStore();
   const {
     activeMealType: suggestionMealType,
     suggestions,
@@ -453,6 +457,7 @@ export function DiaryScreenContent() {
         loadEntriesForDate(date);
         loadBurnEntriesForDate(date);
         loadWeeklyData(date);
+        loadWeeklyBurnData(date);
         loadCurrentTarget(date);
         if (includeStaticData) {
           loadFrequentAndRecent();
@@ -481,6 +486,7 @@ export function DiaryScreenContent() {
       loadEntriesForDate,
       loadBurnEntriesForDate,
       loadWeeklyData,
+      loadWeeklyBurnData,
       loadCurrentTarget,
       loadFavorites,
       loadFoodsByIds,
@@ -515,9 +521,16 @@ export function DiaryScreenContent() {
       prefetchEntriesForDate(date);
       prefetchBurnEntriesForDate(date);
       prefetchWeeklyData(date);
+      prefetchWeeklyBurnData(date);
       prefetchCurrentTarget(date);
     },
-    [prefetchBurnEntriesForDate, prefetchCurrentTarget, prefetchEntriesForDate, prefetchWeeklyData]
+    [
+      prefetchBurnEntriesForDate,
+      prefetchCurrentTarget,
+      prefetchEntriesForDate,
+      prefetchWeeklyBurnData,
+      prefetchWeeklyData,
+    ]
   );
 
   useEffect(() => {
@@ -586,15 +599,47 @@ export function DiaryScreenContent() {
 
   const weeklyTotals = useMemo(() => {
     const calMap = new Map<string, number>();
+    const datesWithEntries = new Set<string>();
     for (const d of weekDates) calMap.set(d, 0);
     for (const entry of weeklyEntries) {
+      if (!calMap.has(entry.date)) continue;
+      datesWithEntries.add(entry.date);
       const food = foodMap.get(entry.foodId);
       if (!food) continue;
       const cals = Math.round((food.caloriesPer100g * entry.quantityG) / 100);
       calMap.set(entry.date, (calMap.get(entry.date) ?? 0) + cals);
     }
-    return weekDates.map((d) => ({ date: d, calories: calMap.get(d) ?? 0 }));
+    return weekDates.map((d) => ({
+      date: d,
+      calories: calMap.get(d) ?? 0,
+      hasFoodEntries: datesWithEntries.has(d),
+    }));
   }, [weeklyEntries, foodMap, weekDates]);
+
+  const weeklySummary = useMemo(
+    () =>
+      summarizeDiaryWeek(
+        weeklyTotals.map((day) => {
+          const target = getTargetForDate(day.date);
+          const maintenance = target?.maintenanceCalories ?? target?.calories ?? null;
+          const exerciseCalories = weeklyBurnEntries.reduce(
+            (sum, entry) =>
+              entry.date !== day.date || isSyncedBurnChild(entry, weeklyBurnEntries)
+                ? sum
+                : sum + Math.round(getDisplayBurnCalories(entry, maintenance)),
+            0
+          );
+          return {
+            date: day.date,
+            consumedCalories: day.calories,
+            hasFoodEntries: day.hasFoodEntries,
+            baseTargetCalories: target?.calories ?? null,
+            exerciseCalories,
+          };
+        })
+      ),
+    [getTargetForDate, weeklyBurnEntries, weeklyTotals]
+  );
 
   const dailyMacroSummary = useMemo(
     () =>
@@ -609,17 +654,17 @@ export function DiaryScreenContent() {
   );
 
   const maxWeeklyCal = useMemo(
-    () => Math.max(...weeklyTotals.map((w) => w.calories), targetCalories ?? 0, 1),
-    [weeklyTotals, targetCalories]
+    () =>
+      Math.max(
+        ...weeklySummary.days.map((day) => day.consumedCalories),
+        ...weeklySummary.days.map((day) => day.actualTargetCalories ?? 0),
+        1
+      ),
+    [weeklySummary]
   );
 
-  const weeklyAverage = useMemo(
-    // Include all seven local calendar days, including missing days as zero,
-    // so this average is the arithmetic mean of the intake totals shown in the diary.
-    () => getWeeklyAverageCalories(weeklyTotals.map((w) => w.calories)),
-    [weeklyTotals]
-  );
-  const weeklyTargetDelta = targetCalories !== null ? weeklyAverage - targetCalories : null;
+  const weeklyAverage = weeklySummary.averageCalories;
+  const weeklyTargetDelta = weeklySummary.averageTargetDelta;
   const hasDiaryEntries = enrichedEntries.length > 0;
   const recentMealGroups = useMemo<RecentMealGroup[]>(() => {
     return buildRecentMealGroups(weeklyEntries, foodMap, selectedDate).map((group) => {
@@ -2338,74 +2383,86 @@ export function DiaryScreenContent() {
                     </Text>
                     <Text
                       className="text-xl font-bold text-gray-900 dark:text-gray-50"
-                      accessibilityLabel={`${formatEnergy(weeklyAverage, units)} average per day${
-                        targetCalories === null
-                          ? ''
-                          : weeklyTargetDelta !== null && weeklyTargetDelta > 0
-                            ? `, ${formatEnergy(weeklyTargetDelta, units)} over target`
-                            : `, ${formatEnergy(Math.abs(weeklyTargetDelta ?? 0), units)} under target`
-                      }`}
+                      accessibilityLabel={
+                        weeklyAverage === null
+                          ? 'Weekly average unavailable; no food logged'
+                          : `${formatEnergy(weeklyAverage, units)} average per day${
+                              weeklyTargetDelta === null
+                                ? ''
+                                : weeklyTargetDelta > 0
+                                  ? `, ${formatEnergy(weeklyTargetDelta, units)} over target`
+                                  : `, ${formatEnergy(Math.abs(weeklyTargetDelta), units)} under target`
+                            }`
+                      }
                     >
-                      {formatEnergy(weeklyAverage, units)}/day
+                      {weeklyAverage === null
+                        ? '—/day'
+                        : `${formatEnergy(weeklyAverage, units)}/day`}
                     </Text>
                   </View>
                   <View
                     className="flex-row"
                     accessibilityLabel="Daily calorie totals for the last seven days"
                   >
-                    {weeklyTotals.map(({ date, calories }) => {
-                      const isSelected = date === selectedDate;
-                      const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
-                      const dailyTargetProgress =
-                        targetCalories !== null
-                          ? getCalorieTargetProgress(calories, targetCalories)
-                          : null;
-                      const dailyBarClass =
-                        dailyTargetProgress !== null
-                          ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
-                          : isSelected
-                            ? 'bg-emerald-500'
-                            : 'bg-emerald-200';
-                      const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
-                        weekday: 'narrow',
-                      });
-                      return (
-                        <TouchableOpacity
-                          key={date}
-                          className="flex-1 h-12 items-center justify-end"
-                          onPress={() => navigateToDate(date)}
-                          activeOpacity={0.6}
-                          hitSlop={{ left: 2, right: 2 }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${new Date(`${date}T00:00:00`).toLocaleDateString(
-                            'en-US',
-                            {
-                              weekday: 'long',
-                              month: 'short',
-                              day: 'numeric',
-                            }
-                          )}, ${formatEnergy(calories, units)}${isSelected ? ', selected' : ''}`}
-                          accessibilityState={{ selected: isSelected }}
-                        >
-                          <View
-                            style={{ height: 28, width: 12 }}
-                            className="bg-gray-100 dark:bg-gray-700 rounded-sm justify-end overflow-hidden"
+                    {weeklySummary.days.map(
+                      ({ date, consumedCalories: calories, actualTargetCalories }) => {
+                        const isSelected = date === selectedDate;
+                        const barHeight = Math.round((Math.max(calories, 0) / maxWeeklyCal) * 28);
+                        const dailyTargetProgress =
+                          actualTargetCalories !== null
+                            ? getCalorieTargetProgress(calories, actualTargetCalories)
+                            : null;
+                        const dailyBarClass =
+                          dailyTargetProgress !== null
+                            ? TARGET_STATUS_STYLES[dailyTargetProgress.status].bar
+                            : isSelected
+                              ? 'bg-emerald-500'
+                              : 'bg-emerald-200';
+                        const dayLetter = new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+                          weekday: 'narrow',
+                        });
+                        return (
+                          <TouchableOpacity
+                            key={date}
+                            className="flex-1 h-12 items-center justify-end"
+                            onPress={() => navigateToDate(date)}
+                            activeOpacity={0.6}
+                            hitSlop={{ left: 2, right: 2 }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${new Date(`${date}T00:00:00`).toLocaleDateString(
+                              'en-US',
+                              {
+                                weekday: 'long',
+                                month: 'short',
+                                day: 'numeric',
+                              }
+                            )}, ${formatEnergy(calories, units)}${
+                              actualTargetCalories === null
+                                ? ''
+                                : `, ${formatEnergy(actualTargetCalories, units)} target`
+                            }${isSelected ? ', selected' : ''}`}
+                            accessibilityState={{ selected: isSelected }}
                           >
-                            {barHeight > 0 && (
-                              <View
-                                style={{ height: barHeight, width: '100%' }}
-                                className={dailyBarClass}
-                              />
-                            )}
-                          </View>
-                          <Text
-                            className={`text-xs leading-3 ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-gray-500'}`}
-                          >
-                            {dayLetter}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                            <View
+                              style={{ height: 28, width: 12 }}
+                              className="bg-gray-100 dark:bg-gray-700 rounded-sm justify-end overflow-hidden"
+                            >
+                              {barHeight > 0 && (
+                                <View
+                                  style={{ height: barHeight, width: '100%' }}
+                                  className={dailyBarClass}
+                                />
+                              )}
+                            </View>
+                            <Text
+                              className={`text-xs leading-3 ${isSelected ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-gray-500'}`}
+                            >
+                              {dayLetter}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      }
+                    )}
                   </View>
                 </View>
               )}

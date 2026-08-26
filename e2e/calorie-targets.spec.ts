@@ -28,7 +28,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
     await expect(page.getByTestId('diary-calorie-progress-over-target')).toHaveCount(0);
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
-    await expect(page.getByText(/64 kcal\/day/)).toBeVisible();
+    await expect(page.getByText(/450 kcal\/day/)).toBeVisible();
 
     await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('100');
@@ -145,11 +145,11 @@ test.describe('Calorie targets', () => {
 
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
 
-    await expect(page.getByText(/100 kcal\/day/)).toBeVisible();
+    await expect(page.getByLabel('700 kcal average per day')).toBeVisible();
 
     await page.getByRole('button', { name: /next day/i }).click();
     await expect(page.getByTestId('diary-date-label')).toHaveText('Today');
-    await expect(page.getByText(/200 kcal\/day/)).toBeVisible();
+    await expect(page.getByLabel('700 kcal average per day')).toBeVisible();
   });
 
   test('keeps the selected past-date target after saving a new target today', async ({ page }) => {
