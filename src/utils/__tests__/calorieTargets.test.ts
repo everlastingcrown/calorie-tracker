@@ -260,5 +260,103 @@ describe('calorie target utilities', () => {
         })
       ).toEqual({ result: null, error: 'target_below_minimum' });
     });
+
+    describe('audited edge-case matrix', () => {
+      it.each([
+        {
+          label: 'short, light adult at the minimum supported age',
+          input: {
+            weightKg: 40,
+            heightCm: 140,
+            age: 18,
+            sex: 'female' as const,
+            activity: 'sedentary' as const,
+            goal: 'maintain' as const,
+          },
+          expected: { bmr: 1024, tdee: 1229, targetCalories: 1229 },
+        },
+        {
+          label: 'tall, heavy adult',
+          input: {
+            weightKg: 250,
+            heightCm: 220,
+            age: 45,
+            sex: 'male' as const,
+            activity: 'sedentary' as const,
+            goal: 'maintain' as const,
+          },
+          expected: { bmr: 3655, tdee: 4386, targetCalories: 4386 },
+        },
+        {
+          label: 'adult at the maximum supported age',
+          input: {
+            weightKg: 80,
+            heightCm: 180,
+            age: 100,
+            sex: 'male' as const,
+            activity: 'sedentary' as const,
+            goal: 'maintain' as const,
+          },
+          expected: { bmr: 1430, tdee: 1716, targetCalories: 1716 },
+        },
+        {
+          label: 'very active athletic build',
+          input: {
+            weightKg: 95,
+            heightCm: 190,
+            age: 25,
+            sex: 'male' as const,
+            activity: 'very_active' as const,
+            goal: 'maintain' as const,
+          },
+          expected: { bmr: 2018, tdee: 3833, targetCalories: 3833 },
+        },
+      ])('keeps the current estimate stable for a $label', ({ input, expected }) => {
+        expect(calculateSafeGoalTargetCalories(input)).toEqual({
+          result: expect.objectContaining(expected),
+          error: null,
+        });
+      });
+
+      it.each([
+        ['missing weight', undefined],
+        ['not-a-number weight', Number.NaN],
+        ['infinite weight', Number.POSITIVE_INFINITY],
+        ['zero weight', 0],
+        ['negative weight', -1],
+      ])('rejects %s', (_label, weightKg) => {
+        expect(
+          calculateSafeGoalTargetCalories({
+            weightKg: weightKg as number,
+            heightCm: 180,
+            age: 35,
+            sex: 'male',
+            activity: 'moderate',
+            goal: 'maintain',
+          })
+        ).toEqual({ result: null, error: 'invalid_input' });
+      });
+
+      it('produces the same result after exact metric-to-imperial conversions', () => {
+        const metricResult = calculateSafeGoalTargetCalories({
+          weightKg: 80,
+          heightCm: 180,
+          age: 35,
+          sex: 'male',
+          activity: 'moderate',
+          goal: 'maintain',
+        });
+        const convertedResult = calculateSafeGoalTargetCalories({
+          weightKg: poundsToKg(80 * 2.2046226218),
+          heightCm: inchesToCm(180 / 2.54),
+          age: 35,
+          sex: 'male',
+          activity: 'moderate',
+          goal: 'maintain',
+        });
+
+        expect(convertedResult).toEqual(metricResult);
+      });
+    });
   });
 });
