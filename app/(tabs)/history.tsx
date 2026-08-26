@@ -23,10 +23,11 @@ import {
   buildHistoryCsv,
   calculateDailyTotals,
   calculateDailyTotalsFromAggregates,
-  getDateRange,
   getHistoryDateRange,
   getHistoryDateRangeFromDates,
+  getHistoryTrendDateRange,
   getMonthDateRange,
+  getExerciseAdjustedTargets,
   getWeekDateRange,
   summarizePeriod,
   summarizeWeeklyNutrition,
@@ -34,7 +35,7 @@ import {
   type DailyCalorieTotal,
   type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
-import { getTrendChartPoints, getTrendChartSegments } from '@/utils/trendChart';
+import { getTrendChartPoints, getTrendChartSegments, getTrendPointLabel } from '@/utils/trendChart';
 import { dateOffset, localDateString } from '@/utils/date';
 import {
   buildPlanningPrompt,
@@ -44,9 +45,9 @@ import {
 
 type TrendPeriod = 'week' | 'month';
 
-const PERIOD_OPTIONS: { value: TrendPeriod; label: string; days: number }[] = [
-  { value: 'week', label: 'Week', days: 7 },
-  { value: 'month', label: 'Month', days: 30 },
+const PERIOD_OPTIONS: { value: TrendPeriod; label: string }[] = [
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
 ];
 
 function formatShortDate(date: string): string {
@@ -98,22 +99,28 @@ function downloadWebCsv(csv: string, filename: string): void {
 
 function TrendLineChart({
   data,
-  targetCalories,
+  targets,
   units,
 }: {
   data: DailyCalorieTotal[];
-  targetCalories: number | null;
+  targets: { date: string; calories: number }[];
   units: UnitPreference;
 }) {
   const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
-  const { minCalories, maxCalories, points } = useMemo(
-    () => getTrendChartPoints(data, targetCalories),
-    [data, targetCalories]
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const { points, targetPoints } = useMemo(
+    () => getTrendChartPoints(data, targets),
+    [data, targets]
   );
   const segments = useMemo(
     () => getTrendChartSegments(points, chartSize.width, chartSize.height),
     [points, chartSize]
   );
+  const targetSegments = useMemo(
+    () => getTrendChartSegments(targetPoints, chartSize.width, chartSize.height),
+    [targetPoints, chartSize]
+  );
+  const selectedPoint = points.find((point) => point.date === selectedDate) ?? null;
 
   return (
     <View
@@ -126,17 +133,20 @@ function TrendLineChart({
         );
       }}
     >
-      {targetCalories ? (
+      {targetSegments.map((segment) => (
         <View
-          className="absolute left-0 right-0 border-t border-dashed border-emerald-300"
+          key={`target-${segment.key}`}
+          testID="history-trend-target-segment"
+          className="absolute h-0.5 bg-emerald-300 dark:bg-emerald-700"
           style={{
-            bottom: `${Math.min(
-              100,
-              Math.max(0, ((targetCalories - minCalories) / (maxCalories - minCalories)) * 100)
-            )}%`,
+            left: segment.left,
+            bottom: segment.bottom,
+            width: segment.width,
+            transform: [{ rotate: `${segment.angle}deg` }],
+            transformOrigin: '0 50%',
           }}
         />
-      ) : null}
+      ))}
       {segments.map((segment) => (
         <View
           key={segment.key}
@@ -152,21 +162,48 @@ function TrendLineChart({
         />
       ))}
       {points.map((point) => (
-        <View
+        <Pressable
           key={point.date}
-          accessibilityLabel={`${formatShortDate(point.date)} ${formatEnergy(
-            point.calories,
-            units
-          )}`}
-          className="absolute h-3 w-3 rounded-full border-2 border-white bg-emerald-600"
+          testID={`history-trend-dot-${point.date}`}
+          accessibilityRole="button"
+          accessibilityLabel={getTrendPointLabel(
+            formatShortDate(point.date),
+            formatEnergy(point.calories, units)
+          )}
+          accessibilityState={{ selected: selectedDate === point.date }}
+          className="absolute h-6 w-6 items-center justify-center"
+          hitSlop={8}
+          onPress={() => setSelectedDate((current) => (current === point.date ? null : point.date))}
           style={{
             left: `${point.xPercent}%`,
             bottom: `${point.yPercent}%`,
-            marginLeft: -6,
-            marginBottom: -6,
+            marginLeft: -12,
+            marginBottom: -12,
           }}
-        />
+        >
+          <View className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600" />
+        </Pressable>
       ))}
+      {selectedPoint ? (
+        <View
+          testID="history-trend-tooltip"
+          pointerEvents="none"
+          className="absolute z-10 rounded bg-gray-900 px-2 py-1 dark:bg-gray-100"
+          style={{
+            left: `${selectedPoint.xPercent}%`,
+            bottom: `${selectedPoint.yPercent}%`,
+            marginLeft: selectedPoint.xPercent > 75 ? -100 : 8,
+            marginBottom: 8,
+          }}
+        >
+          <Text className="text-xs font-semibold text-white dark:text-gray-900">
+            {getTrendPointLabel(
+              formatShortDate(selectedPoint.date),
+              formatEnergy(selectedPoint.calories, units)
+            )}
+          </Text>
+        </View>
+      ) : null}
       <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
         <Text className="text-xs text-gray-500 dark:text-gray-400">
           {formatShortDate(data[0]?.date ?? '')}
@@ -221,10 +258,10 @@ export default function HistoryScreen() {
   }, [loadCurrentTarget, weeklySummaryEndDate]);
 
   const targetCalories = currentTarget?.calories ?? null;
-  const periodDates = useMemo(() => {
-    const option = PERIOD_OPTIONS.find((item) => item.value === period) ?? PERIOD_OPTIONS[0];
-    return getDateRange(today, option.days);
-  }, [period, today]);
+  const periodDates = useMemo(
+    () => getHistoryTrendDateRange(period, today, weeklySummaryDates),
+    [period, today, weeklySummaryDates]
+  );
   const monthDates = useMemo(() => getMonthDateRange(calendarAnchor), [calendarAnchor]);
   const nativeHistoryDates = useMemo(
     () =>
@@ -301,6 +338,19 @@ export default function HistoryScreen() {
   const summary = useMemo(
     () => summarizePeriod(periodTotals, targetCalories),
     [periodTotals, targetCalories]
+  );
+  const trendTotals = useMemo(
+    () =>
+      periodTotals.map((day) => ({
+        ...day,
+        calories: day.consumedCalories ?? day.calories,
+      })),
+    [periodTotals]
+  );
+  const trendTargets = useMemo(
+    () =>
+      getExerciseAdjustedTargets(periodTotals, (date) => getTargetForDate(date)?.calories ?? null),
+    [getTargetForDate, periodTotals]
   );
   const weeklyNutritionSummary = useMemo(
     () =>
@@ -477,7 +527,7 @@ export default function HistoryScreen() {
           testID="history-trend-card"
         >
           <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
-          <TrendLineChart data={periodTotals} targetCalories={targetCalories} units={units} />
+          <TrendLineChart data={trendTotals} targets={trendTargets} units={units} />
         </View>
 
         <View

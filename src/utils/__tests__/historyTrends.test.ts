@@ -6,7 +6,9 @@ import {
   getDateRange,
   getHistoryDateRange,
   getHistoryDateRangeFromDates,
+  getHistoryTrendDateRange,
   getMonthDateRange,
+  getExerciseAdjustedTargets,
   getWeekDateRange,
   summarizePeriod,
   summarizeWeeklyNutrition,
@@ -88,6 +90,12 @@ describe('historyTrends', () => {
     ]);
   });
 
+  it('uses the weekly summary dates for the weekly trend range', () => {
+    const week = getWeekDateRange('2026-04-08');
+    expect(getHistoryTrendDateRange('week', '2026-04-08', week)).toEqual(week);
+    expect(getHistoryTrendDateRange('month', '2026-04-08', week)).toHaveLength(30);
+  });
+
   it('builds the full history date range from earliest entry through today', () => {
     expect(
       getHistoryDateRange(
@@ -141,8 +149,20 @@ describe('historyTrends', () => {
     );
 
     expect(totals).toEqual([
-      { date: '2026-04-07', calories: 350, consumedCalories: 350, burnedCalories: 0 },
-      { date: '2026-04-08', calories: 0, consumedCalories: 0, burnedCalories: 0 },
+      {
+        date: '2026-04-07',
+        calories: 350,
+        consumedCalories: 350,
+        burnedCalories: 0,
+        hasFoodEntries: true,
+      },
+      {
+        date: '2026-04-08',
+        calories: 0,
+        consumedCalories: 0,
+        burnedCalories: 0,
+        hasFoodEntries: true,
+      },
     ]);
   });
 
@@ -155,8 +175,20 @@ describe('historyTrends', () => {
     );
 
     expect(totals).toEqual([
-      { date: '2026-04-07', consumedCalories: 380, burnedCalories: 125, calories: 255 },
-      { date: '2026-04-08', consumedCalories: 0, burnedCalories: 200, calories: -200 },
+      {
+        date: '2026-04-07',
+        consumedCalories: 380,
+        burnedCalories: 125,
+        calories: 255,
+        hasFoodEntries: true,
+      },
+      {
+        date: '2026-04-08',
+        consumedCalories: 0,
+        burnedCalories: 200,
+        calories: -200,
+        hasFoodEntries: false,
+      },
     ]);
   });
 
@@ -185,8 +217,35 @@ describe('historyTrends', () => {
         ['2026-04-07', '2026-04-08']
       )
     ).toEqual([
-      { date: '2026-04-07', consumedCalories: 450, burnedCalories: 125, calories: 325 },
-      { date: '2026-04-08', consumedCalories: 0, burnedCalories: 0, calories: 0 },
+      {
+        date: '2026-04-07',
+        consumedCalories: 450,
+        burnedCalories: 125,
+        calories: 325,
+        hasFoodEntries: true,
+      },
+      {
+        date: '2026-04-08',
+        consumedCalories: 0,
+        burnedCalories: 0,
+        calories: 0,
+        hasFoodEntries: false,
+      },
+    ]);
+  });
+
+  it('adds each day exercise calories to that day historical target', () => {
+    expect(
+      getExerciseAdjustedTargets(
+        [
+          { date: '2026-04-07', calories: 1800, burnedCalories: 250 },
+          { date: '2026-04-08', calories: 1900, burnedCalories: 0 },
+        ],
+        (date) => (date === '2026-04-07' ? 2000 : 2100)
+      )
+    ).toEqual([
+      { date: '2026-04-07', calories: 2250 },
+      { date: '2026-04-08', calories: 2100 },
     ]);
   });
 
@@ -226,11 +285,24 @@ describe('historyTrends', () => {
     );
 
     expect(summary).toEqual({
-      averageCalories: 1200,
+      averageCalories: 1800,
       loggedDays: 2,
       streakDays: 2,
       totalCalories: 3600,
     });
+  });
+
+  it('ignores empty days and clamps a negative logged-day average to zero', () => {
+    expect(
+      summarizePeriod(
+        [
+          { date: '2026-04-06', calories: -500, hasFoodEntries: false },
+          { date: '2026-04-07', calories: -100, hasFoodEntries: true },
+          { date: '2026-04-08', calories: 0, hasFoodEntries: false },
+        ],
+        null
+      )
+    ).toMatchObject({ averageCalories: 0, loggedDays: 1 });
   });
 
   it('exports daily totals as CSV', () => {
@@ -256,10 +328,10 @@ describe('historyTrends', () => {
       300
     );
 
-    expect(summary.averageCalories).toBe(77);
+    expect(summary.averageCalories).toBe(270);
     expect(summary.totalCalories).toBe(540);
-    expect(summary.calorieTargetDifference).toBe(-223);
-    expect(summary.macroAverages).toEqual({ protein: 4.7, carbs: 10.7, fat: 1.6 });
+    expect(summary.calorieTargetDifference).toBe(-30);
+    expect(summary.macroAverages).toEqual({ protein: 16.5, carbs: 37.5, fat: 5.5 });
     expect(summary.macroPercentages).toEqual({ protein: 25, carbs: 56, fat: 19 });
     expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
     expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
@@ -275,10 +347,10 @@ describe('historyTrends', () => {
       300
     );
 
-    expect(summary.averageCalories).toBe(77);
+    expect(summary.averageCalories).toBe(270);
     expect(summary.totalCalories).toBe(540);
-    expect(summary.calorieTargetDifference).toBe(-223);
-    expect(summary.macroAverages).toEqual({ protein: 4.7, carbs: 10.7, fat: 1.6 });
+    expect(summary.calorieTargetDifference).toBe(-30);
+    expect(summary.macroAverages).toEqual({ protein: 16.5, carbs: 37.5, fat: 5.5 });
     expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
     expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
   });

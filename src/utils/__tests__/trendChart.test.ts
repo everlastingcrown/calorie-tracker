@@ -1,4 +1,4 @@
-import { getTrendChartPoints, getTrendChartSegments } from '../trendChart';
+import { getTrendChartPoints, getTrendChartSegments, getTrendPointLabel } from '../trendChart';
 
 describe('trendChart', () => {
   it('scales points against the larger of calories and target', () => {
@@ -8,10 +8,14 @@ describe('trendChart', () => {
         { date: '2026-04-02', calories: 1000, consumedCalories: 1000, burnedCalories: 0 },
         { date: '2026-04-03', calories: 2000, consumedCalories: 2000, burnedCalories: 0 },
       ],
-      2500
+      [
+        { date: '2026-04-01', calories: 2500 },
+        { date: '2026-04-02', calories: 2600 },
+        { date: '2026-04-03', calories: 2500 },
+      ]
     );
 
-    expect(maxCalories).toBe(2500);
+    expect(maxCalories).toBe(2600);
     expect(points).toEqual([
       {
         date: '2026-04-01',
@@ -27,7 +31,7 @@ describe('trendChart', () => {
         consumedCalories: 1000,
         burnedCalories: 0,
         xPercent: 50,
-        yPercent: 40,
+        yPercent: (1000 / 2600) * 100,
       },
       {
         date: '2026-04-03',
@@ -35,33 +39,27 @@ describe('trendChart', () => {
         consumedCalories: 2000,
         burnedCalories: 0,
         xPercent: 100,
-        yPercent: 80,
+        yPercent: (2000 / 2600) * 100,
       },
     ]);
   });
 
-  it('scales negative net calorie days into the chart bounds', () => {
-    const { minCalories, maxCalories, points } = getTrendChartPoints(
-      [
-        { date: '2026-04-01', calories: -200, consumedCalories: 0, burnedCalories: 200 },
-        { date: '2026-04-02', calories: 300, consumedCalories: 500, burnedCalories: 200 },
-      ],
-      null
-    );
+  it('pins the chart floor to zero and clamps negative points to it', () => {
+    const { minCalories, maxCalories, points } = getTrendChartPoints([
+      { date: '2026-04-01', calories: -200, consumedCalories: 0, burnedCalories: 200 },
+      { date: '2026-04-02', calories: 300, consumedCalories: 500, burnedCalories: 200 },
+    ]);
 
-    expect(minCalories).toBe(-200);
+    expect(minCalories).toBe(0);
     expect(maxCalories).toBe(300);
     expect(points.map((point) => point.yPercent)).toEqual([0, 100]);
   });
 
   it('builds pixel-perfect connector segments for non-square charts', () => {
-    const { points } = getTrendChartPoints(
-      [
-        { date: '2026-04-01', calories: 0, consumedCalories: 0, burnedCalories: 0 },
-        { date: '2026-04-02', calories: 1000, consumedCalories: 1000, burnedCalories: 0 },
-      ],
-      null
-    );
+    const { points } = getTrendChartPoints([
+      { date: '2026-04-01', calories: 0, consumedCalories: 0, burnedCalories: 0 },
+      { date: '2026-04-02', calories: 1000, consumedCalories: 1000, burnedCalories: 0 },
+    ]);
 
     expect(getTrendChartSegments(points, 300, 150)).toEqual([
       {
@@ -75,15 +73,36 @@ describe('trendChart', () => {
   });
 
   it('does not render connectors until the chart has been measured', () => {
-    const { points } = getTrendChartPoints(
-      [
-        { date: '2026-04-01', calories: 500, consumedCalories: 500, burnedCalories: 0 },
-        { date: '2026-04-02', calories: 1000, consumedCalories: 1000, burnedCalories: 0 },
-      ],
-      null
-    );
+    const { points } = getTrendChartPoints([
+      { date: '2026-04-01', calories: 500, consumedCalories: 500, burnedCalories: 0 },
+      { date: '2026-04-02', calories: 1000, consumedCalories: 1000, burnedCalories: 0 },
+    ]);
 
     expect(getTrendChartSegments(points, 0, 150)).toEqual([]);
     expect(getTrendChartSegments(points, 300, 0)).toEqual([]);
+  });
+
+  it('positions a per-day target line using each adjusted target', () => {
+    const { targetPoints } = getTrendChartPoints(
+      [
+        { date: '2026-04-01', calories: 1800 },
+        { date: '2026-04-02', calories: 2200 },
+      ],
+      [
+        { date: '2026-04-01', calories: 2000 },
+        { date: '2026-04-02', calories: 2400 },
+      ]
+    );
+
+    expect(
+      targetPoints.map(({ date, calories, yPercent }) => ({ date, calories, yPercent }))
+    ).toEqual([
+      { date: '2026-04-01', calories: 2000, yPercent: (2000 / 2400) * 100 },
+      { date: '2026-04-02', calories: 2400, yPercent: 100 },
+    ]);
+  });
+
+  it('builds the exact-value label used by dot tooltips', () => {
+    expect(getTrendPointLabel('Apr 2', '1,842 kcal')).toBe('Apr 2 · 1,842 kcal');
   });
 });
