@@ -25,10 +25,9 @@ raw and captioned assets to `build/play-store-screenshots/<version>/`. That igno
 contains a contact sheet, a hash manifest, and capture logs. If a capture fails, partial output and
 diagnostics are retained.
 
-The branded fixture deliberately uses the legacy v3 import shape because current portable backups
-reference installed branded databases instead of copying their rows. Its names and brands are
-fictional, it is only generated under the ignored build output, and it does not alter the v6 backup
-contract.
+The branded-search fixture uses the current v7 shape with fictional user-created foods carrying
+brand labels. It is generated only under the ignored build output and does not rely on a legacy
+import path or copy authored database rows between devices.
 
 For faster local iteration, append `--keep-emulator-running` to leave an emulator started by the
 script available for retrying failed flows. On later runs, reuse the only running emulator with

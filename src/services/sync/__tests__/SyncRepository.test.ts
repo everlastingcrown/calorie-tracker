@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { SyncRepository } from '../SyncRepository';
+import { CURRENT_SCHEMA_VERSION } from '@/db/schema';
+import { DeprecatedSyncSchemaError, SyncRepository } from '../SyncRepository';
 
 const mockDb = {
   getFirstSync: jest.fn(),
@@ -10,6 +11,40 @@ const mockDb = {
 describe('SyncRepository', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (mockDb.getFirstSync as jest.Mock).mockReturnValue(null);
+  });
+
+  it('accepts a new provider or the current consolidated sync schema', () => {
+    const repo = new SyncRepository(mockDb);
+    expect(() => repo.assertCurrentSchema('google-drive')).not.toThrow();
+
+    (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+      schema_version: CURRENT_SCHEMA_VERSION,
+    });
+    expect(() => repo.assertCurrentSchema('google-drive')).not.toThrow();
+  });
+
+  it('requires a clean slate for deprecated provider metadata', () => {
+    (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+      schema_version: CURRENT_SCHEMA_VERSION - 1,
+    });
+    const repo = new SyncRepository(mockDb);
+
+    expect(() => repo.assertCurrentSchema('google-drive')).toThrow(DeprecatedSyncSchemaError);
+    expect(() => repo.assertCurrentSchema('google-drive')).toThrow(/start fresh/i);
+  });
+
+  it('writes the consolidated schema version for provider metadata', () => {
+    const repo = new SyncRepository(mockDb);
+
+    repo.setCursor('google-drive', 'cursor-1', '2026-05-20T10:00:00.000Z');
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('schema_version'), [
+      'google-drive',
+      'cursor-1',
+      '2026-05-20T10:00:00.000Z',
+      CURRENT_SCHEMA_VERSION,
+    ]);
   });
 
   it('records a local change and queues it for each provider', () => {

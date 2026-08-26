@@ -1,8 +1,8 @@
 # Portable backup and Google Drive sync model
 
-Last audited: 2026-08-07 ([FIT-1027](/FIT/issues/FIT-1027)).
+Last audited: 2026-08-26 ([FIT-1257](/FIT/issues/FIT-1257)).
 
-Google Drive sync and manual JSON backup use the same version 6 `ExportData`
+Google Drive, OneDrive, and manual JSON backup use the same version 7 `ExportData`
 payload. Drive wraps it with device and fingerprint metadata; it does not define a
 second entity shape. “Yes” below means the value survives an export/import
 round-trip, not merely that it appears in serialized JSON.
@@ -17,23 +17,22 @@ Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
 
 Drive-specific conflict and device metadata remains an envelope around the same
-canonical data. Versions 1, 2, 3, 4, and 5 remain accepted by the shared deserializer
-and are normalized by the existing import validators during restore.
+canonical data. Version 7 is the only accepted portable shape. Versions 1–6 and
+pre-consolidation cloud envelopes are rejected with a start-fresh instruction;
+they are never normalized, merged, or replayed.
 
-Version 4 stores full records only for user-created and quick-add foods. Diary
+The current shape stores full records only for user-created and quick-add foods. Diary
 entries and saved-meal items already carry the portable serving choice alongside
 their `foodId`; `foodReferences` now identifies the bundled seed release or
 branded database needed to resolve every referenced authored food. The authored
 database rows themselves remain device-local.
 
-Version 5 preserves every persisted field on those portable foods, health burn
+The current shape preserves every persisted field on those portable foods, health burn
 source/provenance, target maintenance calories, and health deletion tombstones.
 Restored tombstones delete any matching local health burn and continue to suppress
 the provider record during later health syncs.
 
-Version 6 adds the diary category visibility and Eat Again display preferences.
-
-Before a version 4 or later restore changes any data, import preflights every diary and
+Before a restore changes any data, import preflights every diary and
 saved-meal food ID against the portable food records and the device's installed
 foods. Missing sources abort before the SQLite transaction. Drive presents the
 missing source names with separate actions for restoring bundled offline foods
@@ -78,8 +77,7 @@ backup cannot overwrite the current device's support history.
 ## Change detection and conflicts
 
 Drive fingerprints every `ExportData` field except `exportedAt`; array order also
-affects the fingerprint. A legacy backup without `appPreferences` is fingerprinted
-without preferences to avoid a false first-upgrade conflict.
+affects the fingerprint. There is no legacy fingerprint compatibility path.
 
 When both sides changed from the last fingerprint, the user chooses the complete
 local or Drive snapshot. The current summary compares diary entries, burn entries,

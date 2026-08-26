@@ -62,6 +62,7 @@ export class SyncEngine {
   }
 
   async syncOnce(): Promise<SyncResult> {
+    this.repository.assertCurrentSchema(this.provider.id);
     const result: SyncResult = { pushed: 0, pulled: 0, conflicts: 0, failed: 0 };
     const now = this.clock();
     const nowIso = now.toISOString();

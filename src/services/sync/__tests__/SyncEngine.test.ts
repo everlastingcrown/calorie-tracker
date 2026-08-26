@@ -31,6 +31,7 @@ function makeChange(overrides: Partial<SyncQueueItem> = {}): SyncQueueItem {
 
 function makeRepository(overrides: Partial<jest.Mocked<SyncRepository>> = {}) {
   return {
+    assertCurrentSchema: jest.fn(),
     getDueQueueItems: jest.fn().mockReturnValue([]),
     recoverStaleInFlightQueueItems: jest.fn(),
     markQueueInFlight: jest.fn(),
@@ -62,6 +63,21 @@ function makeApplier(overrides: Partial<jest.Mocked<RemoteChangeApplier>> = {}) 
 }
 
 describe('SyncEngine', () => {
+  it('rejects a deprecated provider schema before replaying any changes', async () => {
+    const repository = makeRepository({
+      assertCurrentSchema: jest.fn((_providerId: string): void => {
+        throw new Error('deprecated sync schema; start fresh');
+      }),
+    } as Partial<jest.Mocked<SyncRepository>>);
+    const provider = makeProvider();
+
+    await expect(new SyncEngine(repository, provider, makeApplier()).syncOnce()).rejects.toThrow(
+      /deprecated.*start fresh/i
+    );
+    expect(provider.pushChanges).not.toHaveBeenCalled();
+    expect(provider.pullChanges).not.toHaveBeenCalled();
+  });
+
   it('recovers stale in-flight queue items before loading due work', async () => {
     const repository = makeRepository();
     const provider = makeProvider();

@@ -87,7 +87,7 @@ describe('Play Store screenshot runner options', () => {
 });
 
 describe('Play Store screenshot fixture', () => {
-  it('creates a version-6 backup through the supplied current day with no identity data', () => {
+  it('creates a version-7 backup through the supplied current day with no identity data', () => {
     const demoDate = '2026-08-20';
     const fixture = createFixture(demoDate);
     const dates = [...new Set(fixture.diaryEntries.map((entry) => entry.date))];
@@ -99,7 +99,7 @@ describe('Play Store screenshot fixture', () => {
       0
     );
 
-    expect(fixture.version).toBe(6);
+    expect(fixture.version).toBe(7);
     expect(DEMO_FILENAME).toMatch(/\.json$/);
     expect(dates).toEqual(Array.from({ length: 7 }, (_, index) => dateOffset(demoDate, index - 6)));
     expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch']);
@@ -151,9 +151,9 @@ describe('Play Store screenshot fixture', () => {
     const fixture = createBrandedFixture('2026-08-20');
 
     expect(BRANDED_DEMO_FILENAME).toMatch(/\.json$/);
-    expect(fixture.version).toBe(3);
+    expect(fixture.version).toBe(7);
     expect(fixture.foods).toHaveLength(3);
-    expect(fixture.foods.every((food) => food.source === 'branded_database')).toBe(true);
+    expect(fixture.foods.every((food) => food.source === 'user')).toBe(true);
     expect(fixture.foods.every((food) => food.countryCode === 'AU' && food.brandName)).toBe(true);
     expect(fixture.foods.map((food) => food.name)).toEqual(
       expect.arrayContaining(['Granola berry almond', 'Granola honey oat', 'Granola coconut seed'])

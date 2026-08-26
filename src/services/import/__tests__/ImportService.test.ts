@@ -12,7 +12,7 @@ const mockDb = {
 
 const validV2Backup = {
   exportedAt: '2026-05-15T10:00:00.000Z',
-  version: 2,
+  version: 7,
   foods: [
     {
       id: 'food-1',
@@ -106,7 +106,7 @@ const validV2Backup = {
 
 const validV1Backup = {
   exportedAt: '2026-05-01T10:00:00.000Z',
-  version: 1,
+  version: 7,
   foods: validV2Backup.foods,
   diaryEntries: validV2Backup.diaryEntries,
   targets: validV2Backup.targets,
@@ -124,36 +124,19 @@ describe('ImportService', () => {
   });
 
   describe('parse', () => {
-    it('accepts a valid v2 backup', () => {
+    it('accepts the current backup version', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
-      expect(raw.version).toBe(2);
+      expect(raw.version).toBe(7);
     });
 
-    it('accepts a valid v1 backup', () => {
-      const raw = service.parse(JSON.stringify(validV1Backup));
-      expect(raw.version).toBe(1);
-    });
-
-    it('accepts a v4 reference backup', () => {
-      const raw = service.parse(
-        JSON.stringify({ ...validV2Backup, version: 4, foodReferences: [] })
-      );
-      expect(raw.version).toBe(4);
-    });
-
-    it('accepts a v5 backup with health deletion tombstones', () => {
-      const raw = service.parse(
-        JSON.stringify({ ...validV2Backup, version: 5, deletedHealthBurnEntries: [] })
-      );
-      expect(raw.version).toBe(5);
-    });
-
-    it('accepts a v6 backup with diary visibility preferences', () => {
-      const raw = service.parse(
-        JSON.stringify({ ...validV2Backup, version: 6, deletedHealthBurnEntries: [] })
-      );
-      expect(raw.version).toBe(6);
-    });
+    it.each([1, 2, 3, 4, 5, 6])(
+      'rejects deprecated v%s backups with a start-fresh message',
+      (version) => {
+        expect(() => service.parse(JSON.stringify({ ...validV2Backup, version }))).toThrow(
+          /deprecated.*start fresh/i
+        );
+      }
+    );
 
     it('throws on invalid JSON', () => {
       expect(() => service.parse('not json')).toThrow('not valid JSON');
@@ -167,7 +150,7 @@ describe('ImportService', () => {
 
     it('throws on unsupported version', () => {
       expect(() => service.parse(JSON.stringify({ ...validV2Backup, version: 99 }))).toThrow(
-        'Unsupported backup version'
+        /deprecated.*start fresh/i
       );
     });
   });
@@ -204,7 +187,7 @@ describe('ImportService', () => {
     });
 
     it('returns zero counts when backup is empty', () => {
-      const empty = { version: 2, exportedAt: new Date().toISOString() };
+      const empty = { version: 7, exportedAt: new Date().toISOString() };
       const raw = service.parse(JSON.stringify(empty));
       const result = service.importData(raw, 'overwrite');
 
@@ -215,11 +198,11 @@ describe('ImportService', () => {
       expect(result.mealCombosImported).toBe(0);
     });
 
-    it('preserves installed database foods when restoring a v4 backup', () => {
+    it('preserves installed database foods while replacing current portable data', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 4,
+          version: 7,
           foodReferences: [],
         })
       );
@@ -230,7 +213,7 @@ describe('ImportService', () => {
         "DELETE FROM foods WHERE source IN ('user', 'quick_add')"
       );
       expect(mockDb.runSync).not.toHaveBeenCalledWith('DELETE FROM foods');
-      expect(mockDb.runSync).not.toHaveBeenCalledWith('DELETE FROM deleted_health_burn_entries');
+      expect(mockDb.runSync).toHaveBeenCalledWith('DELETE FROM deleted_health_burn_entries');
     });
 
     it('round-trips every persisted user-owned field and health deletion tombstone', () => {
@@ -299,7 +282,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 5,
+          version: 7,
           foods: [food],
           diaryEntries: [],
           mealComboItems: [],
@@ -371,7 +354,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 4,
+          version: 7,
           foods: [],
           diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'off-gb-123' }],
           mealComboItems: [],
@@ -422,7 +405,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 4,
+          version: 7,
           foods: [],
           diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'usda-123' }],
           mealComboItems: [],
@@ -632,8 +615,8 @@ describe('ImportService', () => {
     });
   });
 
-  describe('importData — v1 backup (no mealCombos)', () => {
-    it('imports v1 backup without crashing on missing combo fields', () => {
+  describe('importData — optional current fields', () => {
+    it('imports a current backup without saved meals', () => {
       const raw = service.parse(JSON.stringify(validV1Backup));
       const result = service.importData(raw, 'overwrite');
 
@@ -643,7 +626,7 @@ describe('ImportService', () => {
       expect(result.mealCombosImported).toBe(0);
     });
 
-    it('ignores legacy userProfile calorieTarget during import', () => {
+    it('ignores unknown userProfile fields during import', () => {
       const raw = service.parse(JSON.stringify(validV1Backup));
       service.importData(raw, 'overwrite');
 
@@ -670,7 +653,7 @@ describe('ImportService', () => {
       expectImportToThrow(badBackup, 'Invalid food record');
     });
 
-    it('accepts AUSNUT foods as imported seed provenance', () => {
+    it('rejects authored AUSNUT rows from the portable backup', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
@@ -678,12 +661,12 @@ describe('ImportService', () => {
         })
       );
 
-      const result = service.importData(raw, 'overwrite');
-
-      expect(result.foodsImported).toBe(1);
+      expect(() => service.importData(raw, 'overwrite')).toThrow(
+        'Backups may only contain user-created food records'
+      );
     });
 
-    it('accepts AFCD foods as imported seed provenance', () => {
+    it('rejects authored AFCD rows from the portable backup', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
@@ -691,9 +674,9 @@ describe('ImportService', () => {
         })
       );
 
-      const result = service.importData(raw, 'overwrite');
-
-      expect(result.foodsImported).toBe(1);
+      expect(() => service.importData(raw, 'overwrite')).toThrow(
+        'Backups may only contain user-created food records'
+      );
     });
 
     it('throws when a diary entry has an invalid mealType', () => {

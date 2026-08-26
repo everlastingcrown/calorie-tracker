@@ -35,7 +35,7 @@ describe('OneDriveSyncService', () => {
       exportAsJson: jest.fn().mockReturnValue('{"version":3}'),
     }));
     (ImportService as jest.Mock).mockImplementation(() => ({
-      parse: jest.fn().mockReturnValue({ version: 3 }),
+      parse: jest.fn().mockReturnValue({ version: 7 }),
       importData: jest.fn(),
     }));
   });
@@ -70,7 +70,7 @@ describe('OneDriveSyncService', () => {
   it('merges an existing OneDrive backup before uploading the combined export', async () => {
     const importData = jest.fn();
     (ImportService as jest.Mock).mockImplementation(() => ({
-      parse: jest.fn().mockReturnValue({ version: 3 }),
+      parse: jest.fn().mockReturnValue({ version: 7 }),
       importData,
     }));
     (global.fetch as jest.Mock)
@@ -80,7 +80,7 @@ describe('OneDriveSyncService', () => {
 
     const status = await new OneDriveSyncService(mockDb).syncNow('token-1');
 
-    expect(importData).toHaveBeenCalledWith({ version: 3 }, 'merge');
+    expect(importData).toHaveBeenCalledWith({ version: 7 }, 'merge');
     expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(global.fetch).toHaveBeenCalledTimes(3);
     expect(status.state).toBe('synced');

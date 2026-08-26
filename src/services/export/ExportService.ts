@@ -16,9 +16,11 @@ import type {
   DeletedHealthBurnEntry,
 } from '@/types';
 
+export const CURRENT_BACKUP_VERSION = 7 as const;
+
 export interface ExportData {
   exportedAt: string;
-  version: 6;
+  version: typeof CURRENT_BACKUP_VERSION;
   foods: Food[];
   foodReferences: FoodReference[];
   diaryEntries: DiaryEntry[];
@@ -107,7 +109,7 @@ export class ExportService {
 
     const data: ExportData = {
       exportedAt,
-      version: 6,
+      version: CURRENT_BACKUP_VERSION,
       foods: portableFoods,
       foodReferences: this.buildFoodReferences(
         referencedFoods.filter((food) => !PORTABLE_FOOD_SOURCES.has(food.source))

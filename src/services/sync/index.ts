@@ -16,7 +16,7 @@ export type {
   CloudBackupSyncStatus,
   CloudBackupToken,
 } from './CloudBackupSyncService';
-export { SyncRepository } from './SyncRepository';
+export { DeprecatedSyncSchemaError, SyncRepository } from './SyncRepository';
 export type { RecordConflictInput, RecordLocalChangeInput } from './SyncRepository';
 export type {
   ConflictResolution,

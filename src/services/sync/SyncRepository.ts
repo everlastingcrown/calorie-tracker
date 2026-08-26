@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
+import { CURRENT_SCHEMA_VERSION } from '@/db/schema';
 import type {
   ConflictResolution,
   RemoteSyncChange,
@@ -46,6 +47,18 @@ type IdGenerator = () => string;
 const defaultIdGenerator: IdGenerator = () =>
   `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
+export class DeprecatedSyncSchemaError extends Error {
+  constructor(
+    readonly providerId: string,
+    readonly storedVersion: number
+  ) {
+    super(
+      `Sync data for ${providerId} uses deprecated schema version ${storedVersion}. Start fresh by clearing this provider's sync data before syncing again.`
+    );
+    this.name = 'DeprecatedSyncSchemaError';
+  }
+}
+
 function rowToChange(row: SyncChangeRow): SyncChange {
   return {
     id: row.id,
@@ -75,6 +88,16 @@ export class SyncRepository {
     private db: SQLiteDatabase,
     private generateId: IdGenerator = defaultIdGenerator
   ) {}
+
+  assertCurrentSchema(providerId: string): void {
+    const metadata = this.db.getFirstSync<{ schema_version: number }>(
+      'SELECT schema_version FROM sync_metadata WHERE provider_id = ?',
+      [providerId]
+    );
+    if (metadata && metadata.schema_version !== CURRENT_SCHEMA_VERSION) {
+      throw new DeprecatedSyncSchemaError(providerId, metadata.schema_version);
+    }
+  }
 
   recordLocalChange(input: RecordLocalChangeInput): SyncChange {
     return withDatabaseErrorHandling('record sync change', () => {
@@ -130,11 +153,11 @@ export class SyncRepository {
     withDatabaseErrorHandling('save sync cursor', () => {
       this.db.runSync(
         `INSERT INTO sync_metadata (provider_id, cursor, last_synced_at, schema_version)
-       VALUES (?, ?, ?, 1)
+       VALUES (?, ?, ?, ?)
        ON CONFLICT(provider_id) DO UPDATE SET
         cursor = excluded.cursor,
         last_synced_at = excluded.last_synced_at`,
-        [providerId, cursor, syncedAt]
+        [providerId, cursor, syncedAt, CURRENT_SCHEMA_VERSION]
       );
     });
   }
