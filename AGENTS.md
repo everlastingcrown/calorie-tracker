@@ -68,8 +68,10 @@ Principles:
 - Diary add, edit, and delete actions have a <500 ms SLA with 100,000 foods
   installed. Mutation refreshes must use bounded repository queries and must not
   rebuild, sort, or filter the full in-memory food library.
-- Keep migrations additive unless there is a strong product reason. Preserve local
-  user data and `ON DELETE RESTRICT` food references from diary entries.
+- Every change to the SQLite, portable JSON, or cloud-sync data model must be
+  backwards compatible or include a written migration plan on the introducing
+  issue. Preserve local user data and `ON DELETE RESTRICT` food references from
+  diary entries unless an approved migration plan explicitly says otherwise.
 
 ## Food Database Pipeline
 

@@ -1,9 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { CURRENT_SCHEMA_VERSION } from '@/db/schema';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
 import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { GoogleDriveTransport } from '@/services/backup/GoogleDriveTransport';
-import type { ExportData } from '@/services/export/ExportService';
+import { CURRENT_BACKUP_VERSION, type ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
 import type { MissingFoodSource } from '@/services/import/ImportService';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
@@ -72,12 +73,11 @@ export interface GoogleDriveSyncStatus {
 }
 
 interface GoogleDriveBackupEnvelope {
-  syncVersion: 1;
+  syncVersion: typeof CURRENT_SCHEMA_VERSION;
   exportedAt: string;
   sourceDevice: GoogleDriveDeviceContext;
   fingerprint: string;
   data: ExportData;
-  legacy?: boolean;
 }
 
 interface DevicePlatformConstants {
@@ -97,10 +97,6 @@ interface GoogleDriveSyncOptions {
 const TOKEN_KEY = 'google-drive-sync-token';
 const STATUS_KEY = 'google-drive-sync-status';
 const DEVICE_ID_KEY = 'google-drive-sync-device-id';
-const LEGACY_DEVICE: GoogleDriveDeviceContext = {
-  model: 'Unknown device (legacy backup)',
-  anonymousId: 'legacy',
-};
 const DEFAULT_STATUS: GoogleDriveSyncStatus = {
   state: 'signed_out',
   lastSyncedAt: null,
@@ -189,10 +185,14 @@ function classifySyncFailure(error: unknown): UserFacingSyncFailure {
       };
     }
   }
-  if (error instanceof SyntaxError || /invalid|backup version|backup file/i.test(String(error))) {
+  if (
+    error instanceof SyntaxError ||
+    /invalid|backup version|backup file|deprecated|sync schema|start fresh/i.test(String(error))
+  ) {
     return {
       code: 'invalid_backup',
-      message: 'The Google Drive backup could not be read. Your data was not changed.',
+      message:
+        'The Google Drive backup uses a deprecated format. Start fresh by clearing the remote backup; your local data was not changed.',
       retryable: false,
     };
   }
@@ -234,20 +234,15 @@ function defaultDeviceId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function normalizeExport(
-  data: ExportData,
-  includeAppPreferences = true
-): Omit<ExportData, 'exportedAt'> {
+function normalizeExport(data: ExportData): Omit<ExportData, 'exportedAt'> {
   const { exportedAt: _exportedAt, ...content } = data;
-  if (includeAppPreferences) return content;
-  const { appPreferences: _appPreferences, ...legacyContent } = content;
-  return legacyContent as Omit<ExportData, 'exportedAt'>;
+  return content;
 }
 
 // This is a change detector, not a security checksum. Two independent 32-bit
 // FNV-1a passes keep the persisted identifier compact and deterministic.
-function fingerprintExport(data: ExportData, includeAppPreferences = true): string {
-  const input = JSON.stringify(normalizeExport(data, includeAppPreferences));
+function fingerprintExport(data: ExportData): string {
+  const input = JSON.stringify(normalizeExport(data));
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
   for (let index = 0; index < input.length; index++) {
@@ -264,28 +259,20 @@ function isEnvelope(value: unknown): value is GoogleDriveBackupEnvelope {
   if (!value || typeof value !== 'object') return false;
   const record = value as Partial<GoogleDriveBackupEnvelope>;
   return (
-    record.syncVersion === 1 &&
+    record.syncVersion === CURRENT_SCHEMA_VERSION &&
     typeof record.exportedAt === 'string' &&
     typeof record.fingerprint === 'string' &&
     Boolean(record.sourceDevice) &&
-    Boolean(record.data)
+    record.data?.version === CURRENT_BACKUP_VERSION
   );
 }
 
 function parseRemoteBackup(json: string): GoogleDriveBackupEnvelope {
   const parsed = JSON.parse(json) as unknown;
   if (isEnvelope(parsed)) return parsed;
-
-  // Backups created before two-way sync stored the export directly.
-  const data = parsed as ExportData;
-  return {
-    syncVersion: 1,
-    exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : new Date(0).toISOString(),
-    sourceDevice: LEGACY_DEVICE,
-    fingerprint: fingerprintExport(data, false),
-    data,
-    legacy: true,
-  };
+  throw new Error(
+    'The cloud backup uses a deprecated sync schema. Start fresh by clearing the remote backup.'
+  );
 }
 
 function hasLocalContentToProtect(data: ExportData): boolean {
@@ -467,18 +454,6 @@ export class GoogleDriveSyncService {
 
       const remote = parseRemoteBackup(await transport.pull(existingFile, abortController.signal));
       ensureActive();
-      if (remote.legacy && remote.fingerprint === fingerprintExport(local, false)) {
-        return await this.uploadLocal(
-          transport,
-          existingFile,
-          local,
-          localFingerprint,
-          localDevice,
-          attemptStatus,
-          null,
-          abortController.signal
-        );
-      }
       if (remote.fingerprint === localFingerprint) {
         const status = this.syncedStatus(
           attemptStatus,
@@ -637,7 +612,7 @@ export class GoogleDriveSyncService {
   ): Promise<GoogleDriveSyncStatus> {
     const exportedAt = this.clock().toISOString();
     const envelope: GoogleDriveBackupEnvelope = {
-      syncVersion: 1,
+      syncVersion: CURRENT_SCHEMA_VERSION,
       exportedAt,
       sourceDevice: device,
       fingerprint,

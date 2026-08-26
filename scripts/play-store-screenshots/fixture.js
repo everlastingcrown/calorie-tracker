@@ -1,6 +1,6 @@
 const DEMO_TIME_ZONE = 'Australia/Brisbane';
-const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v6.json';
-const BRANDED_DEMO_FILENAME = 'calorie-tracker-play-store-branded-demo-v3.json';
+const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v7.json';
+const BRANDED_DEMO_FILENAME = 'calorie-tracker-play-store-branded-demo-v7.json';
 
 function currentDemoDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -124,7 +124,7 @@ function createFixture(demoDate = DEMO_DATE) {
   }));
 
   return {
-    version: 6,
+    version: 7,
     exportedAt: `${demoDate}T20:05:00+10:00`,
     foods: fixtureFoods,
     foodReferences: [],
@@ -171,9 +171,8 @@ function createFixture(demoDate = DEMO_DATE) {
   };
 }
 
-// Version 3 backups may contain external food rows. Keep these fictional products in a separate,
-// screenshot-only merge fixture: current version 6 backups correctly reference installed database
-// foods instead of copying them between devices.
+// Keep fictional branded custom foods in a separate current-version merge fixture so screenshot
+// setup exercises the same portable contract as production backups.
 function createBrandedFixture(demoDate = DEMO_DATE) {
   const createdAt = `${dateOffset(demoDate, -6)}T06:00:00+10:00`;
   const products = [
@@ -183,7 +182,7 @@ function createBrandedFixture(demoDate = DEMO_DATE) {
   ];
 
   return {
-    version: 3,
+    version: 7,
     exportedAt: `${demoDate}T20:06:00+10:00`,
     foods: products.map(([id, name, brandName, calories, protein, carbs, fat, servingSizeG]) => ({
       id: `demo-branded-${id}`,
@@ -210,7 +209,7 @@ function createBrandedFixture(demoDate = DEMO_DATE) {
         },
       ],
       barcode: null,
-      source: 'branded_database',
+      source: 'user',
       countryCode: 'AU',
       brandName,
       imageUrl: null,

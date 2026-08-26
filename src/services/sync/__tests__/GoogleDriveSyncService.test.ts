@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService, type ExportData } from '@/services/export/ExportService';
+import { CURRENT_SCHEMA_VERSION } from '@/db/schema';
 import { ImportService } from '@/services/import/ImportService';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { GoogleDriveSyncService } from '../GoogleDriveSyncService';
@@ -12,6 +13,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 jest.mock('@/services/export/ExportService', () => ({
+  ...jest.requireActual('@/services/export/ExportService'),
   ExportService: jest.fn(),
 }));
 
@@ -29,7 +31,7 @@ const now = new Date('2026-08-03T12:00:00.000Z');
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-03T10:00:00.000Z',
-    version: 6,
+    version: 7,
     foods: [],
     foodReferences: [],
     diaryEntries: [],
@@ -46,7 +48,7 @@ function backup(overrides: Partial<ExportData> = {}): ExportData {
 
 function envelope(data: ExportData, fingerprint: string, model = 'Pixel 9'): string {
   return JSON.stringify({
-    syncVersion: 1,
+    syncVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: data.exportedAt,
     sourceDevice: { model, anonymousId: 'remote-device' },
     fingerprint,
@@ -431,7 +433,7 @@ describe('GoogleDriveSyncService', () => {
     expect(importData).not.toHaveBeenCalled();
   });
 
-  it('upgrades a matching legacy backup without presenting a false conflict', async () => {
+  it('rejects a deprecated unwrapped cloud backup and requires a clean slate', async () => {
     const legacy = { ...local } as Partial<ExportData>;
     delete legacy.appPreferences;
     (global.fetch as jest.Mock)
@@ -440,18 +442,14 @@ describe('GoogleDriveSyncService', () => {
       )
       .mockResolvedValueOnce(
         response({ text: jest.fn().mockResolvedValue(JSON.stringify(legacy)) })
-      )
-      .mockResolvedValueOnce(response());
+      );
 
     const status = await service().syncNow('token-1');
 
-    expect(status.state).toBe('synced');
-    expect(status.authoritativeSide).toBe('local');
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      3,
-      expect.stringContaining('/upload/drive/v3/files/drive-file-1'),
-      expect.objectContaining({ method: 'PATCH' })
-    );
+    expect(status.state).toBe('error');
+    expect(status.failureCode).toBe('invalid_backup');
+    expect(status.lastError).toMatch(/deprecated.*start fresh/i);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('surfaces a diff without changing either side when both copies diverged', async () => {

@@ -31,12 +31,12 @@ appId: com.github.everlastingcrown.calorietracker
 - runFlow:
     file: import-json-backup.yaml
     env:
-      BACKUP_FILENAME: 'calorie-tracker-play-store-demo-v6.json'
+      BACKUP_FILENAME: 'calorie-tracker-play-store-demo-v7.json'
       IMPORT_ACTION: 'Overwrite all data'
 - runFlow:
     file: import-json-backup.yaml
     env:
-      BACKUP_FILENAME: 'calorie-tracker-play-store-branded-demo-v3.json'
+      BACKUP_FILENAME: 'calorie-tracker-play-store-branded-demo-v7.json'
       IMPORT_ACTION: 'Add missing only'
 - tapOn: 'Diary'
 - runFlow:

@@ -19,7 +19,11 @@ import type {
   FoodServingSize,
   HealthSyncDetail,
 } from '@/types';
-import type { FoodReference, FoodReferenceSourceType } from '@/services/export/ExportService';
+import {
+  CURRENT_BACKUP_VERSION,
+  type FoodReference,
+  type FoodReferenceSourceType,
+} from '@/services/export/ExportService';
 import { isValidMealTypeTimeBucket } from '@/utils/mealTypeTimeBuckets';
 
 export type ImportMode = 'overwrite' | 'merge';
@@ -651,8 +655,10 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (![1, 2, 3, 4, 5, 6].includes(version as number)) {
-      throw new Error(`Unsupported backup version: ${String(version)}. Please update the app.`);
+    if (version !== CURRENT_BACKUP_VERSION) {
+      throw new Error(
+        `Backup version ${String(version)} is deprecated. Start fresh with the current app; older backups cannot be imported.`
+      );
     }
     return parsed as RawExport;
   }
@@ -672,17 +678,13 @@ export class ImportService {
     const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
     const appPreferences = validateAppPreferences(raw.appPreferences);
 
-    if (
-      raw.version >= 4 &&
-      foods.some((food) => food.source !== 'user' && food.source !== 'quick_add')
-    ) {
-      throw new Error('Version 4 and later backups may only contain user-created food records.');
+    if (foods.some((food) => food.source !== 'user' && food.source !== 'quick_add')) {
+      throw new Error('Backups may only contain user-created food records.');
     }
     this.assertFoodReferencesAvailable(
       [...diaryEntries.map((entry) => entry.foodId), ...mealComboItems.map((item) => item.foodId)],
       foods,
-      foodReferences,
-      raw.version
+      foodReferences
     );
 
     const result: ImportResult = {
@@ -776,7 +778,7 @@ export class ImportService {
       // clearAll + inserts are atomic: if any insert fails after the delete,
       // the transaction rolls back and the user's data is restored.
       this.db.withTransactionSync(() => {
-        this.clearAll(raw.version >= 4, raw.version >= 5);
+        this.clearAll();
         // Unlike merge mode, an overwrite must fail closed. Let any database error escape the
         // callback so SQLite rolls the whole restore back instead of committing a partial copy.
         insertAll(false);
@@ -791,10 +793,8 @@ export class ImportService {
   private assertFoodReferencesAvailable(
     referencedFoodIds: string[],
     foods: Food[],
-    references: FoodReference[],
-    version: number
+    references: FoodReference[]
   ): void {
-    if (version < 4) return;
     const importedIds = new Set(foods.map((food) => food.id));
     const requiredIds = [...new Set(referencedFoodIds)].filter((id) => !importedIds.has(id));
     const availableIds = new Set(this.foodRepo.findByIds(requiredIds).map((food) => food.id));
@@ -826,19 +826,13 @@ export class ImportService {
     throw new MissingFoodSourcesError([...grouped.values()]);
   }
 
-  private clearAll(preserveDatabaseFoods: boolean, replaceDeletedHealthEntries: boolean): void {
+  private clearAll(): void {
     this.db.runSync('DELETE FROM meal_combo_items');
     this.db.runSync('DELETE FROM meal_combos');
     this.db.runSync('DELETE FROM diary_entries');
     this.db.runSync('DELETE FROM burn_entries');
-    if (replaceDeletedHealthEntries) {
-      this.db.runSync('DELETE FROM deleted_health_burn_entries');
-    }
-    this.db.runSync(
-      preserveDatabaseFoods
-        ? "DELETE FROM foods WHERE source IN ('user', 'quick_add')"
-        : 'DELETE FROM foods'
-    );
+    this.db.runSync('DELETE FROM deleted_health_burn_entries');
+    this.db.runSync("DELETE FROM foods WHERE source IN ('user', 'quick_add')");
     this.db.runSync('DELETE FROM targets');
     this.db.runSync('DELETE FROM user_profiles');
   }

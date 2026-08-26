@@ -135,7 +135,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(6);
+    expect(data.version).toBe(7);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
     expect(data.deletedHealthBurnEntries).toEqual(
