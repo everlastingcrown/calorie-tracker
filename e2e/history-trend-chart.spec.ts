@@ -23,7 +23,14 @@ test.describe('History trend chart', () => {
     await expect(page.getByTestId('history-trend-chart')).toBeVisible();
     await expect(page.getByTestId('history-trend-segment').first()).toBeVisible();
 
-    const diagonalSegment = page.getByTestId('history-trend-segment').nth(5);
+    const todayDot = page.getByRole('button', { name: /600 kcal/ });
+    await todayDot.click();
+    await expect(page.getByTestId('history-trend-tooltip')).toContainText('600 kcal');
+
+    const todayWeekday = new Date().getDay();
+    const diagonalSegment = page
+      .getByTestId('history-trend-segment')
+      .nth(Math.max(0, todayWeekday - 1));
     await expect(diagonalSegment).toBeVisible();
     const box = await diagonalSegment.boundingBox();
 

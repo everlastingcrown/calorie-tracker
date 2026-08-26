@@ -89,8 +89,8 @@ test.describe('Weekly nutrition summary', () => {
       );
     });
 
-    const expectedWeekAverage = Math.round(1050 / 7);
-    const expectedDifference = 300 - expectedWeekAverage;
+    const expectedWeekAverage = Math.round(1050 / 2);
+    const expectedDifference = expectedWeekAverage - 300;
 
     await page.goto('/');
     await page
@@ -104,12 +104,12 @@ test.describe('Weekly nutrition summary', () => {
     await expect(
       weeklyNutrition.getByText(String(expectedWeekAverage), { exact: true })
     ).toBeVisible();
-    await expect(page.getByText(`${expectedDifference} kcal under target`)).toBeVisible();
-    await expect(page.getByText(/P 4.5g .* C 7.5g .* F 3g/)).toBeVisible();
+    await expect(page.getByText(`${expectedDifference} kcal over target`)).toBeVisible();
+    await expect(page.getByText(/P 15.8g .* C 26.3g .* F 10.5g/)).toBeVisible();
     await expect(page.getByText(/24% protein .* 40% carbs .* 36% fat/)).toBeVisible();
 
     await page.getByRole('button', { name: /previous weekly nutrition summary/i }).click();
-    await expect(weeklyNutrition.getByText('129', { exact: true })).toBeVisible();
-    await expect(page.getByText('171 kcal under target')).toBeVisible();
+    await expect(weeklyNutrition.getByText('900', { exact: true })).toBeVisible();
+    await expect(page.getByText('600 kcal over target')).toBeVisible();
   });
 });

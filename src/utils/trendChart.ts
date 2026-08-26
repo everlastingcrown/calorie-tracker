@@ -1,4 +1,4 @@
-import type { DailyCalorieTotal } from './historyTrends';
+import type { DailyCalorieTarget, DailyCalorieTotal } from './historyTrends';
 
 export interface TrendChartPoint extends DailyCalorieTotal {
   xPercent: number;
@@ -15,18 +15,41 @@ export interface TrendChartSegment {
 
 export function getTrendChartPoints(
   data: DailyCalorieTotal[],
-  targetCalories: number | null
-): { minCalories: number; maxCalories: number; points: TrendChartPoint[] } {
-  const minCalories = Math.min(...data.map((day) => day.calories), 0);
-  const maxCalories = Math.max(...data.map((day) => day.calories), targetCalories ?? 0, 1);
+  targets: DailyCalorieTarget[] = []
+): {
+  minCalories: number;
+  maxCalories: number;
+  points: TrendChartPoint[];
+  targetPoints: TrendChartPoint[];
+} {
+  const minCalories = 0;
+  const maxCalories = Math.max(
+    ...data.map((day) => day.calories),
+    ...targets.map((target) => target.calories),
+    1
+  );
   const calorieRange = Math.max(1, maxCalories - minCalories);
-  const points = data.map((day, index) => {
-    const xPercent = data.length <= 1 ? 0 : (index / (data.length - 1)) * 100;
-    const yPercent = ((day.calories - minCalories) / calorieRange) * 100;
+  const pointFor = <T extends DailyCalorieTotal | DailyCalorieTarget>(
+    day: T,
+    index: number,
+    totalPoints: number
+  ): T & Pick<TrendChartPoint, 'xPercent' | 'yPercent'> => {
+    const xPercent = totalPoints <= 1 ? 0 : (index / (totalPoints - 1)) * 100;
+    const yPercent = (Math.max(minCalories, day.calories) / calorieRange) * 100;
     return { ...day, xPercent, yPercent };
+  };
+  const points = data.map((day, index) => pointFor(day, index, data.length));
+  const targetByDate = new Map(targets.map((target) => [target.date, target]));
+  const targetPoints = data.flatMap((day, index) => {
+    const target = targetByDate.get(day.date);
+    return target ? [pointFor(target, index, data.length)] : [];
   });
 
-  return { minCalories, maxCalories, points };
+  return { minCalories, maxCalories, points, targetPoints };
+}
+
+export function getTrendPointLabel(dateLabel: string, energyLabel: string): string {
+  return `${dateLabel} · ${energyLabel}`;
 }
 
 export function getTrendChartSegments(

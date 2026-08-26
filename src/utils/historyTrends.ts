@@ -9,6 +9,12 @@ export interface DailyCalorieTotal {
   calories: number;
   consumedCalories?: number;
   burnedCalories?: number;
+  hasFoodEntries?: boolean;
+}
+
+export interface DailyCalorieTarget {
+  date: string;
+  calories: number;
 }
 
 export interface PeriodSummary {
@@ -24,6 +30,7 @@ export interface WeeklyNutritionDay {
   protein: number;
   carbs: number;
   fat: number;
+  hasFoodEntries: boolean;
 }
 
 export interface WeeklyNutritionSummary {
@@ -51,6 +58,14 @@ export function getDateRange(endDate: string, days: number): string[] {
     dates.push(dateOffset(endDate, -i));
   }
   return dates;
+}
+
+export function getHistoryTrendDateRange(
+  period: 'week' | 'month',
+  today: string,
+  weeklySummaryDates: string[]
+): string[] {
+  return period === 'week' ? weeklySummaryDates : getDateRange(today, 30);
 }
 
 export function getWeekDateRange(anchorDate: string): string[] {
@@ -119,6 +134,9 @@ export function calculateDailyTotals(
   const foodMap = new Map(foods.map((food) => [food.id, food]));
   const consumedTotals = new Map(dates.map((date) => [date, 0]));
   const burnedTotals = new Map(dates.map((date) => [date, 0]));
+  const datesWithFoodEntries = new Set(
+    entries.filter((entry) => consumedTotals.has(entry.date)).map((entry) => entry.date)
+  );
 
   for (const entry of entries) {
     if (!consumedTotals.has(entry.date)) continue;
@@ -145,6 +163,7 @@ export function calculateDailyTotals(
       calories: consumedCalories - burnedCalories,
       consumedCalories,
       burnedCalories,
+      hasFoodEntries: datesWithFoodEntries.has(date),
     };
   });
 }
@@ -165,7 +184,24 @@ export function calculateDailyTotalsFromAggregates(
       calories: consumedCalories - burnedCalories,
       consumedCalories,
       burnedCalories,
+      hasFoodEntries: consumedTotals.has(date),
     };
+  });
+}
+
+export function getExerciseAdjustedTargets(
+  dailyTotals: DailyCalorieTotal[],
+  getBaseTarget: (date: string) => number | null
+): DailyCalorieTarget[] {
+  return dailyTotals.flatMap((day) => {
+    const baseTarget = getBaseTarget(day.date);
+    if (baseTarget === null) return [];
+    return [
+      {
+        date: day.date,
+        calories: Math.max(0, baseTarget) + Math.max(0, day.burnedCalories ?? 0),
+      },
+    ];
   });
 }
 
@@ -200,13 +236,18 @@ export function summarizeWeeklyNutrition(
 ): WeeklyNutritionSummary {
   const foodMap = new Map(foods.map((food) => [food.id, food]));
   const dayMap = new Map<string, WeeklyNutritionDay>(
-    dates.map((date) => [date, { date, calories: 0, protein: 0, carbs: 0, fat: 0 }])
+    dates.map((date) => [
+      date,
+      { date, calories: 0, protein: 0, carbs: 0, fat: 0, hasFoodEntries: false },
+    ])
   );
 
   for (const entry of entries) {
     const day = dayMap.get(entry.date);
     const food = foodMap.get(entry.foodId);
-    if (!day || !food) continue;
+    if (!day) continue;
+    day.hasFoodEntries = true;
+    if (!food) continue;
 
     const scale = entry.quantityG / 100;
     day.calories += Math.round(food.caloriesPer100g * scale);
@@ -218,7 +259,15 @@ export function summarizeWeeklyNutrition(
   }
 
   const days = dates.map(
-    (date) => dayMap.get(date) ?? { date, calories: 0, protein: 0, carbs: 0, fat: 0 }
+    (date) =>
+      dayMap.get(date) ?? {
+        date,
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        hasFoodEntries: false,
+      }
   );
   const totalCalories = days.reduce((sum, day) => sum + day.calories, 0);
   const totals = days.reduce(
@@ -229,11 +278,13 @@ export function summarizeWeeklyNutrition(
     }),
     { protein: 0, carbs: 0, fat: 0 }
   );
-  const loggedDays = days.filter((day) => day.calories > 0);
+  const loggedDays = days.filter((day) => day.hasFoodEntries);
   const sortedLoggedDays = [...loggedDays].sort(
     (a, b) => a.calories - b.calories || a.date.localeCompare(b.date)
   );
-  const averageCalories = Math.round(totalCalories / Math.max(days.length, 1));
+  const loggedDayCount = loggedDays.length;
+  const averageCalories =
+    loggedDayCount === 0 ? 0 : Math.max(0, Math.round(totalCalories / loggedDayCount));
 
   return {
     days,
@@ -241,9 +292,9 @@ export function summarizeWeeklyNutrition(
     averageCalories,
     calorieTargetDifference: targetCalories === null ? null : averageCalories - targetCalories,
     macroAverages: {
-      protein: roundGram(totals.protein / Math.max(days.length, 1)),
-      carbs: roundGram(totals.carbs / Math.max(days.length, 1)),
-      fat: roundGram(totals.fat / Math.max(days.length, 1)),
+      protein: roundGram(totals.protein / Math.max(loggedDayCount, 1)),
+      carbs: roundGram(totals.carbs / Math.max(loggedDayCount, 1)),
+      fat: roundGram(totals.fat / Math.max(loggedDayCount, 1)),
     },
     macroPercentages: calculateMacroPercentages(totals),
     bestDay: sortedLoggedDays[0] ?? null,
@@ -265,6 +316,7 @@ export function summarizeWeeklyNutritionFromAggregates(
       protein: day?.protein ?? 0,
       carbs: day?.carbs ?? 0,
       fat: day?.fat ?? 0,
+      hasFoodEntries: nutritionMap.has(date),
     };
   });
   const totalCalories = days.reduce((sum, day) => sum + day.calories, 0);
@@ -276,11 +328,13 @@ export function summarizeWeeklyNutritionFromAggregates(
     }),
     { protein: 0, carbs: 0, fat: 0 }
   );
-  const loggedDays = days.filter((day) => day.calories > 0);
+  const loggedDays = days.filter((day) => day.hasFoodEntries);
   const sortedLoggedDays = [...loggedDays].sort(
     (a, b) => a.calories - b.calories || a.date.localeCompare(b.date)
   );
-  const averageCalories = Math.round(totalCalories / Math.max(days.length, 1));
+  const loggedDayCount = loggedDays.length;
+  const averageCalories =
+    loggedDayCount === 0 ? 0 : Math.max(0, Math.round(totalCalories / loggedDayCount));
 
   return {
     days,
@@ -288,9 +342,9 @@ export function summarizeWeeklyNutritionFromAggregates(
     averageCalories,
     calorieTargetDifference: targetCalories === null ? null : averageCalories - targetCalories,
     macroAverages: {
-      protein: roundGram(totals.protein / Math.max(days.length, 1)),
-      carbs: roundGram(totals.carbs / Math.max(days.length, 1)),
-      fat: roundGram(totals.fat / Math.max(days.length, 1)),
+      protein: roundGram(totals.protein / Math.max(loggedDayCount, 1)),
+      carbs: roundGram(totals.carbs / Math.max(loggedDayCount, 1)),
+      fat: roundGram(totals.fat / Math.max(loggedDayCount, 1)),
     },
     macroPercentages: calculateMacroPercentages(totals),
     bestDay: sortedLoggedDays[0] ?? null,
@@ -321,9 +375,17 @@ export function summarizePeriod(
   targetCalories: number | null
 ): PeriodSummary {
   const totalCalories = dailyTotals.reduce((sum, day) => sum + day.calories, 0);
-  const loggedDays = dailyTotals.filter((day) => day.calories > 0).length;
+  const loggedTotals = dailyTotals.filter(
+    (day) => day.hasFoodEntries ?? (day.consumedCalories ?? day.calories) > 0
+  );
+  const loggedDays = loggedTotals.length;
   const averageCalories =
-    dailyTotals.length === 0 ? 0 : Math.round(totalCalories / dailyTotals.length);
+    loggedDays === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.round(loggedTotals.reduce((sum, day) => sum + day.calories, 0) / loggedDays)
+        );
 
   return {
     averageCalories,
