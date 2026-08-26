@@ -1,5 +1,9 @@
 # Calorie target calculator guardrails
 
+See the [calorie target calculator audit](research/2026-08-26-calorie-target-calculator-audit.md)
+for the equation review, public-calculator comparisons, edge cases, and recommendations behind
+these guardrails.
+
 The calculator is an adult-only estimate, not a recommendation or medical advice. Product-approved
 limits are applied before a result can be displayed or applied:
 
