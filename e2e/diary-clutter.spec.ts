@@ -103,6 +103,7 @@ test.describe('Diary information density', () => {
     await page.mouse.up();
 
     await expect(page.getByText('Weekly average')).toBeVisible();
+    await expect(page.getByText('—/day')).toBeVisible();
     await expect(page.getByText('Macros', { exact: true })).toHaveCount(0);
 
     const summaryPageButtons = page.getByTestId('diary-summary-pagination').getByRole('button');
@@ -119,6 +120,94 @@ test.describe('Diary information density', () => {
     await page.reload();
     await expect(savedMeals.getByRole('button', { name: /expand saved meals/i })).toBeVisible();
     await expect(savedMeals.getByText('Save a meal combo for one-tap logging')).toHaveCount(0);
+  });
+
+  test('averages logged days against their exercise-adjusted daily targets', async ({ page }) => {
+    await page.addInitScript(() => {
+      const formatDate = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      const targetStart = new Date(today);
+      targetStart.setDate(today.getDate() - 30);
+      const todayDate = formatDate(today);
+      const yesterdayDate = formatDate(yesterday);
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'weekly-average-food',
+            name: 'Weekly average food',
+            caloriesPer100g: 1000,
+            proteinPer100g: null,
+            carbsPer100g: null,
+            fatPer100g: null,
+            servingSizeG: null,
+            barcode: null,
+            source: 'user',
+            createdAt: `${yesterdayDate}T08:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'weekly-average-today',
+            foodId: 'weekly-average-food',
+            date: todayDate,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: `${todayDate}T08:00:00.000Z`,
+          },
+          {
+            id: 'weekly-average-yesterday',
+            foodId: 'weekly-average-food',
+            date: yesterdayDate,
+            mealType: 'dinner',
+            quantityG: 200,
+            createdAt: `${yesterdayDate}T18:00:00.000Z`,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'weekly-average-target',
+            calories: 1500,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: formatDate(targetStart),
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: 'weekly-average-exercise',
+            name: 'Run',
+            date: todayDate,
+            durationMinutes: 45,
+            caloriesBurned: 500,
+            createdAt: `${todayDate}T09:00:00.000Z`,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /show weekly diary summary/i }).click();
+
+    await expect(page.getByText('1500 kcal/day')).toBeVisible();
+    await expect(page.getByLabel('1500 kcal average per day, 250 kcal under target')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /1000 kcal, 2000 kcal target, selected/i })
+    ).toBeVisible();
   });
 
   for (const width of [320, 390]) {

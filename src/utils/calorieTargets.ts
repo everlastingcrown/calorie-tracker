@@ -119,6 +119,54 @@ export function getWeeklyAverageCalories(dailyTotals: number[]): number {
   return Math.round(total / dailyTotals.length);
 }
 
+export interface DiaryWeekCalorieDay {
+  date: string;
+  consumedCalories: number;
+  hasFoodEntries: boolean;
+  baseTargetCalories: number | null;
+  exerciseCalories: number;
+}
+
+export interface DiaryWeekCalorieSummary {
+  days: Array<DiaryWeekCalorieDay & { actualTargetCalories: number | null }>;
+  averageCalories: number | null;
+  averageTargetDelta: number | null;
+}
+
+/** Summarizes only logged diary days against each day's exercise-adjusted target. */
+export function summarizeDiaryWeek(days: DiaryWeekCalorieDay[]): DiaryWeekCalorieSummary {
+  const summarizedDays = days.map((day) => ({
+    ...day,
+    actualTargetCalories:
+      day.baseTargetCalories === null
+        ? null
+        : Math.max(0, day.baseTargetCalories) + Math.max(0, day.exerciseCalories),
+  }));
+  const loggedDays = summarizedDays.filter((day) => day.hasFoodEntries);
+
+  if (loggedDays.length === 0) {
+    return { days: summarizedDays, averageCalories: null, averageTargetDelta: null };
+  }
+
+  const averageCalories = Math.round(
+    loggedDays.reduce((sum, day) => sum + day.consumedCalories, 0) / loggedDays.length
+  );
+  const loggedDaysWithTargets = loggedDays.filter(
+    (day): day is typeof day & { actualTargetCalories: number } => day.actualTargetCalories !== null
+  );
+  const averageTargetDelta =
+    loggedDaysWithTargets.length === loggedDays.length
+      ? Math.round(
+          loggedDaysWithTargets.reduce(
+            (sum, day) => sum + day.consumedCalories - day.actualTargetCalories,
+            0
+          ) / loggedDaysWithTargets.length
+        )
+      : null;
+
+  return { days: summarizedDays, averageCalories, averageTargetDelta };
+}
+
 export type TargetCalculatorSex = 'male' | 'female';
 export type TargetCalculatorActivity =
   | 'sedentary'

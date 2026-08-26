@@ -8,6 +8,7 @@ import {
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
   getWeeklyAverageCalories,
+  summarizeDiaryWeek,
   inchesToCm,
   poundsToKg,
 } from '../calorieTargets';
@@ -110,6 +111,52 @@ describe('calorie target utilities', () => {
 
     it('returns zero when there are no daily totals', () => {
       expect(getWeeklyAverageCalories([])).toBe(0);
+    });
+  });
+
+  describe('summarizeDiaryWeek', () => {
+    it('excludes empty days and averages each logged day against its actual target', () => {
+      const summary = summarizeDiaryWeek([
+        {
+          date: '2026-04-06',
+          consumedCalories: 1800,
+          hasFoodEntries: true,
+          baseTargetCalories: 2000,
+          exerciseCalories: 300,
+        },
+        {
+          date: '2026-04-07',
+          consumedCalories: 0,
+          hasFoodEntries: false,
+          baseTargetCalories: 2000,
+          exerciseCalories: 0,
+        },
+        {
+          date: '2026-04-08',
+          consumedCalories: 2200,
+          hasFoodEntries: true,
+          baseTargetCalories: 2100,
+          exerciseCalories: 100,
+        },
+      ]);
+
+      expect(summary.averageCalories).toBe(2000);
+      expect(summary.averageTargetDelta).toBe(-250);
+      expect(summary.days.map((day) => day.actualTargetCalories)).toEqual([2300, 2000, 2200]);
+    });
+
+    it('returns an unavailable summary for an all-empty week', () => {
+      expect(
+        summarizeDiaryWeek([
+          {
+            date: '2026-04-06',
+            consumedCalories: 0,
+            hasFoodEntries: false,
+            baseTargetCalories: 2000,
+            exerciseCalories: 250,
+          },
+        ])
+      ).toMatchObject({ averageCalories: null, averageTargetDelta: null });
     });
   });
 
