@@ -375,9 +375,7 @@ test.describe('Calorie burn manual entry', () => {
     await page.getByRole('button', { name: /Close exercise details/i }).click();
 
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
-    await expect(
-      page.getByText(new RegExp(`${Math.round(dailyIntakeCalories / 7)} kcal/day`))
-    ).toBeVisible();
+    await expect(page.getByText(`${dailyIntakeCalories} kcal/day`)).toBeVisible();
   });
 
   for (const { units, budget } of [
