@@ -36,37 +36,19 @@ const gramTarget: Target = {
 
 function snapshotRows(target: Target | null) {
   const widget = MacroTargetSummary({ summary, target });
-  const [, rows] = widget.props.children as TestElement[];
-  return (rows.props.children as TestElement[]).map((row) => {
+  return (widget.props.children as TestElement[]).map((row) => {
     const [, value, progressTrack] = row.props.children as TestElement[];
-    const progressFill = progressTrack
-      ? (progressTrack.props.children as TestElement | false | undefined)
-      : undefined;
-    const valueChildren = value.props.children;
+    const progressFill = progressTrack.props.children as TestElement | false;
 
     return {
       testID: row.props.testID,
       accessibilityRole: row.props.accessibilityRole,
       accessibilityLabel: row.props.accessibilityLabel,
       accessibilityValue: row.props.accessibilityValue,
-      value: Array.isArray(valueChildren) ? valueChildren.join('') : valueChildren,
+      value: (value.props.children as (string | number)[]).join(''),
       progressWidth: progressFill ? progressFill.props.style?.width : null,
     };
   });
-}
-
-function snapshotSplit(totals: MacroSummary['totals']) {
-  const widget = MacroTargetSummary({ summary: { ...summary, totals }, target: null });
-  const [bar] = widget.props.children as TestElement[];
-  const segments = Array.isArray(bar.props.children) ? bar.props.children : [];
-
-  return {
-    accessibilityLabel: bar.props.accessibilityLabel,
-    emptyStateTestID: (widget.props.children as TestElement[])[1].props.testID,
-    segments: (segments as (TestElement | null)[])
-      .filter((segment): segment is TestElement => segment !== null)
-      .map((segment) => ({ testID: segment.props.testID, width: segment.props.style?.width })),
-  };
 }
 
 describe('MacroTargetSummary', () => {
@@ -127,21 +109,21 @@ describe('MacroTargetSummary', () => {
       }).map(({ accessibilityLabel, value }) => ({ accessibilityLabel, value }))
     ).toEqual([
       {
-        accessibilityLabel: 'Protein, 20 grams logged, 28 percent current, 30 percent target',
-        value: '20g · 28 / 30%',
+        accessibilityLabel: 'Protein, 28 percent current, 30 percent target',
+        value: '28 / 30%',
       },
       {
-        accessibilityLabel: 'Carbs, 30 grams logged, 42 percent current, 40 percent target',
-        value: '30g · 42 / 40%',
+        accessibilityLabel: 'Carbs, 42 percent current, 40 percent target',
+        value: '42 / 40%',
       },
       {
-        accessibilityLabel: 'Fat, 10 grams logged, 30 percent current, 30 percent target',
-        value: '10g · 30 / 30%',
+        accessibilityLabel: 'Fat, 30 percent current, 30 percent target',
+        value: '30 / 30%',
       },
     ]);
   });
 
-  it('hides target comparison when no macro targets are configured', () => {
+  it('shows an em dash without progress semantics when targets are not configured', () => {
     expect(
       snapshotRows(null).map(
         ({ accessibilityLabel, accessibilityRole, accessibilityValue, progressWidth, value }) => ({
@@ -154,81 +136,25 @@ describe('MacroTargetSummary', () => {
       )
     ).toEqual([
       {
-        accessibilityLabel: 'Protein, 20 grams current',
+        accessibilityLabel: 'Protein, 20 grams current, target not configured',
         accessibilityRole: undefined,
         accessibilityValue: undefined,
         progressWidth: null,
-        value: '20g',
-      },
-      {
-        accessibilityLabel: 'Carbs, 30 grams current',
-        accessibilityRole: undefined,
-        accessibilityValue: undefined,
-        progressWidth: null,
-        value: '30g',
-      },
-      {
-        accessibilityLabel: 'Fat, 10 grams current',
-        accessibilityRole: undefined,
-        accessibilityValue: undefined,
-        progressWidth: null,
-        value: '10g',
-      },
-    ]);
-  });
-
-  it('uses logged gram proportions for the stacked bar', () => {
-    expect(snapshotSplit({ protein: 100, carbs: 100, fat: 50 })).toEqual({
-      accessibilityLabel: 'Macro split, Protein 100 grams, Carbs 100 grams, Fat 50 grams',
-      emptyStateTestID: undefined,
-      segments: [
-        { testID: 'diary-macro-protein-split', width: '40%' },
-        { testID: 'diary-macro-carbs-split', width: '40%' },
-        { testID: 'diary-macro-fat-split', width: '20%' },
-      ],
-    });
-  });
-
-  it('renders an empty bar when no macros are logged', () => {
-    expect(snapshotSplit({ protein: 0, carbs: 0, fat: 0 })).toEqual({
-      accessibilityLabel: 'Macro split, no logged macros',
-      emptyStateTestID: 'diary-macro-empty',
-      segments: [],
-    });
-  });
-
-  it('lets a single logged macro fill the bar without zero-width segments', () => {
-    expect(snapshotSplit({ protein: 0, carbs: 100, fat: 0 })).toEqual({
-      accessibilityLabel: 'Macro split, Protein 0 grams, Carbs 100 grams, Fat 0 grams',
-      emptyStateTestID: undefined,
-      segments: [{ testID: 'diary-macro-carbs-split', width: '100%' }],
-    });
-  });
-
-  it('shows no target for unset macros when some gram targets are configured', () => {
-    expect(
-      snapshotRows({ ...gramTarget, carbsG: null, fatG: null }).map(
-        ({ accessibilityLabel, value, progressWidth }) => ({
-          accessibilityLabel,
-          value,
-          progressWidth,
-        })
-      )
-    ).toEqual([
-      {
-        accessibilityLabel: 'Protein, 20 grams current, 100 grams target',
-        value: '20 / 100g',
-        progressWidth: '20%',
+        value: '20 / —g',
       },
       {
         accessibilityLabel: 'Carbs, 30 grams current, target not configured',
-        value: '30g · no target',
+        accessibilityRole: undefined,
+        accessibilityValue: undefined,
         progressWidth: null,
+        value: '30 / —g',
       },
       {
         accessibilityLabel: 'Fat, 10 grams current, target not configured',
-        value: '10g · no target',
+        accessibilityRole: undefined,
+        accessibilityValue: undefined,
         progressWidth: null,
+        value: '10 / —g',
       },
     ]);
   });

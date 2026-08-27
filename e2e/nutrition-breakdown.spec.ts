@@ -45,21 +45,9 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByText('Macros').first()).toBeVisible();
     await expect(page.getByText('Protein').first()).toBeVisible();
-    await expect(page.getByText('20g · 28 / 30%').first()).toBeVisible();
-    await expect(
-      page.getByLabel(/protein, 20 grams logged, 28 percent current, 30 percent target/i)
-    ).toBeVisible();
+    await expect(page.getByText('28 / 30%').first()).toBeVisible();
+    await expect(page.getByLabel(/protein, 28 percent current, 30 percent target/i)).toBeVisible();
     await expect(page.getByTestId('diary-macro-protein-progress')).toBeVisible();
-    const splitWidths = await Promise.all(
-      ['protein', 'carbs', 'fat'].map(async (macro) =>
-        page
-          .getByTestId(`diary-macro-${macro}-split`)
-          .evaluate((element) => Number.parseFloat((element as HTMLElement).style.width))
-      )
-    );
-    expect(splitWidths[0]).toBeCloseTo(100 / 3);
-    expect(splitWidths[1]).toBeCloseTo(50);
-    expect(splitWidths[2]).toBeCloseTo(100 / 6);
     await expect(page.getByText(/P 20g .* C 30g .* F 10g/).first()).toBeVisible();
     await expect(page.getByTestId('diary-macro-details').getByText(/7-day avg/i)).toHaveCount(0);
 

@@ -2486,7 +2486,18 @@ export function DiaryScreenContent() {
                     )}
                   </View>
 
-                  <MacroTargetSummary summary={dailyMacroSummary} target={currentTarget} />
+                  {dailyMacroSummary.knownEntries === 0 ? (
+                    <View className="flex-1 justify-center">
+                      <Text className="text-lg font-semibold text-gray-700 dark:text-gray-200">
+                        Macros unknown
+                      </Text>
+                      <Text className="text-xs text-gray-500 dark:text-gray-400">
+                        Add foods with protein, carbs, and fat.
+                      </Text>
+                    </View>
+                  ) : (
+                    <MacroTargetSummary summary={dailyMacroSummary} target={currentTarget} />
+                  )}
                 </View>
               )}
             </View>
