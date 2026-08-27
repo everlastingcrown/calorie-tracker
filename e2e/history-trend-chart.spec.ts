@@ -21,6 +21,8 @@ test.describe('History trend chart', () => {
       .click();
 
     await expect(page.getByTestId('history-trend-chart')).toBeVisible();
+    await expect(page.getByText('Your calories')).toBeVisible();
+    await expect(page.getByText('Calorie target')).toBeVisible();
     await expect(page.getByTestId('history-trend-segment').first()).toBeVisible();
 
     const todayDot = page.getByRole('button', { name: /600 kcal/ });

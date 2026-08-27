@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
+import { useFocusEffect } from 'expo-router';
 import { PlanningPromptModal } from '@/components/PlanningPromptModal';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -26,6 +27,7 @@ import {
   getHistoryDateRange,
   getHistoryDateRangeFromDates,
   getHistoryTrendDateRange,
+  getHistoryDayConsumedCalories,
   getMonthDateRange,
   getExerciseAdjustedTargets,
   getWeekDateRange,
@@ -35,7 +37,13 @@ import {
   type DailyCalorieTotal,
   type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
-import { getTrendChartPoints, getTrendChartSegments, getTrendPointLabel } from '@/utils/trendChart';
+import {
+  getTrendChartPoints,
+  getTrendChartSegments,
+  getTrendPointLabel,
+  getTrendSeriesStyle,
+  getWeeklyNutritionBarHeightPercent,
+} from '@/utils/trendChart';
 import { dateOffset, localDateString } from '@/utils/date';
 import {
   buildPlanningPrompt,
@@ -101,10 +109,12 @@ function TrendLineChart({
   data,
   targets,
   units,
+  isDark,
 }: {
   data: DailyCalorieTotal[];
   targets: { date: string; calories: number }[];
   units: UnitPreference;
+  isDark: boolean;
 }) {
   const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -121,96 +131,114 @@ function TrendLineChart({
     [targetPoints, chartSize]
   );
   const selectedPoint = points.find((point) => point.date === selectedDate) ?? null;
+  const actualSeriesStyle = getTrendSeriesStyle('actual', isDark);
+  const targetSeriesStyle = getTrendSeriesStyle('target', isDark);
 
   return (
-    <View
-      testID="history-trend-chart"
-      className="mt-4 h-44 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800"
-      onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
-        setChartSize((current) =>
-          current.width === width && current.height === height ? current : { width, height }
-        );
-      }}
-    >
-      {targetSegments.map((segment) => (
-        <View
-          key={`target-${segment.key}`}
-          testID="history-trend-target-segment"
-          className="absolute h-0.5 bg-emerald-300 dark:bg-emerald-700"
-          style={{
-            left: segment.left,
-            bottom: segment.bottom,
-            width: segment.width,
-            transform: [{ rotate: `${segment.angle}deg` }],
-            transformOrigin: '0 50%',
-          }}
-        />
-      ))}
-      {segments.map((segment) => (
-        <View
-          key={segment.key}
-          testID="history-trend-segment"
-          className="absolute h-0.5 bg-emerald-500"
-          style={{
-            left: segment.left,
-            bottom: segment.bottom,
-            width: segment.width,
-            transform: [{ rotate: `${segment.angle}deg` }],
-            transformOrigin: '0 50%',
-          }}
-        />
-      ))}
-      {points.map((point) => (
-        <Pressable
-          key={point.date}
-          testID={`history-trend-dot-${point.date}`}
-          accessibilityRole="button"
-          accessibilityLabel={getTrendPointLabel(
-            formatShortDate(point.date),
-            formatEnergy(point.calories, units)
-          )}
-          accessibilityState={{ selected: selectedDate === point.date }}
-          className="absolute h-6 w-6 items-center justify-center"
-          hitSlop={8}
-          onPress={() => setSelectedDate((current) => (current === point.date ? null : point.date))}
-          style={{
-            left: `${point.xPercent}%`,
-            bottom: `${point.yPercent}%`,
-            marginLeft: -12,
-            marginBottom: -12,
-          }}
-        >
-          <View className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600" />
-        </Pressable>
-      ))}
-      {selectedPoint ? (
-        <View
-          testID="history-trend-tooltip"
-          pointerEvents="none"
-          className="absolute z-10 rounded bg-gray-900 px-2 py-1 dark:bg-gray-100"
-          style={{
-            left: `${selectedPoint.xPercent}%`,
-            bottom: `${selectedPoint.yPercent}%`,
-            marginLeft: selectedPoint.xPercent > 75 ? -100 : 8,
-            marginBottom: 8,
-          }}
-        >
-          <Text className="text-xs font-semibold text-white dark:text-gray-900">
-            {getTrendPointLabel(
-              formatShortDate(selectedPoint.date),
-              formatEnergy(selectedPoint.calories, units)
+    <View className="mt-3">
+      <View className="mb-2 flex-row gap-4" accessibilityLabel="Trend chart legend">
+        <View className="flex-row items-center gap-1.5">
+          <View className="w-5" style={actualSeriesStyle} />
+          <Text className="text-xs text-gray-600 dark:text-gray-300">Your calories</Text>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <View className="w-5" style={targetSeriesStyle} />
+          <Text className="text-xs text-gray-600 dark:text-gray-300">Calorie target</Text>
+        </View>
+      </View>
+      <View
+        testID="history-trend-chart"
+        className="h-44 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800"
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setChartSize((current) =>
+            current.width === width && current.height === height ? current : { width, height }
+          );
+        }}
+      >
+        {targetSegments.map((segment) => (
+          <View
+            key={`target-${segment.key}`}
+            testID="history-trend-target-segment"
+            className="absolute"
+            style={{
+              ...targetSeriesStyle,
+              left: segment.left,
+              bottom: segment.bottom,
+              width: segment.width,
+              transform: [{ rotate: `${segment.angle}deg` }],
+              transformOrigin: '0 50%',
+            }}
+          />
+        ))}
+        {segments.map((segment) => (
+          <View
+            key={segment.key}
+            testID="history-trend-segment"
+            className="absolute"
+            style={{
+              ...actualSeriesStyle,
+              left: segment.left,
+              bottom: segment.bottom,
+              width: segment.width,
+              transform: [{ rotate: `${segment.angle}deg` }],
+              transformOrigin: '0 50%',
+            }}
+          />
+        ))}
+        {points.map((point) => (
+          <Pressable
+            key={point.date}
+            testID={`history-trend-dot-${point.date}`}
+            accessibilityRole="button"
+            accessibilityLabel={getTrendPointLabel(
+              formatShortDate(point.date),
+              formatEnergy(point.calories, units)
             )}
+            accessibilityState={{ selected: selectedDate === point.date }}
+            className="absolute h-6 w-6 items-center justify-center"
+            hitSlop={8}
+            onPress={() =>
+              setSelectedDate((current) => (current === point.date ? null : point.date))
+            }
+            style={{
+              left: `${point.xPercent}%`,
+              bottom: `${point.yPercent}%`,
+              marginLeft: -12,
+              marginBottom: -12,
+            }}
+          >
+            <View className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600" />
+          </Pressable>
+        ))}
+        {selectedPoint ? (
+          <View
+            testID="history-trend-tooltip"
+            pointerEvents="none"
+            className="absolute z-10 rounded bg-gray-900 px-2 py-1 dark:bg-gray-100"
+            style={{
+              left: `${selectedPoint.xPercent}%`,
+              bottom: `${selectedPoint.yPercent}%`,
+              marginLeft: selectedPoint.xPercent > 75 ? -100 : 8,
+              marginBottom: 8,
+            }}
+          >
+            <Text className="text-xs font-semibold text-white dark:text-gray-900">
+              {getTrendPointLabel(
+                formatShortDate(selectedPoint.date),
+                formatEnergy(selectedPoint.calories, units)
+              )}
+            </Text>
+          </View>
+        ) : null}
+        <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
+          <Text className="text-xs text-gray-500 dark:text-gray-400">
+            {formatShortDate(data[0]?.date ?? '')}
+          </Text>
+          <Text className="text-xs text-gray-500 dark:text-gray-400">
+            {formatShortDate(data[data.length - 1]?.date ?? '')}
           </Text>
         </View>
-      ) : null}
-      <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
-        <Text className="text-xs text-gray-500 dark:text-gray-400">
-          {formatShortDate(data[0]?.date ?? '')}
-        </Text>
-        <Text className="text-xs text-gray-500 dark:text-gray-400">
-          {formatShortDate(data[data.length - 1]?.date ?? '')}
-        </Text>
       </View>
     </View>
   );
@@ -236,13 +264,15 @@ export default function HistoryScreen() {
   const units = usePreferencesStore((state) => state.preferences.units);
   const brandedDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
 
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      loadFoods();
-    }
-    loadHistoryData();
-    loadBurnHistoryData();
-  }, [loadFoods, loadHistoryData, loadBurnHistoryData]);
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web') {
+        loadFoods();
+      }
+      loadHistoryData();
+      loadBurnHistoryData();
+    }, [loadFoods, loadHistoryData, loadBurnHistoryData])
+  );
 
   useEffect(() => {
     if (!copyConfirmation) return;
@@ -343,7 +373,7 @@ export default function HistoryScreen() {
     () =>
       periodTotals.map((day) => ({
         ...day,
-        calories: day.consumedCalories ?? day.calories,
+        calories: getHistoryDayConsumedCalories(day),
       })),
     [periodTotals]
   );
@@ -368,7 +398,10 @@ export default function HistoryScreen() {
     targetCalories ?? 0,
     1
   );
-  const maxCalendarCalories = Math.max(...monthTotals.map((day) => Math.abs(day.calories)), 1);
+  const maxCalendarCalories = Math.max(
+    ...monthTotals.map((day) => getHistoryDayConsumedCalories(day)),
+    1
+  );
   const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
 
   const exportCsv = useCallback(async () => {
@@ -527,7 +560,7 @@ export default function HistoryScreen() {
           testID="history-trend-card"
         >
           <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
-          <TrendLineChart data={trendTotals} targets={trendTargets} units={units} />
+          <TrendLineChart data={trendTotals} targets={trendTargets} units={units} isDark={isDark} />
         </View>
 
         <View
@@ -590,20 +623,30 @@ export default function HistoryScreen() {
             </View>
           </View>
 
-          <View className="mb-4 h-36 flex-row items-end gap-2 border-b border-gray-100 dark:border-gray-700 pb-2">
+          <View className="mb-4 h-36 flex-row gap-2">
             {weeklyNutritionSummary.days.map((day) => (
-              <View key={day.date} className="flex-1 items-center justify-end">
+              <View key={day.date} className="flex-1">
                 <View
-                  accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
-                    day.calories,
-                    units
-                  )}`}
-                  className="w-full rounded-t bg-emerald-500"
-                  style={{
-                    height: `${Math.max(3, (day.calories / maxWeeklyCalories) * 100)}%`,
-                    opacity: day.calories > 0 ? 1 : 0.2,
-                  }}
-                />
+                  testID={`weekly-nutrition-plot-${day.date}`}
+                  className="flex-1 justify-end overflow-hidden border-b border-gray-100 dark:border-gray-700"
+                >
+                  <View
+                    testID={`weekly-nutrition-bar-${day.date}`}
+                    accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
+                      day.calories,
+                      units
+                    )}`}
+                    className="w-full rounded-t bg-emerald-500"
+                    style={{
+                      height: `${getWeeklyNutritionBarHeightPercent(
+                        day.calories,
+                        maxWeeklyCalories
+                      )}%`,
+                      minHeight: day.calories > 0 ? 3 : 0,
+                      opacity: day.calories > 0 ? 1 : 0.2,
+                    }}
+                  />
+                </View>
                 <Text className="mt-1 text-[10px] font-semibold text-gray-500 dark:text-gray-400">
                   {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
                     weekday: 'short',
@@ -701,18 +744,20 @@ export default function HistoryScreen() {
               <View key={`blank-${index}`} className="w-[14.285%] p-1" />
             ))}
             {monthTotals.map((day) => {
-              const intensity = Math.min(1, Math.abs(day.calories) / maxCalendarCalories);
+              const consumedCalories = getHistoryDayConsumedCalories(day);
+              const intensity = Math.min(1, consumedCalories / maxCalendarCalories);
               return (
                 <View key={day.date} className="w-[14.285%] p-1">
                   <View
+                    testID={`history-month-day-${day.date}`}
                     accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
-                      day.calories,
+                      consumedCalories,
                       units
-                    )} net`}
+                    )} consumed`}
                     className="aspect-square items-center justify-center rounded border border-gray-100 dark:border-gray-700"
                     style={{
                       backgroundColor:
-                        day.calories === 0
+                        consumedCalories === 0
                           ? isDark
                             ? '#111827'
                             : '#f9fafb'
@@ -722,9 +767,9 @@ export default function HistoryScreen() {
                     <Text className="text-xs font-semibold text-gray-800 dark:text-gray-100">
                       {Number(day.date.slice(-2))}
                     </Text>
-                    {day.calories > 0 ? (
+                    {consumedCalories > 0 ? (
                       <Text className="mt-0.5 text-[10px] text-gray-700 dark:text-gray-200">
-                        {formatEnergyValue(day.calories, units)}
+                        {formatEnergyValue(consumedCalories, units)}
                       </Text>
                     ) : null}
                   </View>

@@ -6,6 +6,7 @@ import {
   getDateRange,
   getHistoryDateRange,
   getHistoryDateRangeFromDates,
+  getHistoryDayConsumedCalories,
   getHistoryTrendDateRange,
   getMonthDateRange,
   getExerciseAdjustedTargets,
@@ -190,6 +191,23 @@ describe('historyTrends', () => {
         hasFoodEntries: false,
       },
     ]);
+  });
+
+  it('uses Diary intake totals for month cells across empty, partial, full, and burn days', () => {
+    const totals = calculateDailyTotals(
+      [
+        entry('partial', 'food-1', '2026-04-06', 50),
+        entry('full-1', 'food-1', '2026-04-07', 100),
+        entry('full-2', 'food-2', '2026-04-07', 200),
+        entry('burn-day', 'food-1', '2026-04-08', 100),
+      ],
+      foods,
+      [burnEntry('health-burn', '2026-04-08', 125)],
+      ['2026-04-05', '2026-04-06', '2026-04-07', '2026-04-08']
+    );
+
+    expect(totals.map(getHistoryDayConsumedCalories)).toEqual([0, 190, 540, 380]);
+    expect(totals[3]).toMatchObject({ calories: 255, consumedCalories: 380, burnedCalories: 125 });
   });
 
   it('does not double-count a synced activity included in its daily total', () => {

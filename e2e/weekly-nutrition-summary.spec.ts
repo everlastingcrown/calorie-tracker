@@ -108,6 +108,31 @@ test.describe('Weekly nutrition summary', () => {
     await expect(page.getByText(/P 15.8g .* C 26.3g .* F 10.5g/)).toBeVisible();
     await expect(page.getByText(/24% protein .* 40% carbs .* 36% fat/)).toBeVisible();
 
+    const barGeometry = await weeklyNutrition
+      .locator('[data-testid^="weekly-nutrition-bar-"]')
+      .evaluateAll((bars) =>
+        bars.map((bar) => {
+          const plot = bar.parentElement;
+          const label = plot?.nextElementSibling;
+          const barRect = bar.getBoundingClientRect();
+          const plotRect = plot?.getBoundingClientRect();
+          const labelRect = label?.getBoundingClientRect();
+          return {
+            barTop: barRect.top,
+            barBottom: barRect.bottom,
+            plotTop: plotRect?.top ?? 0,
+            plotBottom: plotRect?.bottom ?? 0,
+            labelTop: labelRect?.top ?? 0,
+          };
+        })
+      );
+    expect(barGeometry.length).toBe(7);
+    for (const geometry of barGeometry) {
+      expect(geometry.barTop).toBeGreaterThanOrEqual(geometry.plotTop - 0.5);
+      expect(geometry.barBottom).toBeLessThanOrEqual(geometry.plotBottom + 0.5);
+      expect(geometry.plotBottom).toBeLessThanOrEqual(geometry.labelTop + 0.5);
+    }
+
     await page.getByRole('button', { name: /previous weekly nutrition summary/i }).click();
     await expect(weeklyNutrition.getByText('900', { exact: true })).toBeVisible();
     await expect(page.getByText('600 kcal over target')).toBeVisible();
