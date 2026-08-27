@@ -3,5 +3,11 @@
   <string name="widget_current">Current</string>
   <string name="widget_target">Target</string>
   <string name="widget_energy_unit">kcal</string>
+  <string name="widget_scan">Scan</string>
+  <string name="widget_add">Add</string>
+  <string name="widget_quick_add">Quick Add</string>
+  <string name="widget_scan_accessibility_label">Scan food</string>
+  <string name="widget_add_accessibility_label">Add food</string>
+  <string name="widget_quick_add_accessibility_label">Quick add food</string>
   <string name="widget_hatch_texture">╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱</string>
 </resources>
