@@ -8,4 +8,6 @@
   <color name="widget_under_target">#374151</color>
   <color name="widget_hatch">#4B5563</color>
   <color name="widget_over_target">#6366F1</color>
+  <color name="widget_action_background">#064E3B</color>
+  <color name="widget_action_text">#A7F3D0</color>
 </resources>

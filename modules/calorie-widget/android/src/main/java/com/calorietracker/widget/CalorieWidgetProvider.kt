@@ -127,6 +127,18 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         false
       )
       views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(context))
+      views.setOnClickPendingIntent(
+        R.id.widget_scan_button,
+        openDiaryIntent(context, "scan", 1002)
+      )
+      views.setOnClickPendingIntent(
+        R.id.widget_add_button,
+        openDiaryIntent(context, "add", 1003)
+      )
+      views.setOnClickPendingIntent(
+        R.id.widget_quick_add_button,
+        openDiaryIntent(context, "quick-add", 1004)
+      )
 
       appWidgetManager.updateAppWidget(appWidgetId, views)
     }
@@ -290,15 +302,25 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         .firstOrNull { it.exists() }
     }
 
-    private fun openDiaryIntent(context: Context): PendingIntent {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("calorie-tracker:///")).apply {
+    private fun openDiaryIntent(
+      context: Context,
+      widgetAction: String? = null,
+      requestCode: Int = 1001
+    ): PendingIntent {
+      val uri = Uri.parse("com.github.everlastingcrown.calorietracker:///")
+        .buildUpon()
+        .apply {
+          if (widgetAction != null) appendQueryParameter("widgetAction", widgetAction)
+        }
+        .build()
+      val intent = Intent(Intent.ACTION_VIEW, uri).apply {
         setPackage(context.packageName)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
       }
 
       return PendingIntent.getActivity(
         context,
-        1001,
+        requestCode,
         intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )

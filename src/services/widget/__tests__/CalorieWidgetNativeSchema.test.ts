@@ -75,7 +75,7 @@ describe('CalorieWidget native SQL', () => {
     expect(layout).toContain('android:id="@+id/widget_target"');
     expect(layout).not.toContain('widget_status');
     expect(layout).not.toContain('widget_macros');
-    expect(layout).not.toContain('widget_add_button');
+    expect(layout).toContain('@layout/calorie_widget_actions');
   });
 
   it('matches the diary interpolation and rounding for synced total calories', () => {
@@ -140,27 +140,51 @@ describe('CalorieWidget native SQL', () => {
     expect(providerSource).toContain('override fun onAppWidgetOptionsChanged');
     expect(providerSource).toContain('R.layout.calorie_widget_small');
     expect(providerSource).toContain('R.layout.calorie_widget');
-    expect(widgetInfo).toContain('android:targetCellWidth="2"');
+    expect(widgetInfo).toContain('android:targetCellWidth="3"');
     expect(widgetInfo).toContain('android:previewLayout="@layout/calorie_widget"');
     expect(smallLayout).toContain('android:id="@+id/widget_calories"');
     expect(smallLayout).toContain('android:id="@+id/widget_target"');
     expect(smallLayout).toContain('@layout/calorie_widget_progress');
+    expect(smallLayout).toContain('@layout/calorie_widget_actions');
     expect(smallLayout).toContain('android:baselineAligned="true"');
     expect(largeLayout).toContain('android:baselineAligned="true"');
     expect(smallLayout).not.toContain('android:gravity="baseline"');
     expect(largeLayout).not.toContain('android:gravity="baseline"');
   });
 
-  it('opens the diary and refreshes at Android’s minimum periodic cadence', () => {
+  it('wires accessible Scan, Add, and Quick Add actions without changing refresh cadence', () => {
     const providerSource = readProjectFile(
       'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
     );
     const widgetInfo = readProjectFile(
       'modules/calorie-widget/android/src/main/res/xml/calorie_widget_info.xml'
     );
+    const actionsLayout = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/layout/calorie_widget_actions.xml'
+    );
+    const strings = readProjectFile(
+      'modules/calorie-widget/android/src/main/res/values/strings.xml'
+    );
+    const diarySource = readProjectFile('src/components/diary/DiaryScreenContent.tsx');
+    const appConfig = JSON.parse(readProjectFile('app.json')) as { expo: { scheme: string } };
 
-    expect(providerSource).toContain('Uri.parse("calorie-tracker:///")');
-    expect(providerSource).not.toContain('quickAdd=1');
+    expect(providerSource).toContain(`Uri.parse("${appConfig.expo.scheme}:///")`);
+    expect(providerSource).toContain('openDiaryIntent(context, "scan", 1002)');
+    expect(providerSource).toContain('openDiaryIntent(context, "add", 1003)');
+    expect(providerSource).toContain('openDiaryIntent(context, "quick-add", 1004)');
+    expect(actionsLayout.match(/android:layout_height="44dp"/g)).toHaveLength(4);
+    expect(actionsLayout.match(/android:minWidth="44dp"/g)).toHaveLength(3);
+    expect(actionsLayout).toContain('@string/widget_scan_accessibility_label');
+    expect(actionsLayout).toContain('@string/widget_add_accessibility_label');
+    expect(actionsLayout).toContain('@string/widget_quick_add_accessibility_label');
+    expect(strings).toContain('<string name="widget_scan_accessibility_label">Scan food</string>');
+    expect(strings).toContain('<string name="widget_add_accessibility_label">Add food</string>');
+    expect(strings).toContain(
+      '<string name="widget_quick_add_accessibility_label">Quick add food</string>'
+    );
+    expect(diarySource).toContain("action === 'scan'");
+    expect(diarySource).toContain("action === 'add'");
+    expect(diarySource).toContain("action === 'quick-add'");
     expect(widgetInfo).toContain('android:updatePeriodMillis="1800000"');
   });
 

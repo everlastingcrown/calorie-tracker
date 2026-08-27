@@ -6,7 +6,7 @@
   android:background="@drawable/calorie_widget_background"
   android:gravity="center_vertical"
   android:orientation="vertical"
-  android:padding="20dp">
+  android:padding="8dp">
 
   <LinearLayout
     android:layout_width="match_parent"
@@ -93,4 +93,6 @@
   </LinearLayout>
 
   <include layout="@layout/calorie_widget_progress" />
+
+  <include layout="@layout/calorie_widget_actions" />
 </LinearLayout>

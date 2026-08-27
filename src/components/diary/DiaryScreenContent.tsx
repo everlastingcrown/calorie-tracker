@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   View,
   Text,
@@ -196,11 +196,12 @@ function DiarySection({
 }
 
 export function DiaryScreenContent() {
+  const router = useRouter();
   const { isDark } = useResolvedTheme();
   const { height: windowHeight } = useWindowDimensions();
   const exerciseDetailsBreakdownMaxHeight = getExerciseDetailsBreakdownMaxHeight(windowHeight);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const params = useLocalSearchParams<{ quickAdd?: string }>();
+  const params = useLocalSearchParams<{ widgetAction?: string }>();
   const {
     entries: burnEntries,
     weeklyEntries: weeklyBurnEntries,
@@ -324,7 +325,7 @@ export function DiaryScreenContent() {
     label: '',
     mealType: 'snack',
   });
-  const openedQuickAddLink = useRef(false);
+  const handledWidgetAction = useRef<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [deletedDiaryEntryUndo, setDeletedDiaryEntryUndo] = useState<DeletedDiaryEntryUndo | null>(
     null
@@ -1037,11 +1038,14 @@ export function DiaryScreenContent() {
     setQuickForm({ calories: '', label: '', mealType: 'snack' });
   }
 
-  function openQuickAddModal(mealType?: MealType) {
-    const nextMealType = mealType ?? mealTypeForTime(new Date(), mealTypeTimeBuckets);
-    setQuickForm((current) => ({ ...current, mealType: nextMealType }));
-    setShowQuickAddModal(true);
-  }
+  const openQuickAddModal = useCallback(
+    (mealType?: MealType) => {
+      const nextMealType = mealType ?? mealTypeForTime(new Date(), mealTypeTimeBuckets);
+      setQuickForm((current) => ({ ...current, mealType: nextMealType }));
+      setShowQuickAddModal(true);
+    },
+    [mealTypeTimeBuckets]
+  );
 
   function applyExercisePreset(preset: ExercisePreset) {
     const duration = parseFloat(exerciseForm.durationMinutes);
@@ -1176,12 +1180,36 @@ export function DiaryScreenContent() {
     setShowAddModal(true);
   }
 
-  useEffect(() => {
-    if (params.quickAdd === '1' && !openedQuickAddLink.current) {
-      openedQuickAddLink.current = true;
-      openFoodSearchModal();
+  const openBarcodeScanner = useCallback(async () => {
+    setManualBarcodeInput('');
+    setBarcodeScannerError(null);
+    setBarcodeScanned(false);
+
+    if (Platform.OS === 'web') {
+      setBarcodeScannerError(
+        'Camera barcode scanning is not supported on web. Enter the barcode number instead.'
+      );
+      setShowBarcodeScanner(true);
+      return;
     }
-  }, [openFoodSearchModal, params.quickAdd]);
+
+    try {
+      const permission = cameraPermission?.granted
+        ? cameraPermission
+        : await requestCameraPermission();
+      if (!permission.granted) {
+        setBarcodeScannerError(
+          'Camera permission is needed to scan barcodes. Enter the barcode number instead.'
+        );
+      }
+    } catch {
+      setBarcodeScannerError(
+        'Camera is unavailable on this device. Enter the barcode number instead.'
+      );
+    }
+
+    setShowBarcodeScanner(true);
+  }, [cameraPermission, requestCameraPermission]);
 
   const {
     addButtonRef,
@@ -1287,42 +1315,43 @@ export function DiaryScreenContent() {
     }
   }
 
-  async function openBarcodeScanner() {
-    setManualBarcodeInput('');
-    setBarcodeScannerError(null);
-    setBarcodeScanned(false);
-
-    if (Platform.OS === 'web') {
-      setBarcodeScannerError(
-        'Camera barcode scanning is not supported on web. Enter the barcode number instead.'
-      );
-      setShowBarcodeScanner(true);
-      return;
-    }
-
-    try {
-      const permission = cameraPermission?.granted
-        ? cameraPermission
-        : await requestCameraPermission();
-      if (!permission.granted) {
-        setBarcodeScannerError(
-          'Camera permission is needed to scan barcodes. Enter the barcode number instead.'
-        );
-      }
-    } catch {
-      setBarcodeScannerError(
-        'Camera is unavailable on this device. Enter the barcode number instead.'
-      );
-    }
-
-    setShowBarcodeScanner(true);
-  }
-
   function closeBarcodeScanner() {
     setShowBarcodeScanner(false);
     setBarcodeLookupLoading(false);
     setBarcodeScanned(false);
   }
+
+  useEffect(() => {
+    const action = params.widgetAction;
+    if (!action) {
+      handledWidgetAction.current = null;
+      return;
+    }
+    if (handledWidgetAction.current === action) return;
+
+    handledWidgetAction.current = action;
+    const openWidgetAction = setTimeout(() => {
+      if (action === 'scan') {
+        setLibraryFoodMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
+        void openBarcodeScanner();
+      } else if (action === 'add') {
+        openFoodSearchModal();
+      } else if (action === 'quick-add') {
+        openQuickAddModal();
+      }
+
+      router.setParams({ widgetAction: undefined });
+    }, 0);
+
+    return () => clearTimeout(openWidgetAction);
+  }, [
+    mealTypeTimeBuckets,
+    openBarcodeScanner,
+    openFoodSearchModal,
+    openQuickAddModal,
+    params.widgetAction,
+    router,
+  ]);
 
   function showBarcodeLookupResult(food: Food, barcode: string) {
     setLibraryFoodQuery(barcode);
