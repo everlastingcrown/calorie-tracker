@@ -3,17 +3,20 @@
     "name": "Calorie Tracker",
     "slug": "calorie-tracker",
     "version": "1.0.0",
+    "icon": "./docs/play-store-listing/app-icon-512.png",
     "orientation": "portrait",
     "scheme": "com.github.everlastingcrown.calorietracker",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
+      "icon": "./docs/play-store-listing/app-icon-512.png",
       "bundleIdentifier": "com.github.everlastingcrown.calorietracker"
     },
     "android": {
       "package": "com.github.everlastingcrown.calorietracker",
       "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "./docs/play-store-listing/app-icon-512.png",
         "backgroundColor": "#10b981"
       },
       "softwareKeyboardLayoutMode": "resize",
@@ -28,7 +31,8 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./docs/play-store-listing/app-icon-512.png"
     },
     "plugins": [
       "expo-router",
