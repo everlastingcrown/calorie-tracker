@@ -1,4 +1,10 @@
-import { getTrendChartPoints, getTrendChartSegments, getTrendPointLabel } from '../trendChart';
+import {
+  getTrendChartPoints,
+  getTrendChartSegments,
+  getTrendPointLabel,
+  getTrendSeriesStyle,
+  getWeeklyNutritionBarHeightPercent,
+} from '../trendChart';
 
 describe('trendChart', () => {
   it('scales points against the larger of calories and target', () => {
@@ -104,5 +110,20 @@ describe('trendChart', () => {
 
   it('builds the exact-value label used by dot tooltips', () => {
     expect(getTrendPointLabel('Apr 2', '1,842 kcal')).toBe('Apr 2 · 1,842 kcal');
+  });
+
+  it.each([false, true])('keeps the target series distinct when dark mode is %s', (isDark) => {
+    const actual = getTrendSeriesStyle('actual', isDark);
+    const target = getTrendSeriesStyle('target', isDark);
+
+    expect(target.backgroundColor).not.toBe(actual.backgroundColor);
+    expect(target.height).toBeLessThan(actual.height);
+  });
+
+  it('clamps weekly bars to the plot area for tall, negative, and burn-adjusted values', () => {
+    expect(getWeeklyNutritionBarHeightPercent(5000, 2000)).toBe(100);
+    expect(getWeeklyNutritionBarHeightPercent(-200, 2000)).toBe(0);
+    expect(getWeeklyNutritionBarHeightPercent(800 - 300, 2000)).toBe(25);
+    expect(getWeeklyNutritionBarHeightPercent(500, 0)).toBe(0);
   });
 });

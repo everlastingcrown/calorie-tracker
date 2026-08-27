@@ -13,6 +13,33 @@ export interface TrendChartSegment {
   angle: number;
 }
 
+export interface TrendSeriesStyle {
+  backgroundColor: string;
+  height: number;
+}
+
+export function getTrendSeriesStyle(
+  series: 'actual' | 'target',
+  isDark: boolean
+): TrendSeriesStyle {
+  if (series === 'target') {
+    return {
+      backgroundColor: isDark ? '#fbbf24' : '#d97706',
+      height: 1,
+    };
+  }
+
+  return {
+    backgroundColor: '#10b981',
+    height: 2,
+  };
+}
+
+export function getWeeklyNutritionBarHeightPercent(calories: number, maxCalories: number): number {
+  if (!Number.isFinite(calories) || !Number.isFinite(maxCalories) || maxCalories <= 0) return 0;
+  return Math.min(100, Math.max(0, (calories / maxCalories) * 100));
+}
+
 export function getTrendChartPoints(
   data: DailyCalorieTotal[],
   targets: DailyCalorieTarget[] = []

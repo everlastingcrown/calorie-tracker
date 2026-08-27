@@ -52,6 +52,10 @@ export interface WeeklyNutritionSummary {
   worstDay: WeeklyNutritionDay | null;
 }
 
+export function getHistoryDayConsumedCalories(day: DailyCalorieTotal): number {
+  return day.consumedCalories ?? day.calories;
+}
+
 export function getDateRange(endDate: string, days: number): string[] {
   const dates: string[] = [];
   for (let i = Math.max(1, days) - 1; i >= 0; i--) {
