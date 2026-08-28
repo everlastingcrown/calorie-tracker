@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test';
+
+test('notifies about installed database updates and opens the matching data source', async ({
+  page,
+}) => {
+  const versionId = '2.1.0+20260801T000000Z';
+  const releaseTag = 'food-seed-v2.1.0-20260801T000000Z';
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'calorie-tracker:installed-food-databases',
+      JSON.stringify([
+        {
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2.0.0+20260601T000000Z',
+          foodCount: 10,
+          source: 'Open Food Facts',
+          license: 'ODbL 1.0',
+          sha256: 'a'.repeat(64),
+          sizeBytes: 100,
+          installedAt: '2026-06-01T00:00:00.000Z',
+          updatedAt: '2026-06-01T00:00:00.000Z',
+        },
+      ])
+    );
+    window.localStorage.removeItem('calorie-tracker:food-database-update-status');
+  });
+  await page.route(
+    'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+    (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          updatedAt: '2026-08-01T00:00:00.000Z',
+          latestVerified: versionId,
+          versions: [
+            {
+              versionId,
+              runAt: '2026-08-01T00:00:00.000Z',
+              verified: true,
+              releaseTag,
+            },
+          ],
+        }),
+      })
+  );
+  await page.route(
+    `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${releaseTag}`,
+    (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          tag_name: releaseTag,
+          published_at: '2026-08-01T00:00:00.000Z',
+          assets: [
+            {
+              name: 'foods-us.branded.json',
+              size: 100,
+              digest: `sha256:${'b'.repeat(64)}`,
+              browser_download_url: 'https://example.test/foods-us.branded.json',
+            },
+          ],
+        }),
+      })
+  );
+
+  await page.goto('/');
+  const banner = page.getByTestId('food-database-update-banner');
+  await expect(banner).toContainText('United States: 2.0.0+20260601T000000Z');
+  await expect(banner).toContainText(versionId);
+
+  await page.getByRole('button', { name: 'View food database updates' }).click();
+  await expect(page).toHaveURL(/\/settings\/data-sources\?updates=off-us/);
+  await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Hide United States branded food database versions' })
+  ).toBeVisible();
+});
