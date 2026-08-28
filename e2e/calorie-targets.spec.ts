@@ -10,7 +10,7 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('500');
-    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 500 kcal/day')).toBeVisible();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
@@ -130,7 +130,7 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
-    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await page.getByRole('button', { name: /save goal settings/i }).click();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await openQuickAddFromRadial(page);
@@ -187,7 +187,7 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
-    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 700 kcal/day')).toBeVisible();
 
     await page.getByRole('tab', { name: /diary/i }).first().click();
