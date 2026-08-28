@@ -26,6 +26,10 @@ describe('GoogleHealthService', () => {
     mockHealthConnect.readRecords.mockResolvedValue({ records: [] });
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('requests Health Connect calorie permissions', async () => {
     mockHealthConnect.requestPermission.mockResolvedValue([
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
@@ -56,22 +60,41 @@ describe('GoogleHealthService', () => {
   });
 
   it('reports only calorie origins returned by Health Connect', async () => {
-    mockHealthConnect.readRecords
-      .mockResolvedValueOnce({
-        records: [
-          { metadata: { dataOrigin: 'com.samsung.android.app.health' } },
-          { metadata: { dataOrigin: 'com.garmin.android.apps.connectmobile' } },
-        ],
-      })
-      .mockResolvedValueOnce({
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-28T12:00:00.000Z'));
+    mockHealthConnect.readRecords.mockImplementation(async (recordType, options) => {
+      if (recordType === 'ActiveCaloriesBurned' && !options.pageToken) {
+        return {
+          records: [{ metadata: { dataOrigin: 'com.samsung.android.app.health' } }],
+          pageToken: 'active-page-2',
+        };
+      }
+      if (recordType === 'ActiveCaloriesBurned') {
+        return {
+          records: [{ metadata: { dataOrigin: 'com.garmin.android.apps.connectmobile' } }],
+        };
+      }
+      return {
         records: [{ metadata: { dataOrigin: 'com.garmin.android.apps.connectmobile' } }],
-      });
+      };
+    });
 
     await expect(service().getDataOrigins()).resolves.toEqual([
       { id: 'com.garmin.android.apps.connectmobile', label: 'Garmin' },
       { id: 'com.samsung.android.app.health', label: 'Samsung Health' },
     ]);
-    expect(mockHealthConnect.readRecords).toHaveBeenCalledTimes(2);
+    expect(mockHealthConnect.readRecords).toHaveBeenCalledTimes(3);
+    expect(mockHealthConnect.readRecords).toHaveBeenCalledWith('ActiveCaloriesBurned', {
+      pageSize: 1000,
+      timeRangeFilter: {
+        operator: 'between',
+        startTime: '2025-08-28T12:00:00.000Z',
+        endTime: '2026-08-28T12:00:00.000Z',
+      },
+    });
+    expect(mockHealthConnect.readRecords).toHaveBeenCalledWith(
+      'ActiveCaloriesBurned',
+      expect.objectContaining({ pageToken: 'active-page-2' })
+    );
   });
 
   it('reads total calories from Garmin Health Connect aggregates', async () => {
