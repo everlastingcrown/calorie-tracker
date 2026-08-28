@@ -1282,28 +1282,18 @@ export function SettingsScreen() {
           <Text className="text-xs text-gray-400 mb-3">
             Used to show your progress toward your goal on the home screen.
           </Text>
-          <View className="flex-row items-center">
-            <TextInput
-              className="flex-1 rounded-xl px-4 py-3 mr-3"
-              style={inputStyle}
-              placeholder="e.g. 2000"
-              placeholderTextColor="#9ca3af"
-              value={inputValue}
-              onChangeText={setTargetOverride}
-              keyboardType="numeric"
-              returnKeyType="done"
-              onSubmitEditing={handleSaveTarget}
-              accessibilityLabel="Daily calorie target input"
-            />
-            <Pressable
-              onPress={handleSaveTarget}
-              className="bg-emerald-500 rounded-xl px-5 py-3"
-              accessibilityRole="button"
-              accessibilityLabel="Save daily calorie target"
-            >
-              <Text className="text-white font-semibold">Save</Text>
-            </Pressable>
-          </View>
+          <TextInput
+            className="rounded-xl px-4 py-3"
+            style={inputStyle}
+            placeholder="e.g. 2000"
+            placeholderTextColor="#9ca3af"
+            value={inputValue}
+            onChangeText={setTargetOverride}
+            keyboardType="numeric"
+            returnKeyType="done"
+            onSubmitEditing={handleSaveTarget}
+            accessibilityLabel="Daily calorie target input"
+          />
           <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
             Macro targets (optional)
           </Text>
@@ -1340,7 +1330,8 @@ export function SettingsScreen() {
                 value={proteinInputValue}
                 onChangeText={setProteinTargetOverride}
                 keyboardType="numeric"
-                returnKeyType="next"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveTarget}
                 accessibilityLabel="Protein target input"
               />
             </View>
@@ -1356,7 +1347,8 @@ export function SettingsScreen() {
                 value={carbsInputValue}
                 onChangeText={setCarbsTargetOverride}
                 keyboardType="numeric"
-                returnKeyType="next"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveTarget}
                 accessibilityLabel="Carbs target input"
               />
             </View>
@@ -1406,6 +1398,14 @@ export function SettingsScreen() {
               <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
             </View>
           )}
+          <Pressable
+            onPress={handleSaveTarget}
+            className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
+            accessibilityRole="button"
+            accessibilityLabel="Save goal settings"
+          >
+            <Text className="text-white font-semibold text-center">Save goal settings</Text>
+          </Pressable>
         </View>
 
         <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>

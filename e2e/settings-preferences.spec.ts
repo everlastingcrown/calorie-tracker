@@ -134,6 +134,61 @@ test.describe('Settings preferences', () => {
     expect(sectionPositions).toEqual([...sectionPositions].sort((a, b) => a - b));
   });
 
+  test('saves calorie and macro goals together from the bottom of the Goals card', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+
+    const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
+    const proteinInput = page.getByRole('textbox', { name: /protein target input/i });
+    const carbsInput = page.getByRole('textbox', { name: /carbs target input/i });
+    const fatInput = page.getByRole('textbox', { name: /fat target input/i });
+    const calculatorButton = page.getByRole('button', { name: /open target calorie calculator/i });
+    const saveButton = page.getByRole('button', { name: /save goal settings/i });
+
+    const saveBox = await saveButton.boundingBox();
+    expect(saveBox).not.toBeNull();
+    for (const field of [calorieInput, proteinInput, carbsInput, fatInput, calculatorButton]) {
+      const fieldBox = await field.boundingBox();
+      expect(fieldBox).not.toBeNull();
+      expect(saveBox!.y).toBeGreaterThan(fieldBox!.y);
+    }
+
+    await calorieInput.fill('2100');
+    await proteinInput.fill('150');
+    await carbsInput.fill('225');
+    await fatInput.fill('70');
+    await saveButton.click();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as Array<{
+            calories: number;
+            proteinG: number | null;
+            carbsG: number | null;
+            fatG: number | null;
+          }>;
+          const savedTarget = targets.at(-1);
+          return savedTarget
+            ? [savedTarget.calories, savedTarget.proteinG, savedTarget.carbsG, savedTarget.fatG]
+            : null;
+        })
+      )
+      .toEqual([2100, 150, 225, 70]);
+
+    await page.reload();
+    await expect(
+      page.getByText('Current goal: 2100 kcal/day · P 150g · C 225g · F 70g')
+    ).toBeVisible();
+  });
+
   test('persists unit and theme preferences after reload', async ({ page }) => {
     await page.goto('/');
     await page
@@ -142,7 +197,7 @@ test.describe('Settings preferences', () => {
       .click();
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
-    await page.getByRole('button', { name: /save daily calorie target/i }).click();
+    await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 2000 kcal/day')).toBeVisible();
 
     page.on('dialog', async (dialog) => {
