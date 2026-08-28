@@ -19,8 +19,8 @@ const { gzipSync, gunzipSync } = require('node:zlib') as {
   gunzipSync: typeof gunzipSyncType;
 };
 
-const DEFAULT_RELEASE_URL =
-  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest';
+const BUNDLED_FOOD_SEED_RELEASE_TAG = 'food-seed-v2.4.2-20260823T012227Z';
+const DEFAULT_RELEASE_URL = `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${BUNDLED_FOOD_SEED_RELEASE_TAG}`;
 const DEFAULT_OUTPUT_DIR = 'generated/food-seed';
 const COMPRESSED_SEED_ASSET = 'foods.seed.json.gz';
 const LEGACY_SEED_ASSET = 'foods.seed.json';
@@ -111,9 +111,15 @@ function expectedSha256(asset: GithubReleaseAsset): string | null {
   return digest && /^[a-f0-9]{64}$/i.test(digest) ? digest.toLowerCase() : null;
 }
 
-async function hasValidLocalAssets(outputDir: string): Promise<boolean> {
+async function hasValidLocalAssets(
+  outputDir: string,
+  expectedReleaseTag?: string
+): Promise<boolean> {
   try {
-    JSON.parse(await readFile(path.join(outputDir, MANIFEST_ASSET), 'utf8'));
+    const manifest = JSON.parse(await readFile(path.join(outputDir, MANIFEST_ASSET), 'utf8')) as {
+      release?: { releaseTag?: string };
+    };
+    if (expectedReleaseTag && manifest.release?.releaseTag !== expectedReleaseTag) return false;
     let compressed: Buffer;
     try {
       compressed = await readFile(path.join(outputDir, COMPRESSED_SEED_ASSET));
@@ -141,11 +147,13 @@ async function writeSeedModule(outputDir: string, compressed: Uint8Array): Promi
 
 async function syncFoodSeedAssets(options: SyncFoodSeedAssetsOptions = {}): Promise<void> {
   const env = options.env ?? process.env;
-  const releaseUrl = options.releaseUrl ?? env.FOOD_SEED_RELEASE_URL ?? DEFAULT_RELEASE_URL;
+  const configuredReleaseUrl = options.releaseUrl ?? env.FOOD_SEED_RELEASE_URL;
+  const releaseUrl = configuredReleaseUrl ?? DEFAULT_RELEASE_URL;
+  const expectedReleaseTag = configuredReleaseUrl ? undefined : BUNDLED_FOOD_SEED_RELEASE_TAG;
   const outputDir = path.resolve(options.outputDir ?? DEFAULT_OUTPUT_DIR);
   const force = options.force ?? isTruthy(env.FOOD_SEED_FORCE_SYNC);
 
-  if (!force && (await hasValidLocalAssets(outputDir))) {
+  if (!force && (await hasValidLocalAssets(outputDir, expectedReleaseTag))) {
     console.log('Food seed assets already exist; skipping sync.');
     return;
   }
@@ -202,4 +210,9 @@ if (require.main === module) {
   });
 }
 
-module.exports = { githubAuthHeaders, hasValidLocalAssets, syncFoodSeedAssets };
+module.exports = {
+  BUNDLED_FOOD_SEED_RELEASE_TAG,
+  githubAuthHeaders,
+  hasValidLocalAssets,
+  syncFoodSeedAssets,
+};

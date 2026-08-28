@@ -506,6 +506,16 @@ test.describe('Diary food database search', () => {
     );
   });
 
+  test('surfaces a USDA food added by the expanded bundled release', async ({ page }) => {
+    await finishOnboardingWithSeedFoods(page);
+    await openFoodSearch(page);
+
+    await page.getByRole('textbox', { name: /search food databases/i }).fill('alaska pollock');
+
+    await expect(page.getByText('Generic foods', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /select alaska pollock, raw/i })).toBeVisible();
+  });
+
   test('keeps seeded search results visible after pressing Enter', async ({ page }) => {
     await finishOnboardingWithSeedFoods(page);
     await openFoodSearch(page);
