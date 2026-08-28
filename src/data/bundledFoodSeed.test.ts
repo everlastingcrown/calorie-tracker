@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { bundledFoodSeed, loadBundledFoodSeed } from './foodSeed';
+import manifest from '../../generated/food-seed/foods.manifest.json';
 
 describe('bundledFoodSeed', () => {
   it('includes a generated generic food seed for offline search', () => {
@@ -29,6 +30,13 @@ describe('bundledFoodSeed', () => {
 
     expect(sources.has('usda')).toBe(true);
     expect(sources.has('afcd')).toBe(true);
+  });
+
+  it('vendors the expanded USDA release', () => {
+    const usdaFoods = bundledFoodSeed.filter((food) => food.source === 'usda');
+
+    expect(manifest.release.releaseTag).toBe('food-seed-v2.4.2-20260823T012227Z');
+    expect(usdaFoods.length).toBeGreaterThan(300);
   });
 
   it('adds country codes for generated seed foods based on their reference source', () => {

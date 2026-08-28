@@ -3,15 +3,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const { githubAuthHeaders, syncFoodSeedAssets } = require('./sync-food-seed-assets') as {
-  githubAuthHeaders: (url: string, env?: NodeJS.ProcessEnv) => HeadersInit;
-  syncFoodSeedAssets: (options?: {
-    releaseUrl?: string;
-    outputDir?: string;
-    force?: boolean;
-    env?: NodeJS.ProcessEnv;
-  }) => Promise<void>;
-};
+const { BUNDLED_FOOD_SEED_RELEASE_TAG, githubAuthHeaders, syncFoodSeedAssets } =
+  require('./sync-food-seed-assets') as {
+    BUNDLED_FOOD_SEED_RELEASE_TAG: string;
+    githubAuthHeaders: (url: string, env?: NodeJS.ProcessEnv) => HeadersInit;
+    syncFoodSeedAssets: (options?: {
+      releaseUrl?: string;
+      outputDir?: string;
+      force?: boolean;
+      env?: NodeJS.ProcessEnv;
+    }) => Promise<void>;
+  };
 
 describe('syncFoodSeedAssets', () => {
   const originalFetch = global.fetch;
@@ -37,6 +39,57 @@ describe('syncFoodSeedAssets', () => {
     });
 
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('refreshes valid local assets when they do not match the bundled release', async () => {
+    const compressedSeed = gzipSync('[]');
+    await writeFile(path.join(outputDir, 'foods.seed.json.gz'), compressedSeed);
+    await writeFile(
+      path.join(outputDir, 'foods.manifest.json'),
+      JSON.stringify({ release: { releaseTag: 'food-seed-v2.4.0-20260813T060508Z' } })
+    );
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            tag_name: BUNDLED_FOOD_SEED_RELEASE_TAG,
+            assets: [
+              {
+                name: 'foods.seed.json.gz',
+                browser_download_url: 'https://example.com/foods.seed.json.gz',
+              },
+              {
+                name: 'foods.manifest.json',
+                browser_download_url: 'https://example.com/foods.manifest.json',
+              },
+            ],
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () =>
+          compressedSeed.buffer.slice(
+            compressedSeed.byteOffset,
+            compressedSeed.byteOffset + compressedSeed.byteLength
+          ),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({ release: { releaseTag: BUNDLED_FOOD_SEED_RELEASE_TAG } }),
+      });
+
+    await syncFoodSeedAssets({ outputDir });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(BUNDLED_FOOD_SEED_RELEASE_TAG),
+      expect.any(Object)
+    );
+    expect(await readFile(path.join(outputDir, 'foods.manifest.json'), 'utf8')).toContain(
+      BUNDLED_FOOD_SEED_RELEASE_TAG
+    );
   });
 
   it('uses GitHub auth headers when a token is available', async () => {

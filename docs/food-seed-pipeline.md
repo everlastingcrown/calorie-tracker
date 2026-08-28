@@ -54,13 +54,15 @@ release.
 
 ## App Repository Sync
 
-This app consumes the latest GitHub release from
-`everlastingcrown/calorie-tracker-data`. The release must include:
+This app consumes the pinned `food-seed-v2.4.2-20260823T012227Z` GitHub release
+from `everlastingcrown/calorie-tracker-data`. Pinning the release keeps fresh
+installs reproducible and makes seed upgrades explicit in app pull requests. The
+release must include:
 
 - `foods.seed.json`
 - `foods.manifest.json`
 
-To refresh this app's local generated seed assets from the latest
+To refresh this app's local generated seed assets from the pinned
 `calorie-tracker-data` release, run:
 
 ```sh
@@ -69,9 +71,12 @@ npm run sync:food-seed-assets
 
 The install, dev, start, platform run, test, e2e, and type-check scripts run
 this sync step automatically. Override the release endpoint with
-`FOOD_SEED_RELEASE_URL` or `--release-url` when testing a non-latest release.
+`FOOD_SEED_RELEASE_URL` or `--release-url` when testing a non-pinned release.
 
 The synced files are written to ignored local files under `generated/food-seed/`.
+To re-vendor a later release, update `BUNDLED_FOOD_SEED_RELEASE_TAG` in
+`scripts/sync-food-seed-assets.ts`; the sync replaces otherwise-valid local
+assets whose manifest belongs to an older pinned release.
 
 ## Outputs
 
