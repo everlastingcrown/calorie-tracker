@@ -50,6 +50,7 @@ interface DataSourcesScreenProps {
   brandedDatabaseService?: BrandedFoodDatabaseService;
   foodSeedVersionService?: FoodSeedVersionService;
   onBack?: () => void;
+  updateDatabaseIds?: string[];
 }
 
 interface DataSourcesScreenContentProps {
@@ -1100,6 +1101,7 @@ export function DataSourcesScreen({
   brandedDatabaseService,
   foodSeedVersionService,
   onBack,
+  updateDatabaseIds = [],
 }: DataSourcesScreenProps) {
   const service = useMemo(
     () => brandedDatabaseService ?? new BrandedFoodDatabaseService(),
@@ -1136,7 +1138,8 @@ export function DataSourcesScreen({
   const [seedVersionFilter, setSeedVersionFilter] = useState('');
   const [seedVersionSort, setSeedVersionSort] = useState<DatabaseVersionSort>('newest');
   const [showAllSeedVersions, setShowAllSeedVersions] = useState(false);
-  const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>([]);
+  const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] =
+    useState<string[]>(updateDatabaseIds);
   const [brandedDatabaseVersionFilters, setBrandedDatabaseVersionFilters] = useState<
     Record<string, string>
   >({});

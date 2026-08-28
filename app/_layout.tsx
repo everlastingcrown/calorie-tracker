@@ -1,11 +1,16 @@
 import React, { useEffect } from 'react';
-import { Redirect, Stack, usePathname } from 'expo-router';
+import { Redirect, Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
 import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
-import { cleanupAbandonedBrandedFoodDatabaseDownloads } from '@/services/food-database';
+import {
+  cleanupAbandonedBrandedFoodDatabaseDownloads,
+  FoodDatabaseUpdateService,
+  type FoodDatabaseUpdate,
+} from '@/services/food-database';
 import { createAndroidNotificationChannel } from '@/services/notifications/NotificationService';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useThemePreferenceSync } from '@/hooks/useThemePreferenceSync';
@@ -31,6 +36,8 @@ export default function RootLayout() {
     hydrated: onboardingHydrated,
     loadOnboardingStatus,
   } = useOnboardingStore();
+  const [foodDatabaseUpdates, setFoodDatabaseUpdates] = React.useState<FoodDatabaseUpdate[]>([]);
+  const foodDatabaseUpdateService = React.useMemo(() => new FoodDatabaseUpdateService(), []);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -45,6 +52,23 @@ export default function RootLayout() {
   }, [loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
+
+  useEffect(() => {
+    if (!onboardingCompleted || !disclaimerAccepted) return;
+    const check = () => {
+      void foodDatabaseUpdateService
+        .check()
+        .then((result) => {
+          if (!result.skipped) setFoodDatabaseUpdates(result.updates);
+        })
+        .catch(() => undefined);
+    };
+    check();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => subscription.remove();
+  }, [disclaimerAccepted, foodDatabaseUpdateService, onboardingCompleted]);
 
   React.useLayoutEffect(() => {
     if (Platform.OS === 'web') {
@@ -92,6 +116,24 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <View style={{ flex: 1, backgroundColor }}>
+        <FoodDatabaseUpdateBanner
+          updates={foodDatabaseUpdates}
+          isDark={isDark}
+          onOpen={() => {
+            const updates = foodDatabaseUpdates.map((update) => update.databaseId).join(',');
+            setFoodDatabaseUpdates([]);
+            router.push({ pathname: '/settings/data-sources', params: { updates } });
+          }}
+          onRemindLater={() => {
+            setFoodDatabaseUpdates([]);
+            void foodDatabaseUpdateService.remindLater();
+          }}
+          onDismiss={() => {
+            const updates = foodDatabaseUpdates;
+            setFoodDatabaseUpdates([]);
+            void foodDatabaseUpdateService.dismiss(updates);
+          }}
+        />
         <Stack screenOptions={{ headerShown: false }} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
       </View>
