@@ -2018,8 +2018,8 @@ export function SettingsScreen() {
                   (origin) => origin.id === preferences.preferredHealthSource
                 ) ? (
                   <Text className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                    The previously selected source is not currently reported by Health Connect.
-                    Choose another source before syncing.
+                    No calorie records from the previously selected source were found in the past
+                    year. Choose another source before syncing.
                   </Text>
                 ) : null}
               </View>

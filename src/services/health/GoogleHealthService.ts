@@ -13,6 +13,11 @@ const CALORIE_PERMISSIONS = [
   },
 ] as const;
 
+// Health Connect does not expose a calorie-origin registry. Use a bounded year of
+// record provenance so inactive sources remain selectable.
+const DATA_ORIGIN_LOOKBACK_DAYS = 365;
+const DATA_ORIGIN_PAGE_SIZE = 1000;
+
 type HealthConnectModule = typeof import('react-native-health-connect');
 type HealthConnectRecordType = 'ActiveCaloriesBurned' | 'TotalCaloriesBurned';
 type HealthConnectTimeRangeFilter = {
@@ -235,6 +240,32 @@ async function readCalorieRecords(
   }
 }
 
+async function readCalorieDataOrigins(
+  readRecords: HealthConnectModule['readRecords'],
+  recordType: HealthConnectRecordType,
+  timeRangeFilter: HealthConnectTimeRangeFilter
+): Promise<string[]> {
+  const origins = new Set<string>();
+  let pageToken: string | undefined;
+
+  do {
+    let result: { records: CalorieRecord[]; pageToken?: string };
+    try {
+      result = await readRecords(recordType, {
+        timeRangeFilter,
+        pageSize: DATA_ORIGIN_PAGE_SIZE,
+        ...(pageToken ? { pageToken } : {}),
+      });
+    } catch {
+      throw healthConnectCaloriesError('read', null);
+    }
+    originsFromRecords(result.records).forEach((origin) => origins.add(origin));
+    pageToken = result.pageToken;
+  } while (pageToken);
+
+  return Array.from(origins);
+}
+
 async function aggregateCalories(
   aggregateRecord: HealthConnectModule['aggregateRecord'],
   options: {
@@ -287,20 +318,22 @@ export class GoogleHealthService implements IHealthService {
     const { readRecords } = await this.loadHealthConnect();
     const end = new Date();
     const start = new Date(end);
-    start.setDate(start.getDate() - 30);
+    start.setDate(start.getDate() - DATA_ORIGIN_LOOKBACK_DAYS);
     const timeRangeFilter = {
       operator: 'between' as const,
       startTime: start.toISOString(),
       endTime: end.toISOString(),
     };
-    const [activeRecords, totalRecords] = await Promise.all([
-      readCalorieRecords(readRecords, 'ActiveCaloriesBurned', timeRangeFilter, null),
-      readCalorieRecords(readRecords, 'TotalCaloriesBurned', timeRangeFilter, null),
+    const [activeOrigins, totalOrigins] = await Promise.all([
+      readCalorieDataOrigins(readRecords, 'ActiveCaloriesBurned', timeRangeFilter),
+      readCalorieDataOrigins(readRecords, 'TotalCaloriesBurned', timeRangeFilter),
     ]);
-    return originsFromRecords(activeRecords.records, totalRecords.records).map((id) => ({
-      id,
-      label: healthDataOriginLabel(id),
-    }));
+    return Array.from(new Set([...activeOrigins, ...totalOrigins]))
+      .sort()
+      .map((id) => ({
+        id,
+        label: healthDataOriginLabel(id),
+      }));
   }
 
   async getCaloriesBurned(
