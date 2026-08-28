@@ -70,6 +70,7 @@ export interface GoogleDriveSyncStatus {
   lastClearAttemptedAt?: string | null;
   lastClearError?: string | null;
   clearAuditLog?: GoogleDriveClearAuditEntry[];
+  remoteBackupExists?: boolean | null;
 }
 
 interface GoogleDriveBackupEnvelope {
@@ -116,6 +117,7 @@ const DEFAULT_STATUS: GoogleDriveSyncStatus = {
   lastClearAttemptedAt: null,
   lastClearError: null,
   clearAuditLog: [],
+  remoteBackupExists: null,
 };
 
 const MAX_CLEAR_AUDIT_ENTRIES = 20;
@@ -368,6 +370,7 @@ export class GoogleDriveSyncService {
           attemptedAt,
           outcome: 'success',
         }),
+        remoteBackupExists: false,
       };
       await this.safeSaveStatus(status);
       return status;
@@ -394,8 +397,17 @@ export class GoogleDriveSyncService {
     return { ...DEFAULT_STATUS, ...(JSON.parse(stored) as Partial<GoogleDriveSyncStatus>) };
   }
 
+  async refreshRemoteBackupPresence(accessToken: string): Promise<GoogleDriveSyncStatus> {
+    const existingFile = await this.provider.findBackup(accessToken);
+    const previous = await this.safeGetStatus();
+    const status = { ...previous, remoteBackupExists: Boolean(existingFile) };
+    await this.safeSaveStatus(status);
+    return status;
+  }
+
   async syncNow(accessToken: string): Promise<GoogleDriveSyncStatus> {
     const previous = await this.safeGetStatus();
+    let remoteBackupExists = previous.remoteBackupExists ?? null;
     const attemptedAt = this.clock().toISOString();
     const isInactive = (state: string) => state === 'background' || state === 'inactive';
     let interrupted = false;
@@ -437,6 +449,7 @@ export class GoogleDriveSyncService {
       const localDevice = await this.getDeviceContext();
       const transport = new GoogleDriveTransport(accessToken, this.provider);
       const existingFile = await transport.locate(abortController.signal);
+      remoteBackupExists = Boolean(existingFile);
       ensureActive();
 
       if (!existingFile) {
@@ -533,6 +546,7 @@ export class GoogleDriveSyncService {
         retryable: failure.retryable,
         lastOutcome: 'rolled_back',
         missingFoodSources: failure.missingFoodSources ?? null,
+        remoteBackupExists,
       };
       await this.safeSaveStatus(status);
       return status;
@@ -647,6 +661,7 @@ export class GoogleDriveSyncService {
       failureCode: null,
       retryable: false,
       missingFoodSources: null,
+      remoteBackupExists: true,
       lastOutcome: 'success',
       lastDevice: device,
       authoritativeSide: authority,
