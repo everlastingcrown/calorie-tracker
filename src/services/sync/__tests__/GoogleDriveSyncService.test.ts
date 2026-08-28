@@ -190,6 +190,7 @@ describe('GoogleDriveSyncService', () => {
     expect(status).toMatchObject({
       state: 'synced',
       authoritativeSide: 'local',
+      remoteBackupExists: true,
       lastDevice: { model: 'Galaxy S25', anonymousId: 'local-device' },
     });
     expect(global.fetch).toHaveBeenNthCalledWith(
@@ -233,6 +234,7 @@ describe('GoogleDriveSyncService', () => {
     expect(status).toMatchObject({
       state: 'pending',
       lastSyncedAt: null,
+      remoteBackupExists: false,
       lastClearedAt: now.toISOString(),
       lastClearError: null,
       clearAuditLog: [{ attemptedAt: now.toISOString(), outcome: 'success' }],
@@ -248,6 +250,23 @@ describe('GoogleDriveSyncService', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(status.lastClearedAt).toBe(now.toISOString());
+    expect(status.remoteBackupExists).toBe(false);
+  });
+
+  it('refreshes whether removable backup data exists on Drive', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'backup-file' }] }) })
+      )
+      .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }));
+
+    const syncService = service();
+    await expect(syncService.refreshRemoteBackupPresence('token-1')).resolves.toMatchObject({
+      remoteBackupExists: true,
+    });
+    await expect(syncService.refreshRemoteBackupPresence('token-1')).resolves.toMatchObject({
+      remoteBackupExists: false,
+    });
   });
 
   it('records a failed removal without changing the sync state or connection', async () => {

@@ -72,6 +72,7 @@ import { AboutSection } from './AboutSection';
 import { DiaryDataSection, FileBackupSection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
+import { GoogleDriveRemovalButton } from './GoogleDriveRemovalButton';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
@@ -348,8 +349,18 @@ export function SettingsScreen() {
       });
       readLastExportDate().then(setLastExportedAt);
       const service = new GoogleDriveSyncService(getDatabase());
-      service.getStatus().then(setDriveStatus);
-      service.getStoredToken().then((token) => setDriveSignedIn(Boolean(token)));
+      Promise.all([service.getStatus(), service.getStoredToken()]).then(([status, token]) => {
+        setDriveStatus(status);
+        setDriveSignedIn(Boolean(token));
+        if (token) {
+          service
+            .refreshRemoteBackupPresence(token.accessToken)
+            .then(setDriveStatus)
+            .catch(() => {
+              // Keep the last known presence state when Drive cannot be reached.
+            });
+        }
+      });
       if (ONEDRIVE_SYNC_ENABLED) {
         const oneDriveService = new OneDriveSyncService(getDatabase());
         oneDriveService.getStatus().then(setOneDriveStatus);
@@ -1910,23 +1921,12 @@ export function SettingsScreen() {
                     </Text>
                   </View>
                 </Pressable>
-                <Pressable
-                  onPress={confirmDriveRemoval}
-                  disabled={driveSyncing || driveRemoving}
-                  className="border border-red-600 rounded-xl py-3 px-5 items-center mb-3 disabled:opacity-50"
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove synced data from Google Drive"
-                  accessibilityState={{ disabled: driveSyncing || driveRemoving }}
-                >
-                  <View className="flex-row items-center justify-center">
-                    {driveRemoving ? (
-                      <ActivityIndicator size="small" color="#dc2626" style={{ marginRight: 8 }} />
-                    ) : null}
-                    <Text className="text-red-600 dark:text-red-400 font-semibold text-base">
-                      {driveRemoving ? 'Removing...' : 'Remove synced data from Google Drive'}
-                    </Text>
-                  </View>
-                </Pressable>
+                <GoogleDriveRemovalButton
+                  onRemove={confirmDriveRemoval}
+                  driveSyncing={driveSyncing}
+                  driveRemoving={driveRemoving}
+                  remoteBackupExists={driveStatus.remoteBackupExists}
+                />
                 <Pressable
                   onPress={confirmDriveSignOut}
                   disabled={driveSyncing || driveRemoving}
