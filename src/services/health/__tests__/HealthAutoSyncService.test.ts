@@ -173,6 +173,28 @@ describe('HealthAutoSyncService', () => {
     });
   });
 
+  it('reports that Health Connect is Android-only on other native platforms', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'ios'
+    ).syncConnectedHealthApps({ force: true });
+
+    expect(result.results).toEqual([
+      {
+        provider: 'health_connect',
+        attempted: true,
+        imported: false,
+        error: 'Health Connect is only available on Android.',
+      },
+    ]);
+    expect(nativeHealthService.isAvailable).not.toHaveBeenCalled();
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+
   it('reports an unavailable Health Connect device without importing', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null
@@ -190,6 +212,29 @@ describe('HealthAutoSyncService', () => {
       imported: false,
       error: 'Health Connect is unavailable on this device.',
     });
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+
+  it('reports Health Connect read failures without importing', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    nativeHealthService.getCaloriesBurned.mockRejectedValue(new Error('Permission was revoked.'));
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ force: true });
+
+    expect(result.results).toEqual([
+      {
+        provider: 'health_connect',
+        attempted: true,
+        imported: false,
+        error: 'Permission was revoked.',
+      },
+    ]);
+    expect(useBurnStore.getState).not.toHaveBeenCalled();
   });
 
   it('shares an in-flight sync across automatic and manual service instances', async () => {

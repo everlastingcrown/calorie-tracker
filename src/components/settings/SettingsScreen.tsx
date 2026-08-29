@@ -326,6 +326,7 @@ export function SettingsScreen() {
   const [healthDataOrigins, setHealthDataOrigins] = useState<HealthDataOrigin[]>([]);
   const [manualHealthSyncing, setManualHealthSyncing] = useState(false);
   const [manualHealthSyncMessage, setManualHealthSyncMessage] = useState<string | null>(null);
+  const [manualHealthSyncError, setManualHealthSyncError] = useState(false);
   const [isOnline, setIsOnline] = useState(getInitialOnlineState);
   const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
     null
@@ -749,6 +750,7 @@ export function SettingsScreen() {
         : 'All Health Connect sources';
       if (!(await confirmHealthSourceSwitch(currentLabel, nextLabel))) return;
       setPreferredHealthSource(nextOrigin);
+      setManualHealthSyncError(false);
       setManualHealthSyncMessage(
         `Health Connect source changed to ${nextLabel}. Existing imported entries were kept.`
       );
@@ -804,9 +806,11 @@ export function SettingsScreen() {
     await activateHealthProvider('health_connect');
     try {
       setHealthDataOrigins(await healthService.getDataOrigins());
+      setManualHealthSyncError(false);
       setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
     } catch (error) {
       setHealthDataOrigins([]);
+      setManualHealthSyncError(false);
       setManualHealthSyncMessage(
         `Health Connect is connected, but sources could not be loaded: ${error instanceof Error ? error.message : 'Please try again.'}`
       );
@@ -904,11 +908,14 @@ export function SettingsScreen() {
 
   const handleManualHealthSync = useCallback(async () => {
     setManualHealthSyncing(true);
+    setManualHealthSyncError(false);
     setManualHealthSyncMessage(null);
     try {
       const result = await new HealthAutoSyncService().syncConnectedHealthApps({ force: true });
+      setManualHealthSyncError(result.results.some((providerResult) => providerResult.error));
       setManualHealthSyncMessage(formatManualHealthSyncResult(result));
     } catch (error) {
+      setManualHealthSyncError(true);
       setManualHealthSyncMessage(
         `Health sync failed: ${error instanceof Error ? error.message : 'Please try again.'}`
       );
@@ -990,6 +997,7 @@ export function SettingsScreen() {
       setPreferredHealthSource(null);
       setActiveHealthProviderState(null);
       setHealthDataOrigins([]);
+      setManualHealthSyncError(false);
       setManualHealthSyncMessage(null);
     } catch (error) {
       Alert.alert(
@@ -2042,7 +2050,16 @@ export function SettingsScreen() {
             </>
           )}
 
-          {manualHealthSyncMessage ? (
+          {manualHealthSyncMessage && manualHealthSyncError ? (
+            <SyncMessageBanner
+              title="Health sync didn’t finish"
+              message={manualHealthSyncMessage}
+              actionLabel="Retry health sync"
+              onAction={handleManualHealthSync}
+              isDark={isDark}
+              testID="health-sync-error-banner"
+            />
+          ) : manualHealthSyncMessage ? (
             <Text
               className="text-xs text-gray-400 mb-3"
               accessibilityLiveRegion="polite"
