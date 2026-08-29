@@ -9,6 +9,7 @@ import type { HealthReading } from '@/types';
 
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
+export const HEALTH_APP_OPEN_DEBOUNCE_MS = 2 * 60 * 1000;
 
 interface HealthAutoSyncStatus {
   lastAttemptedAt: string | null;
@@ -28,11 +29,14 @@ export interface HealthAutoSyncResult {
 
 export interface HealthAutoSyncOptions {
   force?: boolean;
+  minimumIntervalMs?: number;
 }
 
-function shouldSync(status: HealthAutoSyncStatus, now: Date): boolean {
+let syncInFlight: Promise<HealthAutoSyncResult> | null = null;
+
+function shouldSync(status: HealthAutoSyncStatus, now: Date, minimumIntervalMs: number): boolean {
   if (!status.lastAttemptedAt) return true;
-  return now.getTime() - new Date(status.lastAttemptedAt).getTime() >= HEALTH_AUTO_SYNC_INTERVAL_MS;
+  return now.getTime() - new Date(status.lastAttemptedAt).getTime() >= minimumIntervalMs;
 }
 
 async function readAutoSyncStatus(): Promise<HealthAutoSyncStatus> {
@@ -76,13 +80,25 @@ export class HealthAutoSyncService {
 
     const now = new Date();
     const status = await readAutoSyncStatus();
-    if (!options.force && !shouldSync(status, now)) {
+    const minimumIntervalMs = options.minimumIntervalMs ?? HEALTH_AUTO_SYNC_INTERVAL_MS;
+    if (!options.force && !shouldSync(status, now, minimumIntervalMs)) {
       return { skipped: true, results: [] };
     }
 
+    if (syncInFlight) return syncInFlight;
+
+    const sync = this.performSync(now, Boolean(options.force));
+    syncInFlight = sync;
+    try {
+      return await sync;
+    } finally {
+      if (syncInFlight === sync) syncInFlight = null;
+    }
+  }
+
+  private async performSync(now: Date, force: boolean): Promise<HealthAutoSyncResult> {
     const date = localDateString(now);
     const activeProvider = await getActiveHealthProvider();
-    const force = Boolean(options.force);
     const results = activeProvider ? [await this.syncHealthConnect(date, force)] : [];
     const attempted = results.some((result) => result.attempted);
 
@@ -134,7 +150,9 @@ export class HealthAutoSyncService {
 
 export function startHealthAutoSync(): () => void {
   const service = new HealthAutoSyncService();
-  void service.syncConnectedHealthApps();
+  const syncOnOpen = () =>
+    service.syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
+  void syncOnOpen();
 
   const intervalId = setInterval(() => {
     void service.syncConnectedHealthApps();
@@ -142,7 +160,7 @@ export function startHealthAutoSync(): () => void {
 
   const subscription = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
-      void service.syncConnectedHealthApps();
+      void syncOnOpen();
     }
   });
 
