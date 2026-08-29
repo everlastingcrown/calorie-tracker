@@ -168,6 +168,9 @@ jobs:
           NODE_ENV: production
         run: cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 
+      - name: Verify release mapping artifact
+        run: node scripts/recordAndroidCandidateArtifacts.js --check-only
+
   build-and-upload:
     name: Build once and upload to internal
     if: needs.resolve.outputs.dry_run == 'false'
@@ -254,25 +257,24 @@ jobs:
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
           VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+        run: node scripts/recordAndroidCandidateArtifacts.js >> "$GITHUB_ENV"
+
+      - name: Stage immutable candidate artifact
         run: |
-          aab_path=$(find android/app/build -name "app-release.aab" -type f | head -1)
-          if [ -z "$aab_path" ]; then
-            echo "::error::No release AAB was produced."
-            exit 1
+          candidate_dir="$RUNNER_TEMP/android-candidate"
+          mkdir -p "$candidate_dir"
+          cp "$AAB_PATH" "$candidate_dir/"
+          cp android-candidate.json "$candidate_dir/"
+          if [ -n "$MAPPING_PATH" ] && [ -f "$MAPPING_PATH" ]; then
+            cp "$MAPPING_PATH" "$candidate_dir/mapping.txt"
           fi
-          aab_sha256=$(sha256sum "$aab_path" | cut -d ' ' -f 1)
-          echo "AAB_PATH=$aab_path" >> "$GITHUB_ENV"
-          echo "AAB_SHA256=$aab_sha256" >> "$GITHUB_ENV"
-          export AAB_SHA256="$aab_sha256"
-          node -e 'const fs=require("fs"); fs.writeFileSync("android-candidate.json", JSON.stringify({commit:process.env.GITHUB_SHA,aabSha256:process.env.AAB_SHA256,version:process.env.VERSION,versionCode:Number(process.env.VERSION_CODE),workflowRun:process.env.GITHUB_RUN_ID,workflowUrl:`${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`},null,2)+"\n")'
+          echo "CANDIDATE_DIR=$candidate_dir" >> "$GITHUB_ENV"
 
       - name: Upload immutable candidate artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-candidate-${{ needs.resolve.outputs.version }}
-          path: |
-            ${{ env.AAB_PATH }}
-            android-candidate.json
+          path: ${{ env.CANDIDATE_DIR }}
           if-no-files-found: error
           retention-days: 14
 
@@ -290,7 +292,7 @@ jobs:
           {
             echo "## Android candidate uploaded"
             echo
-            echo "| Track | Version | Version code | Commit | AAB SHA-256 | Workflow run |"
-            echo "| --- | --- | --- | --- | --- | --- |"
-            echo "| internal | ${{ needs.resolve.outputs.version }} | ${{ needs.resolve.outputs.version_code }} | $GITHUB_SHA | $AAB_SHA256 | $GITHUB_RUN_ID |"
+            echo "| Track | Version | Version code | Commit | AAB SHA-256 | Mapping SHA-256 | Workflow run |"
+            echo "| --- | --- | --- | --- | --- | --- | --- |"
+            echo "| internal | ${{ needs.resolve.outputs.version }} | ${{ needs.resolve.outputs.version_code }} | $GITHUB_SHA | $AAB_SHA256 | $MAPPING_SHA256 | $GITHUB_RUN_ID |"
           } >> "$GITHUB_STEP_SUMMARY"

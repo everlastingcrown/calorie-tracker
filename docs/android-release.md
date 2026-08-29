@@ -62,6 +62,18 @@ AAB, and records the commit SHA, AAB SHA-256, version, version code, and workflo
 run in `android-candidate.json`. The AAB and metadata are retained as a workflow
 artifact for auditing, while the bundle itself is uploaded only to `internal`.
 
+Release builds enable R8 minification and resource shrinking (see
+`enableMinifyInReleaseBuilds` in `app.json`). R8 emits a deobfuscation mapping at
+`android/app/build/outputs/mapping/release/mapping.txt`. Google Play ingests that
+mapping automatically from the signed AAB (AGP 4.1+), so no separate Play upload
+is needed for the normal candidate path. The candidate workflow also archives the
+version-matched `mapping.txt` in the immutable candidate artifact beside the AAB
+and metadata, and records its SHA-256 in `android-candidate.json` and the job
+summary. That archive is for local ReTrace and any future third-party crash
+reporting; it is not required by Play. The workflow fails the candidate when R8
+is enabled but the mapping file is missing, so an obfuscated release can never be
+promoted without its deobfuscation mapping.
+
 Both candidate build jobs use `setup-gradle` enhanced caching. Manual dry builds
 and tag builds can restore and save Gradle User Home entries; pull-request builds
 remain read-only if that trigger is re-enabled. Enhanced caching keys exact
