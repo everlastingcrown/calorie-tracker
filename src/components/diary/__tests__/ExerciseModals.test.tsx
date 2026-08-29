@@ -87,7 +87,7 @@ describe('ExerciseModals', () => {
     `);
   });
 
-  it('keeps the TDEE calculation label for legacy synced-total entries', () => {
+  it('shows the finalized TDEE calculation for prior-day synced-total entries', () => {
     const entry: BurnEntry = {
       id: 'health-google-fit-2026-08-25',
       name: 'Google Fit TDEE offset',
@@ -115,16 +115,16 @@ describe('ExerciseModals', () => {
           "Synced total burn",
           "2600 kcal",
           "Maintenance baseline to sync time",
-          "1200 kcal",
+          "2400 kcal",
           "Calculation date",
           "2026-08-25",
           "Source sync time",
           "Aug 25, 2026, 12:00 PM",
           "Calories above baseline",
-          "1400 kcal",
+          "200 kcal",
           "Displayed offset",
-          "1400 kcal",
-          "2600 kcal synced total - 1200 kcal interpolated maintenance baseline = 1400 kcal offset.",
+          "200 kcal",
+          "2600 kcal synced total - 2400 kcal interpolated maintenance baseline = 200 kcal offset.",
           "Done",
         ],
         "name": "Google Fit TDEE offset",

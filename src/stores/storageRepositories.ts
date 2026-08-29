@@ -81,7 +81,7 @@ export interface BurnEntryStorage {
   findDateBounds(): DateBounds | null;
   findByDate(date: string): BurnEntry[];
   findByDateRange(startDate: string, endDate: string): BurnEntry[];
-  findDailyCaloriesByDateRange(startDate: string, endDate: string): DailyBurnTotal[];
+  findDailyCaloriesByDateRange(startDate: string, endDate: string, today: string): DailyBurnTotal[];
   delete(id: string): void;
   markHealthEntryDeleted(id: string, deletedAt: string): void;
   clearDeletedHealthEntry(id: string): void;
@@ -372,8 +372,12 @@ class NativeBurnEntryStorage implements BurnEntryStorage {
     return this.repository().findByDateRange(startDate, endDate);
   }
 
-  findDailyCaloriesByDateRange(startDate: string, endDate: string): DailyBurnTotal[] {
-    return this.repository().findDailyCaloriesByDateRange(startDate, endDate);
+  findDailyCaloriesByDateRange(
+    startDate: string,
+    endDate: string,
+    today: string
+  ): DailyBurnTotal[] {
+    return this.repository().findDailyCaloriesByDateRange(startDate, endDate, today);
   }
 
   delete(id: string): void {

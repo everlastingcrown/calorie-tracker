@@ -314,7 +314,16 @@ export default function HistoryScreen() {
   const periodTotals = useMemo(
     () =>
       Platform.OS === 'web'
-        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, periodDates)
+        ? calculateDailyTotals(
+            historyEntries,
+            allFoods,
+            historyBurnEntries,
+            periodDates,
+            (date) => {
+              const target = getTargetForDate(date);
+              return target?.maintenanceCalories ?? target?.calories ?? null;
+            }
+          )
         : calculateDailyTotalsFromAggregates(
             historyNutritionTotals,
             historyBurnCalorieTotals,
@@ -327,12 +336,16 @@ export default function HistoryScreen() {
       historyNutritionTotals,
       historyBurnCalorieTotals,
       periodDates,
+      getTargetForDate,
     ]
   );
   const monthTotals = useMemo(
     () =>
       Platform.OS === 'web'
-        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates)
+        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates, (date) => {
+            const target = getTargetForDate(date);
+            return target?.maintenanceCalories ?? target?.calories ?? null;
+          })
         : calculateDailyTotalsFromAggregates(
             historyNutritionTotals,
             historyBurnCalorieTotals,
@@ -345,12 +358,22 @@ export default function HistoryScreen() {
       historyNutritionTotals,
       historyBurnCalorieTotals,
       monthDates,
+      getTargetForDate,
     ]
   );
   const historyTotals = useMemo(
     () =>
       Platform.OS === 'web'
-        ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, historyDates)
+        ? calculateDailyTotals(
+            historyEntries,
+            allFoods,
+            historyBurnEntries,
+            historyDates,
+            (date) => {
+              const target = getTargetForDate(date);
+              return target?.maintenanceCalories ?? target?.calories ?? null;
+            }
+          )
         : calculateDailyTotalsFromAggregates(
             historyNutritionTotals,
             historyBurnCalorieTotals,
@@ -363,6 +386,7 @@ export default function HistoryScreen() {
       historyNutritionTotals,
       historyBurnCalorieTotals,
       historyDates,
+      getTargetForDate,
     ]
   );
   const summary = useMemo(

@@ -122,7 +122,11 @@ function findAllCalorieTotals(): DailyBurnTotal[] {
   if (!burnEntryStorage.providesCalorieTotals) return [];
   const bounds = burnEntryStorage.findDateBounds();
   if (!bounds) return [];
-  return burnEntryStorage.findDailyCaloriesByDateRange(bounds.startDate, bounds.endDate);
+  return burnEntryStorage.findDailyCaloriesByDateRange(
+    bounds.startDate,
+    bounds.endDate,
+    localDateString()
+  );
 }
 
 function mergeBurnEntries(existing: BurnEntry[], imported: BurnEntry[]): BurnEntry[] {

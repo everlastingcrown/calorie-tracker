@@ -1,5 +1,6 @@
 import type { BurnEntry } from '@/types';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
+import { localDateString } from '@/utils/date';
 
 export interface BurnDisplayDetails {
   displayCalories: number;
@@ -84,7 +85,8 @@ export function interpolateTdeeToSyncTime(
 export function getBurnDisplayDetails(
   entry: BurnEntry,
   maintenanceCalories: number | null,
-  units: UnitPreference = 'imperial'
+  units: UnitPreference = 'imperial',
+  calculationTime = new Date()
 ): BurnDisplayDetails {
   const rawCalories = Math.round(entry.caloriesBurned);
   const isSyncedTotal = entry.sourceType === 'synced_total_calories';
@@ -137,7 +139,9 @@ export function getBurnDisplayDetails(
     };
   }
 
-  const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, syncedAt);
+  const baselineTime =
+    entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
+  const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, baselineTime);
   const displayCalories = Math.max(0, rawCalories - interpolated.calories);
 
   return {
@@ -173,7 +177,9 @@ export function getBurnDisplayDetails(
 
 export function getDisplayBurnCalories(
   entry: BurnEntry,
-  maintenanceCalories: number | null
+  maintenanceCalories: number | null,
+  calculationTime = new Date()
 ): number {
-  return getBurnDisplayDetails(entry, maintenanceCalories).displayCalories;
+  return getBurnDisplayDetails(entry, maintenanceCalories, 'imperial', calculationTime)
+    .displayCalories;
 }
