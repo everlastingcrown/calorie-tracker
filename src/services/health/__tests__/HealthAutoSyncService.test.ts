@@ -33,8 +33,14 @@ jest.mock('../index', () => ({
 }));
 
 import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
 import { useBurnStore } from '@/stores/burnStore';
-import { HealthAutoSyncService } from '../HealthAutoSyncService';
+import {
+  HEALTH_APP_OPEN_DEBOUNCE_MS,
+  HEALTH_AUTO_SYNC_INTERVAL_MS,
+  HealthAutoSyncService,
+  startHealthAutoSync,
+} from '../HealthAutoSyncService';
 
 const nativeHealthService = {
   isAvailable: jest.fn(),
@@ -79,6 +85,40 @@ describe('HealthAutoSyncService', () => {
     expect(result).toEqual({ skipped: true, results: [] });
   });
 
+  it('uses a shorter debounce for an app-open sync', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'health-auto-sync-status') {
+        return JSON.stringify({ lastAttemptedAt: '2026-06-02T11:55:00.000Z' });
+      }
+      return 'health_connect';
+    });
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
+
+    expect(result.skipped).toBe(false);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+  });
+
+  it('debounces app-open syncs within two minutes', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'health-auto-sync-status') {
+        return JSON.stringify({ lastAttemptedAt: '2026-06-02T11:59:00.001Z' });
+      }
+      return 'health_connect';
+    });
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
+
+    expect(result).toEqual({ skipped: true, results: [] });
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+
   it('returns safely without native credential storage on web', async () => {
     const result = await new HealthAutoSyncService(
       nativeHealthService,
@@ -99,7 +139,7 @@ describe('HealthAutoSyncService', () => {
     expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
   });
 
-  it('restricts automatic sync to the persisted Health Connect origin', async () => {
+  it('keeps forced manual sync working with the persisted Health Connect origin', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null
     );
@@ -150,5 +190,59 @@ describe('HealthAutoSyncService', () => {
       imported: false,
       error: 'Health Connect is unavailable on this device.',
     });
+  });
+
+  it('shares an in-flight sync across automatic and manual service instances', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    let resolveReadings!: (
+      value: Awaited<ReturnType<typeof nativeHealthService.getCaloriesBurned>>
+    ) => void;
+    nativeHealthService.getCaloriesBurned.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveReadings = resolve;
+      })
+    );
+
+    const automatic = new HealthAutoSyncService(nativeHealthService, 'android');
+    const manual = new HealthAutoSyncService(nativeHealthService, 'android');
+    const automaticResult = automatic.syncConnectedHealthApps();
+    await Promise.resolve();
+    await Promise.resolve();
+    const manualResult = manual.syncConnectedHealthApps({ force: true });
+
+    resolveReadings([
+      { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
+    ]);
+    await expect(manualResult).resolves.toEqual(await automaticResult);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+  });
+
+  it('triggers on cold start and foreground while keeping the schedule interval', () => {
+    const appStateListeners: Array<(state: string) => void> = [];
+    (AppState.addEventListener as jest.Mock).mockImplementation(
+      (_event: string, listener: (state: string) => void) => {
+        appStateListeners.push(listener);
+        return { remove: jest.fn() };
+      }
+    );
+    const sync = jest
+      .spyOn(HealthAutoSyncService.prototype, 'syncConnectedHealthApps')
+      .mockResolvedValue({ skipped: false, results: [] });
+
+    const stop = startHealthAutoSync();
+    expect(sync).toHaveBeenNthCalledWith(1, {
+      minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS,
+    });
+
+    appStateListeners[0]('active');
+    expect(sync).toHaveBeenNthCalledWith(2, {
+      minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS,
+    });
+
+    jest.advanceTimersByTime(HEALTH_AUTO_SYNC_INTERVAL_MS);
+    expect(sync).toHaveBeenNthCalledWith(3);
+    stop();
   });
 });
