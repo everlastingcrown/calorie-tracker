@@ -71,6 +71,17 @@ describe('Android release workflow contracts', () => {
     expect(candidate).not.toContain('track: production');
   });
 
+  it('archives the R8 mapping beside the AAB and records its checksum', () => {
+    expect(candidate).toContain('recordAndroidCandidateArtifacts.js');
+    expect(candidate).toContain('MAPPING_PATH');
+    expect(candidate).toContain('MAPPING_SHA256');
+    expect(candidate).toContain('android-candidate.json');
+  });
+
+  it('fails the candidate workflow when R8 is enabled but the mapping is absent', () => {
+    expect(candidate).toContain('--check-only');
+  });
+
   it('isolates dry builds from publishing environments and credentials', () => {
     const dryJob = candidate.slice(
       candidate.indexOf('  dry-build:'),
