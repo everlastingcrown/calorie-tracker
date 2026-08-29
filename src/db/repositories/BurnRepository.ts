@@ -139,10 +139,33 @@ export class BurnRepository {
     });
   }
 
-  findDailyCaloriesByDateRange(startDate: string, endDate: string): DailyBurnTotal[] {
+  findDailyCaloriesByDateRange(
+    startDate: string,
+    endDate: string,
+    today: string
+  ): DailyBurnTotal[] {
     return withDatabaseErrorHandling('load exercise calorie history', () => {
       const rows = this.db.getAllSync<DailyBurnRow>(
-        `SELECT entry.date, SUM(ROUND(entry.calories_burned)) AS calories_burned
+        `SELECT entry.date,
+                SUM(
+                  CASE
+                    WHEN entry.source_type = 'synced_total_calories' AND entry.date < ? THEN
+                      MAX(
+                        0,
+                        ROUND(entry.calories_burned) - ROUND(COALESCE(
+                          (
+                            SELECT COALESCE(target.maintenance_calories, target.calories)
+                            FROM targets target
+                            WHERE target.effective_from <= entry.date
+                            ORDER BY target.effective_from DESC, target.rowid DESC
+                            LIMIT 1
+                          ),
+                          0
+                        ))
+                      )
+                    ELSE ROUND(entry.calories_burned)
+                  END
+                ) AS calories_burned
          FROM burn_entries entry
          WHERE entry.date >= ? AND entry.date <= ?
            AND NOT (
@@ -158,7 +181,7 @@ export class BurnRepository {
            )
          GROUP BY entry.date
          ORDER BY date ASC`,
-        [startDate, endDate]
+        [today, startDate, endDate]
       );
       return rows.map(rowToDailyBurnTotal);
     });

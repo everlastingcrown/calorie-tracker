@@ -1,6 +1,7 @@
 import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food } from '@/types';
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
+import { getDisplayBurnCalories } from '@/utils/tdeeOffset';
 
 export { dateOffset } from '@/utils/date';
 
@@ -133,7 +134,9 @@ export function calculateDailyTotals(
   entries: DiaryEntry[],
   foods: Food[],
   burnEntries: BurnEntry[],
-  dates: string[]
+  dates: string[],
+  getMaintenanceCalories: (date: string) => number | null = () => null,
+  calculationTime = new Date()
 ): DailyCalorieTotal[] {
   const foodMap = new Map(foods.map((food) => [food.id, food]));
   const consumedTotals = new Map(dates.map((date) => [date, 0]));
@@ -155,7 +158,10 @@ export function calculateDailyTotals(
     if (isSyncedBurnChild(entry, burnEntries)) continue;
     burnedTotals.set(
       entry.date,
-      (burnedTotals.get(entry.date) ?? 0) + Math.round(entry.caloriesBurned)
+      (burnedTotals.get(entry.date) ?? 0) +
+        Math.round(
+          getDisplayBurnCalories(entry, getMaintenanceCalories(entry.date), calculationTime)
+        )
     );
   }
 

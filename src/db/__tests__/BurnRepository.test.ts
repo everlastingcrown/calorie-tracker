@@ -143,15 +143,24 @@ describe('BurnRepository', () => {
       { date: '2026-04-08', calories_burned: 320 },
     ]);
 
-    expect(repo.findDailyCaloriesByDateRange('2026-04-01', '2026-04-30')).toEqual([
+    expect(repo.findDailyCaloriesByDateRange('2026-04-01', '2026-04-30', '2026-05-01')).toEqual([
       { date: '2026-04-08', caloriesBurned: 320 },
     ]);
     expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY entry.date'), [
+      '2026-05-01',
       '2026-04-01',
       '2026-04-30',
     ]);
     expect(mockDb.getAllSync).toHaveBeenCalledWith(
       expect.stringContaining("entry.source_type = 'synced_active_calories'"),
+      expect.any(Array)
+    );
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining("entry.source_type = 'synced_total_calories' AND entry.date < ?"),
+      expect.any(Array)
+    );
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining('COALESCE(target.maintenance_calories, target.calories)'),
       expect.any(Array)
     );
   });

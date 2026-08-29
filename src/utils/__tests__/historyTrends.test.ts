@@ -227,6 +227,26 @@ describe('historyTrends', () => {
     expect(total.burnedCalories).toBe(500);
   });
 
+  it('retrieves a finalized prior-day total using the full maintenance baseline', () => {
+    const syncedTotal: BurnEntry = {
+      ...burnEntry('health-garmin-2026-04-07', '2026-04-07', 2600),
+      sourceType: 'synced_total_calories',
+      sourceName: 'Garmin',
+      syncedAt: '2026-04-07T12:00:00.000Z',
+    };
+
+    const [total] = calculateDailyTotals(
+      [],
+      foods,
+      [syncedTotal],
+      ['2026-04-07'],
+      () => 2400,
+      new Date('2026-04-08T00:01:00')
+    );
+
+    expect(total).toMatchObject({ burnedCalories: 200, calories: -200 });
+  });
+
   it('calculates daily totals from aggregate rows', () => {
     expect(
       calculateDailyTotalsFromAggregates(

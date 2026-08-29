@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
+import { startBurnBaselineRollover } from '@/services/burn/BurnBaselineRolloverService';
 import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
 import {
   cleanupAbandonedBrandedFoodDatabaseDownloads,
@@ -52,6 +53,8 @@ export default function RootLayout() {
   }, [loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
+
+  useEffect(() => startBurnBaselineRollover(), []);
 
   useEffect(() => {
     if (!onboardingCompleted || !disclaimerAccepted) return;

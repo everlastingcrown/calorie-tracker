@@ -47,7 +47,12 @@ describe('tdeeOffset', () => {
   });
 
   it('matches the widget exercise adjustment for a representative in-progress day', () => {
-    const details = getBurnDisplayDetails(syncedTotalBurn({ caloriesBurned: 1400 }), 2400);
+    const details = getBurnDisplayDetails(
+      syncedTotalBurn({ caloriesBurned: 1400 }),
+      2400,
+      'imperial',
+      new Date('2026-04-14T23:00:00')
+    );
 
     expect(details).toMatchObject({
       displayCalories: 200,
@@ -73,7 +78,12 @@ describe('tdeeOffset', () => {
   });
 
   it('credits synced total calories once they exceed the baseline at the sync time', () => {
-    const details = getBurnDisplayDetails(syncedTotalBurn(), 2400);
+    const details = getBurnDisplayDetails(
+      syncedTotalBurn(),
+      2400,
+      'imperial',
+      new Date('2026-04-14T23:00:00')
+    );
 
     expect(details).toMatchObject({
       displayCalories: 100,
@@ -87,11 +97,38 @@ describe('tdeeOffset', () => {
     );
   });
 
+  it('forces a prior-day baseline to 100% without another sync', () => {
+    const details = getBurnDisplayDetails(
+      syncedTotalBurn({ caloriesBurned: 2600 }),
+      2400,
+      'imperial',
+      new Date('2026-04-15T00:01:00')
+    );
+
+    expect(details).toMatchObject({
+      displayCalories: 200,
+      interpolatedTdee: 2400,
+      syncRatio: 1,
+      syncedAt: '2026-04-14T12:00:00.000Z',
+    });
+  });
+
+  it('keeps the sync-time baseline during the entry day', () => {
+    expect(
+      getDisplayBurnCalories(
+        syncedTotalBurn({ caloriesBurned: 1400 }),
+        2400,
+        new Date('2026-04-14T23:00:00')
+      )
+    ).toBe(200);
+  });
+
   it('formats synced total explanations in the selected energy unit', () => {
     const details = getBurnDisplayDetails(
       syncedTotalBurn({ caloriesBurned: 2600 }),
       2400,
-      'metric'
+      'metric',
+      new Date('2026-04-14T23:00:00')
     );
 
     expect(details.explanation).toBe(
