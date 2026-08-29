@@ -46,12 +46,14 @@ describe('Expo Android build config', () => {
     expect(appConfig.expo.android.softwareKeyboardLayoutMode).toBe('resize');
   });
 
-  it('keeps minSdkVersion compatible with Android Health Connect', () => {
+  it('uses a Health Connect-compatible SDK and R8 for release builds', () => {
     expect(appConfig.expo.plugins).toContainEqual([
       'expo-build-properties',
       {
         android: {
           minSdkVersion: 26,
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
         },
       },
     ]);
