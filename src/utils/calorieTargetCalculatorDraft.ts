@@ -24,17 +24,17 @@ export interface CalorieTargetCalculatorDraft {
 const MAX_INPUT_LENGTH = 32;
 
 export function createEmptyCalorieTargetCalculatorDraft(): CalorieTargetCalculatorDraft {
-  const measurements = (): CalculatorMeasurementDraft => ({
+  const measurements = (weeklyRate: string): CalculatorMeasurementDraft => ({
     weight: '',
     heightCm: '',
     heightFt: '',
     heightIn: '',
-    weeklyRate: '0.5',
+    weeklyRate,
   });
 
   return {
-    metric: measurements(),
-    imperial: measurements(),
+    metric: measurements('0.25'),
+    imperial: measurements('0.5'),
     age: '',
     sex: 'female',
     activity: 'moderate',

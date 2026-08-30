@@ -50,6 +50,45 @@ describe('calorieTargetCalculatorStore', () => {
     expect(reloaded.useCalorieTargetCalculatorStore.getState().draft).toEqual(draft);
   });
 
+  it('seeds conservative weekly rates for both measurement systems', () => {
+    const { createEmptyCalorieTargetCalculatorDraft } = loadStoreModule();
+
+    const emptyDraft = createEmptyCalorieTargetCalculatorDraft();
+
+    expect(emptyDraft.metric.weeklyRate).toBe('0.25');
+    expect(emptyDraft.imperial.weeklyRate).toBe('0.5');
+  });
+
+  it('requires and persists acceptance of the current calculator disclaimer', () => {
+    const {
+      useCalorieTargetCalculatorStore,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION,
+    } = loadStoreModule();
+
+    useCalorieTargetCalculatorStore.getState().loadDraft();
+    expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(false);
+
+    useCalorieTargetCalculatorStore.getState().acceptDisclaimer();
+
+    expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(true);
+    expect(
+      globalThis.localStorage.getItem(`calorie-tracker:${CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY}`)
+    ).toBe(CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION);
+  });
+
+  it('requires acceptance again when the calculator disclaimer version changes', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:calorieTargetCalculatorDisclaimerVersion',
+      '0'
+    );
+    const { useCalorieTargetCalculatorStore } = loadStoreModule();
+
+    useCalorieTargetCalculatorStore.getState().loadDraft();
+
+    expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(false);
+  });
+
   it('ignores malformed persisted drafts', () => {
     globalThis.localStorage.setItem(
       'calorie-tracker:calorieTargetCalculatorDraft',

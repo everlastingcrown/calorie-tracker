@@ -6,6 +6,7 @@ import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 
 const mockLoadDraft = jest.fn();
 const mockSaveDraft = jest.fn();
+const mockAcceptDisclaimer = jest.fn();
 let mockDraft: CalorieTargetCalculatorDraft = mockCreateDraft();
 let mockResult: TargetCalculatorResult | null = null;
 
@@ -34,7 +35,13 @@ jest.mock('@/stores/preferencesStore', () => ({
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
   createEmptyCalorieTargetCalculatorDraft: () => mockCreateDraft(),
   useCalorieTargetCalculatorStore: (selector: (state: unknown) => unknown) =>
-    selector({ draft: mockDraft, loadDraft: mockLoadDraft, saveDraft: mockSaveDraft }),
+    selector({
+      draft: mockDraft,
+      loadDraft: mockLoadDraft,
+      saveDraft: mockSaveDraft,
+      disclaimerAccepted: false,
+      acceptDisclaimer: mockAcceptDisclaimer,
+    }),
 }));
 
 function mockCreateDraft(): CalorieTargetCalculatorDraft {
@@ -65,6 +72,23 @@ describe('CalorieTargetCalculator', () => {
     jest.clearAllMocks();
     mockDraft = mockCreateDraft();
     mockResult = null;
+  });
+
+  it('forces acceptance of the complete disclaimer before first use', () => {
+    const calculator = CalorieTargetCalculator({});
+    const text = collectText(calculator).join(' ');
+
+    expect(text).toContain('estimate, not medical advice');
+    expect(text).toContain('pregnancy or lactation');
+    expect(text).toContain('competitive athletes');
+    expect(text).toContain('metabolic disease');
+    expect(text).toContain('eating-disorder risk');
+
+    findByAccessibilityLabel(
+      calculator,
+      'I understand calorie calculator disclaimer'
+    )?.props.onPress?.();
+    expect(mockAcceptDisclaimer).toHaveBeenCalledTimes(1);
   });
 
   it('labels a valid result as an estimate and shows healthcare guidance', () => {

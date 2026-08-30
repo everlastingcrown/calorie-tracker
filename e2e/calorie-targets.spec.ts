@@ -50,6 +50,8 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
+    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByText('Weight (kg)')).toBeVisible();
     await expect(page.getByText('Height (cm)')).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
@@ -87,6 +89,10 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /apply calculated target/i }).click();
 
     await expect(page.getByText('Current goal: 1905 kcal/day')).toBeVisible();
+    await expect(page.getByText('Calculated goal saved: 1905 kcal/day.')).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveCount(0);
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -108,6 +114,7 @@ test.describe('Calorie targets', () => {
       .click();
     await page.getByRole('button', { name: /use imperial measurement system/i }).click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByText('Weight (lb)')).toBeVisible();
     await expect(page.getByText('Height (ft)')).toBeVisible();
     await expect(page.getByText('Height (in)')).toBeVisible();
