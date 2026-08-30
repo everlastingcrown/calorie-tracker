@@ -1415,7 +1415,7 @@ export function DiaryScreenContent() {
           setRevealedLibrarySourceFoodId((revealedId) => (revealedId === food.id ? null : food.id))
         }
         delayLongPress={350}
-        className={`flex-row items-center px-4 py-1.5${idx > 0 ? ' border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
+        className={`flex-row items-center px-4 py-1.5${idx > 0 ? ' border-t border-gray-200 dark:border-gray-700' : ''}`}
         activeOpacity={0.6}
         accessibilityLabel={`Select ${food.name}`}
         accessibilityHint={`Long press to ${showSource ? 'hide' : 'show'} product source information`}
@@ -2301,8 +2301,7 @@ export function DiaryScreenContent() {
 
   return (
     <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: isDark ? '#111827' : '#f9fafb' }}
+      className="flex-1 bg-surface-page dark:bg-surface-page-dark"
       testID="diary-screen"
       {...(Platform.OS === 'web'
         ? {}
@@ -2637,7 +2636,7 @@ export function DiaryScreenContent() {
                 {enrichedCombos.length === 0 ? (
                   <TouchableOpacity
                     onPress={() => openMealCombosModal('edit')}
-                    className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-contrast-border dark:border-contrast-border-dark px-4 py-4 items-center"
+                    className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-4 items-center"
                     activeOpacity={0.6}
                   >
                     <Text className="text-gray-300 dark:text-gray-500 text-sm">
@@ -2651,7 +2650,7 @@ export function DiaryScreenContent() {
                         <TouchableOpacity
                           key={combo.id}
                           onPress={() => openLogCombo(combo)}
-                          className="bg-white dark:bg-gray-800 rounded-2xl border border-contrast-border dark:border-contrast-border-dark px-3 py-2.5 mr-2"
+                          className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 px-3 py-2.5 mr-2"
                           style={{ width: 148 }}
                           activeOpacity={0.6}
                           accessibilityLabel={`Log ${combo.name}`}
@@ -2734,7 +2733,7 @@ export function DiaryScreenContent() {
                       return (
                         <View
                           key={food.id}
-                          className={`flex-row items-center bg-white dark:bg-gray-800 rounded-full border border-contrast-border dark:border-contrast-border-dark${idx > 0 ? ' ml-2' : ''}`}
+                          className={`flex-row items-center bg-white dark:bg-gray-800 rounded-full border border-gray-200 dark:border-gray-700${idx > 0 ? ' ml-2' : ''}`}
                           style={{ maxWidth: 180, minHeight: 34 }}
                         >
                           <TouchableOpacity
@@ -2753,7 +2752,7 @@ export function DiaryScreenContent() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => toggleFavoriteFood(food.id)}
-                            className="px-2 py-1.5 border-l border-contrast-border dark:border-contrast-border-dark"
+                            className="px-2 py-1.5 border-l border-gray-200 dark:border-gray-700"
                             style={{ flexShrink: 0 }}
                             accessibilityRole="button"
                             accessibilityLabel={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${food.name}`}
@@ -2915,7 +2914,7 @@ export function DiaryScreenContent() {
                 </View>
 
                 {!isMealCollapsed && (
-                  <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
+                  <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
                     {mealEntries.length === 0 ? (
                       <View className="px-4 py-3">
                         {!showEatAgainSuggestions || recentGroupsForType.length === 0 ? (
@@ -2931,7 +2930,7 @@ export function DiaryScreenContent() {
                               <TouchableOpacity
                                 key={`${group.date}|${group.mealType}`}
                                 onPress={() => selectGroupToRepeat(group, mealType)}
-                                className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-contrast-border dark:border-contrast-border-dark"
+                                className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-200 dark:border-gray-700"
                                 activeOpacity={0.6}
                                 accessibilityLabel="Repeat this meal"
                               >
@@ -2971,7 +2970,7 @@ export function DiaryScreenContent() {
                         return (
                           <View
                             key={e.id}
-                            className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
+                            className={`flex-row items-center px-4 py-3 ${idx > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''}`}
                           >
                             <TouchableOpacity
                               className="flex-1 flex-row items-center"
@@ -3042,7 +3041,7 @@ export function DiaryScreenContent() {
 
                 {!isMealCollapsed && openMealActionMenu === mealType && (
                   <View
-                    className="bg-white dark:bg-gray-800 rounded-xl border border-contrast-border dark:border-contrast-border-dark overflow-hidden"
+                    className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden"
                     testID={`meal-action-menu-${mealType}`}
                     style={{
                       position: 'absolute',
@@ -3078,7 +3077,7 @@ export function DiaryScreenContent() {
                           setOpenMealActionMenu(null);
                           openSaveMealTemplate(mealType, mealEntries);
                         }}
-                        className="px-3 py-2.5 border-t border-contrast-border dark:border-contrast-border-dark"
+                        className="px-3 py-2.5 border-t border-gray-200 dark:border-gray-700"
                         accessibilityRole="button"
                         accessibilityLabel={`Save ${MEAL_LABELS[mealType]} as template`}
                       >
@@ -3093,7 +3092,7 @@ export function DiaryScreenContent() {
                           setOpenMealActionMenu(null);
                           openTemplatesForMeal(mealType);
                         }}
-                        className="px-3 py-2.5 border-t border-contrast-border dark:border-contrast-border-dark"
+                        className="px-3 py-2.5 border-t border-gray-200 dark:border-gray-700"
                         accessibilityRole="button"
                         accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
                       >
@@ -3108,7 +3107,7 @@ export function DiaryScreenContent() {
                           setOpenMealActionMenu(null);
                           openEatAgainModal(mealType);
                         }}
-                        className="px-3 py-2.5 border-t border-contrast-border dark:border-contrast-border-dark"
+                        className="px-3 py-2.5 border-t border-gray-200 dark:border-gray-700"
                         accessibilityRole="button"
                         accessibilityLabel={`Eat again for ${MEAL_LABELS[mealType]}`}
                       >
@@ -3191,7 +3190,7 @@ export function DiaryScreenContent() {
               </View>
             </TouchableOpacity>
             {!collapsedDiarySections.includes('exercise') && (
-              <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
+              <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
                 {burnEntries.length === 0 ? (
                   <TouchableOpacity
                     onPress={() => openExerciseModal()}
@@ -3213,7 +3212,7 @@ export function DiaryScreenContent() {
                     return (
                       <View
                         key={entry.id}
-                        className={`flex-row items-center py-3 ${isChild ? 'pl-10 pr-4' : 'px-4'} ${idx > 0 ? 'border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
+                        className={`flex-row items-center py-3 ${isChild ? 'pl-10 pr-4' : 'px-4'} ${idx > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''}`}
                       >
                         <TouchableOpacity
                           className="flex-1 flex-row items-center"
@@ -3736,7 +3735,7 @@ export function DiaryScreenContent() {
                   className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                     form.servingUnit === unit
                       ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                      : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
+                      : ' bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-700'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel={`Serving unit ${label}`}
@@ -3878,7 +3877,7 @@ export function DiaryScreenContent() {
                 <>
                   <TouchableOpacity
                     onPress={openBarcodeScanner}
-                    className="border border-contrast-border dark:border-contrast-border-dark rounded-xl px-3 py-2 mr-2"
+                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
                     accessibilityLabel="Scan product barcode"
                     accessibilityRole="button"
                   >
@@ -3888,7 +3887,7 @@ export function DiaryScreenContent() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={openManualFoodModal}
-                    className="border border-contrast-border dark:border-contrast-border-dark rounded-xl px-3 py-2 mr-2"
+                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
                     accessibilityLabel="Create new food manually"
                     accessibilityRole="button"
                   >
@@ -3925,7 +3924,7 @@ export function DiaryScreenContent() {
                 />
                 <TouchableOpacity
                   onPress={toggleLibraryFilters}
-                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-contrast-border dark:border-contrast-border-dark"
+                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                   accessibilityRole="button"
                   accessibilityLabel={`${showLibraryFilters ? 'Hide' : 'Show'} food search options`}
                   testID="food-library-filter-toggle"
@@ -3935,7 +3934,7 @@ export function DiaryScreenContent() {
                   </Text>
                 </TouchableOpacity>
                 {showLibraryFilters && (
-                  <View className="mb-2 rounded-xl border border-contrast-border dark:border-contrast-border-dark bg-gray-50 dark:bg-gray-800 px-2 py-2">
+                  <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
                     <Text className="text-xs text-gray-500 dark:text-content-muted dark:text-content-muted-dark mb-2">
                       Searches installed food databases on this device.
                     </Text>
@@ -3956,7 +3955,7 @@ export function DiaryScreenContent() {
                             className={`rounded-full px-3 py-1 border ml-2${
                               selected
                                 ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                                : ' bg-white dark:bg-gray-800 border-contrast-border dark:border-contrast-border-dark'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
                             }`}
                             accessibilityRole="button"
                             accessibilityLabel={`${selected ? 'Clear' : 'Filter by'} ${category}`}
@@ -3973,7 +3972,7 @@ export function DiaryScreenContent() {
                       })}
                       <TouchableOpacity
                         onPress={() => setShowLibrarySortMenu((visible) => !visible)}
-                        className="border border-contrast-border dark:border-contrast-border-dark rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
+                        className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
                         accessibilityRole="button"
                         accessibilityLabel={`Sort food library by ${FOOD_LIBRARY_SORT_LABELS[libraryFoodSort]}`}
                       >
@@ -3985,7 +3984,7 @@ export function DiaryScreenContent() {
                   </View>
                 )}
                 {showLibrarySortMenu && (
-                  <View className="mb-2 border border-contrast-border dark:border-contrast-border-dark rounded-xl overflow-hidden">
+                  <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
                     {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (
                       <TouchableOpacity
                         key={sort}
@@ -4109,7 +4108,7 @@ export function DiaryScreenContent() {
                         className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                           libraryServingOptionKey === key
                             ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                            : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
+                            : ' bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-700'
                         }`}
                         accessibilityRole="button"
                         accessibilityState={{ selected: libraryServingOptionKey === key }}
@@ -4223,13 +4222,13 @@ export function DiaryScreenContent() {
                         </View>
 
                         {section.message ? (
-                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-contrast-border dark:border-contrast-border-dark px-4 py-4">
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 px-4 py-4">
                             <Text className="text-amber-500 text-sm text-center">
                               {section.message}
                             </Text>
                           </View>
                         ) : section.foods.length === 0 && !showLibrarySearchEmptyState ? (
-                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-contrast-border dark:border-contrast-border-dark px-4 py-4">
+                          <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 px-4 py-4">
                             <Text className="text-content-muted dark:text-content-muted-dark text-sm text-center">
                               {libraryFoodQuery.trim()
                                 ? `No ${section.title} results for "${libraryFoodQuery}"`
@@ -4240,7 +4239,7 @@ export function DiaryScreenContent() {
                           </View>
                         ) : section.foods.length > 0 ? (
                           <>
-                            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
+                            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
                               {visibleFoods.map((food, idx) =>
                                 renderLibraryFoodSearchRow(food, idx, {
                                   canDismissRecent:
@@ -4260,7 +4259,7 @@ export function DiaryScreenContent() {
                                         sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
                                     }))
                                   }
-                                  className="border border-contrast-border dark:border-contrast-border-dark rounded-xl py-3 items-center mt-3"
+                                  className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
                                   accessibilityRole="button"
                                   accessibilityLabel={`Show more ${section.title}`}
                                 >
@@ -4276,7 +4275,7 @@ export function DiaryScreenContent() {
                   })}
 
                   {showLibrarySearchEmptyState && (
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-contrast-border dark:border-contrast-border-dark px-4 py-8 items-center mb-4">
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                       <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
                         {FOOD_SEARCH_EMPTY_TITLE}
                       </Text>
@@ -4449,7 +4448,7 @@ export function DiaryScreenContent() {
                     className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                       selected
                         ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                        : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
+                        : ' bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-700'
                     }`}
                   >
                     <FoodNameText
@@ -4570,7 +4569,7 @@ export function DiaryScreenContent() {
                       className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                         editServingOptionKey === key
                           ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                          : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
+                          : ' bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-700'
                       }`}
                       accessibilityRole="button"
                       accessibilityState={{ selected: editServingOptionKey === key }}
@@ -4677,7 +4676,7 @@ export function DiaryScreenContent() {
                       <TouchableOpacity
                         key={`${group.date}|${group.mealType}`}
                         onPress={() => selectGroupToRepeat(group)}
-                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-contrast-border dark:border-contrast-border-dark"
+                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-200 dark:border-gray-700"
                         activeOpacity={0.6}
                       >
                         <View className="flex-row items-center mb-1.5">
@@ -4758,7 +4757,7 @@ export function DiaryScreenContent() {
                   />
                 </ScrollView>
 
-                <View className="border-t border-contrast-border dark:border-contrast-border-dark pt-3 mt-2 mb-4">
+                <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2 mb-4">
                   <Text className="text-center text-gray-500 dark:text-content-muted dark:text-content-muted-dark text-sm">
                     Total:{' '}
                     {formatEnergy(
@@ -4841,7 +4840,7 @@ export function DiaryScreenContent() {
                     {enrichedCombos.map((combo) => (
                       <View
                         key={combo.id}
-                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-contrast-border dark:border-contrast-border-dark"
+                        className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-200 dark:border-gray-700"
                       >
                         <View className="flex-row items-start justify-between mb-1">
                           <Text
@@ -4989,7 +4988,7 @@ export function DiaryScreenContent() {
                   }}
                 />
 
-                <View className="border-t border-contrast-border dark:border-contrast-border-dark pt-3 mt-2 mb-4">
+                <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2 mb-4">
                   <Text className="text-center text-gray-500 dark:text-content-muted dark:text-content-muted-dark text-sm">
                     Total:{' '}
                     {formatEnergy(
@@ -5086,7 +5085,7 @@ export function DiaryScreenContent() {
                 {editComboItems.length === 0 ? (
                   <TouchableOpacity
                     onPress={openComboFoodPicker}
-                    className="bg-gray-50 dark:bg-gray-900 border border-dashed border-contrast-border dark:border-contrast-border-dark rounded-xl py-6 items-center mb-4"
+                    className="bg-gray-50 dark:bg-gray-900 border border-dashed border-gray-200 dark:border-gray-700 rounded-xl py-6 items-center mb-4"
                     activeOpacity={0.6}
                   >
                     <Text className="text-content-muted dark:text-content-muted-dark text-sm">
@@ -5098,7 +5097,7 @@ export function DiaryScreenContent() {
                     {editComboItems.map((item, idx) => (
                       <View
                         key={item.food.id + idx}
-                        className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${idx > 0 ? ' border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
+                        className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${idx > 0 ? ' border-t border-gray-200 dark:border-gray-700' : ''}`}
                       >
                         <View className="flex-row items-center">
                           <View className="flex-1 mr-3">
@@ -5262,7 +5261,7 @@ export function DiaryScreenContent() {
 
                 <TouchableOpacity
                   onPress={togglePickerFilters}
-                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-contrast-border dark:border-contrast-border-dark"
+                  className="self-start rounded-full px-3 py-1 mb-1 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                   accessibilityRole="button"
                   accessibilityLabel={`${showPickerFilters ? 'Hide' : 'Show'} template food search options`}
                   testID="template-food-filter-toggle"
@@ -5273,7 +5272,7 @@ export function DiaryScreenContent() {
                 </TouchableOpacity>
 
                 {showPickerFilters && (
-                  <View className="mb-2 rounded-xl border border-contrast-border dark:border-contrast-border-dark bg-gray-50 dark:bg-gray-800 px-2 py-2">
+                  <View className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-2">
                     <Text className="text-xs text-gray-500 dark:text-content-muted dark:text-content-muted-dark mb-2">
                       Searches installed food databases on this device.
                     </Text>
@@ -5294,7 +5293,7 @@ export function DiaryScreenContent() {
                             className={`rounded-full px-3 py-1 border ml-2${
                               selected
                                 ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
-                                : ' bg-white dark:bg-gray-800 border-contrast-border dark:border-contrast-border-dark'
+                                : ' bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
                             }`}
                             accessibilityRole="button"
                             accessibilityLabel={`${selected ? 'Clear' : 'Filter template foods by'} ${category}`}
@@ -5311,7 +5310,7 @@ export function DiaryScreenContent() {
                       })}
                       <TouchableOpacity
                         onPress={() => setShowPickerSortMenu((visible) => !visible)}
-                        className="border border-contrast-border dark:border-contrast-border-dark rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
+                        className="border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 ml-2 bg-white dark:bg-gray-800"
                         accessibilityRole="button"
                         accessibilityLabel={`Sort template foods by ${FOOD_LIBRARY_SORT_LABELS[pickerFoodSort]}`}
                       >
@@ -5324,7 +5323,7 @@ export function DiaryScreenContent() {
                 )}
 
                 {showPickerSortMenu && (
-                  <View className="mb-2 border border-contrast-border dark:border-contrast-border-dark rounded-xl overflow-hidden">
+                  <View className="mb-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
                     {(['best', 'recent', 'name', 'calories'] as const).map((sort) => (
                       <TouchableOpacity
                         key={sort}
@@ -5380,12 +5379,12 @@ export function DiaryScreenContent() {
                             {section.foods.length} items
                           </Text>
                         </View>
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
+                        <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
                           {visibleFoods.map((food) => (
                             <TouchableOpacity
                               key={food.id}
                               onPress={() => addFoodToComboEdit(food)}
-                              className="flex-row items-center px-3 py-3 border-b border-contrast-border dark:border-contrast-border-dark"
+                              className="flex-row items-center px-3 py-3 border-b border-gray-200 dark:border-gray-700"
                               activeOpacity={0.6}
                               accessibilityRole="button"
                               accessibilityLabel={`Add ${food.name}`}
@@ -5411,7 +5410,7 @@ export function DiaryScreenContent() {
                                 [section.sourceId]: sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
                               }))
                             }
-                            className="border border-contrast-border dark:border-contrast-border-dark rounded-xl py-3 items-center mt-3"
+                            className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
                             accessibilityRole="button"
                             accessibilityLabel={`Show more ${section.title}`}
                           >
@@ -5425,7 +5424,7 @@ export function DiaryScreenContent() {
                   })}
 
                   {showPickerSearchEmptyState && (
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-contrast-border dark:border-contrast-border-dark px-4 py-8 items-center mb-4">
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
                       <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
                         {FOOD_SEARCH_EMPTY_TITLE}
                       </Text>

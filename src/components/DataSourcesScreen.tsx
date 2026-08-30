@@ -357,12 +357,12 @@ export function DataSourcesScreenContent({
   onShowSeedVersionsChange,
 }: DataSourcesScreenContentProps) {
   const { isDark } = useResolvedTheme();
-  const backgroundColor = isDark ? '#111827' : '#f9fafb';
+  const backgroundColor = isDark
+    ? contrastColors['surface-page-dark']
+    : contrastColors['surface-page'];
   const cardStyle = {
     backgroundColor: isDark ? '#1f2937' : '#ffffff',
-    borderColor: isDark
-      ? contrastColors['contrast-border-dark']
-      : contrastColors['contrast-border'],
+    borderColor: isDark ? '#374151' : '#f3f4f6',
   };
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';

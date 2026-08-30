@@ -51,6 +51,10 @@ test.describe('Quick Add Calories', () => {
 
   test('opens barcode scanner from the radial menu', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByTestId('diary-screen')).toHaveCSS(
+      'background-color',
+      'rgb(229, 231, 235)'
+    );
     await openScanFromRadial(page);
     await expect(page.getByText('Scan barcode')).toBeVisible();
     await expect(page.getByText('Find packaged foods by product code')).toHaveCSS(

@@ -51,7 +51,7 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
       {items.map((item, index) => (
         <View
           key={`${item.food.id}-${index}`}
-          className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${index > 0 ? ' border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
+          className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${index > 0 ? ' border-t border-gray-200 dark:border-gray-700' : ''}`}
         >
           <View className="flex-row items-center">
             <View className="flex-1 mr-3">

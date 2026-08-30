@@ -150,7 +150,7 @@ describe('DataSourcesScreen', () => {
     const bundledFoodSeedCard = findByTestID(screen, 'bundled-food-seed-card');
     expect((bundledFoodSeedCard?.props as { style?: unknown }).style).toMatchObject({
       backgroundColor: '#ffffff',
-      borderColor: '#6b7280',
+      borderColor: '#f3f4f6',
     });
     expect(findByAccessibilityLabel(screen, 'Back to settings')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts license')).toBeTruthy();

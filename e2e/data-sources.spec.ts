@@ -329,7 +329,7 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
     const darkSeedDisclosure = page.getByRole('button', { name: 'Browse seed versions' });
     await expect(darkSeedDisclosure).toBeVisible();
-    await expect(darkSeedDisclosure).toHaveCSS('border-color', 'rgb(156, 163, 175)');
+    await expect(darkSeedDisclosure).toHaveCSS('border-color', 'rgb(55, 65, 81)');
     await expect(page.getByText('Database licenses')).toBeVisible();
     await expect(page.getByText('USDA FoodData Central')).toBeVisible();
     await expect(
