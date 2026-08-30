@@ -20,6 +20,7 @@ describe('food surface contrast tokens', () => {
     ['light muted text on a card', contrastColors['content-muted'], '#ffffff', 4.5],
     ['light muted text on the page', contrastColors['content-muted'], '#f9fafb', 4.5],
     ['dark muted text on a card', contrastColors['content-muted-dark'], '#1f2937', 4.5],
+    ['muted text on the always-dark barcode surface', '#9ca3af', '#030712', 4.5],
     ['light card outline', contrastColors['contrast-border'], '#ffffff', 3],
     ['dark card outline', contrastColors['contrast-border-dark'], '#1f2937', 3],
     ['light action label', contrastColors['action-on'], contrastColors.action, 4.5],

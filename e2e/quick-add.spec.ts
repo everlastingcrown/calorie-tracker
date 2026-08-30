@@ -53,6 +53,10 @@ test.describe('Quick Add Calories', () => {
     await page.goto('/');
     await openScanFromRadial(page);
     await expect(page.getByText('Scan barcode')).toBeVisible();
+    await expect(page.getByText('Find packaged foods by product code')).toHaveCSS(
+      'color',
+      'rgb(156, 163, 175)'
+    );
     await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
   });
 

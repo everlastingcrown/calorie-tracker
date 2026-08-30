@@ -4302,9 +4302,7 @@ export function DiaryScreenContent() {
           <View className="flex-row items-center px-4 py-3 border-b border-gray-800">
             <View className="flex-1 mr-3">
               <Text className="text-white text-lg font-bold">Scan barcode</Text>
-              <Text className="text-content-muted dark:text-content-muted-dark text-xs">
-                Find packaged foods by product code
-              </Text>
+              <Text className="text-gray-400 text-xs">Find packaged foods by product code</Text>
             </View>
             <TouchableOpacity
               onPress={closeBarcodeScanner}
@@ -4344,9 +4342,7 @@ export function DiaryScreenContent() {
             {barcodeLookupLoading && (
               <View className="py-3 items-center">
                 <ActivityIndicator size="small" color="#10b981" />
-                <Text className="text-content-muted dark:text-content-muted-dark text-sm mt-2">
-                  Searching product barcode…
-                </Text>
+                <Text className="text-gray-400 text-sm mt-2">Searching product barcode…</Text>
               </View>
             )}
 
