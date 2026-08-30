@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -29,6 +29,7 @@ import { healthService } from '@/services/health';
 import type { HealthDataOrigin } from '@/services/health/HealthService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
+  getExistingGoogleNativeAccessToken,
   reauthorizeWithGoogleNative,
   signInWithGoogleNative,
   signOutGoogleNative,
@@ -108,6 +109,19 @@ import { continueHealthPermissionDisclosure } from './healthPermissionDisclosure
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
   'Syncs diary and exercise entries, custom and quick-add foods, food-source references, saved meals, targets, profile, dietary preferences, and app preferences. Bundled and branded food database content, credentials, permissions, connection status, and device diagnostics stay on this device.';
+
+async function getDriveAccessToken(
+  service: GoogleDriveSyncService,
+  config: ReturnType<typeof getGoogleOAuthConfig>
+): Promise<string | null> {
+  return service.getAccessToken(
+    Platform.OS === 'web'
+      ? undefined
+      : async () =>
+          (await getExistingGoogleNativeAccessToken(config, GOOGLE_DRIVE_SCOPES))?.accessToken ??
+          null
+  );
+}
 
 function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
   if (sources.length === 0) return;
@@ -228,7 +242,7 @@ function executeImport(
 
 export function SettingsScreen() {
   const { isDark, systemTheme } = useResolvedTheme();
-  const googleOAuthConfig = getGoogleOAuthConfig();
+  const googleOAuthConfig = useMemo(() => getGoogleOAuthConfig(), []);
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const microsoftOAuthConfig = getMicrosoftOAuthConfig();
   const isMicrosoftOAuthConfigured = Boolean(microsoftOAuthConfig.clientId);
@@ -355,8 +369,10 @@ export function SettingsScreen() {
         setDriveStatus(status);
         setDriveSignedIn(Boolean(token));
         if (token) {
-          service
-            .refreshRemoteBackupPresence(token.accessToken)
+          getDriveAccessToken(service, googleOAuthConfig)
+            .then((accessToken) =>
+              accessToken ? service.refreshRemoteBackupPresence(accessToken) : status
+            )
             .then(setDriveStatus)
             .catch(() => {
               // Keep the last known presence state when Drive cannot be reached.
@@ -378,7 +394,7 @@ export function SettingsScreen() {
           .catch(() => undefined);
       }
     });
-  }, [loadCurrentTarget, loadPreferences, setMealReminderPreference]);
+  }, [googleOAuthConfig, loadCurrentTarget, loadPreferences, setMealReminderPreference]);
 
   function handleMacroTargetModeChange(mode: MacroTargetMode) {
     setMacroTargetModeOverride(mode);
@@ -680,11 +696,10 @@ export function SettingsScreen() {
         : undefined;
 
       if (forceReauthorization) {
-        // The stored token is already known to be invalid. Remove it before consent so a
-        // cancellation or network failure cannot leave the app appearing connected.
-        await service.signOut();
-        setDriveSignedIn(false);
-        setDriveStatus(await service.getStatus());
+        // Preserve the last successful fingerprint while consent is retried. Clearing the full
+        // sync status here makes the next sync look like two unrelated copies and creates a
+        // false conflict after an otherwise successful reconnect.
+        setDriveStatus((current) => ({ ...current, lastError: null }));
       }
 
       if (Platform.OS !== 'web') {
@@ -826,7 +841,7 @@ export function SettingsScreen() {
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
       const service = new GoogleDriveSyncService(getDatabase());
-      const token = providedAccessToken ?? (await service.getStoredToken())?.accessToken;
+      const token = providedAccessToken ?? (await getDriveAccessToken(service, googleOAuthConfig));
       if (!token) {
         await handleGoogleSignIn();
         return;
@@ -855,13 +870,13 @@ export function SettingsScreen() {
         setDriveSyncing(false);
       }
     },
-    [driveStatus.lastSyncedAt, handleGoogleSignIn, setDriveDiffVisible]
+    [driveStatus.lastSyncedAt, googleOAuthConfig, handleGoogleSignIn, setDriveDiffVisible]
   );
 
   const handleDriveConflictResolution = useCallback(
     async (choice: 'keep_local' | 'keep_remote') => {
       const service = new GoogleDriveSyncService(getDatabase());
-      const token = (await service.getStoredToken())?.accessToken;
+      const token = await getDriveAccessToken(service, googleOAuthConfig);
       if (!token) {
         await handleGoogleSignIn();
         return;
@@ -882,7 +897,7 @@ export function SettingsScreen() {
         setDriveSyncing(false);
       }
     },
-    [handleGoogleSignIn]
+    [googleOAuthConfig, handleGoogleSignIn]
   );
 
   const handleOneDriveSync = useCallback(
@@ -951,7 +966,7 @@ export function SettingsScreen() {
 
   const handleDriveRemoval = useCallback(async () => {
     const service = new GoogleDriveSyncService(getDatabase());
-    const token = await service.getStoredToken();
+    const token = await getDriveAccessToken(service, googleOAuthConfig);
     if (!token) {
       Alert.alert(
         'Google Drive access expired',
@@ -962,7 +977,7 @@ export function SettingsScreen() {
 
     setDriveRemoving(true);
     try {
-      const status = await service.clearRemoteData(token.accessToken);
+      const status = await service.clearRemoteData(token);
       setDriveStatus(status);
       setDriveDiffVisible(false);
       Alert.alert(
@@ -978,7 +993,7 @@ export function SettingsScreen() {
     } finally {
       setDriveRemoving(false);
     }
-  }, [setDriveDiffVisible]);
+  }, [googleOAuthConfig, setDriveDiffVisible]);
 
   const confirmDriveRemoval = useCallback(() => {
     confirmGoogleDriveRemoval(() => {

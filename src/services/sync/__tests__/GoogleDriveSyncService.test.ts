@@ -180,6 +180,87 @@ describe('GoogleDriveSyncService', () => {
     });
   });
 
+  it('refreshes a cached native token without clearing the sync lineage', async () => {
+    secureValues.set(
+      'google-drive-sync-token',
+      JSON.stringify({ accessToken: 'expired-access-token', expiresAt: null })
+    );
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({
+        state: 'synced',
+        lastSyncedAt: '2026-08-02T10:00:00.000Z',
+        lastSyncedFingerprint: 'baseline-fingerprint',
+      })
+    );
+
+    const syncService = service();
+    await expect(syncService.getAccessToken(async () => 'refreshed-access-token')).resolves.toBe(
+      'refreshed-access-token'
+    );
+
+    await expect(syncService.getStoredToken()).resolves.toMatchObject({
+      accessToken: 'refreshed-access-token',
+      expiresAt: null,
+    });
+    await expect(syncService.getStatus()).resolves.toMatchObject({
+      state: 'synced',
+      lastSyncedAt: '2026-08-02T10:00:00.000Z',
+      lastSyncedFingerprint: 'baseline-fingerprint',
+    });
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('reconnects after a revoked token without creating a recovery conflict', async () => {
+    const remote = backup();
+    const baselineFingerprint = fingerprint(remote);
+    local = backup({ diaryEntries: [{ id: 'local-after-missed-sync' } as never] });
+    secureValues.set(
+      'google-drive-sync-token',
+      JSON.stringify({ accessToken: 'revoked-access-token', expiresAt: null })
+    );
+    secureValues.set(
+      'google-drive-sync-status',
+      JSON.stringify({
+        state: 'synced',
+        lastSyncedAt: '2026-08-02T10:00:00.000Z',
+        lastSyncedFingerprint: baselineFingerprint,
+      })
+    );
+    (global.fetch as jest.Mock).mockResolvedValueOnce(
+      response({
+        ok: false,
+        status: 401,
+        text: jest.fn().mockResolvedValue('{"error":"invalid credentials"}'),
+      })
+    );
+
+    const syncService = service();
+    await expect(syncService.syncNow('revoked-access-token')).resolves.toMatchObject({
+      state: 'error',
+      failureCode: 'authentication',
+      lastSyncedFingerprint: baselineFingerprint,
+    });
+
+    await syncService.saveToken({ accessToken: 'reauthorized-access-token', expiresAt: null });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({ text: jest.fn().mockResolvedValue(envelope(remote, baselineFingerprint)) })
+      )
+      .mockResolvedValueOnce(response());
+
+    await expect(syncService.syncNow('reauthorized-access-token')).resolves.toMatchObject({
+      state: 'synced',
+      authoritativeSide: 'local',
+      conflict: null,
+    });
+
+    expect(importData).not.toHaveBeenCalled();
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+  });
   it('creates a Drive backup with source-device metadata', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }))

@@ -7,6 +7,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
     signIn: jest.fn(),
     addScopes: jest.fn(),
     getTokens: jest.fn(),
+    signInSilently: jest.fn(),
     clearCachedAccessToken: jest.fn(),
     signOut: jest.fn(),
   },
@@ -15,8 +16,12 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
 const { GoogleSignin } = require('@react-native-google-signin/google-signin') as {
   GoogleSignin: typeof GoogleSigninModule.GoogleSignin;
 };
-const { reauthorizeWithGoogleNative, signInWithGoogleNative, signOutGoogleNative } =
-  require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
+const {
+  getExistingGoogleNativeAccessToken,
+  reauthorizeWithGoogleNative,
+  signInWithGoogleNative,
+  signOutGoogleNative,
+} = require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
 const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 
 describe('GoogleNativeAuthService', () => {
@@ -44,6 +49,22 @@ describe('GoogleNativeAuthService', () => {
       idToken: 'id-token',
       accessToken: 'access-token',
     });
+    mockedGoogleSignin.signInSilently.mockResolvedValue({
+      type: 'success',
+      data: {
+        user: {
+          id: 'user-1',
+          name: 'Test User',
+          email: 'test@example.com',
+          photo: null,
+          familyName: null,
+          givenName: null,
+        },
+        scopes: [],
+        idToken: null,
+        serverAuthCode: null,
+      },
+    });
   });
 
   it('uses native Android Google sign-in and returns an access token', async () => {
@@ -70,6 +91,44 @@ describe('GoogleNativeAuthService', () => {
     expect(mockedGoogleSignin.getTokens).toHaveBeenCalled();
   });
 
+  it('silently restores the native session and refreshes its access token', async () => {
+    mockedGoogleSignin.getTokens.mockResolvedValue({
+      idToken: 'id-token',
+      accessToken: 'refreshed-access-token',
+    });
+
+    await expect(
+      getExistingGoogleNativeAccessToken(
+        { webClientId: 'web-client.apps.googleusercontent.com' },
+        ['https://www.googleapis.com/auth/drive.appdata'],
+        'android'
+      )
+    ).resolves.toEqual({ accessToken: 'refreshed-access-token' });
+
+    expect(mockedGoogleSignin.signInSilently).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.getTokens).toHaveBeenCalledTimes(1);
+    expect(mockedGoogleSignin.signInSilently.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.getTokens.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('does not prompt when no previous native credential exists', async () => {
+    mockedGoogleSignin.signInSilently.mockResolvedValue({
+      type: 'noSavedCredentialFound',
+      data: null,
+    });
+
+    await expect(
+      getExistingGoogleNativeAccessToken(
+        { webClientId: 'web-client.apps.googleusercontent.com' },
+        ['https://www.googleapis.com/auth/drive.appdata'],
+        'android'
+      )
+    ).resolves.toBeNull();
+
+    expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+  });
   it('returns null when the user cancels sign-in', async () => {
     mockedGoogleSignin.signIn.mockResolvedValue({ type: 'cancelled', data: null });
 
