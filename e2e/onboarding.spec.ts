@@ -105,6 +105,8 @@ test.describe('First-run onboarding', () => {
     );
 
     await page.getByRole('button', { name: /estimate from body calculator/i }).click();
+    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
+    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByRole('button', { name: /hide body calculator/i })).toBeVisible();
     await expect(
       page.getByRole('textbox', { name: /calculator current weight input/i })
@@ -116,7 +118,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
-    await expect(page.getByText('Estimated daily target: 2170 kcal/day')).toBeVisible();
+    await expect(page.getByText('Estimated daily target: 2445 kcal/day')).toBeVisible();
     await expect(page.getByText(/Maintenance 2720 kcal\/day/)).toBeVisible();
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
@@ -141,6 +143,8 @@ test.describe('First-run onboarding', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: /estimate from body calculator/i }).click();
+    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
+    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('82');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('181');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('34');
