@@ -147,6 +147,11 @@ describe('DataSourcesScreen', () => {
     expect(text).toContain('ODbL 1.0');
     expect(text).toContain('Open Food Facts images are licensed separately.');
     expect(text).toContain('0 foods bundled; fetched on demand');
+    const bundledFoodSeedCard = findByTestID(screen, 'bundled-food-seed-card');
+    expect((bundledFoodSeedCard?.props as { style?: unknown }).style).toMatchObject({
+      backgroundColor: '#ffffff',
+      borderColor: '#6b7280',
+    });
     expect(findByAccessibilityLabel(screen, 'Back to settings')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts license')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Open Open Food Facts source')).toBeTruthy();

@@ -51,7 +51,7 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
       {items.map((item, index) => (
         <View
           key={`${item.food.id}-${index}`}
-          className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${index > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
+          className={`py-3${item.quantityStr === '0' ? ' opacity-60' : ''}${index > 0 ? ' border-t border-contrast-border dark:border-contrast-border-dark' : ''}`}
         >
           <View className="flex-row items-center">
             <View className="flex-1 mr-3">
@@ -59,7 +59,7 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
                 name={item.food.name}
                 className="text-gray-900 dark:text-gray-50 font-medium"
               />
-              <Text className="text-xs text-gray-400 mt-0.5">
+              <Text className="text-xs text-content-muted dark:text-content-muted-dark mt-0.5">
                 {formatEnergyPer100g(item.food.caloriesPer100g, units)}
               </Text>
             </View>
@@ -89,14 +89,14 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
               accessibilityLabel={`${item.quantityStr === '0' ? `Include ${item.food.name} in` : `Remove ${item.food.name} from`} ${excludedContext}`}
             >
               <Text
-                className={`text-sm font-semibold ${item.quantityStr === '0' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
+                className={`text-sm font-semibold ${item.quantityStr === '0' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}
               >
                 {item.quantityStr === '0' ? 'Include' : 'Remove'}
               </Text>
             </TouchableOpacity>
           </View>
           {item.quantityStr === '0' && (
-            <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <Text className="text-xs text-gray-500 dark:text-content-muted dark:text-content-muted-dark mt-1">
               Not included · 0 servings
             </Text>
           )}
@@ -119,7 +119,7 @@ export function AdjustableMealItemList<T extends AdjustableMealItem>({
                 }}
                 className={`px-3 py-2 rounded-xl mb-2${optionIndex > 0 ? ' ml-2' : ''}${
                   item.servingOptionKey === option.key
-                    ? ' bg-emerald-500'
+                    ? ' bg-action dark:bg-emerald-500'
                     : ' bg-gray-100 dark:bg-gray-700'
                 }`}
                 accessibilityRole="button"

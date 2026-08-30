@@ -116,12 +116,15 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }
 
   return (
     <View
-      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100 dark:border-gray-700' : ''}`}
+      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-contrast-border dark:border-contrast-border-dark' : ''}`}
     >
       <View className="flex-1 mr-3">
         <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
         <View className="flex-row items-center mt-0.5">
-          <Text className="text-gray-400 text-xs flex-1" numberOfLines={1}>
+          <Text
+            className="text-content-muted dark:text-content-muted-dark text-xs flex-1"
+            numberOfLines={1}
+          >
             {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
             {' · '}
             {servingDescriptionQualityLabel(food)}
@@ -154,12 +157,12 @@ function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }
           accessibilityRole="button"
           accessibilityLabel={`Remove ${food.name} from recent foods`}
         >
-          <Text className="text-gray-400 text-sm">{'✕'}</Text>
+          <Text className="text-content-muted dark:text-content-muted-dark text-sm">{'✕'}</Text>
         </TouchableOpacity>
       )}
       <TouchableOpacity
         onPress={() => onQuickAdd(food)}
-        className="w-8 h-8 bg-emerald-500 rounded-full items-center justify-center"
+        className="w-8 h-8 bg-action dark:bg-emerald-500 rounded-full items-center justify-center"
         accessibilityRole="button"
         accessibilityLabel={`Log ${food.name}`}
       >
@@ -191,10 +194,10 @@ function FoodSection({
   if (foods.length === 0) return null;
   return (
     <View className="mb-4">
-      <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2 px-1">
+      <Text className="text-xs font-semibold text-gray-500 dark:text-content-muted dark:text-content-muted-dark uppercase tracking-widest mb-2 px-1">
         {title}
       </Text>
-      <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+      <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
         {foods.map((food, idx) => (
           <FoodRow
             key={food.id}
@@ -245,7 +248,7 @@ function SourceFoodRow({
       activeOpacity={1}
       delayLongPress={350}
       onLongPress={() => onRevealSource(food)}
-      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-gray-100 dark:border-gray-700' : ''}`}
+      className={`flex-row items-center px-4 py-3${!isLast ? ' border-b border-contrast-border dark:border-contrast-border-dark' : ''}`}
       accessibilityRole="button"
       accessibilityLabel={`${showSource ? 'Hide' : 'Reveal'} source for ${food.name}`}
       accessibilityState={{ expanded: showSource }}
@@ -262,12 +265,18 @@ function SourceFoodRow({
       <View className="flex-1 mr-3">
         <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
         {displayBrand && (
-          <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
+          <Text
+            className="text-gray-500 dark:text-content-muted dark:text-content-muted-dark text-xs mt-0.5"
+            numberOfLines={1}
+          >
             {displayBrand}
           </Text>
         )}
         <View className="flex-row items-center mt-0.5">
-          <Text className="text-gray-400 text-xs flex-1" numberOfLines={1}>
+          <Text
+            className="text-content-muted dark:text-content-muted-dark text-xs flex-1"
+            numberOfLines={1}
+          >
             {formatEnergyPer100g(food.caloriesPer100g, units, '/100g')} · {servingDescription(food)}
             {' · '}
             {servingDescriptionQualityLabel(food)}
@@ -279,12 +288,12 @@ function SourceFoodRow({
       </View>
       <TouchableOpacity
         onPress={() => onImport(food)}
-        className={`w-8 h-8 rounded-full items-center justify-center ${alreadySaved ? 'bg-gray-200 dark:bg-gray-700' : 'bg-emerald-500'}`}
+        className={`w-8 h-8 rounded-full items-center justify-center ${alreadySaved ? 'bg-gray-200 dark:bg-gray-700' : 'bg-action dark:bg-emerald-500'}`}
         accessibilityRole="button"
         accessibilityLabel={`${alreadySaved ? 'Log saved' : 'Import'} ${food.name}`}
       >
         <Text
-          className={`text-xl font-light ${alreadySaved ? 'text-gray-400' : 'text-white'}`}
+          className={`text-xl font-light ${alreadySaved ? 'text-content-muted dark:text-content-muted-dark' : 'text-white'}`}
           style={{ lineHeight: 22 }}
         >
           {alreadySaved ? '✓' : '+'}
@@ -298,7 +307,7 @@ function SourceFoodRow({
           accessibilityRole="button"
           accessibilityLabel={`Remove ${food.name} from recent foods`}
         >
-          <Text className="text-gray-400 text-sm">{'✕'}</Text>
+          <Text className="text-content-muted dark:text-content-muted-dark text-sm">{'✕'}</Text>
         </TouchableOpacity>
       )}
     </TouchableOpacity>
@@ -622,7 +631,7 @@ export default function SearchScreen() {
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <View className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 pt-3 pb-3">
+      <View className="bg-white dark:bg-gray-800 border-b border-contrast-border dark:border-contrast-border-dark px-4 pt-3 pb-3">
         <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-3">Food Library</Text>
         <View className="flex-row items-center">
           <ClearableSearchInput
@@ -651,7 +660,7 @@ export default function SearchScreen() {
             <Text className="text-white font-semibold text-sm">Barcode</Text>
           </TouchableOpacity>
         </View>
-        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+        <Text className="text-xs text-gray-500 dark:text-content-muted dark:text-content-muted-dark mt-2">
           Searches installed food databases on this device.
         </Text>
       </View>
@@ -683,7 +692,9 @@ export default function SearchScreen() {
         {libraryLoading && (
           <View className="py-4 items-center">
             <ActivityIndicator size="small" color="#10b981" />
-            <Text className="text-gray-400 text-sm mt-2">Loading food library…</Text>
+            <Text className="text-content-muted dark:text-content-muted-dark text-sm mt-2">
+              Loading food library…
+            </Text>
           </View>
         )}
 
@@ -710,15 +721,17 @@ export default function SearchScreen() {
         {!hasSearchQuery && (
           <View className="mb-4">
             <View className="flex-row items-center justify-between mb-2 px-1">
-              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+              <Text className="text-xs font-semibold text-gray-500 dark:text-content-muted dark:text-content-muted-dark uppercase tracking-widest">
                 My Foods
               </Text>
-              <Text className="text-xs text-gray-400">{myFoodsSection.foods.length} items</Text>
+              <Text className="text-xs text-content-muted dark:text-content-muted-dark">
+                {myFoodsSection.foods.length} items
+              </Text>
             </View>
-            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+            <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
               {myFoodsSection.foods.length === 0 ? (
                 <View className="px-4 py-8 items-center">
-                  <Text className="text-gray-400 text-sm text-center">
+                  <Text className="text-content-muted dark:text-content-muted-dark text-sm text-center">
                     No foods yet. Tap + to add your first food item.
                   </Text>
                 </View>
@@ -738,7 +751,7 @@ export default function SearchScreen() {
             {myFoodsSection.foods.length >= foodResultLimit && (
               <TouchableOpacity
                 onPress={() => setFoodResultLimit((limit) => limit + FOOD_SEARCH_PAGE_SIZE)}
-                className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                className="border border-contrast-border dark:border-contrast-border-dark rounded-xl py-3 items-center mt-3"
                 accessibilityRole="button"
                 accessibilityLabel="Show more saved foods"
               >
@@ -759,27 +772,29 @@ export default function SearchScreen() {
               return (
                 <View className="mb-4" key={section.sourceId}>
                   <View className="flex-row items-center justify-between mb-2 px-1">
-                    <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                    <Text className="text-xs font-semibold text-gray-500 dark:text-content-muted dark:text-content-muted-dark uppercase tracking-widest">
                       {section.title}
                     </Text>
                     {section.status === 'ready' && (
-                      <Text className="text-xs text-gray-400">{section.foods.length} items</Text>
+                      <Text className="text-xs text-content-muted dark:text-content-muted-dark">
+                        {section.foods.length} items
+                      </Text>
                     )}
                   </View>
 
                   {section.message ? (
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-contrast-border dark:border-contrast-border-dark px-4 py-4">
                       <Text className="text-amber-500 text-sm text-center">{section.message}</Text>
                     </View>
                   ) : section.foods.length === 0 && !showSearchEmptyState ? (
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 px-4 py-4">
-                      <Text className="text-gray-400 text-sm text-center">
+                    <View className="bg-white dark:bg-gray-800 rounded-2xl border border-contrast-border dark:border-contrast-border-dark px-4 py-4">
+                      <Text className="text-content-muted dark:text-content-muted-dark text-sm text-center">
                         {`No ${section.title} results for "${query}"`}
                       </Text>
                     </View>
                   ) : section.foods.length > 0 ? (
                     <>
-                      <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
+                      <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-contrast-border dark:border-contrast-border-dark">
                         {visibleFoods.map((food, idx) => (
                           <SourceFoodRow
                             key={food.id}
@@ -807,7 +822,7 @@ export default function SearchScreen() {
                               [section.sourceId]: sectionLimit + FOOD_SEARCH_SECTION_PAGE_SIZE,
                             }))
                           }
-                          className="border border-gray-200 dark:border-gray-700 rounded-xl py-3 items-center mt-3"
+                          className="border border-contrast-border dark:border-contrast-border-dark rounded-xl py-3 items-center mt-3"
                           accessibilityRole="button"
                           accessibilityLabel={`Show more ${section.title}`}
                         >
@@ -822,16 +837,16 @@ export default function SearchScreen() {
               );
             })}
             {showSearchEmptyState && (
-              <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 px-4 py-8 items-center mb-4">
+              <View className="bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-contrast-border dark:border-contrast-border-dark px-4 py-8 items-center mb-4">
                 <Text className="text-gray-700 dark:text-gray-200 font-semibold text-base text-center">
                   {FOOD_SEARCH_EMPTY_TITLE}
                 </Text>
-                <Text className="text-gray-400 dark:text-gray-300 text-sm text-center mt-2">
+                <Text className="text-content-muted dark:text-content-muted-dark text-sm text-center mt-2">
                   {FOOD_SEARCH_EMPTY_MESSAGE}
                 </Text>
                 <TouchableOpacity
                   onPress={openAddForm}
-                  className="bg-emerald-500 rounded-xl px-4 py-3 mt-4"
+                  className="bg-action dark:bg-emerald-500 rounded-xl px-4 py-3 mt-4"
                   accessibilityRole="button"
                   accessibilityLabel="Create a custom food"
                 >
@@ -848,7 +863,7 @@ export default function SearchScreen() {
         onPress={openAddForm}
         accessibilityLabel="Add food"
         accessibilityRole="button"
-        className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
+        className="absolute bottom-6 right-6 w-14 h-14 bg-action dark:bg-emerald-500 rounded-full items-center justify-center"
         style={{
           elevation: 6,
           shadowColor: '#000',
@@ -943,8 +958,8 @@ export default function SearchScreen() {
                   onPress={() => setFoodForm((f) => ({ ...f, servingUnit: unit }))}
                   className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                     foodForm.servingUnit === unit
-                      ? ' bg-emerald-500 border-emerald-500'
-                      : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
+                      ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
+                      : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel={`Serving unit ${label}`}
@@ -962,12 +977,14 @@ export default function SearchScreen() {
               ))}
             </ScrollView>
 
-            <Text className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
+            <Text className="text-sm font-medium text-gray-500 dark:text-content-muted dark:text-content-muted-dark mb-2">
               Macros per 100g (optional)
             </Text>
             <View className="flex-row mb-6">
               <View className="flex-1 mr-1">
-                <Text className="text-xs text-gray-400 mb-1">Protein (g)</Text>
+                <Text className="text-xs text-content-muted dark:text-content-muted-dark mb-1">
+                  Protein (g)
+                </Text>
                 <TextInput
                   className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
@@ -980,7 +997,9 @@ export default function SearchScreen() {
                 />
               </View>
               <View className="flex-1 mx-1">
-                <Text className="text-xs text-gray-400 mb-1">Carbs (g)</Text>
+                <Text className="text-xs text-content-muted dark:text-content-muted-dark mb-1">
+                  Carbs (g)
+                </Text>
                 <TextInput
                   className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
@@ -993,7 +1012,9 @@ export default function SearchScreen() {
                 />
               </View>
               <View className="flex-1 ml-1">
-                <Text className="text-xs text-gray-400 mb-1">Fat (g)</Text>
+                <Text className="text-xs text-content-muted dark:text-content-muted-dark mb-1">
+                  Fat (g)
+                </Text>
                 <TextInput
                   className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
                   placeholder="0"
@@ -1009,7 +1030,7 @@ export default function SearchScreen() {
 
             <TouchableOpacity
               onPress={handleSaveFood}
-              className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              className="bg-action dark:bg-emerald-500 rounded-xl py-4 items-center mb-3"
               accessibilityLabel={editingFood ? 'Save food changes' : 'Add food to library'}
               accessibilityRole="button"
             >
@@ -1023,7 +1044,9 @@ export default function SearchScreen() {
               accessibilityLabel="Cancel food form"
               accessibilityRole="button"
             >
-              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
+              <Text className="text-gray-500 dark:text-content-muted dark:text-content-muted-dark">
+                Cancel
+              </Text>
             </TouchableOpacity>
           </ScrollView>
         </ModalKeyboardView>
@@ -1075,7 +1098,7 @@ export default function SearchScreen() {
               onPress={handleBarcodeLookup}
               disabled={barcodeLoading}
               className={`rounded-xl py-4 items-center mb-3 ${
-                barcodeLoading ? 'bg-gray-200 dark:bg-gray-700' : 'bg-emerald-500'
+                barcodeLoading ? 'bg-gray-200 dark:bg-gray-700' : 'bg-action dark:bg-emerald-500'
               }`}
               accessibilityRole="button"
               accessibilityLabel="Look up barcode"
@@ -1090,7 +1113,9 @@ export default function SearchScreen() {
               onPress={() => setShowBarcodeModal(false)}
               className="py-3 items-center"
             >
-              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
+              <Text className="text-gray-500 dark:text-content-muted dark:text-content-muted-dark">
+                Cancel
+              </Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>
@@ -1117,7 +1142,7 @@ export default function SearchScreen() {
             />
             {quickAddFood && (
               <View className="flex-row items-center mb-5">
-                <Text className="text-gray-400 text-sm">
+                <Text className="text-content-muted dark:text-content-muted-dark text-sm">
                   {formatEnergy(quickAddFood.caloriesPer100g, units)} per 100g
                 </Text>
                 <FoodQualityIndicator quality={quickAddFood.quality} className="ml-1.5" />
@@ -1156,8 +1181,8 @@ export default function SearchScreen() {
                     }}
                     className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
                       quickAddUnit === unit
-                        ? ' bg-emerald-500 border-emerald-500'
-                        : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
+                        ? ' bg-action dark:bg-emerald-500 border-action dark:border-emerald-500'
+                        : ' bg-gray-100 dark:bg-gray-700 border-contrast-border dark:border-contrast-border-dark'
                     }`}
                     accessibilityRole="button"
                     accessibilityState={{ selected: quickAddUnit === unit }}
@@ -1183,7 +1208,7 @@ export default function SearchScreen() {
             </ScrollView>
 
             {quickAddCalories !== null && (
-              <Text className="text-gray-400 text-sm text-center mb-4">
+              <Text className="text-content-muted dark:text-content-muted-dark text-sm text-center mb-4">
                 = {formatEnergy(quickAddCalories, units)} (
                 {formatServingAmount({
                   servingQuantity: parseFloat(quickAddQuantity),
@@ -1212,7 +1237,7 @@ export default function SearchScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={MEAL_LABELS[mt]}
                   accessibilityState={{ checked: quickAddMealType === mt }}
-                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickAddMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
+                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickAddMealType === mt ? ' bg-action dark:bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
                 >
                   <Text
                     className={`text-xs font-semibold${quickAddMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
@@ -1226,14 +1251,16 @@ export default function SearchScreen() {
 
             <TouchableOpacity
               onPress={handleQuickAdd}
-              className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
+              className="bg-action dark:bg-emerald-500 rounded-xl py-4 items-center mb-3"
               accessibilityRole="button"
               accessibilityLabel="Add to today's diary"
             >
               <Text className="text-white font-bold text-base">{"Add to today's diary"}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setQuickAddFood(null)} className="py-3 items-center">
-              <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
+              <Text className="text-gray-500 dark:text-content-muted dark:text-content-muted-dark">
+                Cancel
+              </Text>
             </TouchableOpacity>
           </View>
         </ModalKeyboardView>

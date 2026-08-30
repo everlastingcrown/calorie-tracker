@@ -21,6 +21,7 @@ import {
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import contrastColors from '@/theme/contrastColors.json';
 import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
 import {
   BrandedFoodDatabaseService,
@@ -359,11 +360,15 @@ export function DataSourcesScreenContent({
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
     backgroundColor: isDark ? '#1f2937' : '#ffffff',
-    borderColor: isDark ? '#374151' : '#f3f4f6',
+    borderColor: isDark
+      ? contrastColors['contrast-border-dark']
+      : contrastColors['contrast-border'],
   };
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
-  const mutedColor = isDark ? '#9ca3af' : '#6b7280';
+  const mutedColor = isDark
+    ? contrastColors['content-muted-dark']
+    : contrastColors['content-muted'];
   const databaseMutationInFlight = installingDatabaseId !== null || removingDatabaseId !== null;
   const activeSeedVersion = seedVersions.find(
     (version) => version.versionId === selectedSeedVersionId
@@ -432,7 +437,11 @@ export function DataSourcesScreenContent({
           Food search and bundled foods use these source databases and licenses.
         </Text>
 
-        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+        <View
+          className="rounded-2xl px-4 py-4 mb-4 border"
+          style={cardStyle}
+          testID="bundled-food-seed-card"
+        >
           <View className="flex-row items-start justify-between mb-1">
             <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
               Bundled food seed
@@ -444,7 +453,7 @@ export function DataSourcesScreenContent({
                 accessibilityRole="button"
                 accessibilityLabel="Refresh bundled food seed versions"
               >
-                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
+                <Text className="text-sm font-semibold" style={{ color: contrastColors.action }}>
                   {refreshingSeedVersions ? 'Refreshing...' : 'Refresh'}
                 </Text>
               </Pressable>
@@ -571,13 +580,13 @@ export function DataSourcesScreenContent({
                     <View className="items-end">
                       <Text
                         className="text-xs font-semibold"
-                        style={{ color: version.verified ? '#059669' : '#d97706' }}
+                        style={{ color: version.verified ? contrastColors.action : '#d97706' }}
                       >
                         {version.verified ? 'Verified' : 'Unverified'}
                       </Text>
                       <Text
                         className="text-xs font-semibold mt-1"
-                        style={{ color: supported ? '#059669' : '#dc2626' }}
+                        style={{ color: supported ? contrastColors.action : '#dc2626' }}
                       >
                         {supported ? 'Compatible' : 'Requires newer app'}
                       </Text>
@@ -597,7 +606,7 @@ export function DataSourcesScreenContent({
                     className="rounded-xl px-3 py-2 items-center border"
                     style={{
                       borderColor: supported ? '#10b981' : cardStyle.borderColor,
-                      backgroundColor: selected ? '#059669' : 'transparent',
+                      backgroundColor: selected ? contrastColors.action : 'transparent',
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Use food seed ${version.versionId}`}
@@ -608,7 +617,13 @@ export function DataSourcesScreenContent({
                   >
                     <Text
                       className="text-sm font-semibold"
-                      style={{ color: selected ? '#ffffff' : selectable ? '#059669' : mutedColor }}
+                      style={{
+                        color: selected
+                          ? '#ffffff'
+                          : selectable
+                            ? contrastColors.action
+                            : mutedColor,
+                      }}
                     >
                       {installing
                         ? 'Applying...'
@@ -642,7 +657,7 @@ export function DataSourcesScreenContent({
                 accessibilityRole="button"
                 accessibilityLabel="Refresh branded food databases"
               >
-                <Text className="text-sm font-semibold" style={{ color: '#059669' }}>
+                <Text className="text-sm font-semibold" style={{ color: contrastColors.action }}>
                   {refreshingDatabases ? 'Refreshing...' : 'Refresh'}
                 </Text>
               </Pressable>
@@ -730,7 +745,10 @@ export function DataSourcesScreenContent({
                         {group.countryName}
                       </Text>
                       {isSuggested ? (
-                        <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                        <Text
+                          className="text-xs font-semibold"
+                          style={{ color: contrastColors.action }}
+                        >
                           Suggested
                         </Text>
                       ) : null}
@@ -933,7 +951,7 @@ export function DataSourcesScreenContent({
                               className="rounded-xl px-3 py-2 items-center border"
                               style={{
                                 borderColor: '#10b981',
-                                backgroundColor: isInstalling ? '#d1d5db' : '#059669',
+                                backgroundColor: isInstalling ? '#d1d5db' : contrastColors.action,
                               }}
                               accessibilityRole="button"
                               accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${database.version}`}
@@ -1011,7 +1029,9 @@ export function DataSourcesScreenContent({
               {removalStatus ? (
                 <Text
                   className="text-sm mt-3"
-                  style={{ color: removalStatus.type === 'success' ? '#059669' : '#dc2626' }}
+                  style={{
+                    color: removalStatus.type === 'success' ? contrastColors.action : '#dc2626',
+                  }}
                   accessibilityRole="alert"
                 >
                   {removalStatus.message}
@@ -1063,7 +1083,7 @@ export function DataSourcesScreenContent({
                   accessibilityRole="link"
                   accessibilityLabel={`Open ${source.name} license`}
                 >
-                  <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                  <Text className="text-xs font-semibold" style={{ color: contrastColors.action }}>
                     License
                   </Text>
                 </Pressable>
@@ -1073,7 +1093,7 @@ export function DataSourcesScreenContent({
                   accessibilityRole="link"
                   accessibilityLabel={source.sourceLinkLabel}
                 >
-                  <Text className="text-xs font-semibold" style={{ color: '#059669' }}>
+                  <Text className="text-xs font-semibold" style={{ color: contrastColors.action }}>
                     Original source
                   </Text>
                 </Pressable>
