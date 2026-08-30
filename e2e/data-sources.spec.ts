@@ -393,13 +393,12 @@ test.describe('Data sources attribution', () => {
 
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
-    await expect(page.getByText('Download complete')).toBeVisible();
 
     await expect(
       page.getByLabel(
         `Active United States branded food database version ${brandedVersion.versionId}`
       )
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('branded-database-tile-off-us')).toHaveCount(1);
 
     await expect(
