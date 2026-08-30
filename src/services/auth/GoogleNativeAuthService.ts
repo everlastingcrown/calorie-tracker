@@ -102,8 +102,10 @@ export async function getExistingGoogleNativeAccessToken(
 
   configureGoogleSignin(config, scopes);
 
-  const currentUser = GoogleSignin.getCurrentUser();
-  if (!currentUser) return null;
+  // Restore the SDK session after a process restart without showing account consent. On
+  // Android, getTokens() refreshes an expired access token using Google Play Services.
+  const response = await GoogleSignin.signInSilently();
+  if (response.type === 'noSavedCredentialFound') return null;
 
   const tokens = await GoogleSignin.getTokens();
   return tokens.accessToken ? { accessToken: tokens.accessToken } : null;

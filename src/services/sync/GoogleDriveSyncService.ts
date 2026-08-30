@@ -319,6 +319,29 @@ export class GoogleDriveSyncService {
     }
   }
 
+  async getAccessToken(refreshAccessToken?: () => Promise<string | null>): Promise<string | null> {
+    const storedToken = await this.getStoredToken();
+    if (!storedToken) return null;
+    if (!refreshAccessToken) return storedToken.accessToken;
+
+    try {
+      const refreshedAccessToken = await refreshAccessToken();
+      if (!refreshedAccessToken) return storedToken.accessToken;
+      if (refreshedAccessToken !== storedToken.accessToken) {
+        await this.saveToken({
+          ...storedToken,
+          accessToken: refreshedAccessToken,
+          expiresAt: null,
+        });
+      }
+      return refreshedAccessToken;
+    } catch {
+      // The Drive request remains the source of truth. A transient SDK refresh error may leave
+      // the cached access token usable; a real revocation is classified from Drive's 401 below.
+      return storedToken.accessToken;
+    }
+  }
+
   async saveToken(token: GoogleDriveToken): Promise<void> {
     await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(token));
     const status = await this.getStatus();
