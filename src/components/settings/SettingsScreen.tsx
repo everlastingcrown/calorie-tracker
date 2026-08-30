@@ -283,6 +283,7 @@ export function SettingsScreen() {
   const [carbsTargetOverride, setCarbsTargetOverride] = useState<string | null>(null);
   const [fatTargetOverride, setFatTargetOverride] = useState<string | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
   const inputValue = targetOverride ?? currentTarget?.calories?.toString() ?? '';
   const macroTargetMode = macroTargetModeOverride ?? currentTarget?.macroTargetMode ?? 'grams';
   const currentMacroTargetInputs = macroTargetInputsForTarget(currentTarget, macroTargetMode);
@@ -462,6 +463,7 @@ export function SettingsScreen() {
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
+    setTargetSaveMessage(`Goal saved: ${formatEnergy(calories, preferences.units)}/day.`);
   }
 
   function handleApplyCalculatedTarget(calculatorResult: TargetCalculatorResult) {
@@ -480,6 +482,10 @@ export function SettingsScreen() {
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
+    setCalculatorOpen(false);
+    setTargetSaveMessage(
+      `Calculated goal saved: ${formatEnergy(calculatorResult.targetCalories, preferences.units)}/day.`
+    );
   }
 
   function handleClearDiaryData() {
@@ -1402,6 +1408,17 @@ export function SettingsScreen() {
                   : ''}
             </Text>
           )}
+          {targetSaveMessage ? (
+            <View
+              className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
+              accessibilityLiveRegion="polite"
+              accessibilityLabel="Goal save confirmation"
+            >
+              <Text className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                {targetSaveMessage}
+              </Text>
+            </View>
+          ) : null}
           <Pressable
             onPress={() => setCalculatorOpen((open) => !open)}
             className="mt-4 border border-emerald-500 rounded-xl px-4 py-3"

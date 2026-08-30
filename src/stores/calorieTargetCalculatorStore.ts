@@ -15,6 +15,8 @@ export {
 } from '@/utils/calorieTargetCalculatorDraft';
 
 export const CALORIE_TARGET_CALCULATOR_DRAFT_KEY = 'calorieTargetCalculatorDraft';
+export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY = 'calorieTargetCalculatorDisclaimerVersion';
+export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION = '1';
 
 interface PreferenceRow {
   value: string | null;
@@ -22,9 +24,11 @@ interface PreferenceRow {
 
 interface CalorieTargetCalculatorState {
   draft: CalorieTargetCalculatorDraft | null;
+  disclaimerAccepted: boolean;
   hydrated: boolean;
   loadDraft: () => void;
   saveDraft: (draft: CalorieTargetCalculatorDraft) => void;
+  acceptDisclaimer: () => void;
 }
 
 function shouldUseWebStorage(): boolean {
@@ -61,15 +65,51 @@ function writeDraft(draft: CalorieTargetCalculatorDraft): void {
   );
 }
 
+function readDisclaimerAccepted(): boolean {
+  const acceptedVersion = shouldUseWebStorage()
+    ? readWebStorageValue(CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY)
+    : getDatabase().getFirstSync<PreferenceRow>('SELECT value FROM app_preferences WHERE key = ?', [
+        CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      ])?.value;
+  return acceptedVersion === CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION;
+}
+
+function writeDisclaimerAccepted(): void {
+  if (shouldUseWebStorage()) {
+    writeWebStorageValue(
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION
+    );
+    return;
+  }
+  getDatabase().runSync(
+    `INSERT INTO app_preferences (key, value, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET
+      value = excluded.value,
+      updated_at = excluded.updated_at`,
+    [
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION,
+      new Date().toISOString(),
+    ]
+  );
+}
+
 export const useCalorieTargetCalculatorStore = create<CalorieTargetCalculatorState>((set, get) => ({
   draft: null,
+  disclaimerAccepted: false,
   hydrated: false,
   loadDraft: () => {
     if (get().hydrated) return;
-    set({ draft: readDraft(), hydrated: true });
+    set({ draft: readDraft(), disclaimerAccepted: readDisclaimerAccepted(), hydrated: true });
   },
   saveDraft: (draft) => {
     writeDraft(draft);
     set({ draft, hydrated: true });
+  },
+  acceptDisclaimer: () => {
+    writeDisclaimerAccepted();
+    set({ disclaimerAccepted: true, hydrated: true });
   },
 }));
