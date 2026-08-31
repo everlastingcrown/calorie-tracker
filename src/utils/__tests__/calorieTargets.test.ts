@@ -3,6 +3,7 @@ import {
   calculateGoalTargetCalories,
   calculateSafeGoalTargetCalories,
   calculateTargetCalories,
+  ACTIVITY_MULTIPLIERS,
   CALORIE_TARGET_GUARDRAILS,
   getCalorieTargetBarSegments,
   getCalorieTargetProgress,
@@ -230,43 +231,104 @@ describe('calorie target utilities', () => {
       ).toBe(2445);
     });
 
-    it('accepts adult age and gradual-rate boundaries', () => {
-      const input = {
-        weightKg: 80,
-        heightCm: 180,
-        sex: 'male' as const,
-        activity: 'moderate' as const,
-        goal: 'lose' as const,
-        rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek,
-      };
-
+    it.each([
+      [18, null],
+      [19, null],
+      [78, null],
+      [79, 'age_out_of_range'],
+      [100, 'age_out_of_range'],
+    ] as const)('applies the documented age policy at age %i', (age, expectedError) => {
       expect(
         calculateSafeGoalTargetCalories({
-          ...input,
-          age: CALORIE_TARGET_GUARDRAILS.minimumAge,
+          weightKg: 80,
+          heightCm: 180,
+          age,
+          sex: 'male',
+          activity: 'moderate',
+          goal: 'maintain',
         }).error
-      ).toBeNull();
-      expect(
-        calculateSafeGoalTargetCalories({
-          ...input,
-          age: CALORIE_TARGET_GUARDRAILS.maximumAge,
-        }).error
-      ).toBeNull();
+      ).toBe(expectedError);
     });
 
-    it('rejects ages outside the adult calculator range', () => {
-      const input = {
-        weightKg: 80,
-        heightCm: 180,
+    it('continues to reject inputs under age 18', () => {
+      expect(
+        calculateSafeGoalTargetCalories({
+          weightKg: 80,
+          heightCm: 180,
+          age: 17,
+          sex: 'male',
+          activity: 'moderate',
+          goal: 'maintain',
+        }).error
+      ).toBe('age_out_of_range');
+    });
+
+    it('enforces inclusive anthropometric bounds', () => {
+      const base = {
+        age: 35,
         sex: 'male' as const,
-        activity: 'moderate' as const,
+        activity: 'sedentary' as const,
         goal: 'maintain' as const,
       };
 
-      expect(calculateSafeGoalTargetCalories({ ...input, age: 17 }).error).toBe('age_out_of_range');
-      expect(calculateSafeGoalTargetCalories({ ...input, age: 101 }).error).toBe(
-        'age_out_of_range'
-      );
+      expect(
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 25, heightCm: 180 }).error
+      ).toBeNull();
+      expect(
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 454, heightCm: 180 }).error
+      ).toBeNull();
+      expect(
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 80, heightCm: 91.44 }).error
+      ).toBeNull();
+      expect(
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 80, heightCm: 274.32 }).error
+      ).toBeNull();
+
+      for (const input of [
+        { weightKg: 24.99, heightCm: 180 },
+        { weightKg: 454.01, heightCm: 180 },
+        { weightKg: 80, heightCm: 91.43 },
+        { weightKg: 80, heightCm: 274.33 },
+        { weightKg: Number.MAX_VALUE, heightCm: 180 },
+      ]) {
+        expect(calculateSafeGoalTargetCalories({ ...base, ...input })).toEqual({
+          result: null,
+          error: 'anthropometric_out_of_range',
+        });
+      }
+    });
+
+    it('returns no applicable target when an intermediate calculation overflows', () => {
+      const originalMultiplier = ACTIVITY_MULTIPLIERS.moderate;
+      ACTIVITY_MULTIPLIERS.moderate = Number.MAX_VALUE;
+      try {
+        expect(
+          calculateSafeGoalTargetCalories({
+            weightKg: 454,
+            heightCm: 274.32,
+            age: 35,
+            sex: 'male',
+            activity: 'moderate',
+            goal: 'maintain',
+          })
+        ).toEqual({ result: null, error: 'calculation_out_of_range' });
+      } finally {
+        ACTIVITY_MULTIPLIERS.moderate = originalMultiplier;
+      }
+    });
+
+    it('returns no weight-loss target below the adult healthy-BMI threshold', () => {
+      expect(
+        calculateSafeGoalTargetCalories({
+          weightKg: 45,
+          heightCm: 170,
+          age: 35,
+          sex: 'female',
+          activity: 'moderate',
+          goal: 'lose',
+          rateKgPerWeek: 0.25,
+        })
+      ).toEqual({ result: null, error: 'weight_loss_below_healthy_bmi' });
     });
 
     it('rejects weekly rates above the lose and gain limits', () => {
@@ -297,9 +359,9 @@ describe('calorie target utilities', () => {
     it('returns no result when an extreme deficit falls below the calorie floor', () => {
       expect(
         calculateSafeGoalTargetCalories({
-          weightKg: 45,
-          heightCm: 145,
-          age: 100,
+          weightKg: 40,
+          heightCm: 140,
+          age: 78,
           sex: 'female',
           activity: 'sedentary',
           goal: 'lose',
@@ -339,12 +401,12 @@ describe('calorie target utilities', () => {
           input: {
             weightKg: 80,
             heightCm: 180,
-            age: 100,
+            age: 78,
             sex: 'male' as const,
             activity: 'sedentary' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 1430, tdee: 1716, targetCalories: 1716 },
+          expected: { bmr: 1540, tdee: 1848, targetCalories: 1848 },
         },
         {
           label: 'very active athletic build',

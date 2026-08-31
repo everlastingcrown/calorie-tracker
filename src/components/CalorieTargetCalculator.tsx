@@ -24,12 +24,20 @@ const SEX_OPTIONS: Array<{ value: TargetCalculatorSex; label: string }> = [
   { value: 'female', label: 'Female' },
 ];
 
-const ACTIVITY_OPTIONS: Array<{ value: TargetCalculatorActivity; label: string }> = [
-  { value: 'sedentary', label: 'Sedentary' },
-  { value: 'light', label: 'Light' },
-  { value: 'moderate', label: 'Moderate' },
-  { value: 'active', label: 'Active' },
-  { value: 'very_active', label: 'Very active' },
+const ACTIVITY_OPTIONS: Array<{
+  value: TargetCalculatorActivity;
+  label: string;
+  description: string;
+}> = [
+  { value: 'sedentary', label: 'Sedentary', description: 'Mostly sitting; little exercise.' },
+  { value: 'light', label: 'Light', description: 'Easy exercise 1–3 days/week.' },
+  { value: 'moderate', label: 'Moderate', description: 'Moderate exercise 3–5 days/week.' },
+  { value: 'active', label: 'Active', description: 'Hard exercise 6–7 days/week.' },
+  {
+    value: 'very_active',
+    label: 'Very active',
+    description: 'Very hard daily training plus a physical job.',
+  },
 ];
 
 const GOAL_OPTIONS: Array<{ value: TargetCalculatorGoal; label: string }> = [
@@ -39,7 +47,7 @@ const GOAL_OPTIONS: Array<{ value: TargetCalculatorGoal; label: string }> = [
 ];
 
 export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT =
-  'This calculator provides an estimate, not medical advice or a prescription. It is not designed for pregnancy or lactation, competitive athletes, people with metabolic disease, or anyone with eating-disorder risk. If any of these apply to you, ask a qualified healthcare or sports-nutrition professional for individualized guidance before setting a calorie target.';
+  'This adult calculator provides an estimate, not medical advice or a prescription. Mifflin-St Jeor was derived from people ages 19–78. Age 18 is accepted as the adult boundary but falls outside that sample; adults over 78 are not calculated. It excludes pregnancy or lactation and is not designed for competitive athletes, people with metabolic disease, or anyone with eating-disorder risk. If any of these apply to you, ask a qualified healthcare or sports-nutrition professional for individualized guidance before setting a calorie target.';
 
 interface CalorieTargetCalculatorProps {
   onResultChange?: (result: TargetCalculatorResult | null) => void;
@@ -48,7 +56,7 @@ interface CalorieTargetCalculatorProps {
 }
 
 function parsePositiveNumber(value: string): number | null {
-  const parsed = Number.parseFloat(value.trim());
+  const parsed = Number(value.trim());
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -130,13 +138,11 @@ export function CalorieTargetCalculator({
       !parsedWeight ||
       !calculatedHeightCm ||
       !parsedAge ||
-      parsedAge < CALORIE_TARGET_GUARDRAILS.minimumAge ||
-      parsedAge > CALORIE_TARGET_GUARDRAILS.maximumAge ||
       (goal !== 'maintain' && !parsedRate)
     ) {
       Alert.alert(
         'Invalid calculator values',
-        `Enter a valid weight and height, an age between ${CALORIE_TARGET_GUARDRAILS.minimumAge} and ${CALORIE_TARGET_GUARDRAILS.maximumAge}${
+        `Enter a valid weight and height, a whole-number age between ${CALORIE_TARGET_GUARDRAILS.minimumAge} and ${CALORIE_TARGET_GUARDRAILS.maximumAge}${
           goal === 'maintain' ? '.' : ', and a weekly rate greater than 0.'
         }`
       );
@@ -159,9 +165,15 @@ export function CalorieTargetCalculator({
           ? goal === 'lose'
             ? 'Enter a gradual weekly rate of up to 0.9 kg (2 lb).'
             : 'Enter a gradual weekly rate of up to 0.45 kg (1 lb).'
-          : calculation.error === 'target_below_minimum'
-            ? `These inputs produce an estimate below ${CALORIE_TARGET_GUARDRAILS.minimumTargetCalories} kcal/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
-            : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
+          : calculation.error === 'age_out_of_range'
+            ? `This calculator only applies to adults ages ${CALORIE_TARGET_GUARDRAILS.minimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}. Mifflin-St Jeor was derived from ages ${CALORIE_TARGET_GUARDRAILS.derivationSampleMinimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}; ask a qualified healthcare professional for guidance outside this range.`
+            : calculation.error === 'anthropometric_out_of_range'
+              ? `Enter a weight from ${CALORIE_TARGET_GUARDRAILS.minimumWeightKg} to ${CALORIE_TARGET_GUARDRAILS.maximumWeightKg} kg and a height from ${CALORIE_TARGET_GUARDRAILS.minimumHeightCm} to ${CALORIE_TARGET_GUARDRAILS.maximumHeightCm} cm, or ask a qualified healthcare professional for guidance.`
+              : calculation.error === 'weight_loss_below_healthy_bmi'
+                ? 'A weight-loss target is not shown when BMI is below 18.5. Ask a qualified healthcare professional for individualized guidance.'
+                : calculation.error === 'target_below_minimum'
+                  ? `These inputs produce an estimate below ${CALORIE_TARGET_GUARDRAILS.minimumTargetCalories} kcal/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
+                  : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
       Alert.alert('Unable to calculate a safe estimate', message);
       clearResult();
       return;
@@ -187,7 +199,7 @@ export function CalorieTargetCalculator({
         </Pressable>
       </View>
       <Text className="text-xs mb-3" style={{ color: mutedColor }}>
-        Uses Mifflin-St Jeor to estimate maintenance calories.
+        Uses Mifflin-St Jeor for adults ages 18–78. Its study sample was ages 19–78.
       </Text>
       <View className="flex-row mb-3">
         <View className="flex-1 mr-1">
@@ -302,27 +314,36 @@ export function CalorieTargetCalculator({
       <Text className="text-xs mb-1" style={{ color: mutedColor }}>
         Activity level
       </Text>
-      <View className="flex-row flex-wrap mb-2">
+      <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+        This choice is the largest source of maintenance-calorie uncertainty.
+      </Text>
+      <View className="mb-2">
         {ACTIVITY_OPTIONS.map((option) => (
           <Pressable
             key={option.value}
             onPress={() => {
               updateCommonInput('activity', option.value);
             }}
-            className="rounded-xl border px-3 py-2 mr-2 mb-2"
+            className="rounded-xl border px-3 py-2 mb-2"
             style={{
               backgroundColor: activity === option.value ? '#10b981' : inputStyle.backgroundColor,
               borderColor: activity === option.value ? '#10b981' : inputStyle.borderColor,
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Calculator activity ${option.label}`}
+            accessibilityLabel={`Calculator activity ${option.label}: ${option.description}`}
             accessibilityState={{ selected: activity === option.value }}
           >
             <Text
-              className="font-semibold"
+              className="font-semibold mb-0.5"
               style={{ color: activity === option.value ? '#ffffff' : inputStyle.color }}
             >
               {option.label}
+            </Text>
+            <Text
+              className="text-xs"
+              style={{ color: activity === option.value ? '#ffffff' : mutedColor }}
+            >
+              {option.description}
             </Text>
           </Pressable>
         ))}
@@ -371,6 +392,9 @@ export function CalorieTargetCalculator({
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
             Gradual limit: {goal === 'lose' ? '0.9 kg (2 lb)' : '0.45 kg (1 lb)'} per week.
           </Text>
+          <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+            The adjustment uses a static 7,700 kcal/kg estimate, not a long-term weight forecast.
+          </Text>
         </View>
       ) : null}
       <Pressable
@@ -397,9 +421,21 @@ export function CalorieTargetCalculator({
             </Text>
           ) : null}
           <Text className="text-xs mt-2" style={{ color: mutedColor }}>
-            This is an estimate, not medical advice. Consult a qualified healthcare professional
-            before making significant diet or weight changes.
+            Maintenance is a starting estimate. Adjust it using your observed intake and weight
+            trends. This is not medical advice.
           </Text>
+          {result.direction !== 'maintain' ? (
+            <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+              The 7,700 kcal/kg adjustment is a static short-term estimate, not a long-term weight
+              forecast.
+            </Text>
+          ) : null}
+          {Number(age) === CALORIE_TARGET_GUARDRAILS.minimumAge ? (
+            <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+              Age 18 falls outside the equation's 19–78 study sample. Ask a qualified healthcare
+              professional to confirm this estimate.
+            </Text>
+          ) : null}
           {onApply ? (
             <Pressable
               onPress={() => onApply(result)}
