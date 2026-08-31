@@ -32,6 +32,14 @@ export function parseWidgetDeepLink(url: string | null): WidgetDeepLinkResult {
   return { kind: 'unrecognized', target };
 }
 
+export function resolveInitialWidgetDeepLink(
+  linkingUrl: string | null,
+  nativeActivityUrl: string | null
+): WidgetDeepLinkResult {
+  const linkingResult = parseWidgetDeepLink(linkingUrl);
+  return linkingResult.kind === 'none' ? parseWidgetDeepLink(nativeActivityUrl) : linkingResult;
+}
+
 export function widgetActionRoute(action: WidgetAction) {
   return {
     pathname: '/(tabs)' as const,

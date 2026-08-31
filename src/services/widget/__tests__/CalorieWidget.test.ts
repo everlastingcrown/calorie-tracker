@@ -4,6 +4,7 @@ const mockGetDatabase = jest.fn(() => ({
 }));
 
 function loadWidgetModule(platform: 'android' | 'ios' | 'web'): {
+  getInitialAndroidWidgetUrl: typeof import('../CalorieWidget').getInitialAndroidWidgetUrl;
   refreshAndroidCalorieWidget: typeof import('../CalorieWidget').refreshAndroidCalorieWidget;
 } {
   jest.resetModules();
@@ -38,12 +39,36 @@ describe('CalorieWidget', () => {
   });
 
   it('does not load the native module outside Android', () => {
-    const { refreshAndroidCalorieWidget } = loadWidgetModule('ios');
+    const { getInitialAndroidWidgetUrl, refreshAndroidCalorieWidget } = loadWidgetModule('ios');
 
     refreshAndroidCalorieWidget();
 
+    expect(getInitialAndroidWidgetUrl()).toBeNull();
     expect(mockRequireNativeModule).not.toHaveBeenCalled();
     expect(mockGetDatabase).not.toHaveBeenCalled();
+  });
+
+  it('reads the launch activity URL as an Android cold-start fallback', () => {
+    const getInitialWidgetUrl = jest
+      .fn()
+      .mockReturnValue('com.github.everlastingcrown.calorietracker:///?widgetAction=scan');
+    mockRequireNativeModule.mockReturnValue({ getInitialWidgetUrl, refresh: jest.fn() });
+    const { getInitialAndroidWidgetUrl } = loadWidgetModule('android');
+
+    expect(getInitialAndroidWidgetUrl()).toBe(
+      'com.github.everlastingcrown.calorietracker:///?widgetAction=scan'
+    );
+    expect(getInitialWidgetUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores native launch URL lookup errors', () => {
+    const getInitialWidgetUrl = jest.fn(() => {
+      throw new Error('Activity unavailable');
+    });
+    mockRequireNativeModule.mockReturnValue({ getInitialWidgetUrl, refresh: jest.fn() });
+    const { getInitialAndroidWidgetUrl } = loadWidgetModule('android');
+
+    expect(getInitialAndroidWidgetUrl()).toBeNull();
   });
 
   it('refreshes the Android widget through the native module', () => {

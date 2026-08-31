@@ -20,9 +20,11 @@ import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
 import {
   parseWidgetDeepLink,
+  resolveInitialWidgetDeepLink,
   widgetActionRoute,
   type WidgetDeepLinkResult,
 } from '@/navigation/widgetDeepLink';
+import { getInitialAndroidWidgetUrl } from '@/services/widget/CalorieWidget';
 import '../global.css';
 
 // React Native Web: useLayoutEffect is a no-op during server rendering and
@@ -65,6 +67,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     let active = true;
+    const nativeActivityUrl = getInitialAndroidWidgetUrl();
 
     const subscription = Linking.addEventListener('url', ({ url }) => {
       const result = parseWidgetDeepLink(url);
@@ -81,12 +84,12 @@ export default function RootLayout() {
     void Linking.getInitialURL()
       .then((url) => {
         if (active && !widgetNavigationReady.current && !widgetUrlEventQueued.current) {
-          setInitialWidgetLink(parseWidgetDeepLink(url));
+          setInitialWidgetLink(resolveInitialWidgetDeepLink(url, nativeActivityUrl));
         }
       })
       .catch(() => {
         if (active && !widgetNavigationReady.current && !widgetUrlEventQueued.current) {
-          setInitialWidgetLink({ kind: 'none' });
+          setInitialWidgetLink(parseWidgetDeepLink(nativeActivityUrl));
         }
       });
 
