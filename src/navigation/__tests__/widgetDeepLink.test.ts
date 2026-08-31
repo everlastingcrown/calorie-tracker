@@ -1,4 +1,8 @@
-import { parseWidgetDeepLink, widgetActionRoute } from '../widgetDeepLink';
+import {
+  parseWidgetDeepLink,
+  resolveInitialWidgetDeepLink,
+  widgetActionRoute,
+} from '../widgetDeepLink';
 
 const SCHEME = 'com.github.everlastingcrown.calorietracker';
 
@@ -31,5 +35,21 @@ describe('widget deep links', () => {
       kind: 'unrecognized',
       target: 'unknown',
     });
+  });
+
+  it('falls back to the native activity URL when React Native drops the cold-start URL', () => {
+    expect(resolveInitialWidgetDeepLink(null, `${SCHEME}:///?widgetAction=quick-add`)).toEqual({
+      kind: 'action',
+      action: 'quick-add',
+    });
+  });
+
+  it('prefers the React Native URL when both initial URL sources contain an action', () => {
+    expect(
+      resolveInitialWidgetDeepLink(
+        `${SCHEME}:///?widgetAction=scan`,
+        `${SCHEME}:///?widgetAction=add`
+      )
+    ).toEqual({ kind: 'action', action: 'scan' });
   });
 });

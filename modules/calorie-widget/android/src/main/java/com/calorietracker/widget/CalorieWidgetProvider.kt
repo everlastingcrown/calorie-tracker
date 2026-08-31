@@ -313,13 +313,14 @@ class CalorieWidgetProvider : AppWidgetProvider() {
           if (widgetAction != null) appendQueryParameter("widgetAction", widgetAction)
         }
         .build()
-      val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-        setPackage(context.packageName)
-        addFlags(
+      val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?: Intent(Intent.ACTION_VIEW).setPackage(context.packageName)).apply {
+        action = Intent.ACTION_VIEW
+        data = uri
+        flags =
           Intent.FLAG_ACTIVITY_NEW_TASK or
             Intent.FLAG_ACTIVITY_CLEAR_TOP or
             Intent.FLAG_ACTIVITY_SINGLE_TOP
-        )
       }
 
       return PendingIntent.getActivity(

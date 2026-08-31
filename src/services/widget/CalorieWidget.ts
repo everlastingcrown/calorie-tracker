@@ -3,6 +3,7 @@ import { requireNativeModule } from 'expo-modules-core';
 import { getDatabase } from '@/db/database';
 
 interface CalorieWidgetModule {
+  getInitialWidgetUrl: () => string | null;
   refresh: (databasePath: string) => Promise<void>;
 }
 
@@ -30,5 +31,16 @@ export function refreshAndroidCalorieWidget(): void {
     void module.refresh(getDatabase().databasePath);
   } catch {
     // Widget refresh is best-effort and should not interrupt diary or target writes.
+  }
+}
+
+export function getInitialAndroidWidgetUrl(): string | null {
+  const module = getNativeModule();
+  if (!module) return null;
+
+  try {
+    return module.getInitialWidgetUrl();
+  } catch {
+    return null;
   }
 }
