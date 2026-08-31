@@ -2,6 +2,7 @@ import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food }
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
 import { getDisplayBurnCalories } from '@/utils/tdeeOffset';
+import { createCsvDialect } from '@/services/export/csvFormatting';
 
 export { dateOffset } from '@/utils/date';
 
@@ -405,12 +406,8 @@ export function summarizePeriod(
   };
 }
 
-function csvCell(value: string | number): string {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-export function buildHistoryCsv(dailyTotals: DailyCalorieTotal[]): string {
+export function buildHistoryCsv(dailyTotals: DailyCalorieTotal[], locale?: string): string {
+  const { cell, delimiter } = createCsvDialect(locale);
   const rows = [
     ['Date', 'Consumed Calories', 'Exercise Calories Burned', 'Net Calories'],
     ...dailyTotals.map((day) => [
@@ -420,5 +417,5 @@ export function buildHistoryCsv(dailyTotals: DailyCalorieTotal[]): string {
       day.calories,
     ]),
   ];
-  return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
+  return `${rows.map((row) => row.map(cell).join(delimiter)).join('\r\n')}\r\n`;
 }

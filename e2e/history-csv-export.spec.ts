@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-test.describe('Food diary CSV export', () => {
-  test('exports all diary rows through Settings', async ({ page }) => {
+test.describe('History CSV export', () => {
+  test('exports all daily totals or a selected date range from History', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'calorie-tracker:app-preferences',
@@ -49,41 +49,41 @@ test.describe('Food diary CSV export', () => {
     });
     await page.goto('/');
     await page
-      .getByRole('tab', { name: /settings/i })
+      .getByRole('tab', { name: /history/i })
       .first()
       .click();
-    await page.getByRole('button', { name: /open food diary csv export/i }).click();
 
-    await expect(page.getByTestId('diary-csv-export-screen')).toBeVisible();
-    await expect(page.getByTestId('diary-csv-export-screen')).toHaveCSS(
+    await expect(page.getByTestId('history-screen')).toHaveCSS(
       'background-color',
       'rgb(17, 24, 39)'
     );
+    await page.getByRole('button', { name: /export history as csv/i }).click();
     await expect(page.getByText('All data', { exact: true })).toBeVisible();
 
     let downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /download food diary csv/i }).click();
+    await page.getByRole('button', { name: /download calorie history csv/i }).click();
     let download = await downloadPromise;
     let csvPath = await download.path();
     expect(csvPath).not.toBeNull();
     let csv = await readFile(csvPath!, 'utf8');
 
-    expect(csv).toContain('Date,Meal Name,Food,Quantity,Calories,Protein,Carbs,Fat');
-    expect(csv).toContain('2026-08-19,Snacks,CSV oats,50,100,5,15,2.5');
-    expect(csv).toContain('2026-08-20,Breakfast,CSV oats,150,300,15,45,7.5');
+    expect(csv).toContain('Date,Consumed Calories,Exercise Calories Burned,Net Calories');
+    expect(csv).toContain('2026-08-19,100,0,100');
+    expect(csv).toContain('2026-08-20,300,0,300');
 
+    await page.getByRole('button', { name: /export history as csv/i }).click();
     await page.getByRole('button', { name: /date range/i }).click();
     await page.getByRole('textbox', { name: /csv export start date/i }).fill('2026-08-20');
     await page.getByRole('textbox', { name: /csv export end date/i }).fill('2026-08-20');
 
     downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /download food diary csv/i }).click();
+    await page.getByRole('button', { name: /download calorie history csv/i }).click();
     download = await downloadPromise;
     csvPath = await download.path();
     expect(csvPath).not.toBeNull();
     csv = await readFile(csvPath!, 'utf8');
 
     expect(csv).not.toContain('2026-08-19');
-    expect(csv).toContain('2026-08-20,Breakfast,CSV oats,150,300,15,45,7.5');
+    expect(csv).toContain('2026-08-20,300,0,300');
   });
 });

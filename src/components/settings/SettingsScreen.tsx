@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as AuthSession from 'expo-auth-session';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Google from 'expo-auth-session/providers/google';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
@@ -2157,7 +2157,6 @@ export function SettingsScreen() {
           cardTitleStyle={cardTitleStyle}
           sectionTitleStyle={sectionTitleStyle}
           onClearDiaryData={confirmClearDiaryData}
-          onDiaryExport={() => router.push('/settings/diary-export' as Href)}
         />
       </ScrollView>
       <FoodCountryPickerModal

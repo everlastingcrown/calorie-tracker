@@ -109,8 +109,9 @@ test.describe('Calorie burn manual entry', () => {
 
     await expect(page.getByText('-175').first()).toBeVisible();
 
-    const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: /Export history as CSV/i }).click();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: /Download calorie history CSV/i }).click();
     const download = await downloadPromise;
     const csvPath = await download.path();
     expect(csvPath).not.toBeNull();
