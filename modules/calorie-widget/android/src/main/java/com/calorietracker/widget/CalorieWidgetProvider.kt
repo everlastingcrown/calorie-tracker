@@ -315,7 +315,11 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         .build()
       val intent = Intent(Intent.ACTION_VIEW, uri).apply {
         setPackage(context.packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        addFlags(
+          Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
       }
 
       return PendingIntent.getActivity(
