@@ -172,6 +172,7 @@ describe('CalorieWidget native SQL', () => {
     expect(providerSource).toContain('openDiaryIntent(context, "scan", 1002)');
     expect(providerSource).toContain('openDiaryIntent(context, "add", 1003)');
     expect(providerSource).toContain('openDiaryIntent(context, "quick-add", 1004)');
+    expect(providerSource).toContain('Intent.FLAG_ACTIVITY_SINGLE_TOP');
     expect(actionsLayout.match(/android:layout_height="44dp"/g)).toHaveLength(4);
     expect(actionsLayout.match(/android:minWidth="44dp"/g)).toHaveLength(3);
     expect(actionsLayout).toContain('@string/widget_scan_accessibility_label');

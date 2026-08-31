@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Redirect, Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, AppState, Platform, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, View } from 'react-native';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
@@ -17,6 +17,11 @@ import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useThemePreferenceSync } from '@/hooks/useThemePreferenceSync';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import {
+  parseWidgetDeepLink,
+  widgetActionRoute,
+  type WidgetDeepLinkResult,
+} from '@/navigation/widgetDeepLink';
 import '../global.css';
 
 // React Native Web: useLayoutEffect is a no-op during server rendering and
@@ -38,7 +43,63 @@ export default function RootLayout() {
     loadOnboardingStatus,
   } = useOnboardingStore();
   const [foodDatabaseUpdates, setFoodDatabaseUpdates] = React.useState<FoodDatabaseUpdate[]>([]);
+  const [initialWidgetLink, setInitialWidgetLink] = React.useState<
+    WidgetDeepLinkResult | 'pending'
+  >('pending');
+  const widgetNavigationReady = React.useRef(false);
+  const widgetUrlEventQueued = React.useRef(false);
+  const onboardingReady = onboardingHydrated && onboardingCompleted && disclaimerAccepted;
   const foodDatabaseUpdateService = React.useMemo(() => new FoodDatabaseUpdateService(), []);
+
+  const handleWidgetLink = React.useCallback((result: WidgetDeepLinkResult) => {
+    if (result.kind === 'action') {
+      router.replace(widgetActionRoute(result.action));
+    } else if (result.kind === 'unrecognized') {
+      console.warn(`Ignoring unrecognized widget action: ${result.target}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const result = parseWidgetDeepLink(url);
+      if (result.kind === 'none') return;
+      widgetUrlEventQueued.current = true;
+
+      if (widgetNavigationReady.current) {
+        handleWidgetLink(result);
+      } else {
+        setInitialWidgetLink(result);
+      }
+    });
+
+    void Linking.getInitialURL()
+      .then((url) => {
+        if (active && !widgetNavigationReady.current && !widgetUrlEventQueued.current) {
+          setInitialWidgetLink(parseWidgetDeepLink(url));
+        }
+      })
+      .catch(() => {
+        if (active && !widgetNavigationReady.current && !widgetUrlEventQueued.current) {
+          setInitialWidgetLink({ kind: 'none' });
+        }
+      });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [handleWidgetLink]);
+
+  useEffect(() => {
+    if (!onboardingReady || widgetNavigationReady.current || initialWidgetLink === 'pending') {
+      return;
+    }
+
+    widgetNavigationReady.current = true;
+    handleWidgetLink(initialWidgetLink);
+  }, [handleWidgetLink, initialWidgetLink, onboardingReady]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -114,6 +175,24 @@ export default function RootLayout() {
 
   if (onboardingCompleted && disclaimerAccepted && (setupPath || disclaimerPath)) {
     return <Redirect href="/(tabs)" />;
+  }
+
+  if (initialWidgetLink === 'pending') {
+    return (
+      <ErrorBoundary>
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor,
+          }}
+        >
+          <ActivityIndicator size="small" color="#10b981" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+        </View>
+      </ErrorBoundary>
+    );
   }
 
   return (
