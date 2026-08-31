@@ -54,6 +54,10 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByText('Weight (kg)')).toBeVisible();
     await expect(page.getByText('Height (cm)')).toBeVisible();
+    await expect(
+      page.getByText('This choice is the largest source of maintenance-calorie uncertainty.')
+    ).toBeVisible();
+    await expect(page.getByText('Moderate exercise 3–5 days/week.')).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
@@ -79,7 +83,10 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
     await expect(page.getByText('Estimated daily target: 1905 kcal/day')).toBeVisible();
-    await expect(page.getByText(/This is an estimate, not medical advice/)).toBeVisible();
+    await expect(page.getByText(/Maintenance is a starting estimate/)).toBeVisible();
+    await expect(
+      page.getByText(/static short-term estimate, not a long-term weight forecast/)
+    ).toBeVisible();
     await expect(
       page.getByText(
         /BMR 1584 kcal\/day .* Maintenance 2455 kcal\/day .* Adjustment -550 kcal\/day/
@@ -103,6 +110,22 @@ test.describe('Calorie targets', () => {
         })
       )
       .toBe(2455);
+  });
+
+  test('keeps calculator safety guidance readable in dark theme', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
+
+    await expect(page.getByText(/study sample was ages 19–78/)).toBeVisible();
+    await expect(page.getByText(/largest source of maintenance-calorie uncertainty/)).toBeVisible();
+    await expect(page.getByText('Very hard daily training plus a physical job.')).toBeVisible();
+    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
+    await expect(page.getByText(/adults over 78 are not calculated/)).toBeVisible();
   });
 
   test('supports imperial body measurements when selected', async ({ page }) => {

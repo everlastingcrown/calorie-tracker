@@ -16,7 +16,7 @@ export {
 
 export const CALORIE_TARGET_CALCULATOR_DRAFT_KEY = 'calorieTargetCalculatorDraft';
 export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY = 'calorieTargetCalculatorDisclaimerVersion';
-export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION = '1';
+export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION = '2';
 
 interface PreferenceRow {
   value: string | null;

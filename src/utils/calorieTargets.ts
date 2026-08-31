@@ -206,7 +206,13 @@ export interface GoalTargetCalculatorInput {
 
 export const CALORIE_TARGET_GUARDRAILS = {
   minimumAge: 18,
-  maximumAge: 100,
+  derivationSampleMinimumAge: 19,
+  maximumAge: 78,
+  minimumWeightKg: 25,
+  maximumWeightKg: 454,
+  minimumHeightCm: 91.44,
+  maximumHeightCm: 274.32,
+  minimumBmiForWeightLoss: 18.5,
   maximumLossRateKgPerWeek: 2 / 2.2046226218,
   maximumGainRateKgPerWeek: (500 * 7) / 7700,
   minimumTargetCalories: 1000,
@@ -215,7 +221,10 @@ export const CALORIE_TARGET_GUARDRAILS = {
 export type TargetCalculatorError =
   | 'invalid_input'
   | 'age_out_of_range'
+  | 'anthropometric_out_of_range'
   | 'rate_out_of_range'
+  | 'weight_loss_below_healthy_bmi'
+  | 'calculation_out_of_range'
   | 'target_below_minimum';
 
 export type SafeTargetCalculatorResult =
@@ -297,8 +306,20 @@ export function calculateGoalTargetCalories(
 export function calculateSafeGoalTargetCalories(
   input: GoalTargetCalculatorInput
 ): SafeTargetCalculatorResult {
+  const rateIsValidWhenPresent =
+    input.rateKgPerWeek === undefined ||
+    (Number.isFinite(input.rateKgPerWeek) && input.rateKgPerWeek >= 0);
+  const inputKindsAreValid =
+    (input.sex === 'male' || input.sex === 'female') &&
+    Object.prototype.hasOwnProperty.call(ACTIVITY_MULTIPLIERS, input.activity) &&
+    (input.goal === 'maintain' || input.goal === 'lose' || input.goal === 'gain');
   const values = [input.weightKg, input.heightCm, input.age];
-  if (values.some((value) => !Number.isFinite(value) || value <= 0)) {
+  if (
+    values.some((value) => !Number.isFinite(value) || value <= 0) ||
+    !rateIsValidWhenPresent ||
+    !inputKindsAreValid ||
+    !Number.isInteger(input.age)
+  ) {
     return { result: null, error: 'invalid_input' };
   }
 
@@ -309,6 +330,15 @@ export function calculateSafeGoalTargetCalories(
     return { result: null, error: 'age_out_of_range' };
   }
 
+  if (
+    input.weightKg < CALORIE_TARGET_GUARDRAILS.minimumWeightKg ||
+    input.weightKg > CALORIE_TARGET_GUARDRAILS.maximumWeightKg ||
+    input.heightCm < CALORIE_TARGET_GUARDRAILS.minimumHeightCm ||
+    input.heightCm > CALORIE_TARGET_GUARDRAILS.maximumHeightCm
+  ) {
+    return { result: null, error: 'anthropometric_out_of_range' };
+  }
+
   if (input.goal !== 'maintain') {
     const maximumRate =
       input.goal === 'lose'
@@ -316,7 +346,6 @@ export function calculateSafeGoalTargetCalories(
         : CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek;
     if (
       input.rateKgPerWeek === undefined ||
-      !Number.isFinite(input.rateKgPerWeek) ||
       input.rateKgPerWeek <= 0 ||
       input.rateKgPerWeek > maximumRate
     ) {
@@ -324,7 +353,24 @@ export function calculateSafeGoalTargetCalories(
     }
   }
 
+  const heightM = input.heightCm / 100;
+  const bmi = input.weightKg / (heightM * heightM);
+  if (!Number.isFinite(bmi)) {
+    return { result: null, error: 'calculation_out_of_range' };
+  }
+  if (input.goal === 'lose' && bmi < CALORIE_TARGET_GUARDRAILS.minimumBmiForWeightLoss) {
+    return { result: null, error: 'weight_loss_below_healthy_bmi' };
+  }
+
   const result = calculateGoalTargetCalories(input);
+  if (
+    !Number.isFinite(result.bmr) ||
+    !Number.isFinite(result.tdee) ||
+    !Number.isFinite(result.dailyAdjustment) ||
+    !Number.isFinite(result.targetCalories)
+  ) {
+    return { result: null, error: 'calculation_out_of_range' };
+  }
   if (
     result.bmr <= 0 ||
     result.tdee <= 0 ||
