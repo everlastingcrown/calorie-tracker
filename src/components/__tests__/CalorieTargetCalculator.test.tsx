@@ -83,6 +83,8 @@ describe('CalorieTargetCalculator', () => {
     expect(text).toContain('competitive athletes');
     expect(text).toContain('metabolic disease');
     expect(text).toContain('eating-disorder risk');
+    expect(text).toContain('ages 19–78');
+    expect(text).toContain('adults over 78 are not calculated');
 
     findByAccessibilityLabel(
       calculator,
@@ -100,8 +102,25 @@ describe('CalorieTargetCalculator', () => {
 
     expect(text).toContain('Estimated daily target:');
     expect(text).toContain('2170 kcal');
-    expect(text).toContain('This is an estimate, not medical advice');
+    expect(text).toContain('Maintenance is a starting estimate');
+    expect(text).toContain('observed intake and weight trends');
+    expect(text).toContain('static short-term estimate');
+    expect(text).toContain('not a long-term weight forecast');
+    expect(text).toContain('largest source of maintenance-calorie uncertainty');
+    expect(text).toContain('Moderate exercise 3–5 days/week');
     expect(text).not.toContain('Recommended target');
+  });
+
+  it('flags age 18 as outside the equation derivation sample', () => {
+    mockDraft = { ...mockCreateDraft(), age: '18', goal: 'maintain' };
+    const calculator = CalorieTargetCalculator({});
+
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+    const result = CalorieTargetCalculator({});
+
+    expect(collectText(result).join(' ')).toContain(
+      "Age 18 falls outside the equation's 19–78 study sample"
+    );
   });
 
   it('does not render an extreme target below the calorie floor', () => {
@@ -109,11 +128,11 @@ describe('CalorieTargetCalculator', () => {
       ...mockCreateDraft(),
       metric: {
         ...mockCreateDraft().metric,
-        weight: '45',
-        heightCm: '145',
+        weight: '40',
+        heightCm: '140',
         weeklyRate: '0.9',
       },
-      age: '100',
+      age: '78',
       sex: 'female',
       activity: 'sedentary',
     };
@@ -126,6 +145,37 @@ describe('CalorieTargetCalculator', () => {
     expect(alert).toHaveBeenCalledWith(
       'Unable to calculate a safe estimate',
       expect.stringContaining('no target will be shown')
+    );
+  });
+
+  it('directs adults over 78 to qualified guidance without a result', () => {
+    mockDraft = { ...mockCreateDraft(), age: '79', goal: 'maintain' };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const calculator = CalorieTargetCalculator({});
+
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+
+    expect(mockResult).toBeNull();
+    expect(alert).toHaveBeenCalledWith(
+      'Unable to calculate a safe estimate',
+      expect.stringContaining('qualified healthcare professional')
+    );
+  });
+
+  it('rejects a weight-loss target below BMI 18.5', () => {
+    mockDraft = {
+      ...mockCreateDraft(),
+      metric: { ...mockCreateDraft().metric, weight: '45', heightCm: '170' },
+    };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const calculator = CalorieTargetCalculator({});
+
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+
+    expect(mockResult).toBeNull();
+    expect(alert).toHaveBeenCalledWith(
+      'Unable to calculate a safe estimate',
+      expect.stringContaining('BMI is below 18.5')
     );
   });
 });
