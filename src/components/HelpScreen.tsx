@@ -3,12 +3,7 @@ import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 
-export type HelpRoute =
-  | '/'
-  | '/history'
-  | '/settings'
-  | '/settings/data-sources'
-  | '/settings/diary-export';
+export type HelpRoute = '/' | '/history' | '/settings' | '/settings/data-sources';
 
 interface HelpScreenProps {
   onBack?: () => void;
@@ -163,10 +158,10 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         feature: 'csv-export',
-        title: 'Diary CSV export',
+        title: 'History CSV export',
         description:
-          'Export logged foods for a chosen date range as CSV when you want to review them in a spreadsheet.',
-        action: { label: 'Export diary CSV', route: '/settings/diary-export' },
+          'Export daily consumed, exercise, and net calories for all dates or a chosen range from History.',
+        action: { label: 'Open History export', route: '/history' },
       },
     ],
   },

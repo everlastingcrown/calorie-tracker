@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
@@ -44,7 +44,7 @@ import {
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
 } from '@/utils/trendChart';
-import { dateOffset, localDateString } from '@/utils/date';
+import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   buildPlanningPrompt,
   PLANNING_PROMPT_DETAIL_OPTIONS,
@@ -52,6 +52,7 @@ import {
 } from '@/utils/planningPrompt';
 
 type TrendPeriod = 'week' | 'month';
+type ExportScope = 'all' | 'range';
 
 const PERIOD_OPTIONS: { value: TrendPeriod; label: string }[] = [
   { value: 'week', label: 'Week' },
@@ -251,6 +252,10 @@ export default function HistoryScreen() {
   const [calendarAnchor, setCalendarAnchor] = useState(today);
   const [weekAnchor, setWeekAnchor] = useState(today);
   const [showPlanningPrompt, setShowPlanningPrompt] = useState(false);
+  const [showExportOptions, setShowExportOptions] = useState(false);
+  const [exportScope, setExportScope] = useState<ExportScope>('all');
+  const [exportStartDate, setExportStartDate] = useState(dateOffset(today, -29));
+  const [exportEndDate, setExportEndDate] = useState(today);
   const [copyConfirmation, setCopyConfirmation] = useState<string | null>(null);
   const { historyEntries, historyNutritionTotals, loadHistoryData, getEntriesByDateRange } =
     useDiaryStore();
@@ -429,19 +434,40 @@ export default function HistoryScreen() {
   const blankPrefix = new Date(`${monthDates[0]}T00:00:00`).getDay();
 
   const exportCsv = useCallback(async () => {
-    const csv = buildHistoryCsv(historyTotals);
-    const filename = `calorie-history-${today}.csv`;
-
-    if (Platform.OS === 'web') {
-      downloadWebCsv(csv, filename);
+    if (
+      exportScope === 'range' &&
+      (!isValidLocalDateString(exportStartDate) ||
+        !isValidLocalDateString(exportEndDate) ||
+        exportStartDate > exportEndDate)
+    ) {
+      Alert.alert(
+        'Check date range',
+        'Enter valid dates in YYYY-MM-DD format, with start before end.'
+      );
       return;
     }
 
-    const exportFile = new File(Paths.cache, filename);
+    const totals =
+      exportScope === 'all'
+        ? historyTotals
+        : historyTotals.filter(({ date }) => date >= exportStartDate && date <= exportEndDate);
+    const csv = buildHistoryCsv(totals);
+    const filename =
+      exportScope === 'all'
+        ? `calorie-history-${today}.csv`
+        : `calorie-history-${exportStartDate}-to-${exportEndDate}.csv`;
+    let exportFile: File | null = null;
+
     try {
+      if (Platform.OS === 'web') {
+        downloadWebCsv(csv, filename);
+        setShowExportOptions(false);
+        return;
+      }
+
+      exportFile = new File(Paths.cache, filename);
       exportFile.write(csv);
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
+      if (!(await Sharing.isAvailableAsync())) {
         Alert.alert('Export failed', 'File sharing is not available on this device.');
         return;
       }
@@ -450,16 +476,17 @@ export default function HistoryScreen() {
         dialogTitle: 'Export calorie history',
         UTI: 'public.comma-separated-values-text',
       });
+      setShowExportOptions(false);
     } catch {
       Alert.alert('Export failed', 'Unable to export history. Please try again.');
     } finally {
       try {
-        exportFile.delete();
+        exportFile?.delete();
       } catch {
         // best-effort cleanup
       }
     }
-  }, [historyTotals, today]);
+  }, [exportEndDate, exportScope, exportStartDate, historyTotals, today]);
 
   const copyPlanningPrompt = useCallback(
     async (detail: PlanningPromptDetail) => {
@@ -524,11 +551,98 @@ export default function HistoryScreen() {
             accessibilityRole="button"
             accessibilityLabel="Export history as CSV"
             className="rounded bg-emerald-600 px-4 py-3"
-            onPress={exportCsv}
+            onPress={() => setShowExportOptions((visible) => !visible)}
           >
             <Text className="font-semibold text-white">Export CSV</Text>
           </Pressable>
         </View>
+
+        {showExportOptions ? (
+          <View className="mb-4 rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+              Export calorie history
+            </Text>
+            <Text className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Download daily consumed, exercise, and net calories for a spreadsheet.
+            </Text>
+            <View className="mt-4 flex-row rounded-xl border border-gray-200 bg-gray-100 p-1 dark:border-gray-600 dark:bg-gray-700">
+              {(
+                [
+                  ['all', 'All data'],
+                  ['range', 'Date range'],
+                ] as const
+              ).map(([value, label]) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: exportScope === value }}
+                  className={`flex-1 rounded-lg px-3 py-3 ${exportScope === value ? 'bg-emerald-600' : ''}`}
+                  onPress={() => setExportScope(value)}
+                >
+                  <Text
+                    className={`text-center font-semibold ${exportScope === value ? 'text-white' : 'text-gray-700 dark:text-gray-200'}`}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {exportScope === 'range' ? (
+              <View className="mt-4 gap-4">
+                <View>
+                  <Text className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                    Start date
+                  </Text>
+                  <TextInput
+                    accessibilityLabel="CSV export start date"
+                    autoCapitalize="none"
+                    className="rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-50"
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
+                    value={exportStartDate}
+                    onChangeText={setExportStartDate}
+                  />
+                </View>
+                <View>
+                  <Text className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                    End date
+                  </Text>
+                  <TextInput
+                    accessibilityLabel="CSV export end date"
+                    autoCapitalize="none"
+                    className="rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-50"
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
+                    value={exportEndDate}
+                    onChangeText={setExportEndDate}
+                  />
+                </View>
+              </View>
+            ) : null}
+
+            <View className="mt-4 flex-row gap-3">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel CSV export"
+                className="flex-1 rounded border border-gray-300 px-4 py-3 dark:border-gray-600"
+                onPress={() => setShowExportOptions(false)}
+              >
+                <Text className="text-center font-semibold text-gray-700 dark:text-gray-200">
+                  Cancel
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Download calorie history CSV"
+                className="flex-1 rounded bg-emerald-600 px-4 py-3"
+                onPress={exportCsv}
+              >
+                <Text className="text-center font-semibold text-white">Download CSV</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         {copyConfirmation ? (
           <View

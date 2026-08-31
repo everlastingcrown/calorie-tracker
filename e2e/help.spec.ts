@@ -30,7 +30,7 @@ const helpCoverage = [
   {
     id: 'sync-data',
     category: 'Sync & data',
-    features: ['Health Connect', 'Cloud sync', 'Manual backup and restore', 'Diary CSV export'],
+    features: ['Health Connect', 'Cloud sync', 'Manual backup and restore', 'History CSV export'],
   },
   {
     id: 'settings-privacy',

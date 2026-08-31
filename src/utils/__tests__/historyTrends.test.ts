@@ -343,15 +343,48 @@ describe('historyTrends', () => {
     ).toMatchObject({ averageCalories: 0, loggedDays: 1 });
   });
 
-  it('exports daily totals as CSV', () => {
+  it('exports daily totals as spreadsheet-compatible CSV', () => {
     expect(
       buildHistoryCsv([
         { date: '2026-04-07', consumedCalories: 450, burnedCalories: 100, calories: 350 },
         { date: '2026-04-08', consumedCalories: 0, burnedCalories: 210, calories: -210 },
       ])
     ).toBe(
-      'Date,Consumed Calories,Exercise Calories Burned,Net Calories\n2026-04-07,450,100,350\n2026-04-08,0,210,-210\n'
+      'Date,Consumed Calories,Exercise Calories Burned,Net Calories\r\n' +
+        '2026-04-07,450,100,350\r\n' +
+        '2026-04-08,0,210,-210\r\n'
     );
+  });
+
+  it('uses locale-aware decimal and field separators', () => {
+    expect(
+      buildHistoryCsv(
+        [
+          {
+            date: '2026-04-07',
+            consumedCalories: 1234.5,
+            burnedCalories: 10.25,
+            calories: 1224.25,
+          },
+        ],
+        'de-DE'
+      )
+    ).toBe(
+      'Date;Consumed Calories;Exercise Calories Burned;Net Calories\r\n' +
+        '2026-04-07;1234,5;10,25;1224,25\r\n'
+    );
+  });
+
+  it('exports an empty selection safely and protects spreadsheet formulas', () => {
+    expect(buildHistoryCsv([], 'en-US')).toBe(
+      'Date,Consumed Calories,Exercise Calories Burned,Net Calories\r\n'
+    );
+    expect(
+      buildHistoryCsv(
+        [{ date: '=2+2', consumedCalories: 1, burnedCalories: 0, calories: 1 }],
+        'en-US'
+      )
+    ).toContain("'=2+2,1,0,1");
   });
 
   it('summarizes weekly nutrition from diary entries and foods only', () => {

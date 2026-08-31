@@ -23,7 +23,7 @@ Audit completed for [FIT-1227](/FIT/issues/FIT-1227) against the routes, setting
 - Eat Again quantity/meal confirmation and diary visibility controls
 - Target calculator, percentage macro targets, unknown-macro handling, trend planning prompt
 - Health Connect source selection, manual sync, Google Drive conflict behavior, optional OneDrive
-- Diary CSV export, automatic meal type ranges, reminders, Android widget, and connection revocation
+- History CSV export, automatic meal type ranges, reminders, Android widget, and connection revocation
 
 ## Result
 

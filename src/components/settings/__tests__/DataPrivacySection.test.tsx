@@ -19,12 +19,13 @@ describe('Settings backup and deletion sections', () => {
     const deletion = DiaryDataSection({
       ...styles,
       onClearDiaryData: jest.fn(),
-      onDiaryExport: jest.fn(),
     });
 
     expect(collectText(backup).join(' ')).toContain('Sync & backup File backup');
     expect(collectText(backup).join(' ')).not.toContain('Clear all diary data');
     expect(collectText(deletion).join(' ')).toContain('Delete data Diary data');
+    expect(collectText(deletion).join(' ')).toContain('CSV export is available from History');
+    expect(collectText(deletion).join(' ')).not.toContain('Export food diary as CSV');
   });
 });
 

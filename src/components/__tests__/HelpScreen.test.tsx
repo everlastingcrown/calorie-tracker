@@ -60,13 +60,7 @@ describe('HelpScreen', () => {
     );
 
     expect(routes).toEqual(
-      expect.arrayContaining([
-        '/',
-        '/history',
-        '/settings',
-        '/settings/data-sources',
-        '/settings/diary-export',
-      ])
+      expect.arrayContaining(['/', '/history', '/settings', '/settings/data-sources'])
     );
   });
 });
