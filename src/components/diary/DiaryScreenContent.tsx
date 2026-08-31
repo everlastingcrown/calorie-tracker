@@ -32,6 +32,7 @@ import {
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
+import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
@@ -43,6 +44,7 @@ import { useMealComboStore } from '@/stores/mealComboStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { useAddFoodTooltipStore } from '@/stores/addFoodTooltipStore';
+import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
 import {
   energyUnitLabel,
   formatEnergy,
@@ -269,6 +271,9 @@ export function DiaryScreenContent() {
   const addFoodTooltipHydrated = useAddFoodTooltipStore((state) => state.hydrated);
   const loadAddFoodTooltipStatus = useAddFoodTooltipStore((state) => state.loadDismissedStatus);
   const dismissAddFoodTooltip = useAddFoodTooltipStore((state) => state.dismiss);
+  const foodLongPressHintDismissed = useFoodLongPressHintStore((state) => state.dismissed);
+  const foodLongPressHintHydrated = useFoodLongPressHintStore((state) => state.hydrated);
+  const dismissFoodLongPressHint = useFoodLongPressHintStore((state) => state.dismiss);
 
   const quickAddLabelRef = useRef<TextInput>(null);
 
@@ -556,6 +561,10 @@ export function DiaryScreenContent() {
   );
   const favoriteFoodIdSet = useMemo(() => new Set(favoriteFoodIds), [favoriteFoodIds]);
 
+  function handleFoodLongPress(action: () => void): void {
+    void dismissFoodLongPressHint();
+    action();
+  }
   const enrichedEntries = useMemo<EnrichedEntryWithMacros[]>(() => {
     return entries
       .map((entry) => {
@@ -1412,7 +1421,11 @@ export function DiaryScreenContent() {
         key={food.id}
         onPress={() => selectLibraryFood(food)}
         onLongPress={() =>
-          setRevealedLibrarySourceFoodId((revealedId) => (revealedId === food.id ? null : food.id))
+          handleFoodLongPress(() =>
+            setRevealedLibrarySourceFoodId((revealedId) =>
+              revealedId === food.id ? null : food.id
+            )
+          )
         }
         delayLongPress={350}
         className={`flex-row items-center px-4 py-1.5${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
@@ -2583,6 +2596,14 @@ export function DiaryScreenContent() {
           keyboardShouldPersistTaps="handled"
           testID="diary-scroll-view"
         >
+          <FoodLongPressHintBanner
+            visible={
+              foodLongPressHintHydrated &&
+              !foodLongPressHintDismissed &&
+              (enrichedEntries.length > 0 || quickAddFoods.length > 0)
+            }
+            onDismiss={() => void dismissFoodLongPressHint()}
+          />
           {diaryLoading && (
             <View className="py-4 items-center">
               <ActivityIndicator size="small" color="#10b981" />
@@ -2725,7 +2746,9 @@ export function DiaryScreenContent() {
                         >
                           <TouchableOpacity
                             onPress={() => handleQuickAddFood(food)}
-                            onLongPress={() => setRevealedQuickAddFood(food)}
+                            onLongPress={() =>
+                              handleFoodLongPress(() => setRevealedQuickAddFood(food))
+                            }
                             className="px-3 py-1.5"
                             style={{ flexShrink: 1 }}
                             activeOpacity={0.6}
@@ -2957,8 +2980,10 @@ export function DiaryScreenContent() {
                               className="flex-1 flex-row items-center"
                               onPress={() => openEditModal(e)}
                               onLongPress={() =>
-                                setRevealedDiaryEntryId((revealedId) =>
-                                  revealedId === e.id ? null : e.id
+                                handleFoodLongPress(() =>
+                                  setRevealedDiaryEntryId((revealedId) =>
+                                    revealedId === e.id ? null : e.id
+                                  )
                                 )
                               }
                               delayLongPress={350}

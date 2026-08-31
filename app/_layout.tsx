@@ -17,6 +17,7 @@ import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useThemePreferenceSync } from '@/hooks/useThemePreferenceSync';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
 import {
   parseWidgetDeepLink,
   widgetActionRoute,
@@ -36,6 +37,9 @@ export default function RootLayout() {
   useThemePreferenceSync(themePreference);
   const pathname = usePathname();
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
+  const loadFoodLongPressHintStatus = useFoodLongPressHintStore(
+    (state) => state.loadDismissedStatus
+  );
   const {
     completed: onboardingCompleted,
     disclaimerAccepted,
@@ -107,11 +111,12 @@ export default function RootLayout() {
       void cleanupAbandonedBrandedFoodDatabaseDownloads();
     }
     loadPreferences();
+    void loadFoodLongPressHintStatus();
     loadOnboardingStatus();
     void synchronizeFoodSeedVersion().catch(() => {
       // The bundled seed remains the known-good offline fallback. Settings exposes retry/errors.
     });
-  }, [loadOnboardingStatus, loadPreferences]);
+  }, [loadFoodLongPressHintStatus, loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
 
