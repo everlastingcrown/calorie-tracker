@@ -20,11 +20,13 @@ import {
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
+import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
+import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
 import {
   energyUnitLabel,
   formatEnergy,
@@ -328,6 +330,9 @@ export default function SearchScreen() {
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
   const mealTypeTimeBuckets = usePreferencesStore((state) => state.preferences.mealTypeTimeBuckets);
+  const foodLongPressHintDismissed = useFoodLongPressHintStore((state) => state.dismissed);
+  const foodLongPressHintHydrated = useFoodLongPressHintStore((state) => state.hydrated);
+  const dismissFoodLongPressHint = useFoodLongPressHintStore((state) => state.dismiss);
 
   const [query, setQuery] = useState('');
   const [foodResultLimit, setFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
@@ -409,6 +414,13 @@ export default function SearchScreen() {
     searchSections.reduce((sum, section) => sum + section.foods.length, 0);
   const showSearchEmptyState = hasSearchQuery && resultCount === 0;
 
+  const hasLongPressableSearchResult =
+    hasSearchQuery && searchSections.some((section) => section.foods.length > 0);
+
+  function revealFoodSource(food: Food): void {
+    void dismissFoodLongPressHint();
+    setRevealedSourceFoodId((revealedId) => (revealedId === food.id ? null : food.id));
+  }
   function openAddForm() {
     setEditingFood(null);
     setFoodForm(emptyForm);
@@ -661,6 +673,12 @@ export default function SearchScreen() {
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
       >
+        <FoodLongPressHintBanner
+          visible={
+            foodLongPressHintHydrated && !foodLongPressHintDismissed && hasLongPressableSearchResult
+          }
+          onDismiss={() => void dismissFoodLongPressHint()}
+        />
         {libraryLoadError && (
           <View className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
             <Text className="text-amber-700 text-sm font-semibold mb-2">
@@ -787,11 +805,7 @@ export default function SearchScreen() {
                             isLast={idx === visibleFoods.length - 1}
                             alreadySaved={!!findSavedFoodMatch(food, foods)}
                             showSource={revealedSourceFoodId === food.id}
-                            onRevealSource={(foodToReveal) =>
-                              setRevealedSourceFoodId((revealedId) =>
-                                revealedId === foodToReveal.id ? null : foodToReveal.id
-                              )
-                            }
+                            onRevealSource={revealFoodSource}
                             onImport={handleImportSourceFood}
                             onDismissRecent={
                               section.sourceId === 'recent-foods' ? dismissRecentFood : undefined
