@@ -342,6 +342,13 @@ export function DiaryScreenContent() {
   const [editFoodId, setEditFoodId] = useState<string | null>(null);
   const [selectedEditFood, setSelectedEditFood] = useState<Food | null>(null);
   const [editSuggestionReferenceFood, setEditSuggestionReferenceFood] = useState<Food | null>(null);
+  const originalEditServing = useRef<{
+    foodId: string;
+    quantity: string;
+    unit: ServingUnit;
+    optionKey: string;
+    gramsPerUnit: number | null;
+  } | null>(null);
   const [editFoodQuery, setEditFoodQuery] = useState('');
   const [debouncedEditFoodQuery, setDebouncedEditFoodQuery] = useState('');
   const [form, setForm] = useState<AddForm>({
@@ -1788,6 +1795,8 @@ export function DiaryScreenContent() {
   function openEditModal(entry: DiaryEntry) {
     const food = foodMap.get(entry.foodId);
     const servingUnit = entry.servingUnit ?? 'g';
+    const servingQuantity =
+      entry.servingQuantity != null ? entry.servingQuantity.toString() : entry.quantityG.toString();
     const gramsPerUnit =
       entry.servingQuantity != null && entry.servingQuantity > 0
         ? entry.quantityG / entry.servingQuantity
@@ -1799,18 +1808,24 @@ export function DiaryScreenContent() {
           gramsPerUnit == null ||
           Math.abs(option.gramsPerUnit - gramsPerUnit) < 0.001)
     );
+    const servingOptionKey = servingOption?.key ?? servingUnit;
 
     setEditingEntry(entry);
-    setEditQuantity(
-      entry.servingQuantity != null ? entry.servingQuantity.toString() : entry.quantityG.toString()
-    );
+    setEditQuantity(servingQuantity);
     setEditUnit(servingUnit);
-    setEditServingOptionKey(servingOption?.key ?? servingUnit);
+    setEditServingOptionKey(servingOptionKey);
     setEditServingGramsPerUnit(servingOption?.gramsPerUnit ?? null);
     setEditMealType(entry.mealType);
     setEditFoodId(entry.foodId);
     setSelectedEditFood(food ?? null);
     setEditSuggestionReferenceFood(food ?? null);
+    originalEditServing.current = {
+      foodId: entry.foodId,
+      quantity: servingQuantity,
+      unit: servingUnit,
+      optionKey: servingOptionKey,
+      gramsPerUnit: servingOption?.gramsPerUnit ?? null,
+    };
     setEditFoodQuery('');
     setDebouncedEditFoodQuery('');
   }
@@ -1820,6 +1835,7 @@ export function DiaryScreenContent() {
     setEditFoodId(null);
     setSelectedEditFood(null);
     setEditSuggestionReferenceFood(null);
+    originalEditServing.current = null;
     setEditFoodQuery('');
     setDebouncedEditFoodQuery('');
   }
@@ -4411,6 +4427,14 @@ export function DiaryScreenContent() {
                       setSelectedEditFood(food);
                       setEditFoodQuery('');
                       setDebouncedEditFoodQuery('');
+                      const originalServing = originalEditServing.current;
+                      if (originalServing?.foodId === food.id) {
+                        setEditUnit(originalServing.unit);
+                        setEditServingOptionKey(originalServing.optionKey);
+                        setEditServingGramsPerUnit(originalServing.gramsPerUnit);
+                        setEditQuantity(originalServing.quantity);
+                        return;
+                      }
                       const servingOptions = availableServingUnitOptions(food);
                       const servingOption =
                         servingOptions.find(
