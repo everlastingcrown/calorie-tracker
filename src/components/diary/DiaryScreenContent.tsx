@@ -323,7 +323,6 @@ export function DiaryScreenContent() {
   );
   const savedMealsCollapsed = collapsedDiarySections.includes('saved_meals');
   const quickAddFoodsCollapsed = collapsedDiarySections.includes('quick_add_foods');
-  const savedMealsVisible = !hiddenDiarySections.includes('saved_meals');
   const quickAddVisible = !hiddenDiarySections.includes('quick_add_foods');
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
@@ -1248,7 +1247,6 @@ export function DiaryScreenContent() {
       if (quickAddVisible) openQuickAddModal();
     },
     openTemplatesModal: () => {
-      if (!savedMealsVisible) return;
       setTemplateTargetMealType(null);
       setMealCombosStep('list');
       setShowMealCombosModal(true);
@@ -3077,7 +3075,7 @@ export function DiaryScreenContent() {
                         </Text>
                       </TouchableOpacity>
                     )}
-                    {savedMealsVisible && mealEntries.length > 0 && (
+                    {mealEntries.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
                           setOpenMealActionMenu(null);
@@ -3092,21 +3090,19 @@ export function DiaryScreenContent() {
                         </Text>
                       </TouchableOpacity>
                     )}
-                    {savedMealsVisible && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setOpenMealActionMenu(null);
-                          openTemplatesForMeal(mealType);
-                        }}
-                        className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
-                        accessibilityRole="button"
-                        accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
-                      >
-                        <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
-                          Templates
-                        </Text>
-                      </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                      onPress={() => {
+                        setOpenMealActionMenu(null);
+                        openTemplatesForMeal(mealType);
+                      }}
+                      className="px-3 py-2.5 border-t border-gray-100 dark:border-gray-700"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${MEAL_LABELS[mealType]} templates`}
+                    >
+                      <Text className="text-sm text-gray-700 dark:text-gray-200 font-medium">
+                        Templates
+                      </Text>
+                    </TouchableOpacity>
                     {recentGroupsForType.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
@@ -3364,34 +3360,32 @@ export function DiaryScreenContent() {
             </Text>
           </TouchableOpacity>
 
-          {savedMealsVisible && (
-            <TouchableOpacity
-              onPress={() => handleAddRadialOptionPress('templates')}
-              accessibilityLabel="Templates"
-              accessibilityRole="button"
-              testID="add-radial-templates"
-              className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
-                addRadialActiveAction === 'templates'
-                  ? 'bg-violet-500 border-violet-500'
-                  : 'bg-white dark:bg-gray-800 border-violet-500'
-              }`}
-              style={{
-                right: ADD_RADIAL_OPTIONS.templates.right,
-                bottom: ADD_RADIAL_OPTIONS.templates.bottom,
-                elevation: 7,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 },
-                shadowOpacity: 0.18,
-                shadowRadius: 5,
-              }}
-            >
-              <Ionicons
-                name="albums-outline"
-                size={25}
-                color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
-              />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            onPress={() => handleAddRadialOptionPress('templates')}
+            accessibilityLabel="Templates"
+            accessibilityRole="button"
+            testID="add-radial-templates"
+            className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
+              addRadialActiveAction === 'templates'
+                ? 'bg-violet-500 border-violet-500'
+                : 'bg-white dark:bg-gray-800 border-violet-500'
+            }`}
+            style={{
+              right: ADD_RADIAL_OPTIONS.templates.right,
+              bottom: ADD_RADIAL_OPTIONS.templates.bottom,
+              elevation: 7,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.18,
+              shadowRadius: 5,
+            }}
+          >
+            <Ionicons
+              name="albums-outline"
+              size={25}
+              color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
+            />
+          </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => handleAddRadialOptionPress('exercise')}
