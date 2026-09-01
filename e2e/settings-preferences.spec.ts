@@ -377,12 +377,24 @@ test.describe('Settings preferences', () => {
     await page.mouse.down();
     await page.waitForTimeout(450);
     await expect(page.getByRole('button', { name: /^quick add calories$/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^templates$/i })).toHaveCount(0);
+    const radialTemplates = page.getByRole('button', { name: /^templates$/i });
+    await expect(radialTemplates).toBeVisible();
+    const radialTemplatesBox = await radialTemplates.boundingBox();
+    expect(radialTemplatesBox).not.toBeNull();
+    await page.mouse.move(
+      radialTemplatesBox!.x + radialTemplatesBox!.width / 2,
+      radialTemplatesBox!.y + radialTemplatesBox!.height / 2
+    );
     await page.mouse.up();
+    await expect(page.getByRole('dialog').getByText('Saved Meals', { exact: true })).toBeVisible();
+    await page.getByRole('dialog').getByText('Close', { exact: true }).click();
 
     await page.getByLabel('More actions for Breakfast').click();
     await expect(page.getByLabel('Quick add calories to Breakfast')).toHaveCount(0);
-    await expect(page.getByLabel('Breakfast templates')).toHaveCount(0);
+    await expect(page.getByLabel('Breakfast templates')).toBeVisible();
+    await page.getByLabel('Breakfast templates').click();
+    await expect(page.getByRole('dialog').getByText('Breakfast Templates')).toBeVisible();
+    await page.getByRole('dialog').getByText('Close', { exact: true }).click();
     await page.reload();
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
     await expect(page.getByTestId('exercise-section')).toHaveCount(0);
