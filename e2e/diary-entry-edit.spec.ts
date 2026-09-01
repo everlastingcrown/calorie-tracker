@@ -359,6 +359,85 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByText('3 × 1 bar (45 g) = 540 kcal')).toBeVisible();
   });
 
+  test('restores the original serving after viewing another food suggestion', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const originalFood = {
+        id: 'edit-original-serving-food',
+        name: 'Original Serving Protein Bar',
+        caloriesPer100g: 400,
+        proteinPer100g: 20,
+        carbsPer100g: 40,
+        fatPer100g: 12,
+        servingSizeG: 50,
+        servingQuantity: 1,
+        servingUnit: 'serving',
+        servingDescription: '1 original bar (50 g)',
+        servingWeightsG: { serving: 50 },
+        barcode: null,
+        source: 'branded_database',
+        countryCode: 'US',
+        createdAt,
+      };
+      const suggestionFood = {
+        ...originalFood,
+        id: 'edit-alternative-serving-food',
+        name: 'Alternative Serving Protein Bar',
+        servingSizeG: null,
+        servingQuantity: null,
+        servingUnit: null,
+        servingDescription: null,
+        servingWeightsG: null,
+      };
+
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([originalFood, suggestionFood])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'edit-original-serving-entry',
+            foodId: originalFood.id,
+            date: localDate,
+            mealType: 'snack',
+            quantityG: 125,
+            servingQuantity: 2.5,
+            servingUnit: 'serving',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page
+      .getByRole('button', { name: /edit original serving protein bar diary entry/i })
+      .click();
+
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('2.5');
+    await expect(
+      page.getByRole('button', { name: /edit quantity unit 1 original bar \(50 g\).*selected/i })
+    ).toBeVisible();
+
+    await page
+      .getByRole('textbox', { name: /edit food search/i })
+      .fill('Alternative Serving Protein Bar');
+    await page.getByRole('button', { name: /use alternative serving protein bar/i }).click();
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('100');
+
+    await page.getByRole('button', { name: /use original serving protein bar/i }).click();
+
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('2.5');
+    await expect(
+      page.getByRole('button', { name: /edit quantity unit 1 original bar \(50 g\).*selected/i })
+    ).toBeVisible();
+    await expect(page.getByText('2.5 × 1 original bar (50 g) = 500 kcal')).toBeVisible();
+  });
+
   test('selects and restores one source serving when multiple servings share a unit', async ({
     page,
   }) => {
