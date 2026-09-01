@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
+import { useBurnStore } from '@/stores/burnStore';
 import { createTargetStorage } from '@/stores/storageRepositories';
 import type { Target } from '@/types';
 
@@ -7,6 +8,7 @@ interface TargetsState {
   currentTarget: Target | null;
   currentTargetDate: string | null;
   hasAnyTarget: boolean;
+  targetRevision: number;
   targetCache: Record<string, Target | null>;
   loadCurrentTarget: (date: string) => void;
   prefetchCurrentTarget: (date: string) => void;
@@ -28,6 +30,7 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
   currentTarget: null,
   currentTargetDate: null,
   hasAnyTarget: false,
+  targetRevision: 0,
   targetCache: {},
   loadCurrentTarget: (date) => {
     const cachedTarget = get().targetCache[date];
@@ -52,12 +55,15 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
   saveTarget: (target) => {
     targetStorage.save(target);
     refreshAndroidCalorieWidget();
+    useBurnStore.getState().refreshAfterExternalMutation();
     const currentTargetDate = get().currentTargetDate ?? target.effectiveFrom;
-    set({
+    set((state) => ({
       currentTarget: findCurrentTarget(currentTargetDate),
       currentTargetDate,
       hasAnyTarget: true,
       targetCache: {},
-    });
+      targetRevision: state.targetRevision + 1,
+      getTargetForDate: (date) => findCurrentTarget(date),
+    }));
   },
 }));

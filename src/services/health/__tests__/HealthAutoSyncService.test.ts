@@ -17,6 +17,18 @@ jest.mock('@/stores/burnStore', () => ({
   },
 }));
 
+jest.mock('@/services/widget/CalorieWidget', () => ({
+  refreshAndroidCalorieWidget: jest.fn(),
+}));
+
+jest.mock('@/stores/storageRepositories', () => ({
+  createTargetStorage: jest.fn(() => ({
+    save: jest.fn(),
+    findCurrent: jest.fn(() => null),
+    hasAny: jest.fn(() => false),
+  })),
+}));
+
 const mockLoadPreferences = jest.fn();
 const mockPreferences = { preferredHealthSource: null as string | null };
 jest.mock('@/stores/preferencesStore', () => ({
@@ -35,6 +47,7 @@ jest.mock('../index', () => ({
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import { useBurnStore } from '@/stores/burnStore';
+import { useTargetsStore } from '@/stores/targetsStore';
 import {
   HEALTH_APP_OPEN_DEBOUNCE_MS,
   HEALTH_AUTO_SYNC_INTERVAL_MS,
@@ -63,6 +76,7 @@ describe('HealthAutoSyncService', () => {
     (useBurnStore.getState as jest.Mock).mockReturnValue({
       importHealthReadings: jest.fn(() => ({ id: 'health-health-connect-2026-06-02' })),
     });
+    useTargetsStore.setState({ targetRevision: 0 });
   });
 
   afterEach(() => {
@@ -288,6 +302,20 @@ describe('HealthAutoSyncService', () => {
 
     jest.advanceTimersByTime(HEALTH_AUTO_SYNC_INTERVAL_MS);
     expect(sync).toHaveBeenNthCalledWith(3);
+    stop();
+  });
+
+  it('forces Health Connect re-projection when the calorie target changes', () => {
+    const sync = jest
+      .spyOn(HealthAutoSyncService.prototype, 'syncConnectedHealthApps')
+      .mockResolvedValue({ skipped: false, results: [] });
+
+    const stop = startHealthAutoSync();
+    sync.mockClear();
+    useTargetsStore.setState((state) => ({ targetRevision: state.targetRevision + 1 }));
+
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledWith({ force: true });
     stop();
   });
 });

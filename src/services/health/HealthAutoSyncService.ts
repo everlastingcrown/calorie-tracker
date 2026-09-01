@@ -2,6 +2,7 @@ import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import { useTargetsStore } from '@/stores/targetsStore';
 import { localDateString } from '@/utils/date';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
@@ -163,9 +164,15 @@ export function startHealthAutoSync(): () => void {
       void syncOnOpen();
     }
   });
+  const unsubscribeTargetChanges = useTargetsStore.subscribe((state, previousState) => {
+    if (state.targetRevision !== previousState.targetRevision) {
+      void service.syncConnectedHealthApps({ force: true });
+    }
+  });
 
   return () => {
     clearInterval(intervalId);
     subscription.remove();
+    unsubscribeTargetChanges();
   };
 }

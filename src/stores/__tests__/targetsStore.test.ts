@@ -66,6 +66,13 @@ jest.mock('@/services/widget/CalorieWidget', () => ({
   refreshAndroidCalorieWidget: jest.fn(),
 }));
 
+const mockRefreshBurnData = jest.fn();
+jest.mock('@/stores/burnStore', () => ({
+  useBurnStore: {
+    getState: jest.fn(() => ({ refreshAfterExternalMutation: mockRefreshBurnData })),
+  },
+}));
+
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 import { clearWebTargetsForTests, saveWebTarget } from '../webTargets';
 import { useTargetsStore } from '../targetsStore';
@@ -97,6 +104,7 @@ describe('targetsStore web persistence', () => {
       currentTargetDate: null,
       hasAnyTarget: false,
       targetCache: {},
+      targetRevision: 0,
     });
   });
 
@@ -121,6 +129,28 @@ describe('targetsStore web persistence', () => {
     useTargetsStore.getState().saveTarget(target('today', '2026-05-01', 2400));
 
     expect(useTargetsStore.getState().currentTarget).toEqual(target('past', '2026-04-01', 1900));
+  });
+
+  it('signals every consumer and refreshes target-derived burn totals after saving', () => {
+    const firstConsumer = jest.fn();
+    const secondConsumer = jest.fn();
+    const unsubscribeFirst = useTargetsStore.subscribe((state, previousState) => {
+      if (state.targetRevision !== previousState.targetRevision) firstConsumer(state.currentTarget);
+    });
+    const unsubscribeSecond = useTargetsStore.subscribe((state, previousState) => {
+      if (state.targetRevision !== previousState.targetRevision)
+        secondConsumer(state.currentTarget);
+    });
+
+    const updated = target('updated', '2026-05-01', 2400);
+    useTargetsStore.getState().saveTarget(updated);
+
+    expect(useTargetsStore.getState().targetRevision).toBe(1);
+    expect(mockRefreshBurnData).toHaveBeenCalledTimes(1);
+    expect(firstConsumer).toHaveBeenCalledWith(updated);
+    expect(secondConsumer).toHaveBeenCalledWith(updated);
+    unsubscribeFirst();
+    unsubscribeSecond();
   });
 
   it('tracks whether any target exists for first-run setup gating', () => {
