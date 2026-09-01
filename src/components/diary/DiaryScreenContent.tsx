@@ -4505,49 +4505,6 @@ export function DiaryScreenContent() {
                     <TouchableOpacity
                       key={key}
                       onPress={() => {
-                        setEditQuantity((quantity) => {
-                          if (
-                            editServingGramsPerUnit == null &&
-                            gramsPerUnit == null &&
-                            editUnit !== unit
-                          ) {
-                            return convertServingQuantityInputForUnit({
-                              food: editFood,
-                              quantity,
-                              unit: editUnit,
-                              nextUnit: unit,
-                            });
-                          }
-                          const parsedQuantity = parseFloat(quantity);
-                          if (isNaN(parsedQuantity) || parsedQuantity <= 0) {
-                            return formatServingQuantity(
-                              defaultServingQuantityForUnit(editFood, unit)
-                            );
-                          }
-                          const quantityG =
-                            editServingGramsPerUnit != null
-                              ? parsedQuantity * editServingGramsPerUnit
-                              : servingQuantityToGrams({
-                                  foodName: editFood.name,
-                                  quantity: parsedQuantity,
-                                  unit: editUnit,
-                                  servingSizeG: editFood.servingSizeG,
-                                  servingUnit: editFood.servingUnit,
-                                  servingWeightsG: editFood.servingWeightsG,
-                                });
-                          return formatServingQuantity(
-                            gramsPerUnit != null
-                              ? quantityG / gramsPerUnit
-                              : servingQuantityFromGrams({
-                                  foodName: editFood.name,
-                                  quantityG,
-                                  unit,
-                                  servingSizeG: editFood.servingSizeG,
-                                  servingUnit: editFood.servingUnit,
-                                  servingWeightsG: editFood.servingWeightsG,
-                                })
-                          );
-                        });
                         setEditUnit(unit);
                         setEditServingOptionKey(key);
                         setEditServingGramsPerUnit(gramsPerUnit ?? null);
@@ -4584,7 +4541,8 @@ export function DiaryScreenContent() {
 
             {editPreviewCalories !== null && (
               <Text className="text-gray-400 text-sm text-center mb-5">
-                = {formatEnergy(editPreviewCalories, units)}
+                {editQuantity} × {servingUnitDisplayLabel(editFood, editUnit)} ={' '}
+                {formatEnergy(editPreviewCalories, units)}
               </Text>
             )}
 
