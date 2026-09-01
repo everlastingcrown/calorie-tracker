@@ -116,7 +116,7 @@ describe('convertServingQuantityInputForUnit', () => {
     servingWeightsG: { serving: 45 },
   };
 
-  it('preserves the edited amount when switching units and back', () => {
+  it('proportionally converts quantities for fresh-add unit changes', () => {
     const grams = convertServingQuantityInputForUnit({
       food: proteinBar,
       quantity: '2',
