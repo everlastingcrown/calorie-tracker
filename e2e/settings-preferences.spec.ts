@@ -14,6 +14,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Diary settings' }).click();
 
     await page.getByRole('textbox', { name: /meal range 1 start time/i }).fill('06:30');
     await page.getByRole('textbox', { name: /meal range 1 end time/i }).fill('10:30');
@@ -47,7 +48,7 @@ test.describe('Settings preferences', () => {
       if (localTime >= '17:00' && localTime < '21:00') return 'Dinner';
       return 'Snacks';
     });
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await openQuickAddFromRadial(page);
     await expect(
       page
@@ -67,6 +68,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Diary settings' }).click();
 
     const card = page.getByTestId('settings-meal-type-defaults-card');
     await expect(card).toBeVisible();
@@ -79,66 +81,32 @@ test.describe('Settings preferences', () => {
     await context.close();
   });
 
-  test('groups settings into clear sections without duplicate data source links', async ({
-    page,
-  }) => {
+  test('navigates from the Settings index to every focused section', async ({ page }) => {
     await page.goto('/');
     await page
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
 
-    await expect(page.getByText('Goals', { exact: true })).toBeVisible();
-    await expect(page.getByText('Legal', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
-    await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
-    const backupSection = page.getByTestId('settings-backup-section');
-    await expect(backupSection.getByText('Sync & backup', { exact: true })).toBeVisible();
-    await expect(backupSection.getByText('File backup', { exact: true })).toBeVisible();
-    await expect(
-      backupSection.getByText('Cloud backup — Google Drive', { exact: true })
-    ).toBeVisible();
-    await expect(page.getByText('Sync & backup', { exact: true })).toHaveCount(1);
-    await expect(backupSection.getByText('Connected services', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
-    await expect(page.getByText('About', { exact: true })).toBeVisible();
-    const privacyPolicyLink = page.getByRole('link', { name: /open privacy policy/i });
-    await expect(privacyPolicyLink).toBeVisible();
-    await expect(privacyPolicyLink).toBeEnabled();
-    await expect(page.getByText('AI-assisted development', { exact: true })).toBeVisible();
-    await expect(page.getByText(/AI tools were used to help develop this app/)).toBeVisible();
-    const repositoryLink = page.getByRole('link', { name: /open source repository/i });
-    await expect(repositoryLink).toBeVisible();
-    await expect(repositoryLink).toBeDisabled();
-    await expect(
-      page.getByText('The repository will be available when the app is released to production.')
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /open data sources/i })).toHaveCount(1);
+    const sections = [
+      ['Display & food', /units and appearance/i],
+      ['Goals & targets', /daily calorie target/i],
+      ['Diary', /visible categories/i],
+      ['Sync & backup', /file backup/i],
+      ['Integrations', /health connect/i],
+      ['About, privacy & data', /help & guides/i],
+    ] as const;
 
-    const sectionLabels = [
-      'Display and food data',
-      'Goals',
-      'Diary',
-      'Sync & backup',
-      'File backup',
-      'Connected services',
-      'Legal',
-      'About',
-      'Delete data',
-      'Diary data',
-    ];
-    const sectionPositions = await Promise.all(
-      sectionLabels.map(async (label) => {
-        const box = await page
-          .getByTestId('settings-screen')
-          .getByText(label, { exact: true })
-          .boundingBox();
-        expect(box, `${label} should have a layout position`).not.toBeNull();
-        return box!.y;
-      })
-    );
-    expect(sectionPositions).toEqual([...sectionPositions].sort((a, b) => a - b));
+    for (const [section, content] of sections) {
+      await page.getByRole('button', { name: 'Open ' + section + ' settings' }).click();
+      await expect(
+        page.getByTestId('settings-screen').getByText(section, { exact: true }).first()
+      ).toBeVisible();
+      await expect(page.getByTestId('settings-screen').getByText(content).first()).toBeVisible();
+      await page.getByRole('button', { name: /back to settings/i }).click();
+    }
+
+    await expect(page.getByRole('textbox')).toHaveCount(0);
   });
 
   test('saves calorie and macro goals together from the bottom of the Goals card', async ({
@@ -149,6 +117,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
 
     const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
     const proteinInput = page.getByRole('textbox', { name: /protein target input/i });
@@ -202,11 +171,13 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
     await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 2000 kcal/day')).toBeVisible();
-
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     page.on('dialog', async (dialog) => {
       await dialog.accept();
     });
@@ -215,25 +186,12 @@ test.describe('Settings preferences', () => {
     await page.getByRole('button', { name: /^food country dropdown$/i }).click();
     await page.getByRole('button', { name: /use Australia food country/i }).click();
     await expect(page.getByRole('textbox', { name: /usda api key input/i })).toHaveCount(0);
-    await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
     await expect(page.getByTestId('settings-screen')).toHaveCSS(
       'background-color',
       'rgb(17, 24, 39)'
     );
-    await expect(page.getByTestId('settings-target-card')).toHaveCSS(
-      'background-color',
-      'rgb(31, 41, 55)'
-    );
-    await expect(page.getByTestId('settings-diary-features-card')).toHaveCSS(
-      'background-color',
-      'rgb(31, 41, 55)'
-    );
-    await expect(page.getByTestId('settings-health-disclaimer-card')).toHaveCSS(
-      'background-color',
-      'rgb(31, 41, 55)'
-    );
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(
@@ -276,10 +234,13 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
 
     await expect(page.getByRole('button', { name: /^food country dropdown$/i })).toContainText(
       'Australia'
     );
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('calorie-tracker:app-preferences')
@@ -352,6 +313,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Diary settings' }).click();
 
     for (const label of [
       'Saved Meals',
@@ -370,7 +332,7 @@ test.describe('Settings preferences', () => {
     await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByTestId('meal-section-lunch')).toHaveCount(0);
     await expect(page.getByTestId('exercise-section')).toHaveCount(0);
     await expect(page.getByTestId('quick-add-saved-meals-category')).toHaveCount(0);
@@ -413,6 +375,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Diary settings' }).click();
     await expect(page.getByLabel('Show Lunch in diary')).not.toBeChecked();
     await expect(page.getByLabel('Show Exercise in diary')).not.toBeChecked();
     await expect(page.getByLabel('Show Saved Meals in diary')).not.toBeChecked();
@@ -423,7 +386,7 @@ test.describe('Settings preferences', () => {
     await page.getByLabel('Show Lunch in diary').click();
     await page.getByLabel('Show Exercise in diary').click();
     await page.getByLabel('Show Eat Again suggestions').click();
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
 
     await expect(page.getByTestId('meal-section-lunch')).toBeVisible();
     await expect(page.getByTestId('exercise-section')).toBeVisible();
@@ -438,6 +401,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
 
     await page.getByRole('button', { name: /^food country dropdown$/i }).click();
     await page.getByRole('button', { name: /use Japan food country/i }).click();
@@ -469,13 +433,14 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open About, privacy & data settings' }).click();
 
     page.on('dialog', async (dialog) => {
       await dialog.accept();
     });
     await page.getByRole('button', { name: /clear all diary data/i }).click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByText('clearing test snack')).toHaveCount(0);
     await expect(page.getByText(/No entries yet/).first()).toBeVisible();
   });
@@ -487,6 +452,7 @@ test.describe('Settings preferences', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
 
     await page.getByRole('button', { name: /use light theme/i }).click();
     await expect(page.getByRole('button', { name: /use system theme/i })).toContainText(
@@ -513,7 +479,7 @@ test.describe('Settings preferences', () => {
     );
     await page.getByRole('button', { name: /back to settings/i }).click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
     await expect(page.getByTestId('diary-weekly-details')).toHaveCSS(

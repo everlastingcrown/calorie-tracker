@@ -9,10 +9,7 @@ appId: com.github.everlastingcrown.calorietracker
       - tapOn: 'Accept health disclaimer'
       - tapOn: 'Start tracking'
 - tapOn: 'Settings'
-- scrollUntilVisible:
-    element:
-      text: 'Visible categories'
-    direction: DOWN
+- tapOn: 'Open Diary settings'
 - assertVisible: 'Saved Meals'
 - assertVisible: 'Quick Add'
 - tapOn: 'Show Saved Meals in diary'

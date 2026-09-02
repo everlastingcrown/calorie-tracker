@@ -114,6 +114,7 @@ test.describe('Data sources attribution', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /open data sources/i }).click();
 
     const browseSeedVersions = page.getByRole('button', { name: 'Browse seed versions' });
@@ -322,6 +323,7 @@ test.describe('Data sources attribution', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
 
     await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.getByRole('button', { name: /open data sources/i }).click();
@@ -490,7 +492,7 @@ test.describe('Data sources attribution', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 
@@ -505,6 +507,7 @@ test.describe('Data sources attribution', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /open data sources/i }).click();
     const removalDialog = new Promise<void>((resolve) => {
       page.once('dialog', async (dialog) => {
@@ -528,7 +531,7 @@ test.describe('Data sources attribution', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 

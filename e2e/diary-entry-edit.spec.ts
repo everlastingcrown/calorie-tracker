@@ -636,8 +636,9 @@ test.describe('Diary entry editing', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
 
     const snackSection = page.getByTestId('meal-section-snack');
     const diaryBrand = snackSection.getByText('Atlas Nutrition');

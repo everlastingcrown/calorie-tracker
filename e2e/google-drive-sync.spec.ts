@@ -8,6 +8,7 @@ test.describe('Google Drive sync settings', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Sync & backup settings' }).click();
 
     await expect(page.getByText('Cloud backup — Google Drive')).toBeVisible();
     await expect(
@@ -36,6 +37,7 @@ test.describe('Google Drive sync settings', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Sync & backup settings' }).click();
 
     await expect(page.getByTestId('settings-offline-banner')).toContainText("You're offline");
     await expect(page.getByText(/Showing saved settings and cached data/i)).toBeVisible();

@@ -100,10 +100,7 @@ test.describe('Planning AI prompt', () => {
     });
 
     await page.goto('/');
-    await page
-      .getByRole('tab', { name: /history/i })
-      .first()
-      .click();
+    await page.goto('/history');
 
     await expect(page.getByRole('button', { name: /open ai prompt options/i })).toBeVisible();
     await page.getByRole('button', { name: /open ai prompt options/i }).click();
@@ -128,11 +125,9 @@ test.describe('Planning AI prompt', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
-    await page
-      .getByRole('tab', { name: /history/i })
-      .first()
-      .click();
+    await page.goto('/history');
     await page.getByRole('button', { name: /open ai prompt options/i }).click();
     await expect(page.getByTestId('planning-prompt-modal')).toHaveCSS(
       'background-color',

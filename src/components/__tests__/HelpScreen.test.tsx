@@ -60,7 +60,33 @@ describe('HelpScreen', () => {
     );
 
     expect(routes).toEqual(
-      expect.arrayContaining(['/', '/history', '/settings', '/settings/data-sources'])
+      expect.arrayContaining([
+        '/',
+        '/history',
+        '/settings/display',
+        '/settings/goals',
+        '/settings/diary',
+        '/settings/sync',
+        '/settings/integrations',
+        '/settings/about',
+        '/settings/data-sources',
+      ])
     );
+  });
+  it('targets the focused settings routes for settings help actions', () => {
+    const routesByFeature = new Map(
+      HELP_CATEGORIES.flatMap((category) =>
+        category.entries.map((entry) => [entry.feature, entry.action?.route] as const)
+      )
+    );
+
+    expect(routesByFeature.get('calorie-targets')).toBe('/settings/goals');
+    expect(routesByFeature.get('health-connect')).toBe('/settings/integrations');
+    expect(routesByFeature.get('cloud-sync')).toBe('/settings/sync');
+    expect(routesByFeature.get('json-backup')).toBe('/settings/sync');
+    expect(routesByFeature.get('display-preferences')).toBe('/settings/display');
+    expect(routesByFeature.get('diary-flags')).toBe('/settings/diary');
+    expect(routesByFeature.get('meal-preferences')).toBe('/settings/diary');
+    expect(routesByFeature.get('local-privacy')).toBe('/settings/about');
   });
 });

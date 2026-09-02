@@ -52,7 +52,10 @@ test.describe('In-app help', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open About, privacy & data settings' }).click();
     await page.getByRole('button', { name: /open help and guides/i }).click();
 
     const helpScreen = page.getByTestId('help-screen');

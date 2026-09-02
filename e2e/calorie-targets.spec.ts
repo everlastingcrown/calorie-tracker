@@ -9,11 +9,12 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('500');
     await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 500 kcal/day')).toBeVisible();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
     await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
@@ -49,6 +50,7 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
@@ -118,7 +120,10 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
 
     await expect(page.getByText(/study sample was ages 19–78/)).toBeVisible();
@@ -135,7 +140,10 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use imperial measurement system/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
     await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByText('Weight (lb)')).toBeVisible();
@@ -162,10 +170,11 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
     await page.getByRole('button', { name: /save goal settings/i }).click();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('700');
     await page.getByRole('button', { name: /add to diary/i }).click();
@@ -219,11 +228,12 @@ test.describe('Calorie targets', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
     await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 700 kcal/day')).toBeVisible();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
     await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
     await expect(page.getByText('700 kcal', { exact: true })).toHaveCount(0);

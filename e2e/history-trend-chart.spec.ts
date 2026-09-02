@@ -15,10 +15,7 @@ test.describe('History trend chart', () => {
     await page.getByRole('textbox', { name: /calories input/i }).fill('300');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    await page
-      .getByRole('tab', { name: /history/i })
-      .first()
-      .click();
+    await page.goto('/history');
 
     await expect(page.getByTestId('history-trend-chart')).toBeVisible();
     await expect(page.getByText('Your calories')).toBeVisible();
@@ -48,11 +45,9 @@ test.describe('History trend chart', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use kJ units/i }).click();
-    await page
-      .getByRole('tab', { name: /history/i })
-      .first()
-      .click();
+    await page.goto('/history');
     const todayDot = page.getByRole('button', { name: /2510 kJ/ });
     await todayDot.click();
     await expect(page.getByTestId('history-trend-tooltip')).toContainText('2510 kJ');

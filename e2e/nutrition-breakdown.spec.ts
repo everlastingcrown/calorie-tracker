@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 async function addMacroFood(page: import('@playwright/test').Page) {
-  await page.getByRole('tab', { name: /diary/i }).first().click();
+  await page.goto('/');
   await page.getByRole('button', { name: /add food to diary/i }).click();
   await page.getByRole('button', { name: /create new food manually/i }).click();
   await page.getByRole('textbox', { name: /food name/i }).fill('Macro bowl');
@@ -15,7 +15,7 @@ async function addMacroFood(page: import('@playwright/test').Page) {
 }
 
 async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
-  await page.getByRole('tab', { name: /diary/i }).first().click();
+  await page.goto('/');
   await page.getByRole('button', { name: /add food to diary/i }).click();
   await page.getByRole('button', { name: /create new food manually/i }).click();
   await page.getByRole('textbox', { name: /food name/i }).fill('Mystery stew');
@@ -33,6 +33,7 @@ test.describe('Nutrition breakdown', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
     await page.getByRole('button', { name: /use macro targets in percentage/i }).click();
     await page.getByRole('textbox', { name: /protein target input/i }).fill('30');
