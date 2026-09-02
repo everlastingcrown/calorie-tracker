@@ -2,6 +2,12 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 import type { InstalledFoodDatabase } from '@/types';
+import { BUNDLED_FOOD_SEED_DATABASE_ID } from '@/data/foodSeedMetadata';
+import {
+  FoodSeedVersionService,
+  latestVerifiedFoodSeedVersion,
+  type FoodSeedVersionIndex,
+} from '@/services/food-seed/FoodSeedVersionService';
 import type { BrandedFoodDatabaseManifestItem } from './BrandedFoodDatabaseService';
 import { BrandedFoodDatabaseService } from './BrandedFoodDatabaseService';
 
@@ -24,6 +30,11 @@ interface FoodDatabaseUpdateStatus {
 export interface FoodDatabaseUpdateStorage {
   read(): Promise<string | null>;
   write(value: string): Promise<void>;
+}
+
+interface FoodSeedUpdateSource {
+  installedVersionId(): string | null;
+  fetchIndex(options: { forceRefresh: boolean }): Promise<FoodSeedVersionIndex>;
 }
 
 interface FoodDatabaseUpdateSource {
@@ -115,11 +126,19 @@ function newestAvailable(
 export class FoodDatabaseUpdateService {
   private checkInFlight: Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> | null = null;
 
+  private readonly seedSource: FoodSeedUpdateSource | null;
+
   constructor(
     private readonly source: FoodDatabaseUpdateSource = new BrandedFoodDatabaseService(),
     private readonly storage: FoodDatabaseUpdateStorage = deviceStorage,
-    private readonly now: () => number = Date.now
-  ) {}
+    private readonly now: () => number = Date.now,
+    seedSource?: FoodSeedUpdateSource | null
+  ) {
+    this.seedSource =
+      seedSource === undefined && source instanceof BrandedFoodDatabaseService
+        ? new FoodSeedVersionService()
+        : (seedSource ?? null);
+  }
 
   check(): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
     if (this.checkInFlight) return this.checkInFlight;
@@ -141,10 +160,15 @@ export class FoodDatabaseUpdateService {
     }
 
     const installed = this.source.getInstalledDatabases();
-    if (installed.length === 0) return { updates: [], skipped: false };
-
-    const manifest = await this.source.fetchManifest({ forceRefresh: true });
-    const updates = installed.flatMap((database): FoodDatabaseUpdate[] => {
+    const [manifest, seedIndex] = await Promise.all([
+      installed.length > 0
+        ? this.source.fetchManifest({ forceRefresh: true })
+        : Promise.resolve({ databases: [] }),
+      this.seedSource?.installedVersionId()
+        ? this.seedSource.fetchIndex({ forceRefresh: true })
+        : Promise.resolve(null),
+    ]);
+    const brandedUpdates = installed.flatMap((database): FoodDatabaseUpdate[] => {
       const latest = newestAvailable(
         manifest.databases.filter((candidate) => candidate.id === database.id)
       );
@@ -158,6 +182,32 @@ export class FoodDatabaseUpdateService {
         },
       ];
     });
+    const installedSeedVersion = this.seedSource?.installedVersionId() ?? null;
+    const latestSeedVersion = seedIndex ? latestVerifiedFoodSeedVersion(seedIndex) : null;
+    const installedSeed = seedIndex?.versions.find(
+      (version) => version.versionId === installedSeedVersion
+    );
+    const seedIsNewer =
+      !!latestSeedVersion &&
+      latestSeedVersion.versionId !== installedSeedVersion &&
+      (installedSeed
+        ? Date.parse(latestSeedVersion.runAt) > Date.parse(installedSeed.runAt)
+        : latestSeedVersion.versionId.localeCompare(installedSeedVersion ?? '', undefined, {
+            numeric: true,
+          }) > 0);
+    const updates: FoodDatabaseUpdate[] = [
+      ...brandedUpdates,
+      ...(seedIsNewer && latestSeedVersion
+        ? [
+            {
+              databaseId: BUNDLED_FOOD_SEED_DATABASE_ID,
+              countryName: 'Bundled food seed',
+              installedVersion: installedSeed?.semver ?? installedSeedVersion ?? 'unknown',
+              availableVersion: latestSeedVersion.semver,
+            },
+          ]
+        : []),
+    ];
     await this.storage
       .write(JSON.stringify({ ...status, lastCheckedAt: now }))
       .catch(() => undefined);

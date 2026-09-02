@@ -82,6 +82,60 @@ describe('FoodDatabaseUpdateService', () => {
     });
   });
 
+  it('reports bundled seed updates through the same update path', async () => {
+    const source = {
+      getInstalledDatabases: jest.fn(() => []),
+      fetchManifest: jest.fn(),
+    };
+    const installedSeed = {
+      versionId: '2.0.0+old',
+      semver: '2.0.0',
+      compatibility: 'compatible' as const,
+      runAt: '2026-06-01T00:00:00.000Z',
+      verified: true,
+      releaseTag: 'old',
+      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+      assets: {
+        generic: 'https://example.test/old.gz',
+        brandedTemplate: 'https://example.test/{country}.gz',
+        manifest: 'https://example.test/old.json',
+        sha256: 'a'.repeat(64),
+      },
+    };
+    const latestSeed = {
+      ...installedSeed,
+      versionId: '2.1.0+new',
+      semver: '2.1.0',
+      runAt: '2026-08-01T00:00:00.000Z',
+      releaseTag: 'new',
+    };
+    const seedSource = {
+      installedVersionId: jest.fn(() => installedSeed.versionId),
+      fetchIndex: jest.fn(async () => ({
+        schemaVersion: 1 as const,
+        updatedAt: latestSeed.runAt,
+        latestVerified: latestSeed.versionId,
+        versions: [installedSeed, latestSeed],
+      })),
+    };
+
+    await expect(
+      new FoodDatabaseUpdateService(source, memoryStorage(), () => 1_000, seedSource).check()
+    ).resolves.toEqual({
+      skipped: false,
+      updates: [
+        {
+          databaseId: 'bundled-food-seed',
+          countryName: 'Bundled food seed',
+          installedVersion: '2.0.0',
+          availableVersion: '2.1.0',
+        },
+      ],
+    });
+    expect(source.fetchManifest).not.toHaveBeenCalled();
+    expect(seedSource.fetchIndex).toHaveBeenCalledWith({ forceRefresh: true });
+  });
+
   it('debounces checks for 24 hours', async () => {
     const storage = memoryStorage(
       JSON.stringify({

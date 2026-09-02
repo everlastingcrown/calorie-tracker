@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SQLite from 'expo-sqlite';
 import { getDatabase, _resetDatabaseForTesting } from '../database';
 import { seedBundledFoods } from '../seedFoods';
-import { CURRENT_SCHEMA_VERSION, initialiseSchema } from '../schema';
+import { initialiseSchema } from '../schema';
 import { BrandedFoodDatabaseRepository } from '../repositories/BrandedFoodDatabaseRepository';
 
 jest.mock('expo-sqlite', () => ({
@@ -10,7 +10,6 @@ jest.mock('expo-sqlite', () => ({
 }));
 
 jest.mock('../schema', () => ({
-  CURRENT_SCHEMA_VERSION: 5,
   initialiseSchema: jest.fn(),
 }));
 
@@ -42,7 +41,7 @@ describe('getDatabase', () => {
     expect(mockDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
     expect(initialiseSchema).toHaveBeenCalledWith(mockDb);
     expect(BrandedFoodDatabaseRepository).toHaveBeenCalledWith(mockDb);
-    expect(seedBundledFoods).toHaveBeenCalledWith(mockDb, CURRENT_SCHEMA_VERSION);
+    expect(seedBundledFoods).toHaveBeenCalledWith(mockDb);
     expect((mockDb.execSync as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
       (initialiseSchema as jest.Mock).mock.invocationCallOrder[0]
     );

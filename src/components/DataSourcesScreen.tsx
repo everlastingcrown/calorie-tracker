@@ -19,6 +19,7 @@ import {
   type DatabaseVersionSort,
 } from '@/components/DatabaseVersionList';
 import type { FoodSourceAttribution } from '@/data/foodAttribution';
+import { BUNDLED_FOOD_SEED_DATABASE_ID } from '@/data/foodSeedMetadata';
 import { foodSourceAttributions } from '@/data/foodAttribution';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
@@ -484,6 +485,18 @@ export function DataSourcesScreenContent({
               >
                 {activeSeedVersion.versionId}
               </Text>
+              <Text className="text-xs mt-1" style={{ color: labelColor }}>
+                Last updated {formatSeedRunAt(activeSeedVersion.runAt)}
+              </Text>
+              <Text className="text-xs mt-1" style={{ color: labelColor }}>
+                Available version {latestVerifiedSeedVersion?.semver ?? activeSeedVersion.semver}
+              </Text>
+              <Text
+                className="text-xs font-semibold mt-2"
+                style={{ color: hasSeedUpdate ? '#2563eb' : '#10b981' }}
+              >
+                {hasSeedUpdate ? 'Update available' : 'Up to date'}
+              </Text>
               <Text
                 className="text-xs font-semibold mt-2"
                 style={{ color: activeSeedVersion.verified ? '#10b981' : '#f59e0b' }}
@@ -591,6 +604,15 @@ export function DataSourcesScreenContent({
                       ? 'Breaking schema release'
                       : 'Backward-compatible schema'}
                   </Text>
+                  {version.changelog?.length ? (
+                    <View className="mb-2">
+                      {version.changelog.map((change) => (
+                        <Text key={change} className="text-xs mt-1" style={{ color: labelColor }}>
+                          • {change}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
                   <Pressable
                     onPress={() => onSelectSeedVersion?.(version)}
                     disabled={selected || !selectable || installingSeedVersionId !== null}
@@ -703,6 +725,20 @@ export function DataSourcesScreenContent({
                 const versionFilter = brandedDatabaseVersionFilters[group.id] ?? '';
                 const versionSort = brandedDatabaseVersionSorts[group.id] ?? 'newest';
                 const showAllVersions = showAllBrandedDatabaseVersionIds.includes(group.id);
+                const latestAvailable = filterAndSortDatabaseVersions(
+                  group.versions,
+                  '',
+                  'newest',
+                  {
+                    getVersion: (database) => database.version,
+                    getUpdatedAt: (database) => database.updatedAt,
+                  }
+                )[0];
+                const hasDatabaseUpdate =
+                  !!installed &&
+                  !!latestAvailable &&
+                  latestAvailable.version !== installed.version &&
+                  !isBrandedDatabaseDowngrade(latestAvailable, installed);
                 const failedVersions = group.versions.filter(
                   (database) => databaseInstallErrors[brandedDatabaseOptionId(database)]
                 );
@@ -755,6 +791,18 @@ export function DataSourcesScreenContent({
                         </Text>
                         <Text className="text-xs mt-1 mb-3" style={{ color: labelColor }}>
                           {installed.foodCount.toLocaleString()} foods
+                        </Text>
+                        <Text className="text-xs mt-1" style={{ color: labelColor }}>
+                          Last updated {formatManifestUpdatedAt(installed.updatedAt)}
+                        </Text>
+                        <Text className="text-xs mt-1" style={{ color: labelColor }}>
+                          Available version {latestAvailable?.version ?? installed.version}
+                        </Text>
+                        <Text
+                          className="text-xs font-semibold mt-2"
+                          style={{ color: hasDatabaseUpdate ? '#2563eb' : '#10b981' }}
+                        >
+                          {hasDatabaseUpdate ? 'Update available' : 'Up to date'}
                         </Text>
                         <Pressable
                           onPress={() => onRemoveDatabase(installed)}
@@ -858,6 +906,19 @@ export function DataSourcesScreenContent({
                                     .filter(Boolean)
                                     .join(' · ')}
                             </Text>
+                            {database.changelog?.length ? (
+                              <View className="mb-2">
+                                {database.changelog.map((change) => (
+                                  <Text
+                                    key={change}
+                                    className="text-xs mt-1"
+                                    style={{ color: labelColor }}
+                                  >
+                                    • {change}
+                                  </Text>
+                                ))}
+                              </View>
+                            ) : null}
                             {isInstalling ? (
                               <View className="mb-3">
                                 {showActivity ? (
@@ -1134,12 +1195,15 @@ export function DataSourcesScreen({
     installProgress?.stage
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
-  const [showSeedVersions, setShowSeedVersions] = useState(false);
+  const [showSeedVersions, setShowSeedVersions] = useState(
+    updateDatabaseIds.includes(BUNDLED_FOOD_SEED_DATABASE_ID)
+  );
   const [seedVersionFilter, setSeedVersionFilter] = useState('');
   const [seedVersionSort, setSeedVersionSort] = useState<DatabaseVersionSort>('newest');
   const [showAllSeedVersions, setShowAllSeedVersions] = useState(false);
-  const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] =
-    useState<string[]>(updateDatabaseIds);
+  const [expandedBrandedDatabaseIds, setExpandedBrandedDatabaseIds] = useState<string[]>(
+    updateDatabaseIds.filter((id) => id !== BUNDLED_FOOD_SEED_DATABASE_ID)
+  );
   const [brandedDatabaseVersionFilters, setBrandedDatabaseVersionFilters] = useState<
     Record<string, string>
   >({});
@@ -1150,6 +1214,9 @@ export function DataSourcesScreen({
     string[]
   >([]);
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
+  const [installedSeedVersionId, setInstalledSeedVersionId] = useState<string | null>(
+    () => seedService.installedVersionId?.() ?? selectedSeedVersionId
+  );
   const [latestVerifiedSeedVersionId, setLatestVerifiedSeedVersionId] = useState<string | null>(
     null
   );
@@ -1349,7 +1416,7 @@ export function DataSourcesScreen({
       seedVersionError={seedVersionError}
       seedVersions={seedVersions}
       latestVerifiedSeedVersionId={latestVerifiedSeedVersionId}
-      selectedSeedVersionId={selectedSeedVersionId}
+      selectedSeedVersionId={installedSeedVersionId}
       seedVersionFilter={seedVersionFilter}
       seedVersionSort={seedVersionSort}
       showAllSeedVersions={showAllSeedVersions}
@@ -1400,6 +1467,7 @@ export function DataSourcesScreen({
           try {
             await seedService.installVersion(version);
             setFoodSeedVersionPreference(version.versionId);
+            setInstalledSeedVersionId(version.versionId);
             refreshFoodLibraryAfterDatabaseInstall();
           } catch (error) {
             setSeedVersionError(

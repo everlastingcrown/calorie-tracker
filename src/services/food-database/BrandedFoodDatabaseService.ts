@@ -58,6 +58,7 @@ const manifestDatabaseSchema = z.object({
   license: z.string().nullable().optional(),
   updatedAt: z.string().optional(),
   compression: z.enum(['gzip', 'none']).optional(),
+  changelog: z.array(z.string().min(1)).optional(),
 });
 
 const manifestSchema = z.object({

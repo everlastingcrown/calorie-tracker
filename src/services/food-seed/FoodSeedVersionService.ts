@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Platform } from 'react-native';
 import { getDatabase } from '@/db/database';
 import { replaceBundledFoodsAsync } from '@/db/seedFoods';
+import { bundledFoodSeedRelease } from '@/data/foodSeedMetadata';
 import { matchesSha256 } from '@/services/food-database/nativeSha256';
 import { unifiedFoodSearchService } from '@/services/food-search/UnifiedFoodSearchService';
 import { replaceWebBundledFoods } from '@/stores/webFoods';
@@ -39,6 +40,7 @@ const versionSchema = z.object({
     manifest: z.string().url(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/i),
   }),
+  changelog: z.array(z.string().min(1)).optional(),
 });
 
 const indexSchema = z.object({
@@ -56,6 +58,7 @@ const releaseManifestSchema = z.object({
     verified: z.boolean(),
     releaseTag: z.string().min(1),
   }),
+  changelog: z.array(z.string().min(1)).optional(),
 });
 
 const foodSchema = z
@@ -89,7 +92,10 @@ export interface FoodSeedVersionServiceOptions {
 
 function defaultInstalledVersionId(): string | null {
   if (Platform.OS === 'web' || typeof globalThis.localStorage !== 'undefined') {
-    return globalThis.localStorage?.getItem('calorie-tracker:food-seed-installed-version') ?? null;
+    return (
+      globalThis.localStorage?.getItem('calorie-tracker:food-seed-installed-version') ??
+      bundledFoodSeedRelease.versionId
+    );
   }
   return (
     getDatabase().getFirstSync<{ value: string }>(
@@ -194,6 +200,10 @@ export class FoodSeedVersionService {
       if (!parsed.success) throw new Error('Food seed version index is invalid.');
       return parsed.data;
     }, options);
+  }
+
+  installedVersionId(): string | null {
+    return this.getInstalledVersionId();
   }
 
   async installVersion(version: FoodSeedVersion): Promise<boolean> {
