@@ -83,6 +83,20 @@ describe('FoodSeedVersionService', () => {
     );
   });
 
+  it('preserves changelog entries from the shared version index', async () => {
+    const withChangelog = {
+      ...index,
+      versions: [{ ...index.versions[0], changelog: ['Added new generic foods'] }],
+    };
+    const service = new FoodSeedVersionService({
+      fetcher: jest.fn().mockResolvedValue({ ok: true, json: async () => withChangelog }),
+    });
+
+    await expect(service.fetchIndex()).resolves.toMatchObject({
+      versions: [{ changelog: ['Added new generic foods'] }],
+    });
+  });
+
   it('keeps unverified releases visible when listing all versions', () => {
     expect(foodSeedVersionsNewestFirst(index).map((version) => version.versionId)).toEqual([
       '2.0.0+20260719T102949Z',

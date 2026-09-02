@@ -1,8 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { bundledFoodSeed } from '@/data/foodSeed';
+import { bundledFoodSeedRelease } from '@/data/foodSeedMetadata';
 import type { Food } from '@/types';
 
-const FOOD_SEED_SCHEMA_VERSION_KEY = 'foods_seed_schema_version';
+export const FOOD_SEED_VERSION_KEY = 'foods_seed_schema_version';
+export const BUNDLED_FOOD_SEED_VERSION_KEY = 'foods_seed_bundled_version';
 const ASYNC_SEED_BATCH_SIZE = 100;
 const PREPARE_SEED_TABLE_SQL = `CREATE TEMP TABLE IF NOT EXISTS next_bundled_food_ids (
   id TEXT PRIMARY KEY NOT NULL
@@ -79,14 +81,35 @@ function yieldToUserActions(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-export function seedBundledFoods(db: SQLiteDatabase, schemaVersion: number): void {
-  replaceBundledFoods(db, String(schemaVersion), bundledFoodSeed);
+export function seedBundledFoods(db: SQLiteDatabase): void {
+  const installed = db.getFirstSync<{ value: string }>(
+    'SELECT value FROM app_preferences WHERE key = ?',
+    [FOOD_SEED_VERSION_KEY]
+  )?.value;
+  const previouslyBundled = db.getFirstSync<{ value: string }>(
+    'SELECT value FROM app_preferences WHERE key = ?',
+    [BUNDLED_FOOD_SEED_VERSION_KEY]
+  )?.value;
+
+  if (previouslyBundled === bundledFoodSeedRelease.versionId) return;
+
+  const shouldInstallBundle =
+    !installed || /^[0-9]+$/.test(installed) || installed === previouslyBundled;
+  if (shouldInstallBundle) {
+    replaceBundledFoods(db, bundledFoodSeedRelease.versionId, bundledFoodSeed);
+  }
+
+  db.runSync(RECORD_SEED_VERSION_SQL, [
+    BUNDLED_FOOD_SEED_VERSION_KEY,
+    bundledFoodSeedRelease.versionId,
+    new Date().toISOString(),
+  ]);
 }
 
 export function replaceBundledFoods(db: SQLiteDatabase, seedVersion: string, foods: Food[]): void {
   const previousSeedVersion = db.getFirstSync<{ value: string }>(
     'SELECT value FROM app_preferences WHERE key = ?',
-    [FOOD_SEED_SCHEMA_VERSION_KEY]
+    [FOOD_SEED_VERSION_KEY]
   );
 
   if (previousSeedVersion?.value === seedVersion) return;
@@ -105,7 +128,7 @@ export function replaceBundledFoods(db: SQLiteDatabase, seedVersion: string, foo
     // user history while allowing unreferenced rows from the previous release to be cleaned up.
     db.runSync(DELETE_STALE_SEED_FOODS_SQL);
 
-    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]);
+    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_VERSION_KEY, seedVersion, seededAt]);
   });
 }
 
@@ -116,7 +139,7 @@ export async function replaceBundledFoodsAsync(
 ): Promise<void> {
   const previousSeedVersion = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM app_preferences WHERE key = ?',
-    [FOOD_SEED_SCHEMA_VERSION_KEY]
+    [FOOD_SEED_VERSION_KEY]
   );
 
   if (previousSeedVersion?.value === seedVersion) return;
@@ -144,6 +167,6 @@ export async function replaceBundledFoodsAsync(
 
   db.withTransactionSync(() => {
     db.runSync(DELETE_STALE_SEED_FOODS_SQL);
-    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_SCHEMA_VERSION_KEY, seedVersion, seededAt]);
+    db.runSync(RECORD_SEED_VERSION_SQL, [FOOD_SEED_VERSION_KEY, seedVersion, seededAt]);
   });
 }

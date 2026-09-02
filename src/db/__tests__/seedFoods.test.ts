@@ -1,6 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { replaceBundledFoods, replaceBundledFoodsAsync, seedBundledFoods } from '../seedFoods';
 
+jest.mock('@/data/foodSeedMetadata', () => ({
+  bundledFoodSeedRelease: { versionId: '2.4.2+bundled' },
+}));
+
 jest.mock('@/data/foodSeed', () => ({
   bundledFoodSeed: [
     {
@@ -41,9 +45,16 @@ jest.mock('@/data/foodSeed', () => ({
   ],
 }));
 
-function createMockDb(seedVersion: string | null = null): SQLiteDatabase {
+function createMockDb(
+  installedVersion: string | null = null,
+  bundledVersion: string | null = null
+): SQLiteDatabase {
   return {
-    getFirstSync: jest.fn(() => (seedVersion ? { value: seedVersion } : null)),
+    getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
+      const key = params?.[0];
+      const value = key === 'foods_seed_bundled_version' ? bundledVersion : installedVersion;
+      return value ? { value } : null;
+    }),
     execSync: jest.fn(),
     runSync: jest.fn(),
     withTransactionSync: jest.fn((callback: () => void) => callback()),
@@ -56,9 +67,9 @@ describe('seedBundledFoods', () => {
   });
 
   it('skips seed insertion when the current schema version has already been seeded', () => {
-    const db = createMockDb('4');
+    const db = createMockDb('2.4.2+bundled', '2.4.2+bundled');
 
-    seedBundledFoods(db, 4);
+    seedBundledFoods(db);
 
     expect(db.withTransactionSync).not.toHaveBeenCalled();
     expect(db.runSync).not.toHaveBeenCalled();
@@ -67,10 +78,10 @@ describe('seedBundledFoods', () => {
   it('bulk upserts bundled seed foods and records the seeded schema version', () => {
     const db = createMockDb();
 
-    seedBundledFoods(db, 4);
+    seedBundledFoods(db);
 
     expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
-    expect(db.runSync).toHaveBeenCalledTimes(6);
+    expect(db.runSync).toHaveBeenCalledTimes(7);
     expect(db.runSync).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining('ON CONFLICT(id) DO UPDATE SET'),
@@ -98,9 +109,28 @@ describe('seedBundledFoods', () => {
         '2026-05-28T00:00:00.000Z',
       ]
     );
-    expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'foods_seed_schema_version',
-      '4',
+      '2.4.2+bundled',
+      expect.any(String),
+    ]);
+    expect(db.runSync).toHaveBeenLastCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_seed_bundled_version',
+      '2.4.2+bundled',
+      expect.any(String),
+    ]);
+  });
+
+  it('records a new bundled release without replacing a downloaded seed', () => {
+    const db = createMockDb('2.5.0+downloaded');
+
+    seedBundledFoods(db);
+
+    expect(db.withTransactionSync).not.toHaveBeenCalled();
+    expect(db.runSync).toHaveBeenCalledTimes(1);
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'foods_seed_bundled_version',
+      '2.4.2+bundled',
       expect.any(String),
     ]);
   });

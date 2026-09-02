@@ -329,7 +329,10 @@ describe('DataSourcesScreen', () => {
         sha256: 'c'.repeat(64),
       },
     });
-    const latest = version('2.1.0+20260720T080000Z', '2.1.0', '2026-07-20T08:00:00.000Z', true);
+    const latest = {
+      ...version('2.1.0+20260720T080000Z', '2.1.0', '2026-07-20T08:00:00.000Z', true),
+      changelog: ['Added more common foods'],
+    };
     const active = version('2.0.0+20260719T091437Z', '2.0.0', '2026-07-19T09:14:37.000Z', true);
     const pending = version(
       '2.2.0+sha.1234567890abcdef1234567890abcdef',
@@ -359,6 +362,9 @@ describe('DataSourcesScreen', () => {
     expect(text).toContain('Active version 2.0.0');
     expect(text).toContain('Verified update available');
     expect(text).toContain('Version 2.1.0 is ready to use.');
+    expect(text).toContain('Available version 2.1.0');
+    expect(text).toContain('Update available');
+    expect(text).toContain('Added more common foods');
     expect(text).toContain('Unverified');
     expect(
       findByAccessibilityLabel(screen, `Active food seed version ${active.versionId}`)

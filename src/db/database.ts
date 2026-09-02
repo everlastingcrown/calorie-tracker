@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { withDatabaseErrorHandling } from './errors';
 import { seedBundledFoods } from './seedFoods';
-import { CURRENT_SCHEMA_VERSION, initialiseSchema } from './schema';
+import { initialiseSchema } from './schema';
 import { BrandedFoodDatabaseRepository } from './repositories/BrandedFoodDatabaseRepository';
 
 let db: SQLite.SQLiteDatabase | null = null;
@@ -13,7 +13,7 @@ export function getDatabase(): SQLite.SQLiteDatabase {
       database.execSync('PRAGMA foreign_keys = ON');
       initialiseSchema(database);
       new BrandedFoodDatabaseRepository(database).recoverInterruptedInstallations();
-      seedBundledFoods(database, CURRENT_SCHEMA_VERSION);
+      seedBundledFoods(database);
       return database;
     });
   }
