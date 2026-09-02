@@ -93,7 +93,14 @@ test.describe('Settings preferences', () => {
     await expect(page.getByLabel('Health disclaimer', { exact: true })).toBeVisible();
     await expect(page.getByText(/Using the app.*may affect your health/)).toBeVisible();
     await expect(page.getByText('Display and food data', { exact: true })).toBeVisible();
-    await expect(page.getByText('Sync & backup', { exact: true })).toBeVisible();
+    const backupSection = page.getByTestId('settings-backup-section');
+    await expect(backupSection.getByText('Sync & backup', { exact: true })).toBeVisible();
+    await expect(backupSection.getByText('File backup', { exact: true })).toBeVisible();
+    await expect(
+      backupSection.getByText('Cloud backup — Google Drive', { exact: true })
+    ).toBeVisible();
+    await expect(page.getByText('Sync & backup', { exact: true })).toHaveCount(1);
+    await expect(backupSection.getByText('Connected services', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Connected services', { exact: true })).toBeVisible();
     await expect(page.getByText('About', { exact: true })).toBeVisible();
     const privacyPolicyLink = page.getByRole('link', { name: /open privacy policy/i });

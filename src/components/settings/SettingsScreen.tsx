@@ -70,7 +70,7 @@ import {
   type ReminderTime,
 } from '@/services/notifications/NotificationService';
 import { AboutSection } from './AboutSection';
-import { DiaryDataSection, FileBackupSection } from './DataPrivacySection';
+import { DiaryDataSection, FileBackupSection, SyncBackupSection } from './DataPrivacySection';
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
 import { GoogleDriveRemovalButton } from './GoogleDriveRemovalButton';
@@ -1667,10 +1667,11 @@ export function SettingsScreen() {
             testID="settings-offline-banner"
           />
         ) : null}
+        {/* prettier-ignore */}
+        <SyncBackupSection sectionTitleStyle={sectionTitleStyle}>
         <FileBackupSection
           cardStyle={cardStyle}
           cardTitleStyle={cardTitleStyle}
-          sectionTitleStyle={sectionTitleStyle}
           importing={importing}
           lastExportedAt={lastExportedAt}
           onExport={handleExport}
@@ -1996,6 +1997,7 @@ export function SettingsScreen() {
             </Text>
           </View>
         )}
+        </SyncBackupSection>
 
         <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
           Connected services

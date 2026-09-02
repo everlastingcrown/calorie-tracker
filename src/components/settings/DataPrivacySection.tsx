@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { formatExportDate } from './settingsUtils';
 import type { SettingsSectionStyles } from './settingsStyles';
 
 interface FileBackupSectionProps extends Pick<
   SettingsSectionStyles,
-  'cardStyle' | 'cardTitleStyle' | 'sectionTitleStyle'
+  'cardStyle' | 'cardTitleStyle'
 > {
   importing: boolean;
   lastExportedAt: string | null;
@@ -19,6 +20,21 @@ interface DiaryDataSectionProps extends Pick<
   onClearDiaryData: () => void;
 }
 
+interface SyncBackupSectionProps extends Pick<SettingsSectionStyles, 'sectionTitleStyle'> {
+  children: ReactNode;
+}
+
+export function SyncBackupSection({ children, sectionTitleStyle }: SyncBackupSectionProps) {
+  return (
+    <View testID="settings-backup-section">
+      <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+        Sync &amp; backup
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 export function FileBackupSection({
   cardStyle,
   cardTitleStyle,
@@ -26,17 +42,9 @@ export function FileBackupSection({
   lastExportedAt,
   onExport,
   onImport,
-  sectionTitleStyle,
 }: FileBackupSectionProps) {
   return (
     <>
-      <Text
-        className="text-xs font-semibold uppercase mt-2 mb-2"
-        style={sectionTitleStyle}
-        testID="settings-backup-section"
-      >
-        Sync &amp; backup
-      </Text>
       {Platform.OS !== 'web' ? (
         <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
           <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
