@@ -39,4 +39,23 @@ test.describe('History trend chart', () => {
     expect(box?.width).toBeGreaterThan(50);
     expect(box?.height).toBeGreaterThan(20);
   });
+  test('uses the selected energy unit for trend labels and tooltips', async ({ page }) => {
+    await page.goto('/');
+    await openQuickAddFromRadial(page);
+    await page.getByRole('textbox', { name: /calories input/i }).fill('600');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: /use kJ units/i }).click();
+    await page
+      .getByRole('tab', { name: /history/i })
+      .first()
+      .click();
+    const todayDot = page.getByRole('button', { name: /2510 kJ/ });
+    await todayDot.click();
+    await expect(page.getByTestId('history-trend-tooltip')).toContainText('2510 kJ');
+    await expect(page.getByText('2510', { exact: true }).first()).toBeVisible();
+  });
 });

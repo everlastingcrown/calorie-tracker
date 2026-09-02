@@ -2,6 +2,7 @@ import {
   calculateBmr,
   calculateGoalTargetCalories,
   calculateSafeGoalTargetCalories,
+  calorieTargetMeasurementCopy,
   calculateTargetCalories,
   ACTIVITY_MULTIPLIERS,
   CALORIE_TARGET_GUARDRAILS,
@@ -15,6 +16,18 @@ import {
 } from '../calorieTargets';
 
 describe('calorie target utilities', () => {
+  it('formats calculator limits in the selected body measurement system', () => {
+    expect(calorieTargetMeasurementCopy('metric', 'lose')).toEqual({
+      anthropometricRange: 'a weight from 25 to 454 kg and a height from 91.44 to 274.32 cm',
+      gradualRateLimit: '0.9 kg',
+      adjustmentEstimate: '7,700 kcal/kg',
+    });
+    expect(calorieTargetMeasurementCopy('imperial', 'gain')).toEqual({
+      anthropometricRange: 'a weight from 55 to 1001 lb and a height from 3 ft 0 in to 9 ft 0 in',
+      gradualRateLimit: '1 lb',
+      adjustmentEstimate: '3,500 kcal/lb',
+    });
+  });
   describe('getCalorieTargetBarSegments', () => {
     it('uses a muted remainder when intake is below the effective target', () => {
       expect(getCalorieTargetBarSegments(450, 600)).toEqual({

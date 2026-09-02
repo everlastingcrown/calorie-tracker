@@ -9,6 +9,7 @@ const mockSaveDraft = jest.fn();
 const mockAcceptDisclaimer = jest.fn();
 let mockDraft: CalorieTargetCalculatorDraft = mockCreateDraft();
 let mockResult: TargetCalculatorResult | null = null;
+let mockMeasurementSystem: 'metric' | 'imperial' = 'metric';
 
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
@@ -29,7 +30,7 @@ jest.mock('@/stores/preferencesStore', () => ({
   formatEnergy: (value: number) => `${value} kcal`,
   formatSignedEnergy: (value: number) => `${value > 0 ? '+' : ''}${value} kcal`,
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
-    selector({ preferences: { measurementSystem: 'metric', units: 'imperial' } }),
+    selector({ preferences: { measurementSystem: mockMeasurementSystem, units: 'imperial' } }),
 }));
 
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
@@ -72,11 +73,12 @@ describe('CalorieTargetCalculator', () => {
     jest.clearAllMocks();
     mockDraft = mockCreateDraft();
     mockResult = null;
+    mockMeasurementSystem = 'metric';
   });
 
   it('forces acceptance of the complete disclaimer before first use', () => {
     const calculator = CalorieTargetCalculator({});
-    const text = collectText(calculator).join(' ');
+    const text = collectText(calculator).join(' ').replace(/\s+/g, ' ');
 
     expect(text).toContain('estimate, not medical advice');
     expect(text).toContain('pregnancy or lactation');
@@ -176,6 +178,42 @@ describe('CalorieTargetCalculator', () => {
     expect(alert).toHaveBeenCalledWith(
       'Unable to calculate a safe estimate',
       expect.stringContaining('BMI is below 18.5')
+    );
+  });
+
+  it('keeps imperial guidance and validation errors in imperial measurements', () => {
+    mockMeasurementSystem = 'imperial';
+    mockDraft = {
+      ...mockCreateDraft(),
+      imperial: { weight: '180', heightCm: '', heightFt: '5', heightIn: '10', weeklyRate: '3' },
+    };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const calculator = CalorieTargetCalculator({});
+    const text = collectText(calculator).join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain('Gradual limit: 2 lb per week');
+    expect(text).toContain('static 3,500 kcal/lb estimate');
+    expect(text).not.toContain('Gradual limit: 0.9 kg');
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+    expect(alert).toHaveBeenCalledWith(
+      'Unable to calculate a safe estimate',
+      'Enter a gradual weekly rate of up to 2 lb.'
+    );
+  });
+  it('reports imperial anthropometric guardrails for imperial inputs', () => {
+    mockMeasurementSystem = 'imperial';
+    mockDraft = {
+      ...mockCreateDraft(),
+      goal: 'maintain',
+      imperial: { weight: '40', heightCm: '', heightFt: '5', heightIn: '10', weeklyRate: '' },
+    };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const calculator = CalorieTargetCalculator({});
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+    expect(alert).toHaveBeenCalledWith(
+      'Unable to calculate a safe estimate',
+      expect.stringContaining(
+        'a weight from 55 to 1001 lb and a height from 3 ft 0 in to 9 ft 0 in'
+      )
     );
   });
 });

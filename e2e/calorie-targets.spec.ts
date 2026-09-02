@@ -146,10 +146,13 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator height inches input/i }).fill('10');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
     await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
+    await expect(page.getByText('Gradual limit: 2 lb per week.')).toBeVisible();
+    await expect(page.getByText(/static 3,500 kcal\/lb estimate/)).toBeVisible();
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('1');
     await page.getByRole('button', { name: /calculate target calories/i }).click();
 
     await expect(page.getByText('Estimated daily target: 1968 kcal/day')).toBeVisible();
+    await expect(page.getByText(/The 3,500 kcal\/lb adjustment is a static/)).toBeVisible();
   });
 
   test('updates weekly diary details for the selected date on web', async ({ page }) => {

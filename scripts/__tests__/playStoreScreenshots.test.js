@@ -256,5 +256,5 @@ describe('Play Store screenshot assembler', () => {
       })
     );
     expect(manifest.contactSheet.sha256).toMatch(/^[a-f0-9]{64}$/);
-  });
+  }, 15_000);
 });

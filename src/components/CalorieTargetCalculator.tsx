@@ -10,6 +10,7 @@ import {
 } from '@/stores/calorieTargetCalculatorStore';
 import {
   calculateSafeGoalTargetCalories,
+  calorieTargetMeasurementCopy,
   CALORIE_TARGET_GUARDRAILS,
   inchesToCm,
   poundsToKg,
@@ -68,6 +69,7 @@ export function CalorieTargetCalculator({
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
   const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
+  const measurementSystem = preferences.measurementSystem;
   const storedDraft = useCalorieTargetCalculatorStore((state) => state.draft);
   const loadDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
   const saveDraft = useCalorieTargetCalculatorStore((state) => state.saveDraft);
@@ -160,15 +162,17 @@ export function CalorieTargetCalculator({
         goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
     });
     if (!calculation.result) {
+      const measurementCopy = calorieTargetMeasurementCopy(
+        measurementSystem,
+        goal === 'gain' ? 'gain' : 'lose'
+      );
       const message =
         calculation.error === 'rate_out_of_range'
-          ? goal === 'lose'
-            ? 'Enter a gradual weekly rate of up to 0.9 kg (2 lb).'
-            : 'Enter a gradual weekly rate of up to 0.45 kg (1 lb).'
+          ? `Enter a gradual weekly rate of up to ${measurementCopy.gradualRateLimit}.`
           : calculation.error === 'age_out_of_range'
             ? `This calculator only applies to adults ages ${CALORIE_TARGET_GUARDRAILS.minimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}. Mifflin-St Jeor was derived from ages ${CALORIE_TARGET_GUARDRAILS.derivationSampleMinimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}; ask a qualified healthcare professional for guidance outside this range.`
             : calculation.error === 'anthropometric_out_of_range'
-              ? `Enter a weight from ${CALORIE_TARGET_GUARDRAILS.minimumWeightKg} to ${CALORIE_TARGET_GUARDRAILS.maximumWeightKg} kg and a height from ${CALORIE_TARGET_GUARDRAILS.minimumHeightCm} to ${CALORIE_TARGET_GUARDRAILS.maximumHeightCm} cm, or ask a qualified healthcare professional for guidance.`
+              ? `Enter ${measurementCopy.anthropometricRange}, or ask a qualified healthcare professional for guidance.`
               : calculation.error === 'weight_loss_below_healthy_bmi'
                 ? 'A weight-loss target is not shown when BMI is below 18.5. Ask a qualified healthcare professional for individualized guidance.'
                 : calculation.error === 'target_below_minimum'
@@ -390,10 +394,13 @@ export function CalorieTargetCalculator({
             accessibilityLabel="Calculator weekly rate input"
           />
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            Gradual limit: {goal === 'lose' ? '0.9 kg (2 lb)' : '0.45 kg (1 lb)'} per week.
+            Gradual limit: {calorieTargetMeasurementCopy(measurementSystem, goal).gradualRateLimit}{' '}
+            per week.
           </Text>
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            The adjustment uses a static 7,700 kcal/kg estimate, not a long-term weight forecast.
+            The adjustment uses a static{' '}
+            {calorieTargetMeasurementCopy(measurementSystem, goal).adjustmentEstimate} estimate, not
+            a long-term weight forecast.
           </Text>
         </View>
       ) : null}
@@ -426,8 +433,14 @@ export function CalorieTargetCalculator({
           </Text>
           {result.direction !== 'maintain' ? (
             <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-              The 7,700 kcal/kg adjustment is a static short-term estimate, not a long-term weight
-              forecast.
+              The{' '}
+              {
+                calorieTargetMeasurementCopy(
+                  measurementSystem,
+                  result.direction === 'gain' ? 'gain' : 'lose'
+                ).adjustmentEstimate
+              }{' '}
+              adjustment is a static short-term estimate, not a long-term weight forecast.
             </Text>
           ) : null}
           {Number(age) === CALORIE_TARGET_GUARDRAILS.minimumAge ? (
