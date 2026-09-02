@@ -1,5 +1,5 @@
 import React from 'react';
-import { DiaryDataSection, FileBackupSection } from '../DataPrivacySection';
+import { DiaryDataSection, FileBackupSection, SyncBackupSection } from '../DataPrivacySection';
 
 describe('Settings backup and deletion sections', () => {
   const styles = {
@@ -9,12 +9,15 @@ describe('Settings backup and deletion sections', () => {
   };
 
   it('keeps portable file backup separate from destructive diary deletion', () => {
-    const backup = FileBackupSection({
-      ...styles,
-      importing: false,
-      lastExportedAt: null,
-      onExport: jest.fn(),
-      onImport: jest.fn(),
+    const backup = SyncBackupSection({
+      sectionTitleStyle: styles.sectionTitleStyle,
+      children: FileBackupSection({
+        ...styles,
+        importing: false,
+        lastExportedAt: null,
+        onExport: jest.fn(),
+        onImport: jest.fn(),
+      }),
     });
     const deletion = DiaryDataSection({
       ...styles,
