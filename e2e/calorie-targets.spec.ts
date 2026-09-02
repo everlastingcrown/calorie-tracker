@@ -233,7 +233,8 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 700 kcal/day')).toBeVisible();
 
-    await page.goto('/');
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
     await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
     await expect(page.getByText('700 kcal', { exact: true })).toHaveCount(0);

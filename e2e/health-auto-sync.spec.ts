@@ -7,7 +7,10 @@ test.describe('Health Connect sync', () => {
       .getByRole('tab', { name: /Settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: 'Use Dark theme' }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Integrations settings' }).click();
 
     await expect(page.getByText('Health Connect', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Connect Health Connect' })).toBeDisabled();
