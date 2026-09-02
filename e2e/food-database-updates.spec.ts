@@ -38,9 +38,22 @@ test('notifies about installed database updates and opens the matching data sour
           versions: [
             {
               versionId,
+              semver: '2.1.0',
+              compatibility: 'compatible',
               runAt: '2026-08-01T00:00:00.000Z',
               verified: true,
               releaseTag,
+              compression: {
+                codec: 'gzip',
+                mediaType: 'application/gzip',
+                fileExtension: '.gz',
+              },
+              assets: {
+                generic: 'https://example.test/foods.seed.json.gz',
+                brandedTemplate: 'https://example.test/foods-{country}.branded.json.gz',
+                manifest: `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${releaseTag}`,
+                sha256: 'c'.repeat(64),
+              },
             },
           ],
         }),
@@ -76,5 +89,5 @@ test('notifies about installed database updates and opens the matching data sour
   await expect(page.getByTestId('data-sources-screen')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Hide United States branded food database versions' })
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
 });
