@@ -247,6 +247,42 @@ export function inchesToCm(inches: number): number {
   return inches * 2.54;
 }
 
+export type BodyMeasurementSystem = 'metric' | 'imperial';
+
+function kgToRoundedPounds(kilograms: number): number {
+  return Math.round(kilograms * 2.2046226218);
+}
+
+function cmToFeetAndInches(centimeters: number): string {
+  const totalInches = Math.round(centimeters / 2.54);
+  return `${Math.floor(totalInches / 12)} ft ${totalInches % 12} in`;
+}
+
+export function calorieTargetMeasurementCopy(
+  measurementSystem: BodyMeasurementSystem,
+  goal: Exclude<TargetCalculatorGoal, 'maintain'>
+): {
+  anthropometricRange: string;
+  gradualRateLimit: string;
+  adjustmentEstimate: string;
+} {
+  const maximumRateKg = goal === 'lose' ? 0.9 : 0.45;
+
+  if (measurementSystem === 'imperial') {
+    return {
+      anthropometricRange: `a weight from ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.minimumWeightKg)} to ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.maximumWeightKg)} lb and a height from ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.minimumHeightCm)} to ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.maximumHeightCm)}`,
+      gradualRateLimit: `${goal === 'lose' ? 2 : 1} lb`,
+      adjustmentEstimate: '3,500 kcal/lb',
+    };
+  }
+
+  return {
+    anthropometricRange: `a weight from ${CALORIE_TARGET_GUARDRAILS.minimumWeightKg} to ${CALORIE_TARGET_GUARDRAILS.maximumWeightKg} kg and a height from ${CALORIE_TARGET_GUARDRAILS.minimumHeightCm} to ${CALORIE_TARGET_GUARDRAILS.maximumHeightCm} cm`,
+    gradualRateLimit: `${maximumRateKg} kg`,
+    adjustmentEstimate: '7,700 kcal/kg',
+  };
+}
+
 export function calculateBmr({
   weightKg,
   heightCm,
