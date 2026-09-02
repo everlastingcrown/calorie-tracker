@@ -7,8 +7,9 @@ test.describe('Serving units', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use dark theme/i }).click();
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await expect(page.getByTestId('diary-screen')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
 
     await page.getByRole('button', { name: /add food to diary/i }).click();

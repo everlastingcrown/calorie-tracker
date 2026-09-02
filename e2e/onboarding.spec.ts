@@ -173,6 +173,7 @@ test.describe('First-run onboarding', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('button', { name: /open target calorie calculator/i }).click();
     await expect(
       page.getByRole('textbox', { name: /calculator current weight input/i })

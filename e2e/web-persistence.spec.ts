@@ -9,11 +9,12 @@ test.describe('Web persistence', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('600');
     await page.getByRole('button', { name: /save goal settings/i }).click();
     await expect(page.getByText('Current goal: 600 kcal/day')).toBeVisible();
 
-    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.goto('/');
     await openQuickAddFromRadial(page);
     await page.getByRole('textbox', { name: /calories input/i }).fill('250');
     await page.getByRole('textbox', { name: /label input/i }).fill('reload snack');
@@ -29,6 +30,7 @@ test.describe('Web persistence', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await expect(page.getByText('Current goal: 600 kcal/day')).toBeVisible();
   });
 });

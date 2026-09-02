@@ -8,6 +8,7 @@ test.describe('Retired Garmin connection settings', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Integrations settings' }).click();
 
     await expect(page.getByText('Health Connect', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Connect Health Connect' })).toHaveCount(1);

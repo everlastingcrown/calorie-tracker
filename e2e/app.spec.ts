@@ -50,7 +50,7 @@ test.describe('Tab navigation', () => {
     await expect(page.getByText('Settings').first()).toBeVisible();
   });
 
-  test('scrolls through Settings content on short screens', async ({ page }) => {
+  test('scrolls through Settings sections on short screens', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 520 });
     await page.goto('/');
     await page
@@ -58,10 +58,12 @@ test.describe('Tab navigation', () => {
       .first()
       .click();
 
-    const healthConnectSection = page.getByText('Health Connect', { exact: true });
-    await expect(healthConnectSection).not.toBeInViewport();
-    await healthConnectSection.scrollIntoViewIfNeeded();
-    await expect(healthConnectSection).toBeInViewport();
+    const aboutSection = page.getByRole('button', {
+      name: 'Open About, privacy & data settings',
+    });
+    await expect(aboutSection).not.toBeInViewport();
+    await aboutSection.scrollIntoViewIfNeeded();
+    await expect(aboutSection).toBeInViewport();
   });
 
   test('navigates to History tab', async ({ page }) => {

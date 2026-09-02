@@ -2,10 +2,7 @@ appId: com.github.everlastingcrown.calorietracker
 ---
 - launchApp
 - tapOn: 'Settings'
-- scrollUntilVisible:
-    element:
-      text: 'Open help & guides'
-    direction: DOWN
+- tapOn: 'Open About, privacy & data settings'
 - tapOn: 'Open help & guides'
 - assertVisible: 'Help & guides'
 - assertVisible: 'How Calorie Tracker works'

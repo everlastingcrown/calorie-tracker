@@ -3,7 +3,16 @@ import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 
-export type HelpRoute = '/' | '/history' | '/settings' | '/settings/data-sources';
+export type HelpRoute =
+  | '/'
+  | '/history'
+  | '/settings/display'
+  | '/settings/goals'
+  | '/settings/diary'
+  | '/settings/sync'
+  | '/settings/integrations'
+  | '/settings/about'
+  | '/settings/data-sources';
 
 interface HelpScreenProps {
   onBack?: () => void;
@@ -112,7 +121,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         title: 'Calorie and macro targets',
         description:
           'Set a daily calorie target or estimate one from body metrics. Optional protein, carbohydrate, and fat targets support grams or percentages.',
-        action: { label: 'Open target settings', route: '/settings' },
+        action: { label: 'Open target settings', route: '/settings/goals' },
       },
       {
         feature: 'nutrition-summary',
@@ -140,21 +149,21 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         title: 'Health Connect',
         description:
           'On supported Android devices, connect Health Connect and choose one upstream source—or all sources—for calorie burn. Sync runs automatically and can be started manually.',
-        action: { label: 'Open sync settings', route: '/settings' },
+        action: { label: 'Open sync settings', route: '/settings/integrations' },
       },
       {
         feature: 'cloud-sync',
         title: 'Cloud sync',
         description:
           'Google Drive sync stores an app-only backup and reports conflicts before replacing a changed copy. OneDrive appears only in builds where it is enabled.',
-        action: { label: 'Open sync settings', route: '/settings' },
+        action: { label: 'Open sync settings', route: '/settings/sync' },
       },
       {
         feature: 'json-backup',
         title: 'Manual backup and restore',
         description:
           'Export a portable JSON backup before changing devices or clearing app data. Import can merge records or replace local data.',
-        action: { label: 'Open data settings', route: '/settings' },
+        action: { label: 'Open data settings', route: '/settings/sync' },
       },
       {
         feature: 'csv-export',
@@ -175,21 +184,21 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         title: 'Units, theme, and food country',
         description:
           'Choose calories or kilojoules, metric or imperial measurements, light or dark theme, and the country used to prioritise food sources.',
-        action: { label: 'Open Settings', route: '/settings' },
+        action: { label: 'Open display settings', route: '/settings/display' },
       },
       {
         feature: 'diary-flags',
         title: 'Diary category controls',
         description:
           'Settings → Diary can show or hide Saved Meals, Quick Add, meal categories, Exercise, and Eat Again suggestions without deleting data.',
-        action: { label: 'Open diary settings', route: '/settings' },
+        action: { label: 'Open diary settings', route: '/settings/diary' },
       },
       {
         feature: 'meal-preferences',
         title: 'Meal times and reminders',
         description:
           'Set local-time ranges for automatic meal selection. On mobile, an optional daily reminder can prompt you at the time you choose.',
-        action: { label: 'Open diary settings', route: '/settings' },
+        action: { label: 'Open diary settings', route: '/settings/diary' },
       },
       {
         feature: 'android-widget',
@@ -202,7 +211,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         title: 'Local-first privacy',
         description:
           'Core tracking works offline without an account. Your records stay on this device unless you export them or connect a sync service; connections can be revoked in Settings.',
-        action: { label: 'Open privacy settings', route: '/settings' },
+        action: { label: 'Open privacy settings', route: '/settings/about' },
       },
     ],
   },

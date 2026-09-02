@@ -240,7 +240,18 @@ function executeImport(
   }
 }
 
-export function SettingsScreen() {
+export type SettingsSection = 'display' | 'goals' | 'diary' | 'sync' | 'integrations' | 'about';
+
+const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
+  display: 'Display & food',
+  goals: 'Goals & targets',
+  diary: 'Diary',
+  sync: 'Sync & backup',
+  integrations: 'Integrations',
+  about: 'About, privacy & data',
+};
+
+export function SettingsScreen({ section }: { section: SettingsSection }) {
   const { isDark, systemTheme } = useResolvedTheme();
   const googleOAuthConfig = useMemo(() => getGoogleOAuthConfig(), []);
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
@@ -1137,538 +1148,564 @@ export function SettingsScreen() {
       testID="settings-screen"
     >
       <ScrollView className="flex-1" contentContainerClassName="px-5 pt-6 pb-8">
-        <Text className="text-2xl font-bold mb-1" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
-          Settings
-        </Text>
-        <Text className="text-sm mb-5" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
-          Keep daily targets, display preferences, data, and sync connections in one place.
-        </Text>
-
-        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
-          Display and food data
-        </Text>
-        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-          <Text
-            className="text-base font-semibold mb-1"
-            style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
-          >
-            Units and appearance
-          </Text>
-          <Text className="text-xs mb-3" style={{ color: '#9ca3af' }}>
-            Most-used display choices, stored locally on this device.
-          </Text>
-
-          <Text
-            className="text-sm font-medium mb-2"
-            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
-          >
-            Measurement system
-          </Text>
-          <View className="flex-row mb-4">
-            {MEASUREMENT_SYSTEM_OPTIONS.map((option) => {
-              const selected = preferences.measurementSystem === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => setMeasurementSystemPreference(option.value)}
-                  className={`flex-1 py-3 items-center border ${
-                    option.value === 'metric' ? 'rounded-l-xl' : 'rounded-r-xl'
-                  }`}
-                  style={{
-                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${option.label} measurement system`}
-                >
-                  <Text
-                    className="font-semibold"
-                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text
-            className="text-sm font-medium mb-2"
-            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
-          >
-            Energy unit
-          </Text>
-          <View className="flex-row mb-4">
-            {UNIT_OPTIONS.map((option) => {
-              const selected = preferences.units === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => setUnitsPreference(option.value)}
-                  className={`flex-1 py-3 items-center border ${
-                    option.value === 'imperial' ? 'rounded-l-xl' : 'rounded-r-xl'
-                  }`}
-                  style={{
-                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${option.label} units`}
-                >
-                  <Text
-                    className="font-semibold"
-                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text
-            className="text-sm font-medium mb-2"
-            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
-          >
-            Theme
-          </Text>
-          <View className="flex-row">
-            {THEME_OPTIONS.map((option, index) => {
-              const selected = preferences.theme === option.value;
-              const label =
-                option.value === 'system'
-                  ? `System (${systemTheme === 'dark' ? 'Dark' : 'Light'})`
-                  : option.label;
-              const rounded =
-                index === 0
-                  ? 'rounded-l-xl'
-                  : index === THEME_OPTIONS.length - 1
-                    ? 'rounded-r-xl'
-                    : '';
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => setThemePreference(option.value)}
-                  className={`flex-1 py-3 items-center border ${rounded}`}
-                  style={{
-                    backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
-                    borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${option.label} theme`}
-                >
-                  <Text
-                    className="font-semibold"
-                    style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text
-            className="text-sm font-medium mb-2 mt-4"
-            style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
-          >
-            Food country
-          </Text>
-          <Pressable
-            onPress={() => setCountryPickerOpen(true)}
-            className="rounded-xl border px-4 py-3 flex-row items-center justify-between"
-            style={{
-              backgroundColor: isDark ? '#111827' : '#f9fafb',
-              borderColor: cardStyle.borderColor,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Food country dropdown"
-          >
-            <Text className="font-semibold" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
-              {selectedFoodCountryLabel}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color={isDark ? '#d1d5db' : '#4b5563'} />
-          </Pressable>
-        </View>
-
-        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Food database
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">
-            Review food source licenses and manage downloadable branded food databases.
-          </Text>
-          <Pressable
-            onPress={() => router.push('/settings/data-sources')}
-            className="bg-gray-900 rounded-xl py-3 px-5 items-center"
-            accessibilityRole="button"
-            accessibilityLabel="Open data sources and databases"
-          >
-            <Text className="text-white font-semibold text-base">Data sources and databases</Text>
-          </Pressable>
-        </View>
-
-        <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
-          Goals
-        </Text>
-        <View
-          className="rounded-2xl px-4 py-4 mb-4 border"
-          style={cardStyle}
-          testID="settings-target-card"
+        <Pressable
+          onPress={() => router.back()}
+          className="flex-row items-center mb-4 self-start"
+          accessibilityRole="button"
+          accessibilityLabel="Back to settings"
         >
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Daily calorie target
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">
-            Used to show your progress toward your goal on the home screen.
-          </Text>
-          <TextInput
-            className="rounded-xl px-4 py-3"
-            style={inputStyle}
-            placeholder="e.g. 2000"
-            placeholderTextColor="#9ca3af"
-            value={inputValue}
-            onChangeText={setTargetOverride}
-            keyboardType="numeric"
-            returnKeyType="done"
-            onSubmitEditing={handleSaveTarget}
-            accessibilityLabel="Daily calorie target input"
-          />
-          <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
-            Macro targets (optional)
-          </Text>
-          <View className="flex-row rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden mb-3">
-            {(['grams', 'percentage'] as const).map((mode) => {
-              const selected = macroTargetMode === mode;
-              return (
-                <Pressable
-                  key={mode}
-                  onPress={() => handleMacroTargetModeChange(mode)}
-                  className={`flex-1 py-2 ${selected ? 'bg-emerald-500' : 'bg-gray-50 dark:bg-gray-900'}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use macro targets in ${mode}`}
-                >
-                  <Text
-                    className={`text-center text-sm font-semibold ${selected ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`}
-                  >
-                    {mode === 'grams' ? 'Grams' : 'Percent'}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View className="flex-row">
-            <View className="flex-1 mr-1">
-              <Text className="text-xs text-gray-400 mb-1">
-                Protein ({macroTargetMode === 'grams' ? 'g' : '%'})
-              </Text>
-              <TextInput
-                className="rounded-xl px-3 py-3"
-                style={inputStyle}
-                placeholder={macroTargetMode === 'grams' ? 'e.g. 150' : 'e.g. 30'}
-                placeholderTextColor="#9ca3af"
-                value={proteinInputValue}
-                onChangeText={setProteinTargetOverride}
-                keyboardType="numeric"
-                returnKeyType="done"
-                onSubmitEditing={handleSaveTarget}
-                accessibilityLabel="Protein target input"
-              />
-            </View>
-            <View className="flex-1 mx-1">
-              <Text className="text-xs text-gray-400 mb-1">
-                Carbs ({macroTargetMode === 'grams' ? 'g' : '%'})
-              </Text>
-              <TextInput
-                className="rounded-xl px-3 py-3"
-                style={inputStyle}
-                placeholder={macroTargetMode === 'grams' ? 'e.g. 200' : 'e.g. 40'}
-                placeholderTextColor="#9ca3af"
-                value={carbsInputValue}
-                onChangeText={setCarbsTargetOverride}
-                keyboardType="numeric"
-                returnKeyType="done"
-                onSubmitEditing={handleSaveTarget}
-                accessibilityLabel="Carbs target input"
-              />
-            </View>
-            <View className="flex-1 ml-1">
-              <Text className="text-xs text-gray-400 mb-1">
-                Fat ({macroTargetMode === 'grams' ? 'g' : '%'})
-              </Text>
-              <TextInput
-                className="rounded-xl px-3 py-3"
-                style={inputStyle}
-                placeholder={macroTargetMode === 'grams' ? 'e.g. 67' : 'e.g. 30'}
-                placeholderTextColor="#9ca3af"
-                value={fatInputValue}
-                onChangeText={setFatTargetOverride}
-                keyboardType="numeric"
-                returnKeyType="done"
-                onSubmitEditing={handleSaveTarget}
-                accessibilityLabel="Fat target input"
-              />
-            </View>
-          </View>
-          {currentTarget !== null && (
-            <Text className="text-xs text-gray-400 mt-2">
-              Current goal: {formatEnergy(currentTarget.calories, preferences.units)}/day
-              {(currentTarget.macroTargetMode ?? 'grams') === 'percentage' &&
-              currentTarget.proteinPercent &&
-              currentTarget.carbsPercent &&
-              currentTarget.fatPercent
-                ? ` · P ${currentTarget.proteinPercent}% · C ${currentTarget.carbsPercent}% · F ${currentTarget.fatPercent}%`
-                : currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
-                  ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
-                  : ''}
-            </Text>
-          )}
-          {targetSaveMessage ? (
-            <View
-              className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
-              accessibilityLiveRegion="polite"
-              accessibilityLabel="Goal save confirmation"
-            >
-              <Text className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-                {targetSaveMessage}
-              </Text>
-            </View>
-          ) : null}
-          <Pressable
-            onPress={() => setCalculatorOpen((open) => !open)}
-            className="mt-4 border border-emerald-500 rounded-xl px-4 py-3"
-            accessibilityRole="button"
-            accessibilityLabel="Open target calorie calculator"
-          >
-            <Text className="text-emerald-600 font-semibold text-center">
-              {calculatorOpen ? 'Hide calculator' : 'Calculate from body metrics'}
-            </Text>
-          </Pressable>
-          {calculatorOpen && (
-            <View className="mt-4 border-t pt-4" style={{ borderColor: cardStyle.borderColor }}>
-              <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
-            </View>
-          )}
-          <Pressable
-            onPress={handleSaveTarget}
-            className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
-            accessibilityRole="button"
-            accessibilityLabel="Save goal settings"
-          >
-            <Text className="text-white font-semibold text-center">Save goal settings</Text>
-          </Pressable>
-        </View>
-
-        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
-          Diary
+          <Ionicons name="chevron-back" size={22} color="#10b981" />
+          <Text className="text-emerald-600 font-semibold ml-1">Settings</Text>
+        </Pressable>
+        <Text className="text-2xl font-bold mb-5" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
+          {SETTINGS_SECTION_TITLES[section]}
         </Text>
-        <View
-          className="rounded-2xl px-4 py-4 mb-4 border"
-          style={cardStyle}
-          testID="settings-diary-features-card"
-        >
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Visible categories
-          </Text>
-          <Text className="text-xs text-gray-400 mb-1">
-            Choose which categories appear in your diary.
-          </Text>
-          {(
-            [
-              ['saved_meals', 'Saved Meals'],
-              ['quick_add_foods', 'Quick Add'],
-              ['breakfast', 'Breakfast'],
-              ['lunch', 'Lunch'],
-              ['dinner', 'Dinner'],
-              ['snack', 'Snacks'],
-              ['exercise', 'Exercise'],
-            ] as const
-          ).map(([section, label]) => (
-            <SettingsToggleRow
-              key={section}
-              label={label}
-              value={!preferences.hiddenDiarySections.includes(section)}
-              onValueChange={(visible) => setDiarySectionVisible(section, visible)}
-              isDark={isDark}
-              accessibilityLabel={`Show ${label} in diary`}
-            />
-          ))}
-          <SettingsToggleRow
-            label="Eat Again suggestions"
-            description="Show recent meals when a food category is empty."
-            value={preferences.showEatAgainSuggestions}
-            onValueChange={setShowEatAgainSuggestions}
-            isDark={isDark}
-            accessibilityLabel="Show Eat Again suggestions"
-            isLast
-          />
-        </View>
 
-        <View
-          className="rounded-2xl px-4 py-4 mb-4 border"
-          style={cardStyle}
-          testID="settings-meal-type-defaults-card"
-        >
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Automatic meal type
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">
-            Set one local-time range for each meal category. Times outside these ranges use Snacks.
-          </Text>
-          {displayedMealBuckets.map((bucket, index) => (
-            <View
-              key={index}
-              className={index > 0 ? 'border-t pt-3 mt-3' : ''}
-              style={index > 0 ? { borderColor: cardStyle.borderColor } : undefined}
-            >
-              <Text className="text-sm font-semibold mb-2" style={labelStyle}>
-                {MEAL_LABELS[bucket.mealType]}
-              </Text>
-              <View className="flex-row items-center mb-2">
-                <TextInput
-                  className="rounded-xl px-3 py-2 flex-1 text-center"
-                  style={inputStyle}
-                  value={bucket.startTime}
-                  onChangeText={(startTime) => updateMealBucketDraft(index, { startTime })}
-                  placeholder="08:00"
-                  placeholderTextColor="#9ca3af"
-                  maxLength={5}
-                  keyboardType="numbers-and-punctuation"
-                  accessibilityLabel={`Meal range ${index + 1} start time`}
-                />
-                <Text className="text-gray-400 mx-2">to</Text>
-                <TextInput
-                  className="rounded-xl px-3 py-2 flex-1 text-center"
-                  style={inputStyle}
-                  value={bucket.endTime}
-                  onChangeText={(endTime) => updateMealBucketDraft(index, { endTime })}
-                  placeholder="10:00"
-                  placeholderTextColor="#9ca3af"
-                  maxLength={5}
-                  keyboardType="numbers-and-punctuation"
-                  accessibilityLabel={`Meal range ${index + 1} end time`}
-                />
-              </View>
-            </View>
-          ))}
-          {!mealBucketRangesValid ? (
-            <Text
-              className="text-sm text-red-600 dark:text-red-400 mb-3"
-              accessibilityRole="alert"
-              testID="meal-time-range-error"
-            >
-              Use 24-hour times and make each end later than its start.
-            </Text>
-          ) : null}
-          {mealBucketOverlaps.map(({ firstIndex, secondIndex }) => (
-            <Text
-              key={`${firstIndex}-${secondIndex}`}
-              className="text-sm text-red-600 dark:text-red-400 mb-3"
-              accessibilityRole="alert"
-              testID="meal-time-overlap-error"
-            >
-              {MEAL_LABELS[displayedMealBuckets[firstIndex].mealType]} and{' '}
-              {MEAL_LABELS[displayedMealBuckets[secondIndex].mealType]} overlap. Adjust one of these
-              time ranges.
-            </Text>
-          ))}
-          {mealBucketSaveMessage ? (
-            <Text
-              className="text-sm text-emerald-600 dark:text-emerald-400 mb-3"
-              accessibilityLiveRegion="polite"
-              testID="meal-time-save-feedback"
-            >
-              {mealBucketSaveMessage}
-            </Text>
-          ) : null}
-          <Pressable
-            onPress={saveMealBuckets}
-            disabled={mealBucketSaveDisabled}
-            className="bg-emerald-500 rounded-xl py-3 px-5 items-center"
-            style={mealBucketSaveDisabled ? { opacity: 0.5 } : undefined}
-            accessibilityRole="button"
-            accessibilityLabel="Save automatic meal times"
-            accessibilityState={{ disabled: mealBucketSaveDisabled }}
-          >
-            <Text className="text-white font-semibold">Save meal times</Text>
-          </Pressable>
-        </View>
-
-        {Platform.OS !== 'web' && (
+        {section === 'display' && (
           <>
             <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
-              Logging
+              Display and food data
             </Text>
             <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
-              <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-base font-semibold" style={cardTitleStyle}>
-                  Daily meal reminder
-                </Text>
-                <Switch
-                  value={reminderEnabled}
-                  onValueChange={handleToggleReminder}
-                  trackColor={{ false: '#e5e7eb', true: '#10b981' }}
-                  thumbColor="#ffffff"
-                />
-              </View>
-              <Text className="text-xs text-gray-400 mb-3">
-                Get a daily nudge to log your meals.
+              <Text
+                className="text-base font-semibold mb-1"
+                style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
+              >
+                Units and appearance
+              </Text>
+              <Text className="text-xs mb-3" style={{ color: '#9ca3af' }}>
+                Most-used display choices, stored locally on this device.
               </Text>
 
-              {restoredReminderNeedsActivation && (
-                <Text className="text-xs text-amber-600 dark:text-amber-400 mb-3">
-                  Restored preference: {preferences.mealReminderTime}. Turn the reminder on to grant
-                  permission and schedule it on this device.
-                </Text>
-              )}
+              <Text
+                className="text-sm font-medium mb-2"
+                style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+              >
+                Measurement system
+              </Text>
+              <View className="flex-row mb-4">
+                {MEASUREMENT_SYSTEM_OPTIONS.map((option) => {
+                  const selected = preferences.measurementSystem === option.value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => setMeasurementSystemPreference(option.value)}
+                      className={`flex-1 py-3 items-center border ${
+                        option.value === 'metric' ? 'rounded-l-xl' : 'rounded-r-xl'
+                      }`}
+                      style={{
+                        backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                        borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Use ${option.label} measurement system`}
+                    >
+                      <Text
+                        className="font-semibold"
+                        style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-              {(reminderEnabled || restoredReminderNeedsActivation) && (
-                <View className="flex-row items-center mt-1">
-                  <Text className="text-sm mr-3" style={labelStyle}>
-                    Time
-                  </Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-2 w-14 text-center"
-                    style={inputStyle}
-                    value={reminderHourInput}
-                    onChangeText={setReminderHourInput}
-                    keyboardType="number-pad"
-                    maxLength={2}
-                    returnKeyType="next"
-                  />
-                  <Text className="text-gray-400 mx-1 text-lg font-bold">:</Text>
-                  <TextInput
-                    className="rounded-xl px-3 py-2 w-14 text-center"
-                    style={inputStyle}
-                    value={reminderMinuteInput}
-                    onChangeText={setReminderMinuteInput}
-                    keyboardType="number-pad"
-                    maxLength={2}
-                    returnKeyType="done"
-                    onSubmitEditing={handleSaveReminderTime}
-                  />
-                  <Pressable
-                    onPress={handleSaveReminderTime}
-                    className="bg-emerald-500 rounded-xl px-4 py-2 ml-3"
-                  >
-                    <Text className="text-white font-semibold text-sm">Set</Text>
-                  </Pressable>
-                </View>
-              )}
+              <Text
+                className="text-sm font-medium mb-2"
+                style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+              >
+                Energy unit
+              </Text>
+              <View className="flex-row mb-4">
+                {UNIT_OPTIONS.map((option) => {
+                  const selected = preferences.units === option.value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => setUnitsPreference(option.value)}
+                      className={`flex-1 py-3 items-center border ${
+                        option.value === 'imperial' ? 'rounded-l-xl' : 'rounded-r-xl'
+                      }`}
+                      style={{
+                        backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                        borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Use ${option.label} units`}
+                    >
+                      <Text
+                        className="font-semibold"
+                        style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text
+                className="text-sm font-medium mb-2"
+                style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+              >
+                Theme
+              </Text>
+              <View className="flex-row">
+                {THEME_OPTIONS.map((option, index) => {
+                  const selected = preferences.theme === option.value;
+                  const label =
+                    option.value === 'system'
+                      ? `System (${systemTheme === 'dark' ? 'Dark' : 'Light'})`
+                      : option.label;
+                  const rounded =
+                    index === 0
+                      ? 'rounded-l-xl'
+                      : index === THEME_OPTIONS.length - 1
+                        ? 'rounded-r-xl'
+                        : '';
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => setThemePreference(option.value)}
+                      className={`flex-1 py-3 items-center border ${rounded}`}
+                      style={{
+                        backgroundColor: selected ? '#10b981' : isDark ? '#111827' : '#f9fafb',
+                        borderColor: selected ? '#10b981' : isDark ? '#374151' : '#e5e7eb',
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Use ${option.label} theme`}
+                    >
+                      <Text
+                        className="font-semibold"
+                        style={{ color: selected ? '#ffffff' : isDark ? '#d1d5db' : '#374151' }}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text
+                className="text-sm font-medium mb-2 mt-4"
+                style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
+              >
+                Food country
+              </Text>
+              <Pressable
+                onPress={() => setCountryPickerOpen(true)}
+                className="rounded-xl border px-4 py-3 flex-row items-center justify-between"
+                style={{
+                  backgroundColor: isDark ? '#111827' : '#f9fafb',
+                  borderColor: cardStyle.borderColor,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Food country dropdown"
+              >
+                <Text className="font-semibold" style={{ color: isDark ? '#f9fafb' : '#111827' }}>
+                  {selectedFoodCountryLabel}
+                </Text>
+                <Ionicons name="chevron-down" size={20} color={isDark ? '#d1d5db' : '#4b5563'} />
+              </Pressable>
+            </View>
+
+            <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                Food database
+              </Text>
+              <Text className="text-xs text-gray-400 mb-3">
+                Review food source licenses and manage downloadable branded food databases.
+              </Text>
+              <Pressable
+                onPress={() => router.push('/settings/data-sources')}
+                className="bg-gray-900 rounded-xl py-3 px-5 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Open data sources and databases"
+              >
+                <Text className="text-white font-semibold text-base">
+                  Data sources and databases
+                </Text>
+              </Pressable>
             </View>
           </>
         )}
 
-        {!isOnline ? (
-          <SyncMessageBanner
-            title="You're offline"
-            message="Showing saved settings and cached data. Reconnect before syncing services."
-            isDark={isDark}
-            testID="settings-offline-banner"
-          />
-        ) : null}
-        {/* prettier-ignore */}
-        <SyncBackupSection sectionTitleStyle={sectionTitleStyle}>
+        {section === 'goals' && (
+          <>
+            <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
+              Goals
+            </Text>
+            <View
+              className="rounded-2xl px-4 py-4 mb-4 border"
+              style={cardStyle}
+              testID="settings-target-card"
+            >
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                Daily calorie target
+              </Text>
+              <Text className="text-xs text-gray-400 mb-3">
+                Used to show your progress toward your goal on the home screen.
+              </Text>
+              <TextInput
+                className="rounded-xl px-4 py-3"
+                style={inputStyle}
+                placeholder="e.g. 2000"
+                placeholderTextColor="#9ca3af"
+                value={inputValue}
+                onChangeText={setTargetOverride}
+                keyboardType="numeric"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveTarget}
+                accessibilityLabel="Daily calorie target input"
+              />
+              <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
+                Macro targets (optional)
+              </Text>
+              <View className="flex-row rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden mb-3">
+                {(['grams', 'percentage'] as const).map((mode) => {
+                  const selected = macroTargetMode === mode;
+                  return (
+                    <Pressable
+                      key={mode}
+                      onPress={() => handleMacroTargetModeChange(mode)}
+                      className={`flex-1 py-2 ${selected ? 'bg-emerald-500' : 'bg-gray-50 dark:bg-gray-900'}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Use macro targets in ${mode}`}
+                    >
+                      <Text
+                        className={`text-center text-sm font-semibold ${selected ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                      >
+                        {mode === 'grams' ? 'Grams' : 'Percent'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View className="flex-row">
+                <View className="flex-1 mr-1">
+                  <Text className="text-xs text-gray-400 mb-1">
+                    Protein ({macroTargetMode === 'grams' ? 'g' : '%'})
+                  </Text>
+                  <TextInput
+                    className="rounded-xl px-3 py-3"
+                    style={inputStyle}
+                    placeholder={macroTargetMode === 'grams' ? 'e.g. 150' : 'e.g. 30'}
+                    placeholderTextColor="#9ca3af"
+                    value={proteinInputValue}
+                    onChangeText={setProteinTargetOverride}
+                    keyboardType="numeric"
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveTarget}
+                    accessibilityLabel="Protein target input"
+                  />
+                </View>
+                <View className="flex-1 mx-1">
+                  <Text className="text-xs text-gray-400 mb-1">
+                    Carbs ({macroTargetMode === 'grams' ? 'g' : '%'})
+                  </Text>
+                  <TextInput
+                    className="rounded-xl px-3 py-3"
+                    style={inputStyle}
+                    placeholder={macroTargetMode === 'grams' ? 'e.g. 200' : 'e.g. 40'}
+                    placeholderTextColor="#9ca3af"
+                    value={carbsInputValue}
+                    onChangeText={setCarbsTargetOverride}
+                    keyboardType="numeric"
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveTarget}
+                    accessibilityLabel="Carbs target input"
+                  />
+                </View>
+                <View className="flex-1 ml-1">
+                  <Text className="text-xs text-gray-400 mb-1">
+                    Fat ({macroTargetMode === 'grams' ? 'g' : '%'})
+                  </Text>
+                  <TextInput
+                    className="rounded-xl px-3 py-3"
+                    style={inputStyle}
+                    placeholder={macroTargetMode === 'grams' ? 'e.g. 67' : 'e.g. 30'}
+                    placeholderTextColor="#9ca3af"
+                    value={fatInputValue}
+                    onChangeText={setFatTargetOverride}
+                    keyboardType="numeric"
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveTarget}
+                    accessibilityLabel="Fat target input"
+                  />
+                </View>
+              </View>
+              {currentTarget !== null && (
+                <Text className="text-xs text-gray-400 mt-2">
+                  Current goal: {formatEnergy(currentTarget.calories, preferences.units)}/day
+                  {(currentTarget.macroTargetMode ?? 'grams') === 'percentage' &&
+                  currentTarget.proteinPercent &&
+                  currentTarget.carbsPercent &&
+                  currentTarget.fatPercent
+                    ? ` · P ${currentTarget.proteinPercent}% · C ${currentTarget.carbsPercent}% · F ${currentTarget.fatPercent}%`
+                    : currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
+                      ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
+                      : ''}
+                </Text>
+              )}
+              {targetSaveMessage ? (
+                <View
+                  className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
+                  accessibilityLiveRegion="polite"
+                  accessibilityLabel="Goal save confirmation"
+                >
+                  <Text className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                    {targetSaveMessage}
+                  </Text>
+                </View>
+              ) : null}
+              <Pressable
+                onPress={() => setCalculatorOpen((open) => !open)}
+                className="mt-4 border border-emerald-500 rounded-xl px-4 py-3"
+                accessibilityRole="button"
+                accessibilityLabel="Open target calorie calculator"
+              >
+                <Text className="text-emerald-600 font-semibold text-center">
+                  {calculatorOpen ? 'Hide calculator' : 'Calculate from body metrics'}
+                </Text>
+              </Pressable>
+              {calculatorOpen && (
+                <View className="mt-4 border-t pt-4" style={{ borderColor: cardStyle.borderColor }}>
+                  <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
+                </View>
+              )}
+              <Pressable
+                onPress={handleSaveTarget}
+                className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
+                accessibilityRole="button"
+                accessibilityLabel="Save goal settings"
+              >
+                <Text className="text-white font-semibold text-center">Save goal settings</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+
+        {section === 'diary' && (
+          <>
+            <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+              Diary
+            </Text>
+            <View
+              className="rounded-2xl px-4 py-4 mb-4 border"
+              style={cardStyle}
+              testID="settings-diary-features-card"
+            >
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                Visible categories
+              </Text>
+              <Text className="text-xs text-gray-400 mb-1">
+                Choose which categories appear in your diary.
+              </Text>
+              {(
+                [
+                  ['saved_meals', 'Saved Meals'],
+                  ['quick_add_foods', 'Quick Add'],
+                  ['breakfast', 'Breakfast'],
+                  ['lunch', 'Lunch'],
+                  ['dinner', 'Dinner'],
+                  ['snack', 'Snacks'],
+                  ['exercise', 'Exercise'],
+                ] as const
+              ).map(([section, label]) => (
+                <SettingsToggleRow
+                  key={section}
+                  label={label}
+                  value={!preferences.hiddenDiarySections.includes(section)}
+                  onValueChange={(visible) => setDiarySectionVisible(section, visible)}
+                  isDark={isDark}
+                  accessibilityLabel={`Show ${label} in diary`}
+                />
+              ))}
+              <SettingsToggleRow
+                label="Eat Again suggestions"
+                description="Show recent meals when a food category is empty."
+                value={preferences.showEatAgainSuggestions}
+                onValueChange={setShowEatAgainSuggestions}
+                isDark={isDark}
+                accessibilityLabel="Show Eat Again suggestions"
+                isLast
+              />
+            </View>
+
+            <View
+              className="rounded-2xl px-4 py-4 mb-4 border"
+              style={cardStyle}
+              testID="settings-meal-type-defaults-card"
+            >
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                Automatic meal type
+              </Text>
+              <Text className="text-xs text-gray-400 mb-3">
+                Set one local-time range for each meal category. Times outside these ranges use
+                Snacks.
+              </Text>
+              {displayedMealBuckets.map((bucket, index) => (
+                <View
+                  key={index}
+                  className={index > 0 ? 'border-t pt-3 mt-3' : ''}
+                  style={index > 0 ? { borderColor: cardStyle.borderColor } : undefined}
+                >
+                  <Text className="text-sm font-semibold mb-2" style={labelStyle}>
+                    {MEAL_LABELS[bucket.mealType]}
+                  </Text>
+                  <View className="flex-row items-center mb-2">
+                    <TextInput
+                      className="rounded-xl px-3 py-2 flex-1 text-center"
+                      style={inputStyle}
+                      value={bucket.startTime}
+                      onChangeText={(startTime) => updateMealBucketDraft(index, { startTime })}
+                      placeholder="08:00"
+                      placeholderTextColor="#9ca3af"
+                      maxLength={5}
+                      keyboardType="numbers-and-punctuation"
+                      accessibilityLabel={`Meal range ${index + 1} start time`}
+                    />
+                    <Text className="text-gray-400 mx-2">to</Text>
+                    <TextInput
+                      className="rounded-xl px-3 py-2 flex-1 text-center"
+                      style={inputStyle}
+                      value={bucket.endTime}
+                      onChangeText={(endTime) => updateMealBucketDraft(index, { endTime })}
+                      placeholder="10:00"
+                      placeholderTextColor="#9ca3af"
+                      maxLength={5}
+                      keyboardType="numbers-and-punctuation"
+                      accessibilityLabel={`Meal range ${index + 1} end time`}
+                    />
+                  </View>
+                </View>
+              ))}
+              {!mealBucketRangesValid ? (
+                <Text
+                  className="text-sm text-red-600 dark:text-red-400 mb-3"
+                  accessibilityRole="alert"
+                  testID="meal-time-range-error"
+                >
+                  Use 24-hour times and make each end later than its start.
+                </Text>
+              ) : null}
+              {mealBucketOverlaps.map(({ firstIndex, secondIndex }) => (
+                <Text
+                  key={`${firstIndex}-${secondIndex}`}
+                  className="text-sm text-red-600 dark:text-red-400 mb-3"
+                  accessibilityRole="alert"
+                  testID="meal-time-overlap-error"
+                >
+                  {MEAL_LABELS[displayedMealBuckets[firstIndex].mealType]} and{' '}
+                  {MEAL_LABELS[displayedMealBuckets[secondIndex].mealType]} overlap. Adjust one of
+                  these time ranges.
+                </Text>
+              ))}
+              {mealBucketSaveMessage ? (
+                <Text
+                  className="text-sm text-emerald-600 dark:text-emerald-400 mb-3"
+                  accessibilityLiveRegion="polite"
+                  testID="meal-time-save-feedback"
+                >
+                  {mealBucketSaveMessage}
+                </Text>
+              ) : null}
+              <Pressable
+                onPress={saveMealBuckets}
+                disabled={mealBucketSaveDisabled}
+                className="bg-emerald-500 rounded-xl py-3 px-5 items-center"
+                style={mealBucketSaveDisabled ? { opacity: 0.5 } : undefined}
+                accessibilityRole="button"
+                accessibilityLabel="Save automatic meal times"
+                accessibilityState={{ disabled: mealBucketSaveDisabled }}
+              >
+                <Text className="text-white font-semibold">Save meal times</Text>
+              </Pressable>
+            </View>
+
+            {Platform.OS !== 'web' && (
+              <>
+                <Text
+                  className="text-xs font-semibold uppercase mt-2 mb-2"
+                  style={sectionTitleStyle}
+                >
+                  Logging
+                </Text>
+                <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+                  <View className="flex-row items-center justify-between mb-1">
+                    <Text className="text-base font-semibold" style={cardTitleStyle}>
+                      Daily meal reminder
+                    </Text>
+                    <Switch
+                      value={reminderEnabled}
+                      onValueChange={handleToggleReminder}
+                      trackColor={{ false: '#e5e7eb', true: '#10b981' }}
+                      thumbColor="#ffffff"
+                    />
+                  </View>
+                  <Text className="text-xs text-gray-400 mb-3">
+                    Get a daily nudge to log your meals.
+                  </Text>
+
+                  {restoredReminderNeedsActivation && (
+                    <Text className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                      Restored preference: {preferences.mealReminderTime}. Turn the reminder on to
+                      grant permission and schedule it on this device.
+                    </Text>
+                  )}
+
+                  {(reminderEnabled || restoredReminderNeedsActivation) && (
+                    <View className="flex-row items-center mt-1">
+                      <Text className="text-sm mr-3" style={labelStyle}>
+                        Time
+                      </Text>
+                      <TextInput
+                        className="rounded-xl px-3 py-2 w-14 text-center"
+                        style={inputStyle}
+                        value={reminderHourInput}
+                        onChangeText={setReminderHourInput}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        returnKeyType="next"
+                      />
+                      <Text className="text-gray-400 mx-1 text-lg font-bold">:</Text>
+                      <TextInput
+                        className="rounded-xl px-3 py-2 w-14 text-center"
+                        style={inputStyle}
+                        value={reminderMinuteInput}
+                        onChangeText={setReminderMinuteInput}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        returnKeyType="done"
+                        onSubmitEditing={handleSaveReminderTime}
+                      />
+                      <Pressable
+                        onPress={handleSaveReminderTime}
+                        className="bg-emerald-500 rounded-xl px-4 py-2 ml-3"
+                      >
+                        <Text className="text-white font-semibold text-sm">Set</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              </>
+            )}
+          </>
+        )}
+
+        {section === 'sync' && (
+          <>
+            {!isOnline ? (
+              <SyncMessageBanner
+                title="You're offline"
+                message="Showing saved settings and cached data. Reconnect before syncing services."
+                isDark={isDark}
+                testID="settings-offline-banner"
+              />
+            ) : null}
+            {/* prettier-ignore */}
+            <SyncBackupSection sectionTitleStyle={sectionTitleStyle}>
         <FileBackupSection
           cardStyle={cardStyle}
           cardTitleStyle={cardTitleStyle}
@@ -1998,168 +2035,182 @@ export function SettingsScreen() {
           </View>
         )}
         </SyncBackupSection>
+          </>
+        )}
 
-        <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
-          Connected services
-        </Text>
-        <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-          <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-            Health Connect
-          </Text>
-          <Text className="text-xs text-gray-400 mb-3">
-            Connect once, then choose the one upstream Health Connect source Calorie Tracker should
-            use for calorie sync.
-          </Text>
-          {activeHealthProvider ? (
-            <>
-              <Pressable
-                onPress={handleHealthConnectDisconnect}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
-                accessibilityRole="button"
-                accessibilityLabel="Disconnect Health Connect"
-              >
-                <Text className="text-white font-semibold">Disconnect Health Connect</Text>
-              </Pressable>
-
-              <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
-                <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
-                  Calorie source
-                </Text>
-                <Text className="text-xs text-gray-400 mb-3">
-                  Choose one reported source to avoid duplicate calories, or keep the all-sources
-                  default.
-                </Text>
-                <Pressable
-                  onPress={() => handleHealthSourceChange(null, 'All Health Connect sources')}
-                  className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
-                  accessibilityRole="button"
-                  accessibilityLabel="Use all Health Connect sources"
-                >
-                  <Text className="text-sm font-semibold" style={cardTitleStyle}>
-                    {preferences.preferredHealthSource === null ? '✓ ' : ''}All Health Connect
-                    sources
-                  </Text>
-                </Pressable>
-                {healthDataOrigins.map((origin) => (
-                  <Pressable
-                    key={origin.id}
-                    onPress={() => handleHealthSourceChange(origin.id, origin.label)}
-                    className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
-                    accessibilityRole="button"
-                    accessibilityLabel={`Use ${origin.label} Health Connect source`}
-                  >
-                    <Text className="text-sm font-semibold" style={cardTitleStyle}>
-                      {preferences.preferredHealthSource === origin.id ? '✓ ' : ''}
-                      {origin.label}
-                    </Text>
-                    <Text className="text-xs text-gray-400 mt-1">Reported by Health Connect</Text>
-                  </Pressable>
-                ))}
-                {preferences.preferredHealthSource &&
-                !healthDataOrigins.some(
-                  (origin) => origin.id === preferences.preferredHealthSource
-                ) ? (
-                  <Text className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                    No calorie records from the previously selected source were found in the past
-                    year. Choose another source before syncing.
-                  </Text>
-                ) : null}
-              </View>
-            </>
-          ) : (
-            <>
-              <Text className="text-xs text-gray-400 mb-3">
-                Available on supported Android devices.
-              </Text>
-              <Pressable
-                onPress={handleHealthConnectConnect}
-                disabled={Platform.OS !== 'android'}
-                className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
-                style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
-                accessibilityRole="button"
-                accessibilityLabel="Connect Health Connect"
-              >
-                <Text className="text-white font-semibold">Connect Health Connect</Text>
-              </Pressable>
-            </>
-          )}
-
-          {manualHealthSyncMessage && manualHealthSyncError ? (
-            <SyncMessageBanner
-              title="Health sync didn’t finish"
-              message={manualHealthSyncMessage}
-              actionLabel="Retry health sync"
-              onAction={handleManualHealthSync}
-              isDark={isDark}
-              testID="health-sync-error-banner"
-            />
-          ) : manualHealthSyncMessage ? (
-            <Text
-              className="text-xs text-gray-400 mb-3"
-              accessibilityLiveRegion="polite"
-              testID="manual-health-sync-status"
-            >
-              {manualHealthSyncMessage}
+        {section === 'integrations' && (
+          <>
+            <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
+              Connected services
             </Text>
-          ) : null}
-          <Pressable
-            onPress={handleManualHealthSync}
-            disabled={
-              manualHealthSyncing ||
-              !activeHealthProvider ||
-              Boolean(
-                preferences.preferredHealthSource &&
-                !healthDataOrigins.some((origin) => origin.id === preferences.preferredHealthSource)
-              )
-            }
-            className="bg-blue-600 rounded-xl py-3 px-5 items-center"
-            accessibilityRole="button"
-            accessibilityLabel="Sync health data now"
-            accessibilityState={{
-              disabled:
-                manualHealthSyncing ||
-                !activeHealthProvider ||
-                Boolean(
-                  preferences.preferredHealthSource &&
-                  !healthDataOrigins.some(
-                    (origin) => origin.id === preferences.preferredHealthSource
-                  )
-                ),
-            }}
-          >
-            <View className="flex-row items-center justify-center">
-              {manualHealthSyncing ? (
-                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
-              ) : null}
-              <Text className="text-white font-semibold text-base">
-                {manualHealthSyncing ? 'Syncing...' : 'Sync Now'}
+            <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
+              <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+                Health Connect
               </Text>
+              <Text className="text-xs text-gray-400 mb-3">
+                Connect once, then choose the one upstream Health Connect source Calorie Tracker
+                should use for calorie sync.
+              </Text>
+              {activeHealthProvider ? (
+                <>
+                  <Pressable
+                    onPress={handleHealthConnectDisconnect}
+                    className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
+                    accessibilityRole="button"
+                    accessibilityLabel="Disconnect Health Connect"
+                  >
+                    <Text className="text-white font-semibold">Disconnect Health Connect</Text>
+                  </Pressable>
+
+                  <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
+                    <Text className="text-sm font-semibold mb-1" style={cardTitleStyle}>
+                      Calorie source
+                    </Text>
+                    <Text className="text-xs text-gray-400 mb-3">
+                      Choose one reported source to avoid duplicate calories, or keep the
+                      all-sources default.
+                    </Text>
+                    <Pressable
+                      onPress={() => handleHealthSourceChange(null, 'All Health Connect sources')}
+                      className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
+                      accessibilityRole="button"
+                      accessibilityLabel="Use all Health Connect sources"
+                    >
+                      <Text className="text-sm font-semibold" style={cardTitleStyle}>
+                        {preferences.preferredHealthSource === null ? '✓ ' : ''}All Health Connect
+                        sources
+                      </Text>
+                    </Pressable>
+                    {healthDataOrigins.map((origin) => (
+                      <Pressable
+                        key={origin.id}
+                        onPress={() => handleHealthSourceChange(origin.id, origin.label)}
+                        className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Use ${origin.label} Health Connect source`}
+                      >
+                        <Text className="text-sm font-semibold" style={cardTitleStyle}>
+                          {preferences.preferredHealthSource === origin.id ? '✓ ' : ''}
+                          {origin.label}
+                        </Text>
+                        <Text className="text-xs text-gray-400 mt-1">
+                          Reported by Health Connect
+                        </Text>
+                      </Pressable>
+                    ))}
+                    {preferences.preferredHealthSource &&
+                    !healthDataOrigins.some(
+                      (origin) => origin.id === preferences.preferredHealthSource
+                    ) ? (
+                      <Text className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                        No calorie records from the previously selected source were found in the
+                        past year. Choose another source before syncing.
+                      </Text>
+                    ) : null}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text className="text-xs text-gray-400 mb-3">
+                    Available on supported Android devices.
+                  </Text>
+                  <Pressable
+                    onPress={handleHealthConnectConnect}
+                    disabled={Platform.OS !== 'android'}
+                    className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
+                    style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel="Connect Health Connect"
+                  >
+                    <Text className="text-white font-semibold">Connect Health Connect</Text>
+                  </Pressable>
+                </>
+              )}
+
+              {manualHealthSyncMessage && manualHealthSyncError ? (
+                <SyncMessageBanner
+                  title="Health sync didn’t finish"
+                  message={manualHealthSyncMessage}
+                  actionLabel="Retry health sync"
+                  onAction={handleManualHealthSync}
+                  isDark={isDark}
+                  testID="health-sync-error-banner"
+                />
+              ) : manualHealthSyncMessage ? (
+                <Text
+                  className="text-xs text-gray-400 mb-3"
+                  accessibilityLiveRegion="polite"
+                  testID="manual-health-sync-status"
+                >
+                  {manualHealthSyncMessage}
+                </Text>
+              ) : null}
+              <Pressable
+                onPress={handleManualHealthSync}
+                disabled={
+                  manualHealthSyncing ||
+                  !activeHealthProvider ||
+                  Boolean(
+                    preferences.preferredHealthSource &&
+                    !healthDataOrigins.some(
+                      (origin) => origin.id === preferences.preferredHealthSource
+                    )
+                  )
+                }
+                className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+                accessibilityRole="button"
+                accessibilityLabel="Sync health data now"
+                accessibilityState={{
+                  disabled:
+                    manualHealthSyncing ||
+                    !activeHealthProvider ||
+                    Boolean(
+                      preferences.preferredHealthSource &&
+                      !healthDataOrigins.some(
+                        (origin) => origin.id === preferences.preferredHealthSource
+                      )
+                    ),
+                }}
+              >
+                <View className="flex-row items-center justify-center">
+                  {manualHealthSyncing ? (
+                    <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                  ) : null}
+                  <Text className="text-white font-semibold text-base">
+                    {manualHealthSyncing ? 'Syncing...' : 'Sync Now'}
+                  </Text>
+                </View>
+              </Pressable>
             </View>
-          </Pressable>
-        </View>
+          </>
+        )}
 
-        <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
-          Legal
-        </Text>
-        <View
-          className="rounded-2xl px-4 py-4 mb-4 border"
-          style={cardStyle}
-          testID="settings-health-disclaimer-card"
-        >
-          <HealthDisclaimer isDark={isDark} />
-        </View>
+        {section === 'about' && (
+          <>
+            <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
+              Legal
+            </Text>
+            <View
+              className="rounded-2xl px-4 py-4 mb-4 border"
+              style={cardStyle}
+              testID="settings-health-disclaimer-card"
+            >
+              <HealthDisclaimer isDark={isDark} />
+            </View>
 
-        <AboutSection
-          cardStyle={cardStyle}
-          cardTitleStyle={cardTitleStyle}
-          sectionTitleStyle={sectionTitleStyle}
-        />
-        <DiaryDataSection
-          cardStyle={cardStyle}
-          cardTitleStyle={cardTitleStyle}
-          sectionTitleStyle={sectionTitleStyle}
-          onClearDiaryData={confirmClearDiaryData}
-        />
+            <AboutSection
+              cardStyle={cardStyle}
+              cardTitleStyle={cardTitleStyle}
+              sectionTitleStyle={sectionTitleStyle}
+            />
+            <DiaryDataSection
+              cardStyle={cardStyle}
+              cardTitleStyle={cardTitleStyle}
+              sectionTitleStyle={sectionTitleStyle}
+              onClearDiaryData={confirmClearDiaryData}
+            />
+          </>
+        )}
       </ScrollView>
       <FoodCountryPickerModal
         visible={countryPickerOpen}
