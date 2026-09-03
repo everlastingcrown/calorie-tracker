@@ -109,8 +109,43 @@ describe('CalorieTargetCalculator', () => {
     expect(text).toContain('static short-term estimate');
     expect(text).toContain('not a long-term weight forecast');
     expect(text).toContain('largest source of maintenance-calorie uncertainty');
-    expect(text).toContain('Moderate exercise 3–5 days/week');
+    expect(text).toContain('About 45 min brisk walking, cycling, or similar exercise 3–5×/week.');
+    expect(text).toContain('About 30 min brisk walking or similar exercise 1–3×/week.');
+    expect(text).toContain('About 60 min vigorous exercise 5–6×/week or a physical job.');
+    expect(text).toContain('60+ min hard training daily');
+    expect(text).not.toContain('Sedentary');
     expect(text).not.toContain('Recommended target');
+  });
+
+  it('applies the calculated value after it round-trips through the component', () => {
+    const onApply = jest.fn();
+    const calculator = CalorieTargetCalculator({ onApply });
+
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+    const result = CalorieTargetCalculator({ onApply });
+    findByAccessibilityLabel(result, 'Apply calculated target')?.props.onPress?.();
+
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ targetCalories: 2170, direction: 'lose' })
+    );
+  });
+
+  it('shows and enforces the weight-scaled loss cap', () => {
+    mockDraft = {
+      ...mockCreateDraft(),
+      metric: { ...mockCreateDraft().metric, weight: '120', weeklyRate: '1.21' },
+    };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const calculator = CalorieTargetCalculator({});
+
+    expect(collectText(calculator).join(' ').replace(/\s+/g, ' ')).toContain(
+      'Gradual limit: 1.2 kg per week'
+    );
+    findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+    expect(alert).toHaveBeenCalledWith(
+      'Unable to calculate a safe estimate',
+      'Enter a gradual weekly rate of up to 1.2 kg.'
+    );
   });
 
   it('flags age 18 as outside the equation derivation sample', () => {
@@ -136,7 +171,7 @@ describe('CalorieTargetCalculator', () => {
       },
       age: '78',
       sex: 'female',
-      activity: 'sedentary',
+      activity: 'light',
     };
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const calculator = CalorieTargetCalculator({});

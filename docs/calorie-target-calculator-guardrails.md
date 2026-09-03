@@ -15,10 +15,12 @@ limits are applied before a result can be displayed or applied:
   they do not imply that Mifflin–St Jeor has been clinically validated at every extreme.
 - Weight loss is unavailable below BMI 18.5, the CDC adult underweight threshold. The calculator
   does not turn an already-underweight input into a loss prescription.
-- Weight loss: no more than 2 lb (0.91 kg) per week. This follows the upper end of the CDC's gradual
-  1–2 lb/week guidance.
-- Weight gain: no more than 1 lb (0.45 kg) per week, equivalent to a 500 kcal/day surplus. The NHS
-  suggests gradual gain by adding about 300–500 kcal/day.
+- Weight loss: the weekly cap is the greater of 1% of current body weight or 2 lb (0.91 kg). This
+  preserves the former ceiling for normal-weight adults while scaling the cap for heavier adults.
+  The 1,000 kcal/day minimum still rejects a proportional rate that would produce too little intake.
+- Weight gain: the weekly cap is the lesser of 1% of current body weight or 0.45 kg (1 lb), the latter
+  being equivalent to the former 500 kcal/day surplus ceiling. This tightens the absolute cap only
+  for adults below about 45 kg. The NHS suggests gradual gain by adding about 300–500 kcal/day.
 - Minimum calculated target: 1,000 kcal/day. This matches the NIDDK Body Weight Planner's minimum;
   results below it are rejected, not clamped or displayed.
 
@@ -30,11 +32,14 @@ Every direct numeric input, BMI calculation, equation intermediate, and rounded 
 finite. Non-finite values, unknown runtime enum values, fractional ages, out-of-envelope
 anthropometrics, and overflow return no applicable result.
 
-Activity factors are rough product assumptions with concrete frequency/intensity examples in the
-UI; physical activity is the largest source of TDEE uncertainty. Maintenance is presented as a
-starting estimate to calibrate against observed intake and weight trends. For loss and gain, the
-7,700 kcal/kg conversion is disclosed as a static short-term heuristic, not a dynamic or long-term
-weight forecast.
+The misleading sedentary option has been removed. The remaining rough product factors are light
+1.4, moderate 1.55, active 1.725, and very active 1.9, with concrete frequency/intensity examples in
+the UI. The audit found no like-for-like basis to alter the upper three: they reproduce the NIH
+calculator when the same PAL is supplied, while the NASEM equations are a different model. Light
+was raised from 1.375 to 1.4, the bottom of NIH's stated typical PAL range. Physical activity is the
+largest source of TDEE uncertainty. Maintenance is presented as a starting estimate to calibrate
+against observed intake and weight trends. For loss and gain, the 7,700 kcal/kg conversion is
+disclosed as a static short-term heuristic, not a dynamic or long-term weight forecast.
 
 Sources:
 

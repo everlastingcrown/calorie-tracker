@@ -89,6 +89,21 @@ describe('calorieTargetCalculatorStore', () => {
     expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(false);
   });
 
+  it('migrates a legacy sedentary draft to the light option', () => {
+    globalThis.localStorage.setItem(
+      'calorie-tracker:calorieTargetCalculatorDraft',
+      JSON.stringify({ ...draft, activity: 'sedentary' })
+    );
+    const { useCalorieTargetCalculatorStore } = loadStoreModule();
+
+    useCalorieTargetCalculatorStore.getState().loadDraft();
+
+    expect(useCalorieTargetCalculatorStore.getState().draft).toEqual({
+      ...draft,
+      activity: 'light',
+    });
+  });
+
   it('ignores malformed persisted drafts', () => {
     globalThis.localStorage.setItem(
       'calorie-tracker:calorieTargetCalculatorDraft',

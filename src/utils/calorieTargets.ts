@@ -168,12 +168,7 @@ export function summarizeDiaryWeek(days: DiaryWeekCalorieDay[]): DiaryWeekCalori
 }
 
 export type TargetCalculatorSex = 'male' | 'female';
-export type TargetCalculatorActivity =
-  | 'sedentary'
-  | 'light'
-  | 'moderate'
-  | 'active'
-  | 'very_active';
+export type TargetCalculatorActivity = 'light' | 'moderate' | 'active' | 'very_active';
 export type TargetCalculatorGoal = 'lose' | 'maintain' | 'gain';
 
 export interface TargetCalculatorInput {
@@ -213,6 +208,7 @@ export const CALORIE_TARGET_GUARDRAILS = {
   minimumHeightCm: 91.44,
   maximumHeightCm: 274.32,
   minimumBmiForWeightLoss: 18.5,
+  weeklyWeightChangeRatio: 0.01,
   maximumLossRateKgPerWeek: 2 / 2.2046226218,
   maximumGainRateKgPerWeek: (500 * 7) / 7700,
   minimumTargetCalories: 1000,
@@ -232,12 +228,25 @@ export type SafeTargetCalculatorResult =
   | { result: null; error: TargetCalculatorError };
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
-  sedentary: 1.2,
-  light: 1.375,
+  light: 1.4,
   moderate: 1.55,
   active: 1.725,
   very_active: 1.9,
 };
+
+/**
+ * Caps weekly change at 1% of current body weight. Loss keeps the former 2 lb/week
+ * ceiling as a floor, while gain never exceeds the former 500 kcal/day ceiling.
+ */
+export function getMaximumWeightChangeRateKgPerWeek(
+  weightKg: number,
+  goal: Exclude<TargetCalculatorGoal, 'maintain'>
+): number {
+  const proportionalRate = weightKg * CALORIE_TARGET_GUARDRAILS.weeklyWeightChangeRatio;
+  return goal === 'lose'
+    ? Math.max(CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek, proportionalRate)
+    : Math.min(CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek, proportionalRate);
+}
 
 export function poundsToKg(pounds: number): number {
   return pounds / 2.2046226218;
@@ -258,27 +267,32 @@ function cmToFeetAndInches(centimeters: number): string {
   return `${Math.floor(totalInches / 12)} ft ${totalInches % 12} in`;
 }
 
+function formatRate(value: number): string {
+  return Number(value.toFixed(2)).toString();
+}
+
 export function calorieTargetMeasurementCopy(
   measurementSystem: BodyMeasurementSystem,
-  goal: Exclude<TargetCalculatorGoal, 'maintain'>
+  goal: Exclude<TargetCalculatorGoal, 'maintain'>,
+  weightKg: number
 ): {
   anthropometricRange: string;
   gradualRateLimit: string;
   adjustmentEstimate: string;
 } {
-  const maximumRateKg = goal === 'lose' ? 0.9 : 0.45;
+  const maximumRateKg = getMaximumWeightChangeRateKgPerWeek(weightKg, goal);
 
   if (measurementSystem === 'imperial') {
     return {
       anthropometricRange: `a weight from ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.minimumWeightKg)} to ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.maximumWeightKg)} lb and a height from ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.minimumHeightCm)} to ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.maximumHeightCm)}`,
-      gradualRateLimit: `${goal === 'lose' ? 2 : 1} lb`,
+      gradualRateLimit: `${formatRate(maximumRateKg * 2.2046226218)} lb`,
       adjustmentEstimate: '3,500 kcal/lb',
     };
   }
 
   return {
     anthropometricRange: `a weight from ${CALORIE_TARGET_GUARDRAILS.minimumWeightKg} to ${CALORIE_TARGET_GUARDRAILS.maximumWeightKg} kg and a height from ${CALORIE_TARGET_GUARDRAILS.minimumHeightCm} to ${CALORIE_TARGET_GUARDRAILS.maximumHeightCm} cm`,
-    gradualRateLimit: `${maximumRateKg} kg`,
+    gradualRateLimit: `${formatRate(maximumRateKg)} kg`,
     adjustmentEstimate: '7,700 kcal/kg',
   };
 }
@@ -376,10 +390,7 @@ export function calculateSafeGoalTargetCalories(
   }
 
   if (input.goal !== 'maintain') {
-    const maximumRate =
-      input.goal === 'lose'
-        ? CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek
-        : CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek;
+    const maximumRate = getMaximumWeightChangeRateKgPerWeek(input.weightKg, input.goal);
     if (
       input.rateKgPerWeek === undefined ||
       input.rateKgPerWeek <= 0 ||

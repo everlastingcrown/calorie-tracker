@@ -59,7 +59,9 @@ test.describe('Calorie targets', () => {
     await expect(
       page.getByText('This choice is the largest source of maintenance-calorie uncertainty.')
     ).toBeVisible();
-    await expect(page.getByText('Moderate exercise 3–5 days/week.')).toBeVisible();
+    await expect(
+      page.getByText('About 45 min brisk walking, cycling, or similar exercise 3–5×/week.')
+    ).toBeVisible();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
@@ -128,7 +130,9 @@ test.describe('Calorie targets', () => {
 
     await expect(page.getByText(/study sample was ages 19–78/)).toBeVisible();
     await expect(page.getByText(/largest source of maintenance-calorie uncertainty/)).toBeVisible();
-    await expect(page.getByText('Very hard daily training plus a physical job.')).toBeVisible();
+    await expect(
+      page.getByText('60+ min hard training daily plus a physical job or twice-daily training.')
+    ).toBeVisible();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await expect(page.getByText(/adults over 78 are not calculated/)).toBeVisible();
   });
