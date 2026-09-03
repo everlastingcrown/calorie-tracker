@@ -30,14 +30,25 @@ const ACTIVITY_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: 'sedentary', label: 'Sedentary', description: 'Mostly sitting; little exercise.' },
-  { value: 'light', label: 'Light', description: 'Easy exercise 1–3 days/week.' },
-  { value: 'moderate', label: 'Moderate', description: 'Moderate exercise 3–5 days/week.' },
-  { value: 'active', label: 'Active', description: 'Hard exercise 6–7 days/week.' },
+  {
+    value: 'light',
+    label: 'Light',
+    description: 'About 30 min brisk walking or similar exercise 1–3×/week.',
+  },
+  {
+    value: 'moderate',
+    label: 'Moderate',
+    description: 'About 45 min brisk walking, cycling, or similar exercise 3–5×/week.',
+  },
+  {
+    value: 'active',
+    label: 'Active',
+    description: 'About 60 min vigorous exercise 5–6×/week or a physical job.',
+  },
   {
     value: 'very_active',
     label: 'Very active',
-    description: 'Very hard daily training plus a physical job.',
+    description: '60+ min hard training daily plus a physical job or twice-daily training.',
   },
 ];
 
@@ -79,6 +90,12 @@ export function CalorieTargetCalculator({
   const measurements = usesMetricBodyUnits ? draft.metric : draft.imperial;
   const { weight, heightCm, heightFt, heightIn, weeklyRate } = measurements;
   const { age, sex, activity, goal } = draft;
+  const parsedDraftWeight = parsePositiveNumber(weight);
+  const currentWeightKg = parsedDraftWeight
+    ? usesMetricBodyUnits
+      ? parsedDraftWeight
+      : poundsToKg(parsedDraftWeight)
+    : CALORIE_TARGET_GUARDRAILS.minimumWeightKg;
   const [result, setResult] = useState<TargetCalculatorResult | null>(null);
   const [disclaimerVisible, setDisclaimerVisible] = useState(false);
 
@@ -164,7 +181,8 @@ export function CalorieTargetCalculator({
     if (!calculation.result) {
       const measurementCopy = calorieTargetMeasurementCopy(
         measurementSystem,
-        goal === 'gain' ? 'gain' : 'lose'
+        goal === 'gain' ? 'gain' : 'lose',
+        usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight)
       );
       const message =
         calculation.error === 'rate_out_of_range'
@@ -394,13 +412,20 @@ export function CalorieTargetCalculator({
             accessibilityLabel="Calculator weekly rate input"
           />
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            Gradual limit: {calorieTargetMeasurementCopy(measurementSystem, goal).gradualRateLimit}{' '}
+            Gradual limit:{' '}
+            {
+              calorieTargetMeasurementCopy(measurementSystem, goal, currentWeightKg)
+                .gradualRateLimit
+            }{' '}
             per week.
           </Text>
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
             The adjustment uses a static{' '}
-            {calorieTargetMeasurementCopy(measurementSystem, goal).adjustmentEstimate} estimate, not
-            a long-term weight forecast.
+            {
+              calorieTargetMeasurementCopy(measurementSystem, goal, currentWeightKg)
+                .adjustmentEstimate
+            }{' '}
+            estimate, not a long-term weight forecast.
           </Text>
         </View>
       ) : null}
@@ -437,7 +462,8 @@ export function CalorieTargetCalculator({
               {
                 calorieTargetMeasurementCopy(
                   measurementSystem,
-                  result.direction === 'gain' ? 'gain' : 'lose'
+                  result.direction === 'gain' ? 'gain' : 'lose',
+                  currentWeightKg
                 ).adjustmentEstimate
               }{' '}
               adjustment is a static short-term estimate, not a long-term weight forecast.

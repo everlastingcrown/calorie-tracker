@@ -90,7 +90,7 @@ export function normalizeCalorieTargetCalculatorDraft(
     imperial,
     age: raw.age,
     sex: raw.sex,
-    activity: raw.activity as TargetCalculatorActivity,
+    activity: raw.activity === 'sedentary' ? 'light' : (raw.activity as TargetCalculatorActivity),
     goal: raw.goal as TargetCalculatorGoal,
   };
 }

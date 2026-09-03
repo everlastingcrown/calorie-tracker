@@ -9,6 +9,7 @@ import {
   getCalorieTargetBarSegments,
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
+  getMaximumWeightChangeRateKgPerWeek,
   getWeeklyAverageCalories,
   summarizeDiaryWeek,
   inchesToCm,
@@ -17,17 +18,33 @@ import {
 
 describe('calorie target utilities', () => {
   it('formats calculator limits in the selected body measurement system', () => {
-    expect(calorieTargetMeasurementCopy('metric', 'lose')).toEqual({
+    expect(calorieTargetMeasurementCopy('metric', 'lose', 80)).toEqual({
       anthropometricRange: 'a weight from 25 to 454 kg and a height from 91.44 to 274.32 cm',
-      gradualRateLimit: '0.9 kg',
+      gradualRateLimit: '0.91 kg',
       adjustmentEstimate: '7,700 kcal/kg',
     });
-    expect(calorieTargetMeasurementCopy('imperial', 'gain')).toEqual({
+    expect(calorieTargetMeasurementCopy('imperial', 'gain', 80)).toEqual({
       anthropometricRange: 'a weight from 55 to 1001 lb and a height from 3 ft 0 in to 9 ft 0 in',
       gradualRateLimit: '1 lb',
       adjustmentEstimate: '3,500 kcal/lb',
     });
   });
+  it('uses reviewed activity factors without a sedentary option', () => {
+    expect(ACTIVITY_MULTIPLIERS).toEqual({
+      light: 1.4,
+      moderate: 1.55,
+      active: 1.725,
+      very_active: 1.9,
+    });
+  });
+
+  it('scales weekly loss and gain caps to current body weight', () => {
+    expect(getMaximumWeightChangeRateKgPerWeek(80, 'lose')).toBeCloseTo(2 / 2.2046226218);
+    expect(getMaximumWeightChangeRateKgPerWeek(120, 'lose')).toBe(1.2);
+    expect(getMaximumWeightChangeRateKgPerWeek(40, 'gain')).toBe(0.4);
+    expect(getMaximumWeightChangeRateKgPerWeek(80, 'gain')).toBeCloseTo((500 * 7) / 7700);
+  });
+
   describe('getCalorieTargetBarSegments', () => {
     it('uses a muted remainder when intake is below the effective target', () => {
       expect(getCalorieTargetBarSegments(450, 600)).toEqual({
@@ -280,7 +297,7 @@ describe('calorie target utilities', () => {
       const base = {
         age: 35,
         sex: 'male' as const,
-        activity: 'sedentary' as const,
+        activity: 'light' as const,
         goal: 'maintain' as const,
       };
 
@@ -376,7 +393,7 @@ describe('calorie target utilities', () => {
           heightCm: 140,
           age: 78,
           sex: 'female',
-          activity: 'sedentary',
+          activity: 'light',
           goal: 'lose',
           rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek,
         })
@@ -392,10 +409,10 @@ describe('calorie target utilities', () => {
             heightCm: 140,
             age: 18,
             sex: 'female' as const,
-            activity: 'sedentary' as const,
+            activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 1024, tdee: 1229, targetCalories: 1229 },
+          expected: { bmr: 1024, tdee: 1434, targetCalories: 1434 },
         },
         {
           label: 'tall, heavy adult',
@@ -404,10 +421,10 @@ describe('calorie target utilities', () => {
             heightCm: 220,
             age: 45,
             sex: 'male' as const,
-            activity: 'sedentary' as const,
+            activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 3655, tdee: 4386, targetCalories: 4386 },
+          expected: { bmr: 3655, tdee: 5117, targetCalories: 5117 },
         },
         {
           label: 'adult at the maximum supported age',
@@ -416,10 +433,10 @@ describe('calorie target utilities', () => {
             heightCm: 180,
             age: 78,
             sex: 'male' as const,
-            activity: 'sedentary' as const,
+            activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 1540, tdee: 1848, targetCalories: 1848 },
+          expected: { bmr: 1540, tdee: 2156, targetCalories: 2156 },
         },
         {
           label: 'very active athletic build',
