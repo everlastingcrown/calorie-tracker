@@ -124,8 +124,7 @@ first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
 - Run the smallest check that proves the change and mitigates against regressions
   during development, then run `npm run type-check` before pushing. CI also runs lint,
   format check, unit tests, and web export.
-- Run `npm run test:e2e` when routes, visible labels, tab structure, persistence,
-  or major UI flows change.
+- Run `npm run test:e2e` (entire suite) if the change could result in other tests failing. Fix any regressions
 - Run `npm run test:calorie-widget-native` when touching `modules/calorie-widget`
   or `src/services/widget/CalorieWidget.ts`.
 - Update Maestro YAML in `.maestro/flows/` when Android-visible navigation or
