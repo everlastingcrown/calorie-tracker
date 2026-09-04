@@ -3,14 +3,15 @@ name: Build iOS candidate
 on:
   push:
     tags: ['ios-v*.*.*']
-  pull_request:
-    paths:
-      - '.github/workflows/release-ios.yml'
-      - 'app.json'
-      - 'package*.json'
-      - 'scripts/*IosRelease*.js'
-      - 'scripts/recordIosCandidateArtifact.js'
-      - 'scripts/release/releaseCommon.js'
+  # Disabled automatic dry run to reduce costs until stable
+  # pull_request:
+  #   paths:
+  #     - '.github/workflows/release-ios.yml'
+  #     - 'app.json'
+  #     - 'package*.json'
+  #     - 'scripts/*IosRelease*.js'
+  #     - 'scripts/recordIosCandidateArtifact.js'
+  #     - 'scripts/release/releaseCommon.js'
   workflow_dispatch:
     inputs:
       release_tag:
