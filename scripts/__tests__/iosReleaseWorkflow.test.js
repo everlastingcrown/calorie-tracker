@@ -35,6 +35,17 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
   });
 
+  it('caches npm installs together with synchronized food seed assets', () => {
+    expect(workflow.match(/name: Cache npm install and food seed assets/g)).toHaveLength(4);
+    expect(workflow.match(/uses: actions\/cache@v4/g)).toHaveLength(4);
+    expect(workflow.match(/npm-ci-v1-node-24-/g)).toHaveLength(4);
+    expect(workflow.match(/^\s+node_modules$/gm)).toHaveLength(4);
+    expect(workflow.match(/^\s+generated\/food-seed$/gm)).toHaveLength(4);
+    expect(workflow.match(/scripts\/sync-food-seed-assets\.ts/g)).toHaveLength(4);
+    expect(workflow.match(/steps\.cache-npm-ci\.outputs\.cache-hit != 'true'/g)).toHaveLength(4);
+    expect(workflow.match(/run: npm ci --include=dev/g)).toHaveLength(4);
+  });
+
   it('keeps PR signing credential-free and release signing protected', () => {
     expect(workflow).toContain('Ad-hoc sign and package dry-run IPA');
     expect(workflow).toContain('codesign --force --sign - "$nested_code"');
@@ -85,11 +96,10 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(signedBuild).toContain('uses: actions/cache/restore@v4');
     expect(signedBuild).toContain('uses: actions/cache/save@v4');
     expect(signedBuild).toContain('id: restore-ios-archive');
-    for (const step of [
-      'Install build dependencies',
-      'Prebuild iOS project',
-      'Archive signed application',
-    ]) {
+    expect(signedBuild).toContain(
+      "name: Install build dependencies\n        if: (inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true') && steps.cache-npm-ci.outputs.cache-hit != 'true'"
+    );
+    for (const step of ['Prebuild iOS project', 'Archive signed application']) {
       expect(signedBuild).toContain(
         `name: ${step}\n        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'`
       );
