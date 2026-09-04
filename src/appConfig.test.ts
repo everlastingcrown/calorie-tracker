@@ -55,6 +55,18 @@ describe('Expo Android build config', () => {
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
         },
+        ios: {
+          extraPods: [
+            {
+              name: 'GoogleUtilities',
+              modular_headers: true,
+            },
+            {
+              name: 'RecaptchaInterop',
+              modular_headers: true,
+            },
+          ],
+        },
       },
     ]);
   });

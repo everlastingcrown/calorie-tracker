@@ -6,6 +6,7 @@ const workflow = fs.readFileSync(
   path.join(process.cwd(), '.github/workflows/release-ios.yml'),
   'utf8'
 );
+const appConfig = require('../../app.json');
 
 describe('iOS GitHub Actions release workflow contract', () => {
   it('supports canonical tags, protected manual dry-runs, and PR smoke builds', () => {
@@ -49,6 +50,19 @@ describe('iOS GitHub Actions release workflow contract', () => {
     ]) {
       expect(workflow).toContain(secret);
     }
+  });
+
+  it('generates modular headers for AppCheckCore transitive dependencies', () => {
+    const buildProperties = appConfig.expo.plugins.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
+    );
+
+    expect(buildProperties[1].ios.extraPods).toEqual(
+      expect.arrayContaining([
+        { name: 'GoogleUtilities', modular_headers: true },
+        { name: 'RecaptchaInterop', modular_headers: true },
+      ])
+    );
   });
 
   it('records and uploads one immutable candidate only for tag releases', () => {
