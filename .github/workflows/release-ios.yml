@@ -135,7 +135,7 @@ jobs:
           keychain="$signing_dir/dry-run.keychain-db"
           mkdir -p "$signing_dir"
           openssl req -newkey rsa:2048 -x509 -nodes -days 1 -subj '/CN=Calorie Tracker CI Dry Run' -addext 'extendedKeyUsage=codeSigning' -keyout "$signing_dir/dry-run.key" -out "$signing_dir/dry-run.crt"
-          openssl pkcs12 -export -inkey "$signing_dir/dry-run.key" -in "$signing_dir/dry-run.crt" -passout pass:dry-run -out "$signing_dir/dry-run.p12"
+          openssl pkcs12 -export -legacy -inkey "$signing_dir/dry-run.key" -in "$signing_dir/dry-run.crt" -passout pass:dry-run -out "$signing_dir/dry-run.p12"
           security create-keychain -p dry-run "$keychain"
           security unlock-keychain -p dry-run "$keychain"
           security import "$signing_dir/dry-run.p12" -k "$keychain" -P dry-run -T /usr/bin/codesign

@@ -37,6 +37,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
   it('keeps PR signing credential-free and release signing protected', () => {
     expect(workflow).toContain('Create temporary signing identity');
     expect(workflow).toContain('dry-run.p12');
+    expect(workflow).toContain('openssl pkcs12 -export -legacy');
     expect(workflow).toContain('codesign --verify --deep --strict');
     expect(workflow).toContain('environment: app-store-connect');
     for (const secret of [
