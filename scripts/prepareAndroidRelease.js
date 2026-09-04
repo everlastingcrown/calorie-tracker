@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
+const releaseCommon = require('./release/releaseCommon');
 const conventionalCommitsParser = require('conventional-commits-parser');
-const semver = require('semver');
 
 const ANDROID_TAG_PATTERN = /^android-v(\d+\.\d+\.\d+)$/;
 const RELEASE_TYPES = new Set(['feat', 'fix']);
@@ -67,29 +67,14 @@ function commitBump(commit) {
 }
 
 function nextVersion(previousTag, bump) {
-  if (!previousTag) return '1.0.0';
-  const previousVersion = previousTag.match(ANDROID_TAG_PATTERN)?.[1];
-  if (!previousVersion) throw new Error(`Invalid previous Android release tag ${previousTag}.`);
-  const version = semver.inc(previousVersion, bump);
-  if (!version) throw new Error(`Could not apply ${bump} bump to ${previousVersion}.`);
-  return version;
+  return releaseCommon.nextVersion(previousTag, bump, 'android');
 }
 
 function buildNotes(commits, repository) {
-  const sections = [
-    ['Breaking changes', commits.filter((commit) => commit.breaking)],
-    ['Features', commits.filter((commit) => commit.type === 'feat' && !commit.breaking)],
-    ['Fixes', commits.filter((commit) => commit.type === 'fix' && !commit.breaking)],
-    ['Chores', commits.filter((commit) => CHORE_TYPES.has(commit.type) && !commit.breaking)],
-  ];
-
-  return `${sections
-    .filter(([, entries]) => entries.length > 0)
-    .map(
-      ([heading, entries]) =>
-        `## ${heading}\n\n${entries.map((commit) => releaseLine(commit, repository)).join('\n')}`
-    )
-    .join('\n\n')}\n`;
+  return releaseCommon.buildNotes(commits, {
+    pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
+    commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
+  });
 }
 
 function buildSummary(result, repository) {
