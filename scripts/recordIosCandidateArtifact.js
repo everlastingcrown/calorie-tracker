@@ -21,7 +21,7 @@ if (require.main === module) {
       artifactPath: process.env.IPA_PATH ?? '',
       version: process.env.RELEASE_VERSION ?? '',
       buildNumber: process.env.IOS_BUILD_NUMBER ?? '',
-      commitSha: process.env.CI_COMMIT_SHA ?? '',
+      commitSha: process.env.GITHUB_SHA ?? '',
     });
     process.stdout.write(`IPA_SHA256=${metadata.sha256}\n`);
   } catch (error) {

@@ -2,46 +2,67 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, expect, it } = require('@jest/globals');
 
-const workflow = fs.readFileSync(path.join(process.cwd(), '.gitlab-ci.yml'), 'utf8');
+const workflow = fs.readFileSync(
+  path.join(process.cwd(), '.github/workflows/release-ios.yml'),
+  'utf8'
+);
 
-describe('iOS GitLab release workflow contract', () => {
-  it('runs only for canonical iOS tags or manually requested dry-runs', () => {
-    expect(workflow).toContain('$CI_COMMIT_TAG =~ /^ios-v\\d+\\.\\d+\\.\\d+$/');
-    expect(workflow).toContain('$CI_PIPELINE_SOURCE == "web"');
-    expect(workflow).toContain('Manual release dry-runs must run on $CI_DEFAULT_BRANCH.');
+describe('iOS GitHub Actions release workflow contract', () => {
+  it('supports canonical tags, protected manual dry-runs, and PR smoke builds', () => {
+    expect(workflow).toContain("'ios-v*.*.*'");
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).toContain('pull_request:');
+    expect(workflow).toContain('Manual iOS release dry-runs must be dispatched from main.');
     expect(workflow).toContain('git merge-base --is-ancestor');
   });
 
-  it('mirrors verification, build, sign, upload, and notes responsibilities', () => {
-    for (const stage of ['resolve', 'verify', 'build', 'sign', 'upload', 'release_notes']) {
-      expect(workflow).toContain(`  - ${stage}`);
+  it('mirrors resolve, verify, dry-build, and build-and-upload responsibilities', () => {
+    for (const job of ['resolve:', 'verify:', 'dry-build:', 'build-and-upload:']) {
+      expect(workflow).toContain(`  ${job}`);
     }
     for (const check of [
       'npm run lint',
       'npm run format:check',
       'npm run type-check',
       'npm test',
+      'npx expo export --platform web',
     ]) {
       expect(workflow).toContain(check);
     }
+    expect(workflow).toContain('runs-on: macos-latest');
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
-    expect(workflow).toContain('xcodebuild -exportArchive');
   });
 
-  it('signs once, records immutable metadata, and uploads that IPA to TestFlight', () => {
+  it('keeps PR signing credential-free and release signing protected', () => {
+    expect(workflow).toContain('Create temporary signing identity');
+    expect(workflow).toContain('dry-run.p12');
+    expect(workflow).toContain('codesign --verify --deep --strict');
+    expect(workflow).toContain('environment: app-store-connect');
+    for (const secret of [
+      'IOS_SIGNING_CERTIFICATE_BASE64',
+      'IOS_SIGNING_CERTIFICATE_PASSWORD',
+      'IOS_PROVISIONING_PROFILE_BASE64',
+      'IOS_TEAM_ID',
+      'APP_STORE_CONNECT_API_KEY_ID',
+      'APP_STORE_CONNECT_API_ISSUER_ID',
+      'APP_STORE_CONNECT_API_KEY_BASE64',
+    ]) {
+      expect(workflow).toContain(secret);
+    }
+  });
+
+  it('records and uploads one immutable candidate only for tag releases', () => {
     expect(workflow.match(/xcodebuild -exportArchive/g)).toHaveLength(1);
-    expect(workflow).toContain('calorie-tracker-ios-$RELEASE_VERSION.ipa');
     expect(workflow).toContain('recordIosCandidateArtifact.js');
     expect(workflow).toContain('xcrun altool --validate-app');
     expect(workflow).toContain('xcrun altool --upload-app');
-    expect(workflow).toContain('resource_group: app-store-connect-$IOS_BUNDLE_IDENTIFIER');
+    expect(workflow).toContain("if: needs.resolve.outputs.dry_run == 'false'");
+    expect(workflow).toContain('softprops/action-gh-release@v2');
   });
 
-  it('uses shared release policy and keeps dry-runs non-publishing', () => {
+  it('uses the shared release policy for notes and metadata', () => {
+    expect(workflow).toContain('prepareIosRelease.js');
     expect(workflow).toContain('resolveIosReleaseTag.js');
-    expect(workflow).toContain('prepareIosReleaseNotes.js');
-    expect(workflow).toContain('if [ "$IOS_DRY_RUN" = true ]');
-    expect(workflow).toContain('upload skipped');
-    expect(workflow).toContain("description: './release-notes.md'");
+    expect(workflow).toContain('ios-candidate.json');
   });
 });

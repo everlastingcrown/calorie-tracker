@@ -12,17 +12,17 @@ describe('shared iOS release helpers', () => {
     expect(() => resolveIosReleaseTag('ios-v1.2.3-beta.1')).toThrow('canonical SemVer');
   });
 
-  it('shares semantic version bumps and renders GitLab release links', () => {
+  it('shares semantic version bumps and renders GitHub release links', () => {
     expect(nextVersion('ios-v1.2.3', 'minor', 'ios')).toBe('1.3.0');
     const notes = buildNotes(
       [{ hash: 'a'.repeat(40), type: 'feat', subject: 'ship iOS (#42)', breaking: false }],
       {
-        pullRequest: (number) => `https://gitlab.example/app/-/merge_requests/${number}`,
-        commit: (hash) => `https://gitlab.example/app/-/commit/${hash}`,
+        pullRequest: (number) => `https://github.com/example/app/pull/${number}`,
+        commit: (hash) => `https://github.com/example/app/commit/${hash}`,
       }
     );
-    expect(notes).toContain('[#42](https://gitlab.example/app/-/merge_requests/42)');
-    expect(notes).toContain('https://gitlab.example/app/-/commit/');
+    expect(notes).toContain('[#42](https://github.com/example/app/pull/42)');
+    expect(notes).toContain('https://github.com/example/app/commit/');
   });
 
   it('records platform-neutral artifact identity and checksum fields', () => {
@@ -40,6 +40,7 @@ describe('shared iOS release helpers', () => {
       platform: 'ios',
       version: '1.2.3',
       buildNumber: '1.2.3',
+      commitSha: 'b'.repeat(40),
       artifact: path.basename(artifactPath),
     });
     expect(metadata.sha256).toMatch(/^[a-f0-9]{64}$/);

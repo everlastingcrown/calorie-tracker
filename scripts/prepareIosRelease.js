@@ -14,7 +14,7 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
-function prepareIosReleaseNotes({ tag, target = tag, repositoryUrl }) {
+function prepareIosRelease({ tag, target = tag, repository }) {
   const { version } = parseCanonicalReleaseTag(tag, 'ios');
   const targetSha = git(['rev-parse', `${target}^{commit}`]);
   const tags = git([
@@ -51,8 +51,8 @@ function prepareIosReleaseNotes({ tag, target = tag, repositoryUrl }) {
     );
   }
   const links = {
-    pullRequest: (number) => `${repositoryUrl}/-/merge_requests/${number}`,
-    commit: (hash) => `${repositoryUrl}/-/commit/${hash}`,
+    pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
+    commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
   };
   return { bump, notes: buildNotes(commits, links), previousTag, targetSha };
 }
@@ -72,13 +72,13 @@ function parseArguments(args) {
 if (require.main === module) {
   try {
     const options = parseArguments(process.argv.slice(2));
-    for (const required of ['tag', 'repository-url', 'notes-file']) {
+    for (const required of ['tag', 'repository', 'notes-file']) {
       if (!options[required]) throw new Error(`Missing --${required}.`);
     }
-    const result = prepareIosReleaseNotes({
+    const result = prepareIosRelease({
       tag: options.tag,
-      target: options.target,
-      repositoryUrl: options['repository-url'],
+      target: options.target ?? options.tag,
+      repository: options['repository'],
     });
     fs.writeFileSync(options['notes-file'], result.notes);
     process.stdout.write(`PREVIOUS_TAG=${result.previousTag ?? ''}\n`);
@@ -88,4 +88,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { prepareIosReleaseNotes };
+module.exports = { prepareIosRelease };

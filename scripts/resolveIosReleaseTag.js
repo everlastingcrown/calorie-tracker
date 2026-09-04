@@ -14,9 +14,7 @@ function resolveIosReleaseTag(tag) {
 if (require.main === module) {
   try {
     const release = resolveIosReleaseTag(process.argv[2] ?? '');
-    process.stdout.write(
-      `RELEASE_VERSION=${release.version}\nIOS_BUILD_NUMBER=${release.buildNumber}\n`
-    );
+    process.stdout.write(`version=${release.version}\nbuild_number=${release.buildNumber}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
