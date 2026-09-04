@@ -49,7 +49,9 @@ From **Actions > Build iOS candidate > Run workflow**:
 
 1. Select branch `main`.
 2. Enter the proposed canonical tag, such as `ios-v1.0.0`.
-3. Approve the `app-store-connect` environment if prompted.
+3. Leave **Build the iOS archive from scratch** disabled to reuse a compatible archive, or enable
+   it to bypass both archive cache restore and save operations.
+4. Approve the `app-store-connect` environment if prompted.
 
 The workflow verifies that the commit belongs to `main` and that the tag matches the shared
 conventional-commit version calculation. It runs lint, formatting, type checking, tests, web export,
@@ -75,6 +77,20 @@ SHA-256 in `ios-candidate.json`, preserves matching dSYMs, validates and uploads
 TestFlight, then creates a GitHub Release with all three artifacts and generated notes. Workflow
 artifacts are retained for 14 days. Never move or recreate a release tag; use the next version if
 App Store Connect rejects or has already consumed a build number.
+
+The signed Xcode archive is cached immediately after its signature is verified, before IPA export
+or any App Store Connect operation. A retry with the same version, build number, Xcode/signing
+inputs, and app build inputs restores that archive and skips dependency installation, Expo
+prebuild, and archive creation. Changes limited to post-archive workflow logic or release scripts
+do not invalidate it. Changes to the archive process must bump the cache version in the workflow.
+GitHub may evict an unused cache according to its normal cache retention and repository limits; the
+workflow rebuilds the archive on a cache miss.
+
+The credential-free pull-request dry build uses a separate cache with the same source and Xcode
+compatibility rules. It saves the unsigned archive before ad-hoc signing mutates it, allowing later
+packaging or verification failures to be retried without rebuilding. The manual
+`bypass_archive_cache` input defaults to `false` and bypasses both signed and dry-run archive caches
+for event types that provide workflow inputs.
 
 ## Shared release code
 

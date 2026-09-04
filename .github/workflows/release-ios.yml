@@ -19,6 +19,11 @@ on:
         required: true
         type: string
         default: ios-v1.0.0
+      bypass_archive_cache:
+        description: Build the iOS archive from scratch without restoring or saving archive caches
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,11 +123,37 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - run: npm ci --include=dev
+      - name: Resolve dry-run archive cache compatibility
+        id: dry-archive-cache-compatibility
+        if: inputs.bypass_archive_cache != true
+        run: |
+          compatibility=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)
+          echo "value=$compatibility" >> "$GITHUB_OUTPUT"
+      - name: Restore cached dry-run archive
+        id: restore-ios-dry-archive
+        if: inputs.bypass_archive_cache != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          # Bump the cache version when the prebuild/archive commands or input list changes.
+          key: >-
+            ios-dry-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{
+            needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
+            env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
+            steps.dry-archive-cache-compatibility.outputs.value }}-${{ hashFiles(
+            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
+            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
+            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+      - name: Install dry-build dependencies
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
+        run: npm ci --include=dev
       - name: Prebuild iOS project
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
       - name: Archive without Apple credentials
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
           IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
@@ -130,6 +161,18 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
           xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+      - name: Verify dry-run archive
+        run: |
+          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          test -s "$RUNNER_TEMP/CalorieTracker.xcarchive/Info.plist"
+      # Save before ad-hoc signing mutates the archive and before later dry-run checks can fail.
+      - name: Cache dry-run archive
+        if: inputs.bypass_archive_cache != true && steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          key: ${{ steps.restore-ios-dry-archive.outputs.cache-primary-key }}
       - name: Ad-hoc sign and package dry-run IPA
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
@@ -169,7 +212,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - run: npm ci --include=dev
       - name: Validate Apple release secrets
         env:
           IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
@@ -212,10 +254,43 @@ jobs:
           echo "IOS_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo "IOS_PROFILE_PATH=$profile_dir/$profile_uuid.mobileprovision" >> "$GITHUB_ENV"
           echo "IOS_PROFILE_NAME=$profile_name" >> "$GITHUB_ENV"
+      - name: Resolve signed archive cache compatibility
+        id: archive-cache-compatibility
+        if: inputs.bypass_archive_cache != true
+        run: |
+          compatibility=$(
+            {
+              xcodebuild -version
+              shasum -a 256 "$IOS_PROFILE_PATH"
+              security find-certificate -a -Z "$IOS_KEYCHAIN"
+            } | shasum -a 256 | cut -d ' ' -f 1
+          )
+          echo "value=$compatibility" >> "$GITHUB_OUTPUT"
+      - name: Restore cached signed archive
+        id: restore-ios-archive
+        if: inputs.bypass_archive_cache != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          # Bump the cache version when the prebuild/archive commands or input list changes.
+          key: >-
+            ios-signed-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{
+            needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
+            env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
+            steps.archive-cache-compatibility.outputs.value }}-${{ hashFiles(
+            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
+            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
+            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+      - name: Install build dependencies
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
+        run: npm ci --include=dev
       - name: Prebuild iOS project
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
       - name: Archive signed application
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
           IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
@@ -224,6 +299,18 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
           xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_NAME" CODE_SIGN_IDENTITY='Apple Distribution' MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+      - name: Verify signed archive
+        run: |
+          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+      # Save now instead of relying on a post-job cache, so later failures keep the green archive.
+      - name: Cache signed archive
+        if: inputs.bypass_archive_cache != true && steps.restore-ios-archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          key: ${{ steps.restore-ios-archive.outputs.cache-primary-key }}
       - name: Export signed IPA
         env:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}

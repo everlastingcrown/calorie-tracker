@@ -9,12 +9,15 @@ const workflow = fs.readFileSync(
 const appConfig = require('../../app.json');
 
 describe('iOS GitHub Actions release workflow contract', () => {
-  it('supports canonical tags, protected manual dry-runs, and PR smoke builds', () => {
+  it('supports canonical tags and protected manual dry-runs while PR builds are disabled', () => {
     expect(workflow).toContain("'ios-v*.*.*'");
     expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).toMatch(/^  pull_request:\n    paths:/m);
+    expect(workflow).toContain('# Disabled automatic dry run to reduce costs until stable');
+    expect(workflow).not.toMatch(/^  pull_request:\n/m);
     expect(workflow).toContain('Manual iOS release dry-runs must be dispatched from main.');
     expect(workflow).toContain('git merge-base --is-ancestor');
+    expect(workflow).toContain('bypass_archive_cache:');
+    expect(workflow).toMatch(/bypass_archive_cache:\n(?:.*\n){0,4}\s+default: false/);
   });
 
   it('mirrors resolve, verify, dry-build, and build-and-upload responsibilities', () => {
@@ -76,6 +79,54 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('xcrun altool --upload-app');
     expect(workflow).toContain("if: needs.resolve.outputs.dry_run == 'false'");
     expect(workflow).toContain('softprops/action-gh-release@v2');
+  });
+
+  it('reuses a verified signed archive when only post-archive release logic changes', () => {
+    const signedBuild = workflow.slice(workflow.indexOf('  build-and-upload:'));
+
+    expect(signedBuild).toContain('uses: actions/cache/restore@v4');
+    expect(signedBuild).toContain('uses: actions/cache/save@v4');
+    expect(signedBuild).toContain('id: restore-ios-archive');
+    for (const step of [
+      'Install build dependencies',
+      'Prebuild iOS project',
+      'Archive signed application',
+    ]) {
+      expect(signedBuild).toContain(
+        `name: ${step}\n        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'`
+      );
+    }
+    expect(signedBuild).toContain('steps.restore-ios-archive.outputs.cache-primary-key');
+    expect(signedBuild).toContain('codesign --verify --deep --strict --verbose=2 "$app"');
+    expect(signedBuild).not.toMatch(/ios-signed-archive[^\n]*github\.sha/);
+    expect(signedBuild).not.toContain("'.github/**'");
+
+    const saveArchive = signedBuild.indexOf('uses: actions/cache/save@v4');
+    const exportArchive = signedBuild.indexOf('name: Export signed IPA');
+    expect(saveArchive).toBeGreaterThan(-1);
+    expect(saveArchive).toBeLessThan(exportArchive);
+  });
+
+  it('caches the dry-run archive before ad-hoc signing and supports cache bypass', () => {
+    const dryBuild = workflow.slice(
+      workflow.indexOf('  dry-build:'),
+      workflow.indexOf('  build-and-upload:')
+    );
+
+    expect(dryBuild).toContain('id: restore-ios-dry-archive');
+    expect(dryBuild).toContain('ios-dry-archive-v1-');
+    expect(dryBuild).toContain('uses: actions/cache/restore@v4');
+    expect(dryBuild).toContain('uses: actions/cache/save@v4');
+    expect(dryBuild).toContain('steps.restore-ios-dry-archive.outputs.cache-primary-key');
+    expect(dryBuild).toContain('if: inputs.bypass_archive_cache != true');
+    expect(dryBuild).toContain(
+      "if: inputs.bypass_archive_cache != true && steps.restore-ios-dry-archive.outputs.cache-hit != 'true'"
+    );
+
+    const saveArchive = dryBuild.indexOf('uses: actions/cache/save@v4');
+    const adHocSign = dryBuild.indexOf('name: Ad-hoc sign and package dry-run IPA');
+    expect(saveArchive).toBeGreaterThan(-1);
+    expect(saveArchive).toBeLessThan(adHocSign);
   });
 
   it('uses the shared release policy for notes and metadata', () => {
