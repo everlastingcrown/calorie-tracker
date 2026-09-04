@@ -229,6 +229,29 @@ jobs:
           node scripts/recordIosCandidateArtifact.js
           test -s ios-candidate.json
           unzip -t "$IPA_PATH"
+      - name: Package dry-run Xcode archive
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          archive_artifact="$RUNNER_TEMP/calorie-tracker-ios-$RELEASE_VERSION-dry.xcarchive.zip"
+          ditto -c -k --keepParent "$RUNNER_TEMP/CalorieTracker.xcarchive" "$archive_artifact"
+          echo "ARCHIVE_ARTIFACT_PATH=$archive_artifact" >> "$GITHUB_ENV"
+      - name: Upload dry-run candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-dry-candidate-${{ needs.resolve.outputs.version }}
+          path: |
+            ${{ env.IPA_PATH }}
+            ios-candidate.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload dry-run Xcode archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-dry-xcarchive-${{ needs.resolve.outputs.version }}
+          path: ${{ env.ARCHIVE_ARTIFACT_PATH }}
+          if-no-files-found: error
+          retention-days: 14
   build-and-upload:
     name: Build once, validate, and upload
     if: needs.resolve.outputs.pr_dry_run == 'false'
@@ -385,10 +408,25 @@ jobs:
         run: |
           node scripts/recordIosCandidateArtifact.js >> "$GITHUB_ENV"
           cp ios-candidate.json "$CANDIDATE_DIR/"
-      - uses: actions/upload-artifact@v4
+      - name: Package signed Xcode archive
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          archive_artifact="$RUNNER_TEMP/calorie-tracker-ios-$RELEASE_VERSION.xcarchive.zip"
+          ditto -c -k --keepParent "$RUNNER_TEMP/CalorieTracker.xcarchive" "$archive_artifact"
+          echo "ARCHIVE_ARTIFACT_PATH=$archive_artifact" >> "$GITHUB_ENV"
+      - name: Upload signed candidate
+        uses: actions/upload-artifact@v4
         with:
           name: ios-candidate-${{ needs.resolve.outputs.version }}
           path: ${{ env.CANDIDATE_DIR }}
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload signed Xcode archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcarchive-${{ needs.resolve.outputs.version }}
+          path: ${{ env.ARCHIVE_ARTIFACT_PATH }}
           if-no-files-found: error
           retention-days: 14
       - name: Restore App Store Connect API key

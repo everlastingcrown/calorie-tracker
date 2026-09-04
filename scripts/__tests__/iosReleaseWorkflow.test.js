@@ -90,6 +90,28 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('softprops/action-gh-release@v2');
   });
 
+  it('uploads downloadable candidates and Xcode archives for dry and signed builds', () => {
+    const dryBuild = workflow.slice(
+      workflow.indexOf('  dry-build:'),
+      workflow.indexOf('  build-and-upload:')
+    );
+    const signedBuild = workflow.slice(workflow.indexOf('  build-and-upload:'));
+
+    expect(dryBuild).toContain('name: Upload dry-run candidate');
+    expect(dryBuild).toContain('name: ios-dry-candidate-${{ needs.resolve.outputs.version }}');
+    expect(dryBuild).toContain('name: Upload dry-run Xcode archive');
+    expect(dryBuild).toContain('name: ios-dry-xcarchive-${{ needs.resolve.outputs.version }}');
+    expect(signedBuild).toContain('name: Upload signed candidate');
+    expect(signedBuild).toContain('name: Upload signed Xcode archive');
+    expect(signedBuild).toContain('name: ios-xcarchive-${{ needs.resolve.outputs.version }}');
+    expect(
+      workflow.match(
+        /ditto -c -k --keepParent "\$RUNNER_TEMP\/CalorieTracker\.xcarchive" "\$archive_artifact"/g
+      )
+    ).toHaveLength(2);
+    expect(workflow.match(/uses: actions\/upload-artifact@v4/g)).toHaveLength(5);
+  });
+
   it('reuses a verified signed archive when only post-archive release logic changes', () => {
     const signedBuild = workflow.slice(workflow.indexOf('  build-and-upload:'));
 
