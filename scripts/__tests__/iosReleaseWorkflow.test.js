@@ -119,7 +119,10 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(signedBuild).toContain('uses: actions/cache/save@v4');
     expect(signedBuild).toContain('id: restore-ios-archive');
     expect(signedBuild).toContain(
-      "name: Install build dependencies\n        if: (inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true') && steps.cache-npm-ci.outputs.cache-hit != 'true'"
+      "name: Install build dependencies\n        if: steps.cache-npm-ci.outputs.cache-hit != 'true'"
+    );
+    expect(signedBuild).toMatch(
+      /name: Cache npm install and food seed assets\n        id: cache-npm-ci\n        uses: actions\/cache@v4/
     );
     for (const step of ['Prebuild iOS project', 'Archive signed application']) {
       expect(signedBuild).toContain(
@@ -151,6 +154,12 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(dryBuild).toContain('if: inputs.bypass_archive_cache != true');
     expect(dryBuild).toContain(
       "if: inputs.bypass_archive_cache != true && steps.restore-ios-dry-archive.outputs.cache-hit != 'true'"
+    );
+    expect(dryBuild).toContain(
+      "name: Install dry-build dependencies\n        if: steps.cache-npm-ci.outputs.cache-hit != 'true'"
+    );
+    expect(dryBuild).toMatch(
+      /name: Cache npm install and food seed assets\n        id: cache-npm-ci\n        uses: actions\/cache@v4/
     );
 
     const saveArchive = dryBuild.indexOf('uses: actions/cache/save@v4');

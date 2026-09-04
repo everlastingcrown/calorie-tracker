@@ -167,7 +167,6 @@ jobs:
             'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
-        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -175,7 +174,7 @@ jobs:
             generated/food-seed
           key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
       - name: Install dry-build dependencies
-        if: (inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true') && steps.cache-npm-ci.outputs.cache-hit != 'true'
+        if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
       - name: Prebuild iOS project
         if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
@@ -336,7 +335,6 @@ jobs:
             'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
-        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -344,7 +342,7 @@ jobs:
             generated/food-seed
           key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
       - name: Install build dependencies
-        if: (inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true') && steps.cache-npm-ci.outputs.cache-hit != 'true'
+        if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
       - name: Prebuild iOS project
         if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
