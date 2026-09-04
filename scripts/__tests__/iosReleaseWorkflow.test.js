@@ -38,6 +38,9 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('Create temporary signing identity');
     expect(workflow).toContain('dry-run.p12');
     expect(workflow).toContain('openssl pkcs12 -export -legacy');
+    expect(workflow).toContain("identity='Calorie Tracker CI Dry Run'");
+    expect(workflow).toContain('security find-certificate -c');
+    expect(workflow).not.toContain('security find-identity');
     expect(workflow).toContain('codesign --verify --deep --strict');
     expect(workflow).toContain('environment: app-store-connect');
     for (const secret of [

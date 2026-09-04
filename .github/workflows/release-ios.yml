@@ -134,14 +134,14 @@ jobs:
           signing_dir="$RUNNER_TEMP/ios-dry-signing"
           keychain="$signing_dir/dry-run.keychain-db"
           mkdir -p "$signing_dir"
-          openssl req -newkey rsa:2048 -x509 -nodes -days 1 -subj '/CN=Calorie Tracker CI Dry Run' -addext 'extendedKeyUsage=codeSigning' -keyout "$signing_dir/dry-run.key" -out "$signing_dir/dry-run.crt"
+          openssl req -newkey rsa:2048 -x509 -nodes -days 1 -subj '/CN=Calorie Tracker CI Dry Run' -addext 'keyUsage=critical,digitalSignature' -addext 'extendedKeyUsage=codeSigning' -keyout "$signing_dir/dry-run.key" -out "$signing_dir/dry-run.crt"
           openssl pkcs12 -export -legacy -inkey "$signing_dir/dry-run.key" -in "$signing_dir/dry-run.crt" -passout pass:dry-run -out "$signing_dir/dry-run.p12"
           security create-keychain -p dry-run "$keychain"
           security unlock-keychain -p dry-run "$keychain"
           security import "$signing_dir/dry-run.p12" -k "$keychain" -P dry-run -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k dry-run "$keychain"
-          identity=$(security find-identity -v -p codesigning "$keychain" | awk 'NR == 1 { print $2 }')
-          test -n "$identity"
+          identity='Calorie Tracker CI Dry Run'
+          security find-certificate -c "$identity" "$keychain" >/dev/null
           echo "DRY_RUN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo "DRY_RUN_IDENTITY=$identity" >> "$GITHUB_ENV"
       - name: Sign and package dry-run IPA
