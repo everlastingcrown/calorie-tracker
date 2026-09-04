@@ -8,8 +8,8 @@ ios-vX.Y.Z tag -> resolve -> verify -> archive/sign/export once -> validate -> T
 
 It lives in `.github/workflows/release-ios.yml`. Signed jobs run on GitHub's
 `macos-latest` runner. A manual run validates a signed IPA but does not upload it. A pull request
-that changes release inputs runs a credential-free archive and local code-sign smoke test; Apple
-does not accept self-signed artifacts, so App Store Connect validation remains in the protected
+that changes release inputs runs a credential-free archive and ad-hoc code-sign smoke test; Apple
+does not accept ad-hoc-signed artifacts, so App Store Connect validation remains in the protected
 manual/tag job.
 
 ## GitHub environment and secrets
@@ -37,9 +37,11 @@ removed at cleanup.
 ## Pull-request smoke build
 
 A pull request touching the workflow or release inputs runs `resolve`, `verify`, and
-`dry-build`. The macOS job performs Expo prebuild, creates an unsigned device archive, generates a
-one-day self-signed `.p12`, signs the app locally, packages an IPA, verifies its signature and ZIP,
-and records `ios-candidate.json`. It neither receives Apple secrets nor contacts App Store Connect.
+`dry-build`. The macOS job performs Expo prebuild, creates an unsigned device archive, ad-hoc signs
+its nested code from the inside out and then the app, packages an IPA, verifies its signature and
+ZIP, and records `ios-candidate.json`. It neither creates a keychain, receives Apple secrets, nor
+contacts App Store Connect. The ad-hoc signature proves that the bundle can be sealed consistently;
+it does not make the IPA installable on a device or eligible for App Store Connect.
 
 ## Manual validation
 

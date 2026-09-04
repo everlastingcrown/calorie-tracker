@@ -12,7 +12,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
   it('supports canonical tags, protected manual dry-runs, and PR smoke builds', () => {
     expect(workflow).toContain("'ios-v*.*.*'");
     expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).toContain('pull_request:');
+    expect(workflow).toMatch(/^  pull_request:\n    paths:/m);
     expect(workflow).toContain('Manual iOS release dry-runs must be dispatched from main.');
     expect(workflow).toContain('git merge-base --is-ancestor');
   });
@@ -35,13 +35,13 @@ describe('iOS GitHub Actions release workflow contract', () => {
   });
 
   it('keeps PR signing credential-free and release signing protected', () => {
-    expect(workflow).toContain('Create temporary signing identity');
-    expect(workflow).toContain('dry-run.p12');
-    expect(workflow).toContain('openssl pkcs12 -export -legacy');
-    expect(workflow).toContain("identity='Calorie Tracker CI Dry Run'");
-    expect(workflow).toContain('security find-certificate -c');
-    expect(workflow).not.toContain('security find-identity');
-    expect(workflow).toContain('codesign --verify --deep --strict');
+    expect(workflow).toContain('Ad-hoc sign and package dry-run IPA');
+    expect(workflow).toContain('codesign --force --sign - "$nested_code"');
+    expect(workflow).toContain('codesign --force --sign - "$app"');
+    expect(workflow).toContain('codesign --verify --deep --strict --verbose=2');
+    expect(workflow).not.toContain('dry-run.p12');
+    expect(workflow).not.toContain('DRY_RUN_KEYCHAIN');
+    expect(workflow).not.toContain('DRY_RUN_IDENTITY');
     expect(workflow).toContain('environment: app-store-connect');
     for (const secret of [
       'IOS_SIGNING_CERTIFICATE_BASE64',

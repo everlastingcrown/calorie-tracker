@@ -130,30 +130,20 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
           xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
-      - name: Create temporary signing identity
-        run: |
-          signing_dir="$RUNNER_TEMP/ios-dry-signing"
-          keychain="$signing_dir/dry-run.keychain-db"
-          mkdir -p "$signing_dir"
-          openssl req -newkey rsa:2048 -x509 -nodes -days 1 -subj '/CN=Calorie Tracker CI Dry Run' -addext 'keyUsage=critical,digitalSignature' -addext 'extendedKeyUsage=codeSigning' -keyout "$signing_dir/dry-run.key" -out "$signing_dir/dry-run.crt"
-          openssl pkcs12 -export -legacy -inkey "$signing_dir/dry-run.key" -in "$signing_dir/dry-run.crt" -passout pass:dry-run -out "$signing_dir/dry-run.p12"
-          security create-keychain -p dry-run "$keychain"
-          security unlock-keychain -p dry-run "$keychain"
-          security import "$signing_dir/dry-run.p12" -k "$keychain" -P dry-run -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k dry-run "$keychain"
-          identity='Calorie Tracker CI Dry Run'
-          security find-certificate -c "$identity" "$keychain" >/dev/null
-          echo "DRY_RUN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          echo "DRY_RUN_IDENTITY=$identity" >> "$GITHUB_ENV"
-      - name: Sign and package dry-run IPA
+      - name: Ad-hoc sign and package dry-run IPA
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
           IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
         run: |
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
-          codesign --force --deep --sign "$DRY_RUN_IDENTITY" --keychain "$DRY_RUN_KEYCHAIN" "$app"
-          codesign --verify --deep --strict "$app"
+          while IFS= read -r -d '' nested_code; do
+            if [ "$nested_code" != "$app" ]; then
+              codesign --force --sign - "$nested_code"
+            fi
+          done < <(find "$app" -depth \( -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' \) -o -type f -name '*.dylib' \) -print0)
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
           staging="$RUNNER_TEMP/ios-dry-candidate"
           mkdir -p "$staging/Payload"
           ditto "$app" "$staging/Payload/$(basename "$app")"
@@ -167,10 +157,6 @@ jobs:
           node scripts/recordIosCandidateArtifact.js
           test -s ios-candidate.json
           unzip -t "$IPA_PATH"
-      - name: Clean up temporary keychain
-        if: always()
-        run: security delete-keychain "$DRY_RUN_KEYCHAIN" || true
-
   build-and-upload:
     name: Build once, validate, and upload
     if: needs.resolve.outputs.pr_dry_run == 'false'
