@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, Linking, Platform, View } from 'react-nati
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner';
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
+import { startGoogleDriveAutoSync } from '@/services/sync/GoogleDriveAutoSyncService';
 import { startBurnBaselineRollover } from '@/services/burn/BurnBaselineRolloverService';
 import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
 import {
@@ -122,6 +123,8 @@ export default function RootLayout() {
   }, [loadFoodLongPressHintStatus, loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
+
+  useEffect(() => startGoogleDriveAutoSync(), []);
 
   useEffect(() => startBurnBaselineRollover(), []);
 
