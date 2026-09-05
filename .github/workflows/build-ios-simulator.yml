@@ -150,7 +150,7 @@ jobs:
           mkdir -p "$artifact_dir"
           ditto "$app" "$artifact_dir/$(basename "$app")"
           ditto -c -k --keepParent "$app" "$artifact_dir/$(basename "$app").zip"
-          ditto -t -k --test "$artifact_dir/$(basename "$app").zip"
+          unzip -t "$artifact_dir/$(basename "$app").zip"
           echo "ARTIFACT_DIR=$artifact_dir" >> "$GITHUB_ENV"
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
