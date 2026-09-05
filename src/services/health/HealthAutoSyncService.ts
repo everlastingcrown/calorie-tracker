@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
-import { localDateString } from '@/utils/date';
+import { dateOffset, localDateString } from '@/utils/date';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
 import type { HealthReading } from '@/types';
@@ -100,7 +100,9 @@ export class HealthAutoSyncService {
   private async performSync(now: Date, force: boolean): Promise<HealthAutoSyncResult> {
     const date = localDateString(now);
     const activeProvider = await getActiveHealthProvider();
-    const results = activeProvider ? [await this.syncHealthConnect(date, force)] : [];
+    const results = activeProvider
+      ? [await this.syncHealthConnect([date, dateOffset(date, -1)], force)]
+      : [];
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
@@ -110,7 +112,7 @@ export class HealthAutoSyncService {
     return { skipped: false, results };
   }
 
-  private async syncHealthConnect(date: string, force: boolean): Promise<SyncProviderResult> {
+  private async syncHealthConnect(dates: string[], force: boolean): Promise<SyncProviderResult> {
     if (this.platform !== 'android' || !this.nativeHealthService) {
       return {
         provider: 'health_connect',
@@ -131,11 +133,15 @@ export class HealthAutoSyncService {
       }
       usePreferencesStore.getState().loadPreferences();
       const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
-      const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
+      let imported = false;
+      for (const date of dates) {
+        const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
+        imported = (await importReadings(date, readings, force)) || imported;
+      }
       return {
         provider: 'health_connect',
         attempted: true,
-        imported: await importReadings(date, readings, force),
+        imported,
         error: null,
       };
     } catch (error) {

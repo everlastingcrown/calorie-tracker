@@ -70,8 +70,8 @@ describe('HealthAutoSyncService', () => {
     mockPreferences.preferredHealthSource = null;
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
     nativeHealthService.isAvailable.mockResolvedValue(true);
-    nativeHealthService.getCaloriesBurned.mockResolvedValue([
-      { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
+      { type: 'total_calories', value: 220, date, source: 'Health Connect' },
     ]);
     (useBurnStore.getState as jest.Mock).mockReturnValue({
       importHealthReadings: jest.fn(() => ({ id: 'health-health-connect-2026-06-02' })),
@@ -113,7 +113,7 @@ describe('HealthAutoSyncService', () => {
     ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
 
     expect(result.skipped).toBe(false);
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(2);
   });
 
   it('debounces app-open syncs within two minutes', async () => {
@@ -168,6 +168,9 @@ describe('HealthAutoSyncService', () => {
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
       dataOrigin: 'com.garmin.android.apps.connectmobile',
     });
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-01', {
+      dataOrigin: 'com.garmin.android.apps.connectmobile',
+    });
     expect(result.results).toEqual([
       { provider: 'health_connect', attempted: true, imported: true, error: null },
     ]);
@@ -185,6 +188,66 @@ describe('HealthAutoSyncService', () => {
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
       dataOrigin: null,
     });
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-01', {
+      dataOrigin: null,
+    });
+  });
+
+  it('re-imports the previous day from its finalized Health Connect record', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    const importHealthReadings = jest.fn(() => ({ id: 'health-health-connect-2026-06-01' }));
+    (useBurnStore.getState as jest.Mock).mockReturnValue({ importHealthReadings });
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
+      {
+        type: 'total_calories',
+        value: date === '2026-06-01' ? 2450 : 1200,
+        date,
+        source: 'Health Connect',
+        endAt: date === '2026-06-01' ? '2026-06-02T00:00:00.000Z' : undefined,
+      },
+    ]);
+
+    await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps();
+
+    expect(importHealthReadings).toHaveBeenNthCalledWith(
+      1,
+      '2026-06-02',
+      [expect.objectContaining({ date: '2026-06-02', value: 1200 })],
+      { force: false }
+    );
+    expect(importHealthReadings).toHaveBeenNthCalledWith(
+      2,
+      '2026-06-01',
+      [
+        expect.objectContaining({
+          date: '2026-06-01',
+          value: 2450,
+          endAt: '2026-06-02T00:00:00.000Z',
+        }),
+      ],
+      { force: false }
+    );
+
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
+      {
+        type: 'total_calories',
+        value: date === '2026-06-01' ? 2600 : 1300,
+        date,
+        source: 'Health Connect',
+      },
+    ]);
+    await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps({
+      force: true,
+    });
+
+    expect(importHealthReadings).toHaveBeenNthCalledWith(
+      4,
+      '2026-06-01',
+      [expect.objectContaining({ date: '2026-06-01', value: 2600 })],
+      { force: true }
+    );
   });
 
   it('reports that Health Connect is Android-only on other native platforms', async () => {
@@ -275,7 +338,7 @@ describe('HealthAutoSyncService', () => {
       { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
     ]);
     await expect(manualResult).resolves.toEqual(await automaticResult);
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(2);
   });
 
   it('triggers on cold start and foreground while keeping the schedule interval', () => {
