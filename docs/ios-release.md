@@ -43,6 +43,27 @@ ZIP, and records `ios-candidate.json`. It neither creates a keychain, receives A
 contacts App Store Connect. The ad-hoc signature proves that the bundle can be sealed consistently;
 it does not make the IPA installable on a device or eligible for App Store Connect.
 
+## Simulator builds
+
+`.github/workflows/build-ios-simulator.yml` produces an unsigned Debug `.app` for local QA and UI
+test tooling. It runs automatically on pull requests that change app or build inputs, and it can be
+started manually from **Actions > Build iOS simulator app > Run workflow**. Manual runs default to
+`x86_64`; choose `arm64` for Apple silicon only or `universal` for an app containing both slices.
+No Apple signing credentials or provisioning profile are required.
+
+Each run uploads `ios-simulator-app-<architecture>`, containing both the raw `.app` bundle and an
+`.app.zip`. The ZIP preserves executable permissions and is the recommended download format. To
+install it into an already-booted simulator:
+
+```sh
+unzip CalorieTracker.app.zip
+xcrun simctl install booted CalorieTracker.app
+```
+
+The workflow caches the generated Expo iOS project and the Xcode archive independently from the
+device release pipeline. Enable `bypass_simulator_cache` on a manual run to skip restoring and
+saving both simulator caches and force a fresh prebuild and archive.
+
 ## Manual validation
 
 From **Actions > Build iOS candidate > Run workflow**:

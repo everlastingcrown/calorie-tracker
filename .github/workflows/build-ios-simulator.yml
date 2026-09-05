@@ -1,0 +1,161 @@
+name: Build iOS simulator app
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Simulator architecture to build
+        type: choice
+        options: [x86_64, arm64, universal]
+        default: x86_64
+      bypass_simulator_cache:
+        description: Rebuild without simulator caches
+        type: boolean
+        default: false
+      release_version:
+        description: Marketing version baked into the app
+        type: string
+        default: 1.0.0
+      ios_build_number:
+        description: Build number baked into the app
+        type: string
+        default: '1'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-ios-simulator.yml'
+      - 'app.json'
+      - 'package*.json'
+      - 'app/**'
+      - 'src/**'
+      - 'assets/**'
+      - 'modules/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.workflow }}-${{ github.ref }}-${{ inputs.arch || 'x86_64' }}
+  cancel-in-progress: true
+
+env:
+  IOS_BUNDLE_IDENTIFIER: com.github.everlastingcrown.calorietracker
+  IOS_SCHEME: CalorieTracker
+  SIMULATOR_ARCH: ${{ inputs.arch || 'x86_64' }}
+  RELEASE_VERSION: ${{ inputs.release_version || '1.0.0' }}
+  IOS_BUILD_NUMBER: ${{ inputs.ios_build_number || '1' }}
+
+jobs:
+  build:
+    name: Build ${{ inputs.arch || 'x86_64' }} simulator app
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - name: Cache npm install and food seed assets
+        id: cache-npm-ci
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            generated/food-seed
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
+      - name: Install dependencies and sync food seed assets
+        if: steps.cache-npm-ci.outputs.cache-hit != 'true'
+        run: npm ci --include=dev
+      - name: Restore Expo iOS prebuild
+        id: restore-ios-prebuild
+        if: inputs.bypass_simulator_cache != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ios
+          key: >-
+            ios-prebuild-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(
+            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
+            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
+            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+      - name: Prebuild iOS project
+        if: inputs.bypass_simulator_cache == true || steps.restore-ios-prebuild.outputs.cache-hit != 'true'
+        run: npx expo prebuild --platform ios --clean
+        env: { CI: true }
+      - name: Cache Expo iOS prebuild
+        if: inputs.bypass_simulator_cache != true && steps.restore-ios-prebuild.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ios
+          key: ${{ steps.restore-ios-prebuild.outputs.cache-primary-key }}
+      - name: Resolve archive cache compatibility
+        id: archive-compatibility
+        if: inputs.bypass_simulator_cache != true
+        run: echo "value=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Restore simulator archive
+        id: restore-archive
+        if: inputs.bypass_simulator_cache != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          key: >-
+            ios-sim-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
+            env.RELEASE_VERSION }}-${{ env.IOS_BUILD_NUMBER }}-${{ env.IOS_BUNDLE_IDENTIFIER }}-${{
+            env.IOS_SCHEME }}-${{ steps.archive-compatibility.outputs.value }}-${{ hashFiles(
+            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
+            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
+            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+      - name: Resolve Xcode architectures
+        if: inputs.bypass_simulator_cache == true || steps.restore-archive.outputs.cache-hit != 'true'
+        run: |
+          case "$SIMULATOR_ARCH" in
+            x86_64|arm64) arch_value="$SIMULATOR_ARCH" ;;
+            universal) arch_value='x86_64 arm64' ;;
+            *) echo "::error::Unsupported architecture: $SIMULATOR_ARCH"; exit 1 ;;
+          esac
+          echo "ARCH_VALUE=$arch_value" >> "$GITHUB_ENV"
+      - name: Build unsigned simulator archive
+        if: inputs.bypass_simulator_cache == true || steps.restore-archive.outputs.cache-hit != 'true'
+        run: |
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$workspace"
+          xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive \
+            CODE_SIGNING_ALLOWED=NO ARCHS="$ARCH_VALUE" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+      - name: Verify simulator archive
+        run: |
+          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          binary_archs=$(lipo -archs "$app/$executable")
+          echo "Simulator binary architectures: $binary_archs"
+          case "$SIMULATOR_ARCH" in
+            x86_64) grep -qw x86_64 <<< "$binary_archs" ;;
+            arm64) grep -qw arm64 <<< "$binary_archs" ;;
+            universal) grep -qw x86_64 <<< "$binary_archs" && grep -qw arm64 <<< "$binary_archs" ;;
+          esac
+      - name: Cache simulator archive
+        if: inputs.bypass_simulator_cache != true && steps.restore-archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/CalorieTracker.xcarchive
+          key: ${{ steps.restore-archive.outputs.cache-primary-key }}
+      - name: Package simulator app
+        run: |
+          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
+          artifact_dir="$RUNNER_TEMP/ios-simulator-app-$SIMULATOR_ARCH"
+          mkdir -p "$artifact_dir"
+          ditto "$app" "$artifact_dir/$(basename "$app")"
+          ditto -c -k --keepParent "$app" "$artifact_dir/$(basename "$app").zip"
+          ditto -t -k --test "$artifact_dir/$(basename "$app").zip"
+          echo "ARTIFACT_DIR=$artifact_dir" >> "$GITHUB_ENV"
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app-${{ env.SIMULATOR_ARCH }}
+          path: ${{ env.ARTIFACT_DIR }}
+          if-no-files-found: error
+          retention-days: 14
