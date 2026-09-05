@@ -1,6 +1,6 @@
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { buildCandidateMetadata, sha256File } = require('./release/releaseCommon');
 
 const AAB_GLOB = 'app-release.aab';
 const MAPPING_RELATIVE_PATH = path.join(
@@ -27,7 +27,7 @@ function isR8Enabled(projectRoot) {
 }
 
 function sha256(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  return sha256File(filePath);
 }
 
 function findReleaseAab(projectRoot) {
@@ -79,12 +79,19 @@ function collectCandidateArtifacts({ projectRoot = process.cwd(), checkOnly = fa
 
 function writeCandidateMetadata({ projectRoot = process.cwd() } = {}) {
   const candidate = collectCandidateArtifacts({ projectRoot });
-  const candidateJson = {
-    commit: process.env.GITHUB_SHA,
-    aabSha256: candidate.aabSha256,
-    mappingSha256: candidate.mappingSha256,
+  const identity = buildCandidateMetadata({
+    artifactPath: candidate.aabPath,
+    platform: 'android',
     version: process.env.VERSION,
-    versionCode: Number(process.env.VERSION_CODE),
+    buildNumber: process.env.VERSION_CODE,
+    commitSha: process.env.GITHUB_SHA,
+  });
+  const candidateJson = {
+    commit: identity.commitSha,
+    aabSha256: identity.sha256,
+    mappingSha256: candidate.mappingSha256,
+    version: identity.version,
+    versionCode: Number(identity.buildNumber),
     workflowRun: process.env.GITHUB_RUN_ID,
     workflowUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
   };

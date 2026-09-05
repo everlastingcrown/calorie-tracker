@@ -1,21 +1,9 @@
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const conventionalCommitsParser = require('conventional-commits-parser');
-const semver = require('semver');
+const releaseCommon = require('./release/releaseCommon');
 
 const ANDROID_TAG_PATTERN = /^android-v(\d+\.\d+\.\d+)$/;
-const RELEASE_TYPES = new Set(['feat', 'fix']);
-const CHORE_TYPES = new Set([
-  'build',
-  'chore',
-  'ci',
-  'docs',
-  'perf',
-  'refactor',
-  'revert',
-  'style',
-  'test',
-]);
+const { RELEASE_TYPES, CHORE_TYPES } = releaseCommon;
 
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -35,14 +23,7 @@ function parseArguments(args) {
 }
 
 function parseGitLog(rawLog) {
-  const fields = rawLog.split('\0');
-  const commits = [];
-  for (let index = 0; index + 1 < fields.length; index += 2) {
-    const hash = fields[index].trim();
-    const message = fields[index + 1].trim();
-    if (hash && message) commits.push({ hash, message });
-  }
-  return commits;
+  return releaseCommon.parseGitLog(rawLog);
 }
 
 function markdownSubject(subject, repository) {
@@ -50,46 +31,23 @@ function markdownSubject(subject, repository) {
   return escaped.replace(/#(\d+)/g, `[#$1](https://github.com/${repository}/pull/$1)`);
 }
 
-function releaseLine(commit, repository) {
-  const shortHash = commit.hash.slice(0, 7);
-  return `- ${markdownSubject(commit.subject, repository)} ([${shortHash}](https://github.com/${repository}/commit/${commit.hash}))`;
-}
-
 function bumpRank(bump) {
-  return { none: 0, patch: 1, minor: 2, major: 3 }[bump];
+  return releaseCommon.bumpRank(bump);
 }
 
 function commitBump(commit) {
-  if (commit.breaking) return 'major';
-  if (commit.type === 'feat') return 'minor';
-  if (commit.type === 'fix') return 'patch';
-  return 'none';
+  return releaseCommon.commitBump(commit);
 }
 
 function nextVersion(previousTag, bump) {
-  if (!previousTag) return '1.0.0';
-  const previousVersion = previousTag.match(ANDROID_TAG_PATTERN)?.[1];
-  if (!previousVersion) throw new Error(`Invalid previous Android release tag ${previousTag}.`);
-  const version = semver.inc(previousVersion, bump);
-  if (!version) throw new Error(`Could not apply ${bump} bump to ${previousVersion}.`);
-  return version;
+  return releaseCommon.nextVersion(previousTag, bump, 'android');
 }
 
 function buildNotes(commits, repository) {
-  const sections = [
-    ['Breaking changes', commits.filter((commit) => commit.breaking)],
-    ['Features', commits.filter((commit) => commit.type === 'feat' && !commit.breaking)],
-    ['Fixes', commits.filter((commit) => commit.type === 'fix' && !commit.breaking)],
-    ['Chores', commits.filter((commit) => CHORE_TYPES.has(commit.type) && !commit.breaking)],
-  ];
-
-  return `${sections
-    .filter(([, entries]) => entries.length > 0)
-    .map(
-      ([heading, entries]) =>
-        `## ${heading}\n\n${entries.map((commit) => releaseLine(commit, repository)).join('\n')}`
-    )
-    .join('\n\n')}\n`;
+  return releaseCommon.buildNotes(commits, {
+    pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
+    commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
+  });
 }
 
 function buildSummary(result, repository) {
@@ -114,18 +72,7 @@ ${result.notes}`;
 }
 
 function analyzeCommits(rawCommits) {
-  return rawCommits.map(({ hash, message }) => {
-    const parsed = conventionalCommitsParser.sync(message);
-    const header = parsed.header ?? message.split('\n')[0];
-    const breakingHeader = /^[a-z][\w-]*(?:\([^)]*\))?!:/i.test(header);
-    return {
-      hash,
-      type: (parsed.type ?? '').toLowerCase(),
-      subject: parsed.subject ?? header,
-      breaking:
-        breakingHeader || parsed.notes.some((note) => /^BREAKING[ -]CHANGE$/i.test(note.title)),
-    };
-  });
+  return releaseCommon.analyzeCommits(rawCommits);
 }
 
 async function resolveRelease({ target, repository }) {

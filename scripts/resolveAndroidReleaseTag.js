@@ -1,30 +1,8 @@
-const semver = require('semver');
-
-const TAG_PATTERN = /^android-v(.+)$/;
+const { parseCanonicalReleaseTag } = require('./release/releaseCommon');
 const VERSION_CODE_SUFFIX = 1;
 
 function resolveAndroidReleaseTag(tag) {
-  const match = TAG_PATTERN.exec(tag);
-
-  if (!match) {
-    throw new Error(
-      `Invalid Android release tag "${tag}". Expected android-v<major>.<minor>.<patch>.`
-    );
-  }
-
-  const [, version] = match;
-  const parsedVersion = semver.parse(version, { loose: false });
-
-  if (
-    !parsedVersion ||
-    parsedVersion.version !== version ||
-    parsedVersion.prerelease.length > 0 ||
-    parsedVersion.build.length > 0
-  ) {
-    throw new Error(
-      `Invalid release version "${version}". Use a canonical SemVer version such as 1.2.3.`
-    );
-  }
+  const { parsedVersion, version } = parseCanonicalReleaseTag(tag, 'android');
 
   if (parsedVersion.minor > 999 || parsedVersion.patch > 999) {
     throw new Error('Release version exceeds the Android version-code encoding limits.');
