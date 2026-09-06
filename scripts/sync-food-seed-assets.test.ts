@@ -183,6 +183,27 @@ describe('syncFoodSeedAssets', () => {
 });
 
 describe('githubAuthHeaders', () => {
+  it('adds bearer authentication for GitHub API requests when a token is available', () => {
+    expect(
+      githubAuthHeaders('https://api.github.com/repos/example/data/releases/latest', {
+        NODE_ENV: 'test',
+        GITHUB_TOKEN: 'test-token',
+      })
+    ).toEqual({
+      Authorization: 'Bearer test-token',
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    });
+  });
+
+  it('leaves GitHub API requests unauthenticated when no token is available', () => {
+    expect(
+      githubAuthHeaders('https://api.github.com/repos/example/data/releases/latest', {
+        NODE_ENV: 'test',
+      })
+    ).toEqual({});
+  });
+
   it('does not send GitHub tokens to non-GitHub URLs', () => {
     expect(
       githubAuthHeaders('https://example.com/releases/latest', {
