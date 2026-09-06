@@ -119,15 +119,20 @@ jobs:
           esac
           echo "ARCH_VALUE=$arch_value" >> "$GITHUB_ENV"
       - name: Build unsigned simulator archive
+        id: simulator-archive
         if: inputs.bypass_simulator_cache == true || steps.restore-archive.outputs.cache-hit != 'true'
         run: |
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
-          xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release \
+          bash scripts/runXcodebuildQuiet.sh "$RUNNER_TEMP/xcodebuild-simulator.log" \
+            -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive \
             CODE_SIGNING_ALLOWED=NO ARCHS="$ARCH_VALUE" ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+      - name: Summarize simulator archive failure
+        if: steps.simulator-archive.outcome == 'failure'
+        run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-simulator.log"
       - name: Verify simulator archive
         run: |
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)

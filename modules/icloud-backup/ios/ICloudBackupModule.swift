@@ -64,3 +64,4 @@ private final class ICloudBackupUnavailableException: Exception {
   override var reason: String {
     "iCloud Drive is unavailable. Check that you are signed in to iCloud and that this build has a provisioned iCloud container."
   }
+}

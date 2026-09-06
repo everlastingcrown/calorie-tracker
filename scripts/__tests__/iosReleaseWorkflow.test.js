@@ -35,6 +35,13 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
   });
 
+  it('keeps archive logs concise and summarizes compiler failures', () => {
+    expect(workflow.match(/scripts\/runXcodebuildQuiet\.sh/g)).toHaveLength(2);
+    expect(workflow.match(/scripts\/summarizeXcodebuildFailure\.sh/g)).toHaveLength(2);
+    expect(workflow).toContain("if: steps.dry-archive.outcome == 'failure'");
+    expect(workflow).toContain("if: steps.signed-archive.outcome == 'failure'");
+  });
+
   it('caches npm installs together with synchronized food seed assets', () => {
     expect(workflow.match(/name: Cache npm install and food seed assets/g)).toHaveLength(4);
     expect(workflow.match(/uses: actions\/cache@v4/g)).toHaveLength(4);
@@ -125,8 +132,10 @@ describe('iOS GitHub Actions release workflow contract', () => {
       /name: Cache npm install and food seed assets\n        id: cache-npm-ci\n        uses: actions\/cache@v4/
     );
     for (const step of ['Prebuild iOS project', 'Archive signed application']) {
-      expect(signedBuild).toContain(
-        `name: ${step}\n        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'`
+      expect(signedBuild).toMatch(
+        new RegExp(
+          `name: ${step}\\n(?:        id: [^\\n]+\\n)?        if: inputs\\.bypass_archive_cache == true \\|\\| steps\\.restore-ios-archive\\.outputs\\.cache-hit != 'true'`
+        )
       );
     }
     expect(signedBuild).toContain('steps.restore-ios-archive.outputs.cache-primary-key');
