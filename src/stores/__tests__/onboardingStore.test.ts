@@ -2,6 +2,10 @@ import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 const mockSecureStorage = new Map<string, string>();
 
+jest.mock('@/db/database', () => ({
+  getDatabase: jest.fn(),
+}));
+
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(async (key: string) => mockSecureStorage.get(key) ?? null),
   setItemAsync: jest.fn(async (key: string, value: string) => {

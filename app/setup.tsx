@@ -40,6 +40,24 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+interface FinishSetupOptions {
+  target: Target;
+  saveTarget: (target: Target) => void;
+  completeOnboarding: () => Promise<void>;
+  replace: (href: '/(tabs)') => void;
+}
+
+export async function finishSetup({
+  target,
+  saveTarget,
+  completeOnboarding,
+  replace,
+}: FinishSetupOptions): Promise<void> {
+  saveTarget(target);
+  await completeOnboarding();
+  replace('/(tabs)');
+}
+
 function SmoothProgressFill({ percent }: { percent: number }) {
   const [animatedPercent] = useState(() => new Animated.Value(percent));
 
@@ -103,6 +121,7 @@ export default function SetupScreen() {
   const [calculatorExpanded, setCalculatorExpanded] = useState(false);
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const [setupError, setSetupError] = useState<string | null>(null);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [suggestedDatabase, setSuggestedDatabase] =
     useState<BrandedFoodDatabaseManifestItem | null>(null);
@@ -217,7 +236,7 @@ export default function SetupScreen() {
     installAbortController.current?.abort();
   }
 
-  async function finishSetup() {
+  async function handleFinishSetup() {
     if (!disclaimerAccepted) {
       Alert.alert('Disclaimer required', 'Read and accept the health disclaimer to continue.');
       return;
@@ -229,6 +248,7 @@ export default function SetupScreen() {
     }
 
     setSaving(true);
+    setSetupError(null);
     try {
       const target: Target = {
         id: generateId(),
@@ -239,11 +259,10 @@ export default function SetupScreen() {
         maintenanceCalories: calculatorResult?.tdee ?? null,
         effectiveFrom: localDateString(),
       };
-      saveTarget(target);
-      await completeOnboarding();
-      router.replace('/(tabs)');
-    } catch {
-      Alert.alert('Setup not saved', 'Please try again.');
+      await finishSetup({ target, saveTarget, completeOnboarding, replace: router.replace });
+    } catch (error) {
+      console.error('Failed to finish onboarding setup.', error);
+      setSetupError('Your setup could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -497,8 +516,28 @@ export default function SetupScreen() {
           />
         </View>
 
+        {setupError ? (
+          <View
+            className="mt-5 rounded-lg border px-4 py-3"
+            style={{
+              backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+              borderColor: isDark ? '#f87171' : '#fecaca',
+            }}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            testID="onboarding-setup-error"
+          >
+            <Text className="font-semibold" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
+              Setup not saved
+            </Text>
+            <Text className="text-sm mt-1" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
+              {setupError}
+            </Text>
+          </View>
+        ) : null}
+
         <Pressable
-          onPress={() => void finishSetup()}
+          onPress={() => void handleFinishSetup()}
           disabled={saving || installingDatabase || !disclaimerAccepted}
           className="mt-7 rounded-lg px-4 py-4 items-center"
           style={{

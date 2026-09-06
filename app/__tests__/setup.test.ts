@@ -1,5 +1,7 @@
-import { findSuggestedBrandedDatabase, formatSetupDatabaseSize } from '../setup';
+import { Alert } from 'react-native';
+import { findSuggestedBrandedDatabase, finishSetup, formatSetupDatabaseSize } from '../setup';
 import type { BrandedFoodDatabaseManifestItem } from '@/services/food-database';
+import type { Target } from '@/types';
 
 const databases: BrandedFoodDatabaseManifestItem[] = [
   {
@@ -56,5 +58,30 @@ describe('setup branded database suggestion helpers', () => {
     expect(formatSetupDatabaseSize(4096)).toBe('4.0 KB');
     expect(formatSetupDatabaseSize(2 * 1024 * 1024)).toBe('2.0 MB');
     expect(formatSetupDatabaseSize(null)).toBeNull();
+  });
+});
+
+describe('finishSetup', () => {
+  it('navigates without showing an alert when setup persistence succeeds', async () => {
+    const target: Target = {
+      id: 'target-1',
+      calories: 2000,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      maintenanceCalories: null,
+      effectiveFrom: '2026-09-06',
+    };
+    const saveTarget = jest.fn();
+    const completeOnboarding = jest.fn().mockResolvedValue(undefined);
+    const replace = jest.fn();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+
+    await finishSetup({ target, saveTarget, completeOnboarding, replace });
+
+    expect(saveTarget).toHaveBeenCalledWith(target);
+    expect(completeOnboarding).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith('/(tabs)');
   });
 });
