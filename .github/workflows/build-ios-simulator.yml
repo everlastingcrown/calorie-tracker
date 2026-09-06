@@ -67,6 +67,8 @@ jobs:
       - name: Install dependencies and sync food seed assets
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Restore Expo iOS prebuild
         id: restore-ios-prebuild
         if: inputs.bypass_simulator_cache != true
