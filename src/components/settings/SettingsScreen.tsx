@@ -74,6 +74,7 @@ import { DiaryDataSection, FileBackupSection, SyncBackupSection } from './DataPr
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
 import { GoogleDriveRemovalButton } from './GoogleDriveRemovalButton';
+import { ICloudBackupSection } from './ICloudBackupSection';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
@@ -375,21 +376,23 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         }
       });
       readLastExportDate().then(setLastExportedAt);
-      const service = new GoogleDriveSyncService(getDatabase());
-      Promise.all([service.getStatus(), service.getStoredToken()]).then(([status, token]) => {
-        setDriveStatus(status);
-        setDriveSignedIn(Boolean(token));
-        if (token) {
-          getDriveAccessToken(service, googleOAuthConfig)
-            .then((accessToken) =>
-              accessToken ? service.refreshRemoteBackupPresence(accessToken) : status
-            )
-            .then(setDriveStatus)
-            .catch(() => {
-              // Keep the last known presence state when Drive cannot be reached.
-            });
-        }
-      });
+      if (Platform.OS === 'android') {
+        const service = new GoogleDriveSyncService(getDatabase());
+        Promise.all([service.getStatus(), service.getStoredToken()]).then(([status, token]) => {
+          setDriveStatus(status);
+          setDriveSignedIn(Boolean(token));
+          if (token) {
+            getDriveAccessToken(service, googleOAuthConfig)
+              .then((accessToken) =>
+                accessToken ? service.refreshRemoteBackupPresence(accessToken) : status
+              )
+              .then(setDriveStatus)
+              .catch(() => {
+                // Keep the last known presence state when Drive cannot be reached.
+              });
+          }
+        });
+      }
       if (ONEDRIVE_SYNC_ENABLED) {
         const oneDriveService = new OneDriveSyncService(getDatabase());
         oneDriveService.getStatus().then(setOneDriveStatus);
@@ -1788,7 +1791,13 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
           )
         ) : null}
 
-        {Platform.OS !== 'web' ? (
+        <ICloudBackupSection
+          cardStyle={cardStyle}
+          cardTitleStyle={cardTitleStyle}
+          isDark={isDark}
+        />
+
+        {Platform.OS === 'android' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Cloud backup — Google Drive
@@ -2020,7 +2029,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               </View>
             )}
           </View>
-        ) : (
+        ) : Platform.OS === 'web' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
             <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
               Cloud backup — Google Drive
@@ -2033,7 +2042,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               Available on Android and iOS. Web still works without sync.
             </Text>
           </View>
-        )}
+        ) : null}
         </SyncBackupSection>
           </>
         )}

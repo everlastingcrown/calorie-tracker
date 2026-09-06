@@ -18,6 +18,7 @@ describe('Play Store privacy policy', () => {
     'Active Calories Burned',
     'Total Calories Burned',
     'Google Drive',
+    'iCloud Drive',
     'Garmin',
     'Open Food Facts',
     'app-specific device identifier',

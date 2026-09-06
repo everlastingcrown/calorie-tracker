@@ -124,7 +124,10 @@ export default function RootLayout() {
 
   useEffect(() => startHealthAutoSync(), []);
 
-  useEffect(() => startGoogleDriveAutoSync(), []);
+  useEffect(() => {
+    if (Platform.OS === 'android') return startGoogleDriveAutoSync();
+    return undefined;
+  }, []);
 
   useEffect(() => startBurnBaselineRollover(), []);
 

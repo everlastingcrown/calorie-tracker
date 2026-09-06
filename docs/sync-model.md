@@ -1,22 +1,25 @@
-# Portable backup and Google Drive sync model
+# Portable backup and cloud sync model
 
 Last audited: 2026-08-26 ([FIT-1257](/FIT/issues/FIT-1257)).
 
-Google Drive, OneDrive, and manual JSON backup use the same version 7 `ExportData`
-payload. Drive wraps it with device and fingerprint metadata; it does not define a
-second entity shape. “Yes” below means the value survives an export/import
-round-trip, not merely that it appears in serialized JSON.
+Google Drive, iCloud Drive, OneDrive, and manual JSON backup use the same version 7
+`ExportData` payload. Google Drive and iCloud Drive wrap it with device and
+fingerprint metadata; neither defines a second entity shape. “Yes” below means the
+value survives an export/import round-trip, not merely that it appears in
+serialized JSON. The matrix's Google Drive column also describes iCloud payload
+coverage; [FIT-1370](/FIT/issues/FIT-1370) added the iOS transport.
 
 ## Shared backup architecture
 
 `src/services/backup/BackupSerializer.ts` is the codec boundary for the canonical
-payload. Both surfaces use it to create, validate, and restore `ExportData`.
+payload. All surfaces use it to create, validate, and restore `ExportData`.
 Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 
 - `FileTransport` reads and writes user-selected JSON files.
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
+- `ICloudBackupService` moves the same payload through the native iCloud Drive module.
 
-Drive-specific conflict and device metadata remains an envelope around the same
+Cloud-specific conflict and device metadata remains an envelope around the same
 canonical data. Version 7 is the only accepted portable shape. Versions 1–6 and
 pre-consolidation cloud envelopes are rejected with a start-fresh instruction;
 they are never normalized, merged, or replayed.
@@ -77,8 +80,9 @@ backup cannot overwrite the current device's support history.
 
 ## Change detection and conflicts
 
-Drive fingerprints every `ExportData` field except `exportedAt`; array order also
-affects the fingerprint. There is no legacy fingerprint compatibility path.
+Google Drive and iCloud Drive fingerprint every `ExportData` field except
+`exportedAt`; array order also affects the fingerprint. There is no legacy
+fingerprint compatibility path.
 
 When both sides changed from the last fingerprint, the user chooses the complete
 local or Drive snapshot. The current summary compares diary entries, burn entries,

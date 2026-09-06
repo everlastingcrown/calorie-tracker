@@ -62,6 +62,7 @@
         }
       ],
       "./scripts/withAndroidReleaseSigning",
+      "./scripts/withICloudBackup",
       "expo-asset",
       "expo-font",
       [
@@ -84,6 +85,9 @@
       },
       "microsoftOAuth": {
         "clientId": ""
+      },
+      "iCloud": {
+        "containerIdentifier": ""
       }
     }
   }
