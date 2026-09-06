@@ -100,7 +100,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           key: >-
-            ios-sim-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
+            ios-sim-archive-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
             env.RELEASE_VERSION }}-${{ env.IOS_BUILD_NUMBER }}-${{ env.IOS_BUNDLE_IDENTIFIER }}-${{
             env.IOS_SCHEME }}-${{ steps.archive-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
@@ -121,7 +121,7 @@ jobs:
         run: |
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
-          xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Debug \
+          xcodebuild -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive \
             CODE_SIGNING_ALLOWED=NO ARCHS="$ARCH_VALUE" ONLY_ACTIVE_ARCH=NO \
