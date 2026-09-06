@@ -155,7 +155,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         feature: 'cloud-sync',
         title: 'Cloud sync',
         description:
-          'Google Drive sync stores an app-only backup and reports conflicts before replacing a changed copy. OneDrive appears only in builds where it is enabled.',
+          'Android uses Google Drive and configured iOS builds use iCloud Drive for private portable backups. Both report conflicts before replacing a changed copy. OneDrive appears only in builds where it is enabled.',
         action: { label: 'Open sync settings', route: '/settings/sync' },
       },
       {

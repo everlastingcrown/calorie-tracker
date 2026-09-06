@@ -118,10 +118,10 @@
       <p>
         Health Connect data is read from the on-device Health Connect store. Imported burn entries
         and their source details are stored locally in the Calorie Tracker database. They leave the
-        device only if you choose a JSON export or enable a backup such as Google Drive. Health
-        Connect data is used only to import calorie burn into your diary, adjust your remaining
-        calorie target, and provide the sync features visible in the app. It is not used for
-        advertising, credit decisions, data brokering, or unrelated profiling.
+        device only if you choose a JSON export or enable a backup such as Google Drive or iCloud
+        Drive. Health Connect data is used only to import calorie burn into your diary, adjust your
+        remaining calorie target, and provide the sync features visible in the app. It is not used
+        for advertising, credit decisions, data brokering, or unrelated profiling.
       </p>
       <p>
         This Health Connect flow also covers Garmin. If you choose Garmin as the source, Calorie
@@ -145,11 +145,17 @@
           who receives it. Calorie Tracker cannot control a copy after you share it.
         </li>
         <li>
-          <strong>Google Drive.</strong> If you connect Google Drive, the app requests access only
-          to its private Drive application-data folder. It uploads and downloads the backup through
-          Google's APIs when you connect or request a sync from Settings. The backup also contains
-          the source device's model and a randomly generated app-specific device identifier so the
-          app can explain and resolve sync conflicts.
+          <strong>Google Drive on Android.</strong> If you connect Google Drive, the app requests
+          access only to its private Drive application-data folder. It uploads and downloads the
+          backup through Google's APIs when you connect or request a sync from Settings. The backup
+          also contains the source device's model and a randomly generated app-specific device
+          identifier so the app can explain and resolve sync conflicts.
+        </li>
+        <li>
+          <strong>iCloud Drive on iOS.</strong> In builds configured with an Apple iCloud container,
+          the app reads and writes the same portable backup in that private container when you
+          request backup or restore. Apple manages iCloud account authentication; Calorie Tracker
+          does not receive your Apple ID password or an iCloud access token.
         </li>
       </ul>
       <p>
