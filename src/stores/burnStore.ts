@@ -104,9 +104,10 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
     .sort();
   const syncedAt = sortedSyncTimes[sortedSyncTimes.length - 1] ?? new Date().toISOString();
   const syncDetails = readingsToImport.flatMap((reading) => reading.syncDetails ?? []);
+  const providerName = source.includes('Apple Health') ? 'Apple Health' : 'Health Connect';
   return {
     id: healthBurnId(source, date),
-    name: hasTotalCalories ? 'Health Connect TDEE offset' : 'Health Connect active calories',
+    name: hasTotalCalories ? `${providerName} TDEE offset` : `${providerName} active calories`,
     date,
     durationMinutes: healthRecordDurationMinutes(readingsToImport),
     caloriesBurned,

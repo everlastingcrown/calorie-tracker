@@ -36,7 +36,7 @@ const SETTINGS_SECTIONS: Array<{
   },
   {
     title: 'Integrations',
-    description: 'Health Connect and connected services',
+    description: 'Apple Health, Health Connect, and connected services',
     icon: 'link-outline',
     route: '/settings/integrations',
   },

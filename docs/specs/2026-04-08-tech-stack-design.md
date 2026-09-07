@@ -32,7 +32,7 @@ All application code is TypeScript. No plain JavaScript files in `src/`.
 
 React Native with Expo provides iOS, Android, and web from a single TypeScript codebase. Expo simplifies the build pipeline significantly compared to bare React Native, and its SDK provides well-maintained access to native device APIs.
 
-Expo was chosen over React + Capacitor primarily for its health service integration story — `react-native-health` (HealthKit) and `react-native-health-connect` (Health Connect) are well-maintained native modules with no equivalent in the Capacitor ecosystem.
+Expo was chosen over React + Capacitor primarily for its health service integration story — `@kingstinct/react-native-healthkit` (HealthKit) and `react-native-health-connect` (Health Connect) are well-maintained native modules with no equivalent in the Capacitor ecosystem.
 
 **Expo pricing:** The Expo SDK is MIT licensed and free. EAS (Expo Application Services, their cloud build product) is not required — local builds via Android Studio / Xcode are used instead.
 
@@ -54,10 +54,10 @@ Tailwind CSS utility classes for React Native via NativeWind. Provides consisten
 
 ### Health Integrations
 
-| Platform | Library                                        |
-| -------- | ---------------------------------------------- |
-| iOS      | `react-native-health` (HealthKit)              |
-| Android  | `react-native-health-connect` (Health Connect) |
+| Platform | Library                                          |
+| -------- | ------------------------------------------------ |
+| iOS      | `@kingstinct/react-native-healthkit` (HealthKit) |
+| Android  | `react-native-health-connect` (Health Connect)   |
 
 Both are accessed through a shared `HealthService` interface. Platform-specific implementations are swapped at runtime — UI code never imports platform-specific health libraries directly.
 

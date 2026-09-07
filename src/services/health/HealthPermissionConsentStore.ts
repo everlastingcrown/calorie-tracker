@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-export type HealthPermissionDisclosureProvider = 'health_connect';
+export type HealthPermissionDisclosureProvider = 'health_connect' | 'apple_health';
 
 export const HEALTH_PERMISSION_DISCLOSURE_VERSION = 1;
 

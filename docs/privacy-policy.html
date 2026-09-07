@@ -63,20 +63,20 @@
   <body>
     <main>
       <h1>Calorie Tracker Privacy Policy</h1>
-      <p><strong>Effective date:</strong> August 20, 2026</p>
+      <p><strong>Effective date:</strong> September 7, 2026</p>
 
       <p class="summary">
         Calorie Tracker is local-first. Core calorie tracking works without an account or app
         server. Your diary and profile stay on your device unless you choose to export or sync a
-        backup. Optional Health Connect imports also remain on your device unless you include them
-        in an export or backup.
+        backup. Optional Apple Health and Health Connect imports also remain on your device unless
+        you include them in an export or backup.
       </p>
 
       <h2>Who this policy covers</h2>
       <p>
-        This policy applies to the Calorie Tracker Android app and its development web version. It
-        explains what information the app handles, why it is used, where it goes, and the controls
-        available to you.
+        This policy applies to the Calorie Tracker Android and iOS apps and its development web
+        version. It explains what information the app handles, why it is used, where it goes, and
+        the controls available to you.
       </p>
 
       <h2>Information you enter or create</h2>
@@ -116,12 +116,20 @@
         entries and avoid duplicate totals. The app does not request Health Connect write access.
       </p>
       <p>
-        Health Connect data is read from the on-device Health Connect store. Imported burn entries
-        and their source details are stored locally in the Calorie Tracker database. They leave the
-        device only if you choose a JSON export or enable a backup such as Google Drive or iCloud
-        Drive. Health Connect data is used only to import calorie burn into your diary, adjust your
-        remaining calorie target, and provide the sync features visible in the app. It is not used
-        for advertising, credit decisions, data brokering, or unrelated profiling.
+        On iOS, Calorie Tracker asks Apple Health for read-only access to
+        <strong>Active Energy Burned</strong> and <strong>Basal Energy Burned</strong>. The app uses
+        those values to calculate active or total daily calorie burn and reads sample time ranges
+        and source application identifiers for source selection and duplicate-safe imports. The app
+        does not request Apple Health write access.
+      </p>
+      <p>
+        Apple Health and Health Connect data is read from the operating system’s on-device health
+        store. Imported burn entries and their source details are stored locally in the Calorie
+        Tracker database. They leave the device only if you choose a JSON export or enable a backup
+        such as Google Drive or iCloud Drive. Health data is used only to import calorie burn into
+        your diary, adjust your remaining calorie target, and provide the sync features visible in
+        the app. It is not used for advertising, credit decisions, data brokering, or unrelated
+        profiling.
       </p>
       <p>
         This Health Connect flow also covers Garmin. If you choose Garmin as the source, Calorie
@@ -232,16 +240,18 @@
           keeping foods, targets, and preferences.
         </li>
         <li>
-          You can disconnect Google Drive or your selected Health Connect source. Disconnecting
-          stops future app sync and removes locally stored app credentials where applicable.
-          Disconnecting Health Connect also revokes the Health Connect permissions granted to
-          Calorie Tracker. Disconnecting does not automatically delete already imported local
-          entries or provider-held data.
+          You can disconnect Google Drive or your selected Apple Health or Health Connect source.
+          Disconnecting stops future app sync and removes locally stored app credentials where
+          applicable. Disconnecting Health Connect also revokes the Health Connect permissions
+          granted to Calorie Tracker. Apple does not let apps revoke Apple Health permissions, so
+          disconnecting Apple Health stops Calorie Tracker sync but leaves permission management to
+          iOS Settings or the Health app. Disconnecting does not automatically delete already
+          imported local entries or provider-held data.
         </li>
         <li>
           Settings lets you permanently delete the Calorie Tracker backup from Google Drive while
-          keeping local data. You can also manage Health Connect permissions in Android's Health
-          Connect settings.
+          keeping local data. You can manage Health Connect permissions in Android’s Health Connect
+          settings and Apple Health permissions in iOS Settings or the Health app.
         </li>
         <li>
           Uninstalling the native app normally removes its local app data, subject to
@@ -260,7 +270,7 @@
 
       <h2>Children</h2>
       <p>
-        Calorie Tracker is not directed to children, and its Health Connect features are not
+        Calorie Tracker is not directed to children, and its health integration features are not
         intended for use in an application or service that solely targets children.
       </p>
 
