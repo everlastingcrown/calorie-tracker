@@ -174,15 +174,19 @@ function parseStoredReminderTime(value: string): ReminderTime {
   return { hour, minute };
 }
 
-function confirmHealthSourceSwitch(currentLabel: string, nextLabel: string): Promise<boolean> {
-  const message = `Switch from ${currentLabel} to ${nextLabel}? Future syncs will use only the new Health Connect source. Existing imported entries stay in your diary.`;
+function confirmHealthSourceSwitch(
+  providerLabel: string,
+  currentLabel: string,
+  nextLabel: string
+): Promise<boolean> {
+  const message = `Switch from ${currentLabel} to ${nextLabel}? Future syncs will use only the new ${providerLabel} source. Existing imported entries stay in your diary.`;
 
   if (Platform.OS === 'web' && typeof globalThis.confirm === 'function') {
     return Promise.resolve(globalThis.confirm(message));
   }
 
   return new Promise((resolve) => {
-    Alert.alert('Change Health Connect source?', message, [
+    Alert.alert(`Change ${providerLabel} source?`, message, [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
       { text: `Use ${nextLabel}`, style: 'destructive', onPress: () => resolve(true) },
     ]);
@@ -258,6 +262,10 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
   const microsoftOAuthConfig = getMicrosoftOAuthConfig();
   const isMicrosoftOAuthConfigured = Boolean(microsoftOAuthConfig.clientId);
+  const nativeHealthProvider: HealthSyncProvider =
+    Platform.OS === 'ios' ? 'apple_health' : 'health_connect';
+  const nativeHealthLabel = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
+  const nativeHealthPlatform = Platform.OS === 'ios' ? 'iOS' : 'Android';
   const [driveGoogleRequest, driveGoogleResponse, promptDriveGoogleSignIn] = Google.useAuthRequest(
     {
       ...googleOAuthConfig,
@@ -358,6 +366,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   const [activeHealthProvider, setActiveHealthProviderState] = useState<HealthSyncProvider | null>(
     null
   );
+  const nativeHealthConnected = activeHealthProvider === nativeHealthProvider;
   const [healthDisclosureProvider, setHealthDisclosureProvider] =
     useState<HealthPermissionDisclosureProvider | null>(null);
   const healthDisclosureResolverRef = useRef<((accepted: boolean) => void) | null>(null);
@@ -401,7 +410,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     }
     getActiveHealthProvider().then((provider) => {
       setActiveHealthProviderState(provider);
-      if (provider && Platform.OS === 'android' && healthService) {
+      if (provider && Platform.OS !== 'web' && healthService) {
         healthService
           .getDataOrigins()
           .then(setHealthDataOrigins)
@@ -782,15 +791,20 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       const currentLabel = preferences.preferredHealthSource
         ? (healthDataOrigins.find((origin) => origin.id === preferences.preferredHealthSource)
             ?.label ?? 'Previously selected source')
-        : 'All Health Connect sources';
-      if (!(await confirmHealthSourceSwitch(currentLabel, nextLabel))) return;
+        : `All ${nativeHealthLabel} sources`;
+      if (!(await confirmHealthSourceSwitch(nativeHealthLabel, currentLabel, nextLabel))) return;
       setPreferredHealthSource(nextOrigin);
       setManualHealthSyncError(false);
       setManualHealthSyncMessage(
-        `Health Connect source changed to ${nextLabel}. Existing imported entries were kept.`
+        `${nativeHealthLabel} source changed to ${nextLabel}. Existing imported entries were kept.`
       );
     },
-    [healthDataOrigins, preferences.preferredHealthSource, setPreferredHealthSource]
+    [
+      healthDataOrigins,
+      nativeHealthLabel,
+      preferences.preferredHealthSource,
+      setPreferredHealthSource,
+    ]
   );
 
   const requestHealthPermissionConsent = useCallback(
@@ -819,38 +833,46 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setHealthDisclosureProvider(null);
   }, [healthDisclosureProvider]);
 
-  const handleHealthConnectConnect = useCallback(async () => {
-    if (Platform.OS !== 'android' || !healthService || !(await healthService.isAvailable())) {
+  const handleNativeHealthConnect = useCallback(async () => {
+    if (Platform.OS === 'web' || !healthService || !(await healthService.isAvailable())) {
       Alert.alert(
-        'Health Connect is unavailable',
-        'Health Connect calorie sync requires a supported Android device.'
+        `${nativeHealthLabel} is unavailable`,
+        `${nativeHealthLabel} calorie sync requires a supported ${nativeHealthPlatform} device.`
       );
       return;
     }
 
-    if (!(await requestHealthPermissionConsent('health_connect'))) return;
+    if (!(await requestHealthPermissionConsent(nativeHealthProvider))) return;
 
     const granted = await healthService.requestPermissions();
     if (!granted) {
       Alert.alert(
         'Permission required',
-        'Allow active and total calorie access in Health Connect to enable sync.'
+        Platform.OS === 'ios'
+          ? 'Allow active and basal energy access in Apple Health to enable sync.'
+          : 'Allow active and total calorie access in Health Connect to enable sync.'
       );
       return;
     }
-    await activateHealthProvider('health_connect');
+    await activateHealthProvider(nativeHealthProvider);
     try {
       setHealthDataOrigins(await healthService.getDataOrigins());
       setManualHealthSyncError(false);
-      setManualHealthSyncMessage('Health Connect is connected and ready to sync.');
+      setManualHealthSyncMessage(`${nativeHealthLabel} is connected and ready to sync.`);
     } catch (error) {
       setHealthDataOrigins([]);
       setManualHealthSyncError(false);
       setManualHealthSyncMessage(
-        `Health Connect is connected, but sources could not be loaded: ${error instanceof Error ? error.message : 'Please try again.'}`
+        `${nativeHealthLabel} is connected, but sources could not be loaded: ${error instanceof Error ? error.message : 'Please try again.'}`
       );
     }
-  }, [activateHealthProvider, requestHealthPermissionConsent]);
+  }, [
+    activateHealthProvider,
+    nativeHealthLabel,
+    nativeHealthPlatform,
+    nativeHealthProvider,
+    requestHealthPermissionConsent,
+  ]);
 
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
@@ -1022,12 +1044,12 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setOneDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
   }, []);
 
-  const handleHealthConnectDisconnect = useCallback(async () => {
+  const handleNativeHealthDisconnect = useCallback(async () => {
     if (!healthService) return;
 
     try {
       await disconnectHealthConnect(healthService, () =>
-        clearActiveHealthProvider('health_connect')
+        clearActiveHealthProvider(nativeHealthProvider)
       );
       setPreferredHealthSource(null);
       setActiveHealthProviderState(null);
@@ -1036,13 +1058,13 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       setManualHealthSyncMessage(null);
     } catch (error) {
       Alert.alert(
-        'Health Connect disconnect failed',
+        `${nativeHealthLabel} disconnect failed`,
         error instanceof Error
           ? error.message
-          : 'Unable to revoke Health Connect permissions. Please try again.'
+          : `Unable to disconnect ${nativeHealthLabel}. Please try again.`
       );
     }
-  }, [setPreferredHealthSource]);
+  }, [nativeHealthLabel, nativeHealthProvider, setPreferredHealthSource]);
 
   useEffect(() => {
     if (driveGoogleResponse?.type !== 'success') return;
@@ -2054,21 +2076,21 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
             </Text>
             <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
               <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-                Health Connect
+                {nativeHealthLabel}
               </Text>
               <Text className="text-xs text-gray-400 mb-3">
-                Connect once, then choose the one upstream Health Connect source Calorie Tracker
-                should use for calorie sync.
+                Connect once, then choose the one upstream {nativeHealthLabel} source Calorie
+                Tracker should use for calorie sync.
               </Text>
-              {activeHealthProvider ? (
+              {nativeHealthConnected ? (
                 <>
                   <Pressable
-                    onPress={handleHealthConnectDisconnect}
+                    onPress={handleNativeHealthDisconnect}
                     className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
                     accessibilityRole="button"
-                    accessibilityLabel="Disconnect Health Connect"
+                    accessibilityLabel={`Disconnect ${nativeHealthLabel}`}
                   >
-                    <Text className="text-white font-semibold">Disconnect Health Connect</Text>
+                    <Text className="text-white font-semibold">Disconnect {nativeHealthLabel}</Text>
                   </Pressable>
 
                   <View className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-4">
@@ -2080,13 +2102,16 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                       all-sources default.
                     </Text>
                     <Pressable
-                      onPress={() => handleHealthSourceChange(null, 'All Health Connect sources')}
+                      onPress={() =>
+                        handleHealthSourceChange(null, `All ${nativeHealthLabel} sources`)
+                      }
                       className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
                       accessibilityRole="button"
-                      accessibilityLabel="Use all Health Connect sources"
+                      accessibilityLabel={`Use all ${nativeHealthLabel} sources`}
                     >
                       <Text className="text-sm font-semibold" style={cardTitleStyle}>
-                        {preferences.preferredHealthSource === null ? '✓ ' : ''}All Health Connect
+                        {preferences.preferredHealthSource === null ? '✓ ' : ''}All{' '}
+                        {nativeHealthLabel}
                         sources
                       </Text>
                     </Pressable>
@@ -2096,14 +2121,14 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                         onPress={() => handleHealthSourceChange(origin.id, origin.label)}
                         className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
                         accessibilityRole="button"
-                        accessibilityLabel={`Use ${origin.label} Health Connect source`}
+                        accessibilityLabel={`Use ${origin.label} ${nativeHealthLabel} source`}
                       >
                         <Text className="text-sm font-semibold" style={cardTitleStyle}>
                           {preferences.preferredHealthSource === origin.id ? '✓ ' : ''}
                           {origin.label}
                         </Text>
                         <Text className="text-xs text-gray-400 mt-1">
-                          Reported by Health Connect
+                          Reported by {nativeHealthLabel}
                         </Text>
                       </Pressable>
                     ))}
@@ -2121,17 +2146,17 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               ) : (
                 <>
                   <Text className="text-xs text-gray-400 mb-3">
-                    Available on supported Android devices.
+                    Available on supported {nativeHealthPlatform} devices.
                   </Text>
                   <Pressable
-                    onPress={handleHealthConnectConnect}
-                    disabled={Platform.OS !== 'android'}
+                    onPress={handleNativeHealthConnect}
+                    disabled={Platform.OS === 'web'}
                     className="bg-gray-700 rounded-xl py-2.5 px-4 items-center mb-4"
-                    style={Platform.OS !== 'android' ? { opacity: 0.5 } : undefined}
+                    style={Platform.OS === 'web' ? { opacity: 0.5 } : undefined}
                     accessibilityRole="button"
-                    accessibilityLabel="Connect Health Connect"
+                    accessibilityLabel={`Connect ${nativeHealthLabel}`}
                   >
-                    <Text className="text-white font-semibold">Connect Health Connect</Text>
+                    <Text className="text-white font-semibold">Connect {nativeHealthLabel}</Text>
                   </Pressable>
                 </>
               )}

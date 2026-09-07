@@ -101,7 +101,7 @@ export class HealthAutoSyncService {
     const date = localDateString(now);
     const activeProvider = await getActiveHealthProvider();
     const results = activeProvider
-      ? [await this.syncHealthConnect([date, dateOffset(date, -1)], force)]
+      ? [await this.syncNativeHealth(activeProvider, [date, dateOffset(date, -1)], force)]
       : [];
     const attempted = results.some((result) => result.attempted);
 
@@ -112,23 +112,29 @@ export class HealthAutoSyncService {
     return { skipped: false, results };
   }
 
-  private async syncHealthConnect(dates: string[], force: boolean): Promise<SyncProviderResult> {
-    if (this.platform !== 'android' || !this.nativeHealthService) {
+  private async syncNativeHealth(
+    provider: HealthSyncProvider,
+    dates: string[],
+    force: boolean
+  ): Promise<SyncProviderResult> {
+    const expectedPlatform = provider === 'health_connect' ? 'android' : 'ios';
+    const providerLabel = provider === 'health_connect' ? 'Health Connect' : 'Apple Health';
+    if (this.platform !== expectedPlatform || !this.nativeHealthService) {
       return {
-        provider: 'health_connect',
+        provider,
         attempted: true,
         imported: false,
-        error: 'Health Connect is only available on Android.',
+        error: `${providerLabel} is only available on ${expectedPlatform === 'android' ? 'Android' : 'iOS'}.`,
       };
     }
 
     try {
       if (!(await this.nativeHealthService.isAvailable())) {
         return {
-          provider: 'health_connect',
+          provider,
           attempted: true,
           imported: false,
-          error: 'Health Connect is unavailable on this device.',
+          error: `${providerLabel} is unavailable on this device.`,
         };
       }
       usePreferencesStore.getState().loadPreferences();
@@ -139,17 +145,17 @@ export class HealthAutoSyncService {
         imported = (await importReadings(date, readings, force)) || imported;
       }
       return {
-        provider: 'health_connect',
+        provider,
         attempted: true,
         imported,
         error: null,
       };
     } catch (error) {
       return {
-        provider: 'health_connect',
+        provider,
         attempted: true,
         imported: false,
-        error: error instanceof Error ? error.message : 'Health Connect sync failed.',
+        error: error instanceof Error ? error.message : `${providerLabel} sync failed.`,
       };
     }
   }

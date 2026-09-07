@@ -146,9 +146,9 @@ export const HELP_CATEGORIES: HelpCategory[] = [
     entries: [
       {
         feature: 'health-connect',
-        title: 'Health Connect',
+        title: 'Apple Health and Health Connect',
         description:
-          'On supported Android devices, connect Health Connect and choose one upstream source—or all sources—for calorie burn. Sync runs automatically and can be started manually.',
+          'On iOS, connect Apple Health; on supported Android devices, connect Health Connect. Choose one upstream source—or all sources—for calorie burn. Sync runs automatically and can be started manually.',
         action: { label: 'Open sync settings', route: '/settings/integrations' },
       },
       {

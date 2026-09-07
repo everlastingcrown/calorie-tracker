@@ -5,7 +5,7 @@ import {
   ONEDRIVE_AUTH_REDIRECT_PATH,
 } from './components/settings/settingsOptions';
 
-describe('Expo Android build config', () => {
+describe('Expo native build config', () => {
   it('uses the Android application ID configured for releases', () => {
     expect(appConfig.expo.android.package).toBe('com.github.everlastingcrown.calorietracker');
   });
@@ -25,6 +25,18 @@ describe('Expo Android build config', () => {
   it('uses the Expo Health Connect plugin so permission requests have an activity handler', () => {
     expect(appConfig.expo.plugins).toContain('expo-health-connect');
     expect(appConfig.expo.plugins).not.toContain('react-native-health-connect');
+  });
+
+  it('configures read-only HealthKit usage and entitlement generation', () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      '@kingstinct/react-native-healthkit',
+      {
+        NSHealthShareUsageDescription:
+          'Calorie Tracker reads active and basal energy from Apple Health to import your daily calorie burn.',
+        NSHealthUpdateUsageDescription: false,
+        background: false,
+      },
+    ]);
   });
 
   it('declares Health Connect calorie read permissions', () => {

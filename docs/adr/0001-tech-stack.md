@@ -21,17 +21,17 @@ Google Drive / OneDrive sync is **out of scope for MVP**.
 
 We will use the following stack:
 
-| Concern          | Choice                                         |
-| ---------------- | ---------------------------------------------- |
-| Language         | TypeScript                                     |
-| Framework        | React Native + Expo SDK 55                     |
-| Navigation       | Expo Router                                    |
-| Local storage    | expo-sqlite                                    |
-| State management | Zustand                                        |
-| Styling          | NativeWind (Tailwind for React Native)         |
-| Health (iOS)     | `react-native-health` (HealthKit)              |
-| Health (Android) | `react-native-health-connect` (Health Connect) |
-| Builds           | Expo local builds (no EAS required)            |
+| Concern          | Choice                                           |
+| ---------------- | ------------------------------------------------ |
+| Language         | TypeScript                                       |
+| Framework        | React Native + Expo SDK 55                       |
+| Navigation       | Expo Router                                      |
+| Local storage    | expo-sqlite                                      |
+| State management | Zustand                                          |
+| Styling          | NativeWind (Tailwind for React Native)           |
+| Health (iOS)     | `@kingstinct/react-native-healthkit` (HealthKit) |
+| Health (Android) | `react-native-health-connect` (Health Connect)   |
+| Builds           | Expo local builds (no EAS required)              |
 
 ### Architecture
 
@@ -79,7 +79,7 @@ Health service integrations access platform-specific APIs through a shared `Heal
 ## Consequences
 
 - **Web iteration first** — `npx expo start --web` gives a fast feedback loop without a device. Android testing requires `npx expo run:android`.
-- **Native builds required** — health integrations (`react-native-health`, `react-native-health-connect`) require a native build; they do not work in Expo Go. A development build is needed from the start.
+- **Native builds required** — health integrations (`@kingstinct/react-native-healthkit`, `react-native-health-connect`) require a native build; they do not work in Expo Go. A development build is needed from the start.
 - **Loose coupling overhead** — the repository and service interface pattern adds some boilerplate upfront but makes the architecture resilient to future changes (e.g. swapping SQLite for a different storage engine, adding a new food search provider).
 - **Expo SDK note** — only the Expo SDK (MIT) is used. EAS (Expo's paid cloud build service) is not required and is not used.
 

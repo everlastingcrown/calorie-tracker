@@ -12,6 +12,14 @@ describe('ActiveHealthProviderStore', () => {
     jest.clearAllMocks();
   });
 
+  it('restores a connected Apple Health provider', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'apple_health' : 'complete'
+    );
+
+    await expect(getActiveHealthProvider()).resolves.toBe('apple_health');
+  });
+
   it('retires a stored Google Fit provider instead of returning it', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'google_fit' : null

@@ -40,6 +40,14 @@
       "expo-secure-store",
       "expo-health-connect",
       [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Calorie Tracker reads active and basal energy from Apple Health to import your daily calorie burn.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

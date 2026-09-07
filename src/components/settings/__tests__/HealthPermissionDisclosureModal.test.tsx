@@ -32,6 +32,21 @@ describe('HealthPermissionDisclosureModal', () => {
     findByAccessibilityLabel(screen, 'Continue to Health Connect')?.props.onPress?.();
     expect(onAccept).toHaveBeenCalledTimes(1);
   });
+
+  it('uses Apple Health calorie types and connection labels on iOS', () => {
+    const screen = HealthPermissionDisclosureModal({
+      isDark: true,
+      onAccept: jest.fn(),
+      onDismiss: jest.fn(),
+      provider: 'apple_health',
+    });
+    const text = collectText(screen).join(' ');
+
+    expect(text).toContain('Before Apple Health opens');
+    expect(text).toContain('Active Energy Burned');
+    expect(text).toContain('Basal Energy Burned');
+    expect(findByAccessibilityLabel(screen, 'Continue to Apple Health')).toBeTruthy();
+  });
 });
 
 function collectText(node: unknown): string[] {

@@ -6,6 +6,7 @@ import {
 
 const PROVIDER_LABELS: Record<HealthPermissionDisclosureProvider, string> = {
   health_connect: 'Health Connect',
+  apple_health: 'Apple Health',
 };
 
 export async function continueHealthPermissionDisclosure(

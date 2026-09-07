@@ -249,6 +249,31 @@ describe('burnStore', () => {
     ]);
   });
 
+  it('updates one stable Apple Health entry when the same day syncs again', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'total_calories', value: 1800, date: '2026-04-14', source: 'Apple Health' },
+      ]);
+    const updated = useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'total_calories', value: 1950, date: '2026-04-14', source: 'Apple Health' },
+      ]);
+
+    expect(updated).toMatchObject({
+      id: 'health-apple-health-2026-04-14',
+      name: 'Apple Health TDEE offset',
+      caloriesBurned: 1950,
+      sourceType: 'synced_total_calories',
+    });
+    expect(useBurnStore.getState().entries).toHaveLength(1);
+  });
+
   it('prefers total health calories over active calories for the same import', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();

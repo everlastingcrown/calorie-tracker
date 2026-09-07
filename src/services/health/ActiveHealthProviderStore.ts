@@ -4,10 +4,10 @@ const ACTIVE_HEALTH_PROVIDER_KEY = 'active-health-sync-provider';
 const SINGLE_PROVIDER_MIGRATION_KEY = 'health-connect-single-provider-migration-v1';
 const LEGACY_GARMIN_KEYS = ['garmin-health-token', 'garmin-health-status'] as const;
 
-export type HealthSyncProvider = 'health_connect';
+export type HealthSyncProvider = 'health_connect' | 'apple_health';
 
 function isHealthSyncProvider(value: unknown): value is HealthSyncProvider {
-  return value === 'health_connect';
+  return value === 'health_connect' || value === 'apple_health';
 }
 
 export async function getActiveHealthProvider(): Promise<HealthSyncProvider | null> {

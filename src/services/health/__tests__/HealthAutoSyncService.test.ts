@@ -250,6 +250,32 @@ describe('HealthAutoSyncService', () => {
     );
   });
 
+  it('syncs Apple Health on iOS at app open using the same deduplicating import path', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'apple_health' : null
+    );
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
+      { type: 'total_calories', value: 1800, date, source: 'Apple Health' },
+    ]);
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'ios'
+    ).syncConnectedHealthApps({
+      force: true,
+    });
+
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+      dataOrigin: null,
+    });
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-01', {
+      dataOrigin: null,
+    });
+    expect(result.results).toEqual([
+      { provider: 'apple_health', attempted: true, imported: true, error: null },
+    ]);
+  });
+
   it('reports that Health Connect is Android-only on other native platforms', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null
