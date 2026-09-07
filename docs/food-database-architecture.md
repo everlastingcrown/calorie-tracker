@@ -90,6 +90,14 @@ the producer contract changes.
 Native platforms use SQLite via `BrandedFoodDatabaseRepository`. Web uses
 `WebBrandedFoodDatabaseRepository`.
 
+Android and iOS keep optional database payloads on disk throughout installation.
+Their `BrandedFoodDatabase` Expo module computes SHA-256 in 64 KiB reads,
+decompresses gzip assets into a capped temporary file, and returns JSON records to
+JavaScript in 2,000-row chunks. This bounds memory to the native I/O buffer, one
+food record (capped at 8 MiB), and the current normalization/SQLite chunk instead
+of the compressed and expanded database sizes. Run the native regression suites
+with `npm run test:branded-food-database-native` and, on macOS, `npm run test:branded-food-database-ios`.
+
 ### Install interruption and recovery
 
 Native installs are foreground-bound. If the app becomes inactive or enters the

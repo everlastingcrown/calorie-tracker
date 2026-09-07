@@ -20,6 +20,7 @@
     "test": "jest --watchAll=false --silent --reporters=summary",
     "test:calorie-widget-native": "tools/calorie-widget-android-check/gradlew -p tools/calorie-widget-android-check :calorie-widget:compileDebugKotlin",
     "test:branded-food-database-native": "tools/calorie-widget-android-check/gradlew -p tools/calorie-widget-android-check :branded-food-database:testDebugUnitTest",
+    "test:branded-food-database-ios": "swift test --package-path modules/branded-food-database",
     "benchmark:branded-food-bind-buffer": "node scripts/benchmark-branded-db-bind-buffer.js",
     "test:watch": "jest --watchAll --silent --reporters=summary",
     "pretest:e2e": "npm run sync:food-seed-assets",

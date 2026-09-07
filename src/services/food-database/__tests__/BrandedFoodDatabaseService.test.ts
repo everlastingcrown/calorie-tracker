@@ -1047,85 +1047,27 @@ describe('BrandedFoodDatabaseService', () => {
     expect(finalizeAfterCommit).toHaveBeenCalledTimes(2);
   });
 
-  it('reports native XMLHttpRequest download progress when fetch streams are unavailable', async () => {
+  it('fails closed on iOS when native file processing is unavailable', async () => {
     setPlatformOS('ios');
     const repository = storage();
-    const originalXmlHttpRequest = global.XMLHttpRequest;
-    const progress = jest.fn();
+    const service = new BrandedFoodDatabaseService({ repository });
 
-    class MockXmlHttpRequest {
-      response = databasePayload;
-      responseText = databasePayload;
-      responseType = '';
-      status = 0;
-      onabort: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      onload: (() => void) | null = null;
-      onprogress: ((event: ProgressEvent) => void) | null = null;
-      ontimeout: (() => void) | null = null;
-
-      open = jest.fn();
-
-      getResponseHeader(name: string): string | null {
-        return name.toLowerCase() === 'content-length' ? String(databasePayload.length) : null;
-      }
-
-      send(): void {
-        this.status = 200;
-        this.onprogress?.({
-          lengthComputable: true,
-          loaded: 20,
-          total: databasePayload.length,
-        } as ProgressEvent);
-        this.onprogress?.({
-          lengthComputable: true,
-          loaded: databasePayload.length,
-          total: databasePayload.length,
-        } as ProgressEvent);
-        this.onload?.();
-      }
-    }
-
-    global.XMLHttpRequest = MockXmlHttpRequest as unknown as typeof XMLHttpRequest;
-
-    try {
-      const service = new BrandedFoodDatabaseService({
-        repository,
-        clock: () => new Date('2026-06-10T01:00:00.000Z'),
-      });
-
-      await service.install(
-        {
-          id: 'off-us',
-          countryCode: 'US',
-          countryName: 'United States',
-          version: '2026-06',
-          foodCount: 1,
-          url: 'https://example.com/us.json',
-          sha256: sha256Hex(databasePayload),
-          source: 'Open Food Facts',
-          license: 'ODbL 1.0',
-        },
-        progress
-      );
-    } finally {
-      global.XMLHttpRequest = originalXmlHttpRequest;
-    }
-
-    expect(progress).toHaveBeenCalledWith({
-      stage: 'downloading',
-      receivedBytes: 20,
-      totalBytes: databasePayload.length,
-    });
-    expect(progress).toHaveBeenCalledWith({
-      stage: 'downloading',
-      receivedBytes: databasePayload.length,
-      totalBytes: databasePayload.length,
-    });
-    expect(repository.install).toHaveBeenCalled();
+    await expect(
+      service.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: sha256Hex(databasePayload),
+        source: 'Open Food Facts',
+      })
+    ).rejects.toThrow('Could not download United States database.');
+    expect(repository.install).not.toHaveBeenCalled();
   });
 
-  it('reports Android file-system download progress before validating', async () => {
+  it('reports iOS file-system download progress before validating', async () => {
     jest.resetModules();
     const createDownloadResumable = jest.fn();
     const readAsStringAsync = jest.fn();
@@ -1137,7 +1079,7 @@ describe('BrandedFoodDatabaseService', () => {
       byteLength: databasePayload.length,
     }));
     jest.doMock('react-native', () => ({
-      Platform: { OS: 'android' },
+      Platform: { OS: 'ios' },
       AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
     }));
     jest.doMock('expo-file-system/legacy', () => ({

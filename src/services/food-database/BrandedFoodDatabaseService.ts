@@ -868,7 +868,11 @@ export class BrandedFoodDatabaseService {
       let download: DownloadBytesResult;
       try {
         const canUseNativeFileProcessing = canProcessDatabaseFileNative();
-        if (this.usesDefaultFetcher && Platform.OS === 'android' && !canUseNativeFileProcessing) {
+        if (
+          this.usesDefaultFetcher &&
+          (Platform.OS === 'android' || Platform.OS === 'ios') &&
+          !canUseNativeFileProcessing
+        ) {
           throw new Error('Native database file processing is unavailable.');
         }
         download = await timeStage('download', () =>
