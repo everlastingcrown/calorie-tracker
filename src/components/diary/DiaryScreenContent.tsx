@@ -1550,7 +1550,7 @@ export function DiaryScreenContent() {
                   ? lastServing.quantityG / selectedOption.gramsPerUnit
                   : lastServing.quantityG
               )
-            : '1';
+            : formatServingQuantity(foodSearchServing(foodForServing).servingQuantity);
       setSelectedLibraryFood(foodForServing);
       setLibraryFoodUnit(selectedOption.unit);
       setLibraryServingOptionKey(selectedOption.key);
@@ -4093,7 +4093,7 @@ export function DiaryScreenContent() {
 
                 <View className="flex-row items-center mb-5">
                   <Text className="text-gray-400 text-sm">
-                    {formatEnergy(selectedLibraryFood.caloriesPer100g, units)} per 100g
+                    {foodSearchNutritionSummary(selectedLibraryFood, units)}
                   </Text>
                   <FoodQualityIndicator
                     quality={selectedLibraryFood.quality}

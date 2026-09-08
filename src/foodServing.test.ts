@@ -263,6 +263,7 @@ describe('serving display helpers', () => {
       servingUnit: 'cup',
       quantityG: 80,
       qualityLabel: 'High',
+      isListed: true,
     });
   });
 
@@ -282,9 +283,16 @@ describe('serving display helpers', () => {
         servingSizes: [
           {
             grams: 150,
-            quantity: 1,
+            quantity: 2,
             unit: 'bowl',
-            description: '1 small bowl',
+            description: '2 small bowls',
+            quality: 'high',
+          },
+          {
+            grams: 99,
+            quantity: 1,
+            unit: 'serving',
+            description: 'a stale serving',
             quality: 'high',
           },
         ],
@@ -293,11 +301,12 @@ describe('serving display helpers', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
       })
     ).toEqual({
-      description: '1 small bowl',
-      servingQuantity: 1,
+      description: '2 small bowls',
+      servingQuantity: 2,
       servingUnit: 'serving',
       quantityG: 150,
       qualityLabel: 'High',
+      isListed: true,
     });
   });
 

@@ -444,9 +444,16 @@ test.describe('Diary food database search', () => {
             servingSizes: [
               {
                 grams: 150,
-                quantity: 1,
+                quantity: 2,
                 unit: 'bowl',
-                description: '1 small bowl',
+                description: '2 small bowls',
+                quality: 'high',
+              },
+              {
+                grams: 99,
+                quantity: 1,
+                unit: 'serving',
+                description: 'a stale serving',
                 quality: 'high',
               },
             ],
@@ -464,10 +471,21 @@ test.describe('Diary food database search', () => {
       .getByRole('textbox', { name: /search food databases/i })
       .fill('source serving yogurt');
 
-    await expect(page.getByText(/1 small bowl · high/i)).toBeVisible();
+    await expect(
+      page.getByText(/150 kcal · 2 small bowls · high · 100 kcal \/ 100g/i)
+    ).toBeVisible();
     await expect(page.getByText(/a stale serving/i)).toHaveCount(0);
+
+    await page.getByRole('button', { name: /select source serving yogurt/i }).click();
+    await expect(
+      page.getByRole('button', { name: /library food unit 2 small bowls, high, selected/i })
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
+    await expect(page.getByTestId('library-food-serving-nutrition')).toContainText('150 kcal');
+
+    await page.getByText('‹ Back', { exact: true }).click();
     await page
-      .getByRole('button', { name: /quick add source serving yogurt, 1 small bowl/i })
+      .getByRole('button', { name: /quick add source serving yogurt, 2 small bowls/i })
       .click();
 
     await expect
@@ -483,7 +501,7 @@ test.describe('Diary food database search', () => {
       )
       .toMatchObject({
         quantityG: 150,
-        servingQuantity: 1,
+        servingQuantity: 2,
         servingUnit: 'serving',
       });
   });
