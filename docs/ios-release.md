@@ -45,11 +45,16 @@ it does not make the IPA installable on a device or eligible for App Store Conne
 
 ## Simulator builds
 
-`.github/workflows/build-ios-simulator.yml` produces an ad-hoc signed Release `.app` for local QA and UI
+`.github/workflows/build-ios-simulator.yml` produces an unsigned Release `.app` for local QA and UI
 test tooling. It runs automatically on pull requests that change app or build inputs, and it can be
 started manually from **Actions > Build iOS simulator app > Run workflow**. Manual runs default to
 `x86_64`; choose `arm64` for Apple silicon only or `universal` for an app containing both slices.
 No Apple signing credentials or provisioning profile are required.
+
+The downloadable simulator app does not include restricted entitlements. In particular, Apple
+Health testing requires a locally built development-signed app whose provisioning profile authorizes
+HealthKit. Adding the HealthKit entitlement to an ad-hoc signature makes the simulator reject the app
+at launch.
 
 Each run uploads `ios-simulator-app-<architecture>`, containing both the raw `.app` bundle and an
 `.app.zip`. The ZIP preserves executable permissions and is the recommended download format. To
