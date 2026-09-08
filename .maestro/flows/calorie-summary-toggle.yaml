@@ -1,0 +1,22 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- assertVisible: 'Target · Tap for remaining'
+- tapOn:
+    id: 'diary-calorie-summary-toggle'
+- assertVisible: 'Remaining · Tap for target'
+- stopApp
+- launchApp
+- assertVisible: 'Remaining · Tap for target'
+- tapOn:
+    id: 'diary-calorie-summary-toggle'
+- assertVisible: 'Target · Tap for remaining'
+- tapOn: 'Settings'
+- assertVisible: 'Settings'

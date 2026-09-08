@@ -21,10 +21,22 @@ test.describe('Web persistence', () => {
     await page.getByRole('button', { name: /add to diary/i }).click();
     await expect(page.getByText('reload snack')).toBeVisible();
 
+    const calorieSummaryToggle = page.getByTestId('diary-calorie-summary-toggle');
+    const tapTarget = await calorieSummaryToggle.boundingBox();
+    expect(tapTarget?.width).toBeGreaterThanOrEqual(44);
+    expect(tapTarget?.height).toBeGreaterThanOrEqual(44);
+    await calorieSummaryToggle.click();
+    await expect(page.getByText('Remaining · Tap for target')).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('350 kcal');
+
     await page.reload();
 
     await expect(page.getByText('reload snack')).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('250');
+    await expect(page.getByText('Remaining · Tap for target')).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('350 kcal');
+    await page.getByTestId('diary-calorie-summary-toggle').click();
+    await expect(page.getByText('Target · Tap for remaining')).toBeVisible();
     await expect(page.getByTestId('diary-target-energy')).toHaveText('600 kcal');
     await page
       .getByRole('tab', { name: /settings/i })

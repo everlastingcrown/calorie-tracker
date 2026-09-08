@@ -140,6 +140,7 @@ const fixture: ExportData = {
     units: 'kcal',
     measurementSystem: 'metric',
     theme: 'dark',
+    calorieSummaryMode: 'remaining',
     countryCode: 'GB',
     collapsedDiarySections: JSON.stringify(['snack']),
     hiddenDiarySections: JSON.stringify(['lunch']),

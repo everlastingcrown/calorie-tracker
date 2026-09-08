@@ -12,6 +12,7 @@ import {
 export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type CalorieSummaryModePreference = 'target' | 'remaining';
 export type CountryCodePreference = string | null;
 export type FoodSeedVersionPreference = string | null;
 export type DiarySectionPreference =
@@ -36,6 +37,7 @@ export interface AppPreferences {
   units: UnitPreference;
   measurementSystem: MeasurementSystemPreference;
   theme: ThemePreference;
+  calorieSummaryMode: CalorieSummaryModePreference;
   countryCode: CountryCodePreference;
   foodSeedVersionId: FoodSeedVersionPreference;
   collapsedDiarySections: DiarySectionPreference[];
@@ -62,6 +64,7 @@ interface PreferencesState {
   setUnitsPreference: (units: UnitPreference) => void;
   setMeasurementSystemPreference: (measurementSystem: MeasurementSystemPreference) => void;
   setThemePreference: (theme: ThemePreference) => void;
+  setCalorieSummaryModePreference: (mode: CalorieSummaryModePreference) => void;
   setCountryCodePreference: (countryCode: CountryCodePreference) => void;
   setFoodSeedVersionPreference: (versionId: FoodSeedVersionPreference) => void;
   setDiarySectionCollapsed: (section: DiarySectionPreference, collapsed: boolean) => void;
@@ -96,6 +99,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'imperial',
   measurementSystem: 'metric',
   theme: 'system',
+  calorieSummaryMode: 'target',
   countryCode: null,
   foodSeedVersionId: null,
   collapsedDiarySections: ['saved_meals'],
@@ -123,6 +127,10 @@ function isMeasurementSystemPreference(value: unknown): value is MeasurementSyst
 
 function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
+}
+
+function isCalorieSummaryModePreference(value: unknown): value is CalorieSummaryModePreference {
+  return value === 'target' || value === 'remaining';
 }
 
 function isHealthSourcePreference(value: unknown): value is Exclude<HealthSourcePreference, null> {
@@ -191,6 +199,9 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       ? raw.measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(raw?.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
+    calorieSummaryMode: isCalorieSummaryModePreference(raw?.calorieSummaryMode)
+      ? raw.calorieSummaryMode
+      : DEFAULT_PREFERENCES.calorieSummaryMode,
     countryCode: normalizeCountryCodePreference(raw?.countryCode),
     foodSeedVersionId:
       typeof raw?.foodSeedVersionId === 'string' && raw.foodSeedVersionId.length > 0
@@ -277,6 +288,7 @@ function readPreferences(): AppPreferences {
   const units = readNativePreference('units');
   const measurementSystem = readNativePreference('measurementSystem');
   const theme = readNativePreference('theme');
+  const calorieSummaryMode = readNativePreference('calorieSummaryMode');
   const countryCode = readNativePreferenceValue('countryCode');
   const foodSeedVersionId = readNativePreference('foodSeedVersionId');
   const collapsedDiarySections = readNativePreference('collapsedDiarySections');
@@ -296,6 +308,9 @@ function readPreferences(): AppPreferences {
       ? measurementSystem
       : DEFAULT_PREFERENCES.measurementSystem,
     theme: isThemePreference(theme) ? theme : DEFAULT_PREFERENCES.theme,
+    calorieSummaryMode: isCalorieSummaryModePreference(calorieSummaryMode)
+      ? calorieSummaryMode
+      : DEFAULT_PREFERENCES.calorieSummaryMode,
     countryCode: countryCode.exists
       ? normalizeCountryCodePreference(countryCode.value)
       : detectedCountryCode,
@@ -341,7 +356,12 @@ function readPreferences(): AppPreferences {
 
 function writePreference(
   key: keyof AppPreferences,
-  value: UnitPreference | MeasurementSystemPreference | ThemePreference | CountryCodePreference
+  value:
+    | UnitPreference
+    | MeasurementSystemPreference
+    | ThemePreference
+    | CalorieSummaryModePreference
+    | CountryCodePreference
 ): void {
   if (shouldUseWebStorage()) {
     writeWebPreferences({ ...readWebPreferences(), [key]: value });
@@ -403,6 +423,10 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setThemePreference: (theme) => {
     writePreference('theme', theme);
     set({ preferences: { ...get().preferences, theme } });
+  },
+  setCalorieSummaryModePreference: (calorieSummaryMode) => {
+    writePreference('calorieSummaryMode', calorieSummaryMode);
+    set({ preferences: { ...get().preferences, calorieSummaryMode } });
   },
   setCountryCodePreference: (countryCode) => {
     writePreference('countryCode', countryCode);

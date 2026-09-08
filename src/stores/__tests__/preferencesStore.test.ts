@@ -49,6 +49,7 @@ describe('preferencesStore web persistence', () => {
       units: 'imperial',
       measurementSystem: 'metric',
       theme: 'system',
+      calorieSummaryMode: 'target',
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: ['saved_meals'],
@@ -69,6 +70,7 @@ describe('preferencesStore web persistence', () => {
       units: 'imperial',
       measurementSystem: 'metric',
       theme: 'system',
+      calorieSummaryMode: 'target',
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: ['saved_meals'],
@@ -117,6 +119,7 @@ describe('preferencesStore web persistence', () => {
     usePreferencesStore.getState().setUnitsPreference('metric');
     usePreferencesStore.getState().setMeasurementSystemPreference('imperial');
     usePreferencesStore.getState().setThemePreference('dark');
+    usePreferencesStore.getState().setCalorieSummaryModePreference('remaining');
     usePreferencesStore.getState().setCountryCodePreference('AU');
     usePreferencesStore.getState().setFoodSeedVersionPreference('2.0.0+20260719T091437Z');
     usePreferencesStore.getState().setDiarySectionCollapsed('breakfast', true);
@@ -136,6 +139,7 @@ describe('preferencesStore web persistence', () => {
       units: 'metric',
       measurementSystem: 'imperial',
       theme: 'dark',
+      calorieSummaryMode: 'remaining',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
@@ -155,6 +159,7 @@ describe('preferencesStore web persistence', () => {
       units: 'metric',
       measurementSystem: 'imperial',
       theme: 'dark',
+      calorieSummaryMode: 'remaining',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
@@ -281,6 +286,20 @@ describe('preferencesStore web persistence', () => {
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       'countryCode',
       'US',
+      expect.any(String),
+    ]);
+  });
+
+  it('persists the calorie summary mode to native preferences', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+
+    usePreferencesStore.getState().setCalorieSummaryModePreference('remaining');
+
+    expect(usePreferencesStore.getState().preferences.calorieSummaryMode).toBe('remaining');
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      'calorieSummaryMode',
+      'remaining',
       expect.any(String),
     ]);
   });
