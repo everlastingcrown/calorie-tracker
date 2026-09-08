@@ -13,6 +13,7 @@
     "preandroid": "npm run sync:food-seed-assets",
     "ios": "expo run:ios",
     "preios": "npm run sync:food-seed-assets",
+    "check:expo-ios-build-only-contract": "node scripts/checkExpoIosBuildOnlyContract.js",
     "web": "expo start --web",
     "preweb": "npm run sync:food-seed-assets",
     "sync:food-seed-assets": "node --experimental-strip-types scripts/sync-food-seed-assets.ts",

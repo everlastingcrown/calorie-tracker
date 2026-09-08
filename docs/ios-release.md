@@ -7,10 +7,10 @@ ios-vX.Y.Z tag -> resolve -> verify -> archive/sign/export once -> validate -> T
 ```
 
 It lives in `.github/workflows/release-ios.yml`. Signed jobs run on GitHub's
-`macos-latest` runner. A manual run validates a signed IPA but does not upload it. A pull request
-that changes release inputs runs a credential-free archive and ad-hoc code-sign smoke test; Apple
-does not accept ad-hoc-signed artifacts, so App Store Connect validation remains in the protected
-manual/tag job.
+`macos-latest` runner. A manual run validates a signed IPA but does not upload it. The workflow is
+manual/tag-only. Its pull-request dry-run trigger remains commented out until the repository is
+public, so PRs do not currently build an iOS candidate. Apple does not accept the dry job's ad-hoc
+signed artifacts; App Store Connect validation remains in the protected manual/tag job.
 
 ## GitHub environment and secrets
 
@@ -34,27 +34,57 @@ The profile must cover `com.github.everlastingcrown.calorietracker`. The API key
 to validate and upload builds. Signing files are decoded only into runner-temporary storage and
 removed at cleanup.
 
-## Pull-request smoke build
+## Disabled pull-request smoke build
 
-A pull request touching the workflow or release inputs runs `resolve`, `verify`, and
-`dry-build`. The macOS job performs Expo prebuild, creates an unsigned device archive, ad-hoc signs
-its nested code from the inside out and then the app, packages an IPA, verifies its signature and
-ZIP, and records `ios-candidate.json`. It neither creates a keychain, receives Apple secrets, nor
-contacts App Store Connect. The ad-hoc signature proves that the bundle can be sealed consistently;
-it does not make the IPA installable on a device or eligible for App Store Connect.
+The commented pull-request trigger is retained for a future public-repository dry run. If enabled,
+the `resolve`, `verify`, and `dry-build` jobs perform Expo prebuild, create an unsigned device
+archive, ad-hoc sign its nested code and app, package an IPA, verify its signature and ZIP, and
+record `ios-candidate.json`. The job neither creates a keychain, receives Apple secrets, nor
+contacts App Store Connect. Its ad-hoc signature proves only that the bundle can be sealed; it does
+not make the IPA installable on a device or eligible for App Store Connect.
 
 ## Simulator builds
 
 `.github/workflows/build-ios-simulator.yml` produces an unsigned Release `.app` for local QA and UI
-test tooling. It runs automatically on pull requests that change app or build inputs, and it can be
-started manually from **Actions > Build iOS simulator app > Run workflow**. Manual runs default to
-`x86_64`; choose `arm64` for Apple silicon only or `universal` for an app containing both slices.
-No Apple signing credentials or provisioning profile are required.
+test tooling. It is manual-only; its pull-request trigger also remains commented out until the
+repository is public. Start it from **Actions > Build iOS simulator app > Run workflow**. Runs
+default to `x86_64`; choose `arm64` for Apple silicon or `universal` for both slices. The workflow
+records the actual executable slices with `lipo -archs` before packaging. No Apple signing
+credentials or provisioning profile are required.
 
-The downloadable simulator app does not include restricted entitlements. In particular, Apple
-Health testing requires a locally built development-signed app whose provisioning profile authorizes
-HealthKit. Adding the HealthKit entitlement to an ad-hoc signature makes the simulator reject the app
-at launch.
+### Expo CLI build-only migration status
+
+The proposed build-only command is not supported by Expo SDK 55, so the workflow deliberately keeps
+the direct `expo prebuild` plus `xcodebuild` implementation:
+
+```sh
+npx expo run:ios --configuration Release --device generic --no-bundler \
+  --output "$RUNNER_TEMP/ios-simulator-build"
+```
+
+The repository pins Expo 55.0.12. Its bundled `@expo/cli` 55.0.22 documents `--device [device]` but
+does not expose `--output`; its device resolver also treats `generic` as a simulator name or UDID
+and boots the resolved simulator. A clean probe of the latest SDK-55 patch available during the
+pilot, Expo 55.0.31 with `@expo/cli` 55.0.36, had the same limitation. The required
+`npx expo install --check` gate also fails: the current registry compatibility map requires React
+Native 0.83.10 and coordinated Expo package updates. Updating those dependencies is outside this
+migration's Expo-patch-only scope, and updating Expo alone does not make the check pass. Run the
+deterministic contract check after any future supported SDK-55 patch evaluation:
+
+```sh
+npm run check:expo-ios-build-only-contract
+```
+
+The command intentionally exits non-zero while either required option is absent. Do not replace the
+workflow or run the macOS pilot gate until it succeeds on a clean install. The direct fallback keeps
+its `bypass_simulator_cache` input, generated-project/archive caches, architecture selector, and
+app-version/build-number overrides because those controls belong to the retained implementation.
+
+The workflow statically checks the generated HealthKit entitlement and Health usage description.
+That proves only that Expo config generation is correct. The downloadable unsigned simulator bundle
+cannot validate signed HealthKit behavior. Apple Health requires a development-signed simulator app
+whose provisioning profile authorizes HealthKit; the physical-iPhone release gate must separately
+verify the signed capability, permission prompt, reads, denial handling, and relaunch behavior.
 
 Each run uploads `ios-simulator-app-<architecture>`, containing both the raw `.app` bundle and an
 `.app.zip`. The ZIP preserves executable permissions and is the recommended download format. To
