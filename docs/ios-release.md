@@ -71,6 +71,13 @@ Native 0.83.10 and coordinated Expo package updates. Updating those dependencies
 migration's Expo-patch-only scope, and updating Expo alone does not make the check pass. Run the
 deterministic contract check after any future supported SDK-55 patch evaluation:
 
+Expo's unversioned CLI documentation describes the current release and therefore shows both
+options. They were added on Expo's main branch by
+[expo/expo#43529](https://github.com/expo/expo/pull/43529) and are present in `@expo/cli` 56.x, but
+were not backported to the SDK-55 CLI release line. This is not a help-output parsing discrepancy:
+SDK 55's CLI argument parser rejects `--output` as an unknown argument, while the SDK 56 parser
+registers `--output` and implements `generic` as a build-only destination.
+
 ```sh
 npm run check:expo-ios-build-only-contract
 ```
