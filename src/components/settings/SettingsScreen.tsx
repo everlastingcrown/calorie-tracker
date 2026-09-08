@@ -26,6 +26,7 @@ import {
   type HealthSyncProvider,
 } from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
+import { AppleHealthEntitlementError } from '@/services/health/AppleHealthService';
 import type { HealthDataOrigin } from '@/services/health/HealthService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
@@ -844,7 +845,16 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
     if (!(await requestHealthPermissionConsent(nativeHealthProvider))) return;
 
-    const granted = await healthService.requestPermissions();
+    let granted: boolean;
+    try {
+      granted = await healthService.requestPermissions();
+    } catch (error) {
+      if (error instanceof AppleHealthEntitlementError) {
+        Alert.alert('Apple Health capability missing', error.message);
+        return;
+      }
+      throw error;
+    }
     if (!granted) {
       Alert.alert(
         'Permission required',
