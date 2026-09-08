@@ -9,7 +9,7 @@ import { dateOffset } from '@/utils/date';
 import { formatHealthSyncDateTime } from '@/utils/healthSyncStatus';
 import type { MacroTotals } from '@/utils/nutritionBreakdown';
 import type { BurnDisplayDetails } from '@/utils/tdeeOffset';
-import { formatEnergyPer100g } from '@/stores/preferencesStore';
+import { formatEnergy, formatEnergyPer100g } from '@/stores/preferencesStore';
 
 import { MACRO_CONFIG } from './diaryScreenConstants';
 
@@ -85,6 +85,7 @@ export function burnEntrySubtitle(entry: BurnEntry, details: BurnDisplayDetails)
 
 export function foodSearchNutritionSummary(food: Food, units: UnitPreference): string {
   const searchServing = foodSearchServing(food);
+  const servingCalories = Math.round((food.caloriesPer100g * searchServing.quantityG) / 100);
   const macros = [
     food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
     food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
@@ -93,9 +94,11 @@ export function foodSearchNutritionSummary(food: Food, units: UnitPreference): s
     .filter(Boolean)
     .join(' · ');
 
-  return `${formatEnergyPer100g(food.caloriesPer100g, units)} · ${searchServing.description} · ${searchServing.qualityLabel}${
-    macros ? ` · ${macros}` : ''
-  }`;
+  const energySummary = searchServing.isListed
+    ? `${formatEnergy(servingCalories, units)} · ${searchServing.description} · ${searchServing.qualityLabel} · ${formatEnergyPer100g(food.caloriesPer100g, units)}`
+    : formatEnergyPer100g(food.caloriesPer100g, units);
+
+  return `${energySummary}${macros ? ` · ${macros}` : ''}`;
 }
 
 export function formatMacroValue(value: number): string {

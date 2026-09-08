@@ -38,6 +38,7 @@ export interface FoodSearchServing {
   servingUnit: ServingUnit;
   quantityG: number;
   qualityLabel: string;
+  isListed: boolean;
 }
 
 function sourceServingQuality(serving: FoodServingSize): ServingQuality {
@@ -365,16 +366,7 @@ function validSourceServings(
 export function foodSearchServing(food: Food): FoodSearchServing {
   const sourceServings = validSourceServings(food);
   if (sourceServings.length > 0) {
-    const describedServing = food.servingDescription?.trim().toLocaleLowerCase();
-    const sourceServing =
-      sourceServings.find(
-        (serving) => serving.description.trim().toLocaleLowerCase() === describedServing
-      ) ??
-      sourceServings.find(
-        (serving) =>
-          food.servingSizeG != null && Math.abs(serving.grams - food.servingSizeG) < 0.001
-      ) ??
-      sourceServings[0];
+    const sourceServing = sourceServings[0];
 
     return {
       description: sourceServing.description,
@@ -382,6 +374,7 @@ export function foodSearchServing(food: Food): FoodSearchServing {
       servingUnit: sourceServing.unit === 'g' ? 'g' : 'serving',
       quantityG: sourceServing.grams,
       qualityLabel: sourceServingQualityLabel(sourceServing),
+      isListed: true,
     };
   }
 
@@ -412,6 +405,10 @@ export function foodSearchServing(food: Food): FoodSearchServing {
     servingUnit: servingOption.unit,
     quantityG,
     qualityLabel: servingOption.qualityLabel,
+    isListed:
+      (food.servingSizeG != null && food.servingSizeG > 0) ||
+      (food.servingQuantity != null && food.servingQuantity > 0) ||
+      Boolean(food.servingDescription?.trim()),
   };
 }
 
