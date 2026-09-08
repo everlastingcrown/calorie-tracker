@@ -1,4 +1,4 @@
-import { AppleHealthService } from '../AppleHealthService';
+import { AppleHealthEntitlementError, AppleHealthService } from '../AppleHealthService';
 
 const appleWatch = { name: 'Alex’s Apple Watch', bundleIdentifier: 'com.apple.health.watch' };
 const fitnessApp = { name: 'Fitness App', bundleIdentifier: 'com.example.fitness' };
@@ -58,6 +58,23 @@ describe('AppleHealthService', () => {
     mockHealthKit.isHealthDataAvailable.mockReturnValue(true);
     mockHealthKit.requestAuthorization.mockRejectedValue(new Error('restricted'));
     await expect(service().requestPermissions()).resolves.toBe(false);
+  });
+
+  it('surfaces a missing HealthKit entitlement as a specific actionable error', async () => {
+    mockHealthKit.requestAuthorization.mockRejectedValue(
+      new Error('Missing com.apple.developer.healthkit entitlement.')
+    );
+
+    const permissionRequest = service().requestPermissions();
+    await expect(permissionRequest).rejects.toEqual(
+      expect.objectContaining({
+        name: 'AppleHealthEntitlementError',
+        message: expect.stringMatching(/Apple Health entitlement is missing/i),
+      })
+    );
+    await expect(service().requestPermissions()).rejects.toBeInstanceOf(
+      AppleHealthEntitlementError
+    );
   });
 
   it('returns deduplicated source metadata from both calorie types', async () => {

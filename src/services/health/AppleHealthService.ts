@@ -6,6 +6,21 @@ const ACTIVE_ENERGY = 'HKQuantityTypeIdentifierActiveEnergyBurned' as const;
 const BASAL_ENERGY = 'HKQuantityTypeIdentifierBasalEnergyBurned' as const;
 const CALORIE_TYPES = [ACTIVE_ENERGY, BASAL_ENERGY] as const;
 
+const MISSING_ENTITLEMENT_MESSAGE =
+  'The Apple Health entitlement is missing from this app build. Install a freshly signed Calorie Tracker build with the Apple Health capability, then try again.';
+
+export class AppleHealthEntitlementError extends Error {
+  constructor() {
+    super(MISSING_ENTITLEMENT_MESSAGE);
+    this.name = 'AppleHealthEntitlementError';
+  }
+}
+
+function isMissingHealthKitEntitlement(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /missing.*com[.]apple[.]developer[.]healthkit.*entitlement/i.test(message);
+}
+
 type HealthKitSource = { bundleIdentifier: string; name: string };
 type HealthKitSample = {
   quantity: number;
@@ -100,7 +115,10 @@ export class AppleHealthService implements IHealthService {
     if (!(await this.isAvailable())) return false;
     try {
       return await (await this.loadHealthKit()).requestAuthorization({ toRead: CALORIE_TYPES });
-    } catch {
+    } catch (error) {
+      if (isMissingHealthKitEntitlement(error)) {
+        throw new AppleHealthEntitlementError();
+      }
       return false;
     }
   }

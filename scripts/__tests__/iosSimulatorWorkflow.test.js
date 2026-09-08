@@ -24,4 +24,18 @@ describe('iOS simulator workflow contract', () => {
     expect(workflow).toContain('  # pull_request:');
     expect(workflow).not.toMatch(/^  pull_request:/m);
   });
+
+  it('invalidates old caches and verifies HealthKit entitlements before upload', () => {
+    expect(workflow).toContain('ios-prebuild-v2-');
+    expect(workflow).toContain('ios-sim-archive-v3-');
+    expect(workflow).toContain('Verify generated HealthKit entitlement');
+    expect(workflow).toContain(
+      'codesign --force --sign - --entitlements "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements"'
+    );
+    expect(workflow).toContain('codesign -d --entitlements :- "$app"');
+    expect(workflow).toContain('Built app is missing com.apple.developer.healthkit=true');
+    expect(
+      workflow.indexOf('Built app is missing com.apple.developer.healthkit=true')
+    ).toBeLessThan(workflow.indexOf('Upload simulator app'));
+  });
 });

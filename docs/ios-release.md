@@ -45,7 +45,7 @@ it does not make the IPA installable on a device or eligible for App Store Conne
 
 ## Simulator builds
 
-`.github/workflows/build-ios-simulator.yml` produces an unsigned Debug `.app` for local QA and UI
+`.github/workflows/build-ios-simulator.yml` produces an ad-hoc signed Release `.app` for local QA and UI
 test tooling. It runs automatically on pull requests that change app or build inputs, and it can be
 started manually from **Actions > Build iOS simulator app > Run workflow**. Manual runs default to
 `x86_64`; choose `arm64` for Apple silicon only or `universal` for an app containing both slices.
