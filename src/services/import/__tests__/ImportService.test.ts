@@ -86,6 +86,7 @@ const validV2Backup = {
   appPreferences: {
     units: 'metric',
     theme: 'dark',
+    calorieSummaryMode: 'remaining',
     countryCode: 'GB',
     hiddenDiarySections: JSON.stringify(['lunch']),
     showEatAgainSuggestions: 'false',
@@ -438,6 +439,10 @@ describe('ImportService', () => {
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
+        ['calorieSummaryMode', 'remaining', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
         ['mealReminderEnabled', 'true', expect.any(String)]
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
@@ -506,6 +511,7 @@ describe('ImportService', () => {
 
     it('rejects malformed portable reminder, health-source, meal-bucket, or food-list preferences', () => {
       for (const appPreferences of [
+        { calorieSummaryMode: 'unknown' },
         { mealReminderEnabled: 'yes' },
         { mealReminderTime: '25:00' },
         { preferredHealthSource: 'unknown_provider' },

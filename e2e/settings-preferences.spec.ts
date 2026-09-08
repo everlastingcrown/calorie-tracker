@@ -249,6 +249,7 @@ test.describe('Settings preferences', () => {
       units: 'metric',
       measurementSystem: 'metric',
       theme: 'dark',
+      calorieSummaryMode: 'target',
       countryCode: 'AU',
       foodSeedVersionId: null,
       collapsedDiarySections: ['saved_meals'],

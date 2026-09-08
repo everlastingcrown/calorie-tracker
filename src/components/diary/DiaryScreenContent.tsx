@@ -258,6 +258,10 @@ export function DiaryScreenContent() {
   } = useSuggestionStore();
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
+  const calorieSummaryMode = usePreferencesStore((state) => state.preferences.calorieSummaryMode);
+  const setCalorieSummaryModePreference = usePreferencesStore(
+    (state) => state.setCalorieSummaryModePreference
+  );
   const collapsedDiarySections = usePreferencesStore(
     (state) => state.preferences.collapsedDiarySections
   );
@@ -2400,15 +2404,41 @@ export function DiaryScreenContent() {
                   </Text>
                 </View>
                 {targetProgress !== null && (
-                  <View className="items-end">
-                    <Text className="text-xs text-gray-400">Target</Text>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setCalorieSummaryModePreference(
+                        calorieSummaryMode === 'target' ? 'remaining' : 'target'
+                      )
+                    }
+                    activeOpacity={0.6}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    className="min-h-11 min-w-24 items-end justify-center"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Daily calories ${calorieSummaryMode === 'target' ? 'target' : 'remaining'}: ${formatEnergy(
+                      calorieSummaryMode === 'target'
+                        ? targetProgress.adjustedBudget
+                        : targetProgress.remaining,
+                      units
+                    )}`}
+                    accessibilityHint={`Shows calories ${calorieSummaryMode === 'target' ? 'remaining' : 'target'}`}
+                    testID="diary-calorie-summary-toggle"
+                  >
+                    <Text className="text-xs text-gray-400">
+                      {calorieSummaryMode === 'target' ? 'Target' : 'Remaining'} · Tap for{' '}
+                      {calorieSummaryMode === 'target' ? 'remaining' : 'target'}
+                    </Text>
                     <Text
                       className="text-lg font-semibold text-gray-700 dark:text-gray-200"
                       testID="diary-target-energy"
                     >
-                      {formatEnergy(targetProgress.adjustedBudget, units)}
+                      {formatEnergy(
+                        calorieSummaryMode === 'target'
+                          ? targetProgress.adjustedBudget
+                          : targetProgress.remaining,
+                        units
+                      )}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 )}
               </View>
 

@@ -147,6 +147,7 @@ describe('ExportService', () => {
     mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) => {
       const values: Record<string, string> = {
         theme: 'dark',
+        calorieSummaryMode: 'remaining',
         hiddenDiarySections: JSON.stringify(['lunch']),
         showEatAgainSuggestions: 'false',
         mealReminderEnabled: 'true',
@@ -165,6 +166,7 @@ describe('ExportService', () => {
     const data = JSON.parse(new ExportService(mockDb as never).exportAsJson());
 
     expect(data.appPreferences.theme).toBe('dark');
+    expect(data.appPreferences.calorieSummaryMode).toBe('remaining');
     expect(data.appPreferences).toHaveProperty('countryCode');
     expect(data.appPreferences).toMatchObject({
       mealReminderEnabled: 'true',

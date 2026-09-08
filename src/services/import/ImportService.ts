@@ -81,6 +81,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'units',
   'measurementSystem',
   'theme',
+  'calorieSummaryMode',
   'countryCode',
   'collapsedDiarySections',
   'hiddenDiarySections',
@@ -102,6 +103,7 @@ function isValidPortablePreference(
   if (typeof value !== 'string') return false;
   if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
   if (key === 'showEatAgainSuggestions') return value === 'true' || value === 'false';
+  if (key === 'calorieSummaryMode') return value === 'target' || value === 'remaining';
   if (key === 'hiddenDiarySections') {
     try {
       const sections: unknown = JSON.parse(value);
