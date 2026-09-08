@@ -629,7 +629,7 @@ async function downloadBytesWithFileSystem(
     const download = FileSystem.createDownloadResumable(
       url,
       fileUri,
-      {},
+      Platform.OS === 'ios' ? { sessionType: FileSystem.FileSystemSessionType.FOREGROUND } : {},
       ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
         expectedBytes =
           totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : manifestSizeBytes;
@@ -907,7 +907,7 @@ export class BrandedFoodDatabaseService {
         );
       } catch (error) {
         if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) throw error;
-        throw new Error(`Could not download ${item.countryName} database.`);
+        throw new Error('Download failed. Please check your internet connection and try again.');
       }
       diagnostics.durationsMs.fileRead = download.fileReadMs;
       if (download.fileUri) temporaryFileUris.add(download.fileUri);

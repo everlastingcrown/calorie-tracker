@@ -31,6 +31,7 @@ jest.mock('expo-crypto', () => {
 
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: null,
+  FileSystemSessionType: { BACKGROUND: 0, FOREGROUND: 1 },
   createDownloadResumable: jest.fn(),
   readAsStringAsync: jest.fn(),
   deleteAsync: jest.fn(async () => undefined),
@@ -1063,7 +1064,7 @@ describe('BrandedFoodDatabaseService', () => {
         sha256: sha256Hex(databasePayload),
         source: 'Open Food Facts',
       })
-    ).rejects.toThrow('Could not download United States database.');
+    ).rejects.toThrow('Download failed. Please check your internet connection and try again.');
     expect(repository.install).not.toHaveBeenCalled();
   });
 
@@ -1084,6 +1085,7 @@ describe('BrandedFoodDatabaseService', () => {
     }));
     jest.doMock('expo-file-system/legacy', () => ({
       cacheDirectory: 'file:///cache/',
+      FileSystemSessionType: { BACKGROUND: 0, FOREGROUND: 1 },
       createDownloadResumable,
       readAsStringAsync,
       deleteAsync,
@@ -1166,6 +1168,12 @@ describe('BrandedFoodDatabaseService', () => {
       receivedBytes: 20,
       totalBytes: compressedPayload.length,
     });
+    expect(createDownloadResumable).toHaveBeenCalledWith(
+      'https://example.com/us.json.gz',
+      expect.stringContaining('branded-food-'),
+      { sessionType: FileSystem.FileSystemSessionType.FOREGROUND },
+      expect.any(Function)
+    );
     expect(progress).toHaveBeenCalledWith({
       stage: 'downloading',
       receivedBytes: compressedPayload.length,
