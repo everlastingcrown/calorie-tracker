@@ -114,7 +114,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           key: >-
-            ios-sim-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
+            ios-sim-archive-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
             env.RELEASE_VERSION }}-${{ env.IOS_BUILD_NUMBER }}-${{ env.IOS_BUNDLE_IDENTIFIER }}-${{
             env.IOS_SCHEME }}-${{ steps.archive-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
@@ -145,28 +145,10 @@ jobs:
       - name: Summarize simulator archive failure
         if: steps.simulator-archive.outcome == 'failure'
         run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-simulator.log"
-      - name: Ad-hoc sign simulator app with HealthKit entitlement
-        run: |
-          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
-          test -n "$app"
-          while IFS= read -r -d '' nested_code; do
-            if [ "$nested_code" != "$app" ]; then
-              codesign --force --sign - "$nested_code"
-            fi
-          done < <(find "$app" -depth \( -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' \) -o -type f -name '*.dylib' \) -print0)
-          codesign --force --sign - --entitlements "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements" --generate-entitlement-der "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
       - name: Verify simulator archive
         run: |
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
-          embedded_entitlements="$RUNNER_TEMP/CalorieTracker-embedded-entitlements.plist"
-          codesign -d --entitlements :- "$app" > "$embedded_entitlements"
-          healthkit=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$embedded_entitlements" 2>/dev/null || true)
-          if [ "$healthkit" != 'true' ]; then
-            echo "::error::Built app is missing com.apple.developer.healthkit=true. Check the @kingstinct/react-native-healthkit plugin in app.json."
-            exit 1
-          fi
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           binary_archs=$(lipo -archs "$app/$executable")
           echo "Simulator binary architectures: $binary_archs"
