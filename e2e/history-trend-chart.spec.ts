@@ -3,6 +3,36 @@ import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('History trend chart', () => {
   test('renders measured connector lines between logged days', async ({ page }) => {
+    await page.addInitScript(() => {
+      const formatDate = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          {
+            id: 'history-old-target',
+            calories: 500,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: formatDate(yesterday),
+          },
+          {
+            id: 'history-current-target',
+            calories: 700,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            effectiveFrom: formatDate(today),
+          },
+        ])
+      );
+    });
+
     await page.goto('/');
 
     await openQuickAddFromRadial(page);
@@ -21,10 +51,14 @@ test.describe('History trend chart', () => {
     await expect(page.getByText('Your calories')).toBeVisible();
     await expect(page.getByText('Calorie target')).toBeVisible();
     await expect(page.getByTestId('history-trend-segment').first()).toBeVisible();
+    await expect(page.getByTestId('history-trend-target-segment').first()).toBeVisible();
 
-    const todayDot = page.getByRole('button', { name: /600 kcal/ });
+    const todayDot = page.getByRole('button', {
+      name: /Your calories 600 kcal · Calorie target 700 kcal/,
+    });
     await todayDot.click();
     await expect(page.getByTestId('history-trend-tooltip')).toContainText('600 kcal');
+    await expect(page.getByTestId('history-trend-tooltip')).toContainText('700 kcal');
 
     const todayWeekday = new Date().getDay();
     const diagonalSegment = page
