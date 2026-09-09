@@ -138,6 +138,81 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByRole('button', { name: /use hidden quick-add food/i })).toHaveCount(0);
   });
 
+  test('edits a quick-add entry without entering the library food edit flow', async ({ page }) => {
+    await page.addInitScript(() => {
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      const today = new Date();
+      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const quickAddFood = {
+        id: 'editable-quick-add-food',
+        name: 'Editable quick add',
+        caloriesPer100g: 225,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+        servingSizeG: 100,
+        servingQuantity: 100,
+        servingUnit: 'g',
+        servingDescription: '100 g',
+        barcode: null,
+        source: 'quick_add',
+        createdAt,
+      };
+
+      window.localStorage.setItem('calorie-tracker:foods', JSON.stringify([quickAddFood]));
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'editable-quick-add-entry',
+            foodId: quickAddFood.id,
+            date: localDate,
+            mealType: 'snack',
+            quantityG: 100,
+            servingQuantity: 100,
+            servingUnit: 'g',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /edit editable quick add diary entry/i }).click();
+
+    await expect(page.getByText('Quick Add · calories only')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /edit quick add calories/i })).toHaveValue(
+      '225'
+    );
+    await expect(page.getByRole('textbox', { name: /edit food search/i })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveCount(0);
+    await expect(page.getByText(/per 100g/i)).toHaveCount(0);
+
+    await page.getByRole('textbox', { name: /edit quick add calories/i }).fill('275');
+    await page.getByRole('button', { name: /edit meal type dinner/i }).click();
+    await page.getByRole('button', { name: /save diary entry changes/i }).click();
+
+    await expect(page.getByText('275 kcal').first()).toBeVisible();
+    await expect(page.getByText('Dinner').first()).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const foods = JSON.parse(window.localStorage.getItem('calorie-tracker:foods') ?? '[]');
+          const entries = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:diary-entries') ?? '[]'
+          );
+          return {
+            food: foods.find((food: { id: string }) => food.id === 'editable-quick-add-food'),
+            entry: entries.find((entry: { id: string }) => entry.id === 'editable-quick-add-entry'),
+          };
+        })
+      )
+      .toMatchObject({
+        food: { id: 'editable-quick-add-food', source: 'quick_add', caloriesPer100g: 275 },
+        entry: { foodId: 'editable-quick-add-food', mealType: 'dinner', quantityG: 100 },
+      });
+  });
+
   test('opens and selects an edit suggestion quickly with a large food library', async ({
     page,
   }) => {

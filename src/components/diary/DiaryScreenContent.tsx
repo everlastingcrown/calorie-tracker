@@ -239,6 +239,7 @@ export function DiaryScreenContent() {
     findFoodByBarcode,
     searchFoods,
     addFood,
+    updateFood,
     loadFrequentAndRecent,
     hideRecentFood,
     removeFoodFromState,
@@ -339,6 +340,7 @@ export function DiaryScreenContent() {
     null
   );
   const [editQuantity, setEditQuantity] = useState('');
+  const [editQuickAddCalories, setEditQuickAddCalories] = useState('');
   const [editUnit, setEditUnit] = useState<ServingUnit>('g');
   const [editServingOptionKey, setEditServingOptionKey] = useState('g');
   const [editServingGramsPerUnit, setEditServingGramsPerUnit] = useState<number | null>(null);
@@ -1816,6 +1818,11 @@ export function DiaryScreenContent() {
 
     setEditingEntry(entry);
     setEditQuantity(servingQuantity);
+    setEditQuickAddCalories(
+      food?.source === 'quick_add'
+        ? formatEnergyInputValue((food.caloriesPer100g * entry.quantityG) / 100, units)
+        : ''
+    );
     setEditUnit(servingUnit);
     setEditServingOptionKey(servingOptionKey);
     setEditServingGramsPerUnit(servingOption?.gramsPerUnit ?? null);
@@ -1836,6 +1843,7 @@ export function DiaryScreenContent() {
 
   function closeEditModal() {
     setEditingEntry(null);
+    setEditQuickAddCalories('');
     setEditFoodId(null);
     setSelectedEditFood(null);
     setEditSuggestionReferenceFood(null);
@@ -1846,6 +1854,27 @@ export function DiaryScreenContent() {
 
   function handleSaveEdit() {
     if (!editingEntry) return;
+    const currentFood = foodMap.get(editingEntry.foodId);
+    if (currentFood?.source === 'quick_add') {
+      const enteredEnergy = parseFloat(editQuickAddCalories);
+      if (isNaN(enteredEnergy) || enteredEnergy <= 0 || editingEntry.quantityG <= 0) return;
+
+      try {
+        updateFood({
+          ...currentFood,
+          caloriesPer100g:
+            (preferredEnergyInputToKcal(enteredEnergy, units) * 100) / editingEntry.quantityG,
+        });
+        updateEntry({ ...editingEntry, mealType: editMealType });
+        refreshUsageForFood(editingEntry.foodId);
+      } catch (error) {
+        showDatabaseError(error, 'Could not update entry. Please try again.');
+        return;
+      }
+      closeEditModal();
+      return;
+    }
+
     const servingQuantity = parseFloat(editQuantity);
     const foodId = editFoodId;
     if (isNaN(servingQuantity) || servingQuantity <= 0) return;
@@ -1886,6 +1915,7 @@ export function DiaryScreenContent() {
       : editFoodId
         ? foodMap.get(editFoodId)
         : undefined;
+  const isEditingQuickAdd = editFood?.source === 'quick_add';
   const editPreviewCalories =
     editFood && editQuantity && !isNaN(parseFloat(editQuantity))
       ? Math.round(
@@ -1905,6 +1935,7 @@ export function DiaryScreenContent() {
       : null;
   const editFoodCandidates = useMemo(() => {
     if (!editingEntry) return [];
+    if (editSuggestionReferenceFood?.source === 'quick_add') return [];
     const normalizedQuery = debouncedEditFoodQuery.trim().toLowerCase();
     if (!normalizedQuery && editSuggestionReferenceFood) {
       const nameSearchTerms = editSuggestionReferenceFood.name
@@ -4428,93 +4459,117 @@ export function DiaryScreenContent() {
               name={editFood?.name ?? 'Edit entry'}
               className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-1"
             />
-            {editFood && (
-              <Text className="text-gray-400 text-sm mb-5">
-                {formatEnergy(editFood.caloriesPer100g, units)} per 100g
-              </Text>
+            {isEditingQuickAdd && (
+              <>
+                <Text className="text-gray-400 text-sm mb-5">Quick Add · calories only</Text>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Energy ({energyUnitLabel(units)})
+                </Text>
+                <TextInput
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 text-2xl font-semibold mb-4"
+                  value={editQuickAddCalories}
+                  onChangeText={setEditQuickAddCalories}
+                  keyboardType="number-pad"
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveEdit}
+                  accessibilityLabel="Edit quick add calories"
+                />
+              </>
             )}
+            {!isEditingQuickAdd && (
+              <>
+                {editFood && (
+                  <Text className="text-gray-400 text-sm mb-5">
+                    {formatEnergy(editFood.caloriesPer100g, units)} per 100g
+                  </Text>
+                )}
 
-            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Food</Text>
-            <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
-              placeholder={editFood?.name ?? 'Search foods'}
-              placeholderTextColor="#9ca3af"
-              value={editFoodQuery}
-              onChangeText={setEditFoodQuery}
-              autoCapitalize="none"
-              returnKeyType="search"
-              accessibilityLabel="Edit food search"
-            />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-              {filteredEditFoods.map((food, idx) => {
-                const selected = food.id === editFoodId;
-                const displayBrand = brandedFoodDisplayBrand(food);
-                return (
-                  <TouchableOpacity
-                    key={food.id}
-                    onPress={() => {
-                      setEditFoodId(food.id);
-                      setSelectedEditFood(food);
-                      setEditFoodQuery('');
-                      setDebouncedEditFoodQuery('');
-                      const originalServing = originalEditServing.current;
-                      if (originalServing?.foodId === food.id) {
-                        setEditUnit(originalServing.unit);
-                        setEditServingOptionKey(originalServing.optionKey);
-                        setEditServingGramsPerUnit(originalServing.gramsPerUnit);
-                        setEditQuantity(originalServing.quantity);
-                        return;
-                      }
-                      const servingOptions = availableServingUnitOptions(food);
-                      const servingOption =
-                        servingOptions.find(
-                          (option) =>
-                            option.unit === defaultServingUnit(food) &&
-                            (option.gramsPerUnit == null ||
-                              food.servingSizeG == null ||
-                              Math.abs(
-                                option.gramsPerUnit -
-                                  food.servingSizeG / (food.servingQuantity ?? 1)
-                              ) < 0.001)
-                        ) ?? servingOptions[0];
-                      setEditUnit(servingOption.unit);
-                      setEditServingOptionKey(servingOption.key);
-                      setEditServingGramsPerUnit(servingOption.gramsPerUnit ?? null);
-                      setEditQuantity(defaultServingInputString(food));
-                    }}
-                    accessibilityLabel={`Use ${food.name}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                      selected
-                        ? ' bg-emerald-500 border-emerald-500'
-                        : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
-                    }`}
-                  >
-                    <FoodNameText
-                      name={food.name}
-                      className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'}`}
-                    />
-                    {displayBrand && (
-                      <Text
-                        className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-500 dark:text-gray-400'}`}
-                        numberOfLines={1}
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Food
+                </Text>
+                <TextInput
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-2"
+                  placeholder={editFood?.name ?? 'Search foods'}
+                  placeholderTextColor="#9ca3af"
+                  value={editFoodQuery}
+                  onChangeText={setEditFoodQuery}
+                  autoCapitalize="none"
+                  returnKeyType="search"
+                  accessibilityLabel="Edit food search"
+                />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+                  {filteredEditFoods.map((food, idx) => {
+                    const selected = food.id === editFoodId;
+                    const displayBrand = brandedFoodDisplayBrand(food);
+                    return (
+                      <TouchableOpacity
+                        key={food.id}
+                        onPress={() => {
+                          setEditFoodId(food.id);
+                          setSelectedEditFood(food);
+                          setEditFoodQuery('');
+                          setDebouncedEditFoodQuery('');
+                          const originalServing = originalEditServing.current;
+                          if (originalServing?.foodId === food.id) {
+                            setEditUnit(originalServing.unit);
+                            setEditServingOptionKey(originalServing.optionKey);
+                            setEditServingGramsPerUnit(originalServing.gramsPerUnit);
+                            setEditQuantity(originalServing.quantity);
+                            return;
+                          }
+                          const servingOptions = availableServingUnitOptions(food);
+                          const servingOption =
+                            servingOptions.find(
+                              (option) =>
+                                option.unit === defaultServingUnit(food) &&
+                                (option.gramsPerUnit == null ||
+                                  food.servingSizeG == null ||
+                                  Math.abs(
+                                    option.gramsPerUnit -
+                                      food.servingSizeG / (food.servingQuantity ?? 1)
+                                  ) < 0.001)
+                            ) ?? servingOptions[0];
+                          setEditUnit(servingOption.unit);
+                          setEditServingOptionKey(servingOption.key);
+                          setEditServingGramsPerUnit(servingOption.gramsPerUnit ?? null);
+                          setEditQuantity(defaultServingInputString(food));
+                        }}
+                        accessibilityLabel={`Use ${food.name}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                          selected
+                            ? ' bg-emerald-500 border-emerald-500'
+                            : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
+                        }`}
                       >
-                        {displayBrand}
-                      </Text>
-                    )}
-                    <View className="flex-row items-center">
-                      <Text
-                        className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-400'}`}
-                      >
-                        {formatEnergyPer100g(food.caloriesPer100g, units)}
-                      </Text>
-                      <FoodQualityIndicator quality={food.quality} className="ml-1" />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                        <FoodNameText
+                          name={food.name}
+                          className={`text-sm font-semibold${selected ? ' text-white' : ' text-gray-700 dark:text-gray-200'}`}
+                        />
+                        {displayBrand && (
+                          <Text
+                            className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-500 dark:text-gray-400'}`}
+                            numberOfLines={1}
+                          >
+                            {displayBrand}
+                          </Text>
+                        )}
+                        <View className="flex-row items-center">
+                          <Text
+                            className={`text-xs${selected ? ' text-emerald-50' : ' text-gray-400'}`}
+                          >
+                            {formatEnergyPer100g(food.caloriesPer100g, units)}
+                          </Text>
+                          <FoodQualityIndicator quality={food.quality} className="ml-1" />
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            )}
 
             <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">
               Meal type
@@ -4538,66 +4593,70 @@ export function DiaryScreenContent() {
               ))}
             </View>
 
-            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-              Quantity ({servingUnitDisplayLabel(editFood, editUnit)})
-            </Text>
-            <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"
-              value={editQuantity}
-              onChangeText={setEditQuantity}
-              keyboardType="numeric"
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleSaveEdit}
-              accessibilityLabel="Edit food quantity"
-            />
+            {!isEditingQuickAdd && (
+              <>
+                <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  Quantity ({servingUnitDisplayLabel(editFood, editUnit)})
+                </Text>
+                <TextInput
+                  className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"
+                  value={editQuantity}
+                  onChangeText={setEditQuantity}
+                  keyboardType="numeric"
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveEdit}
+                  accessibilityLabel="Edit food quantity"
+                />
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {editFood &&
-                availableServingUnitOptions(editFood).map(
-                  ({ key, unit, label, qualityLabel, gramsPerUnit }, idx) => (
-                    <TouchableOpacity
-                      key={key}
-                      onPress={() => {
-                        setEditUnit(unit);
-                        setEditServingOptionKey(key);
-                        setEditServingGramsPerUnit(gramsPerUnit ?? null);
-                      }}
-                      className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                        editServingOptionKey === key
-                          ? ' bg-emerald-500 border-emerald-500'
-                          : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
-                      }`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: editServingOptionKey === key }}
-                      accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}${
-                        editServingOptionKey === key ? ', selected' : ''
-                      }`}
-                    >
-                      <Text
-                        className={`text-sm font-semibold${
-                          editServingOptionKey === key
-                            ? ' text-white'
-                            : ' text-gray-700 dark:text-gray-200'
-                        }`}
-                        numberOfLines={1}
-                      >
-                        {label}
-                      </Text>
-                      <ServingQualityIndicator
-                        label={qualityLabel}
-                        selected={editServingOptionKey === key}
-                      />
-                    </TouchableOpacity>
-                  )
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
+                  {editFood &&
+                    availableServingUnitOptions(editFood).map(
+                      ({ key, unit, label, qualityLabel, gramsPerUnit }, idx) => (
+                        <TouchableOpacity
+                          key={key}
+                          onPress={() => {
+                            setEditUnit(unit);
+                            setEditServingOptionKey(key);
+                            setEditServingGramsPerUnit(gramsPerUnit ?? null);
+                          }}
+                          className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
+                            editServingOptionKey === key
+                              ? ' bg-emerald-500 border-emerald-500'
+                              : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
+                          }`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: editServingOptionKey === key }}
+                          accessibilityLabel={`Edit quantity unit ${label}, ${qualityLabel}${
+                            editServingOptionKey === key ? ', selected' : ''
+                          }`}
+                        >
+                          <Text
+                            className={`text-sm font-semibold${
+                              editServingOptionKey === key
+                                ? ' text-white'
+                                : ' text-gray-700 dark:text-gray-200'
+                            }`}
+                            numberOfLines={1}
+                          >
+                            {label}
+                          </Text>
+                          <ServingQualityIndicator
+                            label={qualityLabel}
+                            selected={editServingOptionKey === key}
+                          />
+                        </TouchableOpacity>
+                      )
+                    )}
+                </ScrollView>
+
+                {editPreviewCalories !== null && (
+                  <Text className="text-gray-400 text-sm text-center mb-5">
+                    {editQuantity} × {servingUnitDisplayLabel(editFood, editUnit)} ={' '}
+                    {formatEnergy(editPreviewCalories, units)}
+                  </Text>
                 )}
-            </ScrollView>
-
-            {editPreviewCalories !== null && (
-              <Text className="text-gray-400 text-sm text-center mb-5">
-                {editQuantity} × {servingUnitDisplayLabel(editFood, editUnit)} ={' '}
-                {formatEnergy(editPreviewCalories, units)}
-              </Text>
+              </>
             )}
 
             <TouchableOpacity
