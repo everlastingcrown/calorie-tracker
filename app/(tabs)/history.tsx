@@ -40,7 +40,8 @@ import {
 import {
   getTrendChartPoints,
   getTrendChartSegments,
-  getTrendPointLabel,
+  getTrendChartStepSegments,
+  getTrendPointComparisonLabel,
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
 } from '@/utils/trendChart';
@@ -128,10 +129,15 @@ function TrendLineChart({
     [points, chartSize]
   );
   const targetSegments = useMemo(
-    () => getTrendChartSegments(targetPoints, chartSize.width, chartSize.height),
+    () => getTrendChartStepSegments(targetPoints, chartSize.width, chartSize.height),
     [targetPoints, chartSize]
   );
+  const targetPointByDate = useMemo(
+    () => new Map(targetPoints.map((point) => [point.date, point])),
+    [targetPoints]
+  );
   const selectedPoint = points.find((point) => point.date === selectedDate) ?? null;
+  const selectedTarget = selectedDate ? (targetPointByDate.get(selectedDate) ?? null) : null;
   const actualSeriesStyle = getTrendSeriesStyle('actual', isDark);
   const targetSeriesStyle = getTrendSeriesStyle('target', isDark);
 
@@ -192,9 +198,12 @@ function TrendLineChart({
             key={point.date}
             testID={`history-trend-dot-${point.date}`}
             accessibilityRole="button"
-            accessibilityLabel={getTrendPointLabel(
+            accessibilityLabel={getTrendPointComparisonLabel(
               formatShortDate(point.date),
-              formatEnergy(point.calories, units)
+              formatEnergy(point.calories, units),
+              targetPointByDate.has(point.date)
+                ? formatEnergy(targetPointByDate.get(point.date)?.calories ?? 0, units)
+                : null
             )}
             accessibilityState={{ selected: selectedDate === point.date }}
             className="absolute h-6 w-6 items-center justify-center"
@@ -225,9 +234,10 @@ function TrendLineChart({
             }}
           >
             <Text className="text-xs font-semibold text-white dark:text-gray-900">
-              {getTrendPointLabel(
+              {getTrendPointComparisonLabel(
                 formatShortDate(selectedPoint.date),
-                formatEnergy(selectedPoint.calories, units)
+                formatEnergy(selectedPoint.calories, units),
+                selectedTarget ? formatEnergy(selectedTarget.calories, units) : null
               )}
             </Text>
           </View>

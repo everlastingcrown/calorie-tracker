@@ -1,6 +1,8 @@
 import {
   getTrendChartPoints,
   getTrendChartSegments,
+  getTrendChartStepSegments,
+  getTrendPointComparisonLabel,
   getTrendPointLabel,
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
@@ -108,8 +110,50 @@ describe('trendChart', () => {
     ]);
   });
 
+  it('steps to a changed target on its effective day', () => {
+    const { targetPoints } = getTrendChartPoints(
+      [
+        { date: '2026-04-01', calories: 1800 },
+        { date: '2026-04-02', calories: 0, hasFoodEntries: false },
+        { date: '2026-04-03', calories: 2200 },
+      ],
+      [
+        { date: '2026-04-01', calories: 2000 },
+        { date: '2026-04-02', calories: 2000 },
+        { date: '2026-04-03', calories: 2400 },
+      ]
+    );
+
+    expect(getTrendChartStepSegments(targetPoints, 300, 120)).toEqual([
+      {
+        key: '2026-04-01-2026-04-02-level',
+        left: 0,
+        bottom: expect.closeTo(100, 5),
+        width: 150,
+        angle: 0,
+      },
+      {
+        key: '2026-04-02-2026-04-03-level',
+        left: 150,
+        bottom: expect.closeTo(100, 5),
+        width: 150,
+        angle: 0,
+      },
+      {
+        key: '2026-04-02-2026-04-03-change',
+        left: 300,
+        bottom: expect.closeTo(100, 5),
+        width: expect.closeTo(20, 5),
+        angle: -90,
+      },
+    ]);
+  });
+
   it('builds the exact-value label used by dot tooltips', () => {
     expect(getTrendPointLabel('Apr 2', '1,842 kcal')).toBe('Apr 2 · 1,842 kcal');
+    expect(getTrendPointComparisonLabel('Apr 2', '1,842 kcal', '2,100 kcal')).toBe(
+      'Apr 2 · Your calories 1,842 kcal · Calorie target 2,100 kcal'
+    );
   });
 
   it.each([false, true])('keeps the target series distinct when dark mode is %s', (isDark) => {

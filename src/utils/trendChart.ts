@@ -79,6 +79,17 @@ export function getTrendPointLabel(dateLabel: string, energyLabel: string): stri
   return `${dateLabel} · ${energyLabel}`;
 }
 
+export function getTrendPointComparisonLabel(
+  dateLabel: string,
+  actualEnergyLabel: string,
+  targetEnergyLabel: string | null
+): string {
+  const actualLabel = `Your calories ${actualEnergyLabel}`;
+  return targetEnergyLabel === null
+    ? `${dateLabel} · ${actualLabel}`
+    : `${dateLabel} · ${actualLabel} · Calorie target ${targetEnergyLabel}`;
+}
+
 export function getTrendChartSegments(
   points: TrendChartPoint[],
   chartWidth: number,
@@ -102,5 +113,42 @@ export function getTrendChartSegments(
       width: Math.sqrt(dx * dx + dy * dy),
       angle: Math.atan2(-dy, dx) * (180 / Math.PI),
     };
+  });
+}
+
+export function getTrendChartStepSegments(
+  points: TrendChartPoint[],
+  chartWidth: number,
+  chartHeight: number
+): TrendChartSegment[] {
+  if (chartWidth <= 0 || chartHeight <= 0) return [];
+
+  return points.slice(0, -1).flatMap((point, index) => {
+    const next = points[index + 1];
+    const x1 = (point.xPercent / 100) * chartWidth;
+    const y1 = (point.yPercent / 100) * chartHeight;
+    const x2 = (next.xPercent / 100) * chartWidth;
+    const y2 = (next.yPercent / 100) * chartHeight;
+    const key = `${point.date}-${next.date}`;
+    const horizontalSegment: TrendChartSegment = {
+      key: `${key}-level`,
+      left: x1,
+      bottom: y1,
+      width: Math.max(0, x2 - x1),
+      angle: 0,
+    };
+
+    if (y1 === y2) return [horizontalSegment];
+
+    return [
+      horizontalSegment,
+      {
+        key: `${key}-change`,
+        left: x2,
+        bottom: y1,
+        width: Math.abs(y2 - y1),
+        angle: y2 > y1 ? -90 : 90,
+      },
+    ];
   });
 }

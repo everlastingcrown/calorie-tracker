@@ -272,18 +272,25 @@ describe('historyTrends', () => {
     ]);
   });
 
-  it('adds each day exercise calories to that day historical target', () => {
+  it('uses each historical target across a mid-period change, including empty days', () => {
     expect(
       getExerciseAdjustedTargets(
         [
-          { date: '2026-04-07', calories: 1800, burnedCalories: 250 },
-          { date: '2026-04-08', calories: 1900, burnedCalories: 0 },
+          {
+            date: '2026-04-07',
+            calories: 1800,
+            burnedCalories: 250,
+            hasFoodEntries: true,
+          },
+          { date: '2026-04-08', calories: 0, burnedCalories: 0, hasFoodEntries: false },
+          { date: '2026-04-09', calories: 1900, burnedCalories: 100, hasFoodEntries: true },
         ],
-        (date) => (date === '2026-04-07' ? 2000 : 2100)
+        (date) => (date < '2026-04-09' ? 2000 : 2100)
       )
     ).toEqual([
       { date: '2026-04-07', calories: 2250 },
-      { date: '2026-04-08', calories: 2100 },
+      { date: '2026-04-08', calories: 2000 },
+      { date: '2026-04-09', calories: 2200 },
     ]);
   });
 
