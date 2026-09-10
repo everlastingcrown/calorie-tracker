@@ -385,18 +385,13 @@ export function summarizePeriod(
   dailyTotals: DailyCalorieTotal[],
   targetCalories: number | null
 ): PeriodSummary {
-  const totalCalories = dailyTotals.reduce((sum, day) => sum + day.calories, 0);
   const loggedTotals = dailyTotals.filter(
     (day) => day.hasFoodEntries ?? (day.consumedCalories ?? day.calories) > 0
   );
   const loggedDays = loggedTotals.length;
+  const totalCalories = loggedTotals.reduce((sum, day) => sum + day.calories, 0);
   const averageCalories =
-    loggedDays === 0
-      ? 0
-      : Math.max(
-          0,
-          Math.round(loggedTotals.reduce((sum, day) => sum + day.calories, 0) / loggedDays)
-        );
+    loggedDays === 0 ? 0 : Math.max(0, Math.round(totalCalories / loggedDays));
 
   return {
     averageCalories,

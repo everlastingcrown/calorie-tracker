@@ -107,7 +107,9 @@ test.describe('Calorie burn manual entry', () => {
       .first()
       .click();
 
-    await expect(page.getByText('-175').first()).toBeVisible();
+    const periodTotalCard = page.getByText('Period total').locator('..');
+    await expect(periodTotalCard).toContainText('0 kcal');
+    await expect(periodTotalCard).not.toContainText('-175');
 
     await page.getByRole('button', { name: /Export history as CSV/i }).click();
     const downloadPromise = page.waitForEvent('download');
