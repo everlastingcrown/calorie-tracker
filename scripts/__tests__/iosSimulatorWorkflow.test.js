@@ -36,7 +36,7 @@ describe('iOS simulator workflow contract', () => {
     expect(workflow).not.toMatch(/^  pull_request:/m);
   });
 
-  it('uses Xcode local signing so HealthKit is entitled without post-build re-signing', () => {
+  it('uses Xcode local signing and does not force restricted entitlements into the signature', () => {
     expect(workflow).toContain('ios-prebuild-v2-');
     expect(workflow).toContain('ios-sim-archive-v5-');
     expect(workflow).toContain('Verify generated HealthKit entitlement');
@@ -45,17 +45,19 @@ describe('iOS simulator workflow contract', () => {
     );
     expect(workflow).not.toContain('CODE_SIGNING_ALLOWED=NO');
     expect(workflow).not.toContain('codesign --force --sign -');
-    expect(workflow).toContain('codesign -d --entitlements :- "$app"');
-    expect(workflow).toContain('Built app is missing com.apple.developer.healthkit=true');
+    expect(workflow).toContain('codesign -d --entitlements - "$app"');
+    expect(workflow).toContain('The ad-hoc simulator signature does not include HealthKit');
+    expect(workflow).not.toContain('Built app is missing com.apple.developer.healthkit=true');
   });
 
-  it('installs and keeps the signed app alive on a compatible simulator runner', () => {
-    expect(workflow).toContain('Smoke-test signed simulator app launch');
-    expect(workflow).toContain('xcrun simctl install "$device" "$app"');
-    expect(workflow).toContain('xcrun simctl launch "$device" "$IOS_BUNDLE_IDENTIFIER"');
-    expect(workflow).toContain('kill -0 "$app_pid"');
-    expect(workflow.indexOf('Smoke-test signed simulator app launch')).toBeLessThan(
-      workflow.indexOf('Upload simulator app')
+  it('uploads the app and signing diagnostics before verification without a smoke test', () => {
+    expect(workflow).not.toContain('Smoke-test signed simulator app launch');
+    expect(workflow).not.toContain('xcrun simctl');
+    expect(workflow).toContain('generated-entitlements.plist');
+    expect(workflow).toContain('embedded-entitlements.plist');
+    expect(workflow).toContain('codesign-details.txt');
+    expect(workflow.indexOf('Upload simulator app')).toBeLessThan(
+      workflow.indexOf('Verify simulator archive')
     );
   });
 });

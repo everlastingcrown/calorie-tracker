@@ -87,17 +87,21 @@ workflow or run the macOS pilot gate until it succeeds on a clean install. The d
 its `bypass_simulator_cache` input, generated-project/archive caches, architecture selector, and
 app-version/build-number overrides because those controls belong to the retained implementation.
 
-The workflow checks the generated HealthKit entitlement, lets Xcode embed it while signing the app,
-and verifies both the signature and its embedded `com.apple.developer.healthkit` value. On a runner
-whose architecture matches the requested app slice, it also boots an iOS simulator, installs the
-app, launches it, and verifies that the process remains alive. This catches the invalid-signature
-startup regression that a post-build `codesign` attempt previously caused. The physical-iPhone
-release gate must separately verify the production-signed capability, permission prompt, reads,
-denial handling, and relaunch behavior.
+The workflow checks that Expo generated the HealthKit entitlement, but Xcode's ad-hoc **Sign to Run
+Locally** identity does not grant restricted entitlements to the downloadable app. Forcing
+`com.apple.developer.healthkit` into an ad-hoc signature causes the simulator to reject the app with
+`Taskgated Invalid Signature`; a valid Apple development identity and provisioning profile are
+required to test Apple Health. Use a development-signed local build or the signed device build for
+that testing. The workflow verifies the app's signature and architecture but intentionally does not
+boot a hosted simulator or smoke-test launch. The physical-iPhone release gate must separately
+verify the production-signed capability, permission prompt, reads, denial handling, and relaunch
+behavior.
 
-Each run uploads `ios-simulator-app-<architecture>`, containing both the raw `.app` bundle and an
-`.app.zip`. The ZIP preserves executable permissions and is the recommended download format. To
-install it into an already-booted simulator:
+Each run uploads `ios-simulator-app-<architecture>` before final verification so the output remains
+available when that verification fails. It contains the raw `.app` bundle, an `.app.zip`, the
+generated and embedded entitlement plists, and verbose code-signing details. The ZIP preserves
+executable permissions and is the recommended download format. To install it into an already-booted
+simulator:
 
 ```sh
 unzip CalorieTracker.app.zip
