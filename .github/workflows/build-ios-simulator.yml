@@ -114,7 +114,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           key: >-
-            ios-sim-archive-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
+            ios-sim-archive-v5-${{ runner.os }}-${{ runner.arch }}-${{ env.SIMULATOR_ARCH }}-${{
             env.RELEASE_VERSION }}-${{ env.IOS_BUILD_NUMBER }}-${{ env.IOS_BUNDLE_IDENTIFIER }}-${{
             env.IOS_SCHEME }}-${{ steps.archive-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
@@ -130,7 +130,7 @@ jobs:
             *) echo "::error::Unsupported architecture: $SIMULATOR_ARCH"; exit 1 ;;
           esac
           echo "ARCH_VALUE=$arch_value" >> "$GITHUB_ENV"
-      - name: Build unsigned simulator archive
+      - name: Build locally signed simulator archive
         id: simulator-archive
         if: inputs.bypass_simulator_cache == true || steps.restore-archive.outputs.cache-hit != 'true'
         run: |
@@ -140,7 +140,8 @@ jobs:
             -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive \
-            CODE_SIGNING_ALLOWED=NO ARCHS="$ARCH_VALUE" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- \
+            ARCHS="$ARCH_VALUE" ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
       - name: Summarize simulator archive failure
         if: steps.simulator-archive.outcome == 'failure'
@@ -157,6 +158,36 @@ jobs:
             arm64) grep -qw arm64 <<< "$binary_archs" ;;
             universal) grep -qw x86_64 <<< "$binary_archs" && grep -qw arm64 <<< "$binary_archs" ;;
           esac
+          codesign --verify --deep --strict --verbose=2 "$app"
+          embedded_entitlements="$RUNNER_TEMP/CalorieTracker-embedded-entitlements.plist"
+          codesign -d --entitlements :- "$app" > "$embedded_entitlements"
+          healthkit=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$embedded_entitlements" 2>/dev/null || true)
+          if [ "$healthkit" != 'true' ]; then
+            echo "::error::Built app is missing com.apple.developer.healthkit=true. Let Xcode sign the simulator target instead of disabling or replacing its signature."
+            exit 1
+          fi
+      - name: Smoke-test signed simulator app launch
+        run: |
+          host_arch=$(uname -m)
+          case "$SIMULATOR_ARCH:$host_arch" in
+            universal:*|x86_64:x86_64|arm64:arm64) ;;
+            *)
+              echo "::notice::Skipping launch smoke: $SIMULATOR_ARCH cannot run on $host_arch"
+              exit 0
+              ;;
+          esac
+          app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
+          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Shutdown/ { print $2; exit }')
+          test -n "$app"
+          test -n "$device"
+          trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          launch_output=$(xcrun simctl launch "$device" "$IOS_BUNDLE_IDENTIFIER")
+          app_pid=${launch_output##*: }
+          sleep 3
+          kill -0 "$app_pid"
       - name: Cache simulator archive
         if: inputs.bypass_simulator_cache != true && steps.restore-archive.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

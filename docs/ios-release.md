@@ -45,12 +45,12 @@ not make the IPA installable on a device or eligible for App Store Connect.
 
 ## Simulator builds
 
-`.github/workflows/build-ios-simulator.yml` produces an unsigned Release `.app` for local QA and UI
+`.github/workflows/build-ios-simulator.yml` produces a locally signed Release `.app` for local QA and UI
 test tooling. It is manual-only; its pull-request trigger also remains commented out until the
 repository is public. Start it from **Actions > Build iOS simulator app > Run workflow**. Runs
 default to `x86_64`; choose `arm64` for Apple silicon or `universal` for both slices. The workflow
-records the actual executable slices with `lipo -archs` before packaging. No Apple signing
-credentials or provisioning profile are required.
+records the actual executable slices with `lipo -archs` before packaging. Xcode uses its ad-hoc
+**Sign to Run Locally** identity, so no Apple signing credentials or provisioning profile are required.
 
 ### Expo CLI build-only migration status
 
@@ -87,11 +87,13 @@ workflow or run the macOS pilot gate until it succeeds on a clean install. The d
 its `bypass_simulator_cache` input, generated-project/archive caches, architecture selector, and
 app-version/build-number overrides because those controls belong to the retained implementation.
 
-The workflow statically checks the generated HealthKit entitlement and Health usage description.
-That proves only that Expo config generation is correct. The downloadable unsigned simulator bundle
-cannot validate signed HealthKit behavior. Apple Health requires a development-signed simulator app
-whose provisioning profile authorizes HealthKit; the physical-iPhone release gate must separately
-verify the signed capability, permission prompt, reads, denial handling, and relaunch behavior.
+The workflow checks the generated HealthKit entitlement, lets Xcode embed it while signing the app,
+and verifies both the signature and its embedded `com.apple.developer.healthkit` value. On a runner
+whose architecture matches the requested app slice, it also boots an iOS simulator, installs the
+app, launches it, and verifies that the process remains alive. This catches the invalid-signature
+startup regression that a post-build `codesign` attempt previously caused. The physical-iPhone
+release gate must separately verify the production-signed capability, permission prompt, reads,
+denial handling, and relaunch behavior.
 
 Each run uploads `ios-simulator-app-<architecture>`, containing both the raw `.app` bundle and an
 `.app.zip`. The ZIP preserves executable permissions and is the recommended download format. To
