@@ -34,7 +34,9 @@ export const BurnEntrySchema = z.object({
   name: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   durationMinutes: z.number().positive(),
-  caloriesBurned: z.number().positive(),
+  // Health integrations persist calorie offsets as negative values; zero still
+  // carries no useful exercise information.
+  caloriesBurned: z.number().refine((value) => value !== 0),
   timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
 });
 export type BurnEntry = z.infer<typeof BurnEntrySchema>;

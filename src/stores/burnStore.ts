@@ -87,7 +87,8 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
     (reading) =>
       reading.date === date &&
       (reading.type === 'active_calories' || reading.type === 'total_calories') &&
-      reading.value > 0
+      Number.isFinite(reading.value) &&
+      reading.value !== 0
   );
   const readingsToImport = calorieReadings.some((reading) => reading.type === 'total_calories')
     ? calorieReadings.filter((reading) => reading.type === 'total_calories')
@@ -95,7 +96,7 @@ function buildHealthBurnEntry(date: string, readings: HealthReading[]): BurnEntr
   const caloriesBurned = Math.round(
     readingsToImport.reduce((sum, reading) => sum + reading.value, 0)
   );
-  if (caloriesBurned <= 0) return null;
+  if (caloriesBurned === 0) return null;
   const hasTotalCalories = readingsToImport.some((reading) => reading.type === 'total_calories');
   const source = readingsToImport[0]?.source ?? 'Health';
   const sortedSyncTimes = readingsToImport

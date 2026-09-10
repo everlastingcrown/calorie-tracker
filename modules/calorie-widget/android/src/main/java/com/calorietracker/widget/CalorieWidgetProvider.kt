@@ -17,6 +17,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class CalorieWidgetProvider : AppWidgetProvider() {
@@ -234,18 +235,20 @@ class CalorieWidgetProvider : AppWidgetProvider() {
       }
 
       return entries.sumOf { entry ->
+        val calories =
+          if (entry.sourceType.startsWith("synced_")) abs(entry.calories) else entry.calories
         if (entry.isSyncedActiveChildOf(entries)) {
           0
         } else if (
           entry.sourceType == "synced_total_calories" && targetCalories != null && targetCalories > 0
         ) {
-          (entry.calories - interpolatedTargetCalories(
+          (calories - interpolatedTargetCalories(
             targetCalories,
             today,
             entry.syncedAt ?: entry.createdAt
           )).coerceAtLeast(0)
         } else {
-          entry.calories
+          calories
         }
       }
     }

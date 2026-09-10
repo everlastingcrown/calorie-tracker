@@ -78,6 +78,13 @@ normal sync path.
 The home calorie-summary mode is a portable app preference. New installs default to
 showing target calories; tapping the summary can persistently switch it to calories remaining.
 
+Health-synced burn entries use a signed calorie-offset convention: Health Connect and
+Apple Health entries are stored as negative values so their diary rows show the net-intake
+effect directly. Manual exercise and legacy synced entries may remain positive. Restore
+validation accepts negative calories only for `synced_active_calories` and
+`synced_total_calories`; calculations normalize either synced sign to one positive burn
+adjustment, so restoring older backups cannot reverse the net-calorie effect.
+
 Google Drive clear audit events are provider diagnostics and stay local so restoring a
 backup cannot overwrite the current device's support history.
 

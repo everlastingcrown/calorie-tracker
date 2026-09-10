@@ -384,6 +384,24 @@ describe('burnStore', () => {
     ]);
   });
 
+  it.each([
+    ['Health Connect', 'Google Fit'],
+    ['Apple Health', 'Apple Health'],
+  ])('persists a negative %s calorie offset without clamping', (_provider, source) => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    const imported = useBurnStore
+      .getState()
+      .importHealthReadings('2026-04-14', [
+        { type: 'active_calories', value: -200, date: '2026-04-14', source },
+      ]);
+
+    expect(imported?.caloriesBurned).toBe(-200);
+    expect(useBurnStore.getState().entries[0]?.caloriesBurned).toBe(-200);
+  });
+
   it('ignores health readings without positive calories for the selected date', () => {
     const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
     clearWebBurnEntriesForTests();

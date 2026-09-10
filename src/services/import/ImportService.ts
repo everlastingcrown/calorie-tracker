@@ -414,12 +414,17 @@ function validateDiaryEntry(item: unknown): DiaryEntry {
 function validateBurnEntry(item: unknown): BurnEntry {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid burn entry');
   const e = item as Record<string, unknown>;
+  const sourceType = (e.sourceType as BurnEntry['sourceType']) ?? 'manual';
+  const validCalories =
+    sourceType?.startsWith('synced_') && isNumber(e.caloriesBurned)
+      ? e.caloriesBurned !== 0
+      : isPositiveNumber(e.caloriesBurned);
   if (
     !isString(e.id) ||
     !isString(e.name) ||
     !isIsoDate(e.date) ||
     !isPositiveNumber(e.durationMinutes) ||
-    !isPositiveNumber(e.caloriesBurned) ||
+    !validCalories ||
     !isIsoTimestamp(e.createdAt)
   ) {
     throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
@@ -448,9 +453,7 @@ function validateBurnEntry(item: unknown): BurnEntry {
           (key) => detail[key] === undefined || detail[key] === null || isIsoTimestamp(detail[key])
         ) ||
         (detail.source !== undefined && !isNullOrString(detail.source)) ||
-        (detail.calories !== undefined &&
-          detail.calories !== null &&
-          !isNonnegativeNumber(detail.calories)) ||
+        (detail.calories !== undefined && detail.calories !== null && !isNumber(detail.calories)) ||
         (detail.usedInImport !== undefined && typeof detail.usedInImport !== 'boolean')
       ) {
         throw new Error(`Invalid burn entry: ${String(e.id ?? e.name ?? '?')}`);
@@ -475,9 +478,9 @@ function validateBurnEntry(item: unknown): BurnEntry {
     name: e.name,
     date: e.date,
     durationMinutes: e.durationMinutes,
-    caloriesBurned: e.caloriesBurned,
+    caloriesBurned: e.caloriesBurned as number,
     createdAt: e.createdAt,
-    sourceType: (e.sourceType as BurnEntry['sourceType']) ?? 'manual',
+    sourceType,
     syncedAt: (e.syncedAt as string | null | undefined) ?? null,
     sourceName: (e.sourceName as string | null | undefined) ?? null,
     ...(syncDetails !== undefined ? { syncDetails } : {}),
