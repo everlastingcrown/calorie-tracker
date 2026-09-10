@@ -8,6 +8,7 @@ import {
   groupBrandedDatabases,
   isBrandedDatabaseDowngrade,
   loadFoodSeedVersionOptions,
+  mergeExpandedDatabaseIds,
   orderSuggestedBrandedDatabases,
   refreshFoodLibraryAfterDatabaseInstall,
   scheduleDataSourcesLoad,
@@ -178,6 +179,25 @@ describe('DataSourcesScreen', () => {
     task.cancel();
     expect(cancel).toHaveBeenCalledTimes(1);
     interactionSpy.mockRestore();
+  });
+
+  it('starts data source work immediately on web', () => {
+    const load = jest.fn();
+
+    const task = scheduleDataSourcesLoad(load, 'web');
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(() => task.cancel()).not.toThrow();
+  });
+
+  it('expands newly received database update targets without closing an open group', () => {
+    const expandedIds = ['off-au'];
+
+    expect(mergeExpandedDatabaseIds(expandedIds, ['bundled-food-seed', 'off-us'])).toEqual([
+      'off-au',
+      'off-us',
+    ]);
+    expect(mergeExpandedDatabaseIds(expandedIds, ['off-au'])).toBe(expandedIds);
   });
 
   it('loads seed version metadata without installing a database implicitly', async () => {

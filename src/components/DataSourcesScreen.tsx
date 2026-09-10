@@ -5,6 +5,7 @@ import {
   Animated,
   InteractionManager,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   Switch,
@@ -222,8 +223,25 @@ function normaliseCountryCode(countryCode: string | null | undefined): string | 
   return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
 }
 
-export function scheduleDataSourcesLoad(load: () => void) {
+export function scheduleDataSourcesLoad(load: () => void, platform = Platform.OS) {
+  if (platform === 'web') {
+    load();
+    return { cancel: () => undefined };
+  }
   return InteractionManager.runAfterInteractions(load);
+}
+
+export function mergeExpandedDatabaseIds(
+  expandedDatabaseIds: string[],
+  updateDatabaseIds: string[]
+): string[] {
+  const missingDatabaseIds = updateDatabaseIds.filter(
+    (databaseId) =>
+      databaseId !== BUNDLED_FOOD_SEED_DATABASE_ID && !expandedDatabaseIds.includes(databaseId)
+  );
+  return missingDatabaseIds.length > 0
+    ? [...expandedDatabaseIds, ...missingDatabaseIds]
+    : expandedDatabaseIds;
 }
 
 export async function loadFoodSeedVersionOptions(
@@ -1213,6 +1231,7 @@ export function DataSourcesScreen({
   const [showAllBrandedDatabaseVersionIds, setShowAllBrandedDatabaseVersionIds] = useState<
     string[]
   >([]);
+  const updateDatabaseIdsKey = updateDatabaseIds.join(',');
   const [seedVersions, setSeedVersions] = useState<FoodSeedVersion[]>([]);
   const [installedSeedVersionId, setInstalledSeedVersionId] = useState<string | null>(
     () => seedService.installedVersionId?.() ?? selectedSeedVersionId
@@ -1227,6 +1246,16 @@ export function DataSourcesScreen({
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
   const removalInFlight = useRef(false);
+
+  useEffect(() => {
+    const nextUpdateDatabaseIds = updateDatabaseIdsKey.split(',').filter(Boolean);
+    if (nextUpdateDatabaseIds.includes(BUNDLED_FOOD_SEED_DATABASE_ID)) {
+      setShowSeedVersions(true);
+    }
+    setExpandedBrandedDatabaseIds((expandedIds) =>
+      mergeExpandedDatabaseIds(expandedIds, nextUpdateDatabaseIds)
+    );
+  }, [updateDatabaseIdsKey]);
 
   usePreventRemove(removingDatabaseId !== null, () => {
     Alert.alert(
