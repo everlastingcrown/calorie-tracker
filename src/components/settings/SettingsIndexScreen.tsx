@@ -41,8 +41,14 @@ const SETTINGS_SECTIONS: Array<{
     route: '/settings/integrations',
   },
   {
+    title: 'Help & guides',
+    description: 'Learn how tracking works and follow guides for common actions',
+    icon: 'help-circle-outline',
+    route: '/settings/help',
+  },
+  {
     title: 'About, privacy & data',
-    description: 'Help, legal information, privacy, and deletion controls',
+    description: 'Legal information, privacy, and deletion controls',
     icon: 'information-circle-outline',
     route: '/settings/about',
   },

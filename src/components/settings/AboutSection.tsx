@@ -1,5 +1,4 @@
 import { Linking, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import type { SettingsSectionStyles } from './settingsStyles';
 import { OPEN_SOURCE_REPOSITORY_ENABLED, PRIVACY_POLICY_URL } from './settingsOptions';
 
@@ -19,20 +18,6 @@ export function AboutSection({ cardStyle, cardTitleStyle, sectionTitleStyle }: A
         About
       </Text>
       <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>
-        <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-          Help & guides
-        </Text>
-        <Text className="text-xs text-gray-400 mb-3">
-          Learn how tracking works and follow guides for common actions.
-        </Text>
-        <Pressable
-          onPress={() => router.push('/settings/help')}
-          className="bg-emerald-500 rounded-xl py-3 px-5 items-center mb-4"
-          accessibilityRole="button"
-          accessibilityLabel="Open help and guides"
-        >
-          <Text className="text-white font-semibold text-base">Open help & guides</Text>
-        </Pressable>
         <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
           Privacy policy
         </Text>

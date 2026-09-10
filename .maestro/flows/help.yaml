@@ -2,8 +2,7 @@ appId: com.github.everlastingcrown.calorietracker
 ---
 - launchApp
 - tapOn: 'Settings'
-- tapOn: 'Open About, privacy & data settings'
-- tapOn: 'Open help & guides'
+- tapOn: 'Open Help & guides settings'
 - assertVisible: 'Help & guides'
 - assertVisible: 'How Calorie Tracker works'
 - assertVisible: 'Log food and drinks'

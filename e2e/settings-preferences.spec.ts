@@ -94,7 +94,7 @@ test.describe('Settings preferences', () => {
       ['Diary', /visible categories/i],
       ['Sync & backup', /file backup/i],
       ['Integrations', /health connect/i],
-      ['About, privacy & data', /help & guides/i],
+      ['About, privacy & data', /privacy policy/i],
     ] as const;
 
     for (const [section, content] of sections) {
