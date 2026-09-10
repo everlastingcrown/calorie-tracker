@@ -75,6 +75,10 @@ function sumCalories(samples: readonly HealthKitSample[]): number {
   );
 }
 
+function calorieOffset(caloriesBurned: number): number {
+  return -Math.abs(caloriesBurned);
+}
+
 function latestSampleEnd(samples: readonly HealthKitSample[]): string | null {
   const timestamps = samples
     .map((sample) => new Date(sample.endDate).getTime())
@@ -184,12 +188,12 @@ export class AppleHealthService implements IHealthService {
       sourceSyncedAt: latestSampleEnd(allSamples),
     };
 
-    if (basalCalories > 0 && activeCalories + basalCalories > 0) {
+    if (basalCalories !== 0 && activeCalories + basalCalories !== 0) {
       return [
         {
           ...common,
           type: 'total_calories',
-          value: activeCalories + basalCalories,
+          value: calorieOffset(activeCalories + basalCalories),
           syncDetails: [
             ...syncDetails(activeSamples, 'ActiveEnergyBurned'),
             ...syncDetails(basalSamples, 'BasalEnergyBurned'),
@@ -197,12 +201,12 @@ export class AppleHealthService implements IHealthService {
         },
       ];
     }
-    return activeCalories > 0
+    return activeCalories !== 0
       ? [
           {
             ...common,
             type: 'active_calories',
-            value: activeCalories,
+            value: calorieOffset(activeCalories),
             syncDetails: syncDetails(activeSamples, 'ActiveEnergyBurned'),
           },
         ]

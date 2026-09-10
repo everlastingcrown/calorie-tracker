@@ -114,7 +114,11 @@ function recordTime(value: string | undefined): number | null {
 
 function recordCalories(record: CalorieRecord): number {
   const calories = record.energy?.inKilocalories;
-  return typeof calories === 'number' && calories > 0 ? calories : 0;
+  return typeof calories === 'number' && Number.isFinite(calories) ? calories : 0;
+}
+
+function calorieOffset(caloriesBurned: number): number {
+  return -Math.abs(caloriesBurned);
 }
 
 function recordSortTime(record: CalorieRecord): number {
@@ -141,7 +145,9 @@ function newerCalorieRecord(current: CalorieRecord, candidate: CalorieRecord): C
   if (candidateModified !== currentModified) {
     return candidateModified > currentModified ? candidate : current;
   }
-  return recordCalories(candidate) > recordCalories(current) ? candidate : current;
+  return Math.abs(recordCalories(candidate)) > Math.abs(recordCalories(current))
+    ? candidate
+    : current;
 }
 
 function selectNonOverlappingRecords(records: CalorieRecord[]): {
@@ -149,7 +155,7 @@ function selectNonOverlappingRecords(records: CalorieRecord[]): {
   selectedRecords: CalorieRecord[];
 } {
   const sortedRecords = records
-    .filter((record) => recordCalories(record) > 0)
+    .filter((record) => recordCalories(record) !== 0)
     .sort((a, b) => recordSortTime(a) - recordSortTime(b));
   let totalCalories = 0;
   const selectedRecords: CalorieRecord[] = [];
@@ -198,7 +204,7 @@ function syncDetailsFromRecords(
   usedRecords: Set<CalorieRecord>
 ): HealthSyncDetail[] {
   return records
-    .filter((record) => recordCalories(record) > 0)
+    .filter((record) => recordCalories(record) !== 0)
     .sort((a, b) => recordSortTime(a) - recordSortTime(b))
     .map((record) => ({
       recordType,
@@ -391,7 +397,7 @@ export class GoogleHealthService implements IHealthService {
       : { totalCalories: 0, selectedRecords: [] };
     const recordTotalCalories = selectedTotals.totalCalories;
     const totalCalories =
-      recordTotalCalories > 0
+      recordTotalCalories !== 0
         ? recordTotalCalories
         : (totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0);
     const syncDetails = dataOriginFilter
@@ -399,7 +405,7 @@ export class GoogleHealthService implements IHealthService {
           ...syncDetailsFromRecords(
             filteredActiveRecords,
             'ActiveCaloriesBurned',
-            totalCalories > 0 ? new Set<CalorieRecord>() : new Set(filteredActiveRecords)
+            totalCalories !== 0 ? new Set<CalorieRecord>() : new Set(filteredActiveRecords)
           ),
           ...syncDetailsFromRecords(
             filteredTotalRecords,
@@ -412,32 +418,32 @@ export class GoogleHealthService implements IHealthService {
       ? `${healthDataOriginLabel(options.dataOrigin)} via Health Connect`
       : sourceFromOrigins(activeAggregate.dataOrigins, totalAggregate.dataOrigins);
     const sourceSyncedAt = sourceSyncTimeFromRecords(
-      totalCalories > 0 ? filteredTotalRecords : filteredActiveRecords
+      totalCalories !== 0 ? filteredTotalRecords : filteredActiveRecords
     );
 
-    if (totalCalories > 0) {
+    if (totalCalories !== 0) {
       return [
         {
           type: 'total_calories',
-          value: totalCalories,
+          value: calorieOffset(totalCalories),
           date,
           source,
           endAt: endTime,
           sourceSyncedAt,
-          syncDetails,
+          ...(syncDetails ? { syncDetails } : {}),
         },
       ];
     }
-    return activeCalories > 0
+    return activeCalories !== 0
       ? [
           {
             type: 'active_calories',
-            value: activeCalories,
+            value: calorieOffset(activeCalories),
             date,
             source,
             endAt: endTime,
             sourceSyncedAt,
-            syncDetails,
+            ...(syncDetails ? { syncDetails } : {}),
           },
         ]
       : [];

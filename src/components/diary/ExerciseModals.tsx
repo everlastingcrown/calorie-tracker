@@ -48,6 +48,9 @@ export function ExerciseModals({
   units,
   updateExerciseDuration,
 }: ExerciseModalsProps) {
+  const syncedProviderLabel = selectedBurnDetails?.entry.sourceName?.includes('Apple Health')
+    ? 'Apple Health'
+    : 'Health Connect';
   return (
     <>
       <Modal
@@ -196,7 +199,7 @@ export function ExerciseModals({
             />
             <Text className="text-sm text-gray-400 mb-5">
               {selectedBurnDetails?.entry.sourceType?.startsWith('synced_')
-                ? `Health Connect · ${selectedBurnDetails.details.isSyncedTotal ? 'TDEE offset calculation' : 'Active calories'}`
+                ? `${syncedProviderLabel} · ${selectedBurnDetails.details.isSyncedTotal ? 'TDEE offset calculation' : 'Active calories'}`
                 : 'Exercise entry'}
             </Text>
             <ScrollView

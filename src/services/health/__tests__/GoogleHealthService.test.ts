@@ -111,7 +111,7 @@ describe('GoogleHealthService', () => {
     await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
       {
         type: 'total_calories',
-        value: 2045.2,
+        value: -2045.2,
         date: '2026-04-14',
         source: 'Garmin Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
@@ -148,7 +148,7 @@ describe('GoogleHealthService', () => {
     await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
       {
         type: 'active_calories',
-        value: 345.6,
+        value: -345.6,
         date: '2026-04-14',
         source: 'Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
@@ -244,7 +244,7 @@ describe('GoogleHealthService', () => {
     ).resolves.toEqual([
       expect.objectContaining({
         type: 'total_calories',
-        value: 2182,
+        value: -2182,
         date: '2026-04-14',
         source: 'Garmin via Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',
@@ -353,7 +353,7 @@ describe('GoogleHealthService', () => {
     ).resolves.toEqual([
       {
         type: 'total_calories',
-        value: 2182,
+        value: -2182,
         date: '2026-04-14',
         source: 'Garmin via Health Connect',
         endAt: '2026-04-15T00:00:00.000Z',

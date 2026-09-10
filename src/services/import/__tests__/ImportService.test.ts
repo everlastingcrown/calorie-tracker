@@ -156,6 +156,28 @@ describe('ImportService', () => {
     });
   });
 
+  it('parses and preserves negative synced health offsets', () => {
+    const backup = {
+      ...validV2Backup,
+      burnEntries: [
+        {
+          ...validV2Backup.burnEntries[0],
+          sourceType: 'synced_active_calories',
+          sourceName: 'Apple Health',
+          caloriesBurned: -200,
+        },
+      ],
+    };
+
+    expect(service.parse(JSON.stringify(backup)).burnEntries).toEqual([
+      expect.objectContaining({
+        sourceType: 'synced_active_calories',
+        sourceName: 'Apple Health',
+        caloriesBurned: -200,
+      }),
+    ]);
+  });
+
   describe('importData — overwrite mode', () => {
     it('wraps clear and inserts in a transaction', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));

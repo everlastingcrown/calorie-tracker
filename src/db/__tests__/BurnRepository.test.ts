@@ -60,6 +60,23 @@ describe('BurnRepository', () => {
     );
   });
 
+  it('stores a negative synced health offset unchanged', () => {
+    const healthOffset: BurnEntry = {
+      ...mockEntry,
+      id: 'health-apple-health-2026-04-08',
+      caloriesBurned: -200,
+      sourceType: 'synced_active_calories',
+      sourceName: 'Apple Health',
+    };
+
+    repo.create(healthOffset);
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO burn_entries'),
+      expect.arrayContaining([-200, 'synced_active_calories', 'Apple Health'])
+    );
+  });
+
   it('updates a burn entry by id', () => {
     repo.update({
       ...mockEntry,

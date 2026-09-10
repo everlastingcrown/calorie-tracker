@@ -114,6 +114,7 @@ export function getBurnDisplayDetails(
   }
 
   const syncedAt = entry.syncedAt ?? fallbackSyncTime(entry);
+  const syncedTotalCalories = Math.abs(rawCalories);
   if (maintenanceCalories === null || maintenanceCalories <= 0) {
     return {
       displayCalories: rawCalories,
@@ -130,7 +131,7 @@ export function getBurnDisplayDetails(
         { label: 'Source', value: entry.sourceName ?? 'Health sync' },
         { label: 'Type', value: burnRecordType(entry) },
         { label: 'Duration', value: burnDuration(entry) },
-        { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
+        { label: 'Synced total burn', value: formatEnergy(syncedTotalCalories, units) },
         { label: 'Calculation date', value: entry.date },
         { label: 'Source sync time', value: syncedAt },
         { label: 'Maintenance baseline', value: 'Not set' },
@@ -142,7 +143,8 @@ export function getBurnDisplayDetails(
   const baselineTime =
     entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
   const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, baselineTime);
-  const displayCalories = Math.max(0, rawCalories - interpolated.calories);
+  const offsetCalories = Math.max(0, syncedTotalCalories - interpolated.calories);
+  const displayCalories = rawCalories < 0 ? -offsetCalories : offsetCalories;
 
   return {
     displayCalories,
@@ -153,7 +155,7 @@ export function getBurnDisplayDetails(
     syncedAt,
     calculationDate: entry.date,
     sourceName: entry.sourceName ?? null,
-    explanation: `${formatEnergy(rawCalories, units)} synced total - ${formatEnergy(
+    explanation: `${formatEnergy(syncedTotalCalories, units)} synced total - ${formatEnergy(
       interpolated.calories,
       units
     )} interpolated maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
@@ -161,14 +163,14 @@ export function getBurnDisplayDetails(
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
       { label: 'Type', value: burnRecordType(entry) },
       { label: 'Duration', value: burnDuration(entry) },
-      { label: 'Synced total burn', value: formatEnergy(rawCalories, units) },
+      { label: 'Synced total burn', value: formatEnergy(syncedTotalCalories, units) },
       {
         label: 'Maintenance baseline to sync time',
         value: formatEnergy(interpolated.calories, units),
       },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
-      { label: 'Calories above baseline', value: formatEnergy(displayCalories, units) },
+      { label: 'Calories above baseline', value: formatEnergy(offsetCalories, units) },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
       ...syncDetailBreakdown(entry, units),
     ],
@@ -182,4 +184,20 @@ export function getDisplayBurnCalories(
 ): number {
   return getBurnDisplayDetails(entry, maintenanceCalories, 'imperial', calculationTime)
     .displayCalories;
+}
+
+/**
+ * Returns the positive exercise adjustment used by net-calorie and target math.
+ * Synced entries are persisted/displayed as negative offsets, while legacy
+ * synced entries and manual exercise use the older positive burn convention.
+ */
+export function getBurnCalorieAdjustment(
+  entry: BurnEntry,
+  maintenanceCalories: number | null,
+  calculationTime = new Date()
+): number {
+  const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
+  return entry.sourceType?.startsWith('synced_')
+    ? Math.abs(displayCalories)
+    : Math.max(0, displayCalories);
 }

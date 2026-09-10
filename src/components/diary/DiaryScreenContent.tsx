@@ -63,8 +63,8 @@ import {
   summarizeDiaryWeek,
 } from '@/utils/calorieTargets';
 import {
+  getBurnCalorieAdjustment,
   getBurnDisplayDetails,
-  getDisplayBurnCalories,
   type BurnDisplayDetails,
 } from '@/utils/tdeeOffset';
 import { isSyncedBurnChild, orderBurnEntriesWithSyncedChildren } from '@/utils/burnEntries';
@@ -603,7 +603,7 @@ export function DiaryScreenContent() {
           sum +
           (isSyncedBurnChild(entry, burnEntries)
             ? 0
-            : Math.round(getDisplayBurnCalories(entry, maintenanceCalories))),
+            : Math.round(getBurnCalorieAdjustment(entry, maintenanceCalories))),
         0
       ),
     [burnEntries, maintenanceCalories]
@@ -648,7 +648,7 @@ export function DiaryScreenContent() {
             (sum, entry) =>
               entry.date !== day.date || isSyncedBurnChild(entry, weeklyBurnEntries)
                 ? sum
-                : sum + Math.round(getDisplayBurnCalories(entry, maintenance)),
+                : sum + Math.round(getBurnCalorieAdjustment(entry, maintenance)),
             0
           );
           return {

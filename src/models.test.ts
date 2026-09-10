@@ -230,7 +230,13 @@ describe('BurnEntrySchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects non-positive calories burned', () => {
+  it('accepts a negative health calorie offset', () => {
+    expect(BurnEntrySchema.safeParse({ ...validBurnEntry, caloriesBurned: -295 }).success).toBe(
+      true
+    );
+  });
+
+  it('rejects zero calories burned', () => {
     const result = BurnEntrySchema.safeParse({ ...validBurnEntry, caloriesBurned: 0 });
     expect(result.success).toBe(false);
   });

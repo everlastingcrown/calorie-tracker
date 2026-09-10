@@ -193,6 +193,23 @@ describe('historyTrends', () => {
     ]);
   });
 
+  it('treats a negative synced offset as calorie burn in net totals', () => {
+    const syncedOffset = {
+      ...burnEntry('health-connect', '2026-04-07', -125),
+      sourceType: 'synced_active_calories' as const,
+      sourceName: 'Health Connect',
+    };
+
+    const [total] = calculateDailyTotals(
+      [entry('entry-1', 'food-1', '2026-04-07', 100)],
+      foods,
+      [syncedOffset],
+      ['2026-04-07']
+    );
+
+    expect(total).toMatchObject({ consumedCalories: 380, burnedCalories: 125, calories: 255 });
+  });
+
   it('uses Diary intake totals for month cells across empty, partial, full, and burn days', () => {
     const totals = calculateDailyTotals(
       [

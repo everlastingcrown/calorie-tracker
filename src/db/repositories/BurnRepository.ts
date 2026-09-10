@@ -152,7 +152,7 @@ export class BurnRepository {
                     WHEN entry.source_type = 'synced_total_calories' AND entry.date < ? THEN
                       MAX(
                         0,
-                        ROUND(entry.calories_burned) - ROUND(COALESCE(
+                        ABS(ROUND(entry.calories_burned)) - ROUND(COALESCE(
                           (
                             SELECT COALESCE(target.maintenance_calories, target.calories)
                             FROM targets target
@@ -163,6 +163,8 @@ export class BurnRepository {
                           0
                         ))
                       )
+                    WHEN entry.source_type IN ('synced_active_calories', 'synced_total_calories')
+                      THEN ABS(ROUND(entry.calories_burned))
                     ELSE ROUND(entry.calories_burned)
                   END
                 ) AS calories_burned

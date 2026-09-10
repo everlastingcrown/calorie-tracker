@@ -1,7 +1,7 @@
 import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food } from '@/types';
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
-import { getDisplayBurnCalories } from '@/utils/tdeeOffset';
+import { getBurnCalorieAdjustment } from '@/utils/tdeeOffset';
 import { createCsvDialect } from '@/services/export/csvFormatting';
 
 export { dateOffset } from '@/utils/date';
@@ -161,7 +161,7 @@ export function calculateDailyTotals(
       entry.date,
       (burnedTotals.get(entry.date) ?? 0) +
         Math.round(
-          getDisplayBurnCalories(entry, getMaintenanceCalories(entry.date), calculationTime)
+          getBurnCalorieAdjustment(entry, getMaintenanceCalories(entry.date), calculationTime)
         )
     );
   }

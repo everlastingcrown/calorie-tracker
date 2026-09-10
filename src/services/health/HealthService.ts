@@ -14,5 +14,6 @@ export interface IHealthService {
   requestPermissions(): Promise<boolean>;
   disconnect(): Promise<void>;
   getDataOrigins(): Promise<HealthDataOrigin[]>;
+  /** Returns calorie readings as signed diary offsets (burn is negative). */
   getCaloriesBurned(date: string, options?: HealthCaloriesOptions): Promise<HealthReading[]>;
 }

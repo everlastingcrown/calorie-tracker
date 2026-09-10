@@ -68,6 +68,8 @@ describe('CalorieWidget native SQL', () => {
       'views.setTextViewText(R.id.widget_calories, stats.intakeCalories.toString())'
     );
     expect(providerSource).toContain('it + burnCalories.coerceAtLeast(0)');
+    expect(providerSource).toContain('startsWith("synced_")');
+    expect(providerSource).toContain('abs(entry.calories)');
     expect(providerSource).toContain(
       'readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories)'
     );
@@ -84,7 +86,7 @@ describe('CalorieWidget native SQL', () => {
     );
 
     expect(providerSource).toContain('calories = cursor.getDouble(0).roundToInt()');
-    expect(providerSource).toContain('(entry.calories - interpolatedTargetCalories(');
+    expect(providerSource).toContain('(calories - interpolatedTargetCalories(');
     expect(providerSource).toContain(').coerceAtLeast(0)');
     expect(providerSource).toContain(
       'val ratio = ((sync - start).toDouble() / (end - start).toDouble()).coerceIn(0.0, 1.0)'

@@ -99,7 +99,7 @@ describe('AppleHealthService', () => {
     await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
       expect.objectContaining({
         type: 'total_calories',
-        value: 1025,
+        value: -1025,
         date: '2026-04-14',
         source: 'Apple Health',
         endAt: '2026-04-14T12:00:00.000Z',
@@ -131,7 +131,7 @@ describe('AppleHealthService', () => {
     ).resolves.toEqual([
       expect.objectContaining({
         type: 'active_calories',
-        value: 250,
+        value: -250,
         source: 'Fitness App via Apple Health',
       }),
     ]);

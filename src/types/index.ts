@@ -132,6 +132,7 @@ export interface Target {
 
 export interface HealthReading {
   type: 'active_calories' | 'resting_calories' | 'total_calories' | 'steps';
+  /** Calorie readings are signed diary offsets; step readings remain unsigned counts. */
   value: number;
   date: string; // YYYY-MM-DD
   source: string;

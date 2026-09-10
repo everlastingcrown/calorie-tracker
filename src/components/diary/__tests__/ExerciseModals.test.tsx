@@ -87,6 +87,26 @@ describe('ExerciseModals', () => {
     `);
   });
 
+  it.each([
+    ['Health Connect', 'Fitbit via Health Connect'],
+    ['Apple Health', 'Fitness App via Apple Health'],
+  ])('displays a negative %s exercise offset', (provider, sourceName) => {
+    const entry: BurnEntry = {
+      id: 'health-negative-2026-08-25',
+      name: provider + ' active calories',
+      date: '2026-08-25',
+      durationMinutes: 45,
+      caloriesBurned: -320,
+      createdAt: '2026-08-25T08:00:00.000Z',
+      sourceType: 'synced_active_calories',
+      sourceName,
+    };
+
+    expect(collectText(renderExerciseDetails(entry))).toEqual(
+      expect.arrayContaining([provider + ' · Active calories', '-320 kcal'])
+    );
+  });
+
   it('shows the finalized TDEE calculation for prior-day synced-total entries', () => {
     const entry: BurnEntry = {
       id: 'health-google-fit-2026-08-25',
