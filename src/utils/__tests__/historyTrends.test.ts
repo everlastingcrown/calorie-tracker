@@ -319,12 +319,11 @@ describe('historyTrends', () => {
     ).toBe(2);
   });
 
-  it('summarizes averages, logged days, totals, and streak', () => {
+  it('summarizes a period with no empty days', () => {
     const summary = summarizePeriod(
       [
-        { date: '2026-04-06', calories: 0 },
-        { date: '2026-04-07', calories: 1500 },
-        { date: '2026-04-08', calories: 2100 },
+        { date: '2026-04-07', calories: 1500, hasFoodEntries: true },
+        { date: '2026-04-08', calories: 2100, hasFoodEntries: true },
       ],
       2200
     );
@@ -337,17 +336,56 @@ describe('historyTrends', () => {
     });
   });
 
-  it('ignores empty days and clamps a negative logged-day average to zero', () => {
+  it('excludes an empty day from the period average and total', () => {
+    const summary = summarizePeriod(
+      [
+        { date: '2026-04-06', calories: -500, hasFoodEntries: false },
+        { date: '2026-04-07', calories: 1500, hasFoodEntries: true },
+        { date: '2026-04-08', calories: 2100, hasFoodEntries: true },
+      ],
+      2200
+    );
+
+    expect(summary).toMatchObject({ averageCalories: 1800, loggedDays: 2, totalCalories: 3600 });
+  });
+
+  it('returns zero summary calories when every day is empty', () => {
+    const summary = summarizePeriod(
+      [
+        { date: '2026-04-06', calories: 0, hasFoodEntries: false },
+        { date: '2026-04-07', calories: -500, hasFoodEntries: false },
+      ],
+      2200
+    );
+
+    expect(summary).toMatchObject({ averageCalories: 0, loggedDays: 0, totalCalories: 0 });
+  });
+
+  it('summarizes logged days across a target change without counting empty days', () => {
+    const totals = calculateDailyTotalsFromAggregates(
+      [
+        { date: '2026-04-07', calories: 1800, protein: 0, carbs: 0, fat: 0 },
+        { date: '2026-04-09', calories: 2200, protein: 0, carbs: 0, fat: 0 },
+      ],
+      [{ date: '2026-04-08', caloriesBurned: 400 }],
+      ['2026-04-07', '2026-04-08', '2026-04-09']
+    );
+    const targets = getExerciseAdjustedTargets(totals, (date) =>
+      date < '2026-04-09' ? 2000 : 2100
+    );
+
+    expect(targets.map((target) => target.calories)).toEqual([2000, 2400, 2100]);
+    expect(summarizePeriod(totals, 2100)).toMatchObject({
+      averageCalories: 2000,
+      loggedDays: 2,
+      totalCalories: 4000,
+    });
+  });
+
+  it('clamps a negative logged-day average to zero', () => {
     expect(
-      summarizePeriod(
-        [
-          { date: '2026-04-06', calories: -500, hasFoodEntries: false },
-          { date: '2026-04-07', calories: -100, hasFoodEntries: true },
-          { date: '2026-04-08', calories: 0, hasFoodEntries: false },
-        ],
-        null
-      )
-    ).toMatchObject({ averageCalories: 0, loggedDays: 1 });
+      summarizePeriod([{ date: '2026-04-07', calories: -100, hasFoodEntries: true }], null)
+    ).toMatchObject({ averageCalories: 0, loggedDays: 1, totalCalories: -100 });
   });
 
   it('exports daily totals as spreadsheet-compatible CSV', () => {
