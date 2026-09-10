@@ -15,7 +15,7 @@ describe('iOS simulator workflow contract', () => {
     expect(contract.expoVersion).toBe(require('../../package.json').dependencies.expo.slice(1));
     expect(contract).toMatchObject({ supportsDevice: true, supportsOutput: false });
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
-    expect(workflow).toContain('Build unsigned simulator archive');
+    expect(workflow).toContain('Build locally signed simulator archive');
     expect(workflow).not.toContain('npx expo run:ios');
   });
 
@@ -36,12 +36,26 @@ describe('iOS simulator workflow contract', () => {
     expect(workflow).not.toMatch(/^  pull_request:/m);
   });
 
-  it('invalidates old caches and keeps the downloadable app unsigned', () => {
+  it('uses Xcode local signing so HealthKit is entitled without post-build re-signing', () => {
     expect(workflow).toContain('ios-prebuild-v2-');
-    expect(workflow).toContain('ios-sim-archive-v4-');
+    expect(workflow).toContain('ios-sim-archive-v5-');
     expect(workflow).toContain('Verify generated HealthKit entitlement');
-    expect(workflow).toContain('CODE_SIGNING_ALLOWED=NO');
+    expect(workflow).toContain(
+      'CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=-'
+    );
+    expect(workflow).not.toContain('CODE_SIGNING_ALLOWED=NO');
     expect(workflow).not.toContain('codesign --force --sign -');
-    expect(workflow).not.toContain('codesign -d --entitlements');
+    expect(workflow).toContain('codesign -d --entitlements :- "$app"');
+    expect(workflow).toContain('Built app is missing com.apple.developer.healthkit=true');
+  });
+
+  it('installs and keeps the signed app alive on a compatible simulator runner', () => {
+    expect(workflow).toContain('Smoke-test signed simulator app launch');
+    expect(workflow).toContain('xcrun simctl install "$device" "$app"');
+    expect(workflow).toContain('xcrun simctl launch "$device" "$IOS_BUNDLE_IDENTIFIER"');
+    expect(workflow).toContain('kill -0 "$app_pid"');
+    expect(workflow.indexOf('Smoke-test signed simulator app launch')).toBeLessThan(
+      workflow.indexOf('Upload simulator app')
+    );
   });
 });
