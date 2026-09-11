@@ -203,7 +203,8 @@ function TrendLineChart({
               formatEnergy(point.calories, units),
               targetPointByDate.has(point.date)
                 ? formatEnergy(targetPointByDate.get(point.date)?.calories ?? 0, units)
-                : null
+                : null,
+              point.hasFoodEntries !== false
             )}
             accessibilityState={{ selected: selectedDate === point.date }}
             className="absolute h-6 w-6 items-center justify-center"
@@ -237,7 +238,8 @@ function TrendLineChart({
               {getTrendPointComparisonLabel(
                 formatShortDate(selectedPoint.date),
                 formatEnergy(selectedPoint.calories, units),
-                selectedTarget ? formatEnergy(selectedTarget.calories, units) : null
+                selectedTarget ? formatEnergy(selectedTarget.calories, units) : null,
+                selectedPoint.hasFoodEntries !== false
               )}
             </Text>
           </View>

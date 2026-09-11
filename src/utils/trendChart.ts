@@ -75,19 +75,28 @@ export function getTrendChartPoints(
   return { minCalories, maxCalories, points, targetPoints };
 }
 
-export function getTrendPointLabel(dateLabel: string, energyLabel: string): string {
-  return `${dateLabel} · ${energyLabel}`;
+export function getTrendPointLabel(
+  dateLabel: string,
+  energyLabel: string,
+  hasFoodEntries = true
+): string {
+  return `${dateLabel} · ${hasFoodEntries ? energyLabel : 'No entries'}`;
 }
 
 export function getTrendPointComparisonLabel(
   dateLabel: string,
   actualEnergyLabel: string,
-  targetEnergyLabel: string | null
+  targetEnergyLabel: string | null,
+  hasFoodEntries = true
 ): string {
-  const actualLabel = `Your calories ${actualEnergyLabel}`;
+  const actualLabel = getTrendPointLabel(
+    dateLabel,
+    `Your calories ${actualEnergyLabel}`,
+    hasFoodEntries
+  );
   return targetEnergyLabel === null
-    ? `${dateLabel} · ${actualLabel}`
-    : `${dateLabel} · ${actualLabel} · Calorie target ${targetEnergyLabel}`;
+    ? actualLabel
+    : `${actualLabel} · Calorie target ${targetEnergyLabel}`;
 }
 
 export function getTrendChartSegments(
