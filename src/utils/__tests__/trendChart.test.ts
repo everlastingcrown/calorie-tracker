@@ -149,10 +149,18 @@ describe('trendChart', () => {
     ]);
   });
 
-  it('builds the exact-value label used by dot tooltips', () => {
+  it('builds the exact-value label used by logged-day dot tooltips', () => {
     expect(getTrendPointLabel('Apr 2', '1,842 kcal')).toBe('Apr 2 · 1,842 kcal');
-    expect(getTrendPointComparisonLabel('Apr 2', '1,842 kcal', '2,100 kcal')).toBe(
+    expect(getTrendPointLabel('Apr 2', '0 kcal', true)).toBe('Apr 2 · 0 kcal');
+    expect(getTrendPointComparisonLabel('Apr 2', '1,842 kcal', '2,100 kcal', true)).toBe(
       'Apr 2 · Your calories 1,842 kcal · Calorie target 2,100 kcal'
+    );
+  });
+
+  it('makes empty-day dot tooltips explicit instead of showing zero calories', () => {
+    expect(getTrendPointLabel('Apr 2', '0 kcal', false)).toBe('Apr 2 · No entries');
+    expect(getTrendPointComparisonLabel('Apr 2', '0 kcal', '2,100 kcal', false)).toBe(
+      'Apr 2 · No entries · Calorie target 2,100 kcal'
     );
   });
 

@@ -53,6 +53,11 @@ test.describe('History trend chart', () => {
     await expect(page.getByTestId('history-trend-segment').first()).toBeVisible();
     await expect(page.getByTestId('history-trend-target-segment').first()).toBeVisible();
 
+    const emptyDayDot = page.getByRole('button', { name: /No entries/ }).first();
+    await emptyDayDot.click();
+    await expect(page.getByTestId('history-trend-tooltip')).toContainText('No entries');
+    await expect(page.getByTestId('history-trend-tooltip')).not.toContainText('Your calories 0');
+
     const todayDot = page.getByRole('button', {
       name: /Your calories 600 kcal · Calorie target 700 kcal/,
     });
