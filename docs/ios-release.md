@@ -12,6 +12,32 @@ manual/tag-only. Its pull-request dry-run trigger remains commented out until th
 public, so PRs do not currently build an iOS candidate. Apple does not accept the dry job's ad-hoc
 signed artifacts; App Store Connect validation remains in the protected manual/tag job.
 
+## Proposed iOS v1 feature scope
+
+This scope is pending CEO/board confirmation on [FIT-1372](/FIT/issues/FIT-1372). Do not upload the
+first TestFlight build until that confirmation is recorded.
+
+| Feature                     | iOS v1 choice      | Delivery consequence                                                                                                                                                                    |
+| --------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apple Health                | **Ship on iOS v1** | [FIT-1368](/FIT/issues/FIT-1368) delivered read-only active/basal calorie import and the iOS integration UI. The production-signed physical-device smoke below remains a release gate.  |
+| Google Drive backup         | **Hide on iOS v1** | Google Drive controls and auto-sync remain Android-only. [FIT-1370](/FIT/issues/FIT-1370) instead delivered the board-directed native iCloud backup path for iOS.                       |
+| Large branded food database | **Ship on iOS v1** | [FIT-1369](/FIT/issues/FIT-1369) delivered bounded-memory native checksum, decompression, and streamed ingestion on iOS. Device installation/cancellation smoke remains a release gate. |
+
+This is a launch-scope decision, not a claim that device verification is complete. Apple Health,
+iCloud backup/restore, and a representative large branded database must pass the signed physical
+device checklist before TestFlight upload. If any gate fails, stop the candidate and fix or return
+to the board for an explicit scope change; do not silently expose a partially working feature.
+
+### First TestFlight release notes
+
+Use the following user-facing copy for the first iOS TestFlight build:
+
+> Calorie Tracker for iPhone keeps calorie logging local-first and available offline. This first
+> test build adds optional Apple Health calorie-burn import, private iCloud backup and restore, and
+> downloadable branded food databases. Google Drive backup remains available on Android; iPhone
+> uses iCloud instead. Please report problems connecting Apple Health, restoring an iCloud backup,
+> or installing a branded database through TestFlight feedback.
+
 ## GitHub environment and secrets
 
 Create a protected GitHub Environment named `app-store-connect`. Under **Deployment branches and
