@@ -1,5 +1,6 @@
 import type { IHealthService } from './HealthService';
 import type { HealthCaloriesOptions, HealthDataOrigin } from './HealthService';
+import { calorieOffset } from './calorieOffset';
 import type { HealthReading, HealthSyncDetail } from '@/types';
 
 const CALORIE_PERMISSIONS = [
@@ -115,10 +116,6 @@ function recordTime(value: string | undefined): number | null {
 function recordCalories(record: CalorieRecord): number {
   const calories = record.energy?.inKilocalories;
   return typeof calories === 'number' && Number.isFinite(calories) ? calories : 0;
-}
-
-function calorieOffset(caloriesBurned: number): number {
-  return -Math.abs(caloriesBurned);
 }
 
 function recordSortTime(record: CalorieRecord): number {

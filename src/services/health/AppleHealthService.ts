@@ -1,5 +1,6 @@
 import type { IHealthService } from './HealthService';
 import type { HealthCaloriesOptions, HealthDataOrigin } from './HealthService';
+import { calorieOffset } from './calorieOffset';
 import type { HealthReading, HealthSyncDetail } from '@/types';
 
 const ACTIVE_ENERGY = 'HKQuantityTypeIdentifierActiveEnergyBurned' as const;
@@ -73,10 +74,6 @@ function sumCalories(samples: readonly HealthKitSample[]): number {
     (total, sample) => total + (Number.isFinite(sample.quantity) ? sample.quantity : 0),
     0
   );
-}
-
-function calorieOffset(caloriesBurned: number): number {
-  return -Math.abs(caloriesBurned);
 }
 
 function latestSampleEnd(samples: readonly HealthKitSample[]): string | null {
