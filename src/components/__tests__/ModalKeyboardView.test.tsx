@@ -43,6 +43,14 @@ describe('getModalKeyboardBehavior', () => {
     });
   });
 
+  it('reserves the bottom safe area so modal actions do not sit behind the home indicator', () => {
+    expect(
+      StyleSheet.flatten(getModalKeyboardContainerStyle({ top: 0, bottom: 34, left: 0, right: 0 }))
+    ).toMatchObject({
+      paddingBottom: 34,
+    });
+  });
+
   it('bounds scrollable modal sheets to the keyboard-adjusted container', () => {
     expect(StyleSheet.flatten(modalKeyboardSheetStyle)).toMatchObject({
       maxHeight: '100%',

@@ -171,6 +171,7 @@ test.describe('Diary library foods', () => {
   test('shows every stored serving description and resets its quantity to one', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'calorie-tracker:foods',
@@ -250,6 +251,16 @@ test.describe('Diary library foods', () => {
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'High food data quality' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('1');
+
+    const detailScroll = page.getByTestId('library-food-detail-scroll');
+    await expect(detailScroll).toBeVisible();
+    await expect
+      .poll(() => detailScroll.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
+    await page
+      .getByRole('button', { name: /add selected food to diary/i })
+      .scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
 
     await page.getByRole('button', { name: /library food unit 1 bar regular, high/i }).click();
     await expect(

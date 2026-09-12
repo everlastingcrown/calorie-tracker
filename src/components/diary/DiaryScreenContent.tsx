@@ -4107,7 +4107,12 @@ export function DiaryScreenContent() {
               </>
             )}
             {selectedLibraryFood ? (
-              <>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                style={modalKeyboardSheetStyle}
+                testID="library-food-detail-scroll"
+              >
                 <View className="flex-row items-center mb-4">
                   <TouchableOpacity
                     onPress={() => setSelectedLibraryFood(null)}
@@ -4255,7 +4260,7 @@ export function DiaryScreenContent() {
                 >
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
-              </>
+              </ScrollView>
             ) : (
               <View className="flex-1 min-h-0">
                 <ScrollView
