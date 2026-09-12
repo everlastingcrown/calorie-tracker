@@ -203,13 +203,14 @@ export const CALORIE_TARGET_GUARDRAILS = {
   minimumAge: 18,
   derivationSampleMinimumAge: 19,
   maximumAge: 78,
-  minimumWeightKg: 25,
-  maximumWeightKg: 454,
+  minimumWeightKg: 30,
+  maximumWeightKg: 300,
   minimumHeightCm: 91.44,
   maximumHeightCm: 274.32,
   minimumBmiForWeightLoss: 18.5,
-  weeklyWeightChangeRatio: 0.01,
-  maximumLossRateKgPerWeek: 2 / 2.2046226218,
+  maximumDailyDeficit: 1000,
+  maximumDailySurplus: 500,
+  maximumLossRateKgPerWeek: (1000 * 7) / 7700,
   maximumGainRateKgPerWeek: (500 * 7) / 7700,
   minimumTargetCalories: 1000,
 } as const;
@@ -235,17 +236,23 @@ export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
 };
 
 /**
- * Caps weekly change at 1% of current body weight. Loss keeps the former 2 lb/week
- * ceiling as a floor, while gain never exceeds the former 500 kcal/day ceiling.
+ * Returns static weekly change ceilings derived from the reviewed daily calorie bounds.
+ * The limit deliberately does not scale with body weight, so outlier inputs cannot
+ * compound into an unsafe adjustment.
  */
 export function getMaximumWeightChangeRateKgPerWeek(
-  weightKg: number,
   goal: Exclude<TargetCalculatorGoal, 'maintain'>
 ): number {
-  const proportionalRate = weightKg * CALORIE_TARGET_GUARDRAILS.weeklyWeightChangeRatio;
   return goal === 'lose'
-    ? Math.max(CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek, proportionalRate)
-    : Math.min(CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek, proportionalRate);
+    ? CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek
+    : CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek;
+}
+
+export function clampTargetCalculatorWeightKg(weightKg: number): number {
+  return Math.min(
+    CALORIE_TARGET_GUARDRAILS.maximumWeightKg,
+    Math.max(CALORIE_TARGET_GUARDRAILS.minimumWeightKg, weightKg)
+  );
 }
 
 export function poundsToKg(pounds: number): number {
@@ -258,8 +265,8 @@ export function inchesToCm(inches: number): number {
 
 export type BodyMeasurementSystem = 'metric' | 'imperial';
 
-function kgToRoundedPounds(kilograms: number): number {
-  return Math.round(kilograms * 2.2046226218);
+function kgToDisplayPounds(kilograms: number): number {
+  return Number((kilograms * 2.2046226218).toFixed(2));
 }
 
 function cmToFeetAndInches(centimeters: number): string {
@@ -273,18 +280,17 @@ function formatRate(value: number): string {
 
 export function calorieTargetMeasurementCopy(
   measurementSystem: BodyMeasurementSystem,
-  goal: Exclude<TargetCalculatorGoal, 'maintain'>,
-  weightKg: number
+  goal: Exclude<TargetCalculatorGoal, 'maintain'>
 ): {
   anthropometricRange: string;
   gradualRateLimit: string;
   adjustmentEstimate: string;
 } {
-  const maximumRateKg = getMaximumWeightChangeRateKgPerWeek(weightKg, goal);
+  const maximumRateKg = getMaximumWeightChangeRateKgPerWeek(goal);
 
   if (measurementSystem === 'imperial') {
     return {
-      anthropometricRange: `a weight from ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.minimumWeightKg)} to ${kgToRoundedPounds(CALORIE_TARGET_GUARDRAILS.maximumWeightKg)} lb and a height from ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.minimumHeightCm)} to ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.maximumHeightCm)}`,
+      anthropometricRange: `a weight from ${kgToDisplayPounds(CALORIE_TARGET_GUARDRAILS.minimumWeightKg)} to ${kgToDisplayPounds(CALORIE_TARGET_GUARDRAILS.maximumWeightKg)} lb and a height from ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.minimumHeightCm)} to ${cmToFeetAndInches(CALORIE_TARGET_GUARDRAILS.maximumHeightCm)}`,
       gradualRateLimit: `${formatRate(maximumRateKg * 2.2046226218)} lb`,
       adjustmentEstimate: '3,500 kcal/lb',
     };
@@ -316,7 +322,11 @@ export function calculateTargetCalories(input: TargetCalculatorInput): TargetCal
       : input.targetWeightKg > input.weightKg
         ? 'gain'
         : 'maintain';
-  const dailyRateAdjustment = (input.rateKgPerWeek * 7700) / 7;
+  const requestedDailyAdjustment = (input.rateKgPerWeek * 7700) / 7;
+  const dailyRateAdjustment =
+    direction === 'lose'
+      ? Math.min(requestedDailyAdjustment, CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit)
+      : Math.min(requestedDailyAdjustment, CALORIE_TARGET_GUARDRAILS.maximumDailySurplus);
   const dailyAdjustment =
     direction === 'maintain'
       ? 0
@@ -390,7 +400,7 @@ export function calculateSafeGoalTargetCalories(
   }
 
   if (input.goal !== 'maintain') {
-    const maximumRate = getMaximumWeightChangeRateKgPerWeek(input.weightKg, input.goal);
+    const maximumRate = getMaximumWeightChangeRateKgPerWeek(input.goal);
     if (
       input.rateKgPerWeek === undefined ||
       input.rateKgPerWeek <= 0 ||
