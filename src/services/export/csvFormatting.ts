@@ -9,7 +9,11 @@ export function createCsvDialect(locale?: string): CsvDialect {
     useGrouping: false,
   });
   const decimalSeparator =
-    numberFormatter.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
+    typeof numberFormatter.formatToParts === 'function'
+      ? (numberFormatter.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.')
+      : numberFormatter.format(1.1).includes(',')
+        ? ','
+        : '.';
   const delimiter = decimalSeparator === ',' ? ';' : ',';
 
   return {
