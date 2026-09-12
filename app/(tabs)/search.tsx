@@ -1123,7 +1123,13 @@ export default function SearchScreen() {
             activeOpacity={1}
             onPress={() => setQuickAddFood(null)}
           />
-          <View className="bg-white dark:bg-gray-800 rounded-t-3xl px-5 pt-4 pb-10">
+          <ScrollView
+            className="bg-white dark:bg-gray-800 rounded-t-3xl"
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
+            keyboardShouldPersistTaps="handled"
+            style={modalKeyboardSheetStyle}
+            testID="quick-add-food-scroll"
+          >
             <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
             <FoodNameText
               name={quickAddFood?.name ?? ''}
@@ -1249,7 +1255,7 @@ export default function SearchScreen() {
             <TouchableOpacity onPress={() => setQuickAddFood(null)} className="py-3 items-center">
               <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         </ModalKeyboardView>
       </Modal>
     </SafeAreaView>

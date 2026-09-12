@@ -59,7 +59,12 @@ export function getAndroidModalKeyboardHeight(event: KeyboardEvent): number {
 }
 
 export function getModalKeyboardContainerStyle(insets: EdgeInsets) {
-  return [styles.container, insets.top > 0 ? { paddingTop: insets.top } : null];
+  return [
+    styles.container,
+    insets.top > 0 || insets.bottom > 0
+      ? { paddingTop: insets.top, paddingBottom: insets.bottom }
+      : null,
+  ];
 }
 
 type AndroidModalKeyboardViewProps = PropsWithChildren<{
