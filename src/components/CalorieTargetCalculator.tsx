@@ -12,6 +12,7 @@ import {
   calculateSafeGoalTargetCalories,
   calorieTargetMeasurementCopy,
   CALORIE_TARGET_GUARDRAILS,
+  clampTargetCalculatorWeightKg,
   inchesToCm,
   poundsToKg,
   type TargetCalculatorActivity,
@@ -90,12 +91,6 @@ export function CalorieTargetCalculator({
   const measurements = usesMetricBodyUnits ? draft.metric : draft.imperial;
   const { weight, heightCm, heightFt, heightIn, weeklyRate } = measurements;
   const { age, sex, activity, goal } = draft;
-  const parsedDraftWeight = parsePositiveNumber(weight);
-  const currentWeightKg = parsedDraftWeight
-    ? usesMetricBodyUnits
-      ? parsedDraftWeight
-      : poundsToKg(parsedDraftWeight)
-    : CALORIE_TARGET_GUARDRAILS.minimumWeightKg;
   const [result, setResult] = useState<TargetCalculatorResult | null>(null);
   const [disclaimerVisible, setDisclaimerVisible] = useState(false);
 
@@ -168,42 +163,74 @@ export function CalorieTargetCalculator({
       return;
     }
 
-    const calculation = calculateSafeGoalTargetCalories({
-      weightKg: usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight),
-      heightCm: calculatedHeightCm,
-      age: parsedAge,
-      sex,
-      activity,
-      goal,
-      rateKgPerWeek:
-        goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
-    });
-    if (!calculation.result) {
-      const measurementCopy = calorieTargetMeasurementCopy(
-        measurementSystem,
-        goal === 'gain' ? 'gain' : 'lose',
-        usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight)
+    const weightKg = usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight);
+    const calculateWithWeight = (supportedWeightKg: number) => {
+      const calculation = calculateSafeGoalTargetCalories({
+        weightKg: supportedWeightKg,
+        heightCm: calculatedHeightCm,
+        age: parsedAge,
+        sex,
+        activity,
+        goal,
+        rateKgPerWeek:
+          goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
+      });
+      if (!calculation.result) {
+        const measurementCopy = calorieTargetMeasurementCopy(
+          measurementSystem,
+          goal === 'gain' ? 'gain' : 'lose'
+        );
+        const message =
+          calculation.error === 'rate_out_of_range'
+            ? `Enter a gradual weekly rate of up to ${measurementCopy.gradualRateLimit}.`
+            : calculation.error === 'age_out_of_range'
+              ? `This calculator only applies to adults ages ${CALORIE_TARGET_GUARDRAILS.minimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}. Mifflin-St Jeor was derived from ages ${CALORIE_TARGET_GUARDRAILS.derivationSampleMinimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}; ask a qualified healthcare professional for guidance outside this range.`
+              : calculation.error === 'anthropometric_out_of_range'
+                ? `Enter ${measurementCopy.anthropometricRange}, or ask a qualified healthcare professional for guidance.`
+                : calculation.error === 'weight_loss_below_healthy_bmi'
+                  ? 'A weight-loss target is not shown when BMI is below 18.5. Ask a qualified healthcare professional for individualized guidance.'
+                  : calculation.error === 'target_below_minimum'
+                    ? `These inputs produce an estimate below ${CALORIE_TARGET_GUARDRAILS.minimumTargetCalories} kcal/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
+                    : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
+        Alert.alert('Unable to calculate a safe estimate', message);
+        clearResult();
+        return;
+      }
+
+      const nextResult = calculation.result;
+      setResult(nextResult);
+      onResultChange?.(nextResult);
+    };
+
+    if (
+      weightKg < CALORIE_TARGET_GUARDRAILS.minimumWeightKg ||
+      weightKg > CALORIE_TARGET_GUARDRAILS.maximumWeightKg
+    ) {
+      const clampedWeightKg = clampTargetCalculatorWeightKg(weightKg);
+      const clampedDisplayWeight = usesMetricBodyUnits
+        ? clampedWeightKg.toString()
+        : Number((clampedWeightKg * 2.2046226218).toFixed(2)).toString();
+      const supportedRange = usesMetricBodyUnits
+        ? `${CALORIE_TARGET_GUARDRAILS.minimumWeightKg}–${CALORIE_TARGET_GUARDRAILS.maximumWeightKg} kg`
+        : `${Number((CALORIE_TARGET_GUARDRAILS.minimumWeightKg * 2.2046226218).toFixed(2))}–${Number((CALORIE_TARGET_GUARDRAILS.maximumWeightKg * 2.2046226218).toFixed(2))} lb`;
+      Alert.alert(
+        'Weight outside supported range',
+        `This calculator supports weights from ${supportedRange}. Clamp to ${clampedDisplayWeight} ${usesMetricBodyUnits ? 'kg' : 'lb'} and calculate, or cancel.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: `Clamp to ${clampedDisplayWeight} ${usesMetricBodyUnits ? 'kg' : 'lb'}`,
+            onPress: () => {
+              updateInput('weight', clampedDisplayWeight);
+              calculateWithWeight(clampedWeightKg);
+            },
+          },
+        ]
       );
-      const message =
-        calculation.error === 'rate_out_of_range'
-          ? `Enter a gradual weekly rate of up to ${measurementCopy.gradualRateLimit}.`
-          : calculation.error === 'age_out_of_range'
-            ? `This calculator only applies to adults ages ${CALORIE_TARGET_GUARDRAILS.minimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}. Mifflin-St Jeor was derived from ages ${CALORIE_TARGET_GUARDRAILS.derivationSampleMinimumAge}–${CALORIE_TARGET_GUARDRAILS.maximumAge}; ask a qualified healthcare professional for guidance outside this range.`
-            : calculation.error === 'anthropometric_out_of_range'
-              ? `Enter ${measurementCopy.anthropometricRange}, or ask a qualified healthcare professional for guidance.`
-              : calculation.error === 'weight_loss_below_healthy_bmi'
-                ? 'A weight-loss target is not shown when BMI is below 18.5. Ask a qualified healthcare professional for individualized guidance.'
-                : calculation.error === 'target_below_minimum'
-                  ? `These inputs produce an estimate below ${CALORIE_TARGET_GUARDRAILS.minimumTargetCalories} kcal/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
-                  : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
-      Alert.alert('Unable to calculate a safe estimate', message);
-      clearResult();
       return;
     }
 
-    const nextResult = calculation.result;
-    setResult(nextResult);
-    onResultChange?.(nextResult);
+    calculateWithWeight(weightKg);
   }
 
   return (
@@ -412,20 +439,13 @@ export function CalorieTargetCalculator({
             accessibilityLabel="Calculator weekly rate input"
           />
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            Gradual limit:{' '}
-            {
-              calorieTargetMeasurementCopy(measurementSystem, goal, currentWeightKg)
-                .gradualRateLimit
-            }{' '}
+            Gradual limit: {calorieTargetMeasurementCopy(measurementSystem, goal).gradualRateLimit}{' '}
             per week.
           </Text>
           <Text className="text-xs mt-1" style={{ color: mutedColor }}>
             The adjustment uses a static{' '}
-            {
-              calorieTargetMeasurementCopy(measurementSystem, goal, currentWeightKg)
-                .adjustmentEstimate
-            }{' '}
-            estimate, not a long-term weight forecast.
+            {calorieTargetMeasurementCopy(measurementSystem, goal).adjustmentEstimate} estimate, not
+            a long-term weight forecast.
           </Text>
         </View>
       ) : null}
@@ -462,8 +482,7 @@ export function CalorieTargetCalculator({
               {
                 calorieTargetMeasurementCopy(
                   measurementSystem,
-                  result.direction === 'gain' ? 'gain' : 'lose',
-                  currentWeightKg
+                  result.direction === 'gain' ? 'gain' : 'lose'
                 ).adjustmentEstimate
               }{' '}
               adjustment is a static short-term estimate, not a long-term weight forecast.

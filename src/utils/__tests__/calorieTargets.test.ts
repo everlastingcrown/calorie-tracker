@@ -6,6 +6,7 @@ import {
   calculateTargetCalories,
   ACTIVITY_MULTIPLIERS,
   CALORIE_TARGET_GUARDRAILS,
+  clampTargetCalculatorWeightKg,
   getCalorieTargetBarSegments,
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
@@ -18,13 +19,14 @@ import {
 
 describe('calorie target utilities', () => {
   it('formats calculator limits in the selected body measurement system', () => {
-    expect(calorieTargetMeasurementCopy('metric', 'lose', 80)).toEqual({
-      anthropometricRange: 'a weight from 25 to 454 kg and a height from 91.44 to 274.32 cm',
+    expect(calorieTargetMeasurementCopy('metric', 'lose')).toEqual({
+      anthropometricRange: 'a weight from 30 to 300 kg and a height from 91.44 to 274.32 cm',
       gradualRateLimit: '0.91 kg',
       adjustmentEstimate: '7,700 kcal/kg',
     });
-    expect(calorieTargetMeasurementCopy('imperial', 'gain', 80)).toEqual({
-      anthropometricRange: 'a weight from 55 to 1001 lb and a height from 3 ft 0 in to 9 ft 0 in',
+    expect(calorieTargetMeasurementCopy('imperial', 'gain')).toEqual({
+      anthropometricRange:
+        'a weight from 66.14 to 661.39 lb and a height from 3 ft 0 in to 9 ft 0 in',
       gradualRateLimit: '1 lb',
       adjustmentEstimate: '3,500 kcal/lb',
     });
@@ -38,11 +40,15 @@ describe('calorie target utilities', () => {
     });
   });
 
-  it('scales weekly loss and gain caps to current body weight', () => {
-    expect(getMaximumWeightChangeRateKgPerWeek(80, 'lose')).toBeCloseTo(2 / 2.2046226218);
-    expect(getMaximumWeightChangeRateKgPerWeek(120, 'lose')).toBe(1.2);
-    expect(getMaximumWeightChangeRateKgPerWeek(40, 'gain')).toBe(0.4);
-    expect(getMaximumWeightChangeRateKgPerWeek(80, 'gain')).toBeCloseTo((500 * 7) / 7700);
+  it('uses static loss and gain caps independent of body weight', () => {
+    expect(getMaximumWeightChangeRateKgPerWeek('lose')).toBeCloseTo((1000 * 7) / 7700);
+    expect(getMaximumWeightChangeRateKgPerWeek('gain')).toBeCloseTo((500 * 7) / 7700);
+  });
+
+  it('clamps outlier weights to the supported 30–300 kg range', () => {
+    expect(clampTargetCalculatorWeightKg(20)).toBe(30);
+    expect(clampTargetCalculatorWeightKg(80)).toBe(80);
+    expect(clampTargetCalculatorWeightKg(400)).toBe(300);
   });
 
   describe('getCalorieTargetBarSegments', () => {
@@ -235,6 +241,47 @@ describe('calorie target utilities', () => {
       ).toBe(275);
     });
 
+    it.each([20, 150, 400])(
+      'keeps clamped %i kg loss and gain results within the static daily bounds',
+      (enteredWeightKg) => {
+        const weightKg = clampTargetCalculatorWeightKg(enteredWeightKg);
+        const base = {
+          weightKg,
+          heightCm: 180,
+          age: 35,
+          sex: 'male' as const,
+          activity: 'moderate' as const,
+          rateKgPerWeek: 10,
+        };
+
+        expect(
+          calculateTargetCalories({ ...base, targetWeightKg: weightKg - 1 }).dailyAdjustment
+        ).toBe(-CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit);
+        expect(
+          calculateTargetCalories({ ...base, targetWeightKg: weightKg + 1 }).dailyAdjustment
+        ).toBe(CALORIE_TARGET_GUARDRAILS.maximumDailySurplus);
+      }
+    );
+
+    it('preserves selected rates below the static daily bounds', () => {
+      const base = {
+        weightKg: 150,
+        heightCm: 180,
+        age: 35,
+        sex: 'male' as const,
+        activity: 'moderate' as const,
+      };
+
+      expect(
+        calculateTargetCalories({ ...base, targetWeightKg: 149, rateKgPerWeek: 0.5 })
+          .dailyAdjustment
+      ).toBe(-550);
+      expect(
+        calculateTargetCalories({ ...base, targetWeightKg: 151, rateKgPerWeek: 0.25 })
+          .dailyAdjustment
+      ).toBe(275);
+    });
+
     it('supports imperial input conversions', () => {
       expect(Math.round(poundsToKg(180))).toBe(82);
       expect(inchesToCm(70)).toBe(177.8);
@@ -255,7 +302,7 @@ describe('calorie target utilities', () => {
         targetCalories: 2720,
       });
       expect(calculateGoalTargetCalories({ ...input, goal: 'lose' }).targetCalories).toBe(2170);
-      expect(calculateGoalTargetCalories({ ...input, goal: 'gain' }).targetCalories).toBe(3270);
+      expect(calculateGoalTargetCalories({ ...input, goal: 'gain' }).targetCalories).toBe(3220);
       expect(
         calculateGoalTargetCalories({ ...input, goal: 'lose', rateKgPerWeek: 0.25 }).targetCalories
       ).toBe(2445);
@@ -302,10 +349,10 @@ describe('calorie target utilities', () => {
       };
 
       expect(
-        calculateSafeGoalTargetCalories({ ...base, weightKg: 25, heightCm: 180 }).error
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 30, heightCm: 180 }).error
       ).toBeNull();
       expect(
-        calculateSafeGoalTargetCalories({ ...base, weightKg: 454, heightCm: 180 }).error
+        calculateSafeGoalTargetCalories({ ...base, weightKg: 300, heightCm: 180 }).error
       ).toBeNull();
       expect(
         calculateSafeGoalTargetCalories({ ...base, weightKg: 80, heightCm: 91.44 }).error
@@ -315,8 +362,8 @@ describe('calorie target utilities', () => {
       ).toBeNull();
 
       for (const input of [
-        { weightKg: 24.99, heightCm: 180 },
-        { weightKg: 454.01, heightCm: 180 },
+        { weightKg: 20, heightCm: 180 },
+        { weightKg: 400, heightCm: 180 },
         { weightKg: 80, heightCm: 91.43 },
         { weightKg: 80, heightCm: 274.33 },
         { weightKg: Number.MAX_VALUE, heightCm: 180 },
@@ -334,7 +381,7 @@ describe('calorie target utilities', () => {
       try {
         expect(
           calculateSafeGoalTargetCalories({
-            weightKg: 454,
+            weightKg: 300,
             heightCm: 274.32,
             age: 35,
             sex: 'male',

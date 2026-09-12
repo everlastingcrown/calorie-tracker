@@ -130,21 +130,21 @@ describe('CalorieTargetCalculator', () => {
     );
   });
 
-  it('shows and enforces the weight-scaled loss cap', () => {
+  it('shows and enforces the static loss cap', () => {
     mockDraft = {
       ...mockCreateDraft(),
-      metric: { ...mockCreateDraft().metric, weight: '120', weeklyRate: '1.21' },
+      metric: { ...mockCreateDraft().metric, weight: '120', weeklyRate: '0.92' },
     };
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const calculator = CalorieTargetCalculator({});
 
     expect(collectText(calculator).join(' ').replace(/\s+/g, ' ')).toContain(
-      'Gradual limit: 1.2 kg per week'
+      'Gradual limit: 0.91 kg per week'
     );
     findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
     expect(alert).toHaveBeenCalledWith(
       'Unable to calculate a safe estimate',
-      'Enter a gradual weekly rate of up to 1.2 kg.'
+      'Enter a gradual weekly rate of up to 0.91 kg.'
     );
   });
 
@@ -234,22 +234,51 @@ describe('CalorieTargetCalculator', () => {
       'Enter a gradual weekly rate of up to 2 lb.'
     );
   });
-  it('reports imperial anthropometric guardrails for imperial inputs', () => {
-    mockMeasurementSystem = 'imperial';
+  it.each([
+    { enteredWeight: '20', clampedWeight: '30' },
+    { enteredWeight: '400', clampedWeight: '300' },
+  ])(
+    'offers to clamp an outlier weight of $enteredWeight kg or cancel',
+    ({ enteredWeight, clampedWeight }) => {
+      mockDraft = {
+        ...mockCreateDraft(),
+        goal: 'maintain',
+        metric: { ...mockCreateDraft().metric, weight: enteredWeight },
+      };
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const calculator = CalorieTargetCalculator({});
+
+      findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
+
+      expect(mockResult).toBeNull();
+      expect(alert).toHaveBeenCalledWith(
+        'Weight outside supported range',
+        expect.stringContaining('supports weights from 30–300 kg'),
+        [
+          { text: 'Cancel', style: 'cancel' },
+          expect.objectContaining({ text: `Clamp to ${clampedWeight} kg` }),
+        ]
+      );
+    }
+  );
+
+  it('clamps an outlier only after confirmation and calculates with the boundary value', () => {
     mockDraft = {
       ...mockCreateDraft(),
-      goal: 'maintain',
-      imperial: { weight: '40', heightCm: '', heightFt: '5', heightIn: '10', weeklyRate: '' },
+      goal: 'gain',
+      metric: { ...mockCreateDraft().metric, weight: '400', weeklyRate: '0.45' },
     };
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const calculator = CalorieTargetCalculator({});
+
     findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
-    expect(alert).toHaveBeenCalledWith(
-      'Unable to calculate a safe estimate',
-      expect.stringContaining(
-        'a weight from 55 to 1001 lb and a height from 3 ft 0 in to 9 ft 0 in'
-      )
+    const buttons = alert.mock.calls[0][2];
+    buttons?.[1]?.onPress?.();
+
+    expect(mockSaveDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ metric: expect.objectContaining({ weight: '300' }) })
     );
+    expect(mockResult).toMatchObject({ dailyAdjustment: 495 });
   });
 });
 
