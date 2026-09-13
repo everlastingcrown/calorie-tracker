@@ -17,26 +17,27 @@ signed artifacts; App Store Connect validation remains in the protected manual/t
 This scope is pending CEO/board confirmation on [FIT-1372](/FIT/issues/FIT-1372). Do not upload the
 first TestFlight build until that confirmation is recorded.
 
-| Feature                     | iOS v1 choice      | Delivery consequence                                                                                                                                                                    |
-| --------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apple Health                | **Ship on iOS v1** | [FIT-1368](/FIT/issues/FIT-1368) delivered read-only active/basal calorie import and the iOS integration UI. The production-signed physical-device smoke below remains a release gate.  |
-| Google Drive backup         | **Hide on iOS v1** | Google Drive controls and auto-sync remain Android-only. [FIT-1370](/FIT/issues/FIT-1370) instead delivered the board-directed native iCloud backup path for iOS.                       |
-| Large branded food database | **Ship on iOS v1** | [FIT-1369](/FIT/issues/FIT-1369) delivered bounded-memory native checksum, decompression, and streamed ingestion on iOS. Device installation/cancellation smoke remains a release gate. |
+| Feature                     | iOS v1 choice                  | Delivery consequence                                                                                                                                                                    |
+| --------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apple Health                | **Ship on iOS v1**             | [FIT-1368](/FIT/issues/FIT-1368) delivered read-only active/basal calorie import and the iOS integration UI. The production-signed physical-device smoke below remains a release gate.  |
+| Cloud backup                | **Manual JSON only on iOS v1** | Google Drive controls remain Android-only. [FIT-1440](/FIT/issues/FIT-1440) removed the iCloud transport and capability so personal health information is not stored in iCloud.         |
+| Large branded food database | **Ship on iOS v1**             | [FIT-1369](/FIT/issues/FIT-1369) delivered bounded-memory native checksum, decompression, and streamed ingestion on iOS. Device installation/cancellation smoke remains a release gate. |
 
 This is a launch-scope decision, not a claim that device verification is complete. Apple Health,
-iCloud backup/restore, and a representative large branded database must pass the signed physical
-device checklist before TestFlight upload. If any gate fails, stop the candidate and fix or return
-to the board for an explicit scope change; do not silently expose a partially working feature.
+manual JSON export/import, and a representative large branded database must pass the signed physical
+device checklist before TestFlight upload. The signed candidate must also pass the automated iCloud
+capability exclusion check. If any gate fails, stop the candidate and fix or return to the board for
+an explicit scope change; do not silently expose a partially working feature.
 
 ### First TestFlight release notes
 
 Use the following user-facing copy for the first iOS TestFlight build:
 
 > Calorie Tracker for iPhone keeps calorie logging local-first and available offline. This first
-> test build adds optional Apple Health calorie-burn import, private iCloud backup and restore, and
-> downloadable branded food databases. Google Drive backup remains available on Android; iPhone
-> uses iCloud instead. Please report problems connecting Apple Health, restoring an iCloud backup,
-> or installing a branded database through TestFlight feedback.
+> test build adds optional Apple Health calorie-burn import and downloadable branded food databases.
+> iPhone data stays local unless you deliberately create a manual JSON export; iOS v1 does not use
+> iCloud backup. Please report problems connecting Apple Health, exporting or importing JSON, or
+> installing a branded database through TestFlight feedback.
 
 ## GitHub environment and secrets
 
@@ -113,7 +114,8 @@ workflow or run the macOS pilot gate until it succeeds on a clean install. The d
 its `bypass_simulator_cache` input, generated-project/archive caches, architecture selector, and
 app-version/build-number overrides because those controls belong to the retained implementation.
 
-The workflow checks that Expo generated the HealthKit entitlement, but Xcode's ad-hoc **Sign to Run
+The workflow checks that Expo generated the HealthKit entitlement and rejects any generated or
+embedded iCloud capability, but Xcode's ad-hoc **Sign to Run
 Locally** identity does not grant restricted entitlements to the downloadable app. Forcing
 `com.apple.developer.healthkit` into an ad-hoc signature causes the simulator to reject the app with
 `Taskgated Invalid Signature`; a valid Apple development identity and provisioning profile are

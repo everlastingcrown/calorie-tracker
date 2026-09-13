@@ -75,7 +75,6 @@ import { DiaryDataSection, FileBackupSection, SyncBackupSection } from './DataPr
 import { FoodCountryPickerModal } from './FoodCountryPickerModal';
 import { HealthPermissionDisclosureModal } from './HealthPermissionDisclosureModal';
 import { GoogleDriveRemovalButton } from './GoogleDriveRemovalButton';
-import { ICloudBackupSection } from './ICloudBackupSection';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { confirmGoogleDriveDisconnect } from './googleDriveDisconnect';
 import { confirmGoogleDriveRemoval } from './googleDriveRemoval';
@@ -1822,12 +1821,6 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
             </View>
           )
         ) : null}
-
-        <ICloudBackupSection
-          cardStyle={cardStyle}
-          cardTitleStyle={cardTitleStyle}
-          isDark={isDark}
-        />
 
         {Platform.OS === 'android' ? (
           <View className="rounded-2xl px-4 py-4 border mb-4" style={cardStyle}>

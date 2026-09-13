@@ -18,7 +18,6 @@ describe('Play Store privacy policy', () => {
     'Active Calories Burned',
     'Total Calories Burned',
     'Google Drive',
-    'iCloud Drive',
     'Garmin',
     'Open Food Facts',
     'app-specific device identifier',
@@ -43,6 +42,12 @@ describe('Play Store privacy policy', () => {
   it('covers only integrations enabled in current builds', () => {
     expect(policy).not.toContain('Microsoft OneDrive');
     expect(policy).toContain('when you connect or request a sync from Settings');
+  });
+
+  it('states that the iOS app does not back up health information to iCloud', () => {
+    expect(policy).toContain('iOS app does not store this health information in iCloud');
+    expect(policy).toContain('iOS v1 does not provide iCloud backup');
+    expect(policy).not.toContain('Apple iCloud container');
   });
 
   it('explains the user-directed Open Food Facts product link', () => {

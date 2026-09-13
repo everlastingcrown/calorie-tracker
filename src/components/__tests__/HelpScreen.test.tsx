@@ -54,6 +54,16 @@ describe('HelpScreen', () => {
     });
   });
 
+  it('documents manual JSON as the only iOS v1 backup path', () => {
+    const cloudSync = HELP_CATEGORIES.flatMap(({ entries }) => entries).find(
+      ({ feature }) => feature === 'cloud-sync'
+    );
+
+    expect(cloudSync?.description).toContain('iOS v1 keeps records local');
+    expect(cloudSync?.description).toContain('manual JSON export');
+    expect(cloudSync?.description).not.toContain('iCloud Drive');
+  });
+
   it('provides relevant screen links for actionable topics', () => {
     const routes = HELP_CATEGORIES.flatMap((category) =>
       category.entries.flatMap((entry) => (entry.action ? [entry.action.route] : []))
