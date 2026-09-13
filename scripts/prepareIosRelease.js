@@ -54,7 +54,7 @@ function prepareIosRelease({ tag, target = tag, repository }) {
     pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
     commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
   };
-  return { bump, notes: buildNotes(commits, links), previousTag, targetSha };
+  return { bump, notes: buildNotes(commits, links), previousTag, targetSha, version };
 }
 
 function parseArguments(args) {
@@ -81,7 +81,15 @@ if (require.main === module) {
       repository: options['repository'],
     });
     fs.writeFileSync(options['notes-file'], result.notes);
-    process.stdout.write(`PREVIOUS_TAG=${result.previousTag ?? ''}\n`);
+    if (options['summary-file']) {
+      fs.writeFileSync(
+        options['summary-file'],
+        `## iOS release preview\n\n| Previous tag | Next tag | Target commit | Resolved bump |\n| --- | --- | --- | --- |\n| ${result.previousTag ?? 'none (initial release)'} | **${options.tag}** | \`${result.targetSha.slice(0, 12)}\` | **${result.bump}** |\n\n${result.notes}`
+      );
+    }
+    process.stdout.write(
+      `version=${result.version}\nbump=${result.bump}\ntarget_sha=${result.targetSha}\nprevious_tag=${result.previousTag ?? ''}\nnotes_file=${options['notes-file']}\nsummary_file=${options['summary-file'] ?? ''}\n`
+    );
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

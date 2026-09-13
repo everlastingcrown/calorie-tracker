@@ -1,16 +1,17 @@
 # iOS releases
 
-The iOS release workflow mirrors the Android build-once flow:
+The supported iOS release path builds once and promotes the same App Store Connect build:
 
 ```text
-ios-vX.Y.Z tag -> resolve -> verify -> archive/sign/export once -> validate -> TestFlight -> GitHub Release
+Create iOS release -> ios-vX.Y.Z tag -> internal TestFlight -> external TestFlight -> App Review
 ```
 
-It lives in `.github/workflows/release-ios.yml`. Signed jobs run on GitHub's
-`macos-latest` runner. A manual run validates a signed IPA but does not upload it. The workflow is
-manual/tag-only. Its pull-request dry-run trigger remains commented out until the repository is
-public, so PRs do not currently build an iOS candidate. Apple does not accept the dry job's ad-hoc
-signed artifacts; App Store Connect validation remains in the protected manual/tag job.
+`.github/workflows/create-ios-release.yml` creates the immutable tag and pre-release.
+`.github/workflows/release-ios.yml` builds the tag once, uploads it to internal TestFlight, and
+provides explicit manual actions for external testing and production submission. Promotion jobs
+query the already-processed build by its canonical version/build number; they never rebuild or
+re-upload the IPA. Signed jobs run on GitHub's `macos-latest` runner. The pull-request dry-run
+trigger remains commented out until the repository is public.
 
 ## Proposed iOS v1 feature scope
 
@@ -41,25 +42,53 @@ Use the following user-facing copy for the first iOS TestFlight build:
 
 ## GitHub environment and secrets
 
-Create a protected GitHub Environment named `app-store-connect`. Under **Deployment branches and
-tags**, allow branch `main` for manual validation and tag `ios-v*` for releases. Add approvals if
-desired, but ensure the release owner can approve manual and tag deployments.
+Create three protected GitHub Environments:
+
+| Environment                    | Allowed ref                    | Approval               | Purpose                                                                |
+| ------------------------------ | ------------------------------ | ---------------------- | ---------------------------------------------------------------------- |
+| `app-store-connect-internal`   | branch `main` and tag `ios-v*` | optional               | signed validation and the initial TestFlight upload                    |
+| `app-store-connect-external`   | branch `main`                  | release owner required | external group assignment and beta review submission                   |
+| `app-store-connect-production` | branch `main`                  | release owner required | attach the tested build and submit the App Store version to App Review |
+
+Configure them in **Settings > Environments > _environment_ > Deployment branches and tags**.
+Do not allow tags in the external or production environments. Do not enable **Prevent self-review**
+for a single-maintainer repository.
 
 Add these environment secrets:
 
-| Secret                             | Purpose                                                  |
-| ---------------------------------- | -------------------------------------------------------- |
-| `IOS_SIGNING_CERTIFICATE_BASE64`   | Base64-encoded Apple Distribution `.p12`                 |
-| `IOS_SIGNING_CERTIFICATE_PASSWORD` | Password for the `.p12`                                  |
-| `IOS_PROVISIONING_PROFILE_BASE64`  | Base64-encoded App Store distribution `.mobileprovision` |
-| `IOS_TEAM_ID`                      | Apple Developer team identifier                          |
-| `APP_STORE_CONNECT_API_KEY_ID`     | App Store Connect API key ID                             |
-| `APP_STORE_CONNECT_API_ISSUER_ID`  | App Store Connect API issuer ID                          |
-| `APP_STORE_CONNECT_API_KEY_BASE64` | Base64-encoded `AuthKey_<key-id>.p8`                     |
+| Secret                                | Purpose                                                  |
+| ------------------------------------- | -------------------------------------------------------- |
+| `IOS_SIGNING_CERTIFICATE_BASE64`      | Base64-encoded Apple Distribution `.p12`                 |
+| `IOS_SIGNING_CERTIFICATE_PASSWORD`    | Password for the `.p12`                                  |
+| `IOS_PROVISIONING_PROFILE_BASE64`     | Base64-encoded App Store distribution `.mobileprovision` |
+| `IOS_TEAM_ID`                         | Apple Developer team identifier                          |
+| `APP_STORE_CONNECT_API_KEY_ID`        | App Store Connect API key ID                             |
+| `APP_STORE_CONNECT_API_ISSUER_ID`     | App Store Connect API issuer ID                          |
+| `APP_STORE_CONNECT_API_KEY_BASE64`    | Base64-encoded `AuthKey_<key-id>.p8`                     |
+| `APP_STORE_CONNECT_APP_ID`            | Numeric/opaque App Store Connect app resource ID         |
+| `APP_STORE_CONNECT_EXTERNAL_GROUP_ID` | External TestFlight beta group resource ID               |
 
-The profile must cover `com.github.everlastingcrown.calorietracker`. The API key must be allowed
-to validate and upload builds. Signing files are decoded only into runner-temporary storage and
-removed at cleanup.
+Put all secrets except `APP_STORE_CONNECT_EXTERNAL_GROUP_ID` in all three environments. Put the
+external group ID in both promotion environments. The profile must cover
+`com.github.everlastingcrown.calorietracker`, and the API key needs App Manager access for builds,
+TestFlight groups, beta review, App Store versions, and review submissions. Signing files are decoded
+only into runner-temporary storage and removed at cleanup.
+
+### One-time certificate and profile setup
+
+1. In Apple Developer **Certificates, Identifiers & Profiles**, confirm the App ID is
+   `com.github.everlastingcrown.calorietracker` with the capabilities generated by `app.json`.
+2. Create an **Apple Distribution** certificate, install it in Keychain Access, export the certificate
+   plus private key as a password-protected `.p12`, and base64-encode the file for
+   `IOS_SIGNING_CERTIFICATE_BASE64`.
+3. Create an **App Store Connect** distribution provisioning profile for that App ID and certificate,
+   download it, and base64-encode it for `IOS_PROVISIONING_PROFILE_BASE64`.
+4. Record the certificate password and Apple team ID in the matching secrets. Rotate both encoded
+   files before they expire. Code-signing and profile creation remain manual by design.
+5. In App Store Connect **TestFlight > Groups**, configure an internal group with automatic
+   distribution so a processed upload reaches internal testers. Create the external group and copy
+   its resource ID into `APP_STORE_CONNECT_EXTERNAL_GROUP_ID`. Complete beta app description and
+   review contact fields before the first external promotion.
 
 ## Disabled pull-request smoke build
 
@@ -72,114 +101,56 @@ not make the IPA installable on a device or eligible for App Store Connect.
 
 ## Simulator builds
 
-`.github/workflows/build-ios-simulator.yml` produces a locally signed Release `.app` for local QA and UI
-test tooling. It is manual-only; its pull-request trigger also remains commented out until the
-repository is public. Start it from **Actions > Build iOS simulator app > Run workflow**. Runs
-default to `x86_64`; choose `arm64` for Apple silicon or `universal` for both slices. The workflow
-records the actual executable slices with `lipo -archs` before packaging. Xcode uses its ad-hoc
-**Sign to Run Locally** identity, so no Apple signing credentials or provisioning profile are required.
-
-### Expo CLI build-only migration status
-
-The proposed build-only command is not supported by Expo SDK 55, so the workflow deliberately keeps
-the direct `expo prebuild` plus `xcodebuild` implementation:
-
-```sh
-npx expo run:ios --configuration Release --device generic --no-bundler \
-  --output "$RUNNER_TEMP/ios-simulator-build"
-```
-
-The repository pins Expo 55.0.12. Its bundled `@expo/cli` 55.0.22 documents `--device [device]` but
-does not expose `--output`; its device resolver also treats `generic` as a simulator name or UDID
-and boots the resolved simulator. A clean probe of the latest SDK-55 patch available during the
-pilot, Expo 55.0.31 with `@expo/cli` 55.0.36, had the same limitation. The required
-`npx expo install --check` gate also fails: the current registry compatibility map requires React
-Native 0.83.10 and coordinated Expo package updates. Updating those dependencies is outside this
-migration's Expo-patch-only scope, and updating Expo alone does not make the check pass. Run the
-deterministic contract check after any future supported SDK-55 patch evaluation:
-
-Expo's unversioned CLI documentation describes the current release and therefore shows both
-options. They were added on Expo's main branch by
-[expo/expo#43529](https://github.com/expo/expo/pull/43529) and are present in `@expo/cli` 56.x, but
-were not backported to the SDK-55 CLI release line. This is not a help-output parsing discrepancy:
-SDK 55's CLI argument parser rejects `--output` as an unknown argument, while the SDK 56 parser
-registers `--output` and implements `generic` as a build-only destination.
-
-```sh
-npm run check:expo-ios-build-only-contract
-```
-
-The command intentionally exits non-zero while either required option is absent. Do not replace the
-workflow or run the macOS pilot gate until it succeeds on a clean install. The direct fallback keeps
-its `bypass_simulator_cache` input, generated-project/archive caches, architecture selector, and
-app-version/build-number overrides because those controls belong to the retained implementation.
-
-The workflow checks that Expo generated the HealthKit entitlement and rejects any generated or
-embedded iCloud capability, but Xcode's ad-hoc **Sign to Run
-Locally** identity does not grant restricted entitlements to the downloadable app. Forcing
-`com.apple.developer.healthkit` into an ad-hoc signature causes the simulator to reject the app with
-`Taskgated Invalid Signature`; a valid Apple development identity and provisioning profile are
-required to test Apple Health. Use a development-signed local build or the signed device build for
-that testing. The workflow verifies the app's signature and architecture but intentionally does not
-boot a hosted simulator or smoke-test launch. The physical-iPhone release gate must separately
-verify the production-signed capability, permission prompt, reads, denial handling, and relaunch
-behavior.
-
-Each run uploads `ios-simulator-app-<architecture>` before final verification so the output remains
-available when that verification fails. It contains the raw `.app` bundle, an `.app.zip`, the
-generated and embedded entitlement plists, and verbose code-signing details. The ZIP preserves
-executable permissions and is the recommended download format. To install it into an already-booted
-simulator:
-
-```sh
-unzip CalorieTracker.app.zip
-xcrun simctl install booted CalorieTracker.app
-```
-
-The workflow caches the generated Expo iOS project and the Xcode archive independently from the
-device release pipeline. Enable `bypass_simulator_cache` on a manual run to skip restoring and
-saving both simulator caches and force a fresh prebuild and archive.
+Simulator builds are performed locally on macOS, not in GitHub Actions. The former hosted
+simulator workflow has been removed. From a local checkout with
+Xcode and dependencies installed, run `npm run ios` and select the required simulator in Xcode or
+Expo. Local simulator tooling is intentionally outside the release pipeline.
 
 ## Manual validation
 
 From **Actions > Build iOS candidate > Run workflow**:
 
-1. Select branch `main`.
+1. Select branch `main` and action `validate`.
 2. Enter the proposed canonical tag, such as `ios-v1.0.0`.
 3. Leave **Build the iOS archive from scratch** disabled to reuse a compatible archive, or enable
    it to bypass both archive cache restore and save operations.
-4. Approve the `app-store-connect` environment if prompted.
+4. Approve the `app-store-connect-internal` environment if prompted.
 
 The workflow verifies that the commit belongs to `main` and that the tag matches the shared
 conventional-commit version calculation. It runs lint, formatting, type checking, tests, web export,
 Expo prebuild, signed archive, IPA export, SHA-256 metadata generation, and App Store Connect
 validation. TestFlight upload and GitHub Release creation are skipped.
 
-## Tagged release
+## Create and upload the internal candidate
 
-Create an annotated tag on `main` and push it:
+1. Run **Actions > Create iOS release** on `main` with `dry_run` enabled. Enter the expected
+   version bump, canonical `ios-vX.Y.Z` tag, and any release-owner notes. Review the generated bump
+   evidence and notes in the run summary.
+2. Re-run with the same inputs and `dry_run` disabled. The `IOS_RELEASE_TOKEN` repository secret
+   must be a fine-grained PAT for this repository with **Contents: Read and write**; GitHub's built-in
+   token cannot trigger the downstream tag workflow.
+3. Approve `app-store-connect-internal` if prompted. The tag-triggered workflow verifies, signs,
+   exports, validates, and uploads one IPA to TestFlight, then updates the GitHub pre-release with the
+   IPA, dSYMs, and `ios-candidate.json`.
 
-```sh
-git fetch origin main --tags
-git tag --annotate ios-v1.0.0 --message "iOS 1.0.0" origin/main
-git push origin refs/tags/ios-v1.0.0
-```
+The tag must be canonical SemVer and match the conventional-commit calculation. Never move or reuse a
+candidate tag. If App Store Connect consumed the build number, fix forward with a new patch release.
 
-The tag must be canonical SemVer and match the next version calculated from conventional commits.
-The first iOS release is `1.0.0`; breaking changes bump major, `feat` bumps minor, and `fix`
-bumps patch.
+## Promote the same build
 
-The workflow exports exactly one `calorie-tracker-ios-<version>.ipa`, records its source commit and
-SHA-256 in `ios-candidate.json`, preserves matching dSYMs, validates and uploads that same IPA to
-TestFlight, then creates a GitHub Release with all three artifacts and generated notes. Workflow
-artifacts are retained for 14 days. Never move or recreate a release tag; use the next version if
-App Store Connect rejects or has already consumed a build number.
+Wait for App Store Connect to show the uploaded build as **Ready to Test** before promotion. Then run
+**Actions > Build iOS candidate > Run workflow** from `main` with the same release tag:
 
-The signed Xcode archive is cached immediately after its signature is verified, before IPA export
-or any App Store Connect operation. A retry with the same version, build number, Xcode/signing
-inputs, and app build inputs restores that archive and skips dependency installation, Expo
-prebuild, and archive creation. Changes limited to post-archive workflow logic or release scripts
-do not invalidate it. Changes to the archive process must bump the cache version in the workflow.
+| Action               | Required state                                         | Result                                                                                              |
+| -------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `promote_external`   | internal smoke complete; beta metadata complete        | assigns the existing build to the configured external group and submits beta review                 |
+| `promote_production` | external testing and the submission checklist complete | attaches the existing build to the matching editable App Store version and submits it to App Review |
+
+Each dispatch is explicit and protected by its matching GitHub Environment. Do not approve production
+until Apple has approved external beta review, external testing is complete, the App Store version
+record for the exact version already exists, and all metadata/agreements are complete. Apple can still
+reject either submission when required console metadata is missing; correct the metadata and rerun the
+same promotion action. The publisher never downloads, rebuilds, signs, or uploads an IPA.
 
 ## App Store Connect submission gate
 

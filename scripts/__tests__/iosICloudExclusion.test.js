@@ -9,10 +9,6 @@ const releaseWorkflow = fs.readFileSync(
   path.join(root, '.github/workflows/release-ios.yml'),
   'utf8'
 );
-const simulatorWorkflow = fs.readFileSync(
-  path.join(root, '.github/workflows/build-ios-simulator.yml'),
-  'utf8'
-);
 
 describe('iOS iCloud capability exclusion', () => {
   it('has no app config, native module, service, or Settings surface for iCloud backup', () => {
@@ -41,8 +37,7 @@ describe('iOS iCloud capability exclusion', () => {
     }
   });
 
-  it('checks generated and built artifacts in dry, signed, and simulator workflows', () => {
+  it('checks generated and built artifacts in dry and signed release workflows', () => {
     expect(releaseWorkflow.match(/verifyIosICloudExclusion.sh/g)).toHaveLength(4);
-    expect(simulatorWorkflow.match(/verifyIosICloudExclusion.sh/g)).toHaveLength(2);
   });
 });
