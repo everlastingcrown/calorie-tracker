@@ -1,5 +1,7 @@
 name: Build iOS candidate
 
+# Operator setup and staged promotion guide: docs/ios-release.md
+
 on:
   push:
     tags: ['ios-v*.*.*']
@@ -14,6 +16,12 @@ on:
   #     - 'scripts/release/releaseCommon.js'
   workflow_dispatch:
     inputs:
+      action:
+        description: Validate/build a candidate or explicitly promote an existing build
+        required: true
+        type: choice
+        options: [validate, promote_external, promote_production]
+        default: validate
       release_tag:
         description: Candidate tag to validate without uploading to TestFlight
         required: true
@@ -45,6 +53,8 @@ jobs:
       pr_dry_run: ${{ steps.mode.outputs.pr_dry_run }}
       version: ${{ steps.release.outputs.version }}
       build_number: ${{ steps.release.outputs.build_number }}
+      is_build: ${{ steps.mode.outputs.is_build }}
+      action: ${{ steps.mode.outputs.action }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -66,7 +76,7 @@ jobs:
       - name: Require main branch manual dispatch
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Manual iOS release dry-runs must be dispatched from main."
+          echo "::error::Manual iOS release actions must be dispatched from main."
           exit 1
       - name: Resolve release tag
         id: release
@@ -76,20 +86,31 @@ jobs:
       - name: Fetch main and iOS release tags
         if: github.event_name != 'pull_request'
         run: git fetch --force origin main 'refs/tags/ios-v*:refs/tags/ios-v*'
-      - name: Require candidate commit on main
-        if: github.event_name != 'pull_request'
+      - name: Resolve target commit
+        id: target
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ inputs.action }}" = validate ]; then
+            target_sha="$GITHUB_SHA"
+          else
+            target_sha=$(git rev-parse "$RELEASE_TAG^{commit}")
+          fi
+          echo "sha=$target_sha" >> "$GITHUB_OUTPUT"
+      - name: Require candidate commit on main
+        run: |
+          git merge-base --is-ancestor "${{ steps.target.outputs.sha }}" origin/main || {
             echo "::error::The iOS candidate commit must belong to main."
             exit 1
           }
       - name: Prepare shared release notes
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || inputs.action == 'validate'
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
-        run: node scripts/prepareIosRelease.js --tag "$RELEASE_TAG" --target "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY" --notes-file release-notes.md
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: node scripts/prepareIosRelease.js --tag "$RELEASE_TAG" --target "$TARGET_SHA" --repository "$GITHUB_REPOSITORY" --notes-file release-notes.md
       - name: Upload release notes
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || inputs.action == 'validate'
         uses: actions/upload-artifact@v4
         with:
           name: ios-release-notes-${{ steps.release.outputs.version }}
@@ -100,18 +121,26 @@ jobs:
         id: mode
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            echo "dry_run=false" >> "$GITHUB_OUTPUT"
-            echo "pr_dry_run=false" >> "$GITHUB_OUTPUT"
+            action=upload_internal
+            dry_run=false
+            is_build=true
           elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            echo "dry_run=true" >> "$GITHUB_OUTPUT"
-            echo "pr_dry_run=true" >> "$GITHUB_OUTPUT"
+            action=validate
+            dry_run=true
+            is_build=true
           else
-            echo "dry_run=true" >> "$GITHUB_OUTPUT"
-            echo "pr_dry_run=false" >> "$GITHUB_OUTPUT"
+            action="${{ inputs.action }}"
+            dry_run=true
+            if [ "$action" = validate ]; then is_build=true; else is_build=false; fi
           fi
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          echo "is_build=$is_build" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then echo "pr_dry_run=true" >> "$GITHUB_OUTPUT"; else echo "pr_dry_run=false" >> "$GITHUB_OUTPUT"; fi
 
   verify:
     name: Verify candidate
+    if: needs.resolve.outputs.is_build == 'true'
     needs: resolve
     runs-on: ubuntu-latest
     steps:
@@ -267,11 +296,11 @@ jobs:
           retention-days: 14
   build-and-upload:
     name: Build once, validate, and upload
-    if: needs.resolve.outputs.pr_dry_run == 'false'
+    if: needs.resolve.outputs.is_build == 'true' && needs.resolve.outputs.pr_dry_run == 'false'
     needs: [resolve, verify]
     runs-on: macos-latest
     timeout-minutes: 60
-    environment: app-store-connect
+    environment: app-store-connect-internal
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v7
@@ -493,3 +522,53 @@ jobs:
           test -z "$IOS_KEYCHAIN" || security delete-keychain "$IOS_KEYCHAIN" || true
           test -z "$IOS_PROFILE_PATH" || rm -f "$IOS_PROFILE_PATH"
           test -z "$API_PRIVATE_KEYS_DIR" || find "$API_PRIVATE_KEYS_DIR" -type f -delete
+
+  promote-external:
+    name: Promote internal build to external TestFlight
+    if: needs.resolve.outputs.action == 'promote_external'
+    needs: resolve
+    runs-on: ubuntu-latest
+    environment: app-store-connect-external
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore App Store Connect API key
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8"
+          echo "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path"
+          echo "APP_STORE_CONNECT_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+      - name: Submit existing build for external testing
+        env:
+          APP_STORE_CONNECT_APP_ID: ${{ secrets.APP_STORE_CONNECT_APP_ID }}
+          APP_STORE_CONNECT_EXTERNAL_GROUP_ID: ${{ secrets.APP_STORE_CONNECT_EXTERNAL_GROUP_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+        run: node scripts/appStoreConnectPublisher.js promote-external --version "${{ needs.resolve.outputs.version }}"
+
+  promote-production:
+    name: Promote external build to App Review
+    if: needs.resolve.outputs.action == 'promote_production'
+    needs: resolve
+    runs-on: ubuntu-latest
+    environment: app-store-connect-production
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore App Store Connect API key
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8"
+          echo "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path"
+          echo "APP_STORE_CONNECT_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+      - name: Attach existing build and submit App Store version
+        env:
+          APP_STORE_CONNECT_APP_ID: ${{ secrets.APP_STORE_CONNECT_APP_ID }}
+          APP_STORE_CONNECT_EXTERNAL_GROUP_ID: ${{ secrets.APP_STORE_CONNECT_EXTERNAL_GROUP_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+        run: node scripts/appStoreConnectPublisher.js promote-production --version "${{ needs.resolve.outputs.version }}"

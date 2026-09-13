@@ -12,7 +12,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
   it('supports canonical tags and protected manual dry-runs while PR builds are disabled', () => {
     expect(workflow).toContain("'ios-v*.*.*'");
     expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).toContain('Manual iOS release dry-runs must be dispatched from main.');
+    expect(workflow).toContain('Manual iOS release actions must be dispatched from main.');
     expect(workflow).toContain('git merge-base --is-ancestor');
     expect(workflow).toContain('bypass_archive_cache:');
     expect(workflow).toMatch(/bypass_archive_cache:\n(?:.*\n){0,4}\s+default: false/);

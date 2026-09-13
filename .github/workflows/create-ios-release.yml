@@ -1,0 +1,144 @@
+name: Create iOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_bump:
+        description: Expected semantic version bump selected from conventional commits
+        required: true
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      tag_name:
+        description: Canonical ios-vX.Y.Z tag to create
+        required: true
+        type: string
+      notes:
+        description: Optional release-owner notes appended to generated notes
+        required: false
+        type: string
+      dry_run:
+        description: Preview the release without creating a tag or GitHub release
+        required: true
+        type: boolean
+        default: true
+
+# IOS_RELEASE_TOKEN must be a fine-grained PAT with Contents read/write access.
+# Tag pushes made with GITHUB_TOKEN do not trigger Build iOS candidate.
+permissions:
+  contents: write
+
+concurrency:
+  group: create-ios-release
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    name: Resolve and create release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main branch dispatch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Create iOS release must be dispatched from main."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch current main and iOS release tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git fetch --force origin main 'refs/tags/ios-v*:refs/tags/ios-v*'
+
+      - name: Resolve release
+        id: release
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+          REQUESTED_BUMP: ${{ inputs.version_bump }}
+          OPERATOR_NOTES: ${{ inputs.notes }}
+        run: |
+          node scripts/prepareIosRelease.js \
+            --tag "$RELEASE_TAG" \
+            --target origin/main \
+            --repository "$GITHUB_REPOSITORY" \
+            --notes-file "$RUNNER_TEMP/ios-release-notes.md" \
+            --summary-file "$RUNNER_TEMP/ios-release-summary.md" \
+            >> "$GITHUB_OUTPUT"
+          resolved_bump=$(grep '^bump=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
+          if [ "$REQUESTED_BUMP" != auto ] && [ "$REQUESTED_BUMP" != "$resolved_bump" ]; then
+            echo "::error::Requested $REQUESTED_BUMP bump does not match resolved $resolved_bump bump."
+            exit 1
+          fi
+          if [ -n "$OPERATOR_NOTES" ]; then
+            {
+              echo
+              echo "## Release owner notes"
+              echo
+              echo "$OPERATOR_NOTES"
+            } | tee -a "$RUNNER_TEMP/ios-release-notes.md" >> "$RUNNER_TEMP/ios-release-summary.md"
+          fi
+
+      - name: Publish preview to workflow summary
+        run: cat "${{ steps.release.outputs.summary_file }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify release target and tag availability
+        if: inputs.dry_run == false
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+          TARGET_SHA: ${{ steps.release.outputs.target_sha }}
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$TARGET_SHA" origin/main || {
+            echo "::error::Target commit $TARGET_SHA is not reachable from main."
+            exit 1
+          }
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag $RELEASE_TAG already exists on origin."
+            exit 1
+          fi
+
+      - name: Validate release token
+        if: inputs.dry_run == false
+        env:
+          IOS_RELEASE_TOKEN: ${{ secrets.IOS_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$IOS_RELEASE_TOKEN" ]; then
+            echo "::error::IOS_RELEASE_TOKEN is not configured; see docs/ios-release.md."
+            exit 1
+          fi
+
+      - name: Create annotated tag and GitHub pre-release
+        if: inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ secrets.IOS_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag_name }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          TARGET_SHA: ${{ steps.release.outputs.target_sha }}
+          NOTES_FILE: ${{ steps.release.outputs.notes_file }}
+        run: |
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag --annotate "$RELEASE_TAG" "$TARGET_SHA" --message "iOS $RELEASE_VERSION"
+          git push origin "refs/tags/$RELEASE_TAG"
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "iOS $RELEASE_VERSION" \
+            --notes-file "$NOTES_FILE" \
+            --prerelease \
+            --verify-tag
