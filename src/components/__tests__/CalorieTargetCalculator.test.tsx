@@ -10,6 +10,7 @@ const mockAcceptDisclaimer = jest.fn();
 let mockDraft: CalorieTargetCalculatorDraft = mockCreateDraft();
 let mockResult: TargetCalculatorResult | null = null;
 let mockMeasurementSystem: 'metric' | 'imperial' = 'metric';
+let mockUnits: 'metric' | 'imperial' = 'imperial';
 
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
@@ -27,10 +28,11 @@ jest.mock('@/hooks/useResolvedTheme', () => ({
 }));
 
 jest.mock('@/stores/preferencesStore', () => ({
-  formatEnergy: (value: number) => `${value} kcal`,
+  formatEnergy: (value: number, units: 'metric' | 'imperial') =>
+    units === 'metric' ? `${Math.round(value * 4.184)} kJ` : `${value} kcal`,
   formatSignedEnergy: (value: number) => `${value > 0 ? '+' : ''}${value} kcal`,
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
-    selector({ preferences: { measurementSystem: mockMeasurementSystem, units: 'imperial' } }),
+    selector({ preferences: { measurementSystem: mockMeasurementSystem, units: mockUnits } }),
 }));
 
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
@@ -74,6 +76,7 @@ describe('CalorieTargetCalculator', () => {
     mockDraft = mockCreateDraft();
     mockResult = null;
     mockMeasurementSystem = 'metric';
+    mockUnits = 'imperial';
   });
 
   it('forces acceptance of the complete disclaimer before first use', () => {
@@ -161,6 +164,7 @@ describe('CalorieTargetCalculator', () => {
   });
 
   it('does not render an extreme target below the calorie floor', () => {
+    mockUnits = 'metric';
     mockDraft = {
       ...mockCreateDraft(),
       metric: {
@@ -181,7 +185,7 @@ describe('CalorieTargetCalculator', () => {
     expect(mockResult).toBeNull();
     expect(alert).toHaveBeenCalledWith(
       'Unable to calculate a safe estimate',
-      expect.stringContaining('no target will be shown')
+      expect.stringContaining('below 4184 kJ/day')
     );
   });
 

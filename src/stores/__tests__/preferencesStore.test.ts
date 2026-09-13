@@ -247,6 +247,7 @@ describe('preferencesStore web persistence', () => {
 
   it('formats energy in the selected unit', () => {
     const {
+      convertEnergyInputValue,
       energyUnitLabel,
       formatEnergy,
       formatEnergyInputValue,
@@ -265,6 +266,10 @@ describe('preferencesStore web persistence', () => {
     expect(formatEnergyInputValue(123.4, 'metric')).toBe('516');
     expect(preferredEnergyInputToKcal(418.4, 'metric')).toBeCloseTo(100);
     expect(preferredEnergyInputToKcal(100, 'imperial')).toBe(100);
+    expect(convertEnergyInputValue('2000', 'imperial', 'metric')).toBe('8368');
+    expect(convertEnergyInputValue('8368', 'metric', 'imperial')).toBe('2000');
+    expect(convertEnergyInputValue('', 'imperial', 'metric')).toBe('');
+    expect(convertEnergyInputValue('not a number', 'imperial', 'metric')).toBe('not a number');
     expect(formatSignedEnergy(50, 'imperial')).toBe('+50 kcal');
     expect(formatSignedEnergy(-50, 'imperial')).toBe('-50 kcal');
     expect(formatSignedEnergy(0, 'imperial')).toBe('0 kcal');

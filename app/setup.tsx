@@ -23,7 +23,14 @@ import {
 } from '@/services/food-database';
 import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
-import { usePreferencesStore } from '@/stores/preferencesStore';
+import {
+  convertEnergyInputValue,
+  energyUnitLabel,
+  formatEnergyInputValue,
+  preferredEnergyInputToKcal,
+  type UnitPreference,
+  usePreferencesStore,
+} from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import {
   formatInstallProgressDetail,
@@ -117,7 +124,10 @@ export default function SetupScreen() {
   const saveTarget = useTargetsStore((state) => state.saveTarget);
   const preferences = usePreferencesStore((state) => state.preferences);
   const countryCode = preferences.countryCode;
-  const [targetInput, setTargetInput] = useState('2000');
+  const [targetInput, setTargetInput] = useState<{ value: string; units: UnitPreference }>(() => ({
+    value: formatEnergyInputValue(2000, preferences.units),
+    units: preferences.units,
+  }));
   const [calculatorExpanded, setCalculatorExpanded] = useState(false);
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -241,7 +251,13 @@ export default function SetupScreen() {
       Alert.alert('Disclaimer required', 'Read and accept the health disclaimer to continue.');
       return;
     }
-    const calories = parseInt(targetInput, 10);
+    const displayedTargetInput = convertEnergyInputValue(
+      targetInput.value,
+      targetInput.units,
+      preferences.units
+    );
+    const enteredEnergy = Number(displayedTargetInput.trim());
+    const calories = Math.round(preferredEnergyInputToKcal(enteredEnergy, preferences.units));
     if (!Number.isFinite(calories) || calories <= 0) {
       Alert.alert('Invalid value', 'Enter a daily calorie target greater than 0.');
       return;
@@ -291,13 +307,16 @@ export default function SetupScreen() {
           <Text className="text-sm mt-2" style={{ color: labelColor }}>
             This becomes the calorie goal shown in your diary. You can change it later in Settings.
           </Text>
+          <Text className="text-sm font-medium mt-4" style={{ color: labelColor }}>
+            Daily target ({energyUnitLabel(preferences.units)})
+          </Text>
           <TextInput
-            value={targetInput}
-            onChangeText={setTargetInput}
+            value={convertEnergyInputValue(targetInput.value, targetInput.units, preferences.units)}
+            onChangeText={(value) => setTargetInput({ value, units: preferences.units })}
             keyboardType="numeric"
-            className="mt-4 rounded-lg border px-4 py-3 text-lg"
+            className="mt-2 rounded-lg border px-4 py-3 text-lg"
             style={inputStyle}
-            accessibilityLabel="Onboarding daily calorie target input"
+            accessibilityLabel={`Onboarding daily calorie target input (${energyUnitLabel(preferences.units)})`}
           />
           <View className="mt-5 border-t pt-3" style={{ borderColor: cardStyle.borderColor }}>
             <Pressable
@@ -322,7 +341,12 @@ export default function SetupScreen() {
                 <CalorieTargetCalculator
                   onResultChange={(result) => {
                     setCalculatorResult(result);
-                    if (result) setTargetInput(result.targetCalories.toString());
+                    if (result) {
+                      setTargetInput({
+                        value: formatEnergyInputValue(result.targetCalories, preferences.units),
+                        units: preferences.units,
+                      });
+                    }
                   }}
                   resultHint="Applied above. You can edit the daily target before continuing."
                 />

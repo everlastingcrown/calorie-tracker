@@ -41,7 +41,14 @@ import type { ImportMode, MissingFoodSource } from '@/services/import/ImportServ
 import { getDatabase } from '@/db/database';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useDiaryStore } from '@/stores/diaryStore';
-import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
+import {
+  convertEnergyInputValue,
+  energyUnitLabel,
+  formatEnergy,
+  formatEnergyInputValue,
+  preferredEnergyInputToKcal,
+  usePreferencesStore,
+} from '@/stores/preferencesStore';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
@@ -294,7 +301,14 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     },
     MICROSOFT_AUTH_DISCOVERY
   );
-  const { currentTarget, loadCurrentTarget, saveTarget } = useTargetsStore();
+  const {
+    currentTarget,
+    loadCurrentTarget,
+    saveTarget,
+    targetInputDraft,
+    setTargetInputDraft,
+    clearTargetInputDraft,
+  } = useTargetsStore();
   const clearAllDiaryEntries = useDiaryStore((state) => state.clearAllEntries);
   const {
     preferences,
@@ -309,7 +323,6 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setPreferredHealthSource,
     setMealTypeTimeBuckets,
   } = usePreferencesStore();
-  const [targetOverride, setTargetOverride] = useState<string | null>(null);
   const [macroTargetModeOverride, setMacroTargetModeOverride] = useState<MacroTargetMode | null>(
     null
   );
@@ -318,7 +331,11 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   const [fatTargetOverride, setFatTargetOverride] = useState<string | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
-  const inputValue = targetOverride ?? currentTarget?.calories?.toString() ?? '';
+  const inputValue = targetInputDraft
+    ? convertEnergyInputValue(targetInputDraft.value, targetInputDraft.units, preferences.units)
+    : currentTarget
+      ? formatEnergyInputValue(currentTarget.calories, preferences.units)
+      : '';
   const macroTargetMode = macroTargetModeOverride ?? currentTarget?.macroTargetMode ?? 'grams';
   const currentMacroTargetInputs = macroTargetInputsForTarget(currentTarget, macroTargetMode);
   const proteinInputValue = proteinTargetOverride ?? currentMacroTargetInputs.protein;
@@ -483,7 +500,8 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   }
 
   function handleSaveTarget() {
-    const calories = parseInt(inputValue, 10);
+    const enteredEnergy = Number(inputValue.trim());
+    const calories = Math.round(preferredEnergyInputToKcal(enteredEnergy, preferences.units));
     if (isNaN(calories) || calories <= 0) {
       Alert.alert('Invalid value', 'Please enter a valid calorie target greater than 0.');
       return;
@@ -497,7 +515,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       effectiveFrom: localDateString(),
     };
     saveTarget(target);
-    setTargetOverride(null);
+    clearTargetInputDraft();
     setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
@@ -516,7 +534,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       ...macroTargets,
       effectiveFrom: localDateString(),
     });
-    setTargetOverride(null);
+    clearTargetInputDraft();
     setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
@@ -1376,7 +1394,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               testID="settings-target-card"
             >
               <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
-                Daily calorie target
+                Daily calorie target ({energyUnitLabel(preferences.units)})
               </Text>
               <Text className="text-xs text-gray-400 mb-3">
                 Used to show your progress toward your goal on the home screen.
@@ -1384,14 +1402,14 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               <TextInput
                 className="rounded-xl px-4 py-3"
                 style={inputStyle}
-                placeholder="e.g. 2000"
+                placeholder={preferences.units === 'metric' ? 'e.g. 8368' : 'e.g. 2000'}
                 placeholderTextColor="#9ca3af"
                 value={inputValue}
-                onChangeText={setTargetOverride}
+                onChangeText={(value) => setTargetInputDraft({ value, units: preferences.units })}
                 keyboardType="numeric"
                 returnKeyType="done"
                 onSubmitEditing={handleSaveTarget}
-                accessibilityLabel="Daily calorie target input"
+                accessibilityLabel={`Daily calorie target input (${energyUnitLabel(preferences.units)})`}
               />
               <Text className="text-sm font-medium mt-4 mb-2" style={labelStyle}>
                 Macro targets (optional)
