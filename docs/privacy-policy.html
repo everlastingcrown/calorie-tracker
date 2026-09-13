@@ -63,7 +63,7 @@
   <body>
     <main>
       <h1>Calorie Tracker Privacy Policy</h1>
-      <p><strong>Effective date:</strong> September 7, 2026</p>
+      <p><strong>Effective date:</strong> September 13, 2026</p>
 
       <p class="summary">
         Calorie Tracker is local-first. Core calorie tracking works without an account or app
@@ -126,10 +126,10 @@
         Apple Health and Health Connect data is read from the operating system’s on-device health
         store. Imported burn entries and their source details are stored locally in the Calorie
         Tracker database. They leave the device only if you choose a JSON export or enable a backup
-        such as Google Drive or iCloud Drive. Health data is used only to import calorie burn into
-        your diary, adjust your remaining calorie target, and provide the sync features visible in
-        the app. It is not used for advertising, credit decisions, data brokering, or unrelated
-        profiling.
+        provider shown in Settings. The iOS app does not store this health information in iCloud.
+        Health data is used only to import calorie burn into your diary, adjust your remaining
+        calorie target, and provide the sync features visible in the app. It is not used for
+        advertising, credit decisions, data brokering, or unrelated profiling.
       </p>
       <p>
         This Health Connect flow also covers Garmin. If you choose Garmin as the source, Calorie
@@ -159,13 +159,11 @@
           also contains the source device's model and a randomly generated app-specific device
           identifier so the app can explain and resolve sync conflicts.
         </li>
-        <li>
-          <strong>iCloud Drive on iOS.</strong> In builds configured with an Apple iCloud container,
-          the app reads and writes the same portable backup in that private container when you
-          request backup or restore. Apple manages iCloud account authentication; Calorie Tracker
-          does not receive your Apple ID password or an iCloud access token.
-        </li>
       </ul>
+      <p>
+        iOS v1 does not provide iCloud backup. iPhone users can keep data local or create a manual
+        JSON export.
+      </p>
       <p>
         Portable backups can contain diary and exercise history, user-created and quick-add foods,
         references to installed food databases, saved meals, targets, profile and dietary

@@ -1,13 +1,12 @@
 # Portable backup and cloud sync model
 
-Last audited: 2026-08-26 ([FIT-1257](/FIT/issues/FIT-1257)).
+Last audited: 2026-09-13 ([FIT-1440](/FIT/issues/FIT-1440)).
 
-Google Drive, iCloud Drive, OneDrive, and manual JSON backup use the same version 7
-`ExportData` payload. Google Drive and iCloud Drive wrap it with device and
-fingerprint metadata; neither defines a second entity shape. “Yes” below means the
-value survives an export/import round-trip, not merely that it appears in
-serialized JSON. The matrix's Google Drive column also describes iCloud payload
-coverage; [FIT-1370](/FIT/issues/FIT-1370) added the iOS transport.
+Google Drive, OneDrive, and manual JSON backup use the same version 7 `ExportData`
+payload. Google Drive wraps it with device and fingerprint metadata rather than
+defining a second entity shape. “Yes” below means the value survives an export/import
+round-trip, not merely that it appears in serialized JSON. iOS v1 intentionally has no
+iCloud transport; local storage and user-directed JSON export/import remain available.
 
 ## Shared backup architecture
 
@@ -17,7 +16,6 @@ Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 
 - `FileTransport` reads and writes user-selected JSON files.
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
-- `ICloudBackupService` moves the same payload through the native iCloud Drive module.
 
 Cloud-specific conflict and device metadata remains an envelope around the same
 canonical data. Version 7 is the only accepted portable shape. Versions 1–6 and
@@ -90,8 +88,8 @@ backup cannot overwrite the current device's support history.
 
 ## Change detection and conflicts
 
-Google Drive and iCloud Drive fingerprint every `ExportData` field except
-`exportedAt`; array order also affects the fingerprint. There is no legacy
+Google Drive fingerprints every `ExportData` field except `exportedAt`; array
+order also affects the fingerprint. There is no legacy
 fingerprint compatibility path.
 
 When both sides changed from the last fingerprint, the user chooses the complete

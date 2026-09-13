@@ -10,7 +10,10 @@
     "ios": {
       "supportsTablet": false,
       "icon": "./docs/play-store-listing/app-icon-512.png",
-      "bundleIdentifier": "com.github.everlastingcrown.calorietracker"
+      "bundleIdentifier": "com.github.everlastingcrown.calorietracker",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.github.everlastingcrown.calorietracker",
@@ -70,7 +73,6 @@
         }
       ],
       "./scripts/withAndroidReleaseSigning",
-      "./scripts/withICloudBackup",
       "expo-asset",
       "expo-font",
       [
@@ -93,9 +95,6 @@
       },
       "microsoftOAuth": {
         "clientId": ""
-      },
-      "iCloud": {
-        "containerIdentifier": ""
       }
     }
   }

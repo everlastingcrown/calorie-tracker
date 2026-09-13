@@ -186,6 +186,9 @@ jobs:
         if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
+      - name: Verify generated iCloud capability exclusion
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
+        run: bash scripts/verifyIosICloudExclusion.sh '' "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements"
       - name: Archive without Apple credentials
         id: dry-archive
         if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
@@ -225,6 +228,7 @@ jobs:
           done < <(find "$app" -depth \( -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' \) -o -type f -name '*.dylib' \) -print0)
           codesign --force --sign - "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
+          bash scripts/verifyIosICloudExclusion.sh "$app"
           staging="$RUNNER_TEMP/ios-dry-candidate"
           mkdir -p "$staging/Payload"
           ditto "$app" "$staging/Payload/$(basename "$app")"
@@ -360,6 +364,9 @@ jobs:
         if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
+      - name: Verify generated iCloud capability exclusion
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
+        run: bash scripts/verifyIosICloudExclusion.sh '' "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements"
       - name: Archive signed application
         id: signed-archive
         if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
@@ -379,6 +386,7 @@ jobs:
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
+          bash scripts/verifyIosICloudExclusion.sh "$app"
       # Save now instead of relying on a post-job cache, so later failures keep the green archive.
       - name: Cache signed archive
         if: inputs.bypass_archive_cache != true && steps.restore-ios-archive.outputs.cache-hit != 'true'

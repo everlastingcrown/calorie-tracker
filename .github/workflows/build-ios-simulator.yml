@@ -103,6 +103,7 @@ jobs:
             echo "::error::Generated app is missing com.apple.developer.healthkit=true. Check the @kingstinct/react-native-healthkit plugin in app.json."
             exit 1
           fi
+          bash scripts/verifyIosICloudExclusion.sh '' "$entitlements"
       - name: Resolve archive cache compatibility
         id: archive-compatibility
         if: inputs.bypass_simulator_cache != true
@@ -179,6 +180,7 @@ jobs:
             universal) grep -qw x86_64 <<< "$binary_archs" && grep -qw arm64 <<< "$binary_archs" ;;
           esac
           codesign --verify --deep --strict --verbose=2 "$app"
+          bash scripts/verifyIosICloudExclusion.sh "$app"
           embedded_entitlements="$ARTIFACT_DIR/embedded-entitlements.plist"
           healthkit=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$embedded_entitlements" 2>/dev/null || true)
           if [ "$healthkit" != 'true' ]; then

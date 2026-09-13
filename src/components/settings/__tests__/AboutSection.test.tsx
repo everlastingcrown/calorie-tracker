@@ -2,7 +2,11 @@ import React from 'react';
 import { Linking } from 'react-native';
 
 import { AboutSection } from '../AboutSection';
-import { OPEN_SOURCE_REPOSITORY_ENABLED, PRIVACY_POLICY_URL } from '../settingsOptions';
+import {
+  OPEN_SOURCE_REPOSITORY_ENABLED,
+  PRIVACY_POLICY_URL,
+  SUPPORT_URL,
+} from '../settingsOptions';
 
 describe('AboutSection', () => {
   it('keeps the repository link visible but disabled until production release', () => {
@@ -42,6 +46,22 @@ describe('AboutSection', () => {
     expect(privacyLink?.props.accessibilityRole).toBe('link');
     privacyLink?.props.onPress?.();
     expect(openUrl).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
+
+    openUrl.mockRestore();
+  });
+
+  it('opens the public support page in the platform browser', () => {
+    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const screen = AboutSection({
+      cardStyle: {},
+      cardTitleStyle: {},
+      sectionTitleStyle: {},
+    });
+    const supportLink = findByAccessibilityLabel(screen, 'Open support page');
+
+    expect(supportLink?.props.accessibilityRole).toBe('link');
+    supportLink?.props.onPress?.();
+    expect(openUrl).toHaveBeenCalledWith(SUPPORT_URL);
 
     openUrl.mockRestore();
   });

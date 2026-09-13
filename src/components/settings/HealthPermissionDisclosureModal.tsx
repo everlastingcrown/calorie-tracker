@@ -2,7 +2,7 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { HealthPermissionDisclosureProvider } from '@/services/health/HealthPermissionConsentStore';
 
 const HEALTH_PERMISSION_DATA_FLOW_TEXT =
-  'After you connect, the app automatically checks current-day calories about every ten minutes while the app is active and when it becomes active. Imported entries and source details are stored locally on this device. They leave the device only if you choose a JSON export or enable a backup such as Google Drive or iCloud Drive.';
+  'After you connect, the app automatically checks current-day calories about every ten minutes while the app is active and when it becomes active. Imported entries and source details are stored locally on this device. They leave the device only if you choose a JSON export or use an optional backup provider shown in Settings. The iOS app does not store this health information in iCloud.';
 
 export const HEALTH_PERMISSION_DISCLOSURE_TEXT = `Calorie Tracker reads Active Calories Burned and Total Calories Burned from Health Connect to import calorie burn into your diary and adjust your remaining calorie target. ${HEALTH_PERMISSION_DATA_FLOW_TEXT}`;
 

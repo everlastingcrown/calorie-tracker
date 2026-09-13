@@ -1,6 +1,6 @@
 import { Linking, Pressable, Text, View } from 'react-native';
 import type { SettingsSectionStyles } from './settingsStyles';
-import { OPEN_SOURCE_REPOSITORY_ENABLED, PRIVACY_POLICY_URL } from './settingsOptions';
+import { OPEN_SOURCE_REPOSITORY_ENABLED, PRIVACY_POLICY_URL, SUPPORT_URL } from './settingsOptions';
 
 const OPEN_SOURCE_REPO_URL = 'https://github.com/everlastingcrown/calorie-tracker';
 const OPEN_SOURCE_RELEASE_MESSAGE =
@@ -31,6 +31,20 @@ export function AboutSection({ cardStyle, cardTitleStyle, sectionTitleStyle }: A
           accessibilityLabel="Open privacy policy"
         >
           <Text className="text-white font-semibold text-base">Open privacy policy</Text>
+        </Pressable>
+        <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+          Help and feedback
+        </Text>
+        <Text className="text-xs text-gray-400 mb-3">
+          Contact support about an app issue, feedback, or feature request.
+        </Text>
+        <Pressable
+          onPress={() => Linking.openURL(SUPPORT_URL)}
+          className="bg-emerald-600 rounded-xl py-3 px-5 items-center mb-4"
+          accessibilityRole="link"
+          accessibilityLabel="Open support page"
+        >
+          <Text className="text-white font-semibold text-base">Open support page</Text>
         </Pressable>
         <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
           AI-assisted development

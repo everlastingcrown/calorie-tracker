@@ -39,6 +39,10 @@ describe('Expo native build config', () => {
     ]);
   });
 
+  it('declares that the iOS app uses no non-exempt encryption', () => {
+    expect(appConfig.expo.ios.infoPlist.ITSAppUsesNonExemptEncryption).toBe(false);
+  });
+
   it('declares Health Connect calorie read permissions', () => {
     expect(appConfig.expo.android.permissions).toEqual(
       expect.arrayContaining([

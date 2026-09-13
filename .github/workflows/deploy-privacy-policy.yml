@@ -1,4 +1,4 @@
-name: Deploy privacy policy
+name: Deploy policy and support pages
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'docs/privacy-policy.html'
+      - 'docs/support.html'
       - '.github/workflows/deploy-privacy-policy.yml'
   workflow_dispatch:
 
@@ -28,10 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build static policy site
+      - name: Build static policy and support site
         run: |
           mkdir -p _site/privacy
+          mkdir -p _site/support
           cp docs/privacy-policy.html _site/privacy/index.html
+          cp docs/support.html _site/support/index.html
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5

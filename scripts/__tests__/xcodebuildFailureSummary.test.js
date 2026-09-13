@@ -21,9 +21,9 @@ describe('Xcode build failure summary', () => {
     fs.writeFileSync(
       logPath,
       [
-        "SwiftCompile normal x86_64 (in target 'ICloudBackup' from project 'Pods')",
-        'ICloudBackupModule.swift:63:65: note: opening brace is here',
-        "ICloudBackupModule.swift:67:1: error: expected '}' in class",
+        "SwiftCompile normal x86_64 (in target 'ExampleNativeModule' from project 'Pods')",
+        'ExampleNativeModule.swift:63:65: note: opening brace is here',
+        "ExampleNativeModule.swift:67:1: error: expected '}' in class",
         '** ARCHIVE FAILED **',
       ].join('\n')
     );
@@ -34,11 +34,11 @@ describe('Xcode build failure summary', () => {
     });
 
     const summary = fs.readFileSync(summaryPath, 'utf8');
-    expect(summary).toContain('Failing target or source: `ICloudBackup`');
+    expect(summary).toContain('Failing target or source: `ExampleNativeModule`');
     expect(summary).toContain(
-      "First compiler error: `ICloudBackupModule.swift:67:1: error: expected '}' in class`"
+      "First compiler error: `ExampleNativeModule.swift:67:1: error: expected '}' in class`"
     );
-    expect(summary).toContain('ICloudBackupModule.swift:63:65: note: opening brace is here');
+    expect(summary).toContain('ExampleNativeModule.swift:63:65: note: opening brace is here');
   });
 
   it('falls back to the Swift source name when Xcode omits the target', () => {
@@ -49,7 +49,7 @@ describe('Xcode build failure summary', () => {
     fs.writeFileSync(
       logPath,
       [
-        '/tmp/project/ICloudBackupModule.swift:67:1: error: expected closing brace',
+        '/tmp/project/ExampleNativeModule.swift:67:1: error: expected closing brace',
         '** ARCHIVE FAILED **',
       ].join('\n')
     );
@@ -60,6 +60,6 @@ describe('Xcode build failure summary', () => {
     });
 
     const summary = fs.readFileSync(summaryPath, 'utf8');
-    expect(summary).toContain('Failing target or source: `ICloudBackupModule.swift`');
+    expect(summary).toContain('Failing target or source: `ExampleNativeModule.swift`');
   });
 });

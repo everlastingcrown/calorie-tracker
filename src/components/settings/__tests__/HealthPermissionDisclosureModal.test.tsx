@@ -45,6 +45,7 @@ describe('HealthPermissionDisclosureModal', () => {
     expect(text).toContain('Before Apple Health opens');
     expect(text).toContain('Active Energy Burned');
     expect(text).toContain('Basal Energy Burned');
+    expect(text).toContain('does not store this health information in iCloud');
     expect(findByAccessibilityLabel(screen, 'Continue to Apple Health')).toBeTruthy();
   });
 });

@@ -24,6 +24,7 @@ export const ONEDRIVE_SYNC_ENABLED = isOneDriveSyncEnabled(
 export const OPEN_SOURCE_REPOSITORY_ENABLED =
   process.env.EXPO_PUBLIC_OPEN_SOURCE_REPOSITORY_ENABLED === 'true';
 export const PRIVACY_POLICY_URL = 'https://everlastingcrown.github.io/calorie-tracker/privacy/';
+export const SUPPORT_URL = 'https://everlastingcrown.github.io/calorie-tracker/support/';
 
 export const UNIT_OPTIONS: Array<{ value: UnitPreference; label: string }> = [
   { value: 'imperial', label: 'cal' },
