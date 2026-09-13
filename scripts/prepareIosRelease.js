@@ -5,34 +5,43 @@ const {
   bumpRank,
   commitBump,
   nextVersion,
-  parseCanonicalReleaseTag,
   parseGitLog,
   releaseCommits,
 } = require('./release/releaseCommon');
+
+const IOS_TAG_PATTERN = /^ios-v(\d+\.\d+\.\d+)$/;
 
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
-function prepareIosRelease({ tag, target = tag, repository }) {
-  const { version } = parseCanonicalReleaseTag(tag, 'ios');
-  const targetSha = git(['rev-parse', `${target}^{commit}`]);
-  const tags = git([
-    'tag',
-    '--merged',
-    targetSha,
-    '--list',
-    'ios-v*.*.*',
-    '--sort=-version:refname',
-  ])
-    .split('\n')
-    .filter(Boolean);
-  const previousTag = tags.find((candidate) => candidate !== tag) ?? null;
-  const range = previousTag ? `${previousTag}..${targetSha}` : targetSha;
-  const commits = releaseCommits(
-    parseGitLog(execFileSync('git', ['log', '--format=%H%x00%B%x00', range], { encoding: 'utf8' }))
-  );
-  if (commits.length === 0) throw new Error(`No conventional commits found in ${range}.`);
+function markdownSubject(subject, repository) {
+  const escaped = subject.replace(/([\\`*_[\]])/g, '\\$1');
+  return escaped.replace(/#(\d+)/g, `[$&](https://github.com/${repository}/pull/$1)`);
+}
+
+function buildSummary(result, repository) {
+  const evidence = result.commits
+    .map((commit) => {
+      const bump = commitBump(commit);
+      return `- **${bump === 'none' ? 'notes only' : bump}** — ${markdownSubject(commit.subject, repository)} (\`${commit.hash.slice(0, 7)}\`)`;
+    })
+    .join('\n');
+
+  return `## iOS release preview
+
+| Previous tag | Next tag | Target commit | Resolved bump |
+| --- | --- | --- | --- |
+| ${result.previousTag ?? 'none (initial release)'} | **${result.tag}** | \`${result.targetSha.slice(0, 12)}\` | **${result.bump}** |
+
+### Bump evidence
+
+${evidence}
+
+${result.notes}`;
+}
+
+function resolveVersion(previousTag, commits) {
   let bump = 'none';
   for (const commit of commits) {
     const candidate = commitBump(commit);
@@ -44,17 +53,59 @@ function prepareIosRelease({ tag, target = tag, repository }) {
       `No feat, fix, or breaking commits found since ${previousTag}; no release is due.`
     );
   }
-  const expectedVersion = nextVersion(previousTag, bump, 'ios');
-  if (version !== expectedVersion) {
+
+  const version = nextVersion(previousTag, bump, 'ios');
+  return { bump, tag: `ios-v${version}`, version };
+}
+
+function prepareIosRelease({ tag, target = tag ?? 'origin/main', repository }) {
+  const targetSha = git(['rev-parse', `${target}^{commit}`]);
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', targetSha, 'origin/main'], {
+      stdio: 'ignore',
+    });
+  } catch {
+    throw new Error(`Target commit ${targetSha} is not reachable from main.`);
+  }
+
+  const tags = git([
+    'tag',
+    '--merged',
+    targetSha,
+    '--list',
+    'ios-v*.*.*',
+    '--sort=-version:refname',
+  ])
+    .split('\n')
+    .filter((candidate) => IOS_TAG_PATTERN.test(candidate));
+  const previousTag = tags.find((candidate) => candidate !== tag) ?? null;
+  const range = previousTag ? `${previousTag}..${targetSha}` : targetSha;
+  const commits = releaseCommits(
+    parseGitLog(execFileSync('git', ['log', '--format=%H%x00%B%x00', range], { encoding: 'utf8' }))
+  );
+  if (commits.length === 0) throw new Error(`No conventional commits found in ${range}.`);
+  const { bump, tag: resolvedTag, version } = resolveVersion(previousTag, commits);
+  if (tag && tag !== resolvedTag) {
     throw new Error(
-      `Expected ios-v${expectedVersion} from ${previousTag ?? 'the initial release'}, received ${tag}.`
+      `Expected ${resolvedTag} from ${previousTag ?? 'the initial release'}, received ${tag}.`
     );
+  }
+  if (!tag && git(['tag', '--list', resolvedTag])) {
+    throw new Error(`Release tag ${resolvedTag} already exists.`);
   }
   const links = {
     pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
     commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
   };
-  return { bump, notes: buildNotes(commits, links), previousTag, targetSha, version };
+  return {
+    bump,
+    commits,
+    notes: buildNotes(commits, links),
+    previousTag,
+    tag: resolvedTag,
+    targetSha,
+    version,
+  };
 }
 
 function parseArguments(args) {
@@ -72,23 +123,20 @@ function parseArguments(args) {
 if (require.main === module) {
   try {
     const options = parseArguments(process.argv.slice(2));
-    for (const required of ['tag', 'repository', 'notes-file']) {
+    for (const required of ['repository', 'notes-file']) {
       if (!options[required]) throw new Error(`Missing --${required}.`);
     }
     const result = prepareIosRelease({
       tag: options.tag,
-      target: options.target ?? options.tag,
+      target: options.target,
       repository: options['repository'],
     });
     fs.writeFileSync(options['notes-file'], result.notes);
     if (options['summary-file']) {
-      fs.writeFileSync(
-        options['summary-file'],
-        `## iOS release preview\n\n| Previous tag | Next tag | Target commit | Resolved bump |\n| --- | --- | --- | --- |\n| ${result.previousTag ?? 'none (initial release)'} | **${options.tag}** | \`${result.targetSha.slice(0, 12)}\` | **${result.bump}** |\n\n${result.notes}`
-      );
+      fs.writeFileSync(options['summary-file'], buildSummary(result, options.repository));
     }
     process.stdout.write(
-      `version=${result.version}\nbump=${result.bump}\ntarget_sha=${result.targetSha}\nprevious_tag=${result.previousTag ?? ''}\nnotes_file=${options['notes-file']}\nsummary_file=${options['summary-file'] ?? ''}\n`
+      `version=${result.version}\ntag=${result.tag}\nbump=${result.bump}\ntarget_sha=${result.targetSha}\nprevious_tag=${result.previousTag ?? ''}\nnotes_file=${options['notes-file']}\nsummary_file=${options['summary-file'] ?? ''}\n`
     );
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
@@ -96,4 +144,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { prepareIosRelease };
+module.exports = { buildSummary, prepareIosRelease, resolveVersion };

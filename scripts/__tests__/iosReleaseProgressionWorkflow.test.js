@@ -13,10 +13,11 @@ const docs = fs.readFileSync(path.join(root, 'docs/ios-release.md'), 'utf8');
 describe('iOS staged release workflow contracts', () => {
   it('creates tags only through an explicit previewable manual workflow', () => {
     expect(creation).toContain('workflow_dispatch:');
-    expect(creation).toContain('version_bump:');
-    expect(creation).toContain('tag_name:');
-    expect(creation).toContain('notes:');
     expect(creation).toContain('dry_run:');
+    expect(creation).not.toContain('version_bump:');
+    expect(creation).not.toContain('tag_name:');
+    expect(creation).toContain('node scripts/prepareIosRelease.js');
+    expect(creation).toContain('RELEASE_TAG: ${{ steps.release.outputs.tag }}');
     expect(creation).toContain('if: inputs.dry_run == false');
     expect(creation).toContain('IOS_RELEASE_TOKEN');
     expect(creation).toContain('git push origin "refs/tags/$RELEASE_TAG"');

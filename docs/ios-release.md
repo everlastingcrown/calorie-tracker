@@ -182,18 +182,21 @@ validation. TestFlight upload and GitHub Release creation are skipped.
 
 ## Create and upload the internal candidate
 
-1. Run **Actions > Create iOS release** on `main` with `dry_run` enabled. Enter the expected
-   version bump, canonical `ios-vX.Y.Z` tag, and any release-owner notes. Review the generated bump
-   evidence and notes in the run summary.
-2. Re-run with the same inputs and `dry_run` disabled. The `IOS_RELEASE_TOKEN` repository secret
+1. Run **Actions > Create iOS release** on `main` with `dry_run` enabled. The workflow selects the
+   semantic version bump from conventional commits since the latest reachable `ios-vX.Y.Z` tag and
+   calculates the next tag automatically. Review the generated bump evidence and notes in the run
+   summary.
+2. Re-run with `dry_run` disabled. The workflow recalculates the tag from the current `main`, so
+   confirm its preview still matches. The `IOS_RELEASE_TOKEN` repository secret
    must be a fine-grained PAT for this repository with **Contents: Read and write**; GitHub's built-in
    token cannot trigger the downstream tag workflow.
 3. Approve `app-store-connect-internal` if prompted. The tag-triggered workflow verifies, signs,
    exports, validates, and uploads one IPA to TestFlight, then updates the GitHub pre-release with the
    IPA, dSYMs, and `ios-candidate.json`.
 
-The tag must be canonical SemVer and match the conventional-commit calculation. Never move or reuse a
-candidate tag. If App Store Connect consumed the build number, fix forward with a new patch release.
+The generated tag is canonical SemVer and matches the conventional-commit calculation. Never move or
+reuse a candidate tag. If App Store Connect consumed the build number, fix forward with a new patch
+release.
 
 ## Promote the same build
 

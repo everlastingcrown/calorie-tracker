@@ -3,22 +3,8 @@ name: Create iOS release
 on:
   workflow_dispatch:
     inputs:
-      version_bump:
-        description: Expected semantic version bump selected from conventional commits
-        required: true
-        type: choice
-        options: [auto, patch, minor, major]
-        default: auto
-      tag_name:
-        description: Canonical ios-vX.Y.Z tag to create
-        required: true
-        type: string
-      notes:
-        description: Optional release-owner notes appended to generated notes
-        required: false
-        type: string
       dry_run:
-        description: Preview the release without creating a tag or GitHub release
+        description: Resolve the version and preview notes without creating a tag or release
         required: true
         type: boolean
         default: true
@@ -65,33 +51,15 @@ jobs:
           gh auth setup-git
           git fetch --force origin main 'refs/tags/ios-v*:refs/tags/ios-v*'
 
-      - name: Resolve release
+      - name: Resolve next release
         id: release
-        env:
-          RELEASE_TAG: ${{ inputs.tag_name }}
-          REQUESTED_BUMP: ${{ inputs.version_bump }}
-          OPERATOR_NOTES: ${{ inputs.notes }}
         run: |
           node scripts/prepareIosRelease.js \
-            --tag "$RELEASE_TAG" \
             --target origin/main \
             --repository "$GITHUB_REPOSITORY" \
             --notes-file "$RUNNER_TEMP/ios-release-notes.md" \
             --summary-file "$RUNNER_TEMP/ios-release-summary.md" \
             >> "$GITHUB_OUTPUT"
-          resolved_bump=$(grep '^bump=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
-          if [ "$REQUESTED_BUMP" != auto ] && [ "$REQUESTED_BUMP" != "$resolved_bump" ]; then
-            echo "::error::Requested $REQUESTED_BUMP bump does not match resolved $resolved_bump bump."
-            exit 1
-          fi
-          if [ -n "$OPERATOR_NOTES" ]; then
-            {
-              echo
-              echo "## Release owner notes"
-              echo
-              echo "$OPERATOR_NOTES"
-            } | tee -a "$RUNNER_TEMP/ios-release-notes.md" >> "$RUNNER_TEMP/ios-release-summary.md"
-          fi
 
       - name: Publish preview to workflow summary
         run: cat "${{ steps.release.outputs.summary_file }}" >> "$GITHUB_STEP_SUMMARY"
@@ -99,14 +67,16 @@ jobs:
       - name: Verify release target and tag availability
         if: inputs.dry_run == false
         env:
-          RELEASE_TAG: ${{ inputs.tag_name }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
           TARGET_SHA: ${{ steps.release.outputs.target_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh auth setup-git
           git fetch origin main
-          git merge-base --is-ancestor "$TARGET_SHA" origin/main || {
+          if ! git merge-base --is-ancestor "$TARGET_SHA" origin/main; then
             echo "::error::Target commit $TARGET_SHA is not reachable from main."
             exit 1
-          }
+          fi
           if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
             echo "::error::Release tag $RELEASE_TAG already exists on origin."
             exit 1
@@ -126,7 +96,7 @@ jobs:
         if: inputs.dry_run == false
         env:
           GH_TOKEN: ${{ secrets.IOS_RELEASE_TOKEN }}
-          RELEASE_TAG: ${{ inputs.tag_name }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           TARGET_SHA: ${{ steps.release.outputs.target_sha }}
           NOTES_FILE: ${{ steps.release.outputs.notes_file }}
