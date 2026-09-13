@@ -392,6 +392,18 @@ export function preferredEnergyInputToKcal(value: number, units: UnitPreference)
   return units === 'metric' ? value / 4.184 : value;
 }
 
+export function convertEnergyInputValue(
+  value: string,
+  fromUnits: UnitPreference,
+  toUnits: UnitPreference
+): string {
+  if (fromUnits === toUnits) return value;
+  if (value.trim() === '') return value;
+  const parsed = Number(value.trim());
+  if (!Number.isFinite(parsed)) return value;
+  return formatEnergyInputValue(preferredEnergyInputToKcal(parsed, fromUnits), toUnits);
+}
+
 export function formatSignedEnergy(kcal: number, units: UnitPreference): string {
   const formatted = formatEnergy(Math.abs(kcal), units);
   if (kcal > 0) return `+${formatted}`;

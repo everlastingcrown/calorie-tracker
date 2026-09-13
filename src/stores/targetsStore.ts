@@ -3,6 +3,12 @@ import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { useBurnStore } from '@/stores/burnStore';
 import { createTargetStorage } from '@/stores/storageRepositories';
 import type { Target } from '@/types';
+import type { UnitPreference } from '@/stores/preferencesStore';
+
+export interface TargetInputDraft {
+  value: string;
+  units: UnitPreference;
+}
 
 interface TargetsState {
   currentTarget: Target | null;
@@ -10,10 +16,13 @@ interface TargetsState {
   hasAnyTarget: boolean;
   targetRevision: number;
   targetCache: Record<string, Target | null>;
+  targetInputDraft: TargetInputDraft | null;
   loadCurrentTarget: (date: string) => void;
   prefetchCurrentTarget: (date: string) => void;
   getTargetForDate: (date: string) => Target | null;
   saveTarget: (target: Target) => void;
+  setTargetInputDraft: (draft: TargetInputDraft) => void;
+  clearTargetInputDraft: () => void;
 }
 
 const targetStorage = createTargetStorage();
@@ -32,6 +41,7 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
   hasAnyTarget: false,
   targetRevision: 0,
   targetCache: {},
+  targetInputDraft: null,
   loadCurrentTarget: (date) => {
     const cachedTarget = get().targetCache[date];
     set({
@@ -66,4 +76,6 @@ export const useTargetsStore = create<TargetsState>((set, get) => ({
       getTargetForDate: (date) => findCurrentTarget(date),
     }));
   },
+  setTargetInputDraft: (targetInputDraft) => set({ targetInputDraft }),
+  clearTargetInputDraft: () => set({ targetInputDraft: null }),
 }));

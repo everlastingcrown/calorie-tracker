@@ -74,6 +74,36 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByTestId('diary-target-energy')).toHaveText('1800 kcal');
   });
 
+  test('accepts and persists the initial target in kJ', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ units: 'metric', measurementSystem: 'metric', theme: 'system' })
+      );
+    });
+    await page.goto('/');
+
+    const targetInput = page.getByRole('textbox', {
+      name: /onboarding daily calorie target input.*kJ/i,
+    });
+    await expect(targetInput).toHaveValue('8368');
+    await targetInput.fill('7531');
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
+    await page.getByRole('button', { name: /finish onboarding/i }).click();
+
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('7531 kJ');
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          );
+          return targets.at(-1)?.calories;
+        })
+      )
+      .toBe(1800);
+  });
+
   test('stays on setup until a valid target is entered', async ({ page }) => {
     await page.goto('/');
 

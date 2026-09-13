@@ -165,6 +165,55 @@ test.describe('Settings preferences', () => {
     ).toBeVisible();
   });
 
+  test('round-trips a kJ target and preserves an unsaved edit across a unit switch', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: /save goal settings/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use kJ units/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+
+    const targetInput = page.getByRole('textbox', { name: /daily calorie target input.*kJ/i });
+    await expect(targetInput).toHaveValue('8368');
+    await targetInput.fill('8786');
+    await page.getByRole('button', { name: /save goal settings/i }).click();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          );
+          return targets.at(-1)?.calories;
+        })
+      )
+      .toBe(2100);
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await expect(
+      page.getByRole('textbox', { name: /daily calorie target input.*kJ/i })
+    ).toHaveValue('8786');
+
+    await page.getByRole('textbox', { name: /daily calorie target input.*kJ/i }).fill('9000');
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use cal units/i }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await expect(
+      page.getByRole('textbox', { name: /daily calorie target input.*kcal/i })
+    ).toHaveValue('2151');
+  });
+
   test('persists unit and theme preferences after reload', async ({ page }) => {
     await page.goto('/');
     await page
