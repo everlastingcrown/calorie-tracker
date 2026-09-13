@@ -8,15 +8,25 @@ appId: com.github.everlastingcrown.calorietracker
     commands:
       - tapOn: 'Accept health disclaimer'
       - tapOn: 'Start tracking'
-- assertVisible: 'Target · Tap for remaining'
+- assertVisible:
+    id: 'diary-calorie-summary-mode-label'
+    text: 'Target'
+- assertVisible:
+    id: 'diary-calorie-summary-toggle-indicator'
 - tapOn:
     id: 'diary-calorie-summary-toggle'
-- assertVisible: 'Remaining · Tap for target'
+- assertVisible:
+    id: 'diary-calorie-summary-mode-label'
+    text: 'Remaining'
 - stopApp
 - launchApp
-- assertVisible: 'Remaining · Tap for target'
+- assertVisible:
+    id: 'diary-calorie-summary-mode-label'
+    text: 'Remaining'
 - tapOn:
     id: 'diary-calorie-summary-toggle'
-- assertVisible: 'Target · Tap for remaining'
+- assertVisible:
+    id: 'diary-calorie-summary-mode-label'
+    text: 'Target'
 - tapOn: 'Settings'
 - assertVisible: 'Settings'

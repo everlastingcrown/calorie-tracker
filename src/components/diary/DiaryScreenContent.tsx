@@ -2451,13 +2451,23 @@ export function DiaryScreenContent() {
                         : targetProgress.remaining,
                       units
                     )}`}
-                    accessibilityHint={`Shows calories ${calorieSummaryMode === 'target' ? 'remaining' : 'target'}`}
+                    accessibilityHint={`Tap to switch to ${calorieSummaryMode === 'target' ? 'remaining' : 'target'} calories`}
                     testID="diary-calorie-summary-toggle"
                   >
-                    <Text className="text-xs text-gray-400">
-                      {calorieSummaryMode === 'target' ? 'Target' : 'Remaining'} · Tap for{' '}
-                      {calorieSummaryMode === 'target' ? 'remaining' : 'target'}
-                    </Text>
+                    <View className="flex-row items-center gap-1">
+                      <Text
+                        className="text-xs text-gray-400"
+                        testID="diary-calorie-summary-mode-label"
+                      >
+                        {calorieSummaryMode === 'target' ? 'Target' : 'Remaining'}
+                      </Text>
+                      <Ionicons
+                        name="swap-horizontal"
+                        size={12}
+                        color="#9ca3af"
+                        testID="diary-calorie-summary-toggle-indicator"
+                      />
+                    </View>
                     <Text
                       className="text-lg font-semibold text-gray-700 dark:text-gray-200"
                       testID="diary-target-energy"
