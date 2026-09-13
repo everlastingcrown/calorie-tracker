@@ -180,6 +180,16 @@ or any App Store Connect operation. A retry with the same version, build number,
 inputs, and app build inputs restores that archive and skips dependency installation, Expo
 prebuild, and archive creation. Changes limited to post-archive workflow logic or release scripts
 do not invalidate it. Changes to the archive process must bump the cache version in the workflow.
+
+## App Store Connect submission gate
+
+Before selecting the uploaded build for App Review, complete
+[`docs/app-store-listing/submission-checklist.md`](app-store-listing/submission-checklist.md) against
+that exact signed IPA. Copy the evidence template into `docs/app-store-listing/evidence/ios-vX.Y.Z/`,
+record the IPA digest and App Store Connect build, reconcile every embedded SDK and privacy manifest,
+capture final-candidate iPhone screenshots, and save redacted App Store Connect evidence. The release
+owner must publish the App Privacy answers and verify the live policy/support URLs; source review is
+not a substitute for final-binary or private-console evidence.
 GitHub may evict an unused cache according to its normal cache retention and repository limits; the
 workflow rebuilds the archive on a cache miss.
 

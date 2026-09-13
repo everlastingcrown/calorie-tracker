@@ -1,0 +1,11 @@
+Calorie Tracker is local-first and has no account or login. No demo credentials are required. On first launch, accept the informational health disclaimer, choose units/country, and continue. The bundled food database supports offline testing immediately.
+
+Core test: On Diary, tap + and add a quick calorie entry or food. Food Library searches installed databases locally. Tap Barcode to enter a barcode manually. If camera access is denied, manual barcode entry and all other food logging remain available.
+
+Apple Health is optional and read-only. Go to Settings > Integrations > Apple Health and tap Connect. Before the Apple authorization sheet, the app explains that it reads only Active Energy Burned and Basal Energy Burned to calculate and import daily calorie burn. It requests no write types. Allow either/both types to test import. Deny or cancel to verify that manual diary and burn logging remain usable. Apple does not expose an app-level permission revocation API; Disconnect disables Calorie Tracker sync, and access can be changed in iOS Settings or Health.
+
+Optional database download: Go to Settings > Display & food > Data sources and databases. The bundled database is already installed. Any country/branded database is optional; its size is shown before the user taps Install, and an in-progress install can be cancelled.
+
+Manual backup: Go to Settings > Sync & backup. Export data as JSON invokes the iOS share sheet; Import from JSON backup invokes the document picker. iOS v1 does not use iCloud or Google Drive backup.
+
+The camera is used only to decode barcodes on-device; images are not uploaded. The app has no advertising, analytics, tracking, purchases, subscriptions, or primary account system.

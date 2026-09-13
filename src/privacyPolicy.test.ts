@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PRIVACY_POLICY_URL } from './components/settings/settingsOptions';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from './components/settings/settingsOptions';
 
-describe('Play Store privacy policy', () => {
+describe('store policy and support pages', () => {
   const policy = fs.readFileSync(path.join(process.cwd(), 'docs/privacy-policy.html'), 'utf8');
+  const support = fs.readFileSync(path.join(process.cwd(), 'docs/support.html'), 'utf8');
+  const publishingWorkflow = fs.readFileSync(
+    path.join(process.cwd(), '.github/workflows/deploy-privacy-policy.yml'),
+    'utf8'
+  );
 
   it('uses the stable GitHub Pages URL exposed by Settings', () => {
     expect(PRIVACY_POLICY_URL).toBe('https://everlastingcrown.github.io/calorie-tracker/privacy/');
@@ -12,6 +17,13 @@ describe('Play Store privacy policy', () => {
   it('publishes the board-approved privacy mailbox instead of a profile contact', () => {
     expect(policy).toContain('mailto:everlasting.crown.developer@gmail.com');
     expect(policy).not.toContain('href="https://github.com/everlastingcrown"');
+  });
+
+  it('publishes a support page with real contact information at the Settings URL', () => {
+    expect(SUPPORT_URL).toBe('https://everlastingcrown.github.io/calorie-tracker/support/');
+    expect(support).toContain('mailto:everlasting.crown.developer@gmail.com');
+    expect(support).toContain('href="../privacy/"');
+    expect(publishingWorkflow).toContain('cp docs/support.html _site/support/index.html');
   });
 
   it.each([

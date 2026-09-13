@@ -1,0 +1,31 @@
+Track what you eat, understand what you burn, and see how both affect your daily calorie target — without creating an account.
+
+Calorie Tracker is a local-first app focused on one job: making calorie tracking quick and clear. Your diary, foods, targets, saved meals, and preferences are stored on your iPhone. Core logging works offline and does not depend on an app server.
+
+LOG FOOD IN SECONDS
+
+• Search installed food databases on your device
+• Scan a barcode with optional camera access, or type the number manually
+• Add a quick calorie entry when you already know the number
+• Create custom foods and save meals you eat often
+• Review calories and macronutrients across your diary and history
+
+TRACK INTAKE AND BURN TOGETHER
+
+Set a calorie target, log meals, and add exercise or calorie-burn entries in one daily view. You can optionally grant read-only Apple Health access to Active Energy Burned and Basal Energy Burned. Calorie Tracker uses those values to calculate and import your daily calorie burn. It does not write to Apple Health.
+
+YOUR DATA STAYS UNDER YOUR CONTROL
+
+Calorie Tracker has no account database, ads, or analytics profile. Food searches, barcode matches, diary entries, and profile information are processed locally. Camera images are used on-device only for barcode scanning and are not uploaded.
+
+Manual backups are optional. You can create and restore a portable JSON backup using the iOS share and file pickers. iOS v1 does not use iCloud backup. Data otherwise leaves your device only when you deliberately share an export, open a source link, or install an optional food database.
+
+PERMISSIONS ARE OPTIONAL AND EXPLAINED
+
+• Apple Health: read active and basal energy you choose to share
+• Camera: scan food barcodes on your device
+• Notifications: schedule meal reminders you enable
+
+You can keep using core calorie logging without granting Apple Health, camera, or notification access. Disconnect Apple Health sync, revoke permissions in iOS Settings, delete diary records, or remove the app and its local data whenever you choose.
+
+Calorie tracking, target estimates, and imported energy values are informational and are not medical advice, diagnosis, or treatment.
