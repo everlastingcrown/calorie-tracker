@@ -63,8 +63,8 @@ describe('Linux iOS signing setup scripts', () => {
     expect(fs.statSync(privateKey).mode & 0o077).toBe(0);
     expect(fs.statSync(csr).mode & 0o077).toBe(0);
     run('openssl', ['pkey', '-in', privateKey, '-passin', 'pass:test-password', '-noout']);
-    expect(run('openssl', ['req', '-in', csr, '-noout', '-subject'])).toContain(
-      'CN = Release Test'
+    expect(run('openssl', ['req', '-in', csr, '-noout', '-subject'])).toMatch(
+      /CN\s*=\s*Release Test/
     );
   });
 
