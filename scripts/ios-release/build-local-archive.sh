@@ -82,9 +82,17 @@ trap cleanup EXIT
 echo "Output directory: $output_dir"
 npm ci --include=dev
 npx expo prebuild --platform ios --clean
+bash scripts/manageIosBundleVersion.sh stamp ios/CalorieTracker/Info.plist "$version" "$build_number"
 
 workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
 test -n "$workspace" || { echo 'No iOS workspace was generated.' >&2; exit 1; }
+
+verify_archive_version() {
+  local app
+  app="$(find "$output_dir/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
+  test -n "$app" || { echo 'The archive does not contain an iOS application.' >&2; exit 1; }
+  bash scripts/manageIosBundleVersion.sh verify "$app/Info.plist" "$version" "$build_number"
+}
 
 if [ "$mode" = unsigned ]; then
   bash scripts/runXcodebuildQuiet.sh "$output_dir/xcodebuild-archive.log" \
@@ -93,6 +101,7 @@ if [ "$mode" = unsigned ]; then
     -archivePath "$output_dir/CalorieTracker.xcarchive" clean archive \
     CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" \
     CURRENT_PROJECT_VERSION="$build_number"
+  verify_archive_version
   echo "Unsigned archive: $output_dir/CalorieTracker.xcarchive"
   exit 0
 fi
@@ -132,6 +141,8 @@ bash scripts/runXcodebuildQuiet.sh "$output_dir/xcodebuild-archive.log" \
   PROVISIONING_PROFILE_SPECIFIER="$profile_name" \
   CODE_SIGN_IDENTITY='Apple Distribution' MARKETING_VERSION="$version" \
   CURRENT_PROJECT_VERSION="$build_number"
+
+verify_archive_version
 
 export_options="$output_dir/ExportOptions.plist"
 cat > "$export_options" <<PLIST

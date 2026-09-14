@@ -203,8 +203,9 @@ Expo. Local simulator tooling is intentionally outside the release pipeline.
 
 `scripts/ios-release/build-local-archive.sh` reproduces the release workflow's clean iPhone-device
 archive on a Mac with Xcode installed. It runs `npm ci`, a clean Expo iOS prebuild, and the same
-`xcodebuild archive` command used by the workflow. This is useful for investigating an unexpectedly
-slow archive: `runXcodebuildQuiet.sh` intentionally suppresses normal compiler output, but retains
+version stamping and `xcodebuild archive` command used by the workflow. It verifies the archived
+app's `CFBundleShortVersionString` and `CFBundleVersion` before returning. This is useful for
+investigating an unexpectedly slow archive: `runXcodebuildQuiet.sh` intentionally suppresses normal compiler output, but retains
 the complete diagnostic log in the chosen output directory.
 
 The unsigned mode is the safe default and closely reproduces the compilation cost without requiring

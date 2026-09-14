@@ -53,6 +53,23 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain("if: steps.signed-archive.outcome == 'failure'");
   });
 
+  it('stamps and verifies the resolved version in both archived applications', () => {
+    expect(
+      workflow.match(
+        /manageIosBundleVersion\.sh stamp "ios\/\$IOS_SCHEME\/Info\.plist" "\$RELEASE_VERSION" "\$IOS_BUILD_NUMBER"/g
+      )
+    ).toHaveLength(2);
+    expect(
+      workflow.match(
+        /manageIosBundleVersion\.sh verify "\$app\/Info\.plist" "\$RELEASE_VERSION" "\$IOS_BUILD_NUMBER"/g
+      )
+    ).toHaveLength(2);
+    expect(workflow.match(/name: Stamp generated iOS version/g)).toHaveLength(2);
+    expect(workflow).toContain('ios-dry-archive-v2-');
+    expect(workflow).toContain('ios-signed-archive-v2-');
+    expect(workflow.match(/'scripts\/manageIosBundleVersion\.sh'/g)).toHaveLength(2);
+  });
+
   it('keeps the release keychain unlocked and fails fast when signing or Xcode stalls', () => {
     expect(workflow).toContain('security set-keychain-settings -lut 21600 "$keychain"');
     expect(workflow).toContain('security unlock-keychain -p "$GITHUB_RUN_ID" "$IOS_KEYCHAIN"');
@@ -176,7 +193,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
     );
 
     expect(dryBuild).toContain('id: restore-ios-dry-archive');
-    expect(dryBuild).toContain('ios-dry-archive-v1-');
+    expect(dryBuild).toContain('ios-dry-archive-v2-');
     expect(dryBuild).toContain('uses: actions/cache/restore@v4');
     expect(dryBuild).toContain('uses: actions/cache/save@v4');
     expect(dryBuild).toContain('steps.restore-ios-dry-archive.outputs.cache-primary-key');

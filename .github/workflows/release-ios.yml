@@ -199,14 +199,15 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-dry-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-dry-archive-v2-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.dry-archive-cache-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
             'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
             'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
-            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+            'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
+            'scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
         uses: actions/cache@v4
@@ -224,6 +225,12 @@ jobs:
         if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
+      - name: Stamp generated iOS version
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
+        run: bash scripts/manageIosBundleVersion.sh stamp "ios/$IOS_SCHEME/Info.plist" "$RELEASE_VERSION" "$IOS_BUILD_NUMBER"
       - name: Verify generated iCloud capability exclusion
         if: inputs.bypass_archive_cache == true || steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
         run: bash scripts/verifyIosICloudExclusion.sh '' "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements"
@@ -247,10 +254,14 @@ jobs:
         if: steps.dry-archive.outcome == 'failure'
         run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-dry-archive.log"
       - name: Verify dry-run archive
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
         run: |
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           test -s "$RUNNER_TEMP/CalorieTracker.xcarchive/Info.plist"
+          bash scripts/manageIosBundleVersion.sh verify "$app/Info.plist" "$RELEASE_VERSION" "$IOS_BUILD_NUMBER"
       # Save before ad-hoc signing mutates the archive and before later dry-run checks can fail.
       - name: Cache dry-run archive
         if: inputs.bypass_archive_cache != true && steps.restore-ios-dry-archive.outputs.cache-hit != 'true'
@@ -388,14 +399,15 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-signed-archive-v1-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-signed-archive-v2-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.archive-cache-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
             'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
             'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
-            'expo-env.d.ts', 'scripts/with*', 'scripts/sync-food-seed-assets.*') }}
+            'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
+            'scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
         uses: actions/cache@v4
@@ -413,6 +425,12 @@ jobs:
         if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
         env: { CI: true }
+      - name: Stamp generated iOS version
+        if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
+        run: bash scripts/manageIosBundleVersion.sh stamp "ios/$IOS_SCHEME/Info.plist" "$RELEASE_VERSION" "$IOS_BUILD_NUMBER"
       - name: Verify generated iCloud capability exclusion
         if: inputs.bypass_archive_cache == true || steps.restore-ios-archive.outputs.cache-hit != 'true'
         run: bash scripts/verifyIosICloudExclusion.sh '' "ios/$IOS_SCHEME/$IOS_SCHEME.entitlements"
@@ -447,9 +465,13 @@ jobs:
         if: steps.signed-archive.outcome == 'failure'
         run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-signed-archive.log"
       - name: Verify signed archive
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
         run: |
           app=$(find "$RUNNER_TEMP/CalorieTracker.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
+          bash scripts/manageIosBundleVersion.sh verify "$app/Info.plist" "$RELEASE_VERSION" "$IOS_BUILD_NUMBER"
           codesign --verify --deep --strict --verbose=2 "$app"
           bash scripts/verifyIosICloudExclusion.sh "$app"
       # Save now instead of relying on a post-job cache, so later failures keep the green archive.
