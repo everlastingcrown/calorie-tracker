@@ -299,6 +299,7 @@ export default function HistoryScreen() {
 
   const weeklySummaryDates = useMemo(() => getWeekDateRange(weekAnchor), [weekAnchor]);
   const weeklySummaryEndDate = weeklySummaryDates[weeklySummaryDates.length - 1] ?? today;
+  const selectedWeekLabel = weekRangeLabel(weeklySummaryDates);
 
   useEffect(() => {
     loadCurrentTarget(weeklySummaryEndDate);
@@ -706,118 +707,138 @@ export default function HistoryScreen() {
         </View>
 
         <View
-          className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
-          testID="history-trend-card"
+          className="mb-4 overflow-hidden rounded border border-emerald-200 bg-white dark:border-emerald-800 dark:bg-gray-800"
+          testID="history-selected-week-surface"
         >
-          <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
-          <TrendLineChart data={trendTotals} targets={trendTargets} units={units} isDark={isDark} />
-        </View>
-
-        <View
-          className="mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
-          testID="weekly-nutrition-card"
-        >
-          <View className="mb-4 flex-row items-center justify-between">
+          <View
+            className="flex-row items-center justify-between border-b border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950"
+            testID="history-selected-week-header"
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Previous weekly nutrition summary"
-              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
+              className="rounded border border-emerald-300 bg-white px-3 py-2 dark:border-emerald-700 dark:bg-gray-800"
               onPress={() => setWeekAnchor(dateOffset(weeklySummaryDates[0], -1))}
             >
-              <Text className="font-semibold text-gray-700 dark:text-gray-200">Prev</Text>
+              <Text className="font-semibold text-emerald-700 dark:text-emerald-300">Prev</Text>
             </Pressable>
-            <View className="items-center">
-              <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
-                Weekly nutrition
+            <View
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={`Selected week: ${selectedWeekLabel}`}
+              className="items-center px-2"
+              testID="history-selected-week-label"
+            >
+              <Text className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                Selected week
               </Text>
-              <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {weekRangeLabel(weeklySummaryDates)}
+              <Text className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-50">
+                {selectedWeekLabel}
               </Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Next weekly nutrition summary"
-              className="rounded border border-gray-200 dark:border-gray-700 px-3 py-2"
+              className="rounded border border-emerald-300 bg-white px-3 py-2 dark:border-emerald-700 dark:bg-gray-800"
               onPress={() =>
                 setWeekAnchor(dateOffset(weeklySummaryDates[weeklySummaryDates.length - 1], 1))
               }
             >
-              <Text className="font-semibold text-gray-700 dark:text-gray-200">Next</Text>
+              <Text className="font-semibold text-emerald-700 dark:text-emerald-300">Next</Text>
             </Pressable>
           </View>
 
-          <View className="mb-4 flex-row gap-3">
-            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
-              <Text className="text-xs text-gray-500 dark:text-gray-400">
-                Average daily calories
-              </Text>
-              <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
-                {formatEnergyValue(weeklyNutritionSummary.averageCalories, units)}
-              </Text>
-              <Text className="text-xs text-gray-500 dark:text-gray-400">
-                {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference, units)}
-              </Text>
-            </View>
-            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
-              <Text className="text-xs text-gray-500 dark:text-gray-400">Macro averages</Text>
-              <Text className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-50">
-                P {formatMacroGrams(weeklyNutritionSummary.macroAverages.protein)}g · C{' '}
-                {formatMacroGrams(weeklyNutritionSummary.macroAverages.carbs)}g · F{' '}
-                {formatMacroGrams(weeklyNutritionSummary.macroAverages.fat)}g
-              </Text>
-              <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {weeklyNutritionSummary.macroPercentages.protein}% protein ·{' '}
-                {weeklyNutritionSummary.macroPercentages.carbs}% carbs ·{' '}
-                {weeklyNutritionSummary.macroPercentages.fat}% fat
-              </Text>
-            </View>
+          <View
+            className="border-b border-emerald-100 bg-white p-4 dark:border-emerald-900 dark:bg-gray-800"
+            testID="history-trend-card"
+          >
+            <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">Trend</Text>
+            <TrendLineChart
+              data={trendTotals}
+              targets={trendTargets}
+              units={units}
+              isDark={isDark}
+            />
           </View>
 
-          <View className="mb-4 h-36 flex-row gap-2">
-            {weeklyNutritionSummary.days.map((day) => (
-              <View key={day.date} className="flex-1">
-                <View
-                  testID={`weekly-nutrition-plot-${day.date}`}
-                  className="flex-1 justify-end overflow-hidden border-b border-gray-100 dark:border-gray-700"
-                >
-                  <View
-                    testID={`weekly-nutrition-bar-${day.date}`}
-                    accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
-                      day.calories,
-                      units
-                    )}`}
-                    className="w-full rounded-t bg-emerald-500"
-                    style={{
-                      height: `${getWeeklyNutritionBarHeightPercent(
-                        day.calories,
-                        maxWeeklyCalories
-                      )}%`,
-                      minHeight: day.calories > 0 ? 3 : 0,
-                      opacity: day.calories > 0 ? 1 : 0.2,
-                    }}
-                  />
-                </View>
-                <Text className="mt-1 text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                  {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
-                    weekday: 'short',
-                  })}
+          <View className="bg-white p-4 dark:bg-gray-800" testID="weekly-nutrition-card">
+            <Text className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-50">
+              Weekly nutrition
+            </Text>
+
+            <View className="mb-4 flex-row gap-3">
+              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
+                <Text className="text-xs text-gray-500 dark:text-gray-400">
+                  Average daily calories
+                </Text>
+                <Text className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">
+                  {formatEnergyValue(weeklyNutritionSummary.averageCalories, units)}
+                </Text>
+                <Text className="text-xs text-gray-500 dark:text-gray-400">
+                  {formatTargetDifference(weeklyNutritionSummary.calorieTargetDifference, units)}
                 </Text>
               </View>
-            ))}
-          </View>
-
-          <View className="flex-row gap-3">
-            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-              <Text className="text-xs text-gray-500 dark:text-gray-400">Best day</Text>
-              <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                {formatBestWorstDay(weeklyNutritionSummary.bestDay, units)}
-              </Text>
+              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-3">
+                <Text className="text-xs text-gray-500 dark:text-gray-400">Macro averages</Text>
+                <Text className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-50">
+                  P {formatMacroGrams(weeklyNutritionSummary.macroAverages.protein)}g · C{' '}
+                  {formatMacroGrams(weeklyNutritionSummary.macroAverages.carbs)}g · F{' '}
+                  {formatMacroGrams(weeklyNutritionSummary.macroAverages.fat)}g
+                </Text>
+                <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {weeklyNutritionSummary.macroPercentages.protein}% protein ·{' '}
+                  {weeklyNutritionSummary.macroPercentages.carbs}% carbs ·{' '}
+                  {weeklyNutritionSummary.macroPercentages.fat}% fat
+                </Text>
+              </View>
             </View>
-            <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-              <Text className="text-xs text-gray-500 dark:text-gray-400">Worst day</Text>
-              <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                {formatBestWorstDay(weeklyNutritionSummary.worstDay, units)}
-              </Text>
+
+            <View className="mb-4 h-36 flex-row gap-2">
+              {weeklyNutritionSummary.days.map((day) => (
+                <View key={day.date} className="flex-1">
+                  <View
+                    testID={`weekly-nutrition-plot-${day.date}`}
+                    className="flex-1 justify-end overflow-hidden border-b border-gray-100 dark:border-gray-700"
+                  >
+                    <View
+                      testID={`weekly-nutrition-bar-${day.date}`}
+                      accessibilityLabel={`${formatShortDate(day.date)} ${formatEnergy(
+                        day.calories,
+                        units
+                      )}`}
+                      className="w-full rounded-t bg-emerald-500"
+                      style={{
+                        height: `${getWeeklyNutritionBarHeightPercent(
+                          day.calories,
+                          maxWeeklyCalories
+                        )}%`,
+                        minHeight: day.calories > 0 ? 3 : 0,
+                        opacity: day.calories > 0 ? 1 : 0.2,
+                      }}
+                    />
+                  </View>
+                  <Text className="mt-1 text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                    {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                    })}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View className="flex-row gap-3">
+              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
+                <Text className="text-xs text-gray-500 dark:text-gray-400">Best day</Text>
+                <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
+                  {formatBestWorstDay(weeklyNutritionSummary.bestDay, units)}
+                </Text>
+              </View>
+              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
+                <Text className="text-xs text-gray-500 dark:text-gray-400">Worst day</Text>
+                <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
+                  {formatBestWorstDay(weeklyNutritionSummary.worstDay, units)}
+                </Text>
+              </View>
             </View>
           </View>
         </View>

@@ -100,6 +100,31 @@ test.describe('Weekly nutrition summary', () => {
 
     const weeklyNutrition = page.getByTestId('weekly-nutrition-card');
 
+    const selectedWeekHeader = page.getByTestId('history-selected-week-header');
+    const trendCard = page.getByTestId('history-trend-card');
+    const selectedWeekSurface = page.getByTestId('history-selected-week-surface');
+
+    await expect(page.getByTestId('history-selected-week-label')).toHaveAttribute(
+      'aria-label',
+      /Selected week: .+/
+    );
+    await expect(selectedWeekSurface).toHaveCSS('border-left-color', 'rgb(167, 243, 208)');
+
+    for (const viewport of [
+      { width: 320, height: 640 },
+      { width: 768, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const headerBox = await selectedWeekHeader.boundingBox();
+      const trendBox = await trendCard.boundingBox();
+      const nutritionBox = await weeklyNutrition.boundingBox();
+      if (!headerBox || !trendBox || !nutritionBox) {
+        throw new Error('Selected-week History content was not measurable');
+      }
+      expect(headerBox.y + headerBox.height).toBeLessThanOrEqual(trendBox.y);
+      expect(trendBox.y + trendBox.height).toBeLessThanOrEqual(nutritionBox.y);
+    }
+
     await expect(page.getByText('Weekly nutrition')).toBeVisible();
     await expect(
       weeklyNutrition.getByText(String(expectedWeekAverage), { exact: true })
@@ -133,8 +158,22 @@ test.describe('Weekly nutrition summary', () => {
       expect(geometry.plotBottom).toBeLessThanOrEqual(geometry.labelTop + 0.5);
     }
 
-    await page.getByRole('button', { name: /previous weekly nutrition summary/i }).click();
+    const firstTrendDate = await page
+      .locator('[data-testid^="history-trend-dot-"]')
+      .first()
+      .getAttribute('data-testid');
+    const previousWeek = page.getByRole('button', {
+      name: /previous weekly nutrition summary/i,
+    });
+    await previousWeek.focus();
+    await page.keyboard.press('Enter');
+
     await expect(weeklyNutrition.getByText('900', { exact: true })).toBeVisible();
     await expect(page.getByText('600 kcal over target')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.locator('[data-testid^="history-trend-dot-"]').first().getAttribute('data-testid')
+      )
+      .not.toBe(firstTrendDate);
   });
 });
