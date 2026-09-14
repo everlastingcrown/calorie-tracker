@@ -17,6 +17,51 @@ function diaryDateLabel(date: Date): string {
 }
 
 test.describe('Diary date navigation', () => {
+  for (const viewport of [
+    { name: 'compact', width: 320, height: 640 },
+    { name: 'wide', width: 768, height: 800 },
+  ]) {
+    test(`places the selected day above one unified summary and list surface on ${viewport.name} screens`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+
+      const header = page.getByTestId('diary-selected-day-header');
+      const dateLabel = page.getByTestId('diary-date-label');
+      const summary = page.getByTestId('diary-summary-swipe-area');
+      const list = page.getByTestId('diary-day-content');
+
+      await expect(page.getByRole('button', { name: 'Selected day: Today' })).toBeVisible();
+      await expect(header).toHaveCSS('border-left-color', 'rgb(167, 243, 208)');
+      await expect(list).toHaveCSS('border-left-color', 'rgb(167, 243, 208)');
+
+      const dateBox = await dateLabel.boundingBox();
+      const summaryBox = await summary.boundingBox();
+      const listBox = await list.boundingBox();
+      if (!dateBox || !summaryBox || !listBox) {
+        throw new Error('Selected-day content was not measurable');
+      }
+
+      expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(summaryBox.y);
+      expect(summaryBox.y + summaryBox.height).toBeLessThanOrEqual(listBox.y);
+    });
+  }
+
+  test('steps the unified selected day with keyboard controls', async ({ page }) => {
+    await page.goto('/');
+
+    const previousDay = page.getByRole('button', { name: 'Previous day' });
+    await previousDay.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Selected day: Yesterday' })).toBeVisible();
+
+    const nextDay = page.getByRole('button', { name: 'Next day' });
+    await nextDay.focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('button', { name: 'Selected day: Today' })).toBeVisible();
+  });
+
   test('ignores horizontal drags and keeps vertical scrolling available', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 640 });
     await page.goto('/');
@@ -98,7 +143,7 @@ test.describe('Diary date navigation', () => {
     const pickedDateString = formatDate(pickedDate);
     const pickedDateLabel = diaryDateLabel(pickedDate);
 
-    await page.getByRole('button', { name: /open diary date picker/i }).click();
+    await page.getByRole('button', { name: /selected day:/i }).click();
     if (pickedDate.getMonth() !== new Date().getMonth()) {
       await page.getByRole('button', { name: /next month/i }).click();
     }
@@ -119,7 +164,7 @@ test.describe('Diary date navigation', () => {
   }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: /open diary date picker/i }).click();
+    await page.getByRole('button', { name: /selected day:/i }).click();
     const currentMonth = await page.getByTestId('diary-calendar-month').textContent();
     await page.getByRole('button', { name: /next month/i }).click();
     await expect(page.getByTestId('diary-calendar-month')).not.toHaveText(currentMonth ?? '');

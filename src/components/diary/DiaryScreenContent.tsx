@@ -2425,11 +2425,8 @@ export function DiaryScreenContent() {
     >
       {/* Header: date nav + calorie summary + progress bar */}
       <View
-        className="px-4 pt-3 pb-4 border-b"
-        style={{
-          backgroundColor: isDark ? '#1f2937' : '#ffffff',
-          borderBottomColor: isDark ? '#374151' : '#e5e7eb',
-        }}
+        className="border-x border-b border-emerald-200 bg-white px-4 pt-3 pb-4 dark:border-emerald-800 dark:bg-gray-800"
+        testID="diary-selected-day-header"
       >
         <View className="flex-row items-center justify-between mb-2">
           <TouchableOpacity
@@ -2445,11 +2442,11 @@ export function DiaryScreenContent() {
             onPress={openDatePicker}
             activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel="Open diary date picker"
+            accessibilityLabel={`Selected day: ${formatDateLabel(selectedDate, today)}`}
+            accessibilityHint="Opens the diary date picker"
           >
             <Text
-              className="text-base font-semibold"
-              style={{ color: isDark ? '#f9fafb' : '#1f2937' }}
+              className="text-base font-semibold text-emerald-700 dark:text-emerald-300"
               testID="diary-date-label"
             >
               {formatDateLabel(selectedDate, today)}
@@ -2727,7 +2724,10 @@ export function DiaryScreenContent() {
       )}
 
       {/* Meal sections */}
-      <View className="flex-1" testID="diary-day-content">
+      <View
+        className="flex-1 border-x border-emerald-200 dark:border-emerald-800"
+        testID="diary-day-content"
+      >
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
