@@ -27,13 +27,14 @@ describe('Expo native build config', () => {
     expect(appConfig.expo.plugins).not.toContain('react-native-health-connect');
   });
 
-  it('configures read-only HealthKit usage and entitlement generation', () => {
+  it('configures HealthKit purpose strings and entitlement generation', () => {
     expect(appConfig.expo.plugins).toContainEqual([
       '@kingstinct/react-native-healthkit',
       {
         NSHealthShareUsageDescription:
           'Calorie Tracker reads active and basal energy from Apple Health to import your daily calorie burn.',
-        NSHealthUpdateUsageDescription: false,
+        NSHealthUpdateUsageDescription:
+          'Calorie Tracker uses HealthKit to import your calorie burn and does not add or change data in Apple Health.',
         background: false,
       },
     ]);

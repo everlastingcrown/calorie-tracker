@@ -16,6 +16,8 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('git merge-base --is-ancestor');
     expect(workflow).toContain('bypass_archive_cache:');
     expect(workflow).toMatch(/bypass_archive_cache:\n(?:.*\n){0,4}\s+default: false/);
+    expect(workflow).toContain('verbose_build_logging:');
+    expect(workflow).toMatch(/verbose_build_logging:\n(?:.*\n){0,4}\s+default: true/);
   });
 
   it('mirrors resolve, verify, dry-build, and build-and-upload responsibilities', () => {
@@ -35,11 +37,46 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
   });
 
-  it('keeps archive logs concise and summarizes compiler failures', () => {
+  it('defaults archive builds to normal logs and allows concise logs for manual runs', () => {
     expect(workflow.match(/scripts\/runXcodebuildQuiet\.sh/g)).toHaveLength(2);
     expect(workflow.match(/scripts\/summarizeXcodebuildFailure\.sh/g)).toHaveLength(2);
+    expect(workflow.match(/IOS_VERBOSE_BUILD_LOGGING:/g)).toHaveLength(2);
+    expect(workflow).toContain(
+      "github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging"
+    );
+    expect(
+      workflow.match(
+        /scripts\/runWithInactivityTimeout\.sh \"\$IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS\"/g
+      )
+    ).toHaveLength(2);
     expect(workflow).toContain("if: steps.dry-archive.outcome == 'failure'");
     expect(workflow).toContain("if: steps.signed-archive.outcome == 'failure'");
+  });
+
+  it('stamps and verifies the resolved version in both archived applications', () => {
+    expect(
+      workflow.match(
+        /manageIosBundleVersion\.sh stamp "ios\/\$IOS_SCHEME\/Info\.plist" "\$RELEASE_VERSION" "\$IOS_BUILD_NUMBER"/g
+      )
+    ).toHaveLength(2);
+    expect(
+      workflow.match(
+        /manageIosBundleVersion\.sh verify "\$app\/Info\.plist" "\$RELEASE_VERSION" "\$IOS_BUILD_NUMBER"/g
+      )
+    ).toHaveLength(2);
+    expect(workflow.match(/name: Stamp generated iOS version/g)).toHaveLength(2);
+    expect(workflow).toContain('ios-dry-archive-v2-');
+    expect(workflow).toContain('ios-signed-archive-v2-');
+    expect(workflow.match(/'scripts\/manageIosBundleVersion\.sh'/g)).toHaveLength(2);
+  });
+
+  it('keeps the release keychain unlocked and fails fast when signing or Xcode stalls', () => {
+    expect(workflow).toContain('security set-keychain-settings -lut 21600 "$keychain"');
+    expect(workflow).toContain('security unlock-keychain -p "$GITHUB_RUN_ID" "$IOS_KEYCHAIN"');
+    expect(workflow).toContain('security find-identity -v -p codesigning "$IOS_KEYCHAIN"');
+    expect(workflow).toContain('The release keychain does not contain a usable');
+    expect(workflow).toContain('runWithInactivityTimeout.sh 60');
+    expect(workflow.match(/IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS: 600/g)).toHaveLength(2);
   });
 
   it('caches npm installs together with synchronized food seed assets', () => {
@@ -156,7 +193,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
     );
 
     expect(dryBuild).toContain('id: restore-ios-dry-archive');
-    expect(dryBuild).toContain('ios-dry-archive-v1-');
+    expect(dryBuild).toContain('ios-dry-archive-v2-');
     expect(dryBuild).toContain('uses: actions/cache/restore@v4');
     expect(dryBuild).toContain('uses: actions/cache/save@v4');
     expect(dryBuild).toContain('steps.restore-ios-dry-archive.outputs.cache-primary-key');

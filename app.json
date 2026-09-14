@@ -46,7 +46,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "Calorie Tracker reads active and basal energy from Apple Health to import your daily calorie burn.",
-          "NSHealthUpdateUsageDescription": false,
+          "NSHealthUpdateUsageDescription": "Calorie Tracker uses HealthKit to import your calorie burn and does not add or change data in Apple Health.",
           "background": false
         }
       ],

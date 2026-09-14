@@ -124,7 +124,12 @@ permissions.
 
    The script verifies that the certificate matches the private key, is an Apple Distribution
    certificate, the signed provisioning profile contains the expected team/application identifier,
-   and the API key is a readable private key. It then creates:
+   and the API key is a readable private key. It packages the certificate with OpenSSL's legacy
+   PKCS#12 interoperability encoding because Apple Security can reject OpenSSL 3's default
+   SHA-256/PBES2 encoding. In that case, `security import` misleadingly reports a MAC verification
+   failure and suggests that the password is wrong. This changes only the password-protected
+   transport encoding consumed by the macOS runner; it does not create or select a legacy Apple
+   signing certificate. The script then creates:
 
    | File in `build/ios-release/secrets/`   | GitHub environment secret          |
    | -------------------------------------- | ---------------------------------- |
@@ -149,6 +154,35 @@ permissions.
 Repeat the generation and packaging flow before the distribution certificate or provisioning
 profile expires. Do not reuse the old private key unless intentionally renewing against that key.
 
+### Troubleshooting PKCS#12 import
+
+If the **Restore signing certificate and provisioning profile** step reports `MAC verification
+failed during PKCS12 import`, first rerun `package-release-secrets.sh` from the current repository
+revision and replace both `IOS_SIGNING_CERTIFICATE_BASE64` and
+`IOS_SIGNING_CERTIFICATE_PASSWORD` in the `app-store-connect-internal` environment. A bundle created
+by an older version of the script may use OpenSSL 3's incompatible default encoding even when the
+password is correct. Repackaging does not require a new certificate, CSR, provisioning profile, or
+App Store Connect API key.
+
+To distinguish an incorrect password from an encoding problem without extracting the private key,
+verify the locally generated secret on Linux:
+
+```sh
+read -r -s -p 'PKCS12 password: ' IOS_SIGNING_CERTIFICATE_PASSWORD
+echo
+export IOS_SIGNING_CERTIFICATE_PASSWORD
+openssl pkcs12 \
+  -legacy \
+  -in <(base64 --decode build/ios-release/secrets/IOS_SIGNING_CERTIFICATE_BASE64.txt) \
+  -passin env:IOS_SIGNING_CERTIFICATE_PASSWORD \
+  -info \
+  -noout
+unset IOS_SIGNING_CERTIFICATE_PASSWORD
+```
+
+A successful command confirms that the password matches the local bundle. Do not paste passwords,
+private keys, decoded PKCS#12 files, or Base64 secret values into issues or workflow logs.
+
 ## Disabled pull-request smoke build
 
 The commented pull-request trigger is retained for a future public-repository dry run. If enabled,
@@ -164,6 +198,54 @@ Simulator builds are performed locally on macOS, not in GitHub Actions. The form
 simulator workflow has been removed. From a local checkout with
 Xcode and dependencies installed, run `npm run ios` and select the required simulator in Xcode or
 Expo. Local simulator tooling is intentionally outside the release pipeline.
+
+## Reproduce a device archive locally on macOS
+
+`scripts/ios-release/build-local-archive.sh` reproduces the release workflow's clean iPhone-device
+archive on a Mac with Xcode installed. It runs `npm ci`, a clean Expo iOS prebuild, and the same
+version stamping and `xcodebuild archive` command used by the workflow. It verifies the archived
+app's `CFBundleShortVersionString` and `CFBundleVersion` before returning. This is useful for
+investigating an unexpectedly slow archive: `runXcodebuildQuiet.sh` intentionally suppresses normal compiler output, but retains
+the complete diagnostic log in the chosen output directory.
+
+The unsigned mode is the safe default and closely reproduces the compilation cost without requiring
+Apple credentials or producing an installable IPA:
+
+```sh
+scripts/ios-release/build-local-archive.sh \
+  --unsigned \
+  --version 1.0.0 \
+  --build-number 1 \
+  --output-dir build/ios-local-unsigned
+```
+
+The signed mode also mirrors the workflow's manual App Store signing and IPA export. Supply local
+paths to an Apple Distribution `.p12` and the matching App Store provisioning profile; use the same
+certificate, profile, team ID, version, and build number as the candidate being investigated.
+The password is read only from the environment. Do not use a shell argument, add it to a file, or
+paste GitHub secret values into a terminal command.
+
+```sh
+read -r -s -p 'Distribution certificate password: ' IOS_SIGNING_CERTIFICATE_PASSWORD
+echo
+export IOS_SIGNING_CERTIFICATE_PASSWORD
+
+scripts/ios-release/build-local-archive.sh \
+  --signed \
+  --version 1.0.0 \
+  --build-number 1 \
+  --team-id ABCDE12345 \
+  --certificate /secure/path/distribution.p12 \
+  --profile /secure/path/calorie-tracker.mobileprovision \
+  --output-dir build/ios-local-signed
+
+unset IOS_SIGNING_CERTIFICATE_PASSWORD
+```
+
+The script creates a temporary keychain, adds the profile only while required, and removes both when
+it exits. It does not contact App Store Connect, validate the IPA with Apple, upload it, create a
+GitHub artifact, or change GitHub caches. The resulting archive, IPA, and full Xcode archive log
+remain under `--output-dir`. Treat the IPA and its embedded signing material as release-sensitive.
 
 ## Manual validation
 
