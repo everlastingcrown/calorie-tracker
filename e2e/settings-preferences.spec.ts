@@ -119,21 +119,32 @@ test.describe('Settings preferences', () => {
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
 
+    const increaseToggle = page.getByRole('switch', {
+      name: /increase calorie target for positive exercise offsets/i,
+    });
     const reductionToggle = page.getByRole('switch', {
       name: /reduce calorie target for negative exercise offsets/i,
     });
-    await expect(reductionToggle).not.toBeChecked();
-    await reductionToggle.check();
+    await expect(increaseToggle).toBeChecked();
     await expect(reductionToggle).toBeChecked();
+    await increaseToggle.uncheck();
+    await reductionToggle.uncheck();
+    await expect(increaseToggle).not.toBeChecked();
+    await expect(reductionToggle).not.toBeChecked();
     await expect(
       page.getByText(/reduce today.s calorie target by the negative offset/i)
     ).toBeVisible();
     await page.reload();
     await expect(
       page.getByRole('switch', {
+        name: /increase calorie target for positive exercise offsets/i,
+      })
+    ).not.toBeChecked();
+    await expect(
+      page.getByRole('switch', {
         name: /reduce calorie target for negative exercise offsets/i,
       })
-    ).toBeChecked();
+    ).not.toBeChecked();
 
     const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
     const proteinInput = page.getByRole('textbox', { name: /protein target input/i });
@@ -320,7 +331,8 @@ test.describe('Settings preferences', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
-      reduceTargetForNegativeExercise: false,
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,

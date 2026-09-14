@@ -184,23 +184,62 @@ describe('tdeeOffset', () => {
   it('snapshots positive and negative total-calorie target regimes', () => {
     const calculationTime = new Date('2026-04-14T23:00:00');
     const regimes = [
-      { name: 'positive burn', caloriesBurned: -1400, reduce: true },
-      { name: 'negative burn with reduction on', caloriesBurned: -1000, reduce: true },
-      { name: 'negative burn with reduction off', caloriesBurned: -1000, reduce: false },
-    ].map(({ name, caloriesBurned, reduce }) => {
+      {
+        name: 'positive burn with increase on',
+        caloriesBurned: -1400,
+        reduce: true,
+        increase: true,
+      },
+      {
+        name: 'positive burn with increase off',
+        caloriesBurned: -1400,
+        reduce: true,
+        increase: false,
+      },
+      {
+        name: 'negative burn with reduction on',
+        caloriesBurned: -1000,
+        reduce: true,
+        increase: true,
+      },
+      {
+        name: 'negative burn with reduction off',
+        caloriesBurned: -1000,
+        reduce: false,
+        increase: true,
+      },
+    ].map(({ name, caloriesBurned, reduce, increase }) => {
       const burn = syncedTotalBurn({ caloriesBurned });
       const displayCalories = getDisplayBurnCalories(burn, 2400, calculationTime);
-      const targetAdjustment = getBurnTargetAdjustment(burn, 2400, reduce, calculationTime);
-      const target = getExerciseAdjustedCalorieTargetProgress(500, 2000, targetAdjustment, reduce);
+      const targetAdjustment = getBurnTargetAdjustment(
+        burn,
+        2400,
+        reduce,
+        increase,
+        calculationTime
+      );
+      const target = getExerciseAdjustedCalorieTargetProgress(
+        500,
+        2000,
+        targetAdjustment,
+        reduce,
+        increase
+      );
       return { name, displayCalories, targetAdjustment, adjustedBudget: target.adjustedBudget };
     });
 
     expect(regimes).toMatchInlineSnapshot(`
       [
         {
+          "adjustedBudget": 2200,
+          "displayCalories": 200,
+          "name": "positive burn with increase on",
+          "targetAdjustment": 200,
+        },
+        {
           "adjustedBudget": 2000,
           "displayCalories": 200,
-          "name": "positive burn",
+          "name": "positive burn with increase off",
           "targetAdjustment": 0,
         },
         {

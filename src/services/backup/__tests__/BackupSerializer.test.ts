@@ -145,6 +145,7 @@ const fixture: ExportData = {
     collapsedDiarySections: JSON.stringify(['snack']),
     hiddenDiarySections: JSON.stringify(['lunch']),
     showEatAgainSuggestions: 'false',
+    increaseTargetForPositiveExercise: 'false',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'com.garmin.android.apps.connectmobile',

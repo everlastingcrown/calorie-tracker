@@ -190,11 +190,13 @@ export function getBurnTargetAdjustment(
   entry: BurnEntry,
   maintenanceCalories: number | null,
   reduceTargetForNegativeExercise: boolean,
+  increaseTargetForPositiveExercise: boolean,
   calculationTime = new Date()
 ): number {
   const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
   if (entry.sourceType === 'synced_total_calories') {
-    return reduceTargetForNegativeExercise && displayCalories < 0 ? displayCalories : 0;
+    if (displayCalories < 0) return reduceTargetForNegativeExercise ? displayCalories : 0;
+    return increaseTargetForPositiveExercise ? displayCalories : 0;
   }
   return entry.sourceType === 'synced_active_calories'
     ? Math.abs(displayCalories)

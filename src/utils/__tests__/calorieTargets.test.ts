@@ -132,8 +132,16 @@ describe('calorie target utilities', () => {
       });
     });
 
-    it('ignores negative exercise adjustments', () => {
-      expect(getExerciseAdjustedCalorieTargetProgress(400, 500, -50)).toMatchObject({
+    it('can disable positive exercise adjustments', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(400, 500, 100, true, false)).toMatchObject({
+        exerciseAdjustment: 0,
+        adjustedBudget: 500,
+        remaining: 100,
+      });
+    });
+
+    it('can disable negative exercise adjustments', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(400, 500, -50, false)).toMatchObject({
         adjustedBudget: 500,
         remaining: 100,
         over: 0,

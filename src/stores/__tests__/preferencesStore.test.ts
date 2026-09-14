@@ -55,7 +55,8 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
-      reduceTargetForNegativeExercise: false,
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -77,7 +78,8 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
-      reduceTargetForNegativeExercise: false,
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -147,7 +149,8 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
-      reduceTargetForNegativeExercise: false,
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -168,7 +171,8 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
-      reduceTargetForNegativeExercise: false,
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -176,16 +180,27 @@ describe('preferencesStore web persistence', () => {
     });
   });
 
-  it('persists the negative exercise target reduction preference', () => {
+  it('defaults both exercise target adjustments on and persists each preference', () => {
     const { usePreferencesStore } = loadPreferencesModule();
 
-    expect(usePreferencesStore.getState().preferences.reduceTargetForNegativeExercise).toBe(false);
-    usePreferencesStore.getState().setReduceTargetForNegativeExercise(true);
+    expect(usePreferencesStore.getState().preferences).toMatchObject({
+      increaseTargetForPositiveExercise: true,
+      reduceTargetForNegativeExercise: true,
+    });
 
-    expect(usePreferencesStore.getState().preferences.reduceTargetForNegativeExercise).toBe(true);
+    usePreferencesStore.getState().setIncreaseTargetForPositiveExercise(false);
+    usePreferencesStore.getState().setReduceTargetForNegativeExercise(false);
+
+    expect(usePreferencesStore.getState().preferences).toMatchObject({
+      increaseTargetForPositiveExercise: false,
+      reduceTargetForNegativeExercise: false,
+    });
     expect(
       JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
-    ).toMatchObject({ reduceTargetForNegativeExercise: true });
+    ).toMatchObject({
+      increaseTargetForPositiveExercise: false,
+      reduceTargetForNegativeExercise: false,
+    });
   });
 
   it('persists portable reminder intent and preferred health source', () => {

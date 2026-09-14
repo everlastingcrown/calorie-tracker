@@ -90,6 +90,7 @@ const validV2Backup = {
     countryCode: 'GB',
     hiddenDiarySections: JSON.stringify(['lunch']),
     showEatAgainSuggestions: 'false',
+    increaseTargetForPositiveExercise: 'false',
     reduceTargetForNegativeExercise: 'true',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
@@ -483,6 +484,10 @@ describe('ImportService', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
         ['showEatAgainSuggestions', 'false', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
+        ['increaseTargetForPositiveExercise', 'false', expect.any(String)]
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
