@@ -140,7 +140,7 @@ describe('ExerciseModals', () => {
           "2026-08-25",
           "Source sync time",
           "Aug 25, 2026, 12:00 PM",
-          "Calories above baseline",
+          "Calories relative to baseline",
           "200 kcal",
           "Displayed offset",
           "200 kcal",

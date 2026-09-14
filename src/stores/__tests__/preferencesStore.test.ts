@@ -55,6 +55,7 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
+      reduceTargetForNegativeExercise: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -76,6 +77,7 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
+      reduceTargetForNegativeExercise: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -145,6 +147,7 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
+      reduceTargetForNegativeExercise: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
@@ -165,11 +168,24 @@ describe('preferencesStore web persistence', () => {
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       showEatAgainSuggestions: false,
+      reduceTargetForNegativeExercise: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,
       mealTypeTimeBuckets: [{ startTime: '08:00', endTime: '11:00', mealType: 'snack' }],
     });
+  });
+
+  it('persists the negative exercise target reduction preference', () => {
+    const { usePreferencesStore } = loadPreferencesModule();
+
+    expect(usePreferencesStore.getState().preferences.reduceTargetForNegativeExercise).toBe(false);
+    usePreferencesStore.getState().setReduceTargetForNegativeExercise(true);
+
+    expect(usePreferencesStore.getState().preferences.reduceTargetForNegativeExercise).toBe(true);
+    expect(
+      JSON.parse(globalThis.localStorage.getItem('calorie-tracker:app-preferences') ?? '')
+    ).toMatchObject({ reduceTargetForNegativeExercise: true });
   });
 
   it('persists portable reminder intent and preferred health source', () => {

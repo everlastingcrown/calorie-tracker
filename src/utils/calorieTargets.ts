@@ -83,12 +83,21 @@ export function getCalorieTargetProgress(
 export function getExerciseAdjustedCalorieTargetProgress(
   consumedCalories: number,
   targetCalories: number,
-  exerciseCalories: number
+  exerciseCalories: number,
+  reduceTargetForNegativeExercise = false
 ): ExerciseAdjustedCalorieTargetProgress {
   const consumed = Math.max(0, Math.round(consumedCalories));
   const target = Math.max(1, Math.round(targetCalories));
-  const exerciseAdjustment = Math.max(0, Math.round(exerciseCalories));
-  const adjustedBudget = target + exerciseAdjustment;
+  const roundedExercise = Math.round(exerciseCalories);
+  const requestedAdjustment =
+    roundedExercise < 0 && !reduceTargetForNegativeExercise ? 0 : roundedExercise;
+  const boundedAdjustment = Math.max(
+    -CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit,
+    requestedAdjustment
+  );
+  const minimumBudget = Math.min(target, CALORIE_TARGET_GUARDRAILS.minimumTargetCalories);
+  const adjustedBudget = Math.max(minimumBudget, target + boundedAdjustment);
+  const exerciseAdjustment = adjustedBudget - target;
   const ratio = consumed / adjustedBudget;
   const remaining = Math.max(0, adjustedBudget - consumed);
   const over = Math.max(0, consumed - adjustedBudget);
@@ -134,13 +143,21 @@ export interface DiaryWeekCalorieSummary {
 }
 
 /** Summarizes only logged diary days against each day's exercise-adjusted target. */
-export function summarizeDiaryWeek(days: DiaryWeekCalorieDay[]): DiaryWeekCalorieSummary {
+export function summarizeDiaryWeek(
+  days: DiaryWeekCalorieDay[],
+  reduceTargetForNegativeExercise = false
+): DiaryWeekCalorieSummary {
   const summarizedDays = days.map((day) => ({
     ...day,
     actualTargetCalories:
       day.baseTargetCalories === null
         ? null
-        : Math.max(0, day.baseTargetCalories) + Math.max(0, day.exerciseCalories),
+        : getExerciseAdjustedCalorieTargetProgress(
+            0,
+            day.baseTargetCalories,
+            day.exerciseCalories,
+            reduceTargetForNegativeExercise
+          ).adjustedBudget,
   }));
   const loggedDays = summarizedDays.filter((day) => day.hasFoodEntries);
 

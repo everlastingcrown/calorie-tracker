@@ -64,6 +64,7 @@ import {
 } from '@/utils/calorieTargets';
 import {
   getBurnCalorieAdjustment,
+  getBurnTargetAdjustment,
   getBurnDisplayDetails,
   type BurnDisplayDetails,
 } from '@/utils/tdeeOffset';
@@ -260,6 +261,9 @@ export function DiaryScreenContent() {
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
   const calorieSummaryMode = usePreferencesStore((state) => state.preferences.calorieSummaryMode);
+  const reduceTargetForNegativeExercise = usePreferencesStore(
+    (state) => state.preferences.reduceTargetForNegativeExercise
+  );
   const setCalorieSummaryModePreference = usePreferencesStore(
     (state) => state.setCalorieSummaryModePreference
   );
@@ -608,9 +612,28 @@ export function DiaryScreenContent() {
       ),
     [burnEntries, maintenanceCalories]
   );
+  const targetExerciseAdjustment = useMemo(
+    () =>
+      burnEntries.reduce(
+        (sum, entry) =>
+          sum +
+          (isSyncedBurnChild(entry, burnEntries)
+            ? 0
+            : Math.round(
+                getBurnTargetAdjustment(entry, maintenanceCalories, reduceTargetForNegativeExercise)
+              )),
+        0
+      ),
+    [burnEntries, maintenanceCalories, reduceTargetForNegativeExercise]
+  );
   const targetProgress =
     targetCalories !== null
-      ? getExerciseAdjustedCalorieTargetProgress(totalCalories, targetCalories, totalBurnCalories)
+      ? getExerciseAdjustedCalorieTargetProgress(
+          totalCalories,
+          targetCalories,
+          targetExerciseAdjustment,
+          reduceTargetForNegativeExercise
+        )
       : null;
   // 7 days ending on selectedDate
   const weekDates = useMemo(() => {
@@ -648,7 +671,10 @@ export function DiaryScreenContent() {
             (sum, entry) =>
               entry.date !== day.date || isSyncedBurnChild(entry, weeklyBurnEntries)
                 ? sum
-                : sum + Math.round(getBurnCalorieAdjustment(entry, maintenance)),
+                : sum +
+                  Math.round(
+                    getBurnTargetAdjustment(entry, maintenance, reduceTargetForNegativeExercise)
+                  ),
             0
           );
           return {
@@ -658,9 +684,10 @@ export function DiaryScreenContent() {
             baseTargetCalories: target?.calories ?? null,
             exerciseCalories,
           };
-        })
+        }),
+        reduceTargetForNegativeExercise
       ),
-    [getTargetForDate, weeklyBurnEntries, weeklyTotals]
+    [getTargetForDate, reduceTargetForNegativeExercise, weeklyBurnEntries, weeklyTotals]
   );
 
   const dailyMacroSummary = useMemo(

@@ -1,9 +1,11 @@
 import {
   getBurnDisplayDetails,
   getDisplayBurnCalories,
+  getBurnTargetAdjustment,
   interpolateTdeeToSyncTime,
 } from '../tdeeOffset';
 import type { BurnEntry } from '@/types';
+import { getExerciseAdjustedCalorieTargetProgress } from '../calorieTargets';
 
 function syncedTotalBurn(overrides: Partial<BurnEntry> = {}): BurnEntry {
   return {
@@ -72,7 +74,7 @@ describe('tdeeOffset', () => {
       { label: 'Maintenance baseline to sync time', value: '1200 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },
       { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
-      { label: 'Calories above baseline', value: '200 kcal' },
+      { label: 'Calories relative to baseline', value: '200 kcal' },
       { label: 'Displayed offset', value: '200 kcal' },
     ]);
   });
@@ -177,6 +179,44 @@ describe('tdeeOffset', () => {
         { label: 'Synced record 2 calories', value: '425 kcal' },
       ])
     );
+  });
+
+  it('snapshots positive and negative total-calorie target regimes', () => {
+    const calculationTime = new Date('2026-04-14T23:00:00');
+    const regimes = [
+      { name: 'positive burn', caloriesBurned: -1400, reduce: true },
+      { name: 'negative burn with reduction on', caloriesBurned: -1000, reduce: true },
+      { name: 'negative burn with reduction off', caloriesBurned: -1000, reduce: false },
+    ].map(({ name, caloriesBurned, reduce }) => {
+      const burn = syncedTotalBurn({ caloriesBurned });
+      const displayCalories = getDisplayBurnCalories(burn, 2400, calculationTime);
+      const targetAdjustment = getBurnTargetAdjustment(burn, 2400, reduce, calculationTime);
+      const target = getExerciseAdjustedCalorieTargetProgress(500, 2000, targetAdjustment, reduce);
+      return { name, displayCalories, targetAdjustment, adjustedBudget: target.adjustedBudget };
+    });
+
+    expect(regimes).toMatchInlineSnapshot(`
+      [
+        {
+          "adjustedBudget": 2000,
+          "displayCalories": 200,
+          "name": "positive burn",
+          "targetAdjustment": 0,
+        },
+        {
+          "adjustedBudget": 1800,
+          "displayCalories": -200,
+          "name": "negative burn with reduction on",
+          "targetAdjustment": -200,
+        },
+        {
+          "adjustedBudget": 2000,
+          "displayCalories": -200,
+          "name": "negative burn with reduction off",
+          "targetAdjustment": 0,
+        },
+      ]
+    `);
   });
 
   it('leaves manual exercise burn unchanged', () => {

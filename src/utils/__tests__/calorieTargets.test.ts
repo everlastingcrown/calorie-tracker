@@ -139,6 +139,23 @@ describe('calorie target utilities', () => {
         over: 0,
       });
     });
+
+    it('applies enabled negative adjustments without crossing the target floor', () => {
+      expect(getExerciseAdjustedCalorieTargetProgress(900, 1500, -200, true)).toMatchObject({
+        exerciseAdjustment: -200,
+        adjustedBudget: 1300,
+        remaining: 400,
+      });
+      expect(getExerciseAdjustedCalorieTargetProgress(900, 1200, -500, true)).toMatchObject({
+        exerciseAdjustment: -200,
+        adjustedBudget: CALORIE_TARGET_GUARDRAILS.minimumTargetCalories,
+        remaining: 100,
+      });
+      expect(getExerciseAdjustedCalorieTargetProgress(900, 5000, -4000, true)).toMatchObject({
+        exerciseAdjustment: -CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit,
+        adjustedBudget: 4000,
+      });
+    });
   });
 
   describe('getWeeklyAverageCalories', () => {
@@ -180,6 +197,19 @@ describe('calorie target utilities', () => {
       expect(summary.averageCalories).toBe(2000);
       expect(summary.averageTargetDelta).toBe(-250);
       expect(summary.days.map((day) => day.actualTargetCalories)).toEqual([2300, 2000, 2200]);
+    });
+
+    it('reduces weekly targets only when negative exercise reduction is enabled', () => {
+      const day = {
+        date: '2026-04-06',
+        consumedCalories: 1100,
+        hasFoodEntries: true,
+        baseTargetCalories: 1500,
+        exerciseCalories: -200,
+      };
+
+      expect(summarizeDiaryWeek([day], true).days[0].actualTargetCalories).toBe(1300);
+      expect(summarizeDiaryWeek([day], false).days[0].actualTargetCalories).toBe(1500);
     });
 
     it('returns an unavailable summary for an all-empty week', () => {
