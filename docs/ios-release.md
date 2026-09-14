@@ -124,7 +124,12 @@ permissions.
 
    The script verifies that the certificate matches the private key, is an Apple Distribution
    certificate, the signed provisioning profile contains the expected team/application identifier,
-   and the API key is a readable private key. It then creates:
+   and the API key is a readable private key. It packages the certificate with OpenSSL's legacy
+   PKCS#12 interoperability encoding because Apple Security can reject OpenSSL 3's default
+   SHA-256/PBES2 encoding. In that case, `security import` misleadingly reports a MAC verification
+   failure and suggests that the password is wrong. This changes only the password-protected
+   transport encoding consumed by the macOS runner; it does not create or select a legacy Apple
+   signing certificate. The script then creates:
 
    | File in `build/ios-release/secrets/`   | GitHub environment secret          |
    | -------------------------------------- | ---------------------------------- |
@@ -148,6 +153,35 @@ permissions.
 
 Repeat the generation and packaging flow before the distribution certificate or provisioning
 profile expires. Do not reuse the old private key unless intentionally renewing against that key.
+
+### Troubleshooting PKCS#12 import
+
+If the **Restore signing certificate and provisioning profile** step reports `MAC verification
+failed during PKCS12 import`, first rerun `package-release-secrets.sh` from the current repository
+revision and replace both `IOS_SIGNING_CERTIFICATE_BASE64` and
+`IOS_SIGNING_CERTIFICATE_PASSWORD` in the `app-store-connect-internal` environment. A bundle created
+by an older version of the script may use OpenSSL 3's incompatible default encoding even when the
+password is correct. Repackaging does not require a new certificate, CSR, provisioning profile, or
+App Store Connect API key.
+
+To distinguish an incorrect password from an encoding problem without extracting the private key,
+verify the locally generated secret on Linux:
+
+```sh
+read -r -s -p 'PKCS12 password: ' IOS_SIGNING_CERTIFICATE_PASSWORD
+echo
+export IOS_SIGNING_CERTIFICATE_PASSWORD
+openssl pkcs12 \
+  -legacy \
+  -in <(base64 --decode build/ios-release/secrets/IOS_SIGNING_CERTIFICATE_BASE64.txt) \
+  -passin env:IOS_SIGNING_CERTIFICATE_PASSWORD \
+  -info \
+  -noout
+unset IOS_SIGNING_CERTIFICATE_PASSWORD
+```
+
+A successful command confirms that the password matches the local bundle. Do not paste passwords,
+private keys, decoded PKCS#12 files, or Base64 secret values into issues or workflow logs.
 
 ## Disabled pull-request smoke build
 

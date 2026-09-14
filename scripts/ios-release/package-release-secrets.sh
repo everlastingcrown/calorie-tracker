@@ -125,8 +125,13 @@ openssl pkey -in "$api_key" -noout >/dev/null 2>&1 || \
   die 'App Store Connect API key is not a valid unencrypted private key'
 
 p12="$temporary_dir/apple-distribution.p12"
+# OpenSSL 3 defaults to a SHA-256 MAC and PBES2/AES encryption. Apple's Security
+# framework can reject that otherwise-valid PKCS#12 encoding with
+# errSecPkcs12VerifyFailure. Use OpenSSL's interoperability format because this
+# bundle is consumed by `security import` on the macOS release runner.
 openssl pkcs12 \
   -export \
+  -legacy \
   -inkey "$private_key" \
   -passin env:IOS_SIGNING_CERTIFICATE_PASSWORD \
   -in "$certificate_pem" \
@@ -134,6 +139,7 @@ openssl pkcs12 \
   -passout env:IOS_SIGNING_CERTIFICATE_PASSWORD \
   -out "$p12"
 openssl pkcs12 \
+  -legacy \
   -in "$p12" \
   -passin env:IOS_SIGNING_CERTIFICATE_PASSWORD \
   -noout >/dev/null

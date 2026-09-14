@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Buffer } = require('node:buffer');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { afterEach, describe, expect, it } = require('@jest/globals');
 
 const repositoryRoot = process.cwd();
@@ -16,6 +16,19 @@ function run(command, args, options = {}) {
     stdio: ['ignore', 'pipe', 'pipe'],
     ...options,
   });
+}
+
+function runWithDiagnostics(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    ...options,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`${command} exited with ${result.status}: ${result.stderr}`);
+  }
+  return `${result.stdout}${result.stderr}`;
 }
 
 afterEach(() => {
@@ -176,6 +189,19 @@ describe('Linux iOS signing setup scripts', () => {
 
     const p12 = path.join(root, 'decoded.p12');
     fs.writeFileSync(p12, Buffer.from(encodedP12, 'base64'));
-    run('openssl', ['pkcs12', '-in', p12, '-passin', `pass:${password}`, '-noout']);
+    const p12Diagnostics = runWithDiagnostics('openssl', [
+      'pkcs12',
+      '-legacy',
+      '-in',
+      p12,
+      '-passin',
+      `pass:${password}`,
+      '-info',
+      '-noout',
+    ]);
+    expect(p12Diagnostics).toContain('MAC: sha1');
+    expect(p12Diagnostics).toContain('pbeWithSHA1And3-KeyTripleDES-CBC');
+    expect(p12Diagnostics).not.toContain('MAC: sha256');
+    expect(p12Diagnostics).not.toContain('PBES2');
   });
 });
