@@ -32,6 +32,11 @@ on:
         required: false
         type: boolean
         default: false
+      verbose_build_logging:
+        description: Stream normal verbose Xcode build output instead of concise archive logs
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -172,6 +177,9 @@ jobs:
     needs: [resolve, verify]
     runs-on: macos-latest
     timeout-minutes: 60
+    env:
+      # Tag builds always retain normal logs; manual dispatch can opt into concise logs.
+      IOS_VERBOSE_BUILD_LOGGING: ${{ github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -227,7 +235,13 @@ jobs:
         run: |
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
-          bash scripts/runXcodebuildQuiet.sh "$RUNNER_TEMP/xcodebuild-dry-archive.log" -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+          xcodebuild_args=(-workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER")
+          if [ "$IOS_VERBOSE_BUILD_LOGGING" = true ]; then
+            set -o pipefail
+            xcodebuild "${xcodebuild_args[@]}" 2>&1 | tee "$RUNNER_TEMP/xcodebuild-dry-archive.log"
+          else
+            bash scripts/runXcodebuildQuiet.sh "$RUNNER_TEMP/xcodebuild-dry-archive.log" "${xcodebuild_args[@]}"
+          fi
       - name: Summarize dry-run archive failure
         if: steps.dry-archive.outcome == 'failure'
         run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-dry-archive.log"
@@ -302,6 +316,9 @@ jobs:
     timeout-minutes: 60
     environment: app-store-connect-internal
     permissions: { contents: write }
+    env:
+      # Tag builds always retain normal logs; manual dispatch can opt into concise logs.
+      IOS_VERBOSE_BUILD_LOGGING: ${{ github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -406,7 +423,13 @@ jobs:
         run: |
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
-          bash scripts/runXcodebuildQuiet.sh "$RUNNER_TEMP/xcodebuild-signed-archive.log" -workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_NAME" CODE_SIGN_IDENTITY='Apple Distribution' MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER"
+          xcodebuild_args=(-workspace "$workspace" -scheme "$IOS_SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CalorieTracker.xcarchive" clean archive DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_NAME" CODE_SIGN_IDENTITY='Apple Distribution' MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER")
+          if [ "$IOS_VERBOSE_BUILD_LOGGING" = true ]; then
+            set -o pipefail
+            xcodebuild "${xcodebuild_args[@]}" 2>&1 | tee "$RUNNER_TEMP/xcodebuild-signed-archive.log"
+          else
+            bash scripts/runXcodebuildQuiet.sh "$RUNNER_TEMP/xcodebuild-signed-archive.log" "${xcodebuild_args[@]}"
+          fi
       - name: Summarize signed archive failure
         if: steps.signed-archive.outcome == 'failure'
         run: bash scripts/summarizeXcodebuildFailure.sh "$RUNNER_TEMP/xcodebuild-signed-archive.log"

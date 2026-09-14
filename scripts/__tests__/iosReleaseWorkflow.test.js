@@ -16,6 +16,8 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('git merge-base --is-ancestor');
     expect(workflow).toContain('bypass_archive_cache:');
     expect(workflow).toMatch(/bypass_archive_cache:\n(?:.*\n){0,4}\s+default: false/);
+    expect(workflow).toContain('verbose_build_logging:');
+    expect(workflow).toMatch(/verbose_build_logging:\n(?:.*\n){0,4}\s+default: true/);
   });
 
   it('mirrors resolve, verify, dry-build, and build-and-upload responsibilities', () => {
@@ -35,9 +37,16 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain('npx expo prebuild --platform ios --clean');
   });
 
-  it('keeps archive logs concise and summarizes compiler failures', () => {
+  it('defaults archive builds to normal logs and allows concise logs for manual runs', () => {
     expect(workflow.match(/scripts\/runXcodebuildQuiet\.sh/g)).toHaveLength(2);
     expect(workflow.match(/scripts\/summarizeXcodebuildFailure\.sh/g)).toHaveLength(2);
+    expect(workflow.match(/IOS_VERBOSE_BUILD_LOGGING:/g)).toHaveLength(2);
+    expect(workflow).toContain(
+      "github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging"
+    );
+    expect(workflow.match(/xcodebuild \"\$\{xcodebuild_args\[@\]\}\" 2>&1 \| tee/g)).toHaveLength(
+      2
+    );
     expect(workflow).toContain("if: steps.dry-archive.outcome == 'failure'");
     expect(workflow).toContain("if: steps.signed-archive.outcome == 'failure'");
   });
