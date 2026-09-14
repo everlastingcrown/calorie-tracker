@@ -261,6 +261,9 @@ export function DiaryScreenContent() {
   const countryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const units = usePreferencesStore((state) => state.preferences.units);
   const calorieSummaryMode = usePreferencesStore((state) => state.preferences.calorieSummaryMode);
+  const increaseTargetForPositiveExercise = usePreferencesStore(
+    (state) => state.preferences.increaseTargetForPositiveExercise
+  );
   const reduceTargetForNegativeExercise = usePreferencesStore(
     (state) => state.preferences.reduceTargetForNegativeExercise
   );
@@ -620,11 +623,21 @@ export function DiaryScreenContent() {
           (isSyncedBurnChild(entry, burnEntries)
             ? 0
             : Math.round(
-                getBurnTargetAdjustment(entry, maintenanceCalories, reduceTargetForNegativeExercise)
+                getBurnTargetAdjustment(
+                  entry,
+                  maintenanceCalories,
+                  reduceTargetForNegativeExercise,
+                  increaseTargetForPositiveExercise
+                )
               )),
         0
       ),
-    [burnEntries, maintenanceCalories, reduceTargetForNegativeExercise]
+    [
+      burnEntries,
+      increaseTargetForPositiveExercise,
+      maintenanceCalories,
+      reduceTargetForNegativeExercise,
+    ]
   );
   const targetProgress =
     targetCalories !== null
@@ -632,7 +645,8 @@ export function DiaryScreenContent() {
           totalCalories,
           targetCalories,
           targetExerciseAdjustment,
-          reduceTargetForNegativeExercise
+          reduceTargetForNegativeExercise,
+          increaseTargetForPositiveExercise
         )
       : null;
   // 7 days ending on selectedDate
@@ -673,7 +687,12 @@ export function DiaryScreenContent() {
                 ? sum
                 : sum +
                   Math.round(
-                    getBurnTargetAdjustment(entry, maintenance, reduceTargetForNegativeExercise)
+                    getBurnTargetAdjustment(
+                      entry,
+                      maintenance,
+                      reduceTargetForNegativeExercise,
+                      increaseTargetForPositiveExercise
+                    )
                   ),
             0
           );
@@ -685,9 +704,16 @@ export function DiaryScreenContent() {
             exerciseCalories,
           };
         }),
-        reduceTargetForNegativeExercise
+        reduceTargetForNegativeExercise,
+        increaseTargetForPositiveExercise
       ),
-    [getTargetForDate, reduceTargetForNegativeExercise, weeklyBurnEntries, weeklyTotals]
+    [
+      getTargetForDate,
+      increaseTargetForPositiveExercise,
+      reduceTargetForNegativeExercise,
+      weeklyBurnEntries,
+      weeklyTotals,
+    ]
   );
 
   const dailyMacroSummary = useMemo(

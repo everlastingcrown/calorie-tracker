@@ -150,6 +150,7 @@ describe('ExportService', () => {
         calorieSummaryMode: 'remaining',
         hiddenDiarySections: JSON.stringify(['lunch']),
         showEatAgainSuggestions: 'false',
+        increaseTargetForPositiveExercise: 'false',
         reduceTargetForNegativeExercise: 'true',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
@@ -178,6 +179,7 @@ describe('ExportService', () => {
       ]),
       hiddenDiarySections: JSON.stringify(['lunch']),
       showEatAgainSuggestions: 'false',
+      increaseTargetForPositiveExercise: 'false',
       favoriteFoodIds: JSON.stringify(['missing-branded-food', 'quick-food']),
       hiddenRecentFoodIds: JSON.stringify(['missing-seed-food']),
     });

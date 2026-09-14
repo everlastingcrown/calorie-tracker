@@ -319,6 +319,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setCountryCodePreference,
     setDiarySectionVisible,
     setShowEatAgainSuggestions,
+    setIncreaseTargetForPositiveExercise,
     setReduceTargetForNegativeExercise,
     setMealReminderPreference,
     setPreferredHealthSource,
@@ -1502,6 +1503,14 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 </Text>
               )}
               <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
+                <SettingsToggleRow
+                  label="Increase target for positive exercise offsets"
+                  description="When synced total calories are above your maintenance baseline, increase today's calorie target by the positive offset."
+                  value={preferences.increaseTargetForPositiveExercise}
+                  onValueChange={setIncreaseTargetForPositiveExercise}
+                  isDark={isDark}
+                  accessibilityLabel="Increase calorie target for positive exercise offsets"
+                />
                 <SettingsToggleRow
                   label="Reduce target for negative exercise offsets"
                   description="When synced total calories are below your maintenance baseline, reduce today's calorie target by the negative offset."

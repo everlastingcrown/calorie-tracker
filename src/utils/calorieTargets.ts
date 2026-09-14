@@ -84,13 +84,17 @@ export function getExerciseAdjustedCalorieTargetProgress(
   consumedCalories: number,
   targetCalories: number,
   exerciseCalories: number,
-  reduceTargetForNegativeExercise = false
+  reduceTargetForNegativeExercise = true,
+  increaseTargetForPositiveExercise = true
 ): ExerciseAdjustedCalorieTargetProgress {
   const consumed = Math.max(0, Math.round(consumedCalories));
   const target = Math.max(1, Math.round(targetCalories));
   const roundedExercise = Math.round(exerciseCalories);
   const requestedAdjustment =
-    roundedExercise < 0 && !reduceTargetForNegativeExercise ? 0 : roundedExercise;
+    (roundedExercise < 0 && !reduceTargetForNegativeExercise) ||
+    (roundedExercise > 0 && !increaseTargetForPositiveExercise)
+      ? 0
+      : roundedExercise;
   const boundedAdjustment = Math.max(
     -CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit,
     requestedAdjustment
@@ -145,7 +149,8 @@ export interface DiaryWeekCalorieSummary {
 /** Summarizes only logged diary days against each day's exercise-adjusted target. */
 export function summarizeDiaryWeek(
   days: DiaryWeekCalorieDay[],
-  reduceTargetForNegativeExercise = false
+  reduceTargetForNegativeExercise = true,
+  increaseTargetForPositiveExercise = true
 ): DiaryWeekCalorieSummary {
   const summarizedDays = days.map((day) => ({
     ...day,
@@ -156,7 +161,8 @@ export function summarizeDiaryWeek(
             0,
             day.baseTargetCalories,
             day.exerciseCalories,
-            reduceTargetForNegativeExercise
+            reduceTargetForNegativeExercise,
+            increaseTargetForPositiveExercise
           ).adjustedBudget,
   }));
   const loggedDays = summarizedDays.filter((day) => day.hasFoodEntries);
