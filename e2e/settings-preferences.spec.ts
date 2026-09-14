@@ -119,6 +119,22 @@ test.describe('Settings preferences', () => {
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
 
+    const reductionToggle = page.getByRole('switch', {
+      name: /reduce calorie target for negative exercise offsets/i,
+    });
+    await expect(reductionToggle).not.toBeChecked();
+    await reductionToggle.check();
+    await expect(reductionToggle).toBeChecked();
+    await expect(
+      page.getByText(/reduce today.s calorie target by the negative offset/i)
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole('switch', {
+        name: /reduce calorie target for negative exercise offsets/i,
+      })
+    ).toBeChecked();
+
     const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
     const proteinInput = page.getByRole('textbox', { name: /protein target input/i });
     const carbsInput = page.getByRole('textbox', { name: /carbs target input/i });
@@ -304,6 +320,7 @@ test.describe('Settings preferences', () => {
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       showEatAgainSuggestions: true,
+      reduceTargetForNegativeExercise: false,
       mealReminderEnabled: false,
       mealReminderTime: '20:00',
       preferredHealthSource: null,

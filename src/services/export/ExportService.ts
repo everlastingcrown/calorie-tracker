@@ -62,6 +62,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'collapsedDiarySections',
   'hiddenDiarySections',
   'showEatAgainSuggestions',
+  'reduceTargetForNegativeExercise',
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',

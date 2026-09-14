@@ -319,6 +319,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setCountryCodePreference,
     setDiarySectionVisible,
     setShowEatAgainSuggestions,
+    setReduceTargetForNegativeExercise,
     setMealReminderPreference,
     setPreferredHealthSource,
     setMealTypeTimeBuckets,
@@ -1500,6 +1501,17 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                       : ''}
                 </Text>
               )}
+              <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
+                <SettingsToggleRow
+                  label="Reduce target for negative exercise offsets"
+                  description="When synced total calories are below your maintenance baseline, reduce today's calorie target by the negative offset."
+                  value={preferences.reduceTargetForNegativeExercise}
+                  onValueChange={setReduceTargetForNegativeExercise}
+                  isDark={isDark}
+                  accessibilityLabel="Reduce calorie target for negative exercise offsets"
+                  isLast
+                />
+              </View>
               {targetSaveMessage ? (
                 <View
                   className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"

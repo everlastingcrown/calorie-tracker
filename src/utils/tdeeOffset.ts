@@ -143,8 +143,7 @@ export function getBurnDisplayDetails(
   const baselineTime =
     entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
   const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, baselineTime);
-  const offsetCalories = Math.max(0, syncedTotalCalories - interpolated.calories);
-  const displayCalories = rawCalories < 0 ? -offsetCalories : offsetCalories;
+  const displayCalories = syncedTotalCalories - interpolated.calories;
 
   return {
     displayCalories,
@@ -170,7 +169,7 @@ export function getBurnDisplayDetails(
       },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
-      { label: 'Calories above baseline', value: formatEnergy(offsetCalories, units) },
+      { label: 'Calories relative to baseline', value: formatEnergy(displayCalories, units) },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
       ...syncDetailBreakdown(entry, units),
     ],
@@ -186,18 +185,31 @@ export function getDisplayBurnCalories(
     .displayCalories;
 }
 
-/**
- * Returns the positive exercise adjustment used by net-calorie and target math.
- * Synced entries are persisted/displayed as negative offsets, while legacy
- * synced entries and manual exercise use the older positive burn convention.
- */
+/** Returns the exercise adjustment applied to the diary target. */
+export function getBurnTargetAdjustment(
+  entry: BurnEntry,
+  maintenanceCalories: number | null,
+  reduceTargetForNegativeExercise: boolean,
+  calculationTime = new Date()
+): number {
+  const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
+  if (entry.sourceType === 'synced_total_calories') {
+    return reduceTargetForNegativeExercise && displayCalories < 0 ? displayCalories : 0;
+  }
+  return entry.sourceType === 'synced_active_calories'
+    ? Math.abs(displayCalories)
+    : Math.max(0, displayCalories);
+}
+
+/** Returns the signed burn adjustment used by net-calorie math and history. */
 export function getBurnCalorieAdjustment(
   entry: BurnEntry,
   maintenanceCalories: number | null,
   calculationTime = new Date()
 ): number {
   const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
-  return entry.sourceType?.startsWith('synced_')
+  if (entry.sourceType === 'synced_total_calories') return displayCalories;
+  return entry.sourceType === 'synced_active_calories'
     ? Math.abs(displayCalories)
     : Math.max(0, displayCalories);
 }

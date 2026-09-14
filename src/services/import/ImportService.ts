@@ -86,6 +86,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'collapsedDiarySections',
   'hiddenDiarySections',
   'showEatAgainSuggestions',
+  'reduceTargetForNegativeExercise',
   'mealReminderEnabled',
   'mealReminderTime',
   'preferredHealthSource',
@@ -102,7 +103,9 @@ function isValidPortablePreference(
   if (value === null) return true;
   if (typeof value !== 'string') return false;
   if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
-  if (key === 'showEatAgainSuggestions') return value === 'true' || value === 'false';
+  if (key === 'showEatAgainSuggestions' || key === 'reduceTargetForNegativeExercise') {
+    return value === 'true' || value === 'false';
+  }
   if (key === 'calorieSummaryMode') return value === 'target' || value === 'remaining';
   if (key === 'hiddenDiarySections') {
     try {

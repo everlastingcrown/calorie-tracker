@@ -150,6 +150,7 @@ describe('ExportService', () => {
         calorieSummaryMode: 'remaining',
         hiddenDiarySections: JSON.stringify(['lunch']),
         showEatAgainSuggestions: 'false',
+        reduceTargetForNegativeExercise: 'true',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'com.garmin.android.apps.connectmobile',
