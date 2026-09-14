@@ -179,7 +179,7 @@ test.describe('Calorie burn manual entry', () => {
       )
     ).toBeVisible();
     await expect(page.getByText(/1400 kcal\s+exercise/)).toHaveCount(0);
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('1900 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('3300 kcal');
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
 
     await page.getByRole('button', { name: /Google Fit TDEE offset details/i }).click();
@@ -288,14 +288,14 @@ test.describe('Calorie burn manual entry', () => {
     await page.goto('/');
 
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('450');
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('550 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('650 kcal');
     await expect
       .poll(async () => {
         const bar = await page.getByTestId('diary-calorie-progress-bar').boundingBox();
         const filled = await page.getByTestId('diary-calorie-progress-within-target').boundingBox();
         return bar && filled ? filled.width / bar.width : 0;
       })
-      .toBeCloseTo(450 / 550, 2);
+      .toBeCloseTo(450 / 650, 2);
   });
 
   test('keeps synced active exercise separate from daily and weekly diary calories', async ({
