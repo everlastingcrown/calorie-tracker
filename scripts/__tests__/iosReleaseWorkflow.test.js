@@ -44,11 +44,22 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain(
       "github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging"
     );
-    expect(workflow.match(/xcodebuild \"\$\{xcodebuild_args\[@\]\}\" 2>&1 \| tee/g)).toHaveLength(
-      2
-    );
+    expect(
+      workflow.match(
+        /scripts\/runWithInactivityTimeout\.sh \"\$IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS\"/g
+      )
+    ).toHaveLength(2);
     expect(workflow).toContain("if: steps.dry-archive.outcome == 'failure'");
     expect(workflow).toContain("if: steps.signed-archive.outcome == 'failure'");
+  });
+
+  it('keeps the release keychain unlocked and fails fast when signing or Xcode stalls', () => {
+    expect(workflow).toContain('security set-keychain-settings -lut 21600 "$keychain"');
+    expect(workflow).toContain('security unlock-keychain -p "$GITHUB_RUN_ID" "$IOS_KEYCHAIN"');
+    expect(workflow).toContain('security find-identity -v -p codesigning "$IOS_KEYCHAIN"');
+    expect(workflow).toContain('The release keychain does not contain a usable');
+    expect(workflow).toContain('runWithInactivityTimeout.sh 60');
+    expect(workflow.match(/IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS: 600/g)).toHaveLength(2);
   });
 
   it('caches npm installs together with synchronized food seed assets', () => {

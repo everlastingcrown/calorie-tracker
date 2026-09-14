@@ -105,6 +105,7 @@ done < <(security list-keychains -d user)
 
 keychain="$output_dir/release.keychain-db"
 security create-keychain -p "$build_number" "$keychain"
+security set-keychain-settings -lut 21600 "$keychain"
 security unlock-keychain -p "$build_number" "$keychain"
 security import "$certificate" -k "$keychain" -P "$IOS_SIGNING_CERTIFICATE_PASSWORD" \
   -T /usr/bin/codesign -T /usr/bin/security
