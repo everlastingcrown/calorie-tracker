@@ -199,6 +199,53 @@ simulator workflow has been removed. From a local checkout with
 Xcode and dependencies installed, run `npm run ios` and select the required simulator in Xcode or
 Expo. Local simulator tooling is intentionally outside the release pipeline.
 
+## Reproduce a device archive locally on macOS
+
+`scripts/ios-release/build-local-archive.sh` reproduces the release workflow's clean iPhone-device
+archive on a Mac with Xcode installed. It runs `npm ci`, a clean Expo iOS prebuild, and the same
+`xcodebuild archive` command used by the workflow. This is useful for investigating an unexpectedly
+slow archive: `runXcodebuildQuiet.sh` intentionally suppresses normal compiler output, but retains
+the complete diagnostic log in the chosen output directory.
+
+The unsigned mode is the safe default and closely reproduces the compilation cost without requiring
+Apple credentials or producing an installable IPA:
+
+```sh
+scripts/ios-release/build-local-archive.sh \
+  --unsigned \
+  --version 1.0.0 \
+  --build-number 1 \
+  --output-dir build/ios-local-unsigned
+```
+
+The signed mode also mirrors the workflow's manual App Store signing and IPA export. Supply local
+paths to an Apple Distribution `.p12` and the matching App Store provisioning profile; use the same
+certificate, profile, team ID, version, and build number as the candidate being investigated.
+The password is read only from the environment. Do not use a shell argument, add it to a file, or
+paste GitHub secret values into a terminal command.
+
+```sh
+read -r -s -p 'Distribution certificate password: ' IOS_SIGNING_CERTIFICATE_PASSWORD
+echo
+export IOS_SIGNING_CERTIFICATE_PASSWORD
+
+scripts/ios-release/build-local-archive.sh \
+  --signed \
+  --version 1.0.0 \
+  --build-number 1 \
+  --team-id ABCDE12345 \
+  --certificate /secure/path/distribution.p12 \
+  --profile /secure/path/calorie-tracker.mobileprovision \
+  --output-dir build/ios-local-signed
+
+unset IOS_SIGNING_CERTIFICATE_PASSWORD
+```
+
+The script creates a temporary keychain, adds the profile only while required, and removes both when
+it exits. It does not contact App Store Connect, validate the IPA with Apple, upload it, create a
+GitHub artifact, or change GitHub caches. The resulting archive, IPA, and full Xcode archive log
+remain under `--output-dir`. Treat the IPA and its embedded signing material as release-sensitive.
+
 ## Manual validation
 
 From **Actions > Build iOS candidate > Run workflow**:
