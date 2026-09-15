@@ -3,6 +3,8 @@ import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('History trend chart', () => {
   test('renders measured connector lines between logged days', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.clock.setFixedTime(new Date('2026-09-15T12:00:00'));
     await page.addInitScript(() => {
       const formatDate = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -50,20 +52,45 @@ test.describe('History trend chart', () => {
     await expect(page.getByTestId('history-trend-chart')).toBeVisible();
     await expect(page.getByText('Your calories')).toBeVisible();
     await expect(page.getByText('Calorie target')).toBeVisible();
+    await expect(page.getByTestId('history-trend-y-label')).toHaveText([
+      '0',
+      '200',
+      '400',
+      '600',
+      '800',
+    ]);
     await expect(page.getByTestId('history-trend-segment').first()).toBeVisible();
     await expect(page.getByTestId('history-trend-target-segment').first()).toBeVisible();
+
+    const plotBox = await page.getByTestId('history-trend-plot').boundingBox();
+    const labelBoxes = await page.getByTestId('history-trend-y-label').evaluateAll((labels) =>
+      labels.map((label) => {
+        const box = label.getBoundingClientRect();
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      })
+    );
+    expect(plotBox).not.toBeNull();
+    expect(labelBoxes.every((box) => box.right <= plotBox!.x)).toBe(true);
+    const topToBottomLabels = [...labelBoxes].sort((a, b) => a.top - b.top);
+    expect(
+      topToBottomLabels.every(
+        (box, index) => index === 0 || topToBottomLabels[index - 1].bottom <= box.top
+      )
+    ).toBe(true);
 
     const emptyDayDot = page.getByRole('button', { name: /No entries/ }).first();
     await emptyDayDot.click();
     await expect(page.getByTestId('history-trend-tooltip')).toContainText('No entries');
     await expect(page.getByTestId('history-trend-tooltip')).not.toContainText('Your calories 0');
 
-    const todayDot = page.getByRole('button', {
-      name: /Your calories 600 kcal · Calorie target 700 kcal/,
-    });
+    const todayDot = page.getByRole('button', { name: /600 kcal/ });
     await todayDot.click();
-    await expect(page.getByTestId('history-trend-tooltip')).toContainText('600 kcal');
-    await expect(page.getByTestId('history-trend-tooltip')).toContainText('700 kcal');
+    await expect(page.getByTestId('history-trend-tooltip')).toHaveText(/\w+ \d+ · 600 kcal/);
+    await expect(page.getByTestId('history-trend-tooltip')).not.toContainText('target');
+    await expect(page.getByTestId('history-trend-chart')).toHaveScreenshot(
+      'history-trend-chart-small-screen.png',
+      { maxDiffPixelRatio: 0.015 }
+    );
 
     const todayWeekday = new Date().getDay();
     const diagonalSegment = page
@@ -72,7 +99,7 @@ test.describe('History trend chart', () => {
     await expect(diagonalSegment).toBeVisible();
     const box = await diagonalSegment.boundingBox();
 
-    expect(box?.width).toBeGreaterThan(50);
+    expect(box?.width).toBeGreaterThan(plotBox!.width / 8);
     expect(box?.height).toBeGreaterThan(20);
   });
   test('uses the selected energy unit for trend labels and tooltips', async ({ page }) => {

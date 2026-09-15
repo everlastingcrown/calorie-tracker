@@ -5,6 +5,11 @@ export interface TrendChartPoint extends DailyCalorieTotal {
   yPercent: number;
 }
 
+export interface TrendChartTick {
+  calories: number;
+  yPercent: number;
+}
+
 export interface TrendChartSegment {
   key: string;
   left: number;
@@ -40,6 +45,36 @@ export function getWeeklyNutritionBarHeightPercent(calories: number, maxCalories
   return Math.min(100, Math.max(0, (calories / maxCalories) * 100));
 }
 
+function getNiceTickStep(maxCalories: number, maxIntervals: number): number {
+  const roughStep = maxCalories / maxIntervals;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalizedStep = roughStep / magnitude;
+  const niceMultiplier =
+    normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10;
+  return niceMultiplier * magnitude;
+}
+
+export function getTrendChartTicks(
+  minValue: number,
+  maxValue: number,
+  maxIntervals = 4
+): { minCalories: number; maxCalories: number; ticks: TrendChartTick[] } {
+  const safeMinValue = Number.isFinite(minValue) ? Math.max(0, minValue) : 0;
+  const safeMaxValue = Number.isFinite(maxValue) ? Math.max(safeMinValue + 1, maxValue) : 1;
+  const safeMaxIntervals = Math.max(1, Math.floor(maxIntervals));
+  const scaleRange = safeMinValue === 0 ? safeMaxValue : safeMaxValue - safeMinValue;
+  const step = getNiceTickStep(scaleRange, safeMaxIntervals);
+  const minCalories = safeMinValue === 0 ? 0 : Math.floor(safeMinValue / step) * step;
+  const maxCalories = Math.ceil(safeMaxValue / step) * step;
+  const intervalCount = Math.max(1, Math.round((maxCalories - minCalories) / step));
+  const ticks = Array.from({ length: intervalCount + 1 }, (_, index) => ({
+    calories: minCalories + index * step,
+    yPercent: (index / intervalCount) * 100,
+  }));
+
+  return { minCalories, maxCalories, ticks };
+}
+
 export function getTrendChartPoints(
   data: DailyCalorieTotal[],
   targets: DailyCalorieTarget[] = []
@@ -48,13 +83,15 @@ export function getTrendChartPoints(
   maxCalories: number;
   points: TrendChartPoint[];
   targetPoints: TrendChartPoint[];
+  ticks: TrendChartTick[];
 } {
-  const minCalories = 0;
-  const maxCalories = Math.max(
+  const visibleValues = [
     ...data.map((day) => day.calories),
     ...targets.map((target) => target.calories),
-    1
-  );
+  ];
+  const minValue = Math.min(...visibleValues);
+  const maxValue = Math.max(...visibleValues, 1);
+  const { minCalories, maxCalories, ticks } = getTrendChartTicks(minValue, maxValue);
   const calorieRange = Math.max(1, maxCalories - minCalories);
   const pointFor = <T extends DailyCalorieTotal | DailyCalorieTarget>(
     day: T,
@@ -62,7 +99,7 @@ export function getTrendChartPoints(
     totalPoints: number
   ): T & Pick<TrendChartPoint, 'xPercent' | 'yPercent'> => {
     const xPercent = totalPoints <= 1 ? 0 : (index / (totalPoints - 1)) * 100;
-    const yPercent = (Math.max(minCalories, day.calories) / calorieRange) * 100;
+    const yPercent = ((Math.max(minCalories, day.calories) - minCalories) / calorieRange) * 100;
     return { ...day, xPercent, yPercent };
   };
   const points = data.map((day, index) => pointFor(day, index, data.length));
@@ -72,7 +109,7 @@ export function getTrendChartPoints(
     return target ? [pointFor(target, index, data.length)] : [];
   });
 
-  return { minCalories, maxCalories, points, targetPoints };
+  return { minCalories, maxCalories, points, targetPoints, ticks };
 }
 
 export function getTrendPointLabel(
@@ -81,22 +118,6 @@ export function getTrendPointLabel(
   hasFoodEntries = true
 ): string {
   return `${dateLabel} · ${hasFoodEntries ? energyLabel : 'No entries'}`;
-}
-
-export function getTrendPointComparisonLabel(
-  dateLabel: string,
-  actualEnergyLabel: string,
-  targetEnergyLabel: string | null,
-  hasFoodEntries = true
-): string {
-  const actualLabel = getTrendPointLabel(
-    dateLabel,
-    `Your calories ${actualEnergyLabel}`,
-    hasFoodEntries
-  );
-  return targetEnergyLabel === null
-    ? actualLabel
-    : `${actualLabel} · Calorie target ${targetEnergyLabel}`;
 }
 
 export function getTrendChartSegments(

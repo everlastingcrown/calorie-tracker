@@ -2,7 +2,7 @@ import {
   getTrendChartPoints,
   getTrendChartSegments,
   getTrendChartStepSegments,
-  getTrendPointComparisonLabel,
+  getTrendChartTicks,
   getTrendPointLabel,
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
@@ -23,7 +23,7 @@ describe('trendChart', () => {
       ]
     );
 
-    expect(maxCalories).toBe(2600);
+    expect(maxCalories).toBe(3000);
     expect(points).toEqual([
       {
         date: '2026-04-01',
@@ -39,7 +39,7 @@ describe('trendChart', () => {
         consumedCalories: 1000,
         burnedCalories: 0,
         xPercent: 50,
-        yPercent: (1000 / 2600) * 100,
+        yPercent: (1000 / 3000) * 100,
       },
       {
         date: '2026-04-03',
@@ -47,9 +47,44 @@ describe('trendChart', () => {
         consumedCalories: 2000,
         burnedCalories: 0,
         xPercent: 100,
-        yPercent: (2000 / 2600) * 100,
+        yPercent: (2000 / 3000) * 100,
       },
     ]);
+  });
+
+  it('builds a readable numeric scale for the visible calorie range', () => {
+    expect(getTrendChartTicks(0, 2000)).toEqual({
+      minCalories: 0,
+      maxCalories: 2000,
+      ticks: [
+        { calories: 0, yPercent: 0 },
+        { calories: 500, yPercent: 25 },
+        { calories: 1000, yPercent: 50 },
+        { calories: 1500, yPercent: 75 },
+        { calories: 2000, yPercent: 100 },
+      ],
+    });
+    const roundedScale = getTrendChartTicks(0, 2600);
+    expect(roundedScale.maxCalories).toBe(3000);
+    expect(roundedScale.ticks.map((tick) => tick.calories)).toEqual([0, 1000, 2000, 3000]);
+    expect(roundedScale.ticks.map((tick) => tick.yPercent)).toEqual([
+      0,
+      expect.closeTo(100 / 3, 5),
+      expect.closeTo(200 / 3, 5),
+      100,
+    ]);
+
+    expect(getTrendChartTicks(1800, 2200)).toEqual({
+      minCalories: 1800,
+      maxCalories: 2200,
+      ticks: [
+        { calories: 1800, yPercent: 0 },
+        { calories: 1900, yPercent: 25 },
+        { calories: 2000, yPercent: 50 },
+        { calories: 2100, yPercent: 75 },
+        { calories: 2200, yPercent: 100 },
+      ],
+    });
   });
 
   it('pins the chart floor to zero and clamps negative points to it', () => {
@@ -105,7 +140,7 @@ describe('trendChart', () => {
     expect(
       targetPoints.map(({ date, calories, yPercent }) => ({ date, calories, yPercent }))
     ).toEqual([
-      { date: '2026-04-01', calories: 2000, yPercent: (2000 / 2400) * 100 },
+      { date: '2026-04-01', calories: 2000, yPercent: (200 / 600) * 100 },
       { date: '2026-04-02', calories: 2400, yPercent: 100 },
     ]);
   });
@@ -128,22 +163,22 @@ describe('trendChart', () => {
       {
         key: '2026-04-01-2026-04-02-level',
         left: 0,
-        bottom: expect.closeTo(100, 5),
+        bottom: expect.closeTo(80, 5),
         width: 150,
         angle: 0,
       },
       {
         key: '2026-04-02-2026-04-03-level',
         left: 150,
-        bottom: expect.closeTo(100, 5),
+        bottom: expect.closeTo(80, 5),
         width: 150,
         angle: 0,
       },
       {
         key: '2026-04-02-2026-04-03-change',
         left: 300,
-        bottom: expect.closeTo(100, 5),
-        width: expect.closeTo(20, 5),
+        bottom: expect.closeTo(80, 5),
+        width: expect.closeTo(16, 5),
         angle: -90,
       },
     ]);
@@ -152,16 +187,10 @@ describe('trendChart', () => {
   it('builds the exact-value label used by logged-day dot tooltips', () => {
     expect(getTrendPointLabel('Apr 2', '1,842 kcal')).toBe('Apr 2 · 1,842 kcal');
     expect(getTrendPointLabel('Apr 2', '0 kcal', true)).toBe('Apr 2 · 0 kcal');
-    expect(getTrendPointComparisonLabel('Apr 2', '1,842 kcal', '2,100 kcal', true)).toBe(
-      'Apr 2 · Your calories 1,842 kcal · Calorie target 2,100 kcal'
-    );
   });
 
   it('makes empty-day dot tooltips explicit instead of showing zero calories', () => {
     expect(getTrendPointLabel('Apr 2', '0 kcal', false)).toBe('Apr 2 · No entries');
-    expect(getTrendPointComparisonLabel('Apr 2', '0 kcal', '2,100 kcal', false)).toBe(
-      'Apr 2 · No entries · Calorie target 2,100 kcal'
-    );
   });
 
   it.each([false, true])('keeps the target series distinct when dark mode is %s', (isDark) => {

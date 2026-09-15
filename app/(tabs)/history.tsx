@@ -41,7 +41,7 @@ import {
   getTrendChartPoints,
   getTrendChartSegments,
   getTrendChartStepSegments,
-  getTrendPointComparisonLabel,
+  getTrendPointLabel,
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
 } from '@/utils/trendChart';
@@ -120,7 +120,7 @@ function TrendLineChart({
 }) {
   const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const { points, targetPoints } = useMemo(
+  const { points, targetPoints, ticks } = useMemo(
     () => getTrendChartPoints(data, targets),
     [data, targets]
   );
@@ -132,12 +132,7 @@ function TrendLineChart({
     () => getTrendChartStepSegments(targetPoints, chartSize.width, chartSize.height),
     [targetPoints, chartSize]
   );
-  const targetPointByDate = useMemo(
-    () => new Map(targetPoints.map((point) => [point.date, point])),
-    [targetPoints]
-  );
   const selectedPoint = points.find((point) => point.date === selectedDate) ?? null;
-  const selectedTarget = selectedDate ? (targetPointByDate.get(selectedDate) ?? null) : null;
   const actualSeriesStyle = getTrendSeriesStyle('actual', isDark);
   const targetSeriesStyle = getTrendSeriesStyle('target', isDark);
 
@@ -155,96 +150,122 @@ function TrendLineChart({
       </View>
       <View
         testID="history-trend-chart"
-        className="h-44 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800"
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setChartSize((current) =>
-            current.width === width && current.height === height ? current : { width, height }
-          );
-        }}
+        className="relative h-44 rounded border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800"
       >
-        {targetSegments.map((segment) => (
+        <View className="absolute bottom-6 left-1 right-2 top-2">
+          {ticks.map((tick) => (
+            <View
+              key={tick.calories}
+              pointerEvents="none"
+              className="absolute left-0 right-0 flex-row items-center"
+              style={{ bottom: `${tick.yPercent}%`, marginBottom: -6 }}
+            >
+              <Text
+                testID="history-trend-y-label"
+                className="w-10 text-right text-[10px] text-gray-500 dark:text-gray-400"
+              >
+                {formatEnergyValue(tick.calories, units)}
+              </Text>
+              <View
+                testID={`history-trend-y-tick-${tick.calories}`}
+                className="ml-1 flex-1 border-t border-gray-100 dark:border-gray-700"
+              />
+            </View>
+          ))}
           <View
-            key={`target-${segment.key}`}
-            testID="history-trend-target-segment"
-            className="absolute"
-            style={{
-              ...targetSeriesStyle,
-              left: segment.left,
-              bottom: segment.bottom,
-              width: segment.width,
-              transform: [{ rotate: `${segment.angle}deg` }],
-              transformOrigin: '0 50%',
-            }}
-          />
-        ))}
-        {segments.map((segment) => (
-          <View
-            key={segment.key}
-            testID="history-trend-segment"
-            className="absolute"
-            style={{
-              ...actualSeriesStyle,
-              left: segment.left,
-              bottom: segment.bottom,
-              width: segment.width,
-              transform: [{ rotate: `${segment.angle}deg` }],
-              transformOrigin: '0 50%',
-            }}
-          />
-        ))}
-        {points.map((point) => (
-          <Pressable
-            key={point.date}
-            testID={`history-trend-dot-${point.date}`}
-            accessibilityRole="button"
-            accessibilityLabel={getTrendPointComparisonLabel(
-              formatShortDate(point.date),
-              formatEnergy(point.calories, units),
-              targetPointByDate.has(point.date)
-                ? formatEnergy(targetPointByDate.get(point.date)?.calories ?? 0, units)
-                : null,
-              point.hasFoodEntries !== false
-            )}
-            accessibilityState={{ selected: selectedDate === point.date }}
-            className="absolute h-6 w-6 items-center justify-center"
-            hitSlop={8}
-            onPress={() =>
-              setSelectedDate((current) => (current === point.date ? null : point.date))
-            }
-            style={{
-              left: `${point.xPercent}%`,
-              bottom: `${point.yPercent}%`,
-              marginLeft: -12,
-              marginBottom: -12,
+            testID="history-trend-plot"
+            className="absolute bottom-0 left-11 right-0 top-0"
+            onLayout={(event) => {
+              const { width, height } = event.nativeEvent.layout;
+              setChartSize((current) =>
+                current.width === width && current.height === height ? current : { width, height }
+              );
             }}
           >
-            <View className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600" />
-          </Pressable>
-        ))}
-        {selectedPoint ? (
-          <View
-            testID="history-trend-tooltip"
-            pointerEvents="none"
-            className="absolute z-10 rounded bg-gray-900 px-2 py-1 dark:bg-gray-100"
-            style={{
-              left: `${selectedPoint.xPercent}%`,
-              bottom: `${selectedPoint.yPercent}%`,
-              marginLeft: selectedPoint.xPercent > 75 ? -100 : 8,
-              marginBottom: 8,
-            }}
-          >
-            <Text className="text-xs font-semibold text-white dark:text-gray-900">
-              {getTrendPointComparisonLabel(
-                formatShortDate(selectedPoint.date),
-                formatEnergy(selectedPoint.calories, units),
-                selectedTarget ? formatEnergy(selectedTarget.calories, units) : null,
-                selectedPoint.hasFoodEntries !== false
-              )}
-            </Text>
+            {targetSegments.map((segment) => (
+              <View
+                key={`target-${segment.key}`}
+                testID="history-trend-target-segment"
+                className="absolute"
+                style={{
+                  ...targetSeriesStyle,
+                  left: segment.left,
+                  bottom: segment.bottom,
+                  width: segment.width,
+                  transform: [{ rotate: `${segment.angle}deg` }],
+                  transformOrigin: '0 50%',
+                }}
+              />
+            ))}
+            {segments.map((segment) => (
+              <View
+                key={segment.key}
+                testID="history-trend-segment"
+                className="absolute"
+                style={{
+                  ...actualSeriesStyle,
+                  left: segment.left,
+                  bottom: segment.bottom,
+                  width: segment.width,
+                  transform: [{ rotate: `${segment.angle}deg` }],
+                  transformOrigin: '0 50%',
+                }}
+              />
+            ))}
+            {points.map((point) => (
+              <Pressable
+                key={point.date}
+                testID={`history-trend-dot-${point.date}`}
+                accessibilityRole="button"
+                accessibilityLabel={getTrendPointLabel(
+                  formatShortDate(point.date),
+                  formatEnergy(point.calories, units),
+                  point.hasFoodEntries !== false
+                )}
+                accessibilityState={{ selected: selectedDate === point.date }}
+                className="absolute h-6 w-6 items-center justify-center"
+                hitSlop={8}
+                onPress={() =>
+                  setSelectedDate((current) => (current === point.date ? null : point.date))
+                }
+                style={{
+                  left: `${point.xPercent}%`,
+                  bottom: `${point.yPercent}%`,
+                  marginLeft: -12,
+                  marginBottom: -12,
+                }}
+              >
+                <View className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600" />
+              </Pressable>
+            ))}
+            {selectedPoint ? (
+              <View
+                testID="history-trend-tooltip"
+                pointerEvents="none"
+                className="absolute z-10 max-w-36 rounded bg-gray-900 px-2 py-1 dark:bg-gray-100"
+                style={{
+                  bottom: `${selectedPoint.yPercent}%`,
+                  marginBottom: 8,
+                  ...(selectedPoint.xPercent > 50
+                    ? { right: `${100 - selectedPoint.xPercent}%`, marginRight: 8 }
+                    : { left: `${selectedPoint.xPercent}%`, marginLeft: 8 }),
+                }}
+              >
+                <Text className="text-xs font-semibold text-white dark:text-gray-900">
+                  {getTrendPointLabel(
+                    formatShortDate(selectedPoint.date),
+                    formatEnergy(selectedPoint.calories, units),
+                    selectedPoint.hasFoodEntries !== false
+                  )}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        ) : null}
-        <View className="absolute bottom-2 left-3 right-3 flex-row justify-between">
+        </View>
+        <Text className="absolute bottom-1 left-1 text-[9px] text-gray-500 dark:text-gray-400">
+          {energyUnitLabel(units)}
+        </Text>
+        <View className="absolute bottom-1 left-12 right-2 flex-row justify-between">
           <Text className="text-xs text-gray-500 dark:text-gray-400">
             {formatShortDate(data[0]?.date ?? '')}
           </Text>
