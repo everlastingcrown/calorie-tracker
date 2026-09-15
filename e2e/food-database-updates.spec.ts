@@ -51,7 +51,7 @@ test('notifies about installed database updates and opens the matching data sour
               assets: {
                 generic: 'https://example.test/foods.seed.json.gz',
                 brandedTemplate: 'https://example.test/foods-{country}.branded.json.gz',
-                manifest: `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${releaseTag}`,
+                manifest: 'https://example.test/update.manifest.json',
                 sha256: 'c'.repeat(64),
               },
             },
@@ -60,23 +60,35 @@ test('notifies about installed database updates and opens the matching data sour
       })
   );
   await page.route(
-    `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${releaseTag}`,
+    'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
     (route) =>
       route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({
-          tag_name: releaseTag,
-          published_at: '2026-08-01T00:00:00.000Z',
-          assets: [
-            {
-              name: 'foods-us.branded.json',
-              size: 100,
-              digest: `sha256:${'b'.repeat(64)}`,
-              browser_download_url: 'https://example.test/foods-us.branded.json',
-            },
-          ],
-        }),
+        body: JSON.stringify([
+          {
+            tag_name: releaseTag,
+            published_at: '2026-08-01T00:00:00.000Z',
+            assets: [
+              {
+                name: 'foods-us.branded.json',
+                size: 100,
+                digest: `sha256:${'b'.repeat(64)}`,
+                browser_download_url: 'https://example.test/foods-us.branded.json',
+              },
+            ],
+          },
+        ]),
       })
+  );
+
+  await page.route('https://example.test/update.manifest.json', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        schemaVersion: 1,
+        totals: { brandedSeedCountsByCountry: { us: 10 } },
+      }),
+    })
   );
 
   await page.goto('/');

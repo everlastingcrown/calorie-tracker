@@ -14,7 +14,8 @@ the app receives it through Expo's public environment-variable support; and
 ## Audited request paths
 
 - App cold start and Settings data sources: the food-seed version index, release
-  metadata, manifests, and selected database/seed downloads.
+  metadata, manifests, and selected database/seed downloads. Verified versions are
+  matched from paginated release-list responses instead of fetched one tag at a time.
 - Android Maestro workflow: workflow-run and job lookup. The lookup now requests only
   the newest 20 successful runs and at most 100 jobs per run instead of paginating the
   complete history. `actions/download-artifact` remains a single on-demand download.
@@ -34,6 +35,7 @@ With the default interval, the measured peak request-start rate is:
 | ----------------------------------------------------- | ----------------: | ----------: | --------: |
 | App cold start (two concurrent index/manifest starts) |      2 requests/s | 1 request/s |       50% |
 | CI explicit-run lookup (run plus job lookup)          |      2 requests/s | 1 request/s |       50% |
+| Settings data sources (seven release-tag lookups)     |      7 requests/s | 1 request/s |       86% |
 | Fresh local setup (release plus two assets)           |      3 requests/s | 1 request/s |       67% |
 
 The existing 24-hour app manifest cache, in-flight refresh coalescing, and valid-local-

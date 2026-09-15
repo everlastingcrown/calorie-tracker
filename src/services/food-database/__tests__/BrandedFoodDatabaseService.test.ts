@@ -549,18 +549,20 @@ describe('BrandedFoodDatabaseService', () => {
       )
       .mockResolvedValueOnce(
         response(
-          JSON.stringify({
-            tag_name: verifiedRelease.releaseTag,
-            published_at: '2026-07-24T05:29:01Z',
-            assets: [
-              {
-                name: 'foods-us.branded.json.gz',
-                size: 4096,
-                digest: `sha256:${sha256Hex(databasePayload)}`,
-                browser_download_url: 'https://example.com/verified-us.json.gz',
-              },
-            ],
-          })
+          JSON.stringify([
+            {
+              tag_name: verifiedRelease.releaseTag,
+              published_at: '2026-07-24T05:29:01Z',
+              assets: [
+                {
+                  name: 'foods-us.branded.json.gz',
+                  size: 4096,
+                  digest: `sha256:${sha256Hex(databasePayload)}`,
+                  browser_download_url: 'https://example.com/verified-us.json.gz',
+                },
+              ],
+            },
+          ])
         )
       )
       .mockResolvedValueOnce(
@@ -590,7 +592,9 @@ describe('BrandedFoodDatabaseService', () => {
       ],
     });
     expect(fetcher).toHaveBeenCalledTimes(3);
-    expect(fetcher.mock.calls[1][0]).toContain(encodeURIComponent(verifiedRelease.releaseTag));
+    expect(fetcher.mock.calls[1][0]).toBe(
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100'
+    );
     expect(fetcher.mock.calls[2][0]).toBe(verifiedRelease.assets.manifest);
   });
 
@@ -625,17 +629,19 @@ describe('BrandedFoodDatabaseService', () => {
       )
       .mockResolvedValueOnce(
         response(
-          JSON.stringify({
-            tag_name: version.releaseTag,
-            assets: [
-              {
-                name: 'foods-us.branded.json.gz',
-                size: 4096,
-                digest: `sha256:${sha256Hex(databasePayload)}`,
-                browser_download_url: 'https://example.com/us.json.gz',
-              },
-            ],
-          })
+          JSON.stringify([
+            {
+              tag_name: version.releaseTag,
+              assets: [
+                {
+                  name: 'foods-us.branded.json.gz',
+                  size: 4096,
+                  digest: `sha256:${sha256Hex(databasePayload)}`,
+                  browser_download_url: 'https://example.com/us.json.gz',
+                },
+              ],
+            },
+          ])
         )
       )
       .mockResolvedValueOnce(response(JSON.stringify(manifest)));

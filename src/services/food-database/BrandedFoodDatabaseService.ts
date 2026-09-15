@@ -36,8 +36,8 @@ import {
   type BrandedFoodDatabaseStorageDiagnostics,
 } from './installDiagnostics';
 
-const GITHUB_RELEASE_BY_TAG_URL =
-  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/';
+const GITHUB_RELEASES_URL =
+  'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100';
 // Download and expanded-payload limits protect different resources. Current gzip releases can
 // expand by more than 13x (the US asset is about 533 MB), so they must not share one cap.
 const DEFAULT_MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
@@ -100,6 +100,7 @@ const githubReleaseSchema = z.object({
   ),
 });
 
+const githubReleasesSchema = z.array(githubReleaseSchema);
 const releaseFoodCountsSchema = z.object({
   schemaVersion: z.literal(1),
   totals: z.object({
@@ -381,6 +382,36 @@ async function fetchReleaseFoodCounts(
     // indeterminate row progress and are still protected by payload validation.
     return {};
   }
+}
+
+async function fetchGithubReleases(
+  fetcher: typeof fetch,
+  releaseTags: readonly string[]
+): Promise<Map<string, z.output<typeof githubReleaseSchema>>> {
+  const expectedTags = new Set(releaseTags);
+  const releasesByTag = new Map<string, z.output<typeof githubReleaseSchema>>();
+  let url: string | null = GITHUB_RELEASES_URL;
+
+  while (url && releasesByTag.size < expectedTags.size) {
+    const response = await githubArtifactFetch(fetcher, url);
+    if (!response.ok) throw new Error('Could not load a verified branded food database release.');
+    const releases = githubReleasesSchema.parse(JSON.parse(await response.text()));
+    for (const release of releases) {
+      if (expectedTags.has(release.tag_name)) releasesByTag.set(release.tag_name, release);
+    }
+
+    const nextLink = response.headers
+      .get('link')
+      ?.split(',')
+      .map((link) => link.trim().match(/^<([^>]+)>;\s*rel="next"$/)?.[1])
+      .find((link): link is string => Boolean(link));
+    url = nextLink ?? null;
+  }
+
+  if (releasesByTag.size !== expectedTags.size) {
+    throw new Error('Could not load a verified branded food database release.');
+  }
+  return releasesByTag;
 }
 
 function extractRawFoods(payload: unknown): unknown[] {
@@ -750,16 +781,13 @@ export class BrandedFoodDatabaseService {
         const verifiedVersions = index.versions
           .filter((version) => version.verified)
           .sort((a, b) => Date.parse(b.runAt) - Date.parse(a.runAt));
+        const releasesByTag = await fetchGithubReleases(
+          this.fetcher,
+          verifiedVersions.map((version) => version.releaseTag)
+        );
         const releases = await Promise.all(
           verifiedVersions.map(async (version) => {
-            const releaseResponse = await githubArtifactFetch(
-              this.fetcher,
-              `${GITHUB_RELEASE_BY_TAG_URL}${encodeURIComponent(version.releaseTag)}`
-            );
-            if (!releaseResponse.ok) {
-              throw new Error('Could not load a verified branded food database release.');
-            }
-            const releaseText = await releaseResponse.text();
+            const releaseText = JSON.stringify(releasesByTag.get(version.releaseTag));
             const counts = await fetchReleaseFoodCounts(
               this.fetcher,
               version.assets?.manifest ?? releaseManifestUrl(releaseText)
