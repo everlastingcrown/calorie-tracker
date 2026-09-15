@@ -3,6 +3,21 @@ import type { OneDriveSyncStatus } from '@/services/sync/OneDriveSyncService';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 import type { MacroTargetMode, Target } from '@/types';
 
+export type GoalField = 'calories' | 'protein' | 'carbs' | 'fat';
+
+// Keep these as message keys so field names and sentence templates can be
+// translated together when the rest of Settings gains locale-specific copy.
+export const GOAL_SAVE_FEEDBACK_COPY = {
+  fields: {
+    calories: 'calories',
+    protein: 'protein',
+    carbs: 'carbs',
+    fat: 'fat',
+  } satisfies Record<GoalField, string>,
+  updated: (fields: string) => `${fields} updated`,
+  unchanged: 'No goal settings changed',
+};
+
 export function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -79,6 +94,48 @@ export function macroTargetInputsForTarget(target: Target | null, mode: MacroTar
     carbs: target?.carbsG?.toString() ?? '',
     fat: target?.fatG?.toString() ?? '',
   };
+}
+
+export function changedGoalFields(current: Target | null, next: Target): GoalField[] {
+  const changed: GoalField[] = [];
+  if (current?.calories !== next.calories) changed.push('calories');
+
+  const mode = next.macroTargetMode ?? 'grams';
+  const macroFields =
+    mode === 'percentage'
+      ? ([
+          ['protein', 'proteinPercent'],
+          ['carbs', 'carbsPercent'],
+          ['fat', 'fatPercent'],
+        ] as const)
+      : ([
+          ['protein', 'proteinG'],
+          ['carbs', 'carbsG'],
+          ['fat', 'fatG'],
+        ] as const);
+
+  for (const [field, property] of macroFields) {
+    if ((current?.[property] ?? null) !== (next[property] ?? null)) changed.push(field);
+  }
+
+  return changed;
+}
+
+export function formatGoalSaveFeedback(fields: GoalField[], locale?: string): string {
+  if (fields.length === 0) return GOAL_SAVE_FEEDBACK_COPY.unchanged;
+
+  const labels = fields.map((field) => GOAL_SAVE_FEEDBACK_COPY.fields[field]);
+  const formattedFields =
+    typeof Intl.ListFormat === 'function'
+      ? new Intl.ListFormat(locale, {
+          style: 'long',
+          type: 'conjunction',
+        }).format(labels)
+      : labels.length === 1
+        ? labels[0]
+        : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+  const sentenceFields = formattedFields.replace(/^./, (character) => character.toUpperCase());
+  return GOAL_SAVE_FEEDBACK_COPY.updated(sentenceFields);
 }
 
 export function parsePositiveNumber(value: string): number | null {
