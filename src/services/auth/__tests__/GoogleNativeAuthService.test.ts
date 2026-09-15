@@ -21,7 +21,7 @@ const {
   reauthorizeWithGoogleNative,
   signInWithGoogleNative,
   signOutGoogleNative,
-} = require('../GoogleNativeAuthService') as typeof import('../GoogleNativeAuthService');
+} = require('../GoogleNativeAuthService.ts') as typeof import('../GoogleNativeAuthService.ts');
 const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 
 describe('GoogleNativeAuthService', () => {
