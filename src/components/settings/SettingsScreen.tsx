@@ -105,6 +105,8 @@ import {
   UNIT_OPTIONS,
 } from './settingsOptions';
 import {
+  changedGoalFields,
+  formatGoalSaveFeedback,
   formatSyncStatus,
   generateId,
   macroTargetInputsForTarget,
@@ -516,35 +518,36 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       ...macroTargets,
       effectiveFrom: localDateString(),
     };
+    const saveMessage = formatGoalSaveFeedback(changedGoalFields(currentTarget, target));
     saveTarget(target);
     clearTargetInputDraft();
     setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
-    setTargetSaveMessage(`Goal saved: ${formatEnergy(calories, preferences.units)}/day.`);
+    setTargetSaveMessage(saveMessage);
   }
 
   function handleApplyCalculatedTarget(calculatorResult: TargetCalculatorResult) {
     const macroTargets = getMacroTargetValues();
     if (!macroTargets) return;
 
-    saveTarget({
+    const target: Target = {
       id: generateId(),
       calories: calculatorResult.targetCalories,
       maintenanceCalories: calculatorResult.tdee,
       ...macroTargets,
       effectiveFrom: localDateString(),
-    });
+    };
+    const saveMessage = formatGoalSaveFeedback(changedGoalFields(currentTarget, target));
+    saveTarget(target);
     clearTargetInputDraft();
     setMacroTargetModeOverride(null);
     setProteinTargetOverride(null);
     setCarbsTargetOverride(null);
     setFatTargetOverride(null);
     setCalculatorOpen(false);
-    setTargetSaveMessage(
-      `Calculated goal saved: ${formatEnergy(calculatorResult.targetCalories, preferences.units)}/day.`
-    );
+    setTargetSaveMessage(saveMessage);
   }
 
   function handleClearDiaryData() {
@@ -1489,19 +1492,6 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                   />
                 </View>
               </View>
-              {currentTarget !== null && (
-                <Text className="text-xs text-gray-400 mt-2">
-                  Current goal: {formatEnergy(currentTarget.calories, preferences.units)}/day
-                  {(currentTarget.macroTargetMode ?? 'grams') === 'percentage' &&
-                  currentTarget.proteinPercent &&
-                  currentTarget.carbsPercent &&
-                  currentTarget.fatPercent
-                    ? ` · P ${currentTarget.proteinPercent}% · C ${currentTarget.carbsPercent}% · F ${currentTarget.fatPercent}%`
-                    : currentTarget.proteinG && currentTarget.carbsG && currentTarget.fatG
-                      ? ` · P ${currentTarget.proteinG}g · C ${currentTarget.carbsG}g · F ${currentTarget.fatG}g`
-                      : ''}
-                </Text>
-              )}
               <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
                 <SettingsToggleRow
                   label="Increase target for positive exercise offsets"
@@ -1525,7 +1515,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 <View
                   className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
                   accessibilityLiveRegion="polite"
-                  accessibilityLabel="Goal save confirmation"
+                  accessibilityLabel={targetSaveMessage}
                 >
                   <Text className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
                     {targetSaveMessage}

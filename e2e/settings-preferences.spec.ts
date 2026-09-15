@@ -167,6 +167,8 @@ test.describe('Settings preferences', () => {
     await fatInput.fill('70');
     await saveButton.click();
 
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
+    await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -186,10 +188,13 @@ test.describe('Settings preferences', () => {
       )
       .toEqual([2100, 150, 225, 70]);
 
+    await proteinInput.fill('160');
+    await saveButton.click();
+    await expect(page.getByLabel('Protein updated')).toBeVisible();
+
     await page.reload();
-    await expect(
-      page.getByText('Current goal: 2100 kcal/day · P 150g · C 225g · F 70g')
-    ).toBeVisible();
+    await expect(proteinInput).toHaveValue('160');
+    await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
   });
 
   test('round-trips a kJ target and preserves an unsaved edit across a unit switch', async ({
@@ -251,7 +256,7 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
     await page.getByRole('button', { name: /save goal settings/i }).click();
-    await expect(page.getByText('Current goal: 2000 kcal/day')).toBeVisible();
+    await expect(page.getByLabel('Calories updated')).toBeVisible();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     page.on('dialog', async (dialog) => {
@@ -317,7 +322,9 @@ test.describe('Settings preferences', () => {
     );
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await expect(page.getByText('Current goal: 8368 kJ/day')).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: /daily calorie target input.*kJ/i })
+    ).toHaveValue('8368');
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('calorie-tracker:app-preferences')
     );
