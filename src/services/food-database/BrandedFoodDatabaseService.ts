@@ -10,6 +10,11 @@ import {
   type ManifestCacheStorage,
   type ManifestFetchOptions,
 } from '@/services/manifest-cache/ManifestCache';
+import {
+  githubArtifactFetch,
+  githubArtifactRequest,
+  isGithubArtifactUrl,
+} from '@/services/github/GithubArtifactThrottle';
 import { decompressFoodSeedText, type FoodSeedCompression } from '../food-seed/compression';
 import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
@@ -367,7 +372,7 @@ async function fetchReleaseFoodCounts(
 ): Promise<Record<string, number>> {
   if (!url) return {};
   try {
-    const response = await fetcher(url);
+    const response = await githubArtifactFetch(fetcher, url);
     if (!response.ok) return {};
     const parsed = releaseFoodCountsSchema.safeParse(JSON.parse(await response.text()));
     return parsed.success ? (parsed.data.totals.brandedSeedCountsByCountry ?? {}) : {};
@@ -734,7 +739,7 @@ export class BrandedFoodDatabaseService {
   }
 
   private async fetchManifestFromNetwork(): Promise<BrandedFoodDatabaseManifest> {
-    const response = await this.fetcher(this.manifestUrl);
+    const response = await githubArtifactFetch(this.fetcher, this.manifestUrl);
     if (!response.ok) throw new Error('Could not load branded food database list.');
     const text = await response.text();
     try {
@@ -747,7 +752,8 @@ export class BrandedFoodDatabaseService {
           .sort((a, b) => Date.parse(b.runAt) - Date.parse(a.runAt));
         const releases = await Promise.all(
           verifiedVersions.map(async (version) => {
-            const releaseResponse = await this.fetcher(
+            const releaseResponse = await githubArtifactFetch(
+              this.fetcher,
               `${GITHUB_RELEASE_BY_TAG_URL}${encodeURIComponent(version.releaseTag)}`
             );
             if (!releaseResponse.ok) {
@@ -875,36 +881,40 @@ export class BrandedFoodDatabaseService {
         ) {
           throw new Error('Native database file processing is unavailable.');
         }
-        download = await timeStage('download', () =>
-          this.usesDefaultFetcher &&
-          Platform.OS !== 'web' &&
-          canUseNativeFileProcessing &&
-          FileSystem.cacheDirectory &&
-          typeof FileSystem.createDownloadResumable === 'function'
-            ? downloadBytesWithFileSystem(
-                item.url,
-                item.sizeBytes ?? null,
-                reportDownloadProgress,
-                () => onProgress?.({ stage: 'processing' }),
-                signal
-              )
-            : this.usesDefaultFetcher &&
-                Platform.OS !== 'web' &&
-                typeof XMLHttpRequest !== 'undefined'
-              ? downloadBytesWithXmlHttpRequest(
+        download = await timeStage('download', () => {
+          const startDownload = () =>
+            this.usesDefaultFetcher &&
+            Platform.OS !== 'web' &&
+            canUseNativeFileProcessing &&
+            FileSystem.cacheDirectory &&
+            typeof FileSystem.createDownloadResumable === 'function'
+              ? downloadBytesWithFileSystem(
                   item.url,
                   item.sizeBytes ?? null,
                   reportDownloadProgress,
+                  () => onProgress?.({ stage: 'processing' }),
                   signal
                 )
-              : downloadBytesWithFetch(
-                  this.fetcher,
-                  item.url,
-                  item.sizeBytes ?? null,
-                  reportDownloadProgress,
-                  signal
-                )
-        );
+              : this.usesDefaultFetcher &&
+                  Platform.OS !== 'web' &&
+                  typeof XMLHttpRequest !== 'undefined'
+                ? downloadBytesWithXmlHttpRequest(
+                    item.url,
+                    item.sizeBytes ?? null,
+                    reportDownloadProgress,
+                    signal
+                  )
+                : downloadBytesWithFetch(
+                    this.fetcher,
+                    item.url,
+                    item.sizeBytes ?? null,
+                    reportDownloadProgress,
+                    signal
+                  );
+          return isGithubArtifactUrl(item.url)
+            ? githubArtifactRequest(startDownload)
+            : startDownload();
+        });
       } catch (error) {
         if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) throw error;
         throw new Error('Download failed. Please check your internet connection and try again.');

@@ -346,4 +346,9 @@ npm run format        # format with Prettier
 
 ## `scripts/setup.sh`
 
-If needed, put in initial setup steps here.
+The setup script installs the locked dependency tree and runs the pinned food-seed
+sync through the package postinstall hook. Valid local seed artifacts skip GitHub
+entirely. GitHub release and Actions artifact requests share a one-request-per-second
+default throttle; tune it with `EXPO_PUBLIC_GITHUB_ARTIFACT_MIN_INTERVAL_MS`. See
+[GitHub artifact retrieval](docs/github-artifact-retrieval.md) for the audited paths,
+configuration, and before/after request-rate measurements.

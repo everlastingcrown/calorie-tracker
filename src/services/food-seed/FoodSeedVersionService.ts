@@ -13,6 +13,7 @@ import {
   type ManifestCacheStorage,
   type ManifestFetchOptions,
 } from '@/services/manifest-cache/ManifestCache';
+import { githubArtifactFetch } from '@/services/github/GithubArtifactThrottle';
 import { decompressFoodSeedText, type FoodSeedCompression } from './compression';
 
 export const FOOD_SEED_VERSION_INDEX_URL =
@@ -193,7 +194,7 @@ export class FoodSeedVersionService {
     options: ManifestFetchOptions<FoodSeedVersionIndex> = {}
   ): Promise<FoodSeedVersionIndex> {
     return this.indexCache.fetch(async () => {
-      const response = await this.fetcher(this.indexUrl);
+      const response = await githubArtifactFetch(this.fetcher, this.indexUrl);
       if (!response.ok) throw new Error('Could not load food seed versions.');
 
       const parsed = indexSchema.safeParse(await response.json());
@@ -216,7 +217,7 @@ export class FoodSeedVersionService {
       return false;
     }
 
-    const manifestResponse = await this.fetcher(version.assets.manifest);
+    const manifestResponse = await githubArtifactFetch(this.fetcher, version.assets.manifest);
     if (!manifestResponse.ok) throw new Error('Could not verify the selected food seed.');
     const manifest = releaseManifestSchema.safeParse(await manifestResponse.json());
     if (
@@ -228,7 +229,7 @@ export class FoodSeedVersionService {
       throw new Error('Selected food seed release metadata does not match its version index.');
     }
 
-    const assetResponse = await this.fetcher(version.assets.generic);
+    const assetResponse = await githubArtifactFetch(this.fetcher, version.assets.generic);
     if (!assetResponse.ok) throw new Error('Could not download the selected food seed.');
     const contentLength = Number(assetResponse.headers.get('content-length'));
     if (Number.isFinite(contentLength) && contentLength > MAX_COMPRESSED_SEED_BYTES) {

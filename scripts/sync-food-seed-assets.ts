@@ -19,6 +19,14 @@ const { gzipSync, gunzipSync } = require('node:zlib') as {
   gunzipSync: typeof gunzipSyncType;
 };
 
+const { githubArtifactFetch } = require('../src/services/github/GithubArtifactThrottle') as {
+  githubArtifactFetch: (
+    fetcher: typeof fetch,
+    input: Parameters<typeof fetch>[0],
+    init?: Parameters<typeof fetch>[1]
+  ) => Promise<Response>;
+};
+
 const BUNDLED_FOOD_SEED_RELEASE_TAG = 'food-seed-v2.4.2-20260823T012227Z';
 const DEFAULT_RELEASE_URL = `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${BUNDLED_FOOD_SEED_RELEASE_TAG}`;
 const DEFAULT_OUTPUT_DIR = 'generated/food-seed';
@@ -79,7 +87,7 @@ function githubAuthHeaders(url: string, env: NodeJS.ProcessEnv = process.env): H
 }
 
 async function fetchResponse(url: string, env: NodeJS.ProcessEnv = process.env): Promise<Response> {
-  const response = await fetch(url, {
+  const response = await githubArtifactFetch(fetch, url, {
     headers: {
       'User-Agent': 'calorie-tracker-food-seed-sync',
       ...githubAuthHeaders(url, env),
