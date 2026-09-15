@@ -282,22 +282,24 @@ test.describe('First-run onboarding', () => {
       }
     );
     await page.route(
-      `https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/tags/${brandedVersion.releaseTag}`,
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
       async (route) => {
         await route.fulfill({
           contentType: 'application/json',
-          body: JSON.stringify({
-            tag_name: brandedVersion.releaseTag,
-            published_at: brandedVersion.runAt,
-            assets: [
-              {
-                name: 'foods-us.branded.json',
-                size: Buffer.byteLength(databasePayload),
-                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
-                browser_download_url: 'https://example.test/setup-us-branded-foods.json',
-              },
-            ],
-          }),
+          body: JSON.stringify([
+            {
+              tag_name: brandedVersion.releaseTag,
+              published_at: brandedVersion.runAt,
+              assets: [
+                {
+                  name: 'foods-us.branded.json',
+                  size: Buffer.byteLength(databasePayload),
+                  digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                  browser_download_url: 'https://example.test/setup-us-branded-foods.json',
+                },
+              ],
+            },
+          ]),
         });
       }
     );

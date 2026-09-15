@@ -1,6 +1,8 @@
 // Tests use fixed UTC instants for calendar-day boundaries and formatted timestamps.
 // Pin the process timezone so their results do not depend on the developer's machine.
 process.env.TZ = 'UTC';
+// Timing behavior is covered with an injected clock; unrelated tests should not sleep.
+process.env.EXPO_PUBLIC_GITHUB_ARTIFACT_MIN_INTERVAL_MS = '0';
 
 module.exports = {
   preset: 'jest-expo',

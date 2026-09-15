@@ -14,6 +14,9 @@ on:
         required: false
         type: string
 
+env:
+  EXPO_PUBLIC_GITHUB_ARTIFACT_MIN_INTERVAL_MS: ${{ vars.EXPO_PUBLIC_GITHUB_ARTIFACT_MIN_INTERVAL_MS }}
+
 jobs:
   inspect-upstream-build:
     name: Inspect Upstream Android Build
@@ -27,6 +30,8 @@ jobs:
       actions: read
       contents: read
     steps:
+      - uses: actions/checkout@v4
+
       - name: Resolve Android build run
         id: inspect
         uses: actions/github-script@v7
@@ -36,18 +41,25 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const { githubArtifactRequest } = require(
+              `${process.env.GITHUB_WORKSPACE}/src/services/github/GithubArtifactThrottle`,
+            );
             const workflowId = 'release-android.yml';
             let runId;
             let checkoutRef;
             let jobs;
 
             async function getBuildJob(candidateRunId) {
-              const candidateJobs = await github.paginate(
-                github.rest.actions.listJobsForWorkflowRun,
-                { owner, repo, run_id: candidateRunId, per_page: 100 },
+              const { data } = await githubArtifactRequest(() =>
+                github.rest.actions.listJobsForWorkflowRun({
+                  owner,
+                  repo,
+                  run_id: candidateRunId,
+                  per_page: 100,
+                }),
               );
 
-              return candidateJobs.find((job) => job.name === 'Build Release APK');
+              return data.jobs.find((job) => job.name === 'Build Release APK');
             }
 
             if (context.eventName === 'workflow_run') {
@@ -71,20 +83,19 @@ jobs:
                   return;
                 }
               } else {
-                const runs = await github.paginate(
-                  github.rest.actions.listWorkflowRuns,
-                  {
+                const { data } = await githubArtifactRequest(() =>
+                  github.rest.actions.listWorkflowRuns({
                     owner,
                     repo,
                     workflow_id: workflowId,
                     branch: 'main',
                     status: 'success',
                     per_page: 20,
-                  },
+                  }),
                 );
                 let latestSuccessfulRun;
 
-                for (const candidateRun of runs) {
+                for (const candidateRun of data.workflow_runs) {
                   const buildJob = await getBuildJob(candidateRun.id);
 
                   if (buildJob?.conclusion === 'success') {
@@ -102,11 +113,13 @@ jobs:
                 runId = latestSuccessfulRun.id;
               }
 
-              const run = await github.rest.actions.getWorkflowRun({
-                owner,
-                repo,
-                run_id: runId,
-              });
+              const run = await githubArtifactRequest(() =>
+                github.rest.actions.getWorkflowRun({
+                  owner,
+                  repo,
+                  run_id: runId,
+                }),
+              );
 
               if (run.data.name !== 'Build Android APK') {
                 core.setFailed(`Run ${runId} is "${run.data.name}", not "Build Android APK".`);
@@ -121,10 +134,17 @@ jobs:
               checkoutRef = requestedCheckoutRef || run.data.head_sha;
             }
 
-            jobs ??= await github.paginate(
-              github.rest.actions.listJobsForWorkflowRun,
-              { owner, repo, run_id: runId, per_page: 100 },
-            );
+            if (!jobs) {
+              const { data } = await githubArtifactRequest(() =>
+                github.rest.actions.listJobsForWorkflowRun({
+                  owner,
+                  repo,
+                  run_id: runId,
+                  per_page: 100,
+                }),
+              );
+              jobs = data.jobs;
+            }
             const buildJob = jobs.find((job) => job.name === 'Build Release APK');
 
             if (!buildJob) {

@@ -66,17 +66,14 @@ test.describe('Data sources attribution', () => {
         })
     );
     await page.route(
-      /https:\/\/api\.github\.com\/repos\/everlastingcrown\/calorie-tracker-data\/releases\/tags\//,
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
       (route) =>
         route.fulfill({
           contentType: 'application/json',
-          body: JSON.stringify({
-            tag_name: route.request().url().includes(older.releaseTag)
-              ? older.releaseTag
-              : latest.releaseTag,
-            published_at: null,
-            assets: [],
-          }),
+          body: JSON.stringify([
+            { tag_name: latest.releaseTag, published_at: null, assets: [] },
+            { tag_name: older.releaseTag, published_at: null, assets: [] },
+          ]),
         })
     );
     await page.route(/https:\/\/example\.test\/(.+)\.manifest\.json/, (route) => {
@@ -288,34 +285,31 @@ test.describe('Data sources attribution', () => {
         })
     );
     await page.route(
-      /https:\/\/api\.github\.com\/repos\/everlastingcrown\/calorie-tracker-data\/releases\/tags\//,
-      async (route) => {
-        const requestedVersion =
-          allBrandedVersions.find((version) =>
-            route.request().url().includes(version.releaseTag)
-          ) ?? brandedVersion;
-        await route.fulfill({
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
+      (route) =>
+        route.fulfill({
           contentType: 'application/json',
-          body: JSON.stringify({
-            tag_name: requestedVersion.releaseTag,
-            published_at: requestedVersion.runAt,
-            assets: [
-              {
-                name: 'foods-us.branded.json',
-                size: Buffer.byteLength(databasePayload),
-                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
-                browser_download_url: 'https://example.test/e2e-us-branded-foods.json',
-              },
-              {
-                name: 'foods-au.branded.json',
-                size: Buffer.byteLength(databasePayload),
-                digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
-                browser_download_url: 'https://example.test/e2e-au-branded-foods.json',
-              },
-            ],
-          }),
-        });
-      }
+          body: JSON.stringify(
+            allBrandedVersions.map((version) => ({
+              tag_name: version.releaseTag,
+              published_at: version.runAt,
+              assets: [
+                {
+                  name: 'foods-us.branded.json',
+                  size: Buffer.byteLength(databasePayload),
+                  digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                  browser_download_url: 'https://example.test/e2e-us-branded-foods.json',
+                },
+                {
+                  name: 'foods-au.branded.json',
+                  size: Buffer.byteLength(databasePayload),
+                  digest: `sha256:${createHash('sha256').update(databasePayload).digest('hex')}`,
+                  browser_download_url: 'https://example.test/e2e-au-branded-foods.json',
+                },
+              ],
+            }))
+          ),
+        })
     );
 
     await page.goto('/');
