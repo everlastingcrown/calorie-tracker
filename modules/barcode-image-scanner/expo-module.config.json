@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["com.calorietracker.barcodeimagescanner.BarcodeImageScannerModule"]
+  },
+  "ios": {
+    "modules": ["BarcodeImageScannerModule"]
+  }
+}

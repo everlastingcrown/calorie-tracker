@@ -44,6 +44,17 @@ describe('Expo native build config', () => {
     expect(appConfig.expo.ios.infoPlist.ITSAppUsesNonExemptEncryption).toBe(false);
   });
 
+  it('configures barcode camera and photo access without adding microphone permission', () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      'expo-image-picker',
+      {
+        photosPermission: 'Calorie Tracker uses the photo you choose to scan its barcode.',
+        cameraPermission: 'Calorie Tracker uses the camera to scan product barcodes.',
+        microphonePermission: false,
+      },
+    ]);
+  });
+
   it('declares Health Connect calorie read permissions', () => {
     expect(appConfig.expo.android.permissions).toEqual(
       expect.arrayContaining([

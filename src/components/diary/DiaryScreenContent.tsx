@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -97,6 +98,8 @@ import {
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
+
+import { scanBarcodeImage } from '@/services/barcode/BarcodeImageScanner';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
 import { FOOD_SEARCH_EMPTY_MESSAGE, FOOD_SEARCH_EMPTY_TITLE } from '@/utils/foodSearchMessages';
 import { formatLibraryMealActionLabel } from '@/utils/mealActionLabels';
@@ -407,6 +410,7 @@ export function DiaryScreenContent() {
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
   const [manualBarcodeInput, setManualBarcodeInput] = useState('');
   const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false);
+  const [barcodeImageLoading, setBarcodeImageLoading] = useState(false);
   const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
   const [barcodeScanned, setBarcodeScanned] = useState(false);
   const [libraryFoodCategoryFilter, setLibraryFoodCategoryFilter] =
@@ -1395,6 +1399,7 @@ export function DiaryScreenContent() {
   function closeBarcodeScanner() {
     setShowBarcodeScanner(false);
     setBarcodeLookupLoading(false);
+    setBarcodeImageLoading(false);
     setBarcodeScanned(false);
   }
 
@@ -1466,8 +1471,43 @@ export function DiaryScreenContent() {
     }
   }
 
+  async function handlePickBarcodeImage() {
+    setBarcodeScannerError(null);
+    setBarcodeScanned(false);
+    setBarcodeImageLoading(true);
+
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setBarcodeScannerError('Photo library permission is needed to choose a barcode image.');
+        return;
+      }
+
+      const selection = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+      });
+      if (selection.canceled || !selection.assets[0]) return;
+
+      const barcodes = await scanBarcodeImage(selection.assets[0].uri);
+      const barcode = barcodes.find((value) => /\d/.test(value));
+      if (!barcode) {
+        setBarcodeScannerError('No barcode found in that image.');
+        return;
+      }
+
+      setBarcodeScanned(true);
+      await lookupBarcode(barcode);
+    } catch {
+      setBarcodeScannerError('The selected image could not be scanned. Please try another image.');
+    } finally {
+      setBarcodeImageLoading(false);
+    }
+  }
+
   function handleBarcodeScanned(result: BarcodeScanningResult) {
-    if (barcodeScanned || barcodeLookupLoading) return;
+    if (barcodeScanned || barcodeLookupLoading || barcodeImageLoading) return;
     setBarcodeScanned(true);
     void lookupBarcode(result.data);
   }
@@ -4452,7 +4492,7 @@ export function DiaryScreenContent() {
                 <CameraView
                   style={{ height: 340 }}
                   facing="back"
-                  active={showBarcodeScanner}
+                  active={showBarcodeScanner && !barcodeImageLoading}
                   barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
                   onBarcodeScanned={handleBarcodeScanned}
                   onMountError={() => {
@@ -4469,6 +4509,25 @@ export function DiaryScreenContent() {
                     'Camera permission is needed to scan barcodes. Enter the barcode number instead.'}
                 </Text>
               </View>
+            )}
+
+            {Platform.OS !== 'web' && (
+              <TouchableOpacity
+                onPress={handlePickBarcodeImage}
+                disabled={barcodeImageLoading || barcodeLookupLoading}
+                className="border border-gray-700 rounded-xl py-3.5 mb-4 flex-row items-center justify-center"
+                accessibilityRole="button"
+                accessibilityLabel="Choose barcode image"
+              >
+                {barcodeImageLoading ? (
+                  <ActivityIndicator size="small" color="#d1d5db" />
+                ) : (
+                  <Ionicons name="images-outline" size={19} color="#d1d5db" />
+                )}
+                <Text className="text-gray-200 font-semibold ml-2">
+                  {barcodeImageLoading ? 'Scanning image…' : 'Choose image from photos'}
+                </Text>
+              </TouchableOpacity>
             )}
 
             {barcodeLookupLoading && (

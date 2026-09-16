@@ -76,6 +76,14 @@
       "expo-asset",
       "expo-font",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Calorie Tracker uses the photo you choose to scan its barcode.",
+          "cameraPermission": "Calorie Tracker uses the camera to scan product barcodes.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#10b981",

@@ -1,0 +1,19 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- longPressOn: 'Add food to diary'
+- tapOn: 'Scan product barcode'
+- runFlow:
+    when:
+      visible: 'While using the app'
+    commands:
+      - tapOn: 'While using the app'
+- assertVisible: 'Scan barcode'
+- assertVisible: 'Choose barcode image'
