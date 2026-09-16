@@ -35,3 +35,6 @@ project(":calorie-widget").projectDir = file("../../modules/calorie-widget/andro
 
 include ":branded-food-database"
 project(":branded-food-database").projectDir = file("../../modules/branded-food-database/android")
+
+include ":barcode-image-scanner"
+project(":barcode-image-scanner").projectDir = file("../../modules/barcode-image-scanner/android")
