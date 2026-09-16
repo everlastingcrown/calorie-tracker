@@ -61,6 +61,18 @@ function normaliseBarcode(barcode: string): string {
   return barcode.replace(/\D/g, '');
 }
 
+function barcodeLookupCandidates(barcode: string): string[] {
+  const code = normaliseBarcode(barcode);
+  if (!code) return [];
+
+  // Apple reports UPC-A as its equivalent EAN-13 value with a leading zero,
+  // while Android scanners generally return the original 12-digit UPC-A value.
+  // Search both representations so the same product resolves on either platform.
+  if (code.length === 12) return [code, `0${code}`];
+  if (code.length === 13 && code.startsWith('0')) return [code, code.slice(1)];
+  return [code];
+}
+
 function foodBarcodes(food: Pick<Food, 'barcode' | 'barcodes'>): string[] {
   const codes = new Set<string>();
 
@@ -78,7 +90,10 @@ function foodBarcodes(food: Pick<Food, 'barcode' | 'barcodes'>): string[] {
 }
 
 function foodMatchesBarcode(food: Pick<Food, 'barcode' | 'barcodes'>, barcode: string): boolean {
-  return foodBarcodes(food).includes(barcode);
+  const candidates = new Set(barcodeLookupCandidates(barcode));
+  return foodBarcodes(food).some((foodBarcode) =>
+    barcodeLookupCandidates(foodBarcode).some((candidate) => candidates.has(candidate))
+  );
 }
 
 function searchResultsSection(foods: Food[]): FoodSearchSection {
@@ -223,13 +238,15 @@ export class UnifiedFoodSearchService {
     barcode: string,
     findPersonalFoodByBarcode: (barcode: string) => Food | null
   ): Food | null {
-    const code = normaliseBarcode(barcode);
-    if (!code) return null;
+    const candidates = barcodeLookupCandidates(barcode);
+    if (candidates.length === 0) return null;
 
-    const personalFood = findPersonalFoodByBarcode(code);
-    if (personalFood) return personalFood;
+    for (const candidate of candidates) {
+      const personalFood = findPersonalFoodByBarcode(candidate);
+      if (personalFood) return personalFood;
+    }
 
-    const bundledMatch = this.bundledFoods.find((food) => foodMatchesBarcode(food, code));
+    const bundledMatch = this.bundledFoods.find((food) => foodMatchesBarcode(food, candidates[0]));
     if (bundledMatch) return bundledMatch;
 
     return null;
