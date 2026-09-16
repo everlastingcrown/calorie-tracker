@@ -1,5 +1,7 @@
 export type AddRadialAction = 'quick_add' | 'quick_add_meal' | 'templates' | 'scan' | 'exercise';
 
+export const ADD_RADIAL_QUICK_ADD_ICON_NAME = 'flash-outline' as const;
+
 export const ADD_RADIAL_FAB_SIZE = 56;
 export const ADD_RADIAL_FAB_EDGE_OFFSET = 24;
 export const ADD_RADIAL_MENU_RADIUS = 144;
