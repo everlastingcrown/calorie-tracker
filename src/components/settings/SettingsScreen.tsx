@@ -381,6 +381,10 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   const [oneDriveSyncing, setOneDriveSyncing] = useState(false);
   const [healthDataOrigins, setHealthDataOrigins] = useState<HealthDataOrigin[]>([]);
   const [manualHealthSyncing, setManualHealthSyncing] = useState(false);
+  const [manualHealthSyncProgress, setManualHealthSyncProgress] = useState<{
+    completedDays: number;
+    totalDays: number;
+  } | null>(null);
   const [manualHealthSyncMessage, setManualHealthSyncMessage] = useState<string | null>(null);
   const [manualHealthSyncError, setManualHealthSyncError] = useState(false);
   const [isOnline, setIsOnline] = useState(getInitialOnlineState);
@@ -997,10 +1001,15 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
   const handleManualHealthSync = useCallback(async () => {
     setManualHealthSyncing(true);
+    setManualHealthSyncProgress(null);
     setManualHealthSyncError(false);
     setManualHealthSyncMessage(null);
     try {
-      const result = await new HealthAutoSyncService().syncConnectedHealthApps({ force: true });
+      const result = await new HealthAutoSyncService().syncConnectedHealthApps({
+        force: true,
+        onProgress: (completedDays, totalDays) =>
+          setManualHealthSyncProgress({ completedDays, totalDays }),
+      });
       setManualHealthSyncError(result.results.some((providerResult) => providerResult.error));
       setManualHealthSyncMessage(formatManualHealthSyncResult(result));
     } catch (error) {
@@ -1010,6 +1019,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       );
     } finally {
       setManualHealthSyncing(false);
+      setManualHealthSyncProgress(null);
     }
   }, []);
 
@@ -2243,7 +2253,15 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                     <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
                   ) : null}
                   <Text className="text-white font-semibold text-base">
-                    {manualHealthSyncing ? 'Syncing...' : 'Sync Now'}
+                    {manualHealthSyncing
+                      ? manualHealthSyncProgress
+                        ? 'Syncing ' +
+                          manualHealthSyncProgress.completedDays +
+                          ' of ' +
+                          manualHealthSyncProgress.totalDays +
+                          ' days...'
+                        : 'Preparing health sync...'
+                      : 'Sync Now'}
                   </Text>
                 </View>
               </Pressable>
