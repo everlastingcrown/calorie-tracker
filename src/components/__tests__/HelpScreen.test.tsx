@@ -62,6 +62,7 @@ describe('HelpScreen', () => {
     expect(cloudSync?.description).toContain('iOS v1 keeps records local');
     expect(cloudSync?.description).toContain('manual JSON export');
     expect(cloudSync?.description).not.toContain('iCloud Drive');
+    expect(cloudSync?.description).not.toContain('OneDrive');
   });
 
   it('provides relevant screen links for actionable topics', () => {

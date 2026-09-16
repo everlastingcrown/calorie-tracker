@@ -1,8 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { getSettingsDescriptions } from './settingsDescriptions';
+
+const settingsDescriptions = getSettingsDescriptions(Platform.OS);
 
 const SETTINGS_SECTIONS: Array<{
   title: string;
@@ -30,13 +33,13 @@ const SETTINGS_SECTIONS: Array<{
   },
   {
     title: 'Sync & backup',
-    description: 'File backup, Google Drive, and OneDrive',
+    description: settingsDescriptions.sync,
     icon: 'cloud-upload-outline',
     route: '/settings/sync',
   },
   {
     title: 'Integrations',
-    description: 'Apple Health, Health Connect, and connected services',
+    description: settingsDescriptions.integrations,
     icon: 'link-outline',
     route: '/settings/integrations',
   },

@@ -88,6 +88,10 @@ test.describe('Settings preferences', () => {
       .first()
       .click();
 
+    await expect(page.getByText('File backup, restore, and Google Drive')).toBeVisible();
+    await expect(page.getByText('Health Connect and connected services')).toBeVisible();
+    await expect(page.getByText(/Apple Health|OneDrive/)).toHaveCount(0);
+
     const sections = [
       ['Display & food', /units and appearance/i],
       ['Goals & targets', /daily calorie target/i],
