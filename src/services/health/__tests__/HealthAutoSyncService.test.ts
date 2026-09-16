@@ -51,6 +51,8 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import {
   HEALTH_APP_OPEN_DEBOUNCE_MS,
   HEALTH_AUTO_SYNC_INTERVAL_MS,
+  HEALTH_SYNC_LOOKBACK_DAYS,
+  INITIAL_HEALTH_SYNC_LOOKBACK_DAYS,
   HealthAutoSyncService,
   startHealthAutoSync,
 } from '../HealthAutoSyncService';
@@ -113,7 +115,7 @@ describe('HealthAutoSyncService', () => {
     ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
 
     expect(result.skipped).toBe(false);
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(2);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(HEALTH_SYNC_LOOKBACK_DAYS);
   });
 
   it('debounces app-open syncs within two minutes', async () => {
@@ -151,6 +153,51 @@ describe('HealthAutoSyncService', () => {
 
     expect(result).toEqual({ skipped: false, results: [] });
     expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+
+  it('uses a seven-day window for the first sync after install', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    const onProgress = jest.fn();
+
+    await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps({
+      force: true,
+      onProgress,
+    });
+
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
+      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
+    );
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenNthCalledWith(1, '2026-06-02', {
+      dataOrigin: null,
+    });
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenLastCalledWith('2026-05-27', {
+      dataOrigin: null,
+    });
+    expect(onProgress).toHaveBeenNthCalledWith(1, 0, INITIAL_HEALTH_SYNC_LOOKBACK_DAYS);
+    expect(onProgress).toHaveBeenLastCalledWith(
+      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS,
+      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
+    );
+  });
+
+  it('uses a thirty-day window after a previous sync', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
+      if (key === 'health-auto-sync-status') {
+        return JSON.stringify({ lastAttemptedAt: '2026-06-01T12:00:00.000Z' });
+      }
+      return 'health_connect';
+    });
+
+    await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps({
+      force: true,
+    });
+
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(HEALTH_SYNC_LOOKBACK_DAYS);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenLastCalledWith('2026-05-04', {
+      dataOrigin: null,
+    });
   });
 
   it('keeps forced manual sync working with the persisted Health Connect origin', async () => {
@@ -211,14 +258,12 @@ describe('HealthAutoSyncService', () => {
 
     await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps();
 
-    expect(importHealthReadings).toHaveBeenNthCalledWith(
-      1,
+    expect(importHealthReadings).toHaveBeenCalledWith(
       '2026-06-02',
       [expect.objectContaining({ date: '2026-06-02', value: 1200 })],
       { force: false }
     );
-    expect(importHealthReadings).toHaveBeenNthCalledWith(
-      2,
+    expect(importHealthReadings).toHaveBeenCalledWith(
       '2026-06-01',
       [
         expect.objectContaining({
@@ -242,8 +287,7 @@ describe('HealthAutoSyncService', () => {
       force: true,
     });
 
-    expect(importHealthReadings).toHaveBeenNthCalledWith(
-      4,
+    expect(importHealthReadings).toHaveBeenCalledWith(
       '2026-06-01',
       [expect.objectContaining({ date: '2026-06-01', value: 2600 })],
       { force: true }
@@ -364,7 +408,9 @@ describe('HealthAutoSyncService', () => {
       { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
     ]);
     await expect(manualResult).resolves.toEqual(await automaticResult);
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(2);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
+      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
+    );
   });
 
   it('triggers on cold start and foreground while keeping the schedule interval', () => {

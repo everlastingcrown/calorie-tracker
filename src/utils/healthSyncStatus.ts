@@ -33,7 +33,7 @@ export function formatManualHealthSyncResult(result: HealthAutoSyncResult): stri
     return 'Health data synced successfully.';
   }
   if (result.results.some((providerResult) => providerResult.attempted)) {
-    return 'Health sync complete. No new calorie burn data found for today.';
+    return 'Health sync complete. No new calorie burn data found.';
   }
   return 'No connected health app is ready to sync.';
 }

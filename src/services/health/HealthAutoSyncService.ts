@@ -11,6 +11,8 @@ import type { HealthReading } from '@/types';
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 export const HEALTH_APP_OPEN_DEBOUNCE_MS = 2 * 60 * 1000;
+export const HEALTH_SYNC_LOOKBACK_DAYS = 30;
+export const INITIAL_HEALTH_SYNC_LOOKBACK_DAYS = 7;
 
 interface HealthAutoSyncStatus {
   lastAttemptedAt: string | null;
@@ -31,6 +33,7 @@ export interface HealthAutoSyncResult {
 export interface HealthAutoSyncOptions {
   force?: boolean;
   minimumIntervalMs?: number;
+  onProgress?: (completedDays: number, totalDays: number) => void;
 }
 
 let syncInFlight: Promise<HealthAutoSyncResult> | null = null;
@@ -38,6 +41,10 @@ let syncInFlight: Promise<HealthAutoSyncResult> | null = null;
 function shouldSync(status: HealthAutoSyncStatus, now: Date, minimumIntervalMs: number): boolean {
   if (!status.lastAttemptedAt) return true;
   return now.getTime() - new Date(status.lastAttemptedAt).getTime() >= minimumIntervalMs;
+}
+
+function syncDates(today: string, days: number): string[] {
+  return Array.from({ length: days }, (_, index) => dateOffset(today, -index));
 }
 
 async function readAutoSyncStatus(): Promise<HealthAutoSyncStatus> {
@@ -88,7 +95,7 @@ export class HealthAutoSyncService {
 
     if (syncInFlight) return syncInFlight;
 
-    const sync = this.performSync(now, Boolean(options.force));
+    const sync = this.performSync(now, Boolean(options.force), status, options.onProgress);
     syncInFlight = sync;
     try {
       return await sync;
@@ -97,11 +104,26 @@ export class HealthAutoSyncService {
     }
   }
 
-  private async performSync(now: Date, force: boolean): Promise<HealthAutoSyncResult> {
+  private async performSync(
+    now: Date,
+    force: boolean,
+    status: HealthAutoSyncStatus,
+    onProgress?: HealthAutoSyncOptions['onProgress']
+  ): Promise<HealthAutoSyncResult> {
     const date = localDateString(now);
+    const lookbackDays = status.lastAttemptedAt
+      ? HEALTH_SYNC_LOOKBACK_DAYS
+      : INITIAL_HEALTH_SYNC_LOOKBACK_DAYS;
     const activeProvider = await getActiveHealthProvider();
     const results = activeProvider
-      ? [await this.syncNativeHealth(activeProvider, [date, dateOffset(date, -1)], force)]
+      ? [
+          await this.syncNativeHealth(
+            activeProvider,
+            syncDates(date, lookbackDays),
+            force,
+            onProgress
+          ),
+        ]
       : [];
     const attempted = results.some((result) => result.attempted);
 
@@ -115,7 +137,8 @@ export class HealthAutoSyncService {
   private async syncNativeHealth(
     provider: HealthSyncProvider,
     dates: string[],
-    force: boolean
+    force: boolean,
+    onProgress?: HealthAutoSyncOptions['onProgress']
   ): Promise<SyncProviderResult> {
     const expectedPlatform = provider === 'health_connect' ? 'android' : 'ios';
     const providerLabel = provider === 'health_connect' ? 'Health Connect' : 'Apple Health';
@@ -140,9 +163,11 @@ export class HealthAutoSyncService {
       usePreferencesStore.getState().loadPreferences();
       const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
       let imported = false;
-      for (const date of dates) {
+      onProgress?.(0, dates.length);
+      for (const [index, date] of dates.entries()) {
         const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
         imported = (await importReadings(date, readings, force)) || imported;
+        onProgress?.(index + 1, dates.length);
       }
       return {
         provider,

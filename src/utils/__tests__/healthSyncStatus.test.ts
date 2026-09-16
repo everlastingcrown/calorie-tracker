@@ -52,7 +52,7 @@ describe('health sync status formatting', () => {
         skipped: false,
         results: [{ provider: 'health_connect', attempted: true, imported: false, error: null }],
       })
-    ).toBe('Health sync complete. No new calorie burn data found for today.');
+    ).toBe('Health sync complete. No new calorie burn data found.');
     expect(formatManualHealthSyncResult({ skipped: false, results: [] })).toBe(
       'No connected health app is ready to sync.'
     );
