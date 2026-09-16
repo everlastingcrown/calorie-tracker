@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import {
   ADD_RADIAL_FAB_EDGE_OFFSET,
   ADD_RADIAL_FAB_SIZE,
@@ -5,6 +6,7 @@ import {
   ADD_RADIAL_OPTION_RADIUS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_OPTIONS,
+  ADD_RADIAL_QUICK_ADD_ICON_NAME,
   getAddRadialActionFromFabPagePoint,
   getAddRadialActionFromPoint,
   getAddRadialReleaseAction,
@@ -49,6 +51,10 @@ function distanceBetween(
 }
 
 describe('add radial menu hit testing', () => {
+  it('uses a Quick Add icon included in the bundled Ionicons font', () => {
+    expect(Ionicons.glyphMap[ADD_RADIAL_QUICK_ADD_ICON_NAME]).toEqual(expect.any(Number));
+  });
+
   it('places actions at equal distance from the add button', () => {
     const center = fabCenter();
 

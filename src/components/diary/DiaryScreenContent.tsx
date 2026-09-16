@@ -84,7 +84,11 @@ import {
   type ExercisePreset,
 } from '@/utils/exerciseBurn';
 import { getExerciseDetailsBreakdownMaxHeight } from '@/utils/exerciseDetailsSheetLayout';
-import { ADD_RADIAL_OPTIONS, ADD_RADIAL_PRESS_RETENTION_OFFSET } from '@/utils/addRadialMenu';
+import {
+  ADD_RADIAL_OPTIONS,
+  ADD_RADIAL_PRESS_RETENTION_OFFSET,
+  ADD_RADIAL_QUICK_ADD_ICON_NAME,
+} from '@/utils/addRadialMenu';
 import {
   hasValidMealTemplateItemQuantities,
   isValidMealTemplateServingCount,
@@ -3461,13 +3465,11 @@ export function DiaryScreenContent() {
                 shadowRadius: 5,
               }}
             >
-              <Text
-                className={`text-xl font-bold ${
-                  addRadialActiveAction === 'quick_add' ? 'text-white' : 'text-emerald-500'
-                }`}
-              >
-                ⚡
-              </Text>
+              <Ionicons
+                name={ADD_RADIAL_QUICK_ADD_ICON_NAME}
+                size={25}
+                color={addRadialActiveAction === 'quick_add' ? '#ffffff' : '#10b981'}
+              />
             </TouchableOpacity>
           )}
 
