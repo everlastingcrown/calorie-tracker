@@ -191,6 +191,11 @@ import {
   type QuickAddForm,
   type RecentMealGroup,
 } from './diaryScreenTypes';
+import {
+  CAMERA_PERMISSION_REQUIRED_MESSAGE,
+  CAMERA_UNAVAILABLE_MESSAGE,
+  getBarcodeCameraPermissionError,
+} from './barcodeScannerPermission';
 import { useAddFoodMenu } from './useAddFoodMenu';
 import { ExerciseModals } from './ExerciseModals';
 
@@ -413,6 +418,7 @@ export function DiaryScreenContent() {
   const [barcodeImageLoading, setBarcodeImageLoading] = useState(false);
   const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
   const [barcodeScanned, setBarcodeScanned] = useState(false);
+  const barcodeCameraPermissionRequestStarted = useRef(false);
   const [libraryFoodCategoryFilter, setLibraryFoodCategoryFilter] =
     useState<FoodLibraryCategory | null>(null);
   const [libraryFoodSort, setLibraryFoodSort] = useState<FoodLibrarySort>('best');
@@ -1262,35 +1268,30 @@ export function DiaryScreenContent() {
     setShowAddModal(true);
   }
 
-  const openBarcodeScanner = useCallback(async () => {
+  const openBarcodeScanner = useCallback(() => {
     setManualBarcodeInput('');
     setBarcodeScannerError(null);
     setBarcodeScanned(false);
+    barcodeCameraPermissionRequestStarted.current = false;
 
     if (Platform.OS === 'web') {
       setBarcodeScannerError(
         'Camera barcode scanning is not supported on web. Enter the barcode number instead.'
       );
-      setShowBarcodeScanner(true);
-      return;
-    }
-
-    try {
-      const permission = cameraPermission?.granted
-        ? cameraPermission
-        : await requestCameraPermission();
-      if (!permission.granted) {
-        setBarcodeScannerError(
-          'Camera permission is needed to scan barcodes. Enter the barcode number instead.'
-        );
-      }
-    } catch {
-      setBarcodeScannerError(
-        'Camera is unavailable on this device. Enter the barcode number instead.'
-      );
     }
 
     setShowBarcodeScanner(true);
+  }, []);
+
+  const handleBarcodeScannerShown = useCallback(() => {
+    if (Platform.OS === 'web' || barcodeCameraPermissionRequestStarted.current) return;
+
+    barcodeCameraPermissionRequestStarted.current = true;
+    void getBarcodeCameraPermissionError(cameraPermission, requestCameraPermission).then(
+      (permissionError) => {
+        if (permissionError) setBarcodeScannerError(permissionError);
+      }
+    );
   }, [cameraPermission, requestCameraPermission]);
 
   const {
@@ -4468,6 +4469,7 @@ export function DiaryScreenContent() {
       <Modal
         visible={showBarcodeScanner}
         animationType="slide"
+        onShow={handleBarcodeScannerShown}
         onRequestClose={closeBarcodeScanner}
       >
         <SafeAreaView className="flex-1 bg-gray-950">
@@ -4496,17 +4498,14 @@ export function DiaryScreenContent() {
                   barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
                   onBarcodeScanned={handleBarcodeScanned}
                   onMountError={() => {
-                    setBarcodeScannerError(
-                      'Camera is unavailable on this device. Enter the barcode number instead.'
-                    );
+                    setBarcodeScannerError(CAMERA_UNAVAILABLE_MESSAGE);
                   }}
                 />
               </View>
             ) : (
               <View className="rounded-2xl bg-gray-900 border border-gray-800 px-4 py-8 items-center mb-4">
                 <Text className="text-gray-300 text-sm text-center">
-                  {barcodeScannerError ??
-                    'Camera permission is needed to scan barcodes. Enter the barcode number instead.'}
+                  {barcodeScannerError ?? CAMERA_PERMISSION_REQUIRED_MESSAGE}
                 </Text>
               </View>
             )}
