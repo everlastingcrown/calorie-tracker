@@ -3,6 +3,10 @@
 Date: 2026-09-05  
 Baseline: `3945ac5` (`origin/main`)
 
+> **Update (2026-09-06):** This audit remains a dated record of the baseline above, so its findings
+> are unchanged. The prioritized FIT-1370 follow-up now reflects the subsequent decision to use
+> native iCloud backup on iOS instead of configuring Google Drive OAuth.
+
 ## Recommendation
 
 **Go for iOS simulator and physical-device testing; no-go for an App Store release from the
@@ -39,8 +43,8 @@ branded databases must either be completed or explicitly hidden/deferred from th
    Hide optional installs on iOS until complete if they are outside v1 scope.
 3. [FIT-1368](/FIT/issues/FIT-1368) — implement Apple Health/HealthKit and its iOS integration UI.
    Hide health integration on iOS until complete if it is outside v1 scope.
-4. [FIT-1370](/FIT/issues/FIT-1370) — configure and verify Google Drive OAuth on iOS. Keep the
-   existing safe disabled state until configured.
+4. [FIT-1370](/FIT/issues/FIT-1370) — implement and verify native iCloud backup on iOS, as landed in
+   PR #515. This supersedes the audit's original Google Drive OAuth recommendation for iOS.
 5. Bundle minor permission copy, the 1024×1024 icon, duplicate scheme cleanup, notification checks,
    dark mode, safe areas, and keyboard verification into the first-device polish pass in
    [FIT-1371](/FIT/issues/FIT-1371).
