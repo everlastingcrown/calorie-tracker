@@ -197,6 +197,7 @@ import {
   getBarcodeCameraPermissionError,
 } from './barcodeScannerPermission';
 import { useAddFoodMenu } from './useAddFoodMenu';
+import { useBarcodeScannerModalTransition } from './useBarcodeScannerModalTransition';
 import { ExerciseModals } from './ExerciseModals';
 
 function DiarySection({
@@ -1268,7 +1269,7 @@ export function DiaryScreenContent() {
     setShowAddModal(true);
   }
 
-  const openBarcodeScanner = useCallback(() => {
+  const presentBarcodeScanner = useCallback(() => {
     setManualBarcodeInput('');
     setBarcodeScannerError(null);
     setBarcodeScanned(false);
@@ -1282,6 +1283,28 @@ export function DiaryScreenContent() {
 
     setShowBarcodeScanner(true);
   }, []);
+
+  const dismissBarcodeScanner = useCallback(() => {
+    setShowBarcodeScanner(false);
+    setBarcodeLookupLoading(false);
+    setBarcodeImageLoading(false);
+    setBarcodeScanned(false);
+  }, []);
+
+  const {
+    closeScanner: closeBarcodeScanner,
+    handleLibraryDismissed: handleLibraryFoodModalDismissed,
+    handleScannerDismissed: handleBarcodeScannerDismissed,
+    openScannerFromDiary: openBarcodeScanner,
+    openScannerFromLibrary: openBarcodeScannerFromLibrary,
+    showScannerResultInLibrary,
+  } = useBarcodeScannerModalTransition({
+    platform: Platform.OS,
+    dismissLibrary: () => setShowLibraryFoodModal(false),
+    dismissScanner: dismissBarcodeScanner,
+    presentLibrary: () => setShowLibraryFoodModal(true),
+    presentScanner: presentBarcodeScanner,
+  });
 
   const handleBarcodeScannerShown = useCallback(() => {
     if (Platform.OS === 'web' || barcodeCameraPermissionRequestStarted.current) return;
@@ -1397,13 +1420,6 @@ export function DiaryScreenContent() {
     }
   }
 
-  function closeBarcodeScanner() {
-    setShowBarcodeScanner(false);
-    setBarcodeLookupLoading(false);
-    setBarcodeImageLoading(false);
-    setBarcodeScanned(false);
-  }
-
   useEffect(() => {
     const action = params.widgetAction;
     if (!action) {
@@ -1439,8 +1455,7 @@ export function DiaryScreenContent() {
   function showBarcodeLookupResult(food: Food, barcode: string) {
     setLibraryFoodQuery(barcode);
     setDebouncedLibraryFoodQuery(barcode);
-    setShowBarcodeScanner(false);
-    setShowLibraryFoodModal(true);
+    showScannerResultInLibrary();
     selectLibraryFood(food);
   }
 
@@ -4025,6 +4040,7 @@ export function DiaryScreenContent() {
         visible={showLibraryFoodModal}
         animationType="slide"
         transparent
+        onDismiss={handleLibraryFoodModalDismissed}
         onRequestClose={() => setShowLibraryFoodModal(false)}
       >
         <ModalKeyboardView>
@@ -4047,7 +4063,7 @@ export function DiaryScreenContent() {
               {!selectedLibraryFood && (
                 <>
                   <TouchableOpacity
-                    onPress={openBarcodeScanner}
+                    onPress={openBarcodeScannerFromLibrary}
                     className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
                     accessibilityLabel="Scan product barcode"
                     accessibilityRole="button"
@@ -4469,6 +4485,7 @@ export function DiaryScreenContent() {
       <Modal
         visible={showBarcodeScanner}
         animationType="slide"
+        onDismiss={handleBarcodeScannerDismissed}
         onShow={handleBarcodeScannerShown}
         onRequestClose={closeBarcodeScanner}
       >
