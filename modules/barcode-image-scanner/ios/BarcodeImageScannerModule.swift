@@ -15,7 +15,6 @@ public final class BarcodeImageScannerModule: Module {
   private let symbologies: [VNBarcodeSymbology] = [
     .ean13,
     .ean8,
-    .upca,
     .upce,
     .code128,
     .code39,
