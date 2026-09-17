@@ -92,7 +92,7 @@ test.describe('History trend chart', () => {
       { maxDiffPixelRatio: 0.015 }
     );
 
-    const todayWeekday = new Date().getDay();
+    const todayWeekday = await page.evaluate(() => new Date().getDay());
     const diagonalSegment = page
       .getByTestId('history-trend-segment')
       .nth(Math.max(0, todayWeekday - 1));
