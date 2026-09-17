@@ -45,3 +45,18 @@ describe('scanBarcodeImage', () => {
     expect(requireNativeModule).not.toHaveBeenCalled();
   });
 });
+
+describe('iOS barcode image scanner formats', () => {
+  it('uses EAN-13 for UPC-A and a Core Graphics fallback', () => {
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'modules/barcode-image-scanner/ios/BarcodeImageScannerModule.swift'),
+      'utf8'
+    );
+
+    expect(source).toMatch(/private let symbologies:[\s\S]*?\.ean13[,\s]/);
+    expect(source).not.toMatch(/\.upca[,\s]/);
+    expect(source).toContain('CGImageSourceCreateWithURL');
+    expect(source).toContain('CGContext(');
+    expect(source).not.toContain('UIGraphicsImageRenderer');
+  });
+});
