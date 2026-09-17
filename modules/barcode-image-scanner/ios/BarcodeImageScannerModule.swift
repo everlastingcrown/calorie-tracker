@@ -1,6 +1,6 @@
 import ExpoModulesCore
 import Foundation
-import UIKit
+import ImageIO
 import Vision
 
 enum BarcodeImageScannerError: LocalizedError {
@@ -15,7 +15,6 @@ public final class BarcodeImageScannerModule: Module {
   private let symbologies: [VNBarcodeSymbology] = [
     .ean13,
     .ean8,
-    .upca,
     .upce,
     .code128,
     .code39,
@@ -32,20 +31,26 @@ public final class BarcodeImageScannerModule: Module {
         throw BarcodeImageScannerError.invalidImage
       }
 
-      let results = try self.scan(imageURL: imageURL)
+      guard let sourceImage = self.loadImage(at: imageURL) else {
+        throw BarcodeImageScannerError.invalidImage
+      }
+
+      let results = try self.scan(
+        cgImage: sourceImage.image,
+        orientation: sourceImage.orientation
+      )
       if !results.isEmpty {
         return results
       }
 
-      // Vision assumes URL-backed images are upright. Photo-library assets may instead
-      // store their orientation as metadata, and generated PNG barcodes may be transparent
-      // or have no quiet margin. Redrawing through UIImage applies the orientation and
-      // gives Vision an opaque, padded image without changing the original file.
-      guard let preparedImage = self.prepareImage(at: imageURL) else {
+      // Some generated barcodes have transparency or no quiet margin. Redraw with
+      // Core Graphics so the fallback remains available when Core Image has no Metal
+      // renderer (notably in the iOS simulator).
+      guard let preparedImage = self.addQuietMargin(to: sourceImage.image) else {
         throw BarcodeImageScannerError.invalidImage
       }
 
-      return try self.scan(cgImage: preparedImage)
+      return try self.scan(cgImage: preparedImage, orientation: sourceImage.orientation)
     }
   }
 
@@ -55,15 +60,12 @@ public final class BarcodeImageScannerModule: Module {
     return request
   }
 
-  private func scan(imageURL: URL) throws -> [[String: String]] {
+  private func scan(
+    cgImage: CGImage,
+    orientation: CGImagePropertyOrientation
+  ) throws -> [[String: String]] {
     let request = makeRequest()
-    try VNImageRequestHandler(url: imageURL, options: [:]).perform([request])
-    return results(from: request)
-  }
-
-  private func scan(cgImage: CGImage) throws -> [[String: String]] {
-    let request = makeRequest()
-    try VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
+    try VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
       .perform([request])
     return results(from: request)
   }
@@ -75,29 +77,54 @@ public final class BarcodeImageScannerModule: Module {
     }
   }
 
-  private func prepareImage(at imageURL: URL) -> CGImage? {
-    guard let image = UIImage(contentsOfFile: imageURL.path) else { return nil }
-
-    let imageSize = image.size
-    guard imageSize.width > 0, imageSize.height > 0 else { return nil }
-
-    let padding = max(16, min(128, ceil(min(imageSize.width, imageSize.height) * 0.05)))
-    let canvasSize = CGSize(
-      width: imageSize.width + padding * 2,
-      height: imageSize.height + padding * 2
-    )
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = image.scale
-    format.opaque = true
-    let renderer = UIGraphicsImageRenderer(size: canvasSize, format: format)
-    let preparedImage = renderer.image { context in
-      UIColor.white.setFill()
-      context.fill(CGRect(origin: .zero, size: canvasSize))
-      image.draw(
-        in: CGRect(x: padding, y: padding, width: imageSize.width, height: imageSize.height)
-      )
+  private func loadImage(
+    at imageURL: URL
+  ) -> (image: CGImage, orientation: CGImagePropertyOrientation)? {
+    guard
+      let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else {
+      return nil
     }
 
-    return preparedImage.cgImage
+    let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+    let orientationValue = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value
+    let orientation = orientationValue.flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
+    return (image, orientation)
+  }
+
+  private func addQuietMargin(to image: CGImage) -> CGImage? {
+    guard image.width > 0, image.height > 0 else { return nil }
+
+    let padding = max(16, min(128, Int(ceil(Double(min(image.width, image.height)) * 0.05))))
+    let width = image.width + padding * 2
+    let height = image.height + padding * 2
+    guard
+      let context = CGContext(
+        data: nil,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+      )
+    else {
+      return nil
+    }
+
+    context.setFillColor(CGColor(gray: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+    context.interpolationQuality = .none
+    context.draw(
+      image,
+      in: CGRect(
+        x: CGFloat(padding),
+        y: CGFloat(padding),
+        width: CGFloat(image.width),
+        height: CGFloat(image.height)
+      )
+    )
+    return context.makeImage()
   }
 }
