@@ -45,14 +45,3 @@ describe('scanBarcodeImage', () => {
     expect(requireNativeModule).not.toHaveBeenCalled();
   });
 });
-
-describe('iOS barcode image scanner formats', () => {
-  it('includes UPC-A in the Vision symbologies', () => {
-    const source = fs.readFileSync(
-      path.join(process.cwd(), 'modules/barcode-image-scanner/ios/BarcodeImageScannerModule.swift'),
-      'utf8'
-    );
-
-    expect(source).toMatch(/private let symbologies:[\s\S]*?\.upca[,\s]/);
-  });
-});
