@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 describe('scanBarcodeImage', () => {
   beforeEach(() => {
     jest.resetModules();
@@ -40,5 +43,16 @@ describe('scanBarcodeImage', () => {
 
     await expect(scanBarcodeImage('  ')).rejects.toThrow('A local image is required.');
     expect(requireNativeModule).not.toHaveBeenCalled();
+  });
+});
+
+describe('iOS barcode image scanner formats', () => {
+  it('includes UPC-A in the Vision symbologies', () => {
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'modules/barcode-image-scanner/ios/BarcodeImageScannerModule.swift'),
+      'utf8'
+    );
+
+    expect(source).toMatch(/request\.symbologies\s*=\s*\[[\s\S]*?\.upca[,\s]/);
   });
 });
