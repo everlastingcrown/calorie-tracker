@@ -57,4 +57,24 @@ describe('UnifiedFoodSearchService', () => {
     expect(service.findByBarcode('012345678905', findPersonalFoodByBarcode)?.id).toBe('seed');
     expect(service.findByBarcode('999', findPersonalFoodByBarcode)).toBeNull();
   });
+
+  it('matches the leading-zero EAN-13 representation returned for UPC-A on iOS', () => {
+    const upcFood = food('upc', 'UPC cereal', { barcode: '123456789012' });
+    const service = new UnifiedFoodSearchService([upcFood]);
+    const findPersonalFoodByBarcode = jest.fn((barcode: string) =>
+      barcode === upcFood.barcode ? upcFood : null
+    );
+
+    expect(service.findByBarcode('0123456789012', findPersonalFoodByBarcode)).toBe(upcFood);
+    expect(findPersonalFoodByBarcode).toHaveBeenNthCalledWith(1, '0123456789012');
+    expect(findPersonalFoodByBarcode).toHaveBeenNthCalledWith(2, '123456789012');
+  });
+
+  it('matches a zero-prefixed stored EAN-13 barcode from an Android UPC-A scan', () => {
+    const service = new UnifiedFoodSearchService([
+      food('ean', 'EAN cereal', { barcode: '0123456789012' }),
+    ]);
+
+    expect(service.findByBarcode('123456789012', () => null)?.id).toBe('ean');
+  });
 });

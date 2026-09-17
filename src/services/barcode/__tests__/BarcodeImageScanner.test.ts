@@ -7,7 +7,7 @@ describe('scanBarcodeImage', () => {
   });
 
   it('returns non-empty barcode values from the native scanner', async () => {
-    const scan = jest.fn().mockResolvedValue([{ data: '012345678905' }, { data: '' }]);
+    const scan = jest.fn().mockResolvedValue([{ data: '4088700110706' }, { data: '' }]);
     jest.doMock('expo-modules-core', () => ({
       requireNativeModule: jest.fn(() => ({ scan })),
     }));
@@ -15,7 +15,7 @@ describe('scanBarcodeImage', () => {
     const { scanBarcodeImage } =
       require('../BarcodeImageScanner') as typeof import('../BarcodeImageScanner');
 
-    await expect(scanBarcodeImage('file:///barcode.jpg')).resolves.toEqual(['012345678905']);
+    await expect(scanBarcodeImage('file:///barcode.jpg')).resolves.toEqual(['4088700110706']);
     expect(scan).toHaveBeenCalledWith('file:///barcode.jpg');
   });
 
@@ -53,6 +53,6 @@ describe('iOS barcode image scanner formats', () => {
       'utf8'
     );
 
-    expect(source).toMatch(/request\.symbologies\s*=\s*\[[\s\S]*?\.upca[,\s]/);
+    expect(source).toMatch(/private let symbologies:[\s\S]*?\.upca[,\s]/);
   });
 });
