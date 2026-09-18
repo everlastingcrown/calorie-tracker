@@ -1533,6 +1533,14 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 </View>
               ) : null}
               <Pressable
+                onPress={handleSaveTarget}
+                className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
+                accessibilityRole="button"
+                accessibilityLabel="Save"
+              >
+                <Text className="text-white font-semibold text-center">Save</Text>
+              </Pressable>
+              <Pressable
                 onPress={() => setCalculatorOpen((open) => !open)}
                 className="mt-4 border border-emerald-500 rounded-xl px-4 py-3"
                 accessibilityRole="button"
@@ -1547,14 +1555,6 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                   <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
                 </View>
               )}
-              <Pressable
-                onPress={handleSaveTarget}
-                className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
-                accessibilityRole="button"
-                accessibilityLabel="Save goal settings"
-              >
-                <Text className="text-white font-semibold text-center">Save goal settings</Text>
-              </Pressable>
             </View>
           </>
         )}
