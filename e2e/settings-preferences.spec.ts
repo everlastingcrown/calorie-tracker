@@ -155,15 +155,18 @@ test.describe('Settings preferences', () => {
     const carbsInput = page.getByRole('textbox', { name: /carbs target input/i });
     const fatInput = page.getByRole('textbox', { name: /fat target input/i });
     const calculatorButton = page.getByRole('button', { name: /open target calorie calculator/i });
-    const saveButton = page.getByRole('button', { name: /save goal settings/i });
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
     const saveBox = await saveButton.boundingBox();
     expect(saveBox).not.toBeNull();
-    for (const field of [calorieInput, proteinInput, carbsInput, fatInput, calculatorButton]) {
+    for (const field of [calorieInput, proteinInput, carbsInput, fatInput]) {
       const fieldBox = await field.boundingBox();
       expect(fieldBox).not.toBeNull();
       expect(saveBox!.y).toBeGreaterThan(fieldBox!.y);
     }
+    const calculatorBox = await calculatorButton.boundingBox();
+    expect(calculatorBox).not.toBeNull();
+    expect(saveBox!.y).toBeLessThan(calculatorBox!.y);
 
     await calorieInput.fill('2100');
     await proteinInput.fill('150');
@@ -211,7 +214,7 @@ test.describe('Settings preferences', () => {
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
-    await page.getByRole('button', { name: /save goal settings/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use kJ units/i }).click();
@@ -221,7 +224,7 @@ test.describe('Settings preferences', () => {
     const targetInput = page.getByRole('textbox', { name: /daily calorie target input.*kJ/i });
     await expect(targetInput).toHaveValue('8368');
     await targetInput.fill('8786');
-    await page.getByRole('button', { name: /save goal settings/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect
       .poll(() =>
@@ -259,7 +262,7 @@ test.describe('Settings preferences', () => {
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
-    await page.getByRole('button', { name: /save goal settings/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Calories updated')).toBeVisible();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();

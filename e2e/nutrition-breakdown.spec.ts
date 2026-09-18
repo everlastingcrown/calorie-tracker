@@ -39,7 +39,7 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('textbox', { name: /protein target input/i }).fill('30');
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('40');
     await page.getByRole('textbox', { name: /fat target input/i }).fill('30');
-    await page.getByRole('button', { name: /save goal settings/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await addMacroFood(page);
 
