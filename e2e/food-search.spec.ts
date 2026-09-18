@@ -909,4 +909,23 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText('Local Barcode Cereal', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
   });
+
+  test('keeps an unmatched barcode editable until the scanner is closed', async ({ page }) => {
+    await openFoodSearch(page);
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+
+    const barcodeInput = page.getByRole('textbox', { name: /manual barcode number/i });
+    await barcodeInput.fill('0000123456789');
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
+
+    await expect(page.getByText('No food found for that barcode.')).toBeVisible();
+    await expect(barcodeInput).toHaveValue('0000123456789');
+
+    await barcodeInput.fill('0000123456780');
+    await expect(barcodeInput).toHaveValue('0000123456780');
+
+    await page.getByRole('button', { name: /close barcode scanner/i }).click();
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+    await expect(page.getByRole('textbox', { name: /manual barcode number/i })).toHaveValue('');
+  });
 });
