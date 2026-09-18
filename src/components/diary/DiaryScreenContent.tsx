@@ -1472,6 +1472,7 @@ export function DiaryScreenContent() {
     try {
       const result = await unifiedFoodSearchService.findByBarcode(code, findFoodByBarcode);
       if (!result) {
+        setManualBarcodeInput(barcode);
         setBarcodeScannerError('No food found for that barcode.');
         setBarcodeScanned(false);
         return;
