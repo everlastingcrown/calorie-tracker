@@ -15,9 +15,7 @@ describe('confirmGoogleDriveRemoval', () => {
 
     expect(Alert.alert).toHaveBeenCalledWith(
       'Remove synced data from Google Drive?',
-      expect.stringMatching(
-        /permanently deleted.*local app data will not be affected.*cannot be undone/i
-      ),
+      expect.stringMatching(/permanently deletes.*data on this device is not affected/i),
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', style: 'destructive', onPress: onRemove },

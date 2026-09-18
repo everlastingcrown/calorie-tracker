@@ -51,7 +51,7 @@ export function FileBackupSection({
             File backup
           </Text>
           <Text className="text-xs text-gray-400 mb-2">
-            Keep a portable JSON copy yourself. It contains the same app data as cloud backup.
+            Export or restore a portable JSON copy of your app data.
           </Text>
           {lastExportedAt ? (
             <Text className="text-xs text-gray-400 mb-3">
@@ -114,8 +114,7 @@ export function DiaryDataSection({
           Diary data
         </Text>
         <Text className="text-xs text-gray-400 mb-3">
-          CSV export is available from History. Delete diary entries here while keeping foods,
-          targets, and preferences.
+          Delete all diary entries. Foods, targets, and preferences stay on this device.
         </Text>
         <Pressable
           onPress={onClearDiaryData}

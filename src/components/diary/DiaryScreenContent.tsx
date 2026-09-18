@@ -5027,7 +5027,7 @@ export function DiaryScreenContent() {
 
                 {enrichedCombos.length === 0 ? (
                   <Text className="text-gray-400 text-sm text-center py-8">
-                    No saved meals yet.{'\n'}Create one to log multiple foods in one tap.
+                    No saved meals yet.{'\n'}Create one to reuse a group of foods.
                   </Text>
                 ) : (
                   <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>

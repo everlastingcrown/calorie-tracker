@@ -43,42 +43,39 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         feature: 'food-logging',
         title: 'Log food and drinks',
         description:
-          'Choose a meal, then search, scan a barcode, create a food, or use Quick Add for calories without full nutrition details. Tap a logged item to edit or delete it.',
+          'Choose a meal, then search, scan, create a food, or use Quick Add. Tap a logged item to edit or delete it.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
         feature: 'quick-add-shortcuts',
         title: 'Quick Add shortcuts',
-        description:
-          'The Diary Quick Add row logs recent and favourite foods with their last serving in one tap. Choose the destination meal before logging.',
+        description: 'Log a recent or favourite food with its last serving. Choose the meal first.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
         feature: 'saved-meals',
         title: 'Saved Meals',
-        description:
-          'Save a reusable group of foods, adjust its servings, and log the whole meal from the Saved Meals area.',
+        description: 'Save a group of foods, adjust its servings, and log it again later.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
         feature: 'eat-again',
         title: 'Eat Again',
-        description:
-          'Repeat a recent meal from the add menu or an empty diary category, with a chance to change quantities and the destination meal.',
+        description: 'Repeat a recent meal after changing its quantities or destination meal.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
         feature: 'exercise',
         title: 'Exercise and remaining calories',
         description:
-          'Add calories burned from the Diary add menu. Exercise increases the amount remaining for that day; connected health data can add burn entries too.',
+          'Add calories burned from the Diary add menu. This increases your remaining calories for the day.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
         feature: 'diary-navigation',
         title: 'Dates and diary sections',
         description:
-          'Use the date controls to review another day. Meal sections and Quick Add can be collapsed, and those choices are remembered.',
+          'Use the date controls to review another day. Collapse sections you do not need.',
         action: { label: 'Open Diary', route: '/' },
       },
     ],
@@ -92,7 +89,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         feature: 'food-search',
         title: 'Search, servings, and favourites',
         description:
-          'Search the on-device library, review serving units and data-quality indicators, and star foods you use often. Product barcodes search installed data.',
+          'Search installed foods, review serving units and data quality, or save favourites. Barcode search also uses installed data.',
         action: { label: 'Open Diary', route: '/' },
       },
       {
@@ -106,7 +103,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         feature: 'branded-databases',
         title: 'Branded food databases',
         description:
-          'Settings → Data sources lists optional country databases. Download one for broader offline search; you can switch versions or remove unused foods later.',
+          'Download an optional country database for broader offline search. You can switch versions or remove it later.',
         action: { label: 'Manage food databases', route: '/settings/data-sources' },
       },
     ],
@@ -155,7 +152,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         feature: 'cloud-sync',
         title: 'Cloud sync',
         description:
-          'Android can use Google Drive for private portable backups and reports conflicts before replacing a changed copy. iOS v1 keeps records local unless you make a manual JSON export.',
+          'Back up app data to Google Drive on supported devices. Sync warns you before replacing a changed backup.',
         action: { label: 'Open sync settings', route: '/settings/sync' },
       },
       {
@@ -189,8 +186,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       {
         feature: 'diary-flags',
         title: 'Diary category controls',
-        description:
-          'Settings → Diary can show or hide Saved Meals, Quick Add, meal categories, Exercise, and Eat Again suggestions without deleting data.',
+        description: 'Show or hide diary sections and Eat Again suggestions without deleting data.',
         action: { label: 'Open diary settings', route: '/settings/diary' },
       },
       {
@@ -270,7 +266,7 @@ export function HelpScreen({ onBack, onNavigate }: HelpScreenProps) {
         </View>
 
         <Text className="text-sm mb-4" style={{ color: mutedColor }}>
-          Pick a topic below. Each guide points to the screen where you can take action.
+          Choose a topic to learn more or open its screen.
         </Text>
 
         <View className="flex-row flex-wrap mb-4" accessibilityLabel="Help topics">

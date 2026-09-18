@@ -737,7 +737,7 @@ export default function SearchScreen() {
               {myFoodsSection.foods.length === 0 ? (
                 <View className="px-4 py-8 items-center">
                   <Text className="text-gray-400 text-sm text-center">
-                    No foods yet. Tap + to add your first food item.
+                    No custom foods yet. Tap + to create one.
                   </Text>
                 </View>
               ) : (

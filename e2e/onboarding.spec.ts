@@ -326,8 +326,10 @@ test.describe('First-run onboarding', () => {
     await page.goto('/');
 
     await expect(page.getByLabel('First run onboarding')).toBeVisible();
-    await expect(page.getByText(/Download the United States branded database now/)).toBeVisible();
-    await expect(page.getByText(/It adds 1 packaged food/)).toBeVisible();
+    await expect(
+      page.getByText(/Download the United States database to search packaged foods/)
+    ).toBeVisible();
+    await expect(page.getByText(/It adds 1/)).toBeVisible();
     await expect(page.getByText(/and is \d+ B/)).toBeVisible();
     await expect(
       page.getByRole('button', { name: /skip branded database download/i })
@@ -357,7 +359,7 @@ test.describe('First-run onboarding', () => {
 
     releaseDownload();
     await expect(
-      page.getByText('United States branded foods are installed and ready for offline search.')
+      page.getByText('United States branded foods are ready to search offline.')
     ).toBeVisible();
   });
 });

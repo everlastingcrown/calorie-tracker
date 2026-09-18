@@ -136,7 +136,7 @@ test.describe('Settings preferences', () => {
     await expect(increaseToggle).not.toBeChecked();
     await expect(reductionToggle).not.toBeChecked();
     await expect(
-      page.getByText(/reduce today.s calorie target by the negative offset/i)
+      page.getByText(/reduce today.s target when synced calories are below/i)
     ).toBeVisible();
     await page.reload();
     await expect(

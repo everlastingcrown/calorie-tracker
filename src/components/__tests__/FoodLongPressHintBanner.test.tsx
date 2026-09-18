@@ -14,7 +14,7 @@ describe('FoodLongPressHintBanner', () => {
     const onDismiss = jest.fn();
     const banner = FoodLongPressHintBanner({ visible: true, onDismiss });
 
-    expect(collectText(banner).join(' ')).toContain('Try pressing and holding a food');
+    expect(collectText(banner).join(' ')).toContain('More food actions');
     expect(collectText(banner).join(' ')).toContain('Got it');
 
     const dismissButton = banner?.props.children[2];

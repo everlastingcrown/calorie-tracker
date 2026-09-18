@@ -15,7 +15,7 @@ const SETTINGS_SECTIONS: Array<{
 }> = [
   {
     title: 'Display & food',
-    description: 'Measurement system, energy unit, theme, country, and food databases',
+    description: 'Units, theme, country, and food databases',
     icon: 'color-palette-outline',
     route: '/settings/display',
   },
@@ -27,7 +27,7 @@ const SETTINGS_SECTIONS: Array<{
   },
   {
     title: 'Diary',
-    description: 'Visible categories, automatic meal types, and reminders',
+    description: 'Categories, meal times, and reminders',
     icon: 'book-outline',
     route: '/settings/diary',
   },
@@ -45,13 +45,13 @@ const SETTINGS_SECTIONS: Array<{
   },
   {
     title: 'Help & guides',
-    description: 'Learn how tracking works and follow guides for common actions',
+    description: 'Guides for tracking and common actions',
     icon: 'help-circle-outline',
     route: '/settings/help',
   },
   {
     title: 'About, privacy & data',
-    description: 'Legal information, privacy, and deletion controls',
+    description: 'Legal, privacy, and data controls',
     icon: 'information-circle-outline',
     route: '/settings/about',
   },
@@ -72,7 +72,7 @@ export function SettingsIndexScreen() {
           Settings
         </Text>
         <Text className="text-sm mb-5" style={{ color: secondaryColor }}>
-          Choose a section to update your preferences.
+          Choose a section.
         </Text>
 
         <View className="rounded-2xl border overflow-hidden" style={{ borderColor }}>

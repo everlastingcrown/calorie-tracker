@@ -118,7 +118,7 @@ import type { HealthPermissionDisclosureProvider } from '@/services/health/Healt
 import { continueHealthPermissionDisclosure } from './healthPermissionDisclosureFlow';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
-  'Syncs diary and exercise entries, custom and quick-add foods, food-source references, saved meals, targets, profile, dietary preferences, and app preferences. Bundled and branded food database content, credentials, permissions, connection status, and device diagnostics stay on this device.';
+  'Backups include diary and exercise entries, custom foods, food-source links, saved meals, targets, profile, and preferences. Installed food databases, credentials, permissions, connection status, and diagnostics stay on this device.';
 
 async function getDriveAccessToken(
   service: GoogleDriveSyncService,
@@ -1505,7 +1505,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
                 <SettingsToggleRow
                   label="Increase target for positive exercise offsets"
-                  description="When synced total calories are above your maintenance baseline, increase today's calorie target by the positive offset."
+                  description="Increase today's target when synced calories exceed your maintenance baseline."
                   value={preferences.increaseTargetForPositiveExercise}
                   onValueChange={setIncreaseTargetForPositiveExercise}
                   isDark={isDark}
@@ -1513,7 +1513,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 />
                 <SettingsToggleRow
                   label="Reduce target for negative exercise offsets"
-                  description="When synced total calories are below your maintenance baseline, reduce today's calorie target by the negative offset."
+                  description="Reduce today's target when synced calories are below your maintenance baseline."
                   value={preferences.reduceTargetForNegativeExercise}
                   onValueChange={setReduceTargetForNegativeExercise}
                   isDark={isDark}
@@ -1597,7 +1597,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               ))}
               <SettingsToggleRow
                 label="Eat Again suggestions"
-                description="Show recent meals when a food category is empty."
+                description="Show recent meals in empty meal categories."
                 value={preferences.showEatAgainSuggestions}
                 onValueChange={setShowEatAgainSuggestions}
                 isDark={isDark}
@@ -1867,7 +1867,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               Cloud backup — Google Drive
             </Text>
             <Text className="text-xs text-gray-400 mb-3">
-              Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
+              Back up app data to your Google Drive after signing in.
             </Text>
             <Text className="text-xs text-gray-400 mb-3">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400 mb-3">
@@ -2099,7 +2099,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               Cloud backup — Google Drive
             </Text>
             <Text className="text-xs text-gray-400 mb-2">
-              Optional private backup in your Google Drive. Nothing is uploaded until you sign in.
+              Back up app data to your Google Drive after signing in.
             </Text>
             <Text className="text-xs text-gray-400 mb-2">{PORTABLE_BACKUP_COVERAGE_COPY}</Text>
             <Text className="text-xs text-gray-400">

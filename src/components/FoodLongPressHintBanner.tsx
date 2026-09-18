@@ -15,10 +15,10 @@ export function FoodLongPressHintBanner({ visible, onDismiss }: FoodLongPressHin
       testID="food-long-press-hint"
     >
       <Text className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
-        Try pressing and holding a food
+        More food actions
       </Text>
       <Text className="mt-1 text-xs text-emerald-800 dark:text-emerald-200">
-        Long-press food items to reveal more actions and details.
+        Press and hold a food to see its actions and details.
       </Text>
       <Pressable
         onPress={onDismiss}
