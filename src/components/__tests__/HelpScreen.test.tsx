@@ -54,13 +54,15 @@ describe('HelpScreen', () => {
     });
   });
 
-  it('documents manual JSON as the only iOS v1 backup path', () => {
+  it('describes cloud sync without unrelated platform backup details', () => {
     const cloudSync = HELP_CATEGORIES.flatMap(({ entries }) => entries).find(
       ({ feature }) => feature === 'cloud-sync'
     );
 
-    expect(cloudSync?.description).toContain('iOS v1 keeps records local');
-    expect(cloudSync?.description).toContain('manual JSON export');
+    expect(cloudSync?.description).toContain('Google Drive on supported devices');
+    expect(cloudSync?.description).toContain('warns you before replacing a changed backup');
+    expect(cloudSync?.description).not.toContain('iOS v1');
+    expect(cloudSync?.description).not.toContain('manual JSON export');
     expect(cloudSync?.description).not.toContain('iCloud Drive');
     expect(cloudSync?.description).not.toContain('OneDrive');
   });

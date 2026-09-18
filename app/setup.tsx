@@ -296,7 +296,7 @@ export default function SetupScreen() {
           Calorie Tracker
         </Text>
         <Text className="text-base mt-3" style={{ color: mutedColor }}>
-          Set the basics once, then start logging meals without an account or network dependency.
+          Set your daily target and optional food database.
         </Text>
 
         <View className="mt-7 rounded-lg border px-4 py-4" style={cardStyle}>
@@ -305,7 +305,7 @@ export default function SetupScreen() {
             Choose your daily target
           </Text>
           <Text className="text-sm mt-2" style={{ color: labelColor }}>
-            This becomes the calorie goal shown in your diary. You can change it later in Settings.
+            This goal appears in your diary. You can change it later in Settings.
           </Text>
           <Text className="text-sm font-medium mt-4" style={{ color: labelColor }}>
             Daily target ({energyUnitLabel(preferences.units)})
@@ -368,8 +368,8 @@ export default function SetupScreen() {
           {suggestedDatabase && (databaseStatus === 'ready' || installingDatabase) ? (
             <View>
               <Text className="text-sm mt-2" style={{ color: labelColor }}>
-                Download the {suggestedDatabase.countryName} branded database now for faster
-                packaged-food lookup. It adds {suggestedDatabaseFoodCount}
+                Download the {suggestedDatabase.countryName} database to search packaged foods. It
+                adds {suggestedDatabaseFoodCount}
                 {suggestedDatabaseSize ? ` and is ${suggestedDatabaseSize}` : ''}.
               </Text>
               {installingDatabase ? (
@@ -473,21 +473,18 @@ export default function SetupScreen() {
           ) : null}
           {databaseStatus === 'installed' ? (
             <Text className="text-sm mt-2" style={{ color: labelColor }}>
-              {suggestedDatabase?.countryName} branded foods are installed and ready for offline
-              search.
+              {suggestedDatabase?.countryName} branded foods are ready to search offline.
             </Text>
           ) : null}
           {databaseStatus === 'skipped' || databaseStatus === 'unavailable' ? (
             <Text className="text-sm mt-2" style={{ color: labelColor }}>
-              The bundled foods work offline. You can download branded databases later from
-              Settings, under Food Database.
+              You can download branded databases later in Settings → Display &amp; food.
             </Text>
           ) : null}
           {databaseStatus === 'error' ? (
             <View>
               <Text className="text-sm mt-2" style={{ color: labelColor }}>
-                The bundled foods work offline. You can retry branded database downloads later from
-                Settings, under Food Database.
+                You can retry later in Settings → Display &amp; food.
               </Text>
               {databaseError ? (
                 <Text className="text-xs mt-2" style={{ color: '#dc2626' }}>
@@ -523,7 +520,7 @@ export default function SetupScreen() {
             Start with your diary
           </Text>
           <Text className="text-sm mt-2" style={{ color: labelColor }}>
-            Meals are grouped into Breakfast, Lunch, Dinner, and Snacks so logging stays fast.
+            Log food under Breakfast, Lunch, Dinner, or Snacks.
           </Text>
         </View>
 
