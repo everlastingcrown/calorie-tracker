@@ -87,30 +87,20 @@ test.describe('Quick-add food shortcut', () => {
     await expect(oatsShortcut).toBeVisible();
     await expect(page.getByRole('button', { name: /favorite shortcut oats/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /quick-add favorite coffee/i })).toBeVisible();
-    const highQualityIndicator = strip.getByRole('button', { name: 'High food data quality' });
-    await expect(highQualityIndicator).toHaveText('H');
-    await expect(strip.getByRole('button', { name: 'Medium food data quality' })).toHaveText('M');
-
-    const [shortcutChipBounds, indicatorBounds] = await Promise.all([
-      highQualityIndicator.locator('..').boundingBox(),
-      highQualityIndicator.boundingBox(),
-    ]);
-    expect(shortcutChipBounds).not.toBeNull();
-    expect(indicatorBounds).not.toBeNull();
-    expect(indicatorBounds!.y).toBeGreaterThanOrEqual(shortcutChipBounds!.y);
-    expect(indicatorBounds!.x + indicatorBounds!.width).toBeLessThanOrEqual(
-      shortcutChipBounds!.x + shortcutChipBounds!.width
-    );
-    await expect(strip).toHaveScreenshot('diary-quick-add-quality-indicators.png', {
+    await expect(strip.getByRole('button', { name: /food data quality/i })).toHaveCount(0);
+    await expect(strip).toHaveScreenshot('diary-quick-add-shortcuts.png', {
       maxDiffPixelRatio: 0.015,
     });
-
-    page.once('dialog', (dialog) => dialog.accept());
-    await highQualityIndicator.click();
 
     await oatsShortcut.click({ delay: 600 });
     const fullNameSheet = page.getByTestId('quick-add-full-food-name');
     await expect(fullNameSheet).toContainText('Shortcut Oats With A Deliberately Long Food Name');
+    const detailQualityIndicator = fullNameSheet.getByRole('button', {
+      name: 'High food data quality',
+    });
+    await expect(detailQualityIndicator).toHaveText('H');
+    page.once('dialog', (dialog) => dialog.accept());
+    await detailQualityIndicator.click();
     await fullNameSheet.getByRole('button', { name: /close full food name/i }).click();
 
     await page.getByRole('button', { name: /collapse quick add foods/i }).click();
