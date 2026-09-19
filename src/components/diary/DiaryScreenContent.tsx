@@ -46,6 +46,7 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import { useSuggestionStore } from '@/stores/suggestionStore';
 import { useAddFoodTooltipStore } from '@/stores/addFoodTooltipStore';
 import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
+import { useDiaryTutorialStore } from '@/stores/diaryTutorialStore';
 import {
   energyUnitLabel,
   formatEnergy,
@@ -199,6 +200,7 @@ import {
 import { useAddFoodMenu } from './useAddFoodMenu';
 import { useBarcodeScannerModalTransition } from './useBarcodeScannerModalTransition';
 import { ExerciseModals } from './ExerciseModals';
+import { DiaryTutorialOverlay } from './DiaryTutorialOverlay';
 
 function DiarySection({
   section,
@@ -217,7 +219,7 @@ export function DiaryScreenContent() {
   const { height: windowHeight } = useWindowDimensions();
   const exerciseDetailsBreakdownMaxHeight = getExerciseDetailsBreakdownMaxHeight(windowHeight);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const params = useLocalSearchParams<{ widgetAction?: string }>();
+  const params = useLocalSearchParams<{ widgetAction?: string; tutorial?: string }>();
   const {
     entries: burnEntries,
     weeklyEntries: weeklyBurnEntries,
@@ -299,6 +301,10 @@ export function DiaryScreenContent() {
   const foodLongPressHintDismissed = useFoodLongPressHintStore((state) => state.dismissed);
   const foodLongPressHintHydrated = useFoodLongPressHintStore((state) => state.hydrated);
   const dismissFoodLongPressHint = useFoodLongPressHintStore((state) => state.dismiss);
+  const diaryTutorialCompleted = useDiaryTutorialStore((state) => state.completed);
+  const diaryTutorialHydrated = useDiaryTutorialStore((state) => state.hydrated);
+  const loadDiaryTutorialStatus = useDiaryTutorialStore((state) => state.loadCompletionStatus);
+  const completeDiaryTutorial = useDiaryTutorialStore((state) => state.complete);
 
   const quickAddLabelRef = useRef<TextInput>(null);
 
@@ -309,6 +315,8 @@ export function DiaryScreenContent() {
   const [showPickerFilters, setShowPickerFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
+  const [showDiaryTutorial, setShowDiaryTutorial] = useState(false);
+  const autoTutorialHandled = useRef(false);
   const [diarySummaryPage, setDiarySummaryPage] = useState<DiarySummaryPage>('calories');
   const [quickAddFoodMealTypeOverride, setQuickAddFoodMealTypeOverride] = useState<{
     mealType: MealType;
@@ -327,6 +335,29 @@ export function DiaryScreenContent() {
   useEffect(() => {
     void loadAddFoodTooltipStatus();
   }, [loadAddFoodTooltipStatus]);
+
+  useEffect(() => {
+    void loadDiaryTutorialStatus();
+  }, [loadDiaryTutorialStatus]);
+
+  useEffect(() => {
+    const replayRequested = params.tutorial === '1';
+    if (!replayRequested) {
+      if (!diaryTutorialHydrated || diaryTutorialCompleted || autoTutorialHandled.current) return;
+      autoTutorialHandled.current = true;
+    }
+
+    const openTutorial = setTimeout(() => {
+      setShowDiaryTutorial(true);
+      if (replayRequested) router.setParams({ tutorial: undefined });
+    }, 0);
+    return () => clearTimeout(openTutorial);
+  }, [diaryTutorialCompleted, diaryTutorialHydrated, params.tutorial, router]);
+
+  const dismissDiaryTutorial = useCallback(() => {
+    setShowDiaryTutorial(false);
+    void completeDiaryTutorial();
+  }, [completeDiaryTutorial]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || openMealActionMenu === null || typeof document === 'undefined') {
@@ -3718,6 +3749,8 @@ export function DiaryScreenContent() {
           onSelect={selectDateFromPicker}
         />
       )}
+
+      <DiaryTutorialOverlay visible={showDiaryTutorial} onDismiss={dismissDiaryTutorial} />
 
       <ExerciseModals
         applyExercisePreset={applyExercisePreset}

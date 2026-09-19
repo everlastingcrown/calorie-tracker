@@ -17,6 +17,7 @@ export type HelpRoute =
 interface HelpScreenProps {
   onBack?: () => void;
   onNavigate?: (route: HelpRoute) => void;
+  onReplayDiaryTutorial?: () => void;
 }
 
 export interface HelpEntry {
@@ -213,7 +214,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   },
 ];
 
-export function HelpScreen({ onBack, onNavigate }: HelpScreenProps) {
+export function HelpScreen({ onBack, onNavigate, onReplayDiaryTutorial }: HelpScreenProps) {
   const { isDark } = useResolvedTheme();
   const scrollRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Partial<Record<HelpCategory['id'], number>>>({});
@@ -268,6 +269,23 @@ export function HelpScreen({ onBack, onNavigate }: HelpScreenProps) {
         <Text className="text-sm mb-4" style={{ color: mutedColor }}>
           Choose a topic to learn more or open its screen.
         </Text>
+
+        {onReplayDiaryTutorial ? (
+          <Pressable
+            onPress={onReplayDiaryTutorial}
+            className="mb-5 rounded-2xl border px-4 py-4"
+            style={cardStyle}
+            accessibilityRole="button"
+            accessibilityLabel="Replay diary tutorial"
+          >
+            <Text className="text-base font-semibold" style={{ color: titleColor }}>
+              Replay the Diary tutorial
+            </Text>
+            <Text className="mt-1 text-sm leading-5" style={{ color: bodyColor }}>
+              Review adding food, daily targets, the radial menu, History, and Settings.
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View className="flex-row flex-wrap mb-4" accessibilityLabel="Help topics">
           {HELP_CATEGORIES.map((category) => (
