@@ -85,3 +85,17 @@ describe('finishSetup', () => {
     expect(replace).toHaveBeenCalledWith('/(tabs)');
   });
 });
+
+describe('finishSetup without a target', () => {
+  it('completes onboarding without saving a target when the optional step was skipped', async () => {
+    const saveTarget = jest.fn();
+    const completeOnboarding = jest.fn().mockResolvedValue(undefined);
+    const replace = jest.fn();
+
+    await finishSetup({ target: null, saveTarget, completeOnboarding, replace });
+
+    expect(saveTarget).not.toHaveBeenCalled();
+    expect(completeOnboarding).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/(tabs)');
+  });
+});

@@ -3,9 +3,13 @@ appId: com.github.everlastingcrown.calorietracker
 - clearState
 - launchApp
 - assertVisible: 'Calorie Tracker'
+- tapOn: 'Get started'
+- tapOn: 'Skip for now'
+- tapOn: 'Skip branded database download'
+- tapOn: 'Skip for now'
 - assertVisible: 'Health disclaimer'
 - assertVisible: 'Accept health disclaimer'
 - tapOn: 'Accept health disclaimer'
-- tapOn: 'Start tracking'
+- tapOn: 'Accept and start tracking'
 - assertVisible: 'Saved Meals'
 - assertNotVisible: 'Quick Add'
