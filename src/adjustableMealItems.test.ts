@@ -86,3 +86,76 @@ describe('convertAdjustableMealItemUnit', () => {
     expect(adjustableMealItemToGrams(changed)).toBe(120);
   });
 });
+
+describe('adjustableMealItemFromFood', () => {
+  it.each([
+    {
+      name: 'the reported AFCD flaky cracker',
+      food: {
+        ...food,
+        id: 'afcd-F001123',
+        name: 'Biscuit, savoury, from white wheat flour, flaky cracker style',
+        caloriesPer100g: 494.02,
+        servingSizeG: 250,
+        servingQuantity: 1,
+        servingUnit: 'packet' as never,
+        servingDescription: '1 packet',
+        servingWeightsG: { packet: 250 } as never,
+        servingSizes: [
+          {
+            grams: 250,
+            quantity: 1,
+            unit: 'packet',
+            description: '1 packet',
+            quality: 'high' as const,
+          },
+          {
+            grams: 8.5,
+            quantity: 1,
+            unit: null,
+            description: '1 biscuit/cracker square Arnotts Sao',
+            quality: 'medium' as const,
+          },
+        ],
+        source: 'afcd' as const,
+      },
+      expectedGrams: 250,
+      expectedCalories: 1235,
+    },
+    {
+      name: 'a representative branded serving',
+      food: {
+        ...food,
+        id: 'branded-cracker',
+        name: 'Branded Cracker',
+        caloriesPer100g: 250,
+        servingSizeG: 40,
+        servingQuantity: 1,
+        servingUnit: 'serving' as const,
+        servingDescription: '1 pack (40 g)',
+        servingWeightsG: { serving: 40 },
+        servingSizes: [
+          {
+            grams: 40,
+            quantity: 1,
+            unit: 'serving',
+            description: '1 pack (40 g)',
+            quality: 'high' as const,
+          },
+        ],
+        source: 'branded_database' as const,
+      },
+      expectedGrams: 40,
+      expectedCalories: 100,
+    },
+  ])(
+    'uses a non-zero accurate serving for $name',
+    ({ food: testFood, expectedGrams, expectedCalories }) => {
+      const item = adjustableMealItemFromFood(testFood);
+      const quantityG = adjustableMealItemToGrams(item);
+
+      expect(quantityG).toBe(expectedGrams);
+      expect(Math.round((testFood.caloriesPer100g * quantityG!) / 100)).toBe(expectedCalories);
+    }
+  );
+});

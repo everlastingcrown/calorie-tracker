@@ -2428,6 +2428,10 @@ export function DiaryScreenContent() {
   }
 
   function addFoodToComboEdit(food: Food) {
+    // Native search reads bundled and branded foods directly from SQLite, while the in-memory
+    // cache only contains portable and already-referenced foods. Hydrate the selected row now so
+    // the newly saved combo can be enriched immediately without waiting for a screen reload.
+    loadFoodsByIds([food.id]);
     setEditComboItems((prev) => {
       if (prev.some((i) => i.food.id === food.id)) return prev;
       return [...prev, adjustableMealItemFromFood(food)];
