@@ -99,6 +99,7 @@ import {
   unifiedFoodSearchService,
   type FoodSearchSection,
 } from '@/services/food-search/UnifiedFoodSearchService';
+import { BrandedFoodDatabaseService } from '@/services/food-database';
 
 import { scanBarcodeImage } from '@/services/barcode/BarcodeImageScanner';
 import { findSavedFoodMatch } from '@/utils/foodDeduplication';
@@ -199,6 +200,11 @@ import {
 } from './barcodeScannerPermission';
 import { useAddFoodMenu } from './useAddFoodMenu';
 import { useBarcodeScannerModalTransition } from './useBarcodeScannerModalTransition';
+import {
+  barcodeLookupFailure,
+  barcodeScanFailure,
+  type BarcodeScannerPopup,
+} from './barcodeScannerError';
 import { ExerciseModals } from './ExerciseModals';
 import { DiaryTutorialOverlay } from './DiaryTutorialOverlay';
 
@@ -449,8 +455,10 @@ export function DiaryScreenContent() {
   const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false);
   const [barcodeImageLoading, setBarcodeImageLoading] = useState(false);
   const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
+  const [barcodeScannerPopup, setBarcodeScannerPopup] = useState<BarcodeScannerPopup | null>(null);
   const [barcodeScanned, setBarcodeScanned] = useState(false);
   const barcodeCameraPermissionRequestStarted = useRef(false);
+  const brandedFoodDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
   const [libraryFoodCategoryFilter, setLibraryFoodCategoryFilter] =
     useState<FoodLibraryCategory | null>(null);
   const [libraryFoodSort, setLibraryFoodSort] = useState<FoodLibrarySort>('best');
@@ -1303,6 +1311,7 @@ export function DiaryScreenContent() {
   const presentBarcodeScanner = useCallback(() => {
     setManualBarcodeInput('');
     setBarcodeScannerError(null);
+    setBarcodeScannerPopup(null);
     setBarcodeScanned(false);
     barcodeCameraPermissionRequestStarted.current = false;
 
@@ -1320,11 +1329,13 @@ export function DiaryScreenContent() {
     setBarcodeLookupLoading(false);
     setBarcodeImageLoading(false);
     setBarcodeScanned(false);
+    setBarcodeScannerPopup(null);
   }, []);
 
   const {
     closeScanner: closeBarcodeScanner,
     handleLibraryDismissed: handleLibraryFoodModalDismissed,
+    leaveScanner: leaveBarcodeScanner,
     handleScannerDismissed: handleBarcodeScannerDismissed,
     openScannerFromDiary: openBarcodeScanner,
     openScannerFromLibrary: openBarcodeScannerFromLibrary,
@@ -1493,18 +1504,25 @@ export function DiaryScreenContent() {
   async function lookupBarcode(barcode: string) {
     const code = barcode.replace(/\D/g, '');
     if (!code) {
-      setBarcodeScannerError('Enter a barcode number.');
+      setBarcodeScannerPopup(barcodeScanFailure('Enter a barcode number, then try again.'));
       setBarcodeScanned(false);
       return;
     }
 
     setBarcodeLookupLoading(true);
-    setBarcodeScannerError(null);
+    setBarcodeScannerPopup(null);
     try {
       const result = await unifiedFoodSearchService.findByBarcode(code, findFoodByBarcode);
       if (!result) {
         setManualBarcodeInput(barcode);
-        setBarcodeScannerError('No food found for that barcode.');
+        let installedDatabaseCount = 0;
+        try {
+          installedDatabaseCount = brandedFoodDatabaseService.getInstalledDatabases().length;
+        } catch {
+          // If metadata cannot be read, avoid incorrectly telling the user no database is installed.
+          installedDatabaseCount = 1;
+        }
+        setBarcodeScannerPopup(barcodeLookupFailure(installedDatabaseCount));
         setBarcodeScanned(false);
         return;
       }
@@ -1512,7 +1530,9 @@ export function DiaryScreenContent() {
       showBarcodeLookupResult(result, code);
       setManualBarcodeInput('');
     } catch {
-      setBarcodeScannerError('Barcode lookup failed. Please try again.');
+      setBarcodeScannerPopup(
+        barcodeScanFailure('The barcode lookup could not finish. Check the code and try again.')
+      );
       setBarcodeScanned(false);
     } finally {
       setBarcodeLookupLoading(false);
@@ -1520,14 +1540,16 @@ export function DiaryScreenContent() {
   }
 
   async function handlePickBarcodeImage() {
-    setBarcodeScannerError(null);
+    setBarcodeScannerPopup(null);
     setBarcodeScanned(false);
     setBarcodeImageLoading(true);
 
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setBarcodeScannerError('Photo library permission is needed to choose a barcode image.');
+        setBarcodeScannerPopup(
+          barcodeScanFailure('Allow photo access, or enter the barcode number manually.')
+        );
         return;
       }
 
@@ -1541,14 +1563,22 @@ export function DiaryScreenContent() {
       const barcodes = await scanBarcodeImage(selection.assets[0].uri);
       const barcode = barcodes.find((value) => /\d/.test(value));
       if (!barcode) {
-        setBarcodeScannerError('No barcode found in that image.');
+        setBarcodeScannerPopup(
+          barcodeScanFailure(
+            'No barcode was visible in that image. Try another image in better light.'
+          )
+        );
         return;
       }
 
       setBarcodeScanned(true);
       await lookupBarcode(barcode);
     } catch {
-      setBarcodeScannerError('The selected image could not be scanned. Please try another image.');
+      setBarcodeScannerPopup(
+        barcodeScanFailure(
+          'The selected image could not be decoded. Try another image in better light.'
+        )
+      );
     } finally {
       setBarcodeImageLoading(false);
     }
@@ -1558,6 +1588,25 @@ export function DiaryScreenContent() {
     if (barcodeScanned || barcodeLookupLoading || barcodeImageLoading) return;
     setBarcodeScanned(true);
     void lookupBarcode(result.data);
+  }
+
+  function dismissBarcodeScannerPopup() {
+    setBarcodeScannerPopup(null);
+    setBarcodeScanned(false);
+  }
+
+  function searchManuallyAfterBarcodeFailure() {
+    setBarcodeScannerPopup(null);
+    setBarcodeScanned(false);
+    setLibraryFoodQuery('');
+    setDebouncedLibraryFoodQuery('');
+    showScannerResultInLibrary();
+  }
+
+  function installBrandedDatabase() {
+    setBarcodeScannerPopup(null);
+    leaveBarcodeScanner();
+    router.push('/settings/data-sources');
   }
 
   function renderLibraryFoodSearchRow(
@@ -4515,9 +4564,10 @@ export function DiaryScreenContent() {
       <Modal
         visible={showBarcodeScanner}
         animationType="slide"
+        allowSwipeDismissal
         onDismiss={handleBarcodeScannerDismissed}
         onShow={handleBarcodeScannerShown}
-        onRequestClose={closeBarcodeScanner}
+        onRequestClose={barcodeScannerPopup ? dismissBarcodeScannerPopup : closeBarcodeScanner}
       >
         <SafeAreaView className="flex-1 bg-gray-950">
           <View className="flex-row items-center px-4 py-3 border-b border-gray-800">
@@ -4546,6 +4596,11 @@ export function DiaryScreenContent() {
                   onBarcodeScanned={handleBarcodeScanned}
                   onMountError={() => {
                     setBarcodeScannerError(CAMERA_UNAVAILABLE_MESSAGE);
+                    setBarcodeScannerPopup(
+                      barcodeScanFailure(
+                        'The camera could not start. Try again or enter the barcode number manually.'
+                      )
+                    );
                   }}
                 />
               </View>
@@ -4591,7 +4646,7 @@ export function DiaryScreenContent() {
               value={manualBarcodeInput}
               onChangeText={(value) => {
                 setManualBarcodeInput(value);
-                setBarcodeScannerError(null);
+                setBarcodeScannerPopup(null);
                 setBarcodeScanned(false);
               }}
               keyboardType="numeric"
@@ -4612,6 +4667,87 @@ export function DiaryScreenContent() {
               <Text className="text-white font-bold text-base">Search barcode</Text>
             </TouchableOpacity>
           </View>
+
+          {barcodeScannerPopup && (
+            <Pressable
+              className="absolute inset-0 justify-center bg-black/70 px-5"
+              onPress={dismissBarcodeScannerPopup}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss barcode error"
+              testID="barcode-error-backdrop"
+            >
+              <Pressable
+                className="rounded-2xl border border-gray-700 bg-gray-900 px-5 py-5"
+                onPress={(event) => event.stopPropagation()}
+                accessibilityViewIsModal
+                accessibilityLiveRegion="assertive"
+                testID="barcode-error-popup"
+              >
+                <View className="mb-3 flex-row items-start">
+                  <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-amber-950">
+                    <Ionicons name="warning-outline" size={23} color="#fbbf24" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xl font-bold text-white" accessibilityRole="header">
+                      {barcodeScannerPopup.title}
+                    </Text>
+                    <Text className="mt-2 text-sm leading-5 text-gray-300">
+                      {barcodeScannerPopup.message}
+                    </Text>
+                  </View>
+                </View>
+
+                {barcodeScannerPopup.kind === 'no_database' ? (
+                  <View className="mt-2 gap-3">
+                    <TouchableOpacity
+                      onPress={installBrandedDatabase}
+                      className="items-center rounded-xl bg-emerald-500 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Install branded database"
+                    >
+                      <Text className="font-bold text-white">Install database</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={dismissBarcodeScannerPopup}
+                      className="items-center rounded-xl border border-gray-700 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel database installation"
+                    >
+                      <Text className="font-semibold text-gray-200">Not now</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : barcodeScannerPopup.kind === 'not_found' ? (
+                  <View className="mt-2 gap-3">
+                    <TouchableOpacity
+                      onPress={searchManuallyAfterBarcodeFailure}
+                      className="items-center rounded-xl bg-emerald-500 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Search foods manually"
+                    >
+                      <Text className="font-bold text-white">Search manually</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={dismissBarcodeScannerPopup}
+                      className="items-center rounded-xl border border-gray-700 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Try barcode scan again"
+                    >
+                      <Text className="font-semibold text-gray-200">Try again</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    onPress={dismissBarcodeScannerPopup}
+                    className="mt-2 items-center rounded-xl bg-emerald-500 py-3.5"
+                    accessibilityRole="button"
+                    accessibilityLabel="Try barcode scan again"
+                  >
+                    <Text className="font-bold text-white">Try again</Text>
+                  </TouchableOpacity>
+                )}
+              </Pressable>
+            </Pressable>
+          )}
         </SafeAreaView>
       </Modal>
 

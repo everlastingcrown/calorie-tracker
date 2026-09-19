@@ -910,7 +910,9 @@ test.describe('Diary food database search', () => {
     await expect(page.getByRole('button', { name: /add selected food to diary/i })).toBeVisible();
   });
 
-  test('keeps an unmatched barcode editable until the scanner is closed', async ({ page }) => {
+  test('directs barcode scans to install a branded database when none is installed', async ({
+    page,
+  }) => {
     await openFoodSearch(page);
     await page.getByRole('button', { name: /scan product barcode/i }).click();
 
@@ -918,14 +920,66 @@ test.describe('Diary food database search', () => {
     await barcodeInput.fill('0000123456789');
     await page.getByRole('button', { name: /search scanned barcode/i }).click();
 
-    await expect(page.getByText('No food found for that barcode.')).toBeVisible();
+    await expect(page.getByTestId('barcode-error-popup')).toBeVisible();
+    await expect(page.getByText('Install a branded database', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /install branded database/i })).toBeVisible();
     await expect(barcodeInput).toHaveValue('0000123456789');
 
-    await barcodeInput.fill('0000123456780');
-    await expect(barcodeInput).toHaveValue('0000123456780');
+    await page.getByRole('button', { name: /cancel database installation/i }).click();
+    await expect(page.getByTestId('barcode-error-popup')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /close barcode scanner/i }).click();
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
+    await page.getByRole('button', { name: /install branded database/i }).click();
+
+    await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await expect(page.getByText('Branded food databases', { exact: true })).toBeVisible();
+  });
+
+  test('shows invalid scan input as a dismissible popup', async ({ page }) => {
+    await openFoodSearch(page);
     await page.getByRole('button', { name: /scan product barcode/i }).click();
-    await expect(page.getByRole('textbox', { name: /manual barcode number/i })).toHaveValue('');
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
+
+    await expect(page.getByTestId('barcode-error-popup')).toBeVisible();
+    await expect(page.getByText('Barcode scan failed', { exact: true })).toBeVisible();
+    await expect(page.getByText(/enter a barcode number, then try again/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /try barcode scan again/i }).click();
+    await expect(page.getByTestId('barcode-error-popup')).toHaveCount(0);
+  });
+
+  test('offers manual search when installed branded databases do not contain a barcode', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:installed-food-databases',
+        JSON.stringify([
+          {
+            id: 'off-au',
+            countryCode: 'AU',
+            countryName: 'Australia',
+            source: 'Open Food Facts',
+            version: '2026-09-01',
+            foodCount: 100,
+            installedAt: '2026-09-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await openFoodSearch(page);
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+    await page.getByRole('textbox', { name: /manual barcode number/i }).fill('0000123456789');
+    await page.getByRole('button', { name: /search scanned barcode/i }).click();
+
+    await expect(page.getByTestId('barcode-error-popup')).toBeVisible();
+    await expect(page.getByText('Barcode not found', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/wasn't found in any of your installed branded databases/i)
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /search foods manually/i }).click();
+    await expect(page.getByRole('textbox', { name: /search food databases/i })).toBeVisible();
   });
 });
