@@ -51,4 +51,15 @@ describe('useBarcodeScannerModalTransition', () => {
       ['dismiss_scanner', 'present_library'],
     ]);
   });
+
+  it('leaves the scanner without reopening the food library', () => {
+    expect(
+      runTransitions('ios', [
+        'open_from_library',
+        'library_dismissed',
+        'leave_scanner',
+        'scanner_dismissed',
+      ])
+    ).toEqual([['dismiss_library'], ['present_scanner'], ['dismiss_scanner'], []]);
+  });
 });

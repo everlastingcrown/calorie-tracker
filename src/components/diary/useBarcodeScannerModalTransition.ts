@@ -10,6 +10,7 @@ type BarcodeScannerModalTransitionOptions = {
 
 export type BarcodeScannerModalTransitionAction =
   | 'close_scanner'
+  | 'leave_scanner'
   | 'library_dismissed'
   | 'open_from_diary'
   | 'open_from_library'
@@ -79,6 +80,11 @@ export function reduceBarcodeScannerModalTransition(
         },
       };
     }
+    case 'leave_scanner':
+      return {
+        effects: ['dismiss_scanner'],
+        state: initialBarcodeScannerModalTransitionState,
+      };
     case 'show_result':
       return {
         effects: isIos ? ['dismiss_scanner'] : ['dismiss_scanner', 'present_library'],
@@ -129,6 +135,7 @@ export function useBarcodeScannerModalTransition({
   return {
     closeScanner: () => dispatch('close_scanner'),
     handleLibraryDismissed: () => dispatch('library_dismissed'),
+    leaveScanner: () => dispatch('leave_scanner'),
     handleScannerDismissed: () => dispatch('scanner_dismissed'),
     openScannerFromDiary: () => dispatch('open_from_diary'),
     openScannerFromLibrary: () => dispatch('open_from_library'),
