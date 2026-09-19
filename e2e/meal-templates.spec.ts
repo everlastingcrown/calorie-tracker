@@ -53,6 +53,109 @@ test.describe('Meal templates', () => {
     ).toBeVisible();
   });
 
+  test('keeps newly searched generic and branded foods visible and loggable', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'afcd-F001123',
+            name: 'Biscuit, savoury, from white wheat flour, flaky cracker style',
+            caloriesPer100g: 494.02,
+            proteinPer100g: 11.5,
+            carbsPer100g: 63.6,
+            fatPer100g: 20.7,
+            servingSizeG: 250,
+            servingQuantity: 1,
+            servingUnit: 'packet',
+            servingDescription: '1 packet',
+            servingWeightsG: { packet: 250 },
+            servingSizes: [
+              {
+                grams: 250,
+                quantity: 1,
+                unit: 'packet',
+                description: '1 packet',
+                quality: 'high',
+              },
+              {
+                grams: 8.5,
+                quantity: 1,
+                unit: null,
+                description: '1 biscuit/cracker square Arnotts Sao',
+                quality: 'medium',
+              },
+            ],
+            barcode: null,
+            source: 'afcd',
+            createdAt: '2026-08-23T01:22:27.000Z',
+          },
+          {
+            id: 'new-branded-cracker',
+            name: 'New Branded Cracker',
+            caloriesPer100g: 250,
+            proteinPer100g: 5,
+            carbsPer100g: 40,
+            fatPer100g: 8,
+            servingSizeG: 40,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 pack (40 g)',
+            servingWeightsG: { serving: 40 },
+            servingSizes: [
+              {
+                grams: 40,
+                quantity: 1,
+                unit: 'serving',
+                description: '1 pack (40 g)',
+                quality: 'high',
+              },
+            ],
+            barcode: '0123456789012',
+            source: 'branded_database',
+            brandName: 'Paperclip Foods',
+            createdAt: '2026-08-23T01:22:27.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem('calorie-tracker:meal-combos', '[]');
+      window.localStorage.setItem('calorie-tracker:meal-combo-items', '[]');
+    });
+
+    await page.goto('/');
+    await openTemplatesFromRadial(page);
+    await page.getByText('+ New').click();
+    await page.getByRole('textbox', { name: /meal name input/i }).fill('Cracker Pair');
+
+    await page.getByText('+ Add item').click();
+    await page.getByRole('textbox', { name: /^search foods$/i }).fill('flaky cracker style');
+    await page
+      .getByRole('button', {
+        name: /add biscuit, savoury, from white wheat flour, flaky cracker style/i,
+      })
+      .click();
+    await page.getByText('+ Add item').click();
+    await page.getByRole('textbox', { name: /^search foods$/i }).fill('New Branded Cracker');
+    await page.getByRole('button', { name: /add new branded cracker/i }).click();
+    await page.getByRole('button', { name: /save meal/i }).click();
+
+    await expect(page.getByText('1335 kcal')).toBeVisible();
+    await page.getByRole('button', { name: /edit cracker pair/i }).click();
+    await expect(
+      page.getByRole('textbox', {
+        name: /meal item quantity for biscuit, savoury, from white wheat flour, flaky cracker style/i,
+      })
+    ).toHaveValue('1');
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for new branded cracker/i })
+    ).toHaveValue('1');
+    await page.getByRole('button', { name: /save meal/i }).click();
+
+    await page.getByRole('button', { name: /^log cracker pair$/i }).click();
+    await expect(page.getByText('Total: 1335 kcal')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^add to diary$/i })).toBeEnabled();
+  });
+
   test('opens and logs a saved meal from the add radial', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
