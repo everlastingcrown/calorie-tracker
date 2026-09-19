@@ -4,6 +4,11 @@ import { createHash } from 'crypto';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('First-run onboarding', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('calorie-tracker:diary-tutorial-completed', '1');
+    });
+  });
   test('uses the system dark theme on the first paint of a fresh install', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/');

@@ -4,5 +4,7 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Settings'
 - tapOn: 'Open Help & guides settings'
 - assertVisible: 'Help & guides'
-- assertVisible: 'How Calorie Tracker works'
 - assertVisible: 'Log food and drinks'
+- assertVisible: 'Replay diary tutorial'
+- tapOn: 'Replay diary tutorial'
+- assertVisible: 'Diary guide · 1 of 4'
