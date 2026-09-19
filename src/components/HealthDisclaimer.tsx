@@ -5,33 +5,45 @@ export const HEALTH_DISCLAIMER_TEXT =
 
 interface HealthDisclaimerProps {
   accepted?: boolean;
+  acceptanceAccessibilityHint?: string;
+  acceptanceAccessibilityLabel?: string;
+  acceptanceText?: string;
+  accessibilityLabel?: string;
+  body?: string;
   isDark: boolean;
   onAcceptedChange?: (accepted: boolean) => void;
+  title?: string;
 }
 
 export function HealthDisclaimer({
   accepted = false,
+  acceptanceAccessibilityHint = 'Required to continue',
+  acceptanceAccessibilityLabel = 'Accept health disclaimer',
+  acceptanceText = 'I have read and accept this health disclaimer.',
+  accessibilityLabel = 'Health disclaimer',
+  body = HEALTH_DISCLAIMER_TEXT,
   isDark,
   onAcceptedChange,
+  title = 'Health disclaimer',
 }: HealthDisclaimerProps) {
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const bodyColor = isDark ? '#d1d5db' : '#4b5563';
 
   return (
-    <View accessibilityLabel="Health disclaimer">
+    <View accessibilityLabel={accessibilityLabel}>
       <Text className="text-xl font-bold" style={{ color: titleColor }} accessibilityRole="header">
-        Health disclaimer
+        {title}
       </Text>
       <Text className="text-sm mt-2" style={{ color: bodyColor }}>
-        {HEALTH_DISCLAIMER_TEXT}
+        {body}
       </Text>
       {onAcceptedChange ? (
         <Pressable
           onPress={() => onAcceptedChange(!accepted)}
           className="mt-4 flex-row items-start"
           accessibilityRole="checkbox"
-          accessibilityLabel="Accept health disclaimer"
-          accessibilityHint="Required to continue"
+          accessibilityLabel={acceptanceAccessibilityLabel}
+          accessibilityHint={acceptanceAccessibilityHint}
           accessibilityState={{ checked: accepted }}
         >
           <View
@@ -46,7 +58,7 @@ export function HealthDisclaimer({
             {accepted ? <Text className="text-white font-bold">✓</Text> : null}
           </View>
           <Text className="text-sm flex-1" style={{ color: bodyColor }}>
-            I have read and accept this health disclaimer.
+            {acceptanceText}
           </Text>
         </Pressable>
       ) : null}

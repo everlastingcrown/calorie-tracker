@@ -4,10 +4,14 @@ appId: com.github.everlastingcrown.calorietracker
 - launchApp
 - runFlow:
     when:
-      visible: 'Accept health disclaimer'
+      visible: 'Get started'
     commands:
+      - tapOn: 'Get started'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Skip branded database download'
+      - tapOn: 'Skip for now'
       - tapOn: 'Accept health disclaimer'
-      - tapOn: 'Start tracking'
+      - tapOn: 'Accept and start tracking'
 - assertVisible:
     id: 'diary-calorie-summary-mode-label'
     text: 'Target'

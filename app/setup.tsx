@@ -1,8 +1,10 @@
+/* eslint-disable react-hooks/static-components, react-hooks/set-state-in-effect */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Animated,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -13,8 +15,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { HealthDisclaimer } from '@/components/HealthDisclaimer';
+import { FoodCountryPickerModal } from '@/components/settings/FoodCountryPickerModal';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useSlowInstallMessage } from '@/hooks/useSlowInstallMessage';
+import { getOnboardingStrings } from '@/i18n/onboarding';
 import {
   BrandedFoodDatabaseService,
   isBrandedFoodDatabaseInstallCancelledError,
@@ -40,72 +44,57 @@ import {
   showInstallActivityIndicator,
 } from '@/utils/brandedFoodDatabaseProgress';
 import { localDateString } from '@/utils/date';
+import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
 import type { Target } from '@/types';
+
+const STEP_COUNT = 5;
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 interface FinishSetupOptions {
-  target: Target;
+  target: Target | null;
   saveTarget: (target: Target) => void;
   completeOnboarding: () => Promise<void>;
   replace: (href: '/(tabs)') => void;
 }
 
-export async function finishSetup({
-  target,
-  saveTarget,
-  completeOnboarding,
-  replace,
-}: FinishSetupOptions): Promise<void> {
-  saveTarget(target);
-  await completeOnboarding();
-  replace('/(tabs)');
+export async function finishSetup(options: FinishSetupOptions): Promise<void> {
+  if (options.target) options.saveTarget(options.target);
+  await options.completeOnboarding();
+  options.replace('/(tabs)');
 }
 
 function SmoothProgressFill({ percent }: { percent: number }) {
-  const [animatedPercent] = useState(() => new Animated.Value(percent));
-
+  const [value] = useState(() => new Animated.Value(percent));
   useEffect(() => {
-    Animated.timing(animatedPercent, {
-      toValue: percent,
-      duration: 100,
-      useNativeDriver: false,
-    }).start();
-  }, [animatedPercent, percent]);
-
+    Animated.timing(value, { toValue: percent, duration: 100, useNativeDriver: false }).start();
+  }, [percent, value]);
   return (
     <Animated.View
       className="h-2 rounded-full"
       style={{
         backgroundColor: '#10b981',
-        width: animatedPercent.interpolate({
-          inputRange: [0, 100],
-          outputRange: ['0%', '100%'],
-        }),
+        width: value.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
       }}
     />
   );
 }
 
 function normaliseCountryCode(countryCode: string | null | undefined): string | null {
-  const normalised = countryCode?.trim().toUpperCase();
-  return normalised && /^[A-Z]{2}$/.test(normalised) ? normalised : null;
+  const value = countryCode?.trim().toUpperCase();
+  return value && /^[A-Z]{2}$/.test(value) ? value : null;
 }
 
 export function findSuggestedBrandedDatabase(
   databases: BrandedFoodDatabaseManifestItem[],
   countryCode: string | null | undefined
 ): BrandedFoodDatabaseManifestItem | null {
-  const normalisedCountryCode = normaliseCountryCode(countryCode);
-  if (!normalisedCountryCode) return null;
-  return (
-    databases.find(
-      (database) => normaliseCountryCode(database.countryCode) === normalisedCountryCode
-    ) ?? null
-  );
+  const value = normaliseCountryCode(countryCode);
+  if (!value) return null;
+  return databases.find((item) => normaliseCountryCode(item.countryCode) === value) ?? null;
 }
 
 export function formatSetupDatabaseSize(sizeBytes?: number | null): string | null {
@@ -118,21 +107,27 @@ export function formatSetupDatabaseSize(sizeBytes?: number | null): string | nul
 }
 
 export default function SetupScreen() {
+  const strings = getOnboardingStrings();
   const { isDark } = useResolvedTheme();
-  const brandedDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
+  const service = useMemo(() => new BrandedFoodDatabaseService(), []);
+  const scrollRef = useRef<ScrollView>(null);
+  const installAbortController = useRef<AbortController | null>(null);
   const completeOnboarding = useOnboardingStore((state) => state.completeOnboarding);
   const saveTarget = useTargetsStore((state) => state.saveTarget);
   const preferences = usePreferencesStore((state) => state.preferences);
-  const countryCode = preferences.countryCode;
+  const setCountryCodePreference = usePreferencesStore((state) => state.setCountryCodePreference);
+  const [step, setStep] = useState(1);
   const [targetInput, setTargetInput] = useState<{ value: string; units: UnitPreference }>(() => ({
     value: formatEnergyInputValue(2000, preferences.units),
     units: preferences.units,
   }));
+  const [target, setTarget] = useState<Target | null>(null);
   const [calculatorExpanded, setCalculatorExpanded] = useState(false);
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [suggestedDatabase, setSuggestedDatabase] =
     useState<BrandedFoodDatabaseManifestItem | null>(null);
   const [databaseStatus, setDatabaseStatus] = useState<
@@ -142,7 +137,6 @@ export default function SetupScreen() {
   const [databaseRequestKey, setDatabaseRequestKey] = useState(0);
   const [installingDatabase, setInstallingDatabase] = useState(false);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
-  const installAbortController = useRef<AbortController | null>(null);
 
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardStyle = {
@@ -152,430 +146,562 @@ export default function SetupScreen() {
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
-  const suggestedDatabaseSize = formatSetupDatabaseSize(suggestedDatabase?.sizeBytes);
-  const suggestedDatabaseFoodCount =
+  const inputStyle = {
+    color: titleColor,
+    borderColor: cardStyle.borderColor,
+    backgroundColor: isDark ? '#111827' : '#f9fafb',
+  };
+  const databaseSize = formatSetupDatabaseSize(suggestedDatabase?.sizeBytes);
+  const foodCount =
     suggestedDatabase?.foodCount === undefined
       ? 'packaged foods'
       : `${suggestedDatabase.foodCount.toLocaleString()} packaged food${
           suggestedDatabase.foodCount === 1 ? '' : 's'
         }`;
   const installPercent = installingDatabase ? progressPercent(installProgress) : null;
-  const installProgressLabel = formatInstallProgressLabel(installProgress);
-  const installProgressDetail = formatInstallProgressDetail(installProgress);
-  const downloadComplete = isDownloadComplete(installProgress);
-  const isCancellingInstall = installProgress?.stage === 'cancelling';
-  const showInstallActivity = installingDatabase && showInstallActivityIndicator(installProgress);
+  const installLabel = formatInstallProgressLabel(installProgress);
+  const installDetail = formatInstallProgressDetail(installProgress);
   const showSlowInstallMessage = useSlowInstallMessage(installingDatabase, installProgress?.stage);
-  const inputStyle = {
-    color: titleColor,
-    borderColor: cardStyle.borderColor,
-    backgroundColor: isDark ? '#111827' : '#f9fafb',
-  };
 
   useEffect(() => {
-    let isMounted = true;
-    const normalisedCountryCode = normaliseCountryCode(countryCode);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
 
-    void Promise.resolve().then(() => {
-      if (!isMounted) return;
-
-      if (!normalisedCountryCode) {
+  useEffect(() => {
+    let mounted = true;
+    const country = normaliseCountryCode(preferences.countryCode);
+    if (!country) {
+      void Promise.resolve().then(() => {
+        if (!mounted) return;
         setDatabaseStatus('unavailable');
         setSuggestedDatabase(null);
-        return;
-      }
-
-      setDatabaseStatus('loading');
-      setDatabaseError(null);
-      setSuggestedDatabase(null);
-      void brandedDatabaseService
-        .fetchManifest()
-        .then((manifest) => {
-          if (!isMounted) return;
-          const database = findSuggestedBrandedDatabase(manifest.databases, normalisedCountryCode);
-          setSuggestedDatabase(database);
-          setDatabaseStatus(database ? 'ready' : 'unavailable');
-        })
-        .catch((error) => {
-          if (!isMounted) return;
-          setDatabaseError(
-            error instanceof Error ? error.message : 'Could not load branded food database.'
-          );
-          setDatabaseStatus('error');
-        });
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [brandedDatabaseService, countryCode, databaseRequestKey]);
-
-  async function downloadSuggestedDatabase() {
-    if (!suggestedDatabase || installAbortController.current) return;
-
-    const abortController = new AbortController();
-    installAbortController.current = abortController;
-    setInstallingDatabase(true);
+      });
+      return () => {
+        mounted = false;
+      };
+    }
+    setDatabaseStatus('loading');
     setDatabaseError(null);
+    setSuggestedDatabase(null);
+    void service
+      .fetchManifest()
+      .then((manifest) => {
+        if (!mounted) return;
+        const database = findSuggestedBrandedDatabase(manifest.databases, country);
+        setSuggestedDatabase(database);
+        setDatabaseStatus(database ? 'ready' : 'unavailable');
+      })
+      .catch((error) => {
+        if (!mounted) return;
+        setDatabaseError(error instanceof Error ? error.message : 'Could not load database.');
+        setDatabaseStatus('error');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [databaseRequestKey, preferences.countryCode, service]);
+
+  async function downloadDatabase() {
+    if (!suggestedDatabase || installAbortController.current) return;
+    const controller = new AbortController();
+    installAbortController.current = controller;
+    setInstallingDatabase(true);
     setInstallProgress(null);
+    setDatabaseError(null);
     try {
-      await brandedDatabaseService.install(suggestedDatabase, setInstallProgress, {
-        signal: abortController.signal,
+      await service.install(suggestedDatabase, setInstallProgress, {
+        signal: controller.signal,
         finalizeAfterCommit: () => useFoodStore.getState().loadFrequentAndRecent(),
       });
       setDatabaseStatus('installed');
     } catch (error) {
       if (isBrandedFoodDatabaseInstallCancelledError(error)) {
         setDatabaseStatus('ready');
-        return;
+      } else {
+        setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
+        setDatabaseStatus('error');
       }
-      setDatabaseError(error instanceof Error ? error.message : 'Could not install database.');
-      setDatabaseStatus('error');
     } finally {
-      if (installAbortController.current === abortController) {
-        installAbortController.current = null;
-      }
+      if (installAbortController.current === controller) installAbortController.current = null;
       setInstallingDatabase(false);
       setInstallProgress(null);
     }
   }
 
-  function cancelDatabaseInstall() {
-    if (!installAbortController.current) return;
-    setInstallProgress({ stage: 'cancelling' });
-    installAbortController.current?.abort();
-  }
-
-  async function handleFinishSetup() {
-    if (!disclaimerAccepted) {
-      Alert.alert('Disclaimer required', 'Read and accept the health disclaimer to continue.');
-      return;
-    }
-    const displayedTargetInput = convertEnergyInputValue(
+  function continueFromTarget() {
+    const displayed = convertEnergyInputValue(
       targetInput.value,
       targetInput.units,
       preferences.units
     );
-    const enteredEnergy = Number(displayedTargetInput.trim());
-    const calories = Math.round(preferredEnergyInputToKcal(enteredEnergy, preferences.units));
+    const calories = Math.round(
+      preferredEnergyInputToKcal(Number(displayed.trim()), preferences.units)
+    );
     if (!Number.isFinite(calories) || calories <= 0) {
-      Alert.alert('Invalid value', 'Enter a daily calorie target greater than 0.');
+      Alert.alert(strings.invalidTargetTitle, strings.invalidTargetBody);
       return;
     }
+    setTarget({
+      id: generateId(),
+      calories,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      maintenanceCalories: calculatorResult?.tdee ?? null,
+      effectiveFrom: localDateString(),
+    });
+    setStep(3);
+  }
 
+  async function handleFinish() {
+    if (!disclaimerAccepted) return;
     setSaving(true);
     setSetupError(null);
     try {
-      const target: Target = {
-        id: generateId(),
-        calories,
-        proteinG: null,
-        carbsG: null,
-        fatG: null,
-        maintenanceCalories: calculatorResult?.tdee ?? null,
-        effectiveFrom: localDateString(),
-      };
       await finishSetup({ target, saveTarget, completeOnboarding, replace: router.replace });
     } catch (error) {
       console.error('Failed to finish onboarding setup.', error);
-      setSetupError('Your setup could not be saved. Please try again.');
+      setSetupError(strings.setupError);
     } finally {
       setSaving(false);
     }
   }
 
+  const Intro = ({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) => (
+    <View>
+      <Text className="text-xs font-semibold text-emerald-600 uppercase">{eyebrow}</Text>
+      <Text
+        className="text-3xl font-bold mt-2"
+        style={{ color: titleColor }}
+        accessibilityRole="header"
+      >
+        {title}
+      </Text>
+      {body ? (
+        <Text className="text-base mt-3 leading-6" style={{ color: labelColor }}>
+          {body}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const PrimaryButton = ({
+    label,
+    onPress,
+    accessibilityLabel,
+    disabled = false,
+  }: {
+    label: string;
+    onPress: () => void;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+  }) => (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="mt-6 rounded-xl px-4 py-4 items-center"
+      style={{ backgroundColor: disabled ? '#9ca3af' : '#059669' }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+    >
+      <Text className="text-white font-semibold text-base">{label}</Text>
+    </Pressable>
+  );
+
+  const SkipButton = ({
+    onPress,
+    hint,
+    accessibilityLabel,
+  }: {
+    onPress: () => void;
+    hint: string;
+    accessibilityLabel?: string;
+  }) => (
+    <View className="mt-4 items-center">
+      <Pressable
+        onPress={onPress}
+        className="px-4 py-2"
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? strings.skipForNow}
+      >
+        <Text className="font-semibold text-base" style={{ color: labelColor }}>
+          {strings.skipForNow}
+        </Text>
+      </Pressable>
+      <Text className="text-xs text-center mt-1" style={{ color: mutedColor }}>
+        {hint}
+      </Text>
+    </View>
+  );
+
   return (
     <SafeAreaView
       className="flex-1"
       style={{ backgroundColor }}
-      accessibilityLabel="First run onboarding"
+      accessibilityLabel={strings.rootLabel}
     >
-      <ScrollView className="flex-1" contentContainerClassName="px-6 pt-8 pb-10">
-        <Text className="text-xs font-semibold text-emerald-600 uppercase">Welcome</Text>
-        <Text className="text-4xl font-bold mt-2" style={{ color: titleColor }}>
-          Calorie Tracker
-        </Text>
-        <Text className="text-base mt-3" style={{ color: mutedColor }}>
-          Set your daily target and optional food database.
-        </Text>
-
-        <View className="mt-7 rounded-lg border px-4 py-4" style={cardStyle}>
-          <Text className="text-xs font-semibold text-emerald-600 uppercase">Step 1</Text>
-          <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
-            Choose your daily target
-          </Text>
-          <Text className="text-sm mt-2" style={{ color: labelColor }}>
-            This goal appears in your diary. You can change it later in Settings.
-          </Text>
-          <Text className="text-sm font-medium mt-4" style={{ color: labelColor }}>
-            Daily target ({energyUnitLabel(preferences.units)})
-          </Text>
-          <TextInput
-            value={convertEnergyInputValue(targetInput.value, targetInput.units, preferences.units)}
-            onChangeText={(value) => setTargetInput({ value, units: preferences.units })}
-            keyboardType="numeric"
-            className="mt-2 rounded-lg border px-4 py-3 text-lg"
-            style={inputStyle}
-            accessibilityLabel={`Onboarding daily calorie target input (${energyUnitLabel(preferences.units)})`}
-          />
-          <View className="mt-5 border-t pt-3" style={{ borderColor: cardStyle.borderColor }}>
-            <Pressable
-              onPress={() => setCalculatorExpanded((expanded) => !expanded)}
-              className="flex-row items-center justify-between py-1"
-              accessibilityRole="button"
-              accessibilityLabel={`${calculatorExpanded ? 'Hide' : 'Estimate from'} body calculator`}
-              accessibilityState={{ expanded: calculatorExpanded }}
-            >
-              <Text className="text-base font-semibold" style={{ color: titleColor }}>
-                Estimate from body calculator
-              </Text>
-              <Text className="text-sm font-semibold ml-3" style={{ color: '#10b981' }}>
-                {calculatorExpanded ? 'Hide' : 'Show'}
-              </Text>
-            </Pressable>
-            {calculatorExpanded ? (
-              <View className="mt-3">
-                <Text className="text-xs mb-3" style={{ color: mutedColor }}>
-                  Uses Mifflin-St Jeor. Nothing entered here leaves this device.
-                </Text>
-                <CalorieTargetCalculator
-                  onResultChange={(result) => {
-                    setCalculatorResult(result);
-                    if (result) {
-                      setTargetInput({
-                        value: formatEnergyInputValue(result.targetCalories, preferences.units),
-                        units: preferences.units,
-                      });
-                    }
-                  }}
-                  resultHint="Applied above. You can edit the daily target before continuing."
-                />
-              </View>
-            ) : null}
+      <ScrollView
+        ref={scrollRef}
+        className="flex-1"
+        contentContainerClassName="px-6 pt-6 pb-10"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="mb-7">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-sm font-semibold" style={{ color: mutedColor }}>
+              {strings.progress(step, STEP_COUNT)}
+            </Text>
+            <Text className="text-sm font-bold text-emerald-600">{strings.appName}</Text>
+          </View>
+          <View
+            className="mt-3 flex-row"
+            accessibilityRole="progressbar"
+            accessibilityLabel={strings.progressLabel(step, STEP_COUNT)}
+            accessibilityValue={{ min: 1, max: STEP_COUNT, now: step }}
+          >
+            {Array.from({ length: STEP_COUNT }, (_, index) => (
+              <View
+                key={index}
+                className="h-1.5 rounded-full flex-1"
+                style={{
+                  backgroundColor: index < step ? '#10b981' : isDark ? '#374151' : '#d1d5db',
+                  marginLeft: index ? 6 : 0,
+                }}
+              />
+            ))}
           </View>
         </View>
 
-        <View className="mt-4 rounded-lg border px-4 py-4" style={cardStyle}>
-          <Text className="text-xs font-semibold text-emerald-600 uppercase">Step 2</Text>
-          <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
-            Add branded foods for packaged items
-          </Text>
-          {databaseStatus === 'loading' ? (
-            <Text className="text-sm mt-2" style={{ color: labelColor }}>
-              Checking for the recommended branded database...
-            </Text>
-          ) : null}
-          {suggestedDatabase && (databaseStatus === 'ready' || installingDatabase) ? (
-            <View>
-              <Text className="text-sm mt-2" style={{ color: labelColor }}>
-                Download the {suggestedDatabase.countryName} database to search packaged foods. It
-                adds {suggestedDatabaseFoodCount}
-                {suggestedDatabaseSize ? ` and is ${suggestedDatabaseSize}` : ''}.
+        {step === 1 ? (
+          <View accessibilityLabel="Welcome screen">
+            <Intro
+              eyebrow={strings.welcomeLabel}
+              title={strings.welcomeTitle}
+              body={strings.welcomeBody}
+            />
+            <View className="mt-10 rounded-2xl border px-5 py-6" style={cardStyle}>
+              <Text className="text-5xl">◎</Text>
+              <Text className="text-lg font-semibold mt-4" style={{ color: titleColor }}>
+                {strings.appName}
               </Text>
-              {installingDatabase ? (
-                <View className="mt-4">
-                  <Text
-                    className="text-sm font-semibold mb-2"
-                    style={{ color: titleColor }}
-                    accessibilityRole="header"
-                    accessibilityLiveRegion="polite"
-                  >
-                    {installProgressLabel}
-                  </Text>
-                  {showInstallActivity ? (
-                    <View className="flex-row items-center mb-2">
-                      <ActivityIndicator
-                        size="small"
-                        color="#10b981"
-                        accessibilityLabel={`${installProgressLabel}, in progress`}
-                      />
-                    </View>
-                  ) : null}
-                  {installPercent !== null ? (
-                    <View
-                      className="h-2 rounded-full overflow-hidden"
-                      style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
-                      accessibilityRole="progressbar"
-                      accessibilityLabel={`${suggestedDatabase.countryName} ${installProgressLabel.toLowerCase()} progress`}
-                      accessibilityValue={{
-                        min: 0,
-                        max: 100,
-                        ...(showInstallActivity ? {} : { now: installPercent }),
-                        text: showInstallActivity
-                          ? `${installProgressLabel}, in progress`
-                          : (installProgressDetail ?? installProgressLabel),
-                      }}
-                      testID={`onboarding-install-progress-${suggestedDatabase.id}`}
-                    >
-                      <SmoothProgressFill percent={installPercent} />
-                    </View>
-                  ) : null}
-                  {installProgressDetail ? (
-                    <Text className="text-xs mt-2" style={{ color: labelColor }}>
-                      {installProgressDetail}
-                    </Text>
-                  ) : null}
-                  {downloadComplete ? (
-                    <Text
-                      className="text-xs mt-2"
-                      style={{ color: mutedColor }}
-                      accessibilityLabel="Download complete"
-                    >
-                      ✓ Download complete
-                    </Text>
-                  ) : null}
-                  {showSlowInstallMessage ? (
-                    <Text className="text-xs mt-2" style={{ color: mutedColor }}>
-                      Large databases can take a few minutes.
-                    </Text>
-                  ) : null}
-                  <Pressable
-                    onPress={cancelDatabaseInstall}
-                    className="mt-4 rounded-lg border px-4 py-3 items-center"
-                    style={{ borderColor: cardStyle.borderColor }}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      isCancellingInstall
-                        ? 'Cancelling onboarding branded database install'
-                        : 'Cancel onboarding branded database install'
-                    }
-                  >
-                    <Text className="font-semibold text-sm" style={{ color: labelColor }}>
-                      {isCancellingInstall ? 'Cancelling...' : 'Cancel'}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <View className="mt-4 flex-row">
-                  <Pressable
-                    onPress={() => void downloadSuggestedDatabase()}
-                    className="rounded-lg px-4 py-3 items-center flex-1 mr-2"
-                    style={{ backgroundColor: '#059669' }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Download ${suggestedDatabase.countryName} branded food database now`}
-                  >
-                    <Text className="text-white font-semibold text-sm">Download now</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setDatabaseStatus('skipped')}
-                    className="rounded-lg border px-4 py-3 items-center flex-1 ml-2"
-                    style={{ borderColor: cardStyle.borderColor }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Skip branded database download"
-                  >
-                    <Text className="font-semibold text-sm" style={{ color: labelColor }}>
-                      Skip for now
-                    </Text>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-          ) : null}
-          {databaseStatus === 'installed' ? (
-            <Text className="text-sm mt-2" style={{ color: labelColor }}>
-              {suggestedDatabase?.countryName} branded foods are ready to search offline.
-            </Text>
-          ) : null}
-          {databaseStatus === 'skipped' || databaseStatus === 'unavailable' ? (
-            <Text className="text-sm mt-2" style={{ color: labelColor }}>
-              You can download branded databases later in Settings → Display &amp; food.
-            </Text>
-          ) : null}
-          {databaseStatus === 'error' ? (
-            <View>
-              <Text className="text-sm mt-2" style={{ color: labelColor }}>
-                You can retry later in Settings → Display &amp; food.
+              <Text className="text-sm mt-2" style={{ color: mutedColor }}>
+                Local-first calorie tracking with no account required.
               </Text>
-              {databaseError ? (
-                <Text className="text-xs mt-2" style={{ color: '#dc2626' }}>
-                  {databaseError}
-                </Text>
-              ) : null}
-              <Pressable
-                onPress={() =>
-                  suggestedDatabase
-                    ? void downloadSuggestedDatabase()
-                    : setDatabaseRequestKey((key) => key + 1)
-                }
-                className="mt-3 rounded-lg border px-4 py-3 items-center self-start"
-                style={{ borderColor: cardStyle.borderColor }}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  suggestedDatabase
-                    ? 'Retry onboarding branded database install'
-                    : 'Retry onboarding branded database load'
-                }
-              >
-                <Text className="font-semibold text-sm" style={{ color: labelColor }}>
-                  {suggestedDatabase ? 'Retry download' : 'Retry'}
-                </Text>
-              </Pressable>
             </View>
-          ) : null}
-        </View>
-
-        <View className="mt-4 rounded-lg border px-4 py-4" style={cardStyle}>
-          <Text className="text-xs font-semibold text-emerald-600 uppercase">Step 3</Text>
-          <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
-            Start with your diary
-          </Text>
-          <Text className="text-sm mt-2" style={{ color: labelColor }}>
-            Log food under Breakfast, Lunch, Dinner, or Snacks.
-          </Text>
-        </View>
-
-        <View
-          className="mt-4 rounded-lg border px-4 py-4"
-          style={cardStyle}
-          testID="onboarding-health-disclaimer-card"
-        >
-          <Text className="text-xs font-semibold text-emerald-600 uppercase mb-1">Step 4</Text>
-          <HealthDisclaimer
-            accepted={disclaimerAccepted}
-            isDark={isDark}
-            onAcceptedChange={setDisclaimerAccepted}
-          />
-        </View>
-
-        {setupError ? (
-          <View
-            className="mt-5 rounded-lg border px-4 py-3"
-            style={{
-              backgroundColor: isDark ? '#450a0a' : '#fef2f2',
-              borderColor: isDark ? '#f87171' : '#fecaca',
-            }}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            testID="onboarding-setup-error"
-          >
-            <Text className="font-semibold" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
-              Setup not saved
-            </Text>
-            <Text className="text-sm mt-1" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
-              {setupError}
-            </Text>
+            <PrimaryButton label={strings.getStarted} onPress={() => setStep(2)} />
           </View>
         ) : null}
 
-        <Pressable
-          onPress={() => void handleFinishSetup()}
-          disabled={saving || installingDatabase || !disclaimerAccepted}
-          className="mt-7 rounded-lg px-4 py-4 items-center"
-          style={{
-            backgroundColor:
-              saving || installingDatabase || !disclaimerAccepted ? '#9ca3af' : '#059669',
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Finish onboarding"
-          accessibilityHint={
-            disclaimerAccepted ? undefined : 'Accept the health disclaimer before continuing'
-          }
-        >
-          <Text className="text-white font-semibold text-base">
-            {saving ? 'Saving...' : 'Start tracking'}
-          </Text>
-        </Pressable>
+        {step === 2 ? (
+          <View accessibilityLabel="Daily calorie target screen">
+            <Intro
+              eyebrow={strings.targetLabel}
+              title={strings.targetTitle}
+              body={strings.targetBody}
+            />
+            <View className="mt-7 rounded-2xl border px-4 py-5" style={cardStyle}>
+              <Text className="text-sm font-medium" style={{ color: labelColor }}>
+                {strings.dailyTarget(energyUnitLabel(preferences.units))}
+              </Text>
+              <TextInput
+                value={convertEnergyInputValue(
+                  targetInput.value,
+                  targetInput.units,
+                  preferences.units
+                )}
+                onChangeText={(value) => setTargetInput({ value, units: preferences.units })}
+                keyboardType="numeric"
+                className="mt-2 rounded-xl border px-4 py-3 text-lg"
+                style={inputStyle}
+                accessibilityLabel={strings.targetInputLabel(energyUnitLabel(preferences.units))}
+              />
+              <Pressable
+                onPress={() => setCalculatorExpanded((value) => !value)}
+                className="mt-5 border-t pt-4 flex-row items-center justify-between"
+                style={{ borderColor: cardStyle.borderColor }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  calculatorExpanded ? strings.hideCalculator : strings.calculateForMe
+                }
+                accessibilityState={{ expanded: calculatorExpanded }}
+              >
+                <Text className="text-base font-semibold" style={{ color: titleColor }}>
+                  {calculatorExpanded ? strings.hideCalculator : strings.calculateForMe}
+                </Text>
+                <Text className="text-xl font-semibold text-emerald-600">
+                  {calculatorExpanded ? '−' : '+'}
+                </Text>
+              </Pressable>
+              {calculatorExpanded ? (
+                <View className="mt-3">
+                  <Text className="text-xs mb-3" style={{ color: mutedColor }}>
+                    {strings.calculatorPrivacy}
+                  </Text>
+                  <CalorieTargetCalculator
+                    onResultChange={(result) => {
+                      setCalculatorResult(result);
+                      if (result) {
+                        setTargetInput({
+                          value: formatEnergyInputValue(result.targetCalories, preferences.units),
+                          units: preferences.units,
+                        });
+                      }
+                    }}
+                    resultHint={strings.calculatorResultHint}
+                  />
+                </View>
+              ) : null}
+            </View>
+            <PrimaryButton label={strings.continue} onPress={continueFromTarget} />
+            <SkipButton
+              onPress={() => {
+                setTarget(null);
+                setStep(3);
+              }}
+              hint={strings.targetSkipHint}
+            />
+          </View>
+        ) : null}
+
+        {step === 3 ? (
+          <View accessibilityLabel="Branded database screen">
+            <Intro
+              eyebrow={strings.databaseLabel}
+              title={strings.databaseTitle}
+              body={strings.databaseBody}
+            />
+            <View className="mt-7 rounded-2xl border px-4 py-5" style={cardStyle}>
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 mr-3">
+                  <Text className="text-xs" style={{ color: mutedColor }}>
+                    {strings.foodCountry}
+                  </Text>
+                  <Text className="text-base font-semibold mt-1" style={{ color: titleColor }}>
+                    {getFoodCountryPreferenceLabel(preferences.countryCode)}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setCountryPickerOpen(true)}
+                  className="rounded-lg border px-3 py-2"
+                  style={{ borderColor: cardStyle.borderColor }}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.changeCountry}
+                >
+                  <Text className="font-semibold text-emerald-600">{strings.changeCountry}</Text>
+                </Pressable>
+              </View>
+              {databaseStatus === 'loading' ? (
+                <Text className="text-sm mt-5" style={{ color: labelColor }}>
+                  {strings.checkingDatabase}
+                </Text>
+              ) : null}
+              {suggestedDatabase && (databaseStatus === 'ready' || installingDatabase) ? (
+                <View>
+                  <Text className="text-sm mt-5 leading-5" style={{ color: labelColor }}>
+                    {strings.databaseDescription(
+                      suggestedDatabase.countryName,
+                      foodCount,
+                      databaseSize
+                    )}
+                  </Text>
+                  {installingDatabase ? (
+                    <View className="mt-4">
+                      <Text className="text-sm font-semibold mb-2" style={{ color: titleColor }}>
+                        {installLabel}
+                      </Text>
+                      {showInstallActivityIndicator(installProgress) ? (
+                        <ActivityIndicator size="small" color="#10b981" />
+                      ) : null}
+                      {installPercent !== null ? (
+                        <View
+                          className="h-2 rounded-full overflow-hidden mt-2"
+                          style={{ backgroundColor: isDark ? '#374151' : '#e5e7eb' }}
+                          accessibilityRole="progressbar"
+                          accessibilityValue={{ min: 0, max: 100, now: installPercent }}
+                          testID={`onboarding-install-progress-${suggestedDatabase.id}`}
+                        >
+                          <SmoothProgressFill percent={installPercent} />
+                        </View>
+                      ) : null}
+                      {installDetail ? (
+                        <Text className="text-xs mt-2" style={{ color: labelColor }}>
+                          {installDetail}
+                        </Text>
+                      ) : null}
+                      {isDownloadComplete(installProgress) ? (
+                        <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                          ✓ {strings.downloadComplete}
+                        </Text>
+                      ) : null}
+                      {showSlowInstallMessage ? (
+                        <Text className="text-xs mt-2" style={{ color: mutedColor }}>
+                          {strings.largeDatabase}
+                        </Text>
+                      ) : null}
+                      <Pressable
+                        onPress={() => {
+                          setInstallProgress({ stage: 'cancelling' });
+                          installAbortController.current?.abort();
+                        }}
+                        className="mt-4 rounded-lg border px-4 py-3 items-center"
+                        style={{ borderColor: cardStyle.borderColor }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancel onboarding branded database install"
+                      >
+                        <Text className="font-semibold text-sm" style={{ color: labelColor }}>
+                          {installProgress?.stage === 'cancelling'
+                            ? strings.cancelling
+                            : strings.cancel}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <PrimaryButton
+                      label={strings.downloadNow}
+                      accessibilityLabel={strings.downloadDatabaseLabel(
+                        suggestedDatabase.countryName
+                      )}
+                      onPress={() => void downloadDatabase()}
+                    />
+                  )}
+                </View>
+              ) : null}
+              {databaseStatus === 'installed' && suggestedDatabase ? (
+                <Text className="text-sm mt-5" style={{ color: labelColor }}>
+                  {strings.databaseInstalled(suggestedDatabase.countryName)}
+                </Text>
+              ) : null}
+              {databaseStatus === 'unavailable' ? (
+                <Text className="text-sm mt-5" style={{ color: labelColor }}>
+                  {strings.databaseUnavailable}
+                </Text>
+              ) : null}
+              {databaseStatus === 'error' ? (
+                <View className="mt-5">
+                  <Text className="text-sm" style={{ color: labelColor }}>
+                    {strings.retryLaterHint}
+                  </Text>
+                  {databaseError ? (
+                    <Text className="text-xs mt-2 text-red-600">{databaseError}</Text>
+                  ) : null}
+                  <Pressable
+                    onPress={() =>
+                      suggestedDatabase
+                        ? void downloadDatabase()
+                        : setDatabaseRequestKey((key) => key + 1)
+                    }
+                    className="mt-3 rounded-lg border px-4 py-3 items-center"
+                    style={{ borderColor: cardStyle.borderColor }}
+                    accessibilityRole="button"
+                  >
+                    <Text className="font-semibold text-sm" style={{ color: labelColor }}>
+                      {suggestedDatabase ? strings.retryDownload : strings.retry}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+            {databaseStatus === 'installed' || databaseStatus === 'unavailable' ? (
+              <PrimaryButton label={strings.continue} onPress={() => setStep(4)} />
+            ) : null}
+            <SkipButton
+              onPress={() => {
+                setDatabaseStatus('skipped');
+                setStep(4);
+              }}
+              hint={strings.databaseSkipHint}
+              accessibilityLabel={strings.skipDatabaseLabel}
+            />
+          </View>
+        ) : null}
+
+        {step === 4 ? (
+          <View accessibilityLabel="Optional integrations screen">
+            <Intro
+              eyebrow={strings.integrationsLabel}
+              title={strings.integrationsTitle}
+              body={strings.integrationsBody}
+            />
+            {(Platform.OS === 'ios'
+              ? [[strings.appleHealth, strings.appleHealthBody]]
+              : [
+                  [strings.healthConnect, strings.healthConnectBody],
+                  [strings.googleDrive, strings.googleDriveBody],
+                ]
+            ).map(([title, body]) => (
+              <View key={title} className="mt-4 rounded-2xl border px-4 py-4" style={cardStyle}>
+                <Text className="text-lg font-semibold" style={{ color: titleColor }}>
+                  {title}
+                </Text>
+                <Text className="text-sm mt-2 leading-5" style={{ color: labelColor }}>
+                  {body}
+                </Text>
+                <Text className="text-xs font-semibold text-emerald-600 mt-3">
+                  {strings.integrationLater}
+                </Text>
+              </View>
+            ))}
+            <PrimaryButton label={strings.continue} onPress={() => setStep(5)} />
+            <SkipButton onPress={() => setStep(5)} hint={strings.integrationsSkipHint} />
+          </View>
+        ) : null}
+
+        {step === 5 ? (
+          <View accessibilityLabel="Health disclaimer screen">
+            <Intro eyebrow={strings.disclaimerLabel} title={strings.disclaimerTitle} />
+            <View
+              className="mt-7 rounded-2xl border px-4 py-5"
+              style={cardStyle}
+              testID="onboarding-health-disclaimer-card"
+            >
+              <HealthDisclaimer
+                accepted={disclaimerAccepted}
+                acceptanceAccessibilityHint={strings.acceptDisclaimerHint}
+                acceptanceAccessibilityLabel={strings.acceptDisclaimerLabel}
+                acceptanceText={strings.acceptDisclaimerBody}
+                accessibilityLabel={strings.disclaimerAccessibilityLabel}
+                body={strings.disclaimerBody}
+                isDark={isDark}
+                onAcceptedChange={setDisclaimerAccepted}
+                title={strings.disclaimerAccessibilityLabel}
+              />
+            </View>
+            {setupError ? (
+              <View
+                className="mt-5 rounded-lg border px-4 py-3"
+                style={{ backgroundColor: isDark ? '#450a0a' : '#fef2f2', borderColor: '#f87171' }}
+                accessibilityRole="alert"
+                testID="onboarding-setup-error"
+              >
+                <Text className="font-semibold" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
+                  {strings.setupNotSaved}
+                </Text>
+                <Text className="text-sm mt-1" style={{ color: isDark ? '#fecaca' : '#991b1b' }}>
+                  {setupError}
+                </Text>
+              </View>
+            ) : null}
+            <PrimaryButton
+              label={saving ? strings.saving : strings.finish}
+              accessibilityLabel={strings.finishLabel}
+              disabled={saving || !disclaimerAccepted}
+              onPress={() => void handleFinish()}
+            />
+          </View>
+        ) : null}
       </ScrollView>
+      <FoodCountryPickerModal
+        cardStyle={cardStyle}
+        cardTitleStyle={{ color: titleColor }}
+        countryCode={preferences.countryCode}
+        isDark={isDark}
+        onClose={() => setCountryPickerOpen(false)}
+        onSelect={(country) => {
+          setCountryCodePreference(country);
+          setCountryPickerOpen(false);
+        }}
+        visible={countryPickerOpen}
+      />
     </SafeAreaView>
   );
 }
