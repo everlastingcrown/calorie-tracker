@@ -477,11 +477,22 @@ test.describe('Diary food database search', () => {
     await expect(page.getByText(/a stale serving/i)).toHaveCount(0);
 
     await page.getByRole('button', { name: /select source serving yogurt/i }).click();
+    await expect(page.getByText(/150 kcal · 2 small bowls · high · 100 kcal \/ 100g/i)).toHaveCount(
+      0
+    );
     await expect(
       page.getByRole('button', { name: /library food unit 2 small bowls, high, selected/i })
     ).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
-    await expect(page.getByTestId('library-food-serving-nutrition')).toContainText('150 kcal');
+    const quantityInput = page.getByRole('textbox', { name: /library food quantity/i });
+    const liveSummary = page.getByTestId('library-food-serving-nutrition');
+    await expect(quantityInput).toHaveValue('2');
+    await expect(liveSummary).toContainText('Your entry');
+    await expect(liveSummary).toContainText('150 kcal');
+    await expect(liveSummary).toContainText('P 7.5g · C 18g · F 4.5g');
+
+    await quantityInput.fill('1');
+    await expect(liveSummary).toContainText('75 kcal');
+    await expect(liveSummary).toContainText('P 3.8g · C 9g · F 2.3g');
 
     await page.getByText('‹ Back', { exact: true }).click();
     await page

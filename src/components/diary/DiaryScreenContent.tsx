@@ -4361,7 +4361,7 @@ export function DiaryScreenContent() {
                 style={modalKeyboardSheetStyle}
                 testID="library-food-detail-scroll"
               >
-                <View className="flex-row items-center mb-4">
+                <View className="flex-row items-center mb-5">
                   <TouchableOpacity
                     onPress={() => setSelectedLibraryFood(null)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -4373,12 +4373,6 @@ export function DiaryScreenContent() {
                     name={selectedLibraryFood.name}
                     className="text-xl font-bold text-gray-900 dark:text-gray-50 flex-1"
                   />
-                </View>
-
-                <View className="flex-row items-center mb-5">
-                  <Text className="text-gray-400 text-sm">
-                    {foodSearchNutritionSummary(selectedLibraryFood, units)}
-                  </Text>
                   <FoodQualityIndicator
                     quality={selectedLibraryFood.quality}
                     className="ml-1.5"
@@ -4402,6 +4396,9 @@ export function DiaryScreenContent() {
                   </Text>
                 </TouchableOpacity>
 
+                <Text className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2">
+                  Serving
+                </Text>
                 <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
                   Quantity ({servingUnitDisplayLabel(selectedLibraryFood, libraryFoodUnit)})
                 </Text>
@@ -4459,8 +4456,11 @@ export function DiaryScreenContent() {
                     accessibilityLabel={`Serving nutrition, ${formatEnergy(libraryFoodPreviewCalories, units)}, ${libraryFoodPreviewMacroLine}`}
                     testID="library-food-serving-nutrition"
                   >
+                    <Text className="text-emerald-700 dark:text-emerald-300 text-xs font-semibold uppercase tracking-widest text-center mb-1">
+                      Your entry
+                    </Text>
                     <Text className="text-emerald-700 dark:text-emerald-300 text-base font-bold text-center">
-                      = {formatEnergy(libraryFoodPreviewCalories, units)}
+                      {formatEnergy(libraryFoodPreviewCalories, units)}
                     </Text>
                     <Text className="text-emerald-700 dark:text-emerald-300 text-sm text-center mt-1">
                       {libraryFoodPreviewMacroLine}
