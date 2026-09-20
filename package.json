@@ -51,7 +51,7 @@
     "expo": "~55.0.12",
     "expo-auth-session": "~55.0.16",
     "expo-build-properties": "~55.0.14",
-    "expo-camera": "~55.0.14",
+    "expo-camera": "~55.0.23",
     "expo-clipboard": "~55.0.12",
     "expo-constants": "~55.0.16",
     "expo-crypto": "~55.0.15",

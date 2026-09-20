@@ -16,6 +16,8 @@ appId: com.github.everlastingcrown.calorietracker
     commands:
       - tapOn: 'While using the app'
 - assertVisible: 'Scan barcode'
+- assertVisible: 'Point at a barcode — scanning is automatic'
+- assertVisible: 'Take photo and scan barcode'
 - assertVisible: 'Choose barcode image'
 - tapOn: 'Manual barcode number'
 - inputText: '0000123456789'

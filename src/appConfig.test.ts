@@ -46,6 +46,15 @@ describe('Expo native build config', () => {
 
   it('configures barcode camera and photo access without adding microphone permission', () => {
     expect(appConfig.expo.plugins).toContainEqual([
+      'expo-camera',
+      {
+        cameraPermission: 'Calorie Tracker uses the camera to scan product barcodes.',
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        barcodeScannerEnabled: true,
+      },
+    ]);
+    expect(appConfig.expo.plugins).toContainEqual([
       'expo-image-picker',
       {
         photosPermission: 'Calorie Tracker uses the photo you choose to scan its barcode.',
@@ -92,6 +101,10 @@ describe('Expo native build config', () => {
             {
               name: 'RecaptchaInterop',
               modular_headers: true,
+            },
+            {
+              name: 'ExpoCameraBarcodeScanning',
+              path: '../node_modules/expo-camera/ios',
             },
           ],
         },
