@@ -106,6 +106,10 @@ describe('Expo native build config', () => {
               name: 'ExpoCameraBarcodeScanning',
               path: '../node_modules/expo-camera/ios',
             },
+            {
+              name: 'ZXingObjC',
+              modular_headers: true,
+            },
           ],
         },
       },
