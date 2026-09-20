@@ -18,6 +18,9 @@ export const CALORIE_TARGET_CALCULATOR_DRAFT_KEY = 'calorieTargetCalculatorDraft
 export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY = 'calorieTargetCalculatorDisclaimerVersion';
 export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION = '2';
 
+const NATIVE_DRAFT_WRITE_DELAY_MS = 300;
+let pendingNativeDraftWrite: ReturnType<typeof setTimeout> | null = null;
+
 interface PreferenceRow {
   value: string | null;
 }
@@ -105,8 +108,17 @@ export const useCalorieTargetCalculatorStore = create<CalorieTargetCalculatorSta
     set({ draft: readDraft(), disclaimerAccepted: readDisclaimerAccepted(), hydrated: true });
   },
   saveDraft: (draft) => {
-    writeDraft(draft);
     set({ draft, hydrated: true });
+    if (shouldUseWebStorage()) {
+      writeDraft(draft);
+      return;
+    }
+
+    if (pendingNativeDraftWrite) clearTimeout(pendingNativeDraftWrite);
+    pendingNativeDraftWrite = setTimeout(() => {
+      pendingNativeDraftWrite = null;
+      writeDraft(draft);
+    }, NATIVE_DRAFT_WRITE_DELAY_MS);
   },
   acceptDisclaimer: () => {
     writeDisclaimerAccepted();

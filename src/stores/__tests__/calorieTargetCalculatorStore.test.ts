@@ -116,23 +116,34 @@ describe('calorieTargetCalculatorStore', () => {
     expect(useCalorieTargetCalculatorStore.getState().draft).toBeNull();
   });
 
-  it('persists and reloads the draft from native app preferences', () => {
+  it('coalesces native draft persistence so typing does not write SQLite per keystroke', () => {
+    jest.useFakeTimers();
     delete (globalThis as { localStorage?: Storage }).localStorage;
     const { useCalorieTargetCalculatorStore, CALORIE_TARGET_CALCULATOR_DRAFT_KEY } =
-      loadStoreModule('android');
-    useCalorieTargetCalculatorStore.getState().saveDraft(draft);
+      loadStoreModule('ios');
+    const latestDraft = { ...draft, age: '36' };
 
+    useCalorieTargetCalculatorStore.getState().saveDraft(draft);
+    useCalorieTargetCalculatorStore.getState().saveDraft(latestDraft);
+
+    expect(useCalorieTargetCalculatorStore.getState().draft).toEqual(latestDraft);
+    expect(mockDb.runSync).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(300);
+
+    expect(mockDb.runSync).toHaveBeenCalledTimes(1);
     expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
       CALORIE_TARGET_CALCULATOR_DRAFT_KEY,
-      JSON.stringify(draft),
+      JSON.stringify(latestDraft),
       expect.any(String),
     ]);
 
-    mockDb.getFirstSync.mockReturnValue({ value: JSON.stringify(draft) });
+    mockDb.getFirstSync.mockReturnValue({ value: JSON.stringify(latestDraft) });
     jest.resetModules();
-    const reloaded = loadStoreModule('android');
+    const reloaded = loadStoreModule('ios');
     reloaded.useCalorieTargetCalculatorStore.getState().loadDraft();
 
-    expect(reloaded.useCalorieTargetCalculatorStore.getState().draft).toEqual(draft);
+    expect(reloaded.useCalorieTargetCalculatorStore.getState().draft).toEqual(latestDraft);
+    jest.useRealTimers();
   });
 });
