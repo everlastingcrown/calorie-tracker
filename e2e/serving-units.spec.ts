@@ -85,7 +85,9 @@ test.describe('Serving units', () => {
     await page.getByRole('button', { name: /library food unit tbsp/i }).focus();
     await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: /library food quantity/i }).fill('2');
-    await expect(page.getByText('= 30 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('library-food-serving-nutrition').getByText('30 kcal', { exact: true })
+    ).toBeVisible();
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('270');
@@ -94,7 +96,9 @@ test.describe('Serving units', () => {
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /select serving unit milk/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
-    await expect(page.getByText('= 30 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('library-food-serving-nutrition').getByText('30 kcal', { exact: true })
+    ).toBeVisible();
   });
 
   test('logs a branded food by serving count or grams', async ({ page }) => {
@@ -136,14 +140,20 @@ test.describe('Serving units', () => {
     await expect(page.getByRole('button', { name: /library food unit g/i })).toBeVisible();
 
     await page.getByRole('textbox', { name: /library food quantity/i }).fill('2');
-    await expect(page.getByText('= 360 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('library-food-serving-nutrition').getByText('360 kcal', { exact: true })
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /library food unit g/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('90');
-    await expect(page.getByText('= 360 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('library-food-serving-nutrition').getByText('360 kcal', { exact: true })
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /library food unit 1 bar \(45 g\)/i }).click();
     await expect(page.getByRole('textbox', { name: /library food quantity/i })).toHaveValue('2');
-    await expect(page.getByText('= 360 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('library-food-serving-nutrition').getByText('360 kcal', { exact: true })
+    ).toBeVisible();
   });
 });
