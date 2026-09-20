@@ -313,6 +313,7 @@ export function DiaryScreenContent() {
   const completeDiaryTutorial = useDiaryTutorialStore((state) => state.complete);
 
   const quickAddLabelRef = useRef<TextInput>(null);
+  const barcodeCameraRef = useRef<CameraView>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
@@ -454,6 +455,8 @@ export function DiaryScreenContent() {
   const [manualBarcodeInput, setManualBarcodeInput] = useState('');
   const [barcodeLookupLoading, setBarcodeLookupLoading] = useState(false);
   const [barcodeImageLoading, setBarcodeImageLoading] = useState(false);
+  const [barcodePhotoPickerActive, setBarcodePhotoPickerActive] = useState(false);
+  const [barcodeCameraReady, setBarcodeCameraReady] = useState(false);
   const [barcodeScannerError, setBarcodeScannerError] = useState<string | null>(null);
   const [barcodeScannerPopup, setBarcodeScannerPopup] = useState<BarcodeScannerPopup | null>(null);
   const [barcodeScanned, setBarcodeScanned] = useState(false);
@@ -1313,6 +1316,7 @@ export function DiaryScreenContent() {
     setBarcodeScannerError(null);
     setBarcodeScannerPopup(null);
     setBarcodeScanned(false);
+    setBarcodeCameraReady(false);
     barcodeCameraPermissionRequestStarted.current = false;
 
     if (Platform.OS === 'web') {
@@ -1328,6 +1332,8 @@ export function DiaryScreenContent() {
     setShowBarcodeScanner(false);
     setBarcodeLookupLoading(false);
     setBarcodeImageLoading(false);
+    setBarcodePhotoPickerActive(false);
+    setBarcodeCameraReady(false);
     setBarcodeScanned(false);
     setBarcodeScannerPopup(null);
   }, []);
@@ -1539,10 +1545,56 @@ export function DiaryScreenContent() {
     }
   }
 
+  async function processBarcodeImage(
+    imageUri: string,
+    noBarcodeMessage: string,
+    decodeFailureMessage: string
+  ) {
+    try {
+      const barcodes = await scanBarcodeImage(imageUri);
+      const barcode = barcodes.find((value) => /\d/.test(value));
+      if (!barcode) {
+        setBarcodeScannerPopup(barcodeScanFailure(noBarcodeMessage));
+        return;
+      }
+
+      setBarcodeScanned(true);
+      await lookupBarcode(barcode);
+    } catch {
+      setBarcodeScannerPopup(barcodeScanFailure(decodeFailureMessage));
+    }
+  }
+
+  async function handleTakeBarcodePhoto() {
+    setBarcodeScannerPopup(null);
+    setBarcodeScanned(false);
+    setBarcodeImageLoading(true);
+
+    try {
+      const photo = await barcodeCameraRef.current?.takePictureAsync({ quality: 1 });
+      if (!photo?.uri) throw new Error('The camera did not return an image.');
+
+      await processBarcodeImage(
+        photo.uri,
+        'No barcode was visible in the camera frame. Hold steady, fill the guide, and try again.',
+        'The camera frame could not be decoded. Hold steady, fill the guide, and try again.'
+      );
+    } catch {
+      setBarcodeScannerPopup(
+        barcodeScanFailure(
+          'The camera frame could not be captured. Check the camera and try again.'
+        )
+      );
+    } finally {
+      setBarcodeImageLoading(false);
+    }
+  }
+
   async function handlePickBarcodeImage() {
     setBarcodeScannerPopup(null);
     setBarcodeScanned(false);
     setBarcodeImageLoading(true);
+    setBarcodePhotoPickerActive(true);
 
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -1560,27 +1612,18 @@ export function DiaryScreenContent() {
       });
       if (selection.canceled || !selection.assets[0]) return;
 
-      const barcodes = await scanBarcodeImage(selection.assets[0].uri);
-      const barcode = barcodes.find((value) => /\d/.test(value));
-      if (!barcode) {
-        setBarcodeScannerPopup(
-          barcodeScanFailure(
-            'No barcode was visible in that image. Try another image in better light.'
-          )
-        );
-        return;
-      }
-
-      setBarcodeScanned(true);
-      await lookupBarcode(barcode);
+      await processBarcodeImage(
+        selection.assets[0].uri,
+        'No barcode was visible in that image. Try another image in better light.',
+        'The selected image could not be decoded. Try another image in better light.'
+      );
     } catch {
       setBarcodeScannerPopup(
-        barcodeScanFailure(
-          'The selected image could not be decoded. Try another image in better light.'
-        )
+        barcodeScanFailure('The photo library could not be opened. Try again or enter the code.')
       );
     } finally {
       setBarcodeImageLoading(false);
+      setBarcodePhotoPickerActive(false);
     }
   }
 
@@ -4593,12 +4636,16 @@ export function DiaryScreenContent() {
             {Platform.OS !== 'web' && cameraPermission?.granted && !barcodeScannerError ? (
               <View className="rounded-2xl overflow-hidden bg-black border border-gray-800 mb-4">
                 <CameraView
+                  ref={barcodeCameraRef}
                   style={{ height: 340 }}
                   facing="back"
-                  active={showBarcodeScanner && !barcodeImageLoading}
+                  active={showBarcodeScanner && !barcodePhotoPickerActive}
+                  animateShutter={false}
                   barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
                   onBarcodeScanned={handleBarcodeScanned}
+                  onCameraReady={() => setBarcodeCameraReady(true)}
                   onMountError={() => {
+                    setBarcodeCameraReady(false);
                     setBarcodeScannerError(CAMERA_UNAVAILABLE_MESSAGE);
                     setBarcodeScannerPopup(
                       barcodeScanFailure(
@@ -4607,6 +4654,20 @@ export function DiaryScreenContent() {
                     );
                   }}
                 />
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-x-5 top-5 bottom-5 items-center justify-between"
+                >
+                  <View className="rounded-full bg-black/70 px-4 py-2">
+                    <Text className="text-white text-sm font-semibold text-center">
+                      Point at a barcode — scanning is automatic
+                    </Text>
+                  </View>
+                  <View className="h-32 w-full rounded-2xl border-2 border-white/80" />
+                  <Text className="text-gray-200 text-xs text-center bg-black/70 rounded-full px-3 py-1.5">
+                    Keep the code inside the guide
+                  </Text>
+                </View>
               </View>
             ) : (
               <View className="rounded-2xl bg-gray-900 border border-gray-800 px-4 py-8 items-center mb-4">
@@ -4617,22 +4678,45 @@ export function DiaryScreenContent() {
             )}
 
             {Platform.OS !== 'web' && (
-              <TouchableOpacity
-                onPress={handlePickBarcodeImage}
-                disabled={barcodeImageLoading || barcodeLookupLoading}
-                className="border border-gray-700 rounded-xl py-3.5 mb-4 flex-row items-center justify-center"
-                accessibilityRole="button"
-                accessibilityLabel="Choose barcode image"
-              >
-                {barcodeImageLoading ? (
-                  <ActivityIndicator size="small" color="#d1d5db" />
-                ) : (
-                  <Ionicons name="images-outline" size={19} color="#d1d5db" />
-                )}
-                <Text className="text-gray-200 font-semibold ml-2">
-                  {barcodeImageLoading ? 'Scanning image…' : 'Choose image from photos'}
-                </Text>
-              </TouchableOpacity>
+              <View className="flex-row mb-4">
+                <TouchableOpacity
+                  onPress={handleTakeBarcodePhoto}
+                  disabled={!barcodeCameraReady || barcodeImageLoading || barcodeLookupLoading}
+                  className={`flex-1 rounded-xl py-3.5 mr-2 flex-row items-center justify-center ${
+                    !barcodeCameraReady || barcodeImageLoading || barcodeLookupLoading
+                      ? 'bg-gray-800'
+                      : 'bg-emerald-500'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Take photo and scan barcode"
+                >
+                  {barcodeImageLoading && !barcodePhotoPickerActive ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Ionicons name="camera-outline" size={20} color="#ffffff" />
+                  )}
+                  <Text className="text-white font-bold ml-2">
+                    {barcodeImageLoading && !barcodePhotoPickerActive ? 'Scanning…' : 'Take Photo'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handlePickBarcodeImage}
+                  disabled={barcodeImageLoading || barcodeLookupLoading}
+                  className="flex-1 border border-gray-700 rounded-xl py-3.5 ml-2 flex-row items-center justify-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose barcode image"
+                >
+                  {barcodePhotoPickerActive ? (
+                    <ActivityIndicator size="small" color="#d1d5db" />
+                  ) : (
+                    <Ionicons name="images-outline" size={19} color="#d1d5db" />
+                  )}
+                  <Text className="text-gray-200 font-semibold ml-2">
+                    {barcodePhotoPickerActive ? 'Scanning…' : 'Photos'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             )}
 
             {barcodeLookupLoading && (

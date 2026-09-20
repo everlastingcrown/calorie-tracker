@@ -67,6 +67,10 @@
               {
                 "name": "RecaptchaInterop",
                 "modular_headers": true
+              },
+              {
+                "name": "ExpoCameraBarcodeScanning",
+                "path": "../node_modules/expo-camera/ios"
               }
             ]
           }
@@ -75,6 +79,15 @@
       "./scripts/withAndroidReleaseSigning",
       "expo-asset",
       "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Calorie Tracker uses the camera to scan product barcodes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
       [
         "expo-image-picker",
         {
