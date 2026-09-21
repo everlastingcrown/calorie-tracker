@@ -1,105 +1,187 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { ADD_RADIAL_OPTIONS, type AddRadialAction } from '@/utils/addRadialMenu';
 
-export const DIARY_TUTORIAL_STEPS = [
+type TutorialTarget = 'add' | 'summary' | 'tabs' | AddRadialAction;
+export type DiaryTutorialStep = {
+  id: string;
+  title: string;
+  description: string;
+  target: TutorialTarget;
+  summaryPage?: 'calories' | 'macros' | 'weekly';
+  summaryMode?: 'target' | 'remaining';
+  radialAction?: AddRadialAction;
+};
+
+export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
   {
     id: 'add-food',
     title: 'Add a food',
     description: 'Tap the green + button to search for a food and add it to today’s diary.',
-    points: [] as string[],
-    target: 'add' as const,
+    target: 'add',
   },
   {
-    id: 'daily-summary',
-    title: 'Your daily summary',
-    description: 'The top card keeps the day and your progress together.',
-    points: [
-      'Tap the date to choose another day, or use the arrows beside it.',
-      'Your calorie target shows how today’s intake compares with your goal.',
-      'Tap Target or Remaining to switch which number is shown.',
-      'Swipe the card for the weekly average and macro views.',
-    ],
-    target: 'summary' as const,
+    id: 'daily-summary-target',
+    title: 'Your calorie target',
+    description:
+      'The top card keeps the selected date, calories eaten, and today’s calorie target together.',
+    target: 'summary',
+    summaryPage: 'calories',
+    summaryMode: 'target',
   },
   {
-    id: 'radial-menu',
-    title: 'More ways to add',
-    description: 'Press and hold the green + to open the radial menu, then drag to an option.',
-    points: [
-      'Quick add calories — log an amount without choosing a food.',
-      'Quick add meal — repeat a recent meal.',
-      'Templates — log or manage a saved meal.',
-      'Exercise — add calories burned.',
-      'Scan — find a product by barcode.',
-    ],
-    target: 'add' as const,
+    id: 'daily-summary-remaining',
+    title: 'See what remains',
+    description:
+      'Tap Target or Remaining to switch between your full daily allowance and what you have left.',
+    target: 'summary',
+    summaryPage: 'calories',
+    summaryMode: 'remaining',
+  },
+  {
+    id: 'daily-summary-weekly',
+    title: 'Swipe through your week',
+    description:
+      'Swipe the summary card left or right to move between calories, macro progress, and your weekly average.',
+    target: 'summary',
+    summaryPage: 'weekly',
+    summaryMode: 'target',
+  },
+  {
+    id: 'daily-summary-macros',
+    title: 'Review your macros',
+    description:
+      'The macro view shows how protein, carbs, and fat compare with your daily goals. Swipe again to keep exploring.',
+    target: 'summary',
+    summaryPage: 'macros',
+    summaryMode: 'target',
+  },
+  {
+    id: 'radial-quick-add',
+    title: 'Quick add calories',
+    description: 'Log a calorie amount in seconds when you do not need to choose a specific food.',
+    target: 'quick_add',
+    radialAction: 'quick_add',
+  },
+  {
+    id: 'radial-quick-add-meal',
+    title: 'Repeat a recent meal',
+    description: 'Choose Quick add meal to copy foods from a meal you logged recently.',
+    target: 'quick_add_meal',
+    radialAction: 'quick_add_meal',
+  },
+  {
+    id: 'radial-templates',
+    title: 'Use a saved meal',
+    description:
+      'Templates let you log a saved group of foods or create and manage your meal templates.',
+    target: 'templates',
+    radialAction: 'templates',
+  },
+  {
+    id: 'radial-exercise',
+    title: 'Log exercise',
+    description: 'Add calories burned from a workout or another activity.',
+    target: 'exercise',
+    radialAction: 'exercise',
+  },
+  {
+    id: 'radial-scan',
+    title: 'Scan a barcode',
+    description: 'Open the barcode scanner to find a packaged food and add it to your diary.',
+    target: 'scan',
+    radialAction: 'scan',
   },
   {
     id: 'navigation',
     title: 'History and settings',
     description:
-      'Use History below to review trends and exports. Open Settings to change targets, diary preferences, integrations, and more.',
-    points: [] as string[],
-    target: 'tabs' as const,
+      'Use History to review trends and exports. Open Settings to change targets, diary preferences, integrations, and more.',
+    target: 'tabs',
   },
-] as const;
+];
 
 interface DiaryTutorialOverlayProps {
   visible: boolean;
   onDismiss: () => void;
+  onStepChange?: (step: DiaryTutorialStep) => void;
+}
+type SpotlightFrame = { left: number; top: number; width: number; height: number; radius: number };
+
+function getSpotlightFrame(target: TutorialTarget, width: number, height: number): SpotlightFrame {
+  if (target === 'summary') return { left: 8, top: 4, width: width - 16, height: 224, radius: 24 };
+  if (target === 'tabs')
+    return { left: width / 3, top: height - 82, width: (width * 2) / 3, height: 82, radius: 24 };
+  if (target === 'add')
+    return { left: width - 84, top: height - 100, width: 72, height: 72, radius: 36 };
+  const option = ADD_RADIAL_OPTIONS[target];
+  return {
+    left: width - option.right - 62,
+    top: height - option.bottom - 62,
+    width: 68,
+    height: 68,
+    radius: 34,
+  };
 }
 
-function TutorialTarget({ target }: { target: (typeof DIARY_TUTORIAL_STEPS)[number]['target'] }) {
-  if (target === 'summary') {
-    return (
-      <View
-        pointerEvents="none"
-        className="absolute top-12 left-3 right-3 h-52 rounded-3xl border-4 border-emerald-400"
-        testID="diary-tutorial-summary-highlight"
-      >
-        <View className="self-center -mt-4 rounded-full bg-emerald-500 px-3 py-1">
-          <Text className="text-xs font-bold text-white">DATE + DAILY SUMMARY</Text>
-        </View>
-      </View>
-    );
-  }
-
-  if (target === 'tabs') {
-    return (
-      <View
-        pointerEvents="none"
-        className="absolute bottom-0 left-1/3 right-0 h-20 rounded-t-3xl border-4 border-emerald-400"
-        testID="diary-tutorial-tabs-highlight"
-      >
-        <View className="self-center -mt-4 rounded-full bg-emerald-500 px-3 py-1">
-          <Text className="text-xs font-bold text-white">HISTORY + SETTINGS</Text>
-        </View>
-      </View>
-    );
-  }
-
+function Spotlight({ frame }: { frame: SpotlightFrame }) {
+  const dimStyle = { position: 'absolute', backgroundColor: 'rgba(0, 0, 0, 0.62)' } as const;
+  const right = frame.left + frame.width;
+  const bottom = frame.top + frame.height;
   return (
-    <View
-      pointerEvents="none"
-      className="absolute bottom-16 right-3 h-20 w-20 items-center justify-center rounded-full border-4 border-emerald-400"
-      testID="diary-tutorial-add-highlight"
-    >
-      <Ionicons name="arrow-down" size={26} color="#34d399" />
+    <View pointerEvents="none" className="absolute inset-0">
+      <View style={[dimStyle, { left: 0, right: 0, top: 0, height: frame.top }]} />
+      <View
+        style={[dimStyle, { left: 0, top: frame.top, width: frame.left, height: frame.height }]}
+      />
+      <View style={[dimStyle, { left: right, right: 0, top: frame.top, height: frame.height }]} />
+      <View style={[dimStyle, { left: 0, right: 0, top: bottom, bottom: 0 }]} />
+      <View
+        style={{
+          position: 'absolute',
+          left: frame.left,
+          top: frame.top,
+          width: frame.width,
+          height: frame.height,
+          borderRadius: frame.radius,
+          borderWidth: 4,
+          borderColor: '#34d399',
+        }}
+        testID="diary-tutorial-spotlight"
+      />
     </View>
   );
 }
 
-export function DiaryTutorialOverlay({ visible, onDismiss }: DiaryTutorialOverlayProps) {
+export function DiaryTutorialOverlay({
+  visible,
+  onDismiss,
+  onStepChange,
+}: DiaryTutorialOverlayProps) {
   const { isDark } = useResolvedTheme();
+  const { width, height } = useWindowDimensions();
   const [stepIndex, setStepIndex] = useState(0);
   const step = DIARY_TUTORIAL_STEPS[stepIndex];
   const isLastStep = stepIndex === DIARY_TUTORIAL_STEPS.length - 1;
+  const frame = getSpotlightFrame(step.target, width, height);
   const cardColor = isDark ? '#1f2937' : '#ffffff';
   const borderColor = isDark ? '#374151' : '#d1d5db';
   const titleColor = isDark ? '#f9fafb' : '#111827';
   const bodyColor = isDark ? '#d1d5db' : '#4b5563';
+  const cardPosition: ViewStyle =
+    step.target === 'summary'
+      ? { bottom: 28 }
+      : step.target === 'tabs'
+        ? { top: 72 }
+        : step.radialAction
+          ? { top: 64 }
+          : { top: 110 };
+
+  useEffect(() => {
+    if (visible) onStepChange?.(step);
+  }, [onStepChange, step, visible]);
 
   function dismiss() {
     setStepIndex(0);
@@ -114,78 +196,68 @@ export function DiaryTutorialOverlay({ visible, onDismiss }: DiaryTutorialOverla
       onRequestClose={dismiss}
       statusBarTranslucent
     >
-      <Pressable
-        className="flex-1 bg-black/60 px-5 justify-center"
-        onPress={dismiss}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss diary tutorial backdrop"
-        testID="diary-tutorial-overlay"
-      >
-        <TutorialTarget target={step.target} />
-        <Pressable
-          onPress={(event) => event.stopPropagation()}
-          accessibilityRole="none"
-          className="rounded-3xl border p-5"
-          style={{ backgroundColor: cardColor, borderColor }}
-        >
-          <View className="flex-row items-start">
-            <View className="flex-1 pr-3">
-              <Text className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-300">
-                Diary guide · {stepIndex + 1} of {DIARY_TUTORIAL_STEPS.length}
+      <View className="flex-1" testID="diary-tutorial-overlay">
+        <Spotlight frame={frame} />
+        <View className="absolute left-5 right-5" style={cardPosition}>
+          <View
+            className="rounded-3xl border p-5"
+            style={{ backgroundColor: cardColor, borderColor }}
+          >
+            <View className="flex-row items-start">
+              <View className="flex-1 pr-3">
+                <Text className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-300">
+                  Diary guide · {stepIndex + 1} of {DIARY_TUTORIAL_STEPS.length}
+                </Text>
+                <Text className="mt-2 text-2xl font-bold" style={{ color: titleColor }}>
+                  {step.title}
+                </Text>
+              </View>
+              <Pressable
+                onPress={dismiss}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Close diary tutorial"
+                className="h-11 w-11 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700"
+              >
+                <Ionicons name="close" size={24} color={isDark ? '#f9fafb' : '#374151'} />
+              </Pressable>
+            </View>
+            <Text className="mt-3 text-base leading-6" style={{ color: bodyColor }}>
+              {step.description}
+            </Text>
+            <View className="mt-4 flex-row items-center justify-between">
+              <Text className="text-sm font-semibold" style={{ color: bodyColor }}>
+                {stepIndex + 1} / {DIARY_TUTORIAL_STEPS.length}
               </Text>
-              <Text className="mt-2 text-2xl font-bold" style={{ color: titleColor }}>
-                {step.title}
-              </Text>
+              <View className="flex-row items-center">
+                {stepIndex > 0 ? (
+                  <Pressable
+                    onPress={() => setStepIndex((index) => index - 1)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Previous diary tutorial step"
+                    className="mr-2 min-h-11 min-w-24 items-center justify-center rounded-xl border px-4"
+                    style={{ borderColor }}
+                  >
+                    <Text className="font-bold" style={{ color: titleColor }}>
+                      Previous
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => (isLastStep ? dismiss() : setStepIndex((index) => index + 1))}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isLastStep ? 'Done with diary tutorial' : 'Next diary tutorial step'
+                  }
+                  className="min-h-11 min-w-24 items-center justify-center rounded-xl bg-emerald-500 px-5"
+                >
+                  <Text className="font-bold text-white">{isLastStep ? 'Done' : 'Next'}</Text>
+                </Pressable>
+              </View>
             </View>
-            <Pressable
-              onPress={dismiss}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Close diary tutorial"
-              className="h-11 w-11 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700"
-            >
-              <Ionicons name="close" size={24} color={isDark ? '#f9fafb' : '#374151'} />
-            </Pressable>
           </View>
-
-          <Text className="mt-3 text-base leading-6" style={{ color: bodyColor }}>
-            {step.description}
-          </Text>
-          {step.points.length > 0 ? (
-            <View className="mt-3">
-              {step.points.map((point) => (
-                <View key={point} className="mb-2 flex-row">
-                  <Text className="mr-2 text-base font-bold text-emerald-500">•</Text>
-                  <Text className="flex-1 text-sm leading-5" style={{ color: bodyColor }}>
-                    {point}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <View className="mt-4 flex-row items-center justify-between">
-            <View className="flex-row" accessibilityLabel="Diary tutorial progress">
-              {DIARY_TUTORIAL_STEPS.map((tutorialStep, index) => (
-                <View
-                  key={tutorialStep.id}
-                  className={`mr-1.5 h-2 rounded-full ${index === stepIndex ? 'w-6 bg-emerald-500' : 'w-2 bg-gray-300 dark:bg-gray-600'}`}
-                />
-              ))}
-            </View>
-            <Pressable
-              onPress={() => (isLastStep ? dismiss() : setStepIndex((index) => index + 1))}
-              accessibilityRole="button"
-              accessibilityLabel={
-                isLastStep ? 'Done with diary tutorial' : 'Next diary tutorial step'
-              }
-              className="min-h-11 min-w-24 items-center justify-center rounded-xl bg-emerald-500 px-5"
-            >
-              <Text className="font-bold text-white">{isLastStep ? 'Done' : 'Next'}</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
