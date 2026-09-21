@@ -303,7 +303,7 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     page.on('dialog', async (dialog) => {
