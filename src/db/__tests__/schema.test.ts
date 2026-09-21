@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { CURRENT_SCHEMA_VERSION, initialiseSchema } from '../schema';
 
-type SchemaState = 'fresh' | 'deprecated' | 'current' | 'legacy-column';
+type SchemaState = 'fresh' | 'deprecated' | 'current' | 'legacy-column' | 'pre-profile';
 
 function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
   return {
@@ -28,6 +28,11 @@ function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
           ? [{ name: 'id' }, { name: 'calorie_target' }]
           : [{ name: 'id' }, { name: 'preferred_units' }];
       }
+      if (sql.includes('table_info(targets)')) {
+        return state === 'pre-profile'
+          ? [{ name: 'id' }]
+          : [{ name: 'id' }, { name: 'macro_profile' }];
+      }
       return [];
     }),
     runSync: jest.fn(),
@@ -49,6 +54,7 @@ describe('initialiseSchema', () => {
     expect(CURRENT_SCHEMA_VERSION).toBe(9);
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS foods');
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
+    expect(sql).toContain("macro_profile TEXT NOT NULL DEFAULT 'standard'");
     expect(sql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
     expect(sql).toContain('CREATE TRIGGER IF NOT EXISTS foods_fts_insert');
     expect(sql).toContain('food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE RESTRICT');
@@ -63,12 +69,25 @@ describe('initialiseSchema', () => {
 
     initialiseSchema(db);
 
-    expect(db.runSync).toHaveBeenNthCalledWith(1, 'DELETE FROM schema_migrations');
-    expect(db.runSync).toHaveBeenNthCalledWith(
-      2,
+    expect(db.runSync).toHaveBeenCalledWith('DELETE FROM schema_migrations');
+    expect(db.runSync).toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO schema_migrations'),
       [CURRENT_SCHEMA_VERSION, expect.any(String)]
     );
+  });
+
+  it('adds the macro profile column without resetting current user data', () => {
+    const db = createMockDb('pre-profile');
+
+    initialiseSchema(db);
+
+    expect(db.runSync).toHaveBeenCalledWith(
+      "ALTER TABLE targets ADD COLUMN macro_profile TEXT NOT NULL DEFAULT 'standard'"
+    );
+    expect(db.runSync).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE targets SET macro_profile = 'custom'")
+    );
+    expect((db.execSync as jest.Mock).mock.calls[0][0]).not.toContain('DROP TABLE');
   });
 
   it('forces a clean slate for a deprecated recorded version', () => {

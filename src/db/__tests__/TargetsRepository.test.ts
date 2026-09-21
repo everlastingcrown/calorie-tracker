@@ -29,6 +29,7 @@ function createTargetsDb() {
     carbs_g: number | null;
     fat_g: number | null;
     macro_target_mode: string;
+    macro_profile: string;
     protein_percent: number | null;
     carbs_percent: number | null;
     fat_percent: number | null;
@@ -47,13 +48,14 @@ function createTargetsDb() {
         calories: params[1] as number,
         maintenance_calories: params[2] as number | null,
         macro_target_mode: params[3] as string,
-        protein_g: params[4] as number | null,
-        carbs_g: params[5] as number | null,
-        fat_g: params[6] as number | null,
-        protein_percent: params[7] as number | null,
-        carbs_percent: params[8] as number | null,
-        fat_percent: params[9] as number | null,
-        effective_from: params[10] as string,
+        macro_profile: params[4] as string,
+        protein_g: params[5] as number | null,
+        carbs_g: params[6] as number | null,
+        fat_g: params[7] as number | null,
+        protein_percent: params[8] as number | null,
+        carbs_percent: params[9] as number | null,
+        fat_percent: params[10] as number | null,
+        effective_from: params[11] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -94,6 +96,7 @@ describe('TargetsRepository', () => {
         mockTarget.calories,
         mockTarget.maintenanceCalories,
         'grams',
+        'standard',
         mockTarget.proteinG,
         mockTarget.carbsG,
         mockTarget.fatG,
@@ -123,6 +126,7 @@ describe('TargetsRepository', () => {
         target.calories,
         target.maintenanceCalories,
         'percentage',
+        'standard',
         null,
         null,
         null,
@@ -141,6 +145,7 @@ describe('TargetsRepository', () => {
         calories: mockTarget.calories,
         maintenance_calories: mockTarget.maintenanceCalories,
         macro_target_mode: 'grams',
+        macro_profile: 'standard',
         protein_g: mockTarget.proteinG,
         carbs_g: mockTarget.carbsG,
         fat_g: mockTarget.fatG,
@@ -153,6 +158,7 @@ describe('TargetsRepository', () => {
       expect(result).toEqual({
         ...mockTarget,
         macroTargetMode: 'grams',
+        macroProfile: 'standard',
         proteinPercent: null,
         carbsPercent: null,
         fatPercent: null,
@@ -174,6 +180,7 @@ describe('TargetsRepository', () => {
       expect(repoWithRows.findCurrent('2026-04-01')).toEqual({
         ...updatedTarget,
         macroTargetMode: 'grams',
+        macroProfile: 'standard',
         proteinPercent: null,
         carbsPercent: null,
         fatPercent: null,

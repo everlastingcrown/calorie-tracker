@@ -8,12 +8,13 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
+import { MacroTargetEditor } from '@/components/MacroTargetEditor';
+import { useMacroTargetEditor } from '@/hooks/useMacroTargetEditor';
 import { HealthDisclaimer } from '@/components/HealthDisclaimer';
 import { FoodCountryPickerModal } from '@/components/settings/FoodCountryPickerModal';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -28,11 +29,9 @@ import {
 import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import {
-  convertEnergyInputValue,
   energyUnitLabel,
   formatEnergyInputValue,
   preferredEnergyInputToKcal,
-  type UnitPreference,
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
@@ -117,10 +116,12 @@ export default function SetupScreen() {
   const preferences = usePreferencesStore((state) => state.preferences);
   const setCountryCodePreference = usePreferencesStore((state) => state.setCountryCodePreference);
   const [step, setStep] = useState(1);
-  const [targetInput, setTargetInput] = useState<{ value: string; units: UnitPreference }>(() => ({
-    value: formatEnergyInputValue(2000, preferences.units),
-    units: preferences.units,
-  }));
+  const targetEditor = useMacroTargetEditor(
+    formatEnergyInputValue(2000, preferences.units),
+    null,
+    (value) => String(preferredEnergyInputToKcal(Number(value), preferences.units)),
+    (value) => formatEnergyInputValue(Number(value), preferences.units)
+  );
   const [target, setTarget] = useState<Target | null>(null);
   const [calculatorExpanded, setCalculatorExpanded] = useState(false);
   const [calculatorResult, setCalculatorResult] = useState<TargetCalculatorResult | null>(null);
@@ -229,13 +230,8 @@ export default function SetupScreen() {
   }
 
   function continueFromTarget() {
-    const displayed = convertEnergyInputValue(
-      targetInput.value,
-      targetInput.units,
-      preferences.units
-    );
     const calories = Math.round(
-      preferredEnergyInputToKcal(Number(displayed.trim()), preferences.units)
+      preferredEnergyInputToKcal(Number(targetEditor.calories.trim()), preferences.units)
     );
     if (!Number.isFinite(calories) || calories <= 0) {
       Alert.alert(strings.invalidTargetTitle, strings.invalidTargetBody);
@@ -244,9 +240,15 @@ export default function SetupScreen() {
     setTarget({
       id: generateId(),
       calories,
-      proteinG: null,
-      carbsG: null,
-      fatG: null,
+      macroTargetMode: 'grams',
+      macroProfile: targetEditor.profile,
+      proteinG:
+        targetEditor.profile === 'none' ? null : Number(targetEditor.macros.protein) || null,
+      carbsG: targetEditor.profile === 'none' ? null : Number(targetEditor.macros.carbs) || null,
+      fatG: targetEditor.profile === 'none' ? null : Number(targetEditor.macros.fat) || null,
+      proteinPercent: targetEditor.percentages?.protein ?? null,
+      carbsPercent: targetEditor.percentages?.carbs ?? null,
+      fatPercent: targetEditor.percentages?.fat ?? null,
       maintenanceCalories: calculatorResult?.tdee ?? null,
       effectiveFrom: localDateString(),
     });
@@ -400,20 +402,15 @@ export default function SetupScreen() {
               body={strings.targetBody}
             />
             <View className="mt-7 rounded-2xl border px-4 py-5" style={cardStyle}>
-              <Text className="text-sm font-medium" style={{ color: labelColor }}>
-                {strings.dailyTarget(energyUnitLabel(preferences.units))}
-              </Text>
-              <TextInput
-                value={convertEnergyInputValue(
-                  targetInput.value,
-                  targetInput.units,
-                  preferences.units
+              <MacroTargetEditor
+                editor={targetEditor}
+                energyUnit={energyUnitLabel(preferences.units)}
+                calorieAccessibilityLabel={strings.targetInputLabel(
+                  energyUnitLabel(preferences.units)
                 )}
-                onChangeText={(value) => setTargetInput({ value, units: preferences.units })}
-                keyboardType="numeric"
-                className="mt-2 rounded-xl border px-4 py-3 text-lg"
-                style={inputStyle}
-                accessibilityLabel={strings.targetInputLabel(energyUnitLabel(preferences.units))}
+                inputStyle={inputStyle}
+                labelColor={labelColor}
+                mutedColor={mutedColor}
               />
               <Pressable
                 onPress={() => setCalculatorExpanded((value) => !value)}
@@ -441,10 +438,9 @@ export default function SetupScreen() {
                     onResultChange={(result) => {
                       setCalculatorResult(result);
                       if (result) {
-                        setTargetInput({
-                          value: formatEnergyInputValue(result.targetCalories, preferences.units),
-                          units: preferences.units,
-                        });
+                        targetEditor.setCalories(
+                          formatEnergyInputValue(result.targetCalories, preferences.units)
+                        );
                       }
                     }}
                     resultHint={strings.calculatorResultHint}

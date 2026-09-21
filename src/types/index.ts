@@ -115,12 +115,24 @@ export interface DailyBurnTotal {
 
 export type MacroTargetMode = 'grams' | 'percentage';
 
+export type MacroProfile =
+  | 'standard'
+  | 'high_carb'
+  | 'high_protein'
+  | 'low_carb'
+  | 'low_fat'
+  | 'keto'
+  | 'custom'
+  | 'none';
+
 export interface Target {
   id: string;
   calories: number;
   /** Estimated maintenance calories before any weight-goal adjustment. */
   maintenanceCalories?: number | null;
   macroTargetMode?: MacroTargetMode;
+
+  macroProfile?: MacroProfile;
   proteinG: number | null;
   carbsG: number | null;
   fatG: number | null;

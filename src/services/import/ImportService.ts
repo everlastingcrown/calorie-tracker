@@ -18,6 +18,7 @@ import type {
   FoodQuality,
   FoodServingSize,
   HealthSyncDetail,
+  MacroProfile,
 } from '@/types';
 import {
   CURRENT_BACKUP_VERSION,
@@ -506,10 +507,22 @@ function validateDeletedHealthBurnEntry(item: unknown): DeletedHealthBurnEntry {
   return { id: tombstone.id, deletedAt: tombstone.deletedAt };
 }
 
+const MACRO_PROFILES: MacroProfile[] = [
+  'standard',
+  'high_carb',
+  'high_protein',
+  'low_carb',
+  'low_fat',
+  'keto',
+  'custom',
+  'none',
+];
+
 function validateTarget(item: unknown): Target {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid target record');
   const t = item as Record<string, unknown>;
   const macroTargetMode = t.macroTargetMode === 'percentage' ? 'percentage' : 'grams';
+  const macroProfile = (t.macroProfile ?? 'standard') as MacroProfile;
   const proteinPercent = t.proteinPercent ?? null;
   const carbsPercent = t.carbsPercent ?? null;
   const fatPercent = t.fatPercent ?? null;
@@ -520,6 +533,7 @@ function validateTarget(item: unknown): Target {
     (t.macroTargetMode !== undefined &&
       t.macroTargetMode !== 'grams' &&
       t.macroTargetMode !== 'percentage') ||
+    !MACRO_PROFILES.includes(macroProfile) ||
     !isNullOrPositiveNumber(t.proteinG) ||
     !isNullOrPositiveNumber(t.carbsG) ||
     !isNullOrPositiveNumber(t.fatG) ||
@@ -539,6 +553,7 @@ function validateTarget(item: unknown): Target {
     id: t.id,
     calories: t.calories,
     macroTargetMode,
+    macroProfile,
     proteinG: t.proteinG,
     carbsG: t.carbsG,
     fatG: t.fatG,

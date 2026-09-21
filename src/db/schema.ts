@@ -134,6 +134,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       calories REAL NOT NULL,
       maintenance_calories REAL,
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
+      macro_profile TEXT NOT NULL DEFAULT 'standard',
       protein_g REAL,
       carbs_g REAL,
       fat_g REAL,
@@ -271,6 +272,14 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
     END;
   `);
+
+  const targetColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(targets)');
+  if (!targetColumns.some((column) => column.name === 'macro_profile')) {
+    db.runSync("ALTER TABLE targets ADD COLUMN macro_profile TEXT NOT NULL DEFAULT 'standard'");
+    db.runSync(
+      "UPDATE targets SET macro_profile = 'custom' WHERE macro_target_mode = 'percentage' OR protein_g IS NOT NULL OR carbs_g IS NOT NULL OR fat_g IS NOT NULL"
+    );
+  }
 
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM schema_migrations');
