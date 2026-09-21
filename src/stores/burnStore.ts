@@ -52,6 +52,20 @@ function isAutomaticHealthBurnEntryId(id: string): boolean {
   return id.startsWith('health-') || id.startsWith('garmin-activity-');
 }
 
+function isDailyHealthBurnEntry(entry: BurnEntry): boolean {
+  return entry.id.startsWith('health-') && entry.sourceType?.startsWith('synced_') === true;
+}
+
+function withoutReplacedHealthEntries(
+  entries: BurnEntry[],
+  date: string,
+  replacementId: string | null
+): BurnEntry[] {
+  return entries.filter(
+    (entry) => entry.date !== date || !isDailyHealthBurnEntry(entry) || entry.id === replacementId
+  );
+}
+
 function healthRecordDurationMinutes(readings: HealthReading[]): number {
   const times = readings
     .flatMap((reading) => reading.syncDetails ?? [])
@@ -209,10 +223,43 @@ export const useBurnStore = create<BurnState>((set, get) => ({
   },
   importHealthReadings: (date, readings, options = {}) => {
     const entry = buildHealthBurnEntry(date, readings);
-    if (!entry) return null;
+    // A daily health import is a snapshot from the currently selected source.
+    // Remove another source's snapshot without tombstoning it so switching back
+    // can restore it on the next sync. Manual entries and activity-level imports
+    // are deliberately left alone.
+    const replacementId = entry?.id ?? null;
+    const replacedExistingEntry = burnEntryStorage.deleteDailyHealthEntriesByDateExcept(
+      date,
+      replacementId
+    );
+    const refreshAfterRemoval = () => {
+      if (!replacedExistingEntry) return;
+      refreshAndroidCalorieWidget();
+      set((state) => ({
+        entryCache: {},
+        weeklyEntryCache: {},
+        entries: burnEntryStorage.storesHistoryEntriesInState
+          ? burnEntryStorage.findByDate(state.selectedDate)
+          : withoutReplacedHealthEntries(state.entries ?? [], date, replacementId),
+        weeklyEntries: burnEntryStorage.storesHistoryEntriesInState
+          ? burnEntryStorage.findByDateRange(weekStartDate(state.selectedDate), state.selectedDate)
+          : withoutReplacedHealthEntries(state.weeklyEntries ?? [], date, replacementId),
+        historyEntries: burnEntryStorage.storesHistoryEntriesInState
+          ? burnEntryStorage.findAll()
+          : withoutReplacedHealthEntries(state.historyEntries ?? [], date, replacementId),
+        historyCalorieTotals: burnEntryStorage.providesCalorieTotals
+          ? findAllCalorieTotals()
+          : state.historyCalorieTotals,
+      }));
+    };
+    if (!entry) {
+      refreshAfterRemoval();
+      return null;
+    }
     if (options.force) {
       clearDeletedHealthBurnEntry(entry.id);
     } else if (isDeletedHealthBurnEntry(entry.id)) {
+      refreshAfterRemoval();
       return null;
     }
     burnEntryStorage.delete(entry.id);
@@ -224,8 +271,13 @@ export const useBurnStore = create<BurnState>((set, get) => ({
       entries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findByDate(state.selectedDate)
         : entry.date === state.selectedDate
-          ? [...(state.entries ?? []).filter((existing) => existing.id !== entry.id), entry]
-          : (state.entries ?? []),
+          ? [
+              ...withoutReplacedHealthEntries(state.entries ?? [], date, replacementId).filter(
+                (existing) => existing.id !== entry.id
+              ),
+              entry,
+            ]
+          : withoutReplacedHealthEntries(state.entries ?? [], date, replacementId),
       weeklyEntries:
         isInWeek(entry.date, state.selectedDate) ||
         state.weeklyEntries.some((e) => e.id === entry.id)
@@ -235,16 +287,22 @@ export const useBurnStore = create<BurnState>((set, get) => ({
                 state.selectedDate
               )
             : [
-                ...(state.weeklyEntries ?? []).filter((existing) => existing.id !== entry.id),
+                ...withoutReplacedHealthEntries(
+                  state.weeklyEntries ?? [],
+                  date,
+                  replacementId
+                ).filter((existing) => existing.id !== entry.id),
                 entry,
               ].sort(
                 (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
               )
-          : (state.weeklyEntries ?? []),
+          : withoutReplacedHealthEntries(state.weeklyEntries ?? [], date, replacementId),
       historyEntries: burnEntryStorage.storesHistoryEntriesInState
         ? burnEntryStorage.findAll()
         : [
-            ...(state.historyEntries ?? []).filter((existing) => existing.id !== entry.id),
+            ...withoutReplacedHealthEntries(state.historyEntries ?? [], date, replacementId).filter(
+              (existing) => existing.id !== entry.id
+            ),
             entry,
           ].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)),
       historyCalorieTotals: burnEntryStorage.providesCalorieTotals

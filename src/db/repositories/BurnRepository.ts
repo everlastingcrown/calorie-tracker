@@ -205,6 +205,21 @@ export class BurnRepository {
     });
   }
 
+  deleteDailyHealthEntriesByDateExcept(date: string, replacementId: string | null): boolean {
+    return withDatabaseErrorHandling('replace synced health entry', () => {
+      const replacementFilter = replacementId ? 'AND id <> ?' : '';
+      const result = this.db.runSync(
+        `DELETE FROM burn_entries
+         WHERE date = ?
+           AND id LIKE 'health-%'
+           AND source_type LIKE 'synced_%'
+           ${replacementFilter}`,
+        replacementId ? [date, replacementId] : [date]
+      );
+      return result.changes > 0;
+    });
+  }
+
   markHealthEntryDeleted(id: string, deletedAt: string): void {
     withDatabaseErrorHandling('remember deleted health entry', () => {
       this.db.runSync(
