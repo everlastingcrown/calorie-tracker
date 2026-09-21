@@ -1,28 +1,29 @@
 import { DIARY_TUTORIAL_STEPS } from '../DiaryTutorialOverlay';
 
 describe('DiaryTutorialOverlay', () => {
-  it('covers the diary controls in a coherent order', () => {
+  it('splits summary and radial-menu guidance into focused sub-steps', () => {
     expect(DIARY_TUTORIAL_STEPS.map(({ id }) => id)).toEqual([
       'add-food',
-      'daily-summary',
-      'radial-menu',
+      'daily-summary-target',
+      'daily-summary-remaining',
+      'daily-summary-weekly',
+      'daily-summary-macros',
+      'radial-quick-add',
+      'radial-quick-add-meal',
+      'radial-templates',
+      'radial-exercise',
+      'radial-scan',
       'navigation',
     ]);
 
-    const copy = DIARY_TUTORIAL_STEPS.flatMap((step) => [step.description, ...step.points]).join(
-      ' '
-    );
-    expect(copy).toContain('date');
-    expect(copy).toContain('calorie target');
-    expect(copy).toContain('Target or Remaining');
-    expect(copy).toContain('weekly average and macro views');
-    expect(copy).toContain('Press and hold the green +');
-    expect(copy).toContain('Quick add calories');
-    expect(copy).toContain('Quick add meal');
-    expect(copy).toContain('Templates');
-    expect(copy).toContain('Exercise');
-    expect(copy).toContain('Scan');
-    expect(copy).toContain('History');
-    expect(copy).toContain('Settings');
+    expect(DIARY_TUTORIAL_STEPS.filter((step) => step.target === 'summary')).toMatchObject([
+      { summaryPage: 'calories', summaryMode: 'target' },
+      { summaryPage: 'calories', summaryMode: 'remaining' },
+      { summaryPage: 'weekly', summaryMode: 'target' },
+      { summaryPage: 'macros', summaryMode: 'target' },
+    ]);
+    expect(
+      DIARY_TUTORIAL_STEPS.filter((step) => step.radialAction).map((step) => step.radialAction)
+    ).toEqual(['quick_add', 'quick_add_meal', 'templates', 'exercise', 'scan']);
   });
 });

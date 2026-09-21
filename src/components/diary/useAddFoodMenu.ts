@@ -284,6 +284,14 @@ export function useAddFoodMenu({
     void dismissAddFoodTooltip();
   }, [dismissAddFoodTooltip]);
 
+  const setTutorialRadialAction = useCallback((action: AddRadialAction | null) => {
+    addRadialMenuOpenRef.current = action !== null;
+    addRadialActiveActionRef.current = action;
+    setShowAddFoodTooltip(false);
+    setShowAddRadialMenu(action !== null);
+    setAddRadialActiveAction(action);
+  }, []);
+
   return {
     addButtonRef,
     addRadialActiveAction,
@@ -297,5 +305,6 @@ export function useAddFoodMenu({
     measureAddButtonPageFrame,
     showAddFoodTooltip,
     showAddRadialMenu,
+    setTutorialRadialAction,
   };
 }

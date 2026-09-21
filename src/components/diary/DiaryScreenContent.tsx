@@ -206,7 +206,7 @@ import {
   type BarcodeScannerPopup,
 } from './barcodeScannerError';
 import { ExerciseModals } from './ExerciseModals';
-import { DiaryTutorialOverlay } from './DiaryTutorialOverlay';
+import { DiaryTutorialOverlay, type DiaryTutorialStep } from './DiaryTutorialOverlay';
 
 function DiarySection({
   section,
@@ -323,6 +323,10 @@ export function DiaryScreenContent() {
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showDiaryTutorial, setShowDiaryTutorial] = useState(false);
+  const diaryTutorialRestoreState = useRef<{
+    summaryPage: DiarySummaryPage;
+    summaryMode: 'target' | 'remaining';
+  } | null>(null);
   const autoTutorialHandled = useRef(false);
   const [diarySummaryPage, setDiarySummaryPage] = useState<DiarySummaryPage>('calories');
   const [quickAddFoodMealTypeOverride, setQuickAddFoodMealTypeOverride] = useState<{
@@ -355,16 +359,22 @@ export function DiaryScreenContent() {
     }
 
     const openTutorial = setTimeout(() => {
+      diaryTutorialRestoreState.current = {
+        summaryPage: diarySummaryPage,
+        summaryMode: calorieSummaryMode,
+      };
       setShowDiaryTutorial(true);
       if (replayRequested) router.setParams({ tutorial: undefined });
     }, 0);
     return () => clearTimeout(openTutorial);
-  }, [diaryTutorialCompleted, diaryTutorialHydrated, params.tutorial, router]);
-
-  const dismissDiaryTutorial = useCallback(() => {
-    setShowDiaryTutorial(false);
-    void completeDiaryTutorial();
-  }, [completeDiaryTutorial]);
+  }, [
+    calorieSummaryMode,
+    diarySummaryPage,
+    diaryTutorialCompleted,
+    diaryTutorialHydrated,
+    params.tutorial,
+    router,
+  ]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || openMealActionMenu === null || typeof document === 'undefined') {
@@ -1378,6 +1388,7 @@ export function DiaryScreenContent() {
     measureAddButtonPageFrame,
     showAddFoodTooltip,
     showAddRadialMenu,
+    setTutorialRadialAction,
   } = useAddFoodMenu({
     addFoodTooltipDismissed,
     addFoodTooltipHydrated,
@@ -1398,6 +1409,26 @@ export function DiaryScreenContent() {
       setShowMealCombosModal(true);
     },
   });
+
+  const handleDiaryTutorialStepChange = useCallback(
+    (step: DiaryTutorialStep) => {
+      setDiarySummaryPage(step.summaryPage ?? 'calories');
+      setCalorieSummaryModePreference(step.summaryMode ?? 'target');
+      setTutorialRadialAction(step.radialAction ?? null);
+    },
+    [setCalorieSummaryModePreference, setTutorialRadialAction]
+  );
+
+  const dismissDiaryTutorial = useCallback(() => {
+    const restoreState = diaryTutorialRestoreState.current;
+    if (restoreState) {
+      setDiarySummaryPage(restoreState.summaryPage);
+      setCalorieSummaryModePreference(restoreState.summaryMode);
+    }
+    setTutorialRadialAction(null);
+    setShowDiaryTutorial(false);
+    void completeDiaryTutorial();
+  }, [completeDiaryTutorial, setCalorieSummaryModePreference, setTutorialRadialAction]);
 
   function handleLibraryCategoryFilterChange(category: FoodLibraryCategory) {
     setLibraryFoodCategoryFilter((current) => (current === category ? null : category));
@@ -3846,7 +3877,11 @@ export function DiaryScreenContent() {
         />
       )}
 
-      <DiaryTutorialOverlay visible={showDiaryTutorial} onDismiss={dismissDiaryTutorial} />
+      <DiaryTutorialOverlay
+        visible={showDiaryTutorial}
+        onDismiss={dismissDiaryTutorial}
+        onStepChange={handleDiaryTutorialStepChange}
+      />
 
       <ExerciseModals
         applyExercisePreset={applyExercisePreset}
