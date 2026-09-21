@@ -133,6 +133,26 @@ describe('ImportService', () => {
       expect(raw.version).toBe(7);
     });
 
+    it('preserves bodyweight macro approach fields', () => {
+      const bodyweightTarget = {
+        ...validV2Backup.targets[0],
+        macroApproach: 'bodyweight',
+        bodyWeightKg: 80,
+        macroProfile: 'keto',
+        proteinG: 128,
+        carbsG: 35,
+        fatG: 152,
+      };
+      const raw = service.parse(JSON.stringify({ ...validV2Backup, targets: [bodyweightTarget] }));
+      expect(raw.targets).toEqual([
+        expect.objectContaining({
+          macroApproach: 'bodyweight',
+          bodyWeightKg: 80,
+          carbsG: 35,
+        }),
+      ]);
+    });
+
     it.each([1, 2, 3, 4, 5, 6])(
       'rejects deprecated v%s backups with a start-fresh message',
       (version) => {
@@ -365,6 +385,8 @@ describe('ImportService', () => {
         target.maintenanceCalories,
         'grams',
         target.macroProfile,
+        'percentage',
+        null,
         target.proteinG,
         target.carbsG,
         target.fatG,

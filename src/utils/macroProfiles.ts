@@ -1,4 +1,4 @@
-import type { MacroProfile, Target } from '@/types';
+import type { MacroApproach, MacroProfile, Target } from '@/types';
 
 export interface MacroSplit {
   protein: number;
@@ -12,6 +12,13 @@ export interface MacroInputs {
   fat: string;
 }
 
+export interface BodyweightMacroPreset {
+  protein: number;
+  carbs: number;
+  fat: number;
+  fixedCarbsG?: number;
+}
+
 export const MACRO_PROFILE_SPLITS = {
   standard: { protein: 30, carbs: 40, fat: 30 },
   high_protein: { protein: 40, carbs: 30, fat: 30 },
@@ -20,6 +27,15 @@ export const MACRO_PROFILE_SPLITS = {
   low_carb: { protein: 35, carbs: 20, fat: 45 },
   low_fat: { protein: 25, carbs: 60, fat: 15 },
 } as const satisfies Record<Exclude<MacroProfile, 'custom' | 'none'>, MacroSplit>;
+
+export const BODYWEIGHT_MACRO_PRESETS = {
+  standard: { protein: 2.25, carbs: 3, fat: 1 },
+  high_protein: { protein: 2.5, carbs: 3, fat: 0.9 },
+  high_carb: { protein: 1.7, carbs: 6.5, fat: 0.9 },
+  keto: { protein: 1.6, carbs: 0, fat: 1.9, fixedCarbsG: 35 },
+  low_carb: { protein: 2, carbs: 1.5, fat: 1.4 },
+  low_fat: { protein: 2, carbs: 5, fat: 0.65 },
+} as const satisfies Record<Exclude<MacroProfile, 'custom' | 'none'>, BodyweightMacroPreset>;
 
 export const MACRO_PROFILE_OPTIONS: { value: MacroProfile; label: string }[] = [
   { value: 'standard', label: 'Standard' },
@@ -52,6 +68,54 @@ export function macroGramsFromSplit(caloriesInput: string, split: MacroSplit): M
 export function macroGramsFromCalories(caloriesInput: string, profile: MacroProfile): MacroInputs {
   if (profile === 'none' || profile === 'custom') return { ...EMPTY_MACROS };
   return macroGramsFromSplit(caloriesInput, MACRO_PROFILE_SPLITS[profile]);
+}
+
+function roundedMacro(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '');
+}
+
+export function bodyweightInputsForProfile(profile: MacroProfile): MacroInputs {
+  if (profile === 'none' || profile === 'custom') return { ...EMPTY_MACROS };
+  const preset = BODYWEIGHT_MACRO_PRESETS[profile];
+  return {
+    protein: String(preset.protein),
+    carbs: 'fixedCarbsG' in preset ? String(preset.fixedCarbsG) : String(preset.carbs),
+    fat: String(preset.fat),
+  };
+}
+
+export function macroGramsFromBodyweight(
+  bodyWeightInput: string,
+  profile: MacroProfile,
+  inputs = bodyweightInputsForProfile(profile)
+): MacroInputs {
+  if (profile === 'none') return { ...EMPTY_MACROS };
+  const bodyWeightKg = positiveNumber(bodyWeightInput);
+  if (!bodyWeightKg) return { ...EMPTY_MACROS };
+  const preset: BodyweightMacroPreset | null =
+    profile === 'custom' ? null : BODYWEIGHT_MACRO_PRESETS[profile];
+  const fixedCarbsG = preset?.fixedCarbsG ?? null;
+  return {
+    protein: roundedMacro(bodyWeightKg * positiveNumber(inputs.protein)),
+    carbs: roundedMacro(fixedCarbsG ?? bodyWeightKg * positiveNumber(inputs.carbs)),
+    fat: roundedMacro(bodyWeightKg * positiveNumber(inputs.fat)),
+  };
+}
+
+export function bodyweightInputsForTarget(target: Target | null): MacroInputs {
+  if (!target) return bodyweightInputsForProfile('standard');
+  const profile = profileForTarget(target);
+  if (profile !== 'custom') return bodyweightInputsForProfile(profile);
+  if (!target.bodyWeightKg) return { ...EMPTY_MACROS };
+  return {
+    protein: target.proteinG ? roundedMacro(target.proteinG / target.bodyWeightKg) : '',
+    carbs: target.carbsG ? roundedMacro(target.carbsG / target.bodyWeightKg) : '',
+    fat: target.fatG ? roundedMacro(target.fatG / target.bodyWeightKg) : '',
+  };
+}
+
+export function approachForTarget(target: Target | null): MacroApproach {
+  return target?.macroApproach === 'bodyweight' ? 'bodyweight' : 'percentage';
 }
 
 export function caloriesFromMacroGrams(macros: MacroInputs): string {

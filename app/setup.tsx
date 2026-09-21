@@ -237,10 +237,25 @@ export default function SetupScreen() {
       Alert.alert(strings.invalidTargetTitle, strings.invalidTargetBody);
       return;
     }
+    const bodyWeightKg =
+      targetEditor.approach === 'bodyweight' ? Number(targetEditor.bodyWeight.trim()) : null;
+    if (
+      targetEditor.approach === 'bodyweight' &&
+      targetEditor.profile !== 'none' &&
+      (!Number.isFinite(bodyWeightKg) || Number(bodyWeightKg) <= 0)
+    ) {
+      Alert.alert(
+        strings.invalidTargetTitle,
+        'Please enter a valid bodyweight greater than 0 kg for the bodyweight approach.'
+      );
+      return;
+    }
     setTarget({
       id: generateId(),
       calories,
       macroTargetMode: 'grams',
+      macroApproach: targetEditor.approach,
+      bodyWeightKg,
       macroProfile: targetEditor.profile,
       proteinG:
         targetEditor.profile === 'none' ? null : Number(targetEditor.macros.protein) || null,

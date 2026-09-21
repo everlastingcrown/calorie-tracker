@@ -1,5 +1,8 @@
 import {
+  approachForTarget,
+  bodyweightInputsForTarget,
   caloriesFromMacroGrams,
+  macroGramsFromBodyweight,
   macroGramsFromCalories,
   macroGramsFromSplit,
   macroInputsForTarget,
@@ -30,6 +33,26 @@ describe('macro profiles', () => {
     ['keto', { protein: '125', carbs: '50', fat: '144' }],
   ] as const)('derives grams for %s', (profile, expected) => {
     expect(macroGramsFromCalories('2000', profile)).toEqual(expected);
+  });
+  it.each([
+    ['standard', { protein: '180', carbs: '240', fat: '80' }],
+    ['high_protein', { protein: '200', carbs: '240', fat: '72' }],
+    ['high_carb', { protein: '136', carbs: '520', fat: '72' }],
+    ['low_carb', { protein: '160', carbs: '120', fat: '112' }],
+    ['low_fat', { protein: '160', carbs: '400', fat: '52' }],
+    ['keto', { protein: '128', carbs: '35', fat: '152' }],
+  ] as const)('derives absolute grams for the %s bodyweight preset', (profile, expected) => {
+    expect(macroGramsFromBodyweight('80', profile)).toEqual(expected);
+  });
+
+  it('uses entered g/kg values for a custom bodyweight profile', () => {
+    expect(
+      macroGramsFromBodyweight('80', 'custom', {
+        protein: '2',
+        carbs: '3',
+        fat: '1',
+      })
+    ).toEqual({ protein: '160', carbs: '240', fat: '80' });
   });
 
   it('scales custom grams from their derived split when calories change', () => {
@@ -79,6 +102,28 @@ describe('macro profiles', () => {
       protein: '200',
       carbs: '150',
       fat: '67',
+    });
+  });
+
+  it('defaults legacy targets to percentage and restores custom bodyweight inputs', () => {
+    expect(approachForTarget(null)).toBe('percentage');
+    const target = {
+      id: 'bodyweight-target',
+      calories: 2000,
+      macroApproach: 'bodyweight' as const,
+      bodyWeightKg: 80,
+      macroProfile: 'custom' as const,
+      proteinG: 160,
+      carbsG: 240,
+      fatG: 80,
+      effectiveFrom: '2026-09-21',
+    };
+
+    expect(approachForTarget(target)).toBe('bodyweight');
+    expect(bodyweightInputsForTarget(target)).toEqual({
+      protein: '2',
+      carbs: '3',
+      fat: '1',
     });
   });
 });

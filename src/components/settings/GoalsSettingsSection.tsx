@@ -87,8 +87,20 @@ export function GoalsSettingsSection({
       return null;
     }
 
+    const bodyWeightKg =
+      editor.approach === 'bodyweight' ? optionalPositive(editor.bodyWeight) : null;
+    if (
+      bodyWeightKg === undefined ||
+      (editor.approach === 'bodyweight' && editor.profile !== 'none' && bodyWeightKg === null)
+    ) {
+      Alert.alert(
+        'Invalid value',
+        'Please enter a valid bodyweight greater than 0 kg for the bodyweight approach.'
+      );
+      return null;
+    }
     const macroInputs =
-      calorieOverride && editor.percentages
+      editor.approach === 'percentage' && calorieOverride && editor.percentages
         ? macroGramsFromSplit(String(calories), editor.percentages)
         : editor.macros;
     const proteinG = editor.profile === 'none' ? null : optionalPositive(macroInputs.protein);
@@ -103,6 +115,8 @@ export function GoalsSettingsSection({
       id: generateId(),
       calories,
       macroTargetMode: 'grams',
+      macroApproach: editor.approach,
+      bodyWeightKg,
       macroProfile: editor.profile,
       proteinG,
       carbsG,
@@ -147,7 +161,7 @@ export function GoalsSettingsSection({
           Daily calorie and macro targets
         </Text>
         <Text className="text-xs text-gray-400 mb-3">
-          Enter calories or macro grams. The other values update automatically.
+          Enter calories or choose macro grams by calorie percentage or bodyweight.
         </Text>
         <MacroTargetEditor
           editor={editor}

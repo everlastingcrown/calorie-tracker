@@ -135,6 +135,8 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       maintenance_calories REAL,
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
       macro_profile TEXT NOT NULL DEFAULT 'standard',
+      macro_approach TEXT NOT NULL DEFAULT 'percentage',
+      body_weight_kg REAL,
       protein_g REAL,
       carbs_g REAL,
       fat_g REAL,
@@ -282,6 +284,14 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   }
 
   db.withTransactionSync(() => {
+    if (!targetColumns.some((column) => column.name === 'macro_approach')) {
+      db.runSync(
+        "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
+      );
+    }
+    if (!targetColumns.some((column) => column.name === 'body_weight_kg')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN body_weight_kg REAL');
+    }
     db.runSync('DELETE FROM schema_migrations');
     db.runSync(
       `INSERT INTO schema_migrations (version, applied_at)
