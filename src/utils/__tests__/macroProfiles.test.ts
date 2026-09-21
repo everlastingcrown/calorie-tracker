@@ -1,0 +1,84 @@
+import {
+  caloriesFromMacroGrams,
+  macroGramsFromCalories,
+  macroGramsFromSplit,
+  macroInputsForTarget,
+  macroSplitForProfile,
+  percentagesFromMacroGrams,
+  profileForTarget,
+} from '../macroProfiles';
+
+describe('macro profiles', () => {
+  it('uses the fixed standard 30/40/30 split', () => {
+    expect(macroGramsFromCalories('2000', 'standard')).toEqual({
+      protein: '150',
+      carbs: '200',
+      fat: '67',
+    });
+    expect(macroSplitForProfile('standard', { protein: '', carbs: '', fat: '' })).toEqual({
+      protein: 30,
+      carbs: 40,
+      fat: 30,
+    });
+  });
+
+  it.each([
+    ['high_protein', { protein: '200', carbs: '150', fat: '67' }],
+    ['high_carb', { protein: '100', carbs: '250', fat: '67' }],
+    ['low_carb', { protein: '175', carbs: '100', fat: '100' }],
+    ['low_fat', { protein: '125', carbs: '300', fat: '33' }],
+    ['keto', { protein: '125', carbs: '50', fat: '144' }],
+  ] as const)('derives grams for %s', (profile, expected) => {
+    expect(macroGramsFromCalories('2000', profile)).toEqual(expected);
+  });
+
+  it('scales custom grams from their derived split when calories change', () => {
+    expect(macroGramsFromSplit('2000', { protein: 28, carbs: 42, fat: 30 })).toEqual({
+      protein: '140',
+      carbs: '210',
+      fat: '67',
+    });
+  });
+
+  it('keeps macros blank for none and blank calories', () => {
+    expect(macroGramsFromCalories('2000', 'none')).toEqual({ protein: '', carbs: '', fat: '' });
+    expect(macroGramsFromCalories('', 'standard')).toEqual({ protein: '', carbs: '', fat: '' });
+  });
+
+  it('derives calories and whole percentages from custom grams', () => {
+    const macros = { protein: '150', carbs: '225', fat: '70' };
+    expect(caloriesFromMacroGrams(macros)).toBe('2130');
+    expect(percentagesFromMacroGrams(macros)).toEqual({ protein: 28, carbs: 42, fat: 30 });
+  });
+
+  it('defaults legacy empty targets to standard and legacy gram targets to custom', () => {
+    const base = {
+      id: 'target',
+      calories: 2000,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      effectiveFrom: '2026-09-21',
+    };
+    expect(profileForTarget(base)).toBe('standard');
+    expect(macroInputsForTarget(base, '2000')).toEqual({
+      protein: '150',
+      carbs: '200',
+      fat: '67',
+    });
+    expect(profileForTarget({ ...base, proteinG: 150 })).toBe('custom');
+    const percentageTarget = {
+      ...base,
+      macroTargetMode: 'percentage' as const,
+      proteinPercent: 40,
+      carbsPercent: 30,
+      fatPercent: 30,
+    };
+    expect(profileForTarget(percentageTarget)).toBe('custom');
+    expect(macroInputsForTarget(percentageTarget, '8368')).toEqual({
+      protein: '200',
+      carbs: '150',
+      fat: '67',
+    });
+  });
+});

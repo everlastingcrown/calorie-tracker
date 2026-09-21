@@ -94,7 +94,7 @@ test.describe('Settings preferences', () => {
 
     const sections = [
       ['Display & food', /units and appearance/i],
-      ['Goals & targets', /daily calorie target/i],
+      ['Goals & targets', /daily calorie.*macro targets/i],
       ['Diary', /visible categories/i],
       ['Sync & backup', /file backup/i],
       ['Integrations', /health connect/i],
@@ -157,6 +157,21 @@ test.describe('Settings preferences', () => {
     const calculatorButton = page.getByRole('button', { name: /open target calorie calculator/i });
     const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
+    await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
+    for (const profile of [
+      'High carb',
+      'High protein',
+      'Low carb',
+      'Low fat',
+      'Keto',
+      'Custom',
+      'None',
+    ]) {
+      await expect(
+        page.getByRole('button', { name: 'Use ' + profile + ' macro profile' })
+      ).toBeVisible();
+    }
+
     const saveBox = await saveButton.boundingBox();
     expect(saveBox).not.toBeNull();
     for (const field of [calorieInput, proteinInput, carbsInput, fatInput]) {
@@ -168,7 +183,25 @@ test.describe('Settings preferences', () => {
     expect(calculatorBox).not.toBeNull();
     expect(saveBox!.y).toBeLessThan(calculatorBox!.y);
 
+    await page.getByRole('button', { name: 'Use None macro profile' }).click();
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveCount(0);
     await calorieInput.fill('2100');
+    await page.getByRole('button', { name: 'Use High protein macro profile' }).click();
+    await expect(proteinInput).toHaveValue('210');
+    await expect(carbsInput).toHaveValue('158');
+    await expect(fatInput).toHaveValue('70');
+    await page.getByRole('button', { name: 'Use Standard macro profile' }).click();
+    await expect(proteinInput).toHaveValue('158');
+    await expect(carbsInput).toHaveValue('210');
+    await expect(fatInput).toHaveValue('70');
+    await proteinInput.fill('150');
+    await carbsInput.fill('225');
+    await fatInput.fill('70');
+    await expect(page.getByLabel('Macro percentage split')).toContainText('28% protein');
+    await calorieInput.fill('2000');
+    await expect(proteinInput).toHaveValue('140');
+    await expect(carbsInput).toHaveValue('210');
+    await expect(fatInput).toHaveValue('67');
     await proteinInput.fill('150');
     await carbsInput.fill('225');
     await fatInput.fill('70');
@@ -181,23 +214,30 @@ test.describe('Settings preferences', () => {
         page.evaluate(() => {
           const targets = JSON.parse(
             window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
-          ) as Array<{
+          ) as {
             calories: number;
             proteinG: number | null;
             carbsG: number | null;
             fatG: number | null;
-          }>;
+            macroProfile: string;
+          }[];
           const savedTarget = targets.at(-1);
           return savedTarget
-            ? [savedTarget.calories, savedTarget.proteinG, savedTarget.carbsG, savedTarget.fatG]
+            ? [
+                savedTarget.calories,
+                savedTarget.proteinG,
+                savedTarget.carbsG,
+                savedTarget.fatG,
+                savedTarget.macroProfile,
+              ]
             : null;
         })
       )
-      .toEqual([2100, 150, 225, 70]);
+      .toEqual([2130, 150, 225, 70, 'custom']);
 
     await proteinInput.fill('160');
     await saveButton.click();
-    await expect(page.getByLabel('Protein updated')).toBeVisible();
+    await expect(page.getByLabel('Calories and protein updated')).toBeVisible();
 
     await page.reload();
     await expect(proteinInput).toHaveValue('160');
@@ -263,7 +303,7 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     page.on('dialog', async (dialog) => {

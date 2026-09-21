@@ -101,6 +101,7 @@ const fixture: ExportData = {
       calories: 1900,
       maintenanceCalories: 2400,
       macroTargetMode: 'percentage',
+      macroProfile: 'standard',
       proteinG: null,
       carbsG: null,
       fatG: null,

@@ -51,6 +51,7 @@ const validV2Backup = {
     {
       id: 'target-1',
       calories: 2000,
+      macroProfile: 'standard',
       proteinG: null,
       carbsG: null,
       fatG: null,
@@ -363,6 +364,7 @@ describe('ImportService', () => {
         target.calories,
         target.maintenanceCalories,
         'grams',
+        target.macroProfile,
         target.proteinG,
         target.carbsG,
         target.fatG,
@@ -835,6 +837,14 @@ describe('ImportService', () => {
         {
           ...validV2Backup,
           targets: [{ ...validV2Backup.targets[0], proteinG: 0 }],
+        },
+        'Invalid target',
+      ],
+      [
+        'invalid macro profile',
+        {
+          ...validV2Backup,
+          targets: [{ ...validV2Backup.targets[0], macroProfile: 'bulk' }],
         },
         'Invalid target',
       ],

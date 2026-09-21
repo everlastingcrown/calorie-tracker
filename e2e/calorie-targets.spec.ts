@@ -12,7 +12,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('500');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
     await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
 
     await page.goto('/');
@@ -100,7 +100,7 @@ test.describe('Calorie targets', () => {
 
     await page.getByRole('button', { name: /apply calculated target/i }).click();
 
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '1905'
     );
@@ -238,7 +238,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('tab', { name: /diary/i }).first().click();

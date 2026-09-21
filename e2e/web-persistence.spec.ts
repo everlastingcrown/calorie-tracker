@@ -12,7 +12,7 @@ test.describe('Web persistence', () => {
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('600');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Calories updated')).toBeVisible();
+    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
 
     await page.goto('/');
     await openQuickAddFromRadial(page);
