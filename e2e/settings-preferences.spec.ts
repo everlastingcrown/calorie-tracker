@@ -244,6 +244,57 @@ test.describe('Settings preferences', () => {
     await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
   });
 
+  test('persists bodyweight macros and keeps keto carbs fixed at 35 g', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+
+    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await page.getByRole('button', { name: 'Use Keto macro profile' }).click();
+
+    await expect(page.getByText('Carbs (g/day)')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('1.6');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('35');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveAttribute(
+      'readonly'
+    );
+    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('1.9');
+    await expect(page.getByLabel('Calculated macro grams')).toContainText(
+      '128 g protein · 35 g carbs · 152 g fat'
+    );
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as {
+            macroApproach?: string;
+            bodyWeightKg?: number;
+            macroProfile?: string;
+            carbsG?: number;
+          }[];
+          const target = targets.at(-1);
+          return target
+            ? [target.macroApproach, target.bodyWeightKg, target.macroProfile, target.carbsG]
+            : null;
+        })
+      )
+      .toEqual(['bodyweight', 80, 'keto', 35]);
+
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: /bodyweight in kilograms/i })).toHaveValue('80');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('35');
+    await expect(page.getByLabel('Calculated macro grams')).toContainText('35 g carbs');
+  });
+
   test('round-trips a kJ target and preserves an unsaved edit across a unit switch', async ({
     page,
   }) => {

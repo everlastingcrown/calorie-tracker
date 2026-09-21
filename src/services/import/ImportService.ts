@@ -522,6 +522,8 @@ function validateTarget(item: unknown): Target {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid target record');
   const t = item as Record<string, unknown>;
   const macroTargetMode = t.macroTargetMode === 'percentage' ? 'percentage' : 'grams';
+  const macroApproach = t.macroApproach === 'bodyweight' ? 'bodyweight' : 'percentage';
+  const bodyWeightKg = t.bodyWeightKg ?? null;
   const macroProfile = (t.macroProfile ?? 'standard') as MacroProfile;
   const proteinPercent = t.proteinPercent ?? null;
   const carbsPercent = t.carbsPercent ?? null;
@@ -533,6 +535,10 @@ function validateTarget(item: unknown): Target {
     (t.macroTargetMode !== undefined &&
       t.macroTargetMode !== 'grams' &&
       t.macroTargetMode !== 'percentage') ||
+    (t.macroApproach !== undefined &&
+      t.macroApproach !== 'percentage' &&
+      t.macroApproach !== 'bodyweight') ||
+    !isNullOrPositiveNumber(bodyWeightKg) ||
     !MACRO_PROFILES.includes(macroProfile) ||
     !isNullOrPositiveNumber(t.proteinG) ||
     !isNullOrPositiveNumber(t.carbsG) ||
@@ -545,6 +551,7 @@ function validateTarget(item: unknown): Target {
         ((carbsPercent as number | null) ?? 0) +
         ((fatPercent as number | null) ?? 0) !==
         100) ||
+    (macroApproach === 'bodyweight' && macroProfile !== 'none' && bodyWeightKg === null) ||
     !isIsoDate(t.effectiveFrom)
   ) {
     throw new Error(`Invalid target: ${String(t.id ?? '?')}`);
@@ -553,6 +560,8 @@ function validateTarget(item: unknown): Target {
     id: t.id,
     calories: t.calories,
     macroTargetMode,
+    macroApproach,
+    bodyWeightKg: bodyWeightKg as number | null,
     macroProfile,
     proteinG: t.proteinG,
     carbsG: t.carbsG,

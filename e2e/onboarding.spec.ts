@@ -36,6 +36,12 @@ test.describe('First-run onboarding', () => {
     });
     await input.fill('1800');
     await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
+    await expect(
+      page.getByRole('button', { name: 'Use Percentage of calories macro approach' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' })
+    ).toBeVisible();
     await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('135');
     await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('180');
     await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('60');

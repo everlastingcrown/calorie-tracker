@@ -114,6 +114,7 @@ export interface DailyBurnTotal {
 }
 
 export type MacroTargetMode = 'grams' | 'percentage';
+export type MacroApproach = 'percentage' | 'bodyweight';
 
 export type MacroProfile =
   | 'standard'
@@ -131,6 +132,8 @@ export interface Target {
   /** Estimated maintenance calories before any weight-goal adjustment. */
   maintenanceCalories?: number | null;
   macroTargetMode?: MacroTargetMode;
+  macroApproach?: MacroApproach;
+  bodyWeightKg?: number | null;
 
   macroProfile?: MacroProfile;
   proteinG: number | null;
