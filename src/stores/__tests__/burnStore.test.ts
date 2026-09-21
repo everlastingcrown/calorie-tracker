@@ -5,6 +5,7 @@ const mockBurnRepository = {
   create: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),
+  deleteDailyHealthEntriesByDateExcept: jest.fn(() => false),
   clearDeletedHealthEntry: jest.fn(),
   findAll: jest.fn(),
   findDailyCaloriesByDateRange: jest.fn(),
@@ -272,6 +273,77 @@ describe('burnStore', () => {
       sourceType: 'synced_total_calories',
     });
     expect(useBurnStore.getState().entries).toHaveLength(1);
+  });
+
+  it('replaces the previous Health Connect source without duplicating the day', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+    const manual = entry('burn-manual');
+    useBurnStore.getState().addEntry(manual);
+
+    useBurnStore.getState().importHealthReadings('2026-04-14', [
+      {
+        type: 'active_calories',
+        value: 120,
+        date: '2026-04-14',
+        source: 'Google Fit via Health Connect',
+      },
+    ]);
+    useBurnStore.getState().importHealthReadings('2026-04-14', [
+      {
+        type: 'active_calories',
+        value: 225,
+        date: '2026-04-14',
+        source: 'Fitbit via Health Connect',
+      },
+    ]);
+
+    expect(useBurnStore.getState().entries).toMatchObject([
+      { id: 'burn-manual' },
+      {
+        id: 'health-fitbit-via-health-connect-2026-04-14',
+        sourceName: 'Fitbit via Health Connect',
+        caloriesBurned: 225,
+      },
+    ]);
+
+    useBurnStore.getState().importHealthReadings('2026-04-14', [
+      {
+        type: 'active_calories',
+        value: 135,
+        date: '2026-04-14',
+        source: 'Google Fit via Health Connect',
+      },
+    ]);
+
+    expect(useBurnStore.getState().entries).toMatchObject([
+      { id: 'burn-manual' },
+      {
+        id: 'health-google-fit-via-health-connect-2026-04-14',
+        sourceName: 'Google Fit via Health Connect',
+        caloriesBurned: 135,
+      },
+    ]);
+  });
+
+  it('removes the previous source when the selected source has no calories for the day', () => {
+    const { useBurnStore, clearWebBurnEntriesForTests } = loadBurnModules('web');
+    clearWebBurnEntriesForTests();
+    useBurnStore.getState().loadEntriesForDate('2026-04-14');
+
+    useBurnStore.getState().importHealthReadings('2026-04-14', [
+      {
+        type: 'active_calories',
+        value: 120,
+        date: '2026-04-14',
+        source: 'Google Fit via Health Connect',
+      },
+    ]);
+    mockBurnRepository.deleteDailyHealthEntriesByDateExcept.mockReturnValueOnce(true);
+
+    expect(useBurnStore.getState().importHealthReadings('2026-04-14', [])).toBeNull();
+    expect(useBurnStore.getState().entries).toEqual([]);
   });
 
   it('prefers total health calories over active calories for the same import', () => {

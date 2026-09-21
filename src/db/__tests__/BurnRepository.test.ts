@@ -38,6 +38,7 @@ describe('BurnRepository', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (mockDb.runSync as jest.Mock).mockReturnValue({ changes: 0 });
     repo = new BurnRepository(mockDb);
   });
 
@@ -200,6 +201,26 @@ describe('BurnRepository', () => {
       expect.stringContaining('DELETE FROM burn_entries'),
       [mockEntry.id]
     );
+  });
+
+  it('deletes other daily health sources without touching the replacement', () => {
+    repo.deleteDailyHealthEntriesByDateExcept(
+      '2026-04-08',
+      'health-fitbit-via-health-connect-2026-04-08'
+    );
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining("AND id LIKE 'health-%'"), [
+      '2026-04-08',
+      'health-fitbit-via-health-connect-2026-04-08',
+    ]);
+  });
+
+  it('deletes all daily health sources when the replacement is empty', () => {
+    repo.deleteDailyHealthEntriesByDateExcept('2026-04-08', null);
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.not.stringContaining('AND id <> ?'), [
+      '2026-04-08',
+    ]);
   });
 
   it('stores and clears deleted health burn entry tombstones', () => {

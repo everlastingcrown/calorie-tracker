@@ -54,6 +54,22 @@ export function removeWebBurnEntry(id: string): void {
   writeWebStorageArray(STORAGE_KEY, webBurnEntries);
 }
 
+export function removeWebDailyHealthBurnEntriesByDateExcept(
+  date: string,
+  replacementId: string | null
+): boolean {
+  const previousCount = webBurnEntries.length;
+  webBurnEntries = webBurnEntries.filter(
+    (entry) =>
+      entry.date !== date ||
+      !entry.id.startsWith('health-') ||
+      entry.sourceType?.startsWith('synced_') !== true ||
+      entry.id === replacementId
+  );
+  writeWebStorageArray(STORAGE_KEY, webBurnEntries);
+  return webBurnEntries.length !== previousCount;
+}
+
 export function markWebHealthBurnEntryDeleted(id: string): void {
   deletedHealthBurnEntryIds = new Set([...deletedHealthBurnEntryIds, id]);
   writeWebStorageArray(

@@ -14,6 +14,7 @@ import {
   isWebHealthBurnEntryDeleted,
   markWebHealthBurnEntryDeleted,
   removeWebBurnEntry,
+  removeWebDailyHealthBurnEntriesByDateExcept,
   updateWebBurnEntry,
 } from '@/stores/webBurnEntries';
 import {
@@ -83,6 +84,7 @@ export interface BurnEntryStorage {
   findByDateRange(startDate: string, endDate: string): BurnEntry[];
   findDailyCaloriesByDateRange(startDate: string, endDate: string, today: string): DailyBurnTotal[];
   delete(id: string): void;
+  deleteDailyHealthEntriesByDateExcept(date: string, replacementId: string | null): boolean;
   markHealthEntryDeleted(id: string, deletedAt: string): void;
   clearDeletedHealthEntry(id: string): void;
   isHealthEntryDeleted(id: string): boolean;
@@ -278,6 +280,10 @@ class WebBurnEntryStorage implements BurnEntryStorage {
     removeWebBurnEntry(id);
   }
 
+  deleteDailyHealthEntriesByDateExcept(date: string, replacementId: string | null): boolean {
+    return removeWebDailyHealthBurnEntriesByDateExcept(date, replacementId);
+  }
+
   markHealthEntryDeleted(id: string): void {
     markWebHealthBurnEntryDeleted(id);
   }
@@ -382,6 +388,10 @@ class NativeBurnEntryStorage implements BurnEntryStorage {
 
   delete(id: string): void {
     this.repository().delete(id);
+  }
+
+  deleteDailyHealthEntriesByDateExcept(date: string, replacementId: string | null): boolean {
+    return this.repository().deleteDailyHealthEntriesByDateExcept(date, replacementId);
   }
 
   markHealthEntryDeleted(id: string, deletedAt: string): void {
