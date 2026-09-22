@@ -80,6 +80,22 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByRole('tab')).toHaveCount(3);
   });
 
+  test('derives the calorie target from bodyweight g/kg macros', async ({ page }) => {
+    await reachTarget(page);
+    const calorieInput = page.getByRole('textbox', {
+      name: /onboarding daily calorie target input/i,
+    });
+
+    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(calorieInput).toHaveValue('2400');
+
+    await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
+    await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
+    await page.getByRole('textbox', { name: /fat target input/i }).fill('0.8');
+    await expect(calorieInput).toHaveValue('2496');
+  });
+
   test('defaults the branded database country and allows changing it', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(

@@ -256,7 +256,20 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '2400'
+    );
+    await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
+    await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
+    await page.getByRole('textbox', { name: /fat target input/i }).fill('0.8');
+    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '2496'
+    );
     await page.getByRole('button', { name: 'Use Keto macro profile' }).click();
+
+    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '2020'
+    );
 
     await expect(page.getByText('Carbs (g/day)')).toBeVisible();
     await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('1.6');
