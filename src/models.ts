@@ -65,5 +65,6 @@ export const UserProfileSchema = z.object({
   id: z.string().uuid(),
   preferredUnits: z.enum(['metric', 'imperial']),
   dietaryPreferences: z.array(z.string()).optional(),
+  bodyWeightKg: z.number().positive().nullable().optional(),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;

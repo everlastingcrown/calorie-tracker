@@ -7,6 +7,7 @@ const mockDiaryState = {
 const mockBurnState = { refreshAfterExternalMutation: jest.fn() };
 const mockTargetState = { loadCurrentTarget: jest.fn() };
 const mockPreferenceState = { loadPreferences: jest.fn() };
+const mockProfileState = { loadProfile: jest.fn() };
 const mockFavoriteState = { favoriteFoodIds: ['favorite-food'], loadFavorites: jest.fn() };
 const mockMealState = {
   comboItems: [{ foodId: 'meal-food' }],
@@ -36,6 +37,10 @@ jest.mock('../targetsStore', () => ({
 jest.mock('../preferencesStore', () => ({
   usePreferencesStore: { getState: () => mockPreferenceState },
 }));
+jest.mock('../userProfileStore', () => ({
+  useUserProfileStore: { getState: () => mockProfileState },
+}));
+
 jest.mock('../favoriteFoodStore', () => ({
   useFavoriteFoodStore: { getState: () => mockFavoriteState },
 }));
@@ -72,6 +77,7 @@ describe('refreshStoresAfterRestore', () => {
     expect(useTargetsStore.setState).toHaveBeenCalledWith({ targetCache: {} });
     expect(mockTargetState.loadCurrentTarget).toHaveBeenCalledWith('2026-04-14');
     expect(mockPreferenceState.loadPreferences).toHaveBeenCalledTimes(1);
+    expect(mockProfileState.loadProfile).toHaveBeenCalledTimes(1);
     expect(mockFavoriteState.loadFavorites).toHaveBeenCalledTimes(1);
     expect(mockMealState.loadCombos).toHaveBeenCalledTimes(1);
     expect(useFoodStore.setState).toHaveBeenCalledWith({ foods: [], allFoods: [] });

@@ -535,6 +535,9 @@ function validateTarget(item: unknown): Target {
   const macroApproach = t.macroApproach === 'bodyweight' ? 'bodyweight' : 'percentage';
   const bodyWeightKg = t.bodyWeightKg ?? null;
   const macroProfile = (t.macroProfile ?? 'standard') as MacroProfile;
+  const proteinGPerKg = t.proteinGPerKg ?? null;
+  const carbsGPerKg = t.carbsGPerKg ?? null;
+  const fatGPerKg = t.fatGPerKg ?? null;
   const proteinPercent = t.proteinPercent ?? null;
   const carbsPercent = t.carbsPercent ?? null;
   const fatPercent = t.fatPercent ?? null;
@@ -549,6 +552,9 @@ function validateTarget(item: unknown): Target {
       t.macroApproach !== 'percentage' &&
       t.macroApproach !== 'bodyweight') ||
     !isNullOrPositiveNumber(bodyWeightKg) ||
+    !isNullOrPositiveNumber(proteinGPerKg) ||
+    !isNullOrPositiveNumber(carbsGPerKg) ||
+    !isNullOrPositiveNumber(fatGPerKg) ||
     !MACRO_PROFILES.includes(macroProfile) ||
     !isNullOrPositiveNumber(t.proteinG) ||
     !isNullOrPositiveNumber(t.carbsG) ||
@@ -572,6 +578,9 @@ function validateTarget(item: unknown): Target {
     macroTargetMode,
     macroApproach,
     bodyWeightKg: bodyWeightKg as number | null,
+    proteinGPerKg: proteinGPerKg as number | null,
+    carbsGPerKg: carbsGPerKg as number | null,
+    fatGPerKg: fatGPerKg as number | null,
     macroProfile,
     proteinG: t.proteinG,
     carbsG: t.carbsG,
@@ -591,6 +600,7 @@ function validateUserProfile(item: unknown): UserProfile {
     !isString(p.id) ||
     !UNIT_TYPES.includes(p.preferredUnits as UserProfile['preferredUnits']) ||
     !isStringArray(p.dietaryPreferences) ||
+    (p.bodyWeightKg !== undefined && !isNullOrPositiveNumber(p.bodyWeightKg)) ||
     !isIsoTimestamp(p.createdAt) ||
     !isIsoTimestamp(p.updatedAt)
   ) {
@@ -600,6 +610,7 @@ function validateUserProfile(item: unknown): UserProfile {
     id: p.id,
     preferredUnits: p.preferredUnits as UserProfile['preferredUnits'],
     dietaryPreferences: p.dietaryPreferences,
+    bodyWeightKg: (p.bodyWeightKg as number | null | undefined) ?? null,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

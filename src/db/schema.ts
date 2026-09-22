@@ -140,6 +140,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       macro_profile TEXT NOT NULL DEFAULT 'standard',
       macro_approach TEXT NOT NULL DEFAULT 'percentage',
       body_weight_kg REAL,
+      protein_g_per_kg REAL,
+      carbs_g_per_kg REAL,
+      fat_g_per_kg REAL,
       protein_g REAL,
       carbs_g REAL,
       fat_g REAL,
@@ -170,6 +173,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       id TEXT PRIMARY KEY NOT NULL,
       preferred_units TEXT NOT NULL DEFAULT 'metric',
       dietary_preferences TEXT NOT NULL DEFAULT '[]',
+      body_weight_kg REAL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -305,6 +309,19 @@ export function initialiseSchema(db: SQLiteDatabase): void {
     }
     if (!targetColumns.some((column) => column.name === 'body_weight_kg')) {
       db.runSync('ALTER TABLE targets ADD COLUMN body_weight_kg REAL');
+    }
+    if (!targetColumns.some((column) => column.name === 'protein_g_per_kg')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN protein_g_per_kg REAL');
+    }
+    if (!targetColumns.some((column) => column.name === 'carbs_g_per_kg')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN carbs_g_per_kg REAL');
+    }
+    if (!targetColumns.some((column) => column.name === 'fat_g_per_kg')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN fat_g_per_kg REAL');
+    }
+    const profileColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(user_profiles)');
+    if (!profileColumns.some((column) => column.name === 'body_weight_kg')) {
+      db.runSync('ALTER TABLE user_profiles ADD COLUMN body_weight_kg REAL');
     }
     db.runSync('DELETE FROM schema_migrations');
     db.runSync(

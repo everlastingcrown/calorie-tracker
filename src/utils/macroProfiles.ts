@@ -106,6 +106,13 @@ export function bodyweightInputsForTarget(target: Target | null): MacroInputs {
   if (!target) return bodyweightInputsForProfile('standard');
   const profile = profileForTarget(target);
   if (profile !== 'custom') return bodyweightInputsForProfile(profile);
+  if (target.proteinGPerKg != null || target.carbsGPerKg != null || target.fatGPerKg != null) {
+    return {
+      protein: target.proteinGPerKg?.toString() ?? '',
+      carbs: target.carbsGPerKg?.toString() ?? '',
+      fat: target.fatGPerKg?.toString() ?? '',
+    };
+  }
   if (!target.bodyWeightKg) return { ...EMPTY_MACROS };
   return {
     protein: target.proteinG ? roundedMacro(target.proteinG / target.bodyWeightKg) : '',

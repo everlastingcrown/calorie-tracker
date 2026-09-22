@@ -36,6 +36,7 @@ import {
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { useUserProfileStore } from '@/stores/userProfileStore';
 import {
   formatInstallProgressDetail,
   formatInstallProgressLabel,
@@ -119,13 +120,26 @@ export default function SetupScreen() {
   const completeOnboarding = useOnboardingStore((state) => state.completeOnboarding);
   const saveTarget = useTargetsStore((state) => state.saveTarget);
   const preferences = usePreferencesStore((state) => state.preferences);
+  const profileBodyWeightKg = useUserProfileStore((state) => state.profile?.bodyWeightKg ?? null);
+  const loadProfile = useUserProfileStore((state) => state.loadProfile);
+  const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
   const setCountryCodePreference = usePreferencesStore((state) => state.setCountryCodePreference);
   const [step, setStep] = useState(1);
   const targetEditor = useMacroTargetEditor(
     formatEnergyInputValue(2000, preferences.units),
     null,
     (value) => String(preferredEnergyInputToKcal(Number(value), preferences.units)),
-    (value) => formatEnergyInputValue(Number(value), preferences.units)
+    (value) => formatEnergyInputValue(Number(value), preferences.units),
+    undefined,
+    profileBodyWeightKg,
+    (value) => {
+      const parsed = Number(value.trim());
+      if (!value.trim()) {
+        setProfileBodyWeightKg(null, preferences.measurementSystem);
+      } else if (Number.isFinite(parsed) && parsed > 0) {
+        setProfileBodyWeightKg(parsed, preferences.measurementSystem);
+      }
+    }
   );
   const [target, setTarget] = useState<Target | null>(null);
   const [calculatorExpanded, setCalculatorExpanded] = useState(false);
@@ -180,6 +194,18 @@ export default function SetupScreen() {
         formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units),
         formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)
       );
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  useEffect(() => {
+    if (profileBodyWeightKg != null && targetEditor.bodyWeight !== String(profileBodyWeightKg)) {
+      targetEditor.syncBodyWeight(String(profileBodyWeightKg));
+    }
+    // Synchronize only when the persisted profile value changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileBodyWeightKg]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -276,6 +302,18 @@ export default function SetupScreen() {
       macroTargetMode: 'grams',
       macroApproach: targetEditor.approach,
       bodyWeightKg,
+      proteinGPerKg:
+        targetEditor.approach === 'bodyweight' && targetEditor.profile === 'custom'
+          ? Number(targetEditor.bodyweightMacros.protein) || null
+          : null,
+      carbsGPerKg:
+        targetEditor.approach === 'bodyweight' && targetEditor.profile === 'custom'
+          ? Number(targetEditor.bodyweightMacros.carbs) || null
+          : null,
+      fatGPerKg:
+        targetEditor.approach === 'bodyweight' && targetEditor.profile === 'custom'
+          ? Number(targetEditor.bodyweightMacros.fat) || null
+          : null,
       macroProfile: targetEditor.profile,
       proteinG:
         targetEditor.profile === 'none' ? null : Number(targetEditor.macros.protein) || null,

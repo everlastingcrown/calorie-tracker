@@ -7,6 +7,7 @@ import { useFoodStore } from './foodStore';
 import { useMealComboStore } from './mealComboStore';
 import { usePreferencesStore } from './preferencesStore';
 import { useTargetsStore } from './targetsStore';
+import { useUserProfileStore } from './userProfileStore';
 
 /** Reconcile repository-backed stores after an import writes outside their mutation actions. */
 export function refreshStoresAfterRestore(): void {
@@ -16,6 +17,7 @@ export function refreshStoresAfterRestore(): void {
   useTargetsStore.setState({ targetCache: {} });
   useTargetsStore.getState().loadCurrentTarget(localDateString());
   usePreferencesStore.getState().loadPreferences();
+  useUserProfileStore.getState().loadProfile();
   useFavoriteFoodStore.getState().loadFavorites();
   useMealComboStore.getState().loadCombos();
 

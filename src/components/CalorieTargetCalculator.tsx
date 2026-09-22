@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { formatEnergy, formatSignedEnergy, usePreferencesStore } from '@/stores/preferencesStore';
+import { useUserProfileStore } from '@/stores/userProfileStore';
 import {
   createEmptyCalorieTargetCalculatorDraft,
   useCalorieTargetCalculatorStore,
@@ -82,6 +83,10 @@ export function CalorieTargetCalculator({
   const preferences = usePreferencesStore((state) => state.preferences);
   const usesMetricBodyUnits = preferences.measurementSystem === 'metric';
   const measurementSystem = preferences.measurementSystem;
+  const profileBodyWeightKg = useUserProfileStore((state) => state.profile?.bodyWeightKg ?? null);
+  const loadProfile = useUserProfileStore((state) => state.loadProfile);
+  const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
+  const draftHydrated = useCalorieTargetCalculatorStore((state) => state.hydrated);
   const storedDraft = useCalorieTargetCalculatorStore((state) => state.draft);
   const loadDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
   const saveDraft = useCalorieTargetCalculatorStore((state) => state.saveDraft);
@@ -96,7 +101,18 @@ export function CalorieTargetCalculator({
 
   useEffect(() => {
     loadDraft();
-  }, [loadDraft]);
+    loadProfile();
+  }, [loadDraft, loadProfile]);
+
+  useEffect(() => {
+    if (!draftHydrated || profileBodyWeightKg == null) return;
+    const profileWeight = usesMetricBodyUnits
+      ? String(profileBodyWeightKg)
+      : String(Number((profileBodyWeightKg * 2.2046226218).toFixed(2)));
+    if (measurements.weight === profileWeight) return;
+    const system = usesMetricBodyUnits ? 'metric' : 'imperial';
+    saveDraft({ ...draft, [system]: { ...measurements, weight: profileWeight } });
+  }, [draft, draftHydrated, measurements, profileBodyWeightKg, saveDraft, usesMetricBodyUnits]);
 
   const inputStyle = {
     color: isDark ? '#f9fafb' : '#111827',
@@ -119,6 +135,13 @@ export function CalorieTargetCalculator({
   function updateInput(field: keyof CalculatorMeasurementDraft, value: string) {
     const system = usesMetricBodyUnits ? 'metric' : 'imperial';
     updateDraft({ ...draft, [system]: { ...measurements, [field]: value } });
+    if (field !== 'weight') return;
+    const parsed = parsePositiveNumber(value);
+    if (!value.trim()) {
+      setProfileBodyWeightKg(null, measurementSystem);
+    } else if (parsed) {
+      setProfileBodyWeightKg(usesMetricBodyUnits ? parsed : poundsToKg(parsed), measurementSystem);
+    }
   }
 
   function updateCommonInput<Field extends 'age' | 'sex' | 'activity' | 'goal'>(

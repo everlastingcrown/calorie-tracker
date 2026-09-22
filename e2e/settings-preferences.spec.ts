@@ -282,12 +282,29 @@ test.describe('Settings preferences', () => {
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '2400'
     );
-    await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
-    await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
-    await page.getByRole('textbox', { name: /fat target input/i }).fill('0.8');
-    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
-      '2496'
-    );
+    await page.getByRole('textbox', { name: /protein target input/i }).fill('2.225');
+    await page.getByRole('textbox', { name: /carbs target input/i }).fill('3.125');
+    await page.getByRole('textbox', { name: /fat target input/i }).fill('0.875');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: /bodyweight in kilograms/i })).toHaveValue('80');
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('2.225');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('3.125');
+    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('0.875');
+
+    await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
+    const calculatorWeight = page.getByRole('textbox', {
+      name: /calculator current weight input/i,
+    });
+    await expect(calculatorWeight).toHaveValue('80');
+    await calculatorWeight.fill('82');
+    await expect(page.getByRole('textbox', { name: /bodyweight in kilograms/i })).toHaveValue('82');
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(calculatorWeight).toHaveValue('80');
+    await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+
     await page.getByRole('button', { name: 'Use Keto macro profile' }).click();
 
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(

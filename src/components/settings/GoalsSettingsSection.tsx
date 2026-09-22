@@ -12,6 +12,7 @@ import {
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { useUserProfileStore } from '@/stores/userProfileStore';
 import type { Target } from '@/types';
 import {
   CALORIE_TARGET_GUARDRAILS,
@@ -56,6 +57,9 @@ export function GoalsSettingsSection({
   const currentTarget = useTargetsStore((state) => state.currentTarget);
   const loadCurrentTarget = useTargetsStore((state) => state.loadCurrentTarget);
   const saveTarget = useTargetsStore((state) => state.saveTarget);
+  const profileBodyWeightKg = useUserProfileStore((state) => state.profile?.bodyWeightKg ?? null);
+  const loadProfile = useUserProfileStore((state) => state.loadProfile);
+  const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
   const targetInputDraft = useTargetsStore((state) => state.targetInputDraft);
   const setTargetInputDraft = useTargetsStore((state) => state.setTargetInputDraft);
   const clearTargetInputDraft = useTargetsStore((state) => state.clearTargetInputDraft);
@@ -64,7 +68,16 @@ export function GoalsSettingsSection({
     null,
     (value) => String(preferredEnergyInputToKcal(Number(value), preferences.units)),
     (value) => formatEnergyInputValue(Number(value), preferences.units),
-    (value) => setTargetInputDraft({ value, units: preferences.units })
+    (value) => setTargetInputDraft({ value, units: preferences.units }),
+    profileBodyWeightKg,
+    (value) => {
+      const parsed = Number(value.trim());
+      if (!value.trim()) {
+        setProfileBodyWeightKg(null, preferences.measurementSystem);
+      } else if (Number.isFinite(parsed) && parsed > 0) {
+        setProfileBodyWeightKg(parsed, preferences.measurementSystem);
+      }
+    }
   );
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
@@ -80,17 +93,33 @@ export function GoalsSettingsSection({
 
   useEffect(() => {
     loadCurrentTarget(localDateString());
-  }, [loadCurrentTarget]);
+    loadProfile();
+  }, [loadCurrentTarget, loadProfile]);
 
   useEffect(() => {
     if (!currentTarget) return;
+    if (profileBodyWeightKg == null && currentTarget.bodyWeightKg != null) {
+      setProfileBodyWeightKg(currentTarget.bodyWeightKg, preferences.measurementSystem);
+    }
     const displayValue = targetInputDraft
       ? convertEnergyInputValue(targetInputDraft.value, targetInputDraft.units, preferences.units)
       : formatEnergyInputValue(currentTarget.calories, preferences.units);
-    editor.reset(displayValue, currentTarget);
+    editor.reset(displayValue, currentTarget, profileBodyWeightKg);
     // Reset only when persisted data or display units change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTarget, preferences.units]);
+
+  useEffect(() => {
+    if (
+      profileBodyWeightKg == null ||
+      editor.bodyWeight === String(profileBodyWeightKg) ||
+      currentTarget?.bodyWeightKg === profileBodyWeightKg
+    )
+      return;
+    editor.syncBodyWeight(String(profileBodyWeightKg));
+    // Synchronize only when bodyweight changes outside this editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileBodyWeightKg]);
 
   function targetFromEditor(calorieOverride?: number): Target | null {
     const calories =
@@ -131,6 +160,18 @@ export function GoalsSettingsSection({
       macroTargetMode: 'grams',
       macroApproach: editor.approach,
       bodyWeightKg,
+      proteinGPerKg:
+        editor.approach === 'bodyweight' && editor.profile === 'custom'
+          ? (optionalPositive(editor.bodyweightMacros.protein) ?? null)
+          : null,
+      carbsGPerKg:
+        editor.approach === 'bodyweight' && editor.profile === 'custom'
+          ? (optionalPositive(editor.bodyweightMacros.carbs) ?? null)
+          : null,
+      fatGPerKg:
+        editor.approach === 'bodyweight' && editor.profile === 'custom'
+          ? (optionalPositive(editor.bodyweightMacros.fat) ?? null)
+          : null,
       macroProfile: editor.profile,
       proteinG,
       carbsG,

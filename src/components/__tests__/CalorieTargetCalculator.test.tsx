@@ -7,6 +7,8 @@ import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 const mockLoadDraft = jest.fn();
 const mockSaveDraft = jest.fn();
 const mockAcceptDisclaimer = jest.fn();
+const mockLoadProfile = jest.fn();
+const mockSetProfileBodyWeightKg = jest.fn();
 let mockDraft: CalorieTargetCalculatorDraft = mockCreateDraft();
 let mockResult: TargetCalculatorResult | null = null;
 let mockMeasurementSystem: 'metric' | 'imperial' = 'metric';
@@ -35,11 +37,21 @@ jest.mock('@/stores/preferencesStore', () => ({
     selector({ preferences: { measurementSystem: mockMeasurementSystem, units: mockUnits } }),
 }));
 
+jest.mock('@/stores/userProfileStore', () => ({
+  useUserProfileStore: (selector: (state: unknown) => unknown) =>
+    selector({
+      profile: { bodyWeightKg: null },
+      loadProfile: mockLoadProfile,
+      setBodyWeightKg: mockSetProfileBodyWeightKg,
+    }),
+}));
+
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
   createEmptyCalorieTargetCalculatorDraft: () => mockCreateDraft(),
   useCalorieTargetCalculatorStore: (selector: (state: unknown) => unknown) =>
     selector({
       draft: mockDraft,
+      hydrated: true,
       loadDraft: mockLoadDraft,
       saveDraft: mockSaveDraft,
       disclaimerAccepted: false,

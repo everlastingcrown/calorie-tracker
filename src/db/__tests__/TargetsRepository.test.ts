@@ -33,6 +33,9 @@ function createTargetsDb() {
     protein_percent: number | null;
     macro_approach: string;
     body_weight_kg: number | null;
+    protein_g_per_kg: number | null;
+    carbs_g_per_kg: number | null;
+    fat_g_per_kg: number | null;
     carbs_percent: number | null;
     fat_percent: number | null;
     effective_from: string;
@@ -53,13 +56,16 @@ function createTargetsDb() {
         macro_profile: params[4] as string,
         macro_approach: params[5] as string,
         body_weight_kg: params[6] as number | null,
-        protein_g: params[7] as number | null,
-        carbs_g: params[8] as number | null,
-        fat_g: params[9] as number | null,
-        protein_percent: params[10] as number | null,
-        carbs_percent: params[11] as number | null,
-        fat_percent: params[12] as number | null,
-        effective_from: params[13] as string,
+        protein_g_per_kg: params[7] as number | null,
+        carbs_g_per_kg: params[8] as number | null,
+        fat_g_per_kg: params[9] as number | null,
+        protein_g: params[10] as number | null,
+        carbs_g: params[11] as number | null,
+        fat_g: params[12] as number | null,
+        protein_percent: params[13] as number | null,
+        carbs_percent: params[14] as number | null,
+        fat_percent: params[15] as number | null,
+        effective_from: params[16] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -103,6 +109,9 @@ describe('TargetsRepository', () => {
         'standard',
         'percentage',
         null,
+        null,
+        null,
+        null,
         mockTarget.proteinG,
         mockTarget.carbsG,
         mockTarget.fatG,
@@ -138,6 +147,9 @@ describe('TargetsRepository', () => {
         null,
         null,
         null,
+        null,
+        null,
+        null,
         30,
         40,
         30,
@@ -155,6 +167,9 @@ describe('TargetsRepository', () => {
         macro_target_mode: 'grams',
         macro_approach: 'percentage',
         body_weight_kg: null,
+        protein_g_per_kg: null,
+        carbs_g_per_kg: null,
+        fat_g_per_kg: null,
         macro_profile: 'standard',
         protein_g: mockTarget.proteinG,
         carbs_g: mockTarget.carbsG,
@@ -171,6 +186,9 @@ describe('TargetsRepository', () => {
         macroProfile: 'standard',
         macroApproach: 'percentage',
         bodyWeightKg: null,
+        proteinGPerKg: null,
+        carbsGPerKg: null,
+        fatGPerKg: null,
         proteinPercent: null,
         carbsPercent: null,
         fatPercent: null,
@@ -195,6 +213,9 @@ describe('TargetsRepository', () => {
         macroProfile: 'standard',
         macroApproach: 'percentage',
         bodyWeightKg: null,
+        proteinGPerKg: null,
+        carbsGPerKg: null,
+        fatGPerKg: null,
         proteinPercent: null,
         carbsPercent: null,
         fatPercent: null,
