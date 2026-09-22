@@ -113,6 +113,29 @@ test.describe('Settings preferences', () => {
     await expect(page.getByRole('textbox')).toHaveCount(0);
   });
 
+  test('disables saving calorie targets outside the healthy range', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+
+    const input = page.getByRole('textbox', { name: /daily calorie target input/i });
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    for (const invalidTarget of ['', 'not-a-number', '0', '-1', '999', '10001']) {
+      await input.fill(invalidTarget);
+      await expect(page.getByTestId('calorie-target-validation-error')).toContainText(
+        '1000 kcal to 10000 kcal'
+      );
+      await expect(saveButton).toBeDisabled();
+    }
+
+    await input.fill('10000');
+    await expect(page.getByTestId('calorie-target-validation-error')).toHaveCount(0);
+    await expect(saveButton).toBeEnabled();
+  });
+
   test('saves calorie and macro goals together from the bottom of the Goals card', async ({
     page,
   }) => {

@@ -20,7 +20,8 @@ const en = {
   calculatorPrivacy: 'Uses Mifflin-St Jeor. Nothing entered here leaves this device.',
   calculatorResultHint: 'Applied above. You can edit the daily target before continuing.',
   invalidTargetTitle: 'Invalid value',
-  invalidTargetBody: 'Enter a daily calorie target greater than 0.',
+  invalidTargetBody: (minimum: string, maximum: string) =>
+    `Enter a daily calorie target from ${minimum} to ${maximum}.`,
   continue: 'Continue',
   skipForNow: 'Skip for now',
   targetSkipHint: 'You can set this later in Settings → Goals & targets.',

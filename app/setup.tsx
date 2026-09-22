@@ -30,6 +30,7 @@ import { useFoodStore } from '@/stores/foodStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import {
   energyUnitLabel,
+  formatEnergy,
   formatEnergyInputValue,
   preferredEnergyInputToKcal,
   usePreferencesStore,
@@ -44,7 +45,11 @@ import {
 } from '@/utils/brandedFoodDatabaseProgress';
 import { localDateString } from '@/utils/date';
 import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
-import type { TargetCalculatorResult } from '@/utils/calorieTargets';
+import {
+  CALORIE_TARGET_GUARDRAILS,
+  isCalorieTargetInRange,
+  type TargetCalculatorResult,
+} from '@/utils/calorieTargets';
 import type { Target } from '@/types';
 
 const STEP_COUNT = 5;
@@ -163,6 +168,18 @@ export default function SetupScreen() {
   const installLabel = formatInstallProgressLabel(installProgress);
   const installDetail = formatInstallProgressDetail(installProgress);
   const showSlowInstallMessage = useSlowInstallMessage(installingDatabase, installProgress?.stage);
+  const parsedTargetCalories = preferredEnergyInputToKcal(
+    Number(targetEditor.calories.trim()),
+    preferences.units
+  );
+  const targetIsValid =
+    targetEditor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
+  const targetValidationMessage = targetIsValid
+    ? null
+    : strings.invalidTargetBody(
+        formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units),
+        formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)
+      );
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -233,8 +250,11 @@ export default function SetupScreen() {
     const calories = Math.round(
       preferredEnergyInputToKcal(Number(targetEditor.calories.trim()), preferences.units)
     );
-    if (!Number.isFinite(calories) || calories <= 0) {
-      Alert.alert(strings.invalidTargetTitle, strings.invalidTargetBody);
+    if (!isCalorieTargetInRange(calories)) {
+      Alert.alert(
+        strings.invalidTargetTitle,
+        targetValidationMessage ?? 'Enter a valid calorie target.'
+      );
       return;
     }
     const bodyWeightKg =
@@ -426,6 +446,7 @@ export default function SetupScreen() {
                 inputStyle={inputStyle}
                 labelColor={labelColor}
                 mutedColor={mutedColor}
+                calorieValidationMessage={targetValidationMessage}
               />
               <Pressable
                 onPress={() => setCalculatorExpanded((value) => !value)}
@@ -463,7 +484,11 @@ export default function SetupScreen() {
                 </View>
               ) : null}
             </View>
-            <PrimaryButton label={strings.continue} onPress={continueFromTarget} />
+            <PrimaryButton
+              label={strings.continue}
+              onPress={continueFromTarget}
+              disabled={!targetIsValid}
+            />
             <SkipButton
               onPress={() => {
                 setTarget(null);

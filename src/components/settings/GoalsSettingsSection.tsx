@@ -6,13 +6,18 @@ import { useMacroTargetEditor } from '@/hooks/useMacroTargetEditor';
 import {
   convertEnergyInputValue,
   energyUnitLabel,
+  formatEnergy,
   formatEnergyInputValue,
   preferredEnergyInputToKcal,
   usePreferencesStore,
 } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import type { Target } from '@/types';
-import type { TargetCalculatorResult } from '@/utils/calorieTargets';
+import {
+  CALORIE_TARGET_GUARDRAILS,
+  isCalorieTargetInRange,
+  type TargetCalculatorResult,
+} from '@/utils/calorieTargets';
 import { localDateString } from '@/utils/date';
 import { macroGramsFromSplit } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
@@ -63,6 +68,15 @@ export function GoalsSettingsSection({
   );
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
+  const parsedTargetCalories = preferredEnergyInputToKcal(
+    Number(editor.calories.trim()),
+    preferences.units
+  );
+  const targetIsValid =
+    editor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
+  const targetValidationMessage = targetIsValid
+    ? null
+    : `Enter a daily calorie target from ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}.`;
 
   useEffect(() => {
     loadCurrentTarget(localDateString());
@@ -82,8 +96,8 @@ export function GoalsSettingsSection({
     const calories =
       calorieOverride ??
       Math.round(preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units));
-    if (!Number.isFinite(calories) || calories <= 0) {
-      Alert.alert('Invalid value', 'Please enter a valid calorie target greater than 0.');
+    if (!isCalorieTargetInRange(calories)) {
+      Alert.alert('Invalid value', targetValidationMessage ?? 'Enter a valid calorie target.');
       return null;
     }
 
@@ -169,6 +183,7 @@ export function GoalsSettingsSection({
           calorieAccessibilityLabel={`Daily calorie target input (${energyUnitLabel(preferences.units)})`}
           inputStyle={{ ...inputStyle, borderColor: cardStyle.borderColor }}
           labelColor={labelStyle.color}
+          calorieValidationMessage={targetValidationMessage}
         />
         <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
           <SettingsToggleRow
@@ -202,7 +217,9 @@ export function GoalsSettingsSection({
         ) : null}
         <Pressable
           onPress={handleSaveTarget}
+          disabled={!targetIsValid}
           className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
+          style={{ opacity: targetIsValid ? 1 : 0.5 }}
           accessibilityRole="button"
           accessibilityLabel="Save"
         >

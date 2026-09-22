@@ -9,6 +9,7 @@ interface Props {
   inputStyle: { backgroundColor: string; color: string; borderColor?: string };
   labelColor: string;
   mutedColor?: string;
+  calorieValidationMessage?: string | null;
 }
 
 export function MacroTargetEditor({
@@ -18,6 +19,7 @@ export function MacroTargetEditor({
   inputStyle,
   labelColor,
   mutedColor = '#9ca3af',
+  calorieValidationMessage,
 }: Props) {
   return (
     <View>
@@ -32,6 +34,15 @@ export function MacroTargetEditor({
         style={inputStyle}
         accessibilityLabel={calorieAccessibilityLabel}
       />
+      {calorieValidationMessage ? (
+        <Text
+          className="mt-2 text-sm text-red-600 dark:text-red-400"
+          accessibilityLiveRegion="polite"
+          testID="calorie-target-validation-error"
+        >
+          {calorieValidationMessage}
+        </Text>
+      ) : null}
 
       <Text className="text-sm font-medium mt-5 mb-2" style={{ color: labelColor }}>
         Macro approach

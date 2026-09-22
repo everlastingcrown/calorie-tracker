@@ -71,6 +71,32 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByLabel('First run onboarding')).toHaveCount(0);
   });
 
+  test('rejects invalid manual and bodyweight-derived calorie targets', async ({ page }) => {
+    await reachTarget(page);
+    const input = page.getByRole('textbox', {
+      name: /onboarding daily calorie target input/i,
+    });
+    const continueButton = page.getByRole('button', { name: /^continue$/i });
+
+    for (const invalidTarget of ['', 'not-a-number', '0', '-1', '999', '10001']) {
+      await input.fill(invalidTarget);
+      await expect(page.getByTestId('calorie-target-validation-error')).toContainText(
+        '1000 kcal to 10000 kcal'
+      );
+      await expect(continueButton).toBeDisabled();
+    }
+
+    await input.fill('1000');
+    await expect(page.getByTestId('calorie-target-validation-error')).toHaveCount(0);
+    await expect(continueButton).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('20');
+    await expect(input).toHaveValue('600');
+    await expect(page.getByTestId('calorie-target-validation-error')).toBeVisible();
+    await expect(continueButton).toBeDisabled();
+  });
+
   test('allows every optional setup step to be skipped', async ({ page }) => {
     await reachDisclaimer(page);
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
