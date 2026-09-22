@@ -119,6 +119,9 @@ export function approachForTarget(target: Target | null): MacroApproach {
 }
 
 export function caloriesFromMacroGrams(macros: MacroInputs): string {
+  // Protein and carbohydrate contribute 4 kcal/g; fat contributes 9 kcal/g.
+  // Bodyweight mode first rounds its displayed gram totals to at most one decimal place,
+  // then this function rounds their combined energy to the nearest whole kcal.
   const calories =
     positiveNumber(macros.protein) * 4 +
     positiveNumber(macros.carbs) * 4 +

@@ -22,7 +22,16 @@ export function useMacroTargetEditor(
   fromKcalInput: (value: string) => string = (value) => value,
   onCaloriesChange?: (value: string) => void
 ) {
-  const [calories, setCaloriesState] = useState(initialCalories);
+  const initialProfile = profileForTarget(initialTarget);
+  const initialApproach = approachForTarget(initialTarget);
+  const initialMacros = initialTarget
+    ? macroInputsForTarget(initialTarget, initialCalories)
+    : macroGramsFromCalories(toKcalInput(initialCalories), 'standard');
+  const resolvedInitialCalories =
+    initialApproach === 'bodyweight' && initialProfile !== 'none'
+      ? fromKcalInput(caloriesFromMacroGrams(initialMacros))
+      : initialCalories;
+  const [calories, setCaloriesState] = useState(resolvedInitialCalories);
   const [profile, setProfileState] = useState<MacroProfile>(() => profileForTarget(initialTarget));
   const [approach, setApproachState] = useState<MacroApproach>(() =>
     approachForTarget(initialTarget)
@@ -31,11 +40,15 @@ export function useMacroTargetEditor(
   const [bodyweightMacros, setBodyweightMacros] = useState<MacroInputs>(() =>
     bodyweightInputsForTarget(initialTarget)
   );
-  const [macros, setMacros] = useState<MacroInputs>(() =>
-    initialTarget
-      ? macroInputsForTarget(initialTarget, initialCalories)
-      : macroGramsFromCalories(toKcalInput(initialCalories), 'standard')
-  );
+  const [macros, setMacros] = useState<MacroInputs>(initialMacros);
+
+  function setBodyweightResult(nextMacros: MacroInputs, nextProfile: MacroProfile) {
+    setMacros(nextMacros);
+    if (nextProfile === 'none') return;
+    const nextCalories = fromKcalInput(caloriesFromMacroGrams(nextMacros));
+    setCaloriesState(nextCalories);
+    onCaloriesChange?.(nextCalories);
+  }
 
   function setCalories(value: string) {
     setCaloriesState(value);
@@ -54,7 +67,7 @@ export function useMacroTargetEditor(
     if (approach === 'bodyweight') {
       const inputs = bodyweightInputsForProfile(value);
       setBodyweightMacros(inputs);
-      setMacros(macroGramsFromBodyweight(bodyWeight, value, inputs));
+      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, value, inputs), value);
     } else {
       setMacros(macroGramsFromCalories(toKcalInput(calories), value));
     }
@@ -73,7 +86,7 @@ export function useMacroTargetEditor(
       const next = { ...inputs, [field]: value };
       setBodyweightMacros(next);
       setProfileState('custom');
-      setMacros(macroGramsFromBodyweight(bodyWeight, 'custom', next));
+      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, 'custom', next), 'custom');
       return;
     }
     const next = { ...macros, [field]: value };
@@ -89,7 +102,7 @@ export function useMacroTargetEditor(
     if (value === 'bodyweight') {
       const inputs = profile === 'custom' ? bodyweightMacros : bodyweightInputsForProfile(profile);
       setBodyweightMacros(inputs);
-      setMacros(macroGramsFromBodyweight(bodyWeight, profile, inputs));
+      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, profile, inputs), profile);
     } else {
       if (profile !== 'custom') {
         setMacros(macroGramsFromCalories(toKcalInput(calories), profile));
@@ -99,20 +112,25 @@ export function useMacroTargetEditor(
 
   function setBodyWeight(value: string) {
     setBodyWeightState(value);
-    setMacros(macroGramsFromBodyweight(value, profile, bodyweightMacros));
+    setBodyweightResult(macroGramsFromBodyweight(value, profile, bodyweightMacros), profile);
   }
 
   function reset(value: string, target: Target | null) {
-    setCaloriesState(value);
-    setProfileState(profileForTarget(target));
-    setApproachState(approachForTarget(target));
+    const nextProfile = profileForTarget(target);
+    const nextApproach = approachForTarget(target);
+    const nextMacros = target
+      ? macroInputsForTarget(target, value)
+      : macroGramsFromCalories(toKcalInput(value), 'standard');
+    const nextCalories =
+      nextApproach === 'bodyweight' && nextProfile !== 'none'
+        ? fromKcalInput(caloriesFromMacroGrams(nextMacros))
+        : value;
+    setCaloriesState(nextCalories);
+    setProfileState(nextProfile);
+    setApproachState(nextApproach);
     setBodyWeightState(target?.bodyWeightKg?.toString() ?? '');
     setBodyweightMacros(bodyweightInputsForTarget(target));
-    setMacros(
-      target
-        ? macroInputsForTarget(target, value)
-        : macroGramsFromCalories(toKcalInput(value), 'standard')
-    );
+    setMacros(nextMacros);
   }
 
   return {

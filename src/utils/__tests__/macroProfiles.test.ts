@@ -74,6 +74,10 @@ describe('macro profiles', () => {
     expect(percentagesFromMacroGrams(macros)).toEqual({ protein: 28, carbs: 42, fat: 30 });
   });
 
+  it('rounds calories from displayed decimal macro grams to the nearest kcal', () => {
+    expect(caloriesFromMacroGrams({ protein: '160.1', carbs: '320.2', fat: '64.3' })).toBe('2500');
+  });
+
   it('defaults legacy empty targets to standard and legacy gram targets to custom', () => {
     const base = {
       id: 'target',
