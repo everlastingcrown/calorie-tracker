@@ -117,17 +117,20 @@ describe('macro profiles', () => {
       macroApproach: 'bodyweight' as const,
       bodyWeightKg: 80,
       macroProfile: 'custom' as const,
-      proteinG: 160,
-      carbsG: 240,
-      fatG: 80,
+      proteinGPerKg: 2.225,
+      carbsGPerKg: 3.125,
+      fatGPerKg: 0.875,
+      proteinG: 178,
+      carbsG: 250,
+      fatG: 70,
       effectiveFrom: '2026-09-21',
     };
 
     expect(approachForTarget(target)).toBe('bodyweight');
     expect(bodyweightInputsForTarget(target)).toEqual({
-      protein: '2',
-      carbs: '3',
-      fat: '1',
+      protein: '2.225',
+      carbs: '3.125',
+      fat: '0.875',
     });
   });
 });

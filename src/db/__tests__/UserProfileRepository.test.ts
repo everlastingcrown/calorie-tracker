@@ -6,6 +6,7 @@ const mockProfile: UserProfile = {
   id: 'profile-1',
   preferredUnits: 'metric',
   dietaryPreferences: ['vegetarian'],
+  bodyWeightKg: 80,
   createdAt: '2026-05-01T00:00:00.000Z',
   updatedAt: '2026-05-01T00:00:00.000Z',
 };
@@ -34,6 +35,7 @@ describe('UserProfileRepository', () => {
           mockProfile.id,
           mockProfile.preferredUnits,
           JSON.stringify(mockProfile.dietaryPreferences),
+          mockProfile.bodyWeightKg,
           mockProfile.createdAt,
           mockProfile.updatedAt,
         ]
@@ -61,6 +63,7 @@ describe('UserProfileRepository', () => {
         id: mockProfile.id,
         preferred_units: mockProfile.preferredUnits,
         dietary_preferences: JSON.stringify(mockProfile.dietaryPreferences),
+        body_weight_kg: mockProfile.bodyWeightKg,
         created_at: mockProfile.createdAt,
         updated_at: mockProfile.updatedAt,
       });
@@ -73,6 +76,7 @@ describe('UserProfileRepository', () => {
         id: mockProfile.id,
         preferred_units: mockProfile.preferredUnits,
         dietary_preferences: '["vegan","gluten-free"]',
+        body_weight_kg: mockProfile.bodyWeightKg,
         created_at: mockProfile.createdAt,
         updated_at: mockProfile.updatedAt,
       });

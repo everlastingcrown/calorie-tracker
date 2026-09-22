@@ -134,6 +134,9 @@ export interface Target {
   macroTargetMode?: MacroTargetMode;
   macroApproach?: MacroApproach;
   bodyWeightKg?: number | null;
+  proteinGPerKg?: number | null;
+  carbsGPerKg?: number | null;
+  fatGPerKg?: number | null;
 
   macroProfile?: MacroProfile;
   proteinG: number | null;
@@ -177,6 +180,7 @@ export interface UserProfile {
   id: string;
   preferredUnits: 'metric' | 'imperial';
   dietaryPreferences: string[];
+  bodyWeightKg?: number | null;
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
 }

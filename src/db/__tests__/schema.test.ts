@@ -56,6 +56,7 @@ describe('initialiseSchema', () => {
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
     expect(sql).toContain("macro_approach TEXT NOT NULL DEFAULT 'percentage'");
     expect(sql).toContain('body_weight_kg REAL');
+    expect(sql).toContain('protein_g_per_kg REAL');
     expect(sql).toContain("macro_profile TEXT NOT NULL DEFAULT 'standard'");
     expect(sql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
     expect(sql).toContain('CREATE TRIGGER IF NOT EXISTS foods_fts_insert');
@@ -83,6 +84,10 @@ describe('initialiseSchema', () => {
       "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
     );
     expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN body_weight_kg REAL');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN protein_g_per_kg REAL');
+    expect(db.runSync).toHaveBeenCalledWith(
+      'ALTER TABLE user_profiles ADD COLUMN body_weight_kg REAL'
+    );
   });
 
   it('adds the macro profile column without resetting current user data', () => {

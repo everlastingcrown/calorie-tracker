@@ -11,6 +11,9 @@ interface TargetRow {
   macro_profile?: MacroProfile | null;
   macro_approach?: MacroApproach | null;
   body_weight_kg?: number | null;
+  protein_g_per_kg?: number | null;
+  carbs_g_per_kg?: number | null;
+  fat_g_per_kg?: number | null;
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
@@ -30,6 +33,9 @@ function rowToTarget(row: TargetRow): Target {
     macroProfile: row.macro_profile ?? 'standard',
     macroApproach: row.macro_approach ?? 'percentage',
     bodyWeightKg: row.body_weight_kg ?? null,
+    proteinGPerKg: row.protein_g_per_kg ?? null,
+    carbsGPerKg: row.carbs_g_per_kg ?? null,
+    fatGPerKg: row.fat_g_per_kg ?? null,
     proteinG: row.protein_g,
     carbsG: row.carbs_g,
     fatG: row.fat_g,
@@ -47,8 +53,8 @@ export class TargetsRepository {
     withDatabaseErrorHandling('save calorie target', () => {
       this.db.runSync(
         `INSERT INTO targets
-        (id, calories, maintenance_calories, macro_target_mode, macro_profile, macro_approach, body_weight_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, calories, maintenance_calories, macro_target_mode, macro_profile, macro_approach, body_weight_kg, protein_g_per_kg, carbs_g_per_kg, fat_g_per_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           target.id,
           target.calories,
@@ -58,6 +64,9 @@ export class TargetsRepository {
           target.macroProfile ?? 'standard',
           target.macroApproach ?? 'percentage',
           target.bodyWeightKg ?? null,
+          target.proteinGPerKg ?? null,
+          target.carbsGPerKg ?? null,
+          target.fatGPerKg ?? null,
           target.proteinG,
           target.carbsG,
           target.fatG,

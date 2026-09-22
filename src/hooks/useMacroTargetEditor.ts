@@ -20,7 +20,9 @@ export function useMacroTargetEditor(
   initialTarget: Target | null = null,
   toKcalInput: (value: string) => string = (value) => value,
   fromKcalInput: (value: string) => string = (value) => value,
-  onCaloriesChange?: (value: string) => void
+  onCaloriesChange?: (value: string) => void,
+  initialBodyWeightKg?: number | null,
+  onBodyWeightChange?: (value: string) => void
 ) {
   const initialProfile = profileForTarget(initialTarget);
   const initialApproach = approachForTarget(initialTarget);
@@ -36,7 +38,9 @@ export function useMacroTargetEditor(
   const [approach, setApproachState] = useState<MacroApproach>(() =>
     approachForTarget(initialTarget)
   );
-  const [bodyWeight, setBodyWeightState] = useState(initialTarget?.bodyWeightKg?.toString() ?? '');
+  const [bodyWeight, setBodyWeightState] = useState(
+    initialBodyWeightKg?.toString() ?? initialTarget?.bodyWeightKg?.toString() ?? ''
+  );
   const [bodyweightMacros, setBodyweightMacros] = useState<MacroInputs>(() =>
     bodyweightInputsForTarget(initialTarget)
   );
@@ -110,12 +114,17 @@ export function useMacroTargetEditor(
     }
   }
 
-  function setBodyWeight(value: string) {
+  function syncBodyWeight(value: string) {
     setBodyWeightState(value);
     setBodyweightResult(macroGramsFromBodyweight(value, profile, bodyweightMacros), profile);
   }
 
-  function reset(value: string, target: Target | null) {
+  function setBodyWeight(value: string) {
+    syncBodyWeight(value);
+    onBodyWeightChange?.(value);
+  }
+
+  function reset(value: string, target: Target | null, bodyWeightKg = initialBodyWeightKg) {
     const nextProfile = profileForTarget(target);
     const nextApproach = approachForTarget(target);
     const nextMacros = target
@@ -128,7 +137,7 @@ export function useMacroTargetEditor(
     setCaloriesState(nextCalories);
     setProfileState(nextProfile);
     setApproachState(nextApproach);
-    setBodyWeightState(target?.bodyWeightKg?.toString() ?? '');
+    setBodyWeightState(bodyWeightKg?.toString() ?? target?.bodyWeightKg?.toString() ?? '');
     setBodyweightMacros(bodyweightInputsForTarget(target));
     setMacros(nextMacros);
   }
@@ -145,6 +154,7 @@ export function useMacroTargetEditor(
     setProfile,
     setApproach,
     setBodyWeight,
+    syncBodyWeight,
     setMacro,
     reset,
   };
