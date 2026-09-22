@@ -11,6 +11,7 @@ import {
   getCalorieTargetProgress,
   getExerciseAdjustedCalorieTargetProgress,
   getMaximumWeightChangeRateKgPerWeek,
+  isCalorieTargetInRange,
   getWeeklyAverageCalories,
   summarizeDiaryWeek,
   inchesToCm,
@@ -31,6 +32,15 @@ describe('calorie target utilities', () => {
       adjustmentEstimate: '3,500 kcal/lb',
     });
   });
+  it('accepts only finite daily targets within the reviewed range', () => {
+    expect(isCalorieTargetInRange(1000)).toBe(true);
+    expect(isCalorieTargetInRange(10000)).toBe(true);
+    expect(isCalorieTargetInRange(999)).toBe(false);
+    expect(isCalorieTargetInRange(10001)).toBe(false);
+    expect(isCalorieTargetInRange(Number.NaN)).toBe(false);
+    expect(isCalorieTargetInRange(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
   it('uses reviewed activity factors without a sedentary option', () => {
     expect(ACTIVITY_MULTIPLIERS).toEqual({
       light: 1.4,
@@ -469,6 +479,26 @@ describe('calorie target utilities', () => {
           rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek + 0.01,
         }).error
       ).toBe('rate_out_of_range');
+    });
+
+    it('returns no result when an estimate exceeds the calorie ceiling', () => {
+      const originalMultiplier = ACTIVITY_MULTIPLIERS.very_active;
+      ACTIVITY_MULTIPLIERS.very_active = 3;
+      try {
+        expect(
+          calculateSafeGoalTargetCalories({
+            weightKg: 300,
+            heightCm: 274.32,
+            age: 18,
+            sex: 'male',
+            activity: 'very_active',
+            goal: 'gain',
+            rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek,
+          })
+        ).toEqual({ result: null, error: 'target_above_maximum' });
+      } finally {
+        ACTIVITY_MULTIPLIERS.very_active = originalMultiplier;
+      }
     });
 
     it('returns no result when an extreme deficit falls below the calorie floor', () => {

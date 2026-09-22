@@ -10,35 +10,35 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('500');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('1000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
     await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
 
     await page.goto('/');
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('0');
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1000 kcal');
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
 
     await openQuickAddFromRadial(page);
-    await page.getByRole('textbox', { name: /calories input/i }).fill('450');
+    await page.getByRole('textbox', { name: /calories input/i }).fill('900');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
-    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('450');
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('900');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1000 kcal');
     await expect(page.getByText('Approaching')).toHaveCount(0);
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toBeVisible();
     await expect(page.getByTestId('diary-calorie-progress-over-target')).toHaveCount(0);
     await page.getByRole('button', { name: /show weekly diary summary/i }).click();
-    await expect(page.getByText(/450 kcal\/day/)).toBeVisible();
+    await expect(page.getByText(/900 kcal\/day/)).toBeVisible();
 
     await openQuickAddFromRadial(page);
-    await page.getByRole('textbox', { name: /calories input/i }).fill('100');
+    await page.getByRole('textbox', { name: /calories input/i }).fill('200');
     await page.getByRole('button', { name: /add to diary/i }).click();
 
     await page.getByRole('button', { name: /show calories diary summary/i }).click();
-    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('550');
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('1100');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1000 kcal');
     await expect(page.getByText('Over target')).toHaveCount(0);
     await expect(page.getByTestId('diary-calorie-progress-under-target')).toHaveCount(0);
     await expect(page.getByTestId('diary-calorie-progress-over-target')).toBeVisible();
@@ -178,7 +178,7 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('1000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await page.goto('/');
@@ -236,7 +236,7 @@ test.describe('Calorie targets', () => {
       .first()
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('700');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('1000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
 
@@ -244,6 +244,6 @@ test.describe('Calorie targets', () => {
     await page.getByRole('tab', { name: /diary/i }).first().click();
     await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
     await expect(page.getByTestId('diary-target-energy')).toHaveText('500 kcal');
-    await expect(page.getByText('700 kcal', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('1000 kcal', { exact: true })).toHaveCount(0);
   });
 });

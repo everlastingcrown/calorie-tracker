@@ -236,7 +236,16 @@ export const CALORIE_TARGET_GUARDRAILS = {
   maximumLossRateKgPerWeek: (1000 * 7) / 7700,
   maximumGainRateKgPerWeek: (500 * 7) / 7700,
   minimumTargetCalories: 1000,
+  maximumTargetCalories: 10000,
 } as const;
+
+export function isCalorieTargetInRange(calories: number): boolean {
+  return (
+    Number.isFinite(calories) &&
+    calories >= CALORIE_TARGET_GUARDRAILS.minimumTargetCalories &&
+    calories <= CALORIE_TARGET_GUARDRAILS.maximumTargetCalories
+  );
+}
 
 export type TargetCalculatorError =
   | 'invalid_input'
@@ -245,7 +254,8 @@ export type TargetCalculatorError =
   | 'rate_out_of_range'
   | 'weight_loss_below_healthy_bmi'
   | 'calculation_out_of_range'
-  | 'target_below_minimum';
+  | 'target_below_minimum'
+  | 'target_above_maximum';
 
 export type SafeTargetCalculatorResult =
   | { result: TargetCalculatorResult; error: null }
@@ -457,6 +467,9 @@ export function calculateSafeGoalTargetCalories(
     result.targetCalories < CALORIE_TARGET_GUARDRAILS.minimumTargetCalories
   ) {
     return { result: null, error: 'target_below_minimum' };
+  }
+  if (result.targetCalories > CALORIE_TARGET_GUARDRAILS.maximumTargetCalories) {
+    return { result: null, error: 'target_above_maximum' };
   }
 
   return { result, error: null };
