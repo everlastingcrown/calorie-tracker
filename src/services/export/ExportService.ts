@@ -16,7 +16,7 @@ import type {
   DeletedHealthBurnEntry,
 } from '@/types';
 
-export const CURRENT_BACKUP_VERSION = 7 as const;
+export const CURRENT_BACKUP_VERSION = 8 as const;
 
 export interface ExportData {
   exportedAt: string;

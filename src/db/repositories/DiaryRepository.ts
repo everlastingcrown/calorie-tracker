@@ -100,9 +100,9 @@ export class DiaryRepository {
         `SELECT
            d.date,
            SUM(ROUND((f.calories_per_100g * d.quantity_g) / 100)) AS calories,
-           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.protein_per_100g * d.quantity_g) / 100 END), 1) AS protein,
-           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.carbs_per_100g * d.quantity_g) / 100 END), 1) AS carbs,
-           ROUND(SUM(CASE WHEN f.source = 'quick_add' THEN 0 ELSE (f.fat_per_100g * d.quantity_g) / 100 END), 1) AS fat
+           ROUND(SUM((f.protein_per_100g * d.quantity_g) / 100), 1) AS protein,
+           ROUND(SUM((f.carbs_per_100g * d.quantity_g) / 100), 1) AS carbs,
+           ROUND(SUM((f.fat_per_100g * d.quantity_g) / 100), 1) AS fat
          FROM diary_entries d
          INNER JOIN foods f ON f.id = d.food_id
          WHERE d.date >= ? AND d.date <= ?

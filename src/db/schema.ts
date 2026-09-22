@@ -83,6 +83,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       protein_per_100g REAL NOT NULL,
       carbs_per_100g REAL NOT NULL,
       fat_per_100g REAL NOT NULL,
+      quick_add_protein REAL,
+      quick_add_carbs REAL,
+      quick_add_fat REAL,
       quality TEXT,
       serving_size_g REAL,
       serving_quantity REAL,
@@ -274,6 +277,17 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       VALUES (new.rowid, new.name, new.brand_name, new.serving_description);
     END;
   `);
+
+  const foodColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(foods)');
+  if (!foodColumns.some((column) => column.name === 'quick_add_protein')) {
+    db.runSync('ALTER TABLE foods ADD COLUMN quick_add_protein REAL');
+  }
+  if (!foodColumns.some((column) => column.name === 'quick_add_carbs')) {
+    db.runSync('ALTER TABLE foods ADD COLUMN quick_add_carbs REAL');
+  }
+  if (!foodColumns.some((column) => column.name === 'quick_add_fat')) {
+    db.runSync('ALTER TABLE foods ADD COLUMN quick_add_fat REAL');
+  }
 
   const targetColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(targets)');
   if (!targetColumns.some((column) => column.name === 'macro_profile')) {

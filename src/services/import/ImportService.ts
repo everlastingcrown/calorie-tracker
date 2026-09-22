@@ -218,6 +218,10 @@ function isNullOrPositiveNumber(v: unknown): v is number | null {
   return v === null || isPositiveNumber(v);
 }
 
+function isNullOrNonnegativeNumber(v: unknown): v is number | null {
+  return v === null || isNonnegativeNumber(v);
+}
+
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every(isString);
 }
@@ -334,13 +338,19 @@ function validateFood(item: unknown): Food {
     !isString(f.id) ||
     !isString(f.name) ||
     !isNonnegativeNumber(f.caloriesPer100g) ||
-    !isNonnegativeNumber(f.proteinPer100g) ||
-    !isNonnegativeNumber(f.carbsPer100g) ||
-    !isNonnegativeNumber(f.fatPer100g) ||
+    !isNullOrNonnegativeNumber(f.proteinPer100g) ||
+    !isNullOrNonnegativeNumber(f.carbsPer100g) ||
+    !isNullOrNonnegativeNumber(f.fatPer100g) ||
     !isNullOrPositiveNumber(f.servingSizeG) ||
     !isNullOrString(f.barcode) ||
     !FOOD_SOURCES.includes(f.source as Food['source']) ||
     !isIsoTimestamp(f.createdAt)
+  ) {
+    throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
+  }
+  if (
+    f.source !== 'quick_add' &&
+    (f.proteinPer100g === null || f.carbsPer100g === null || f.fatPer100g === null)
   ) {
     throw new Error(`Invalid food record: ${String(f.name ?? f.id ?? '?')}`);
   }

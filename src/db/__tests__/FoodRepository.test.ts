@@ -51,6 +51,9 @@ describe('FoodRepository', () => {
         mockFood.proteinPer100g,
         mockFood.carbsPer100g,
         mockFood.fatPer100g,
+        null,
+        null,
+        null,
         mockFood.quality,
         mockFood.servingSizeG,
         mockFood.servingQuantity,
@@ -68,6 +71,19 @@ describe('FoodRepository', () => {
         mockFood.createdAt,
       ]);
     });
+  });
+
+  it('stores nullable quick-add macros without changing legacy numeric columns', () => {
+    repo.create({
+      ...mockFood,
+      source: 'quick_add',
+      proteinPer100g: 12.5,
+      carbsPer100g: null,
+      fatPer100g: null,
+    });
+
+    const values = (mockDb.runSync as jest.Mock).mock.calls[0][1] as unknown[];
+    expect(values.slice(3, 9)).toEqual([12.5, 0, 0, 12.5, null, null]);
   });
 
   describe('findById', () => {
@@ -395,6 +411,9 @@ describe('FoodRepository', () => {
         mockFood.proteinPer100g,
         mockFood.carbsPer100g,
         mockFood.fatPer100g,
+        null,
+        null,
+        null,
         mockFood.quality,
         mockFood.servingSizeG,
         mockFood.servingQuantity,

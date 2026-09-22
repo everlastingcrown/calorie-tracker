@@ -32,9 +32,9 @@ export interface Food {
   id: string;
   name: string;
   caloriesPer100g: number;
-  proteinPer100g: number;
-  carbsPer100g: number;
-  fatPer100g: number;
+  proteinPer100g: number | null;
+  carbsPer100g: number | null;
+  fatPer100g: number | null;
   quality?: FoodQuality | null;
   servingSizeG: number | null;
   servingQuantity?: number | null;

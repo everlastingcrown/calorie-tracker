@@ -1,0 +1,27 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- longPressOn: 'Add food to diary'
+- tapOn: 'Quick add calories'
+- assertVisible: 'Add macros (optional)'
+- assertNotVisible: 'Protein (g)'
+- tapOn: 'Add macros'
+- assertVisible: 'Protein (g)'
+- assertVisible: 'Carbs (g)'
+- assertVisible: 'Fat (g)'
+- tapOn: 'Calories input'
+- inputText: '410'
+- tapOn: 'Protein grams'
+- inputText: '12.5'
+- tapOn: 'Fat grams'
+- inputText: '4.25'
+- hideKeyboard
+- tapOn: 'Add to diary'
+- assertVisible: '410 kcal'

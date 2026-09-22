@@ -47,10 +47,43 @@ describe('nutritionBreakdown', () => {
     });
   });
 
-  it('treats quick-add and all-zero macro foods as unknown macro data', () => {
-    expect(hasMacroData(food({ source: 'quick_add' }))).toBe(false);
+  it('treats quick-add with null macros and all-zero regular foods as unknown', () => {
+    expect(
+      hasMacroData(
+        food({
+          source: 'quick_add',
+          proteinPer100g: null,
+          carbsPer100g: null,
+          fatPer100g: null,
+        })
+      )
+    ).toBe(false);
     expect(hasMacroData(food({ proteinPer100g: 0, carbsPer100g: 0, fatPer100g: 0 }))).toBe(false);
-    expect(getEntryMacroTotals(entry(), food({ source: 'quick_add' }))).toBeNull();
+    expect(
+      getEntryMacroTotals(
+        entry(),
+        food({
+          source: 'quick_add',
+          proteinPer100g: null,
+          carbsPer100g: null,
+          fatPer100g: null,
+        })
+      )
+    ).toBeNull();
+  });
+
+  it('counts supplied quick-add macros while treating blank fields as zero', () => {
+    expect(
+      getEntryMacroTotals(
+        entry({ quantityG: 100 }),
+        food({
+          source: 'quick_add',
+          proteinPer100g: 12.5,
+          carbsPer100g: null,
+          fatPer100g: 4,
+        })
+      )
+    ).toEqual({ protein: 12.5, carbs: 0, fat: 4 });
   });
 
   it('keeps zero-valued macros when at least one macro is known', () => {

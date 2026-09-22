@@ -28,17 +28,21 @@ function roundGram(value: number): number {
 }
 
 export function hasMacroData(food: Food): boolean {
-  if (food.source === 'quick_add') return false;
-  return food.proteinPer100g > 0 || food.carbsPer100g > 0 || food.fatPer100g > 0;
+  if (food.source === 'quick_add') {
+    return food.proteinPer100g !== null || food.carbsPer100g !== null || food.fatPer100g !== null;
+  }
+  return (
+    (food.proteinPer100g ?? 0) > 0 || (food.carbsPer100g ?? 0) > 0 || (food.fatPer100g ?? 0) > 0
+  );
 }
 
 export function getEntryMacroTotals(entry: DiaryEntry, food: Food): MacroTotals | null {
   if (!hasMacroData(food)) return null;
   const scale = entry.quantityG / 100;
   return {
-    protein: roundGram(food.proteinPer100g * scale),
-    carbs: roundGram(food.carbsPer100g * scale),
-    fat: roundGram(food.fatPer100g * scale),
+    protein: roundGram((food.proteinPer100g ?? 0) * scale),
+    carbs: roundGram((food.carbsPer100g ?? 0) * scale),
+    fat: roundGram((food.fatPer100g ?? 0) * scale),
   };
 }
 

@@ -113,9 +113,9 @@ function sourceFoods(food: Food): Food[] {
 function foodCompletenessScore(food: Food): number {
   return [
     food.caloriesPer100g > 0,
-    food.proteinPer100g > 0,
-    food.carbsPer100g > 0,
-    food.fatPer100g > 0,
+    (food.proteinPer100g ?? 0) > 0,
+    (food.carbsPer100g ?? 0) > 0,
+    (food.fatPer100g ?? 0) > 0,
     typeof food.servingSizeG === 'number' && food.servingSizeG > 0,
     !!food.servingDescription,
     !!food.barcode,

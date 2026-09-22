@@ -209,4 +209,39 @@ test.describe('Quick Add Calories', () => {
       page.evaluate(() => JSON.parse(window.localStorage.getItem('calorie-tracker:foods') ?? '[]'))
     ).resolves.toEqual([]);
   });
+
+  test('stores optional macros and preserves blank macros as null', async ({ page }) => {
+    await page.goto('/');
+    await openQuickAddFromRadial(page);
+
+    await expect(page.getByRole('textbox', { name: /protein grams/i })).toHaveCount(0);
+    await page.getByRole('button', { name: /add macros/i }).click();
+    await page.getByRole('textbox', { name: /calories input/i }).fill('410');
+    await page.getByRole('textbox', { name: /protein grams/i }).fill('12.5');
+    await page.getByRole('textbox', { name: /fat grams/i }).fill('4.25');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    const savedFood = await page.evaluate(() => {
+      const foods = JSON.parse(localStorage.getItem('calorie-tracker:foods') ?? '[]');
+      return foods[0];
+    });
+    expect(savedFood).toMatchObject({
+      proteinPer100g: 12.5,
+      carbsPer100g: null,
+      fatPer100g: 4.25,
+    });
+
+    await openQuickAddFromRadial(page);
+    await page.getByRole('textbox', { name: /calories input/i }).fill('200');
+    await page.getByRole('button', { name: /add to diary/i }).click();
+
+    const foods = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('calorie-tracker:foods') ?? '[]')
+    );
+    expect(foods[1]).toMatchObject({
+      proteinPer100g: null,
+      carbsPer100g: null,
+      fatPer100g: null,
+    });
+  });
 });
