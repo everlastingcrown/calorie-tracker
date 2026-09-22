@@ -2,7 +2,7 @@
 
 Last audited: 2026-09-13 ([FIT-1440](/FIT/issues/FIT-1440)).
 
-Google Drive, OneDrive, and manual JSON backup use the same version 7 `ExportData`
+Google Drive, OneDrive, and manual JSON backup use the same version 8 `ExportData`
 payload. Google Drive wraps it with device and fingerprint metadata rather than
 defining a second entity shape. “Yes” below means the value survives an export/import
 round-trip, not merely that it appears in serialized JSON. iOS v1 intentionally has no
@@ -18,7 +18,7 @@ Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
 
 Cloud-specific conflict and device metadata remains an envelope around the same
-canonical data. Version 7 is the only accepted portable shape. Versions 1–6 and
+canonical data. Version 8 is the only accepted portable shape. Versions 1–7 and
 pre-consolidation cloud envelopes are rejected with a start-fresh instruction;
 they are never normalized, merged, or replayed.
 
@@ -50,7 +50,7 @@ normal sync path.
 | User action or stored entity                                                                                                                                                                       | Google Drive | JSON backup | Intentional? | Follow-up or rationale                                                                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Add, edit, or delete diary entries, including serving choice                                                                                                                                       | Yes          | Yes         | Yes          | Canonical user history. Deletion is represented by absence from the full snapshot.                                                                                            |
-| Add quick calories / quick-add foods                                                                                                                                                               | Yes          | Yes         | Yes          | Quick-add food rows and their diary references are included.                                                                                                                  |
+| Add quick calories / quick-add foods, with optional protein, carbs, and fat                                                                                                                        | Yes          | Yes         | Yes          | Quick-add food rows preserve each supplied macro; blank macro fields remain null through export and restore.                                                                  |
 | Create or edit custom foods                                                                                                                                                                        | Yes          | Yes         | Yes          | Every persisted field on user-created and quick-add records is validated and restored.                                                                                        |
 | Use bundled or installed branded foods                                                                                                                                                             | Yes          | Yes         | Yes          | Diary and saved-meal references are portable; authored rows are excluded. Restore preflights and names any missing bundled seed or branded source before changing local data. |
 | Install or remove an optional branded database                                                                                                                                                     | No           | No          | Yes          | Installed payloads are reproducible authored data. [FIT-1020](/FIT/issues/FIT-1020) owns the portable-reference behavior.                                                     |
@@ -105,6 +105,10 @@ custom foods, saved-meal headers, targets, profile, and app preferences. Saved-m
 item-only edits can change the fingerprint without appearing in the summary;
 [FIT-993](/FIT/issues/FIT-993) owns the complete field-level conflict view and has
 been updated with this finding.
+
+## Quick Add macro storage
+
+Quick Add macros are stored as nullable values in additive SQLite columns so existing food rows and diary references are preserved. Legacy Quick Add rows migrate as unknown macros (`null`), while supplied values participate in diary and history totals. Backup version 8 preserves these nullable fields identically across JSON, Google Drive, and OneDrive restore paths.
 
 ## Macro profile migration
 

@@ -63,9 +63,9 @@ function writeFoodBindParams(
   buffer[offset] = food.id;
   buffer[offset + 1] = food.name;
   buffer[offset + 2] = food.caloriesPer100g;
-  buffer[offset + 3] = food.proteinPer100g;
-  buffer[offset + 4] = food.carbsPer100g;
-  buffer[offset + 5] = food.fatPer100g;
+  buffer[offset + 3] = food.proteinPer100g ?? 0;
+  buffer[offset + 4] = food.carbsPer100g ?? 0;
+  buffer[offset + 5] = food.fatPer100g ?? 0;
   buffer[offset + 6] = food.quality ?? null;
   buffer[offset + 7] = food.servingSizeG;
   buffer[offset + 8] = food.servingQuantity ?? food.servingSizeG;

@@ -58,6 +58,9 @@ describe('ExportService', () => {
         id: 'quick-food',
         name: 'Quick add',
         source: 'quick_add',
+        proteinPer100g: 12.5,
+        carbsPer100g: null,
+        fatPer100g: 4.25,
       },
     ]);
     mockFoodRepository.findByIds.mockReturnValue([]);
@@ -91,6 +94,13 @@ describe('ExportService', () => {
 
     expect(mockFoodRepository.findAllPortable).toHaveBeenCalled();
     expect(data.foods).toEqual(mockFoodRepository.findAllPortable.mock.results[0].value);
+    expect(data.foods[1]).toEqual(
+      expect.objectContaining({
+        proteinPer100g: 12.5,
+        carbsPer100g: null,
+        fatPer100g: 4.25,
+      })
+    );
   });
 
   it('exports database foods as source references instead of full records', () => {
@@ -135,7 +145,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(7);
+    expect(data.version).toBe(8);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
     expect(data.deletedHealthBurnEntries).toEqual(

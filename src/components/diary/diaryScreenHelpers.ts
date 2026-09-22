@@ -87,9 +87,9 @@ export function foodSearchNutritionSummary(food: Food, units: UnitPreference): s
   const searchServing = foodSearchServing(food);
   const servingCalories = Math.round((food.caloriesPer100g * searchServing.quantityG) / 100);
   const macros = [
-    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
-    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
-    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+    (food.proteinPer100g ?? 0) > 0 ? `P ${food.proteinPer100g!.toFixed(0)}g` : null,
+    (food.carbsPer100g ?? 0) > 0 ? `C ${food.carbsPer100g!.toFixed(0)}g` : null,
+    (food.fatPer100g ?? 0) > 0 ? `F ${food.fatPer100g!.toFixed(0)}g` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -114,9 +114,9 @@ export function formatMacroLine(totals: MacroTotals): string {
 export function formatFoodMacrosForGrams(food: Food, grams: number): string {
   const scale = grams / 100;
   return formatMacroLine({
-    protein: food.proteinPer100g * scale,
-    carbs: food.carbsPer100g * scale,
-    fat: food.fatPer100g * scale,
+    protein: (food.proteinPer100g ?? 0) * scale,
+    carbs: (food.carbsPer100g ?? 0) * scale,
+    fat: (food.fatPer100g ?? 0) * scale,
   });
 }
 

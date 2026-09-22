@@ -12,7 +12,7 @@ const mockDb = {
 
 const validV2Backup = {
   exportedAt: '2026-05-15T10:00:00.000Z',
-  version: 7,
+  version: 8,
   foods: [
     {
       id: 'food-1',
@@ -110,7 +110,7 @@ const validV2Backup = {
 
 const validV1Backup = {
   exportedAt: '2026-05-01T10:00:00.000Z',
-  version: 7,
+  version: 8,
   foods: validV2Backup.foods,
   diaryEntries: validV2Backup.diaryEntries,
   targets: validV2Backup.targets,
@@ -130,7 +130,7 @@ describe('ImportService', () => {
   describe('parse', () => {
     it('accepts the current backup version', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
-      expect(raw.version).toBe(7);
+      expect(raw.version).toBe(8);
     });
 
     it('preserves bodyweight macro approach fields', () => {
@@ -233,7 +233,7 @@ describe('ImportService', () => {
     });
 
     it('returns zero counts when backup is empty', () => {
-      const empty = { version: 7, exportedAt: new Date().toISOString() };
+      const empty = { version: 8, exportedAt: new Date().toISOString() };
       const raw = service.parse(JSON.stringify(empty));
       const result = service.importData(raw, 'overwrite');
 
@@ -244,11 +244,38 @@ describe('ImportService', () => {
       expect(result.mealCombosImported).toBe(0);
     });
 
+    it('restores nullable quick-add macros through the portable food contract', () => {
+      const quickAddFood = {
+        ...validV2Backup.foods[0],
+        id: 'quick-add-food',
+        source: 'quick_add',
+        proteinPer100g: 12.5,
+        carbsPer100g: null,
+        fatPer100g: 4.25,
+      };
+      const raw = service.parse(
+        JSON.stringify({
+          ...validV2Backup,
+          foods: [quickAddFood],
+          diaryEntries: [],
+          mealComboItems: [],
+          foodReferences: [],
+        })
+      );
+
+      service.importData(raw, 'merge');
+
+      const foodInsert = (mockDb.runSync as jest.Mock).mock.calls.find(([sql]) =>
+        String(sql).includes('INSERT INTO foods')
+      );
+      expect(foodInsert?.[1].slice(3, 9)).toEqual([12.5, 0, 4.25, 12.5, null, 4.25]);
+    });
+
     it('preserves installed database foods while replacing current portable data', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 7,
+          version: 8,
           foodReferences: [],
         })
       );
@@ -328,7 +355,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 7,
+          version: 8,
           foods: [food],
           diaryEntries: [],
           mealComboItems: [],
@@ -348,6 +375,9 @@ describe('ImportService', () => {
         food.proteinPer100g,
         food.carbsPer100g,
         food.fatPer100g,
+        null,
+        null,
+        null,
         food.quality,
         food.servingSizeG,
         food.servingQuantity,
@@ -403,7 +433,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 7,
+          version: 8,
           foods: [],
           diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'off-gb-123' }],
           mealComboItems: [],
@@ -454,7 +484,7 @@ describe('ImportService', () => {
       const raw = service.parse(
         JSON.stringify({
           ...validV2Backup,
-          version: 7,
+          version: 8,
           foods: [],
           diaryEntries: [{ ...validV2Backup.diaryEntries[0], foodId: 'usda-123' }],
           mealComboItems: [],

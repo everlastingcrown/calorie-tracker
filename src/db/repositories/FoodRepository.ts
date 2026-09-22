@@ -25,6 +25,9 @@ interface FoodRow {
   protein_per_100g: number;
   carbs_per_100g: number;
   fat_per_100g: number;
+  quick_add_protein: number | null;
+  quick_add_carbs: number | null;
+  quick_add_fat: number | null;
   quality: Food['quality'];
   serving_size_g: number | null;
   serving_quantity: number | null;
@@ -107,9 +110,9 @@ function rowToFood(row: FoodRow): Food {
     id: row.id,
     name: row.name,
     caloriesPer100g: row.calories_per_100g,
-    proteinPer100g: row.protein_per_100g,
-    carbsPer100g: row.carbs_per_100g,
-    fatPer100g: row.fat_per_100g,
+    proteinPer100g: row.source === 'quick_add' ? row.quick_add_protein : row.protein_per_100g,
+    carbsPer100g: row.source === 'quick_add' ? row.quick_add_carbs : row.carbs_per_100g,
+    fatPer100g: row.source === 'quick_add' ? row.quick_add_fat : row.fat_per_100g,
     quality: normalizeFoodQuality(row.quality),
     servingSizeG: row.serving_size_g,
     servingQuantity: row.serving_quantity ?? row.serving_size_g,
@@ -162,17 +165,20 @@ export class FoodRepository {
       this.db.runSync(
         `INSERT INTO foods
         (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
-         fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
+         fat_per_100g, quick_add_protein, quick_add_carbs, quick_add_fat, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
          serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
          source_updated_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           food.id,
           food.name,
           food.caloriesPer100g,
-          food.proteinPer100g,
-          food.carbsPer100g,
-          food.fatPer100g,
+          food.proteinPer100g ?? 0,
+          food.carbsPer100g ?? 0,
+          food.fatPer100g ?? 0,
+          food.source === 'quick_add' ? food.proteinPer100g : null,
+          food.source === 'quick_add' ? food.carbsPer100g : null,
+          food.source === 'quick_add' ? food.fatPer100g : null,
           food.quality ?? null,
           food.servingSizeG,
           food.servingQuantity ?? food.servingSizeG,
@@ -298,16 +304,19 @@ export class FoodRepository {
       this.db.runSync(
         `UPDATE foods
        SET name=?, calories_per_100g=?, protein_per_100g=?, carbs_per_100g=?,
-           fat_per_100g=?, quality=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
+           fat_per_100g=?, quick_add_protein=?, quick_add_carbs=?, quick_add_fat=?, quality=?, serving_size_g=?, serving_quantity=?, serving_unit=?,
            serving_description=?, serving_weights_g=?, serving_sizes=?, barcode=?, source=?,
            country_code=?, brand_name=?, image_url=?, license=?, source_updated_at=?
        WHERE id=?`,
         [
           food.name,
           food.caloriesPer100g,
-          food.proteinPer100g,
-          food.carbsPer100g,
-          food.fatPer100g,
+          food.proteinPer100g ?? 0,
+          food.carbsPer100g ?? 0,
+          food.fatPer100g ?? 0,
+          food.source === 'quick_add' ? food.proteinPer100g : null,
+          food.source === 'quick_add' ? food.carbsPer100g : null,
+          food.source === 'quick_add' ? food.fatPer100g : null,
           food.quality ?? null,
           food.servingSizeG,
           food.servingQuantity ?? food.servingSizeG,

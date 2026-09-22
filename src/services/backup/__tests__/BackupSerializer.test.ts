@@ -9,7 +9,7 @@ jest.mock('@/services/import/ImportService', () => ({ ImportService: jest.fn() }
 
 const exportedAt = '2026-08-05T09:00:00.000Z';
 const fixture: ExportData = {
-  version: 7,
+  version: 8,
   exportedAt,
   foods: [
     {

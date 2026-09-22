@@ -4,7 +4,7 @@ import { buildGoogleDriveDiff } from '../GoogleDriveDiff';
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-21T00:00:00.000Z',
-    version: 7,
+    version: 8,
     foods: [],
     foodReferences: [],
     diaryEntries: [],

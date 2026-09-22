@@ -109,9 +109,9 @@ interface FoodRowProps {
 function FoodRow({ food, isLast, onQuickAdd, onEdit, onDelete, onDismissRecent }: FoodRowProps) {
   const units = usePreferencesStore((state) => state.preferences.units);
   const macros = [
-    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
-    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
-    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+    (food.proteinPer100g ?? 0) > 0 ? `P ${food.proteinPer100g!.toFixed(0)}g` : null,
+    (food.carbsPer100g ?? 0) > 0 ? `C ${food.carbsPer100g!.toFixed(0)}g` : null,
+    (food.fatPer100g ?? 0) > 0 ? `F ${food.fatPer100g!.toFixed(0)}g` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -235,9 +235,9 @@ function SourceFoodRow({
   const units = usePreferencesStore((state) => state.preferences.units);
   const displayBrand = brandedFoodDisplayBrand(food);
   const macros = [
-    food.proteinPer100g > 0 ? `P ${food.proteinPer100g.toFixed(0)}g` : null,
-    food.carbsPer100g > 0 ? `C ${food.carbsPer100g.toFixed(0)}g` : null,
-    food.fatPer100g > 0 ? `F ${food.fatPer100g.toFixed(0)}g` : null,
+    (food.proteinPer100g ?? 0) > 0 ? `P ${food.proteinPer100g!.toFixed(0)}g` : null,
+    (food.carbsPer100g ?? 0) > 0 ? `C ${food.carbsPer100g!.toFixed(0)}g` : null,
+    (food.fatPer100g ?? 0) > 0 ? `F ${food.fatPer100g!.toFixed(0)}g` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -432,9 +432,9 @@ export default function SearchScreen() {
     setFoodForm({
       name: food.name,
       caloriesPer100g: formatEnergyValue(food.caloriesPer100g, units),
-      proteinPer100g: food.proteinPer100g > 0 ? String(food.proteinPer100g) : '',
-      carbsPer100g: food.carbsPer100g > 0 ? String(food.carbsPer100g) : '',
-      fatPer100g: food.fatPer100g > 0 ? String(food.fatPer100g) : '',
+      proteinPer100g: (food.proteinPer100g ?? 0) > 0 ? String(food.proteinPer100g) : '',
+      carbsPer100g: (food.carbsPer100g ?? 0) > 0 ? String(food.carbsPer100g) : '',
+      fatPer100g: (food.fatPer100g ?? 0) > 0 ? String(food.fatPer100g) : '',
       servingQuantity: defaultServingInputString(food),
       servingUnit: defaultServingUnit(food),
     });

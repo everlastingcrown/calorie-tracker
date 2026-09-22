@@ -321,6 +321,7 @@ export function DiaryScreenContent() {
   const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [showPickerFilters, setShowPickerFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [showQuickAddMacros, setShowQuickAddMacros] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showDiaryTutorial, setShowDiaryTutorial] = useState(false);
   const diaryTutorialRestoreState = useRef<{
@@ -399,6 +400,9 @@ export function DiaryScreenContent() {
   const quickAddVisible = !hiddenDiarySections.includes('quick_add_foods');
   const [quickForm, setQuickForm] = useState<QuickAddForm>({
     calories: '',
+    protein: '',
+    carbs: '',
+    fat: '',
     label: '',
     mealType: 'snack',
   });
@@ -1136,6 +1140,17 @@ export function DiaryScreenContent() {
       return;
     }
 
+    const optionalMacros = [quickForm.protein, quickForm.carbs, quickForm.fat].map((value) => {
+      if (!value.trim()) return null;
+      const parsed = parseFloat(value);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+    });
+    if (optionalMacros.some((value) => value === undefined)) {
+      Alert.alert('Invalid input', 'Please enter valid non-negative macro amounts.');
+      return;
+    }
+    const [proteinPer100g, carbsPer100g, fatPer100g] = optionalMacros as (number | null)[];
+
     const label = quickForm.label.trim() || 'Quick add';
     const now = new Date().toISOString();
     const foodId = generateId();
@@ -1144,9 +1159,9 @@ export function DiaryScreenContent() {
       id: foodId,
       name: label,
       caloriesPer100g: preferredEnergyInputToKcal(enteredEnergy, units),
-      proteinPer100g: 0,
-      carbsPer100g: 0,
-      fatPer100g: 0,
+      proteinPer100g,
+      carbsPer100g,
+      fatPer100g,
       servingSizeG: defaultServingQuantityG({ servingSizeG: null }),
       servingQuantity: defaultServingQuantityG({ servingSizeG: null }),
       servingUnit: 'g',
@@ -1176,13 +1191,22 @@ export function DiaryScreenContent() {
       return;
     }
     setShowQuickAddModal(false);
-    setQuickForm({ calories: '', label: '', mealType: 'snack' });
+    setQuickForm({
+      calories: '',
+      protein: '',
+      carbs: '',
+      fat: '',
+      label: '',
+      mealType: 'snack',
+    });
+    setShowQuickAddMacros(false);
   }
 
   const openQuickAddModal = useCallback(
     (mealType?: MealType) => {
       const nextMealType = mealType ?? mealTypeForTime(new Date(), mealTypeTimeBuckets);
       setQuickForm((current) => ({ ...current, mealType: nextMealType }));
+      setShowQuickAddMacros(false);
       setShowQuickAddModal(true);
     },
     [mealTypeTimeBuckets]
@@ -3936,6 +3960,56 @@ export function DiaryScreenContent() {
               onSubmitEditing={() => quickAddLabelRef.current?.focus()}
               accessibilityLabel="Calories input"
             />
+
+            <TouchableOpacity
+              onPress={() => setShowQuickAddMacros((visible) => !visible)}
+              className="flex-row items-center mb-4"
+              accessibilityRole="button"
+              accessibilityLabel={(showQuickAddMacros ? 'Hide' : 'Add') + ' macros'}
+              accessibilityState={{ expanded: showQuickAddMacros }}
+            >
+              <Ionicons
+                name={showQuickAddMacros ? 'chevron-up' : 'add-circle-outline'}
+                size={18}
+                color="#10b981"
+              />
+              <Text className="text-emerald-600 dark:text-emerald-400 font-semibold ml-2">
+                {showQuickAddMacros ? 'Hide macros' : 'Add macros (optional)'}
+              </Text>
+            </TouchableOpacity>
+
+            {showQuickAddMacros && (
+              <View className="flex-row mb-4">
+                {(
+                  [
+                    ['protein', 'Protein'],
+                    ['carbs', 'Carbs'],
+                    ['fat', 'Fat'],
+                  ] as const
+                ).map(([field, label], index) => (
+                  <View
+                    key={field}
+                    className={'flex-1' + (index === 0 ? ' mr-1' : index === 1 ? ' mx-1' : ' ml-1')}
+                  >
+                    <Text className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                      {label} (g)
+                    </Text>
+                    <TextInput
+                      className="bg-gray-100 dark:bg-gray-700 rounded-xl px-3 py-3 text-gray-900 dark:text-gray-50"
+                      placeholder="Optional"
+                      placeholderTextColor="#9ca3af"
+                      value={quickForm[field]}
+                      onChangeText={(value) =>
+                        setQuickForm((current) => ({ ...current, [field]: value }))
+                      }
+                      keyboardType="decimal-pad"
+                      returnKeyType={index === 2 ? 'done' : 'next'}
+                      accessibilityLabel={label + ' grams'}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
 
             <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
               Label (optional)

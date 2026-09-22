@@ -262,11 +262,9 @@ export function summarizeWeeklyNutrition(
 
     const scale = entry.quantityG / 100;
     day.calories += Math.round(food.caloriesPer100g * scale);
-    if (food.source !== 'quick_add') {
-      day.protein = roundGram(day.protein + food.proteinPer100g * scale);
-      day.carbs = roundGram(day.carbs + food.carbsPer100g * scale);
-      day.fat = roundGram(day.fat + food.fatPer100g * scale);
-    }
+    day.protein = roundGram(day.protein + (food.proteinPer100g ?? 0) * scale);
+    day.carbs = roundGram(day.carbs + (food.carbsPer100g ?? 0) * scale);
+    day.fat = roundGram(day.fat + (food.fatPer100g ?? 0) * scale);
   }
 
   const days = dates.map(

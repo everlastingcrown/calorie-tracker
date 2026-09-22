@@ -52,6 +52,9 @@ export interface AddForm {
 
 export interface QuickAddForm {
   calories: string;
+  protein: string;
+  carbs: string;
+  fat: string;
   label: string;
   mealType: MealType;
 }

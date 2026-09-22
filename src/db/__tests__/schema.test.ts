@@ -76,6 +76,9 @@ describe('initialiseSchema', () => {
       expect.stringContaining('INSERT INTO schema_migrations'),
       [CURRENT_SCHEMA_VERSION, expect.any(String)]
     );
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE foods ADD COLUMN quick_add_protein REAL');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE foods ADD COLUMN quick_add_carbs REAL');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE foods ADD COLUMN quick_add_fat REAL');
     expect(db.runSync).toHaveBeenCalledWith(
       "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
     );
