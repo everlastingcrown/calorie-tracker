@@ -400,15 +400,19 @@ export default function SetupScreen() {
     onPress,
     hint,
     accessibilityLabel,
+    disabled = false,
   }: {
     onPress: () => void;
     hint: string;
     accessibilityLabel?: string;
+    disabled?: boolean;
   }) => (
     <View className="mt-4 items-center">
       <Pressable
         onPress={onPress}
+        disabled={disabled}
         className="px-4 py-2"
+        style={{ opacity: disabled ? 0.45 : 1 }}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? strings.skipForNow}
       >
@@ -699,6 +703,7 @@ export default function SetupScreen() {
               }}
               hint={strings.databaseSkipHint}
               accessibilityLabel={strings.skipDatabaseLabel}
+              disabled={installingDatabase}
             />
           </View>
         ) : null}
