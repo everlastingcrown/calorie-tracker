@@ -95,7 +95,7 @@ export function useResolvedThemeForPlatform(platformOS: string) {
 
   const resolvedTheme = resolveThemePreference(
     preferences.theme,
-    colorScheme,
+    deviceColorScheme,
     lastKnownSystemTheme
   );
   const isDark = resolvedTheme === 'dark';

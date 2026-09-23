@@ -56,6 +56,29 @@ test.describe('Quick Add Calories', () => {
     await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
   });
 
+  test('rethemes barcode scanner after the system theme changes', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ theme: 'system' })
+      );
+    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await openScanFromRadial(page);
+
+    const scanner = page.getByTestId('barcode-scanner-screen');
+    const title = scanner.getByText('Scan barcode', { exact: true });
+    await expect(scanner).toHaveCSS('background-color', 'rgb(249, 250, 251)');
+    await expect(title).toHaveCSS('color', 'rgb(17, 24, 39)');
+    await page.getByRole('button', { name: 'Close barcode scanner' }).click();
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openScanFromRadial(page);
+    await expect(scanner).toHaveCSS('background-color', 'rgb(3, 7, 18)');
+    await expect(title).toHaveCSS('color', 'rgb(255, 255, 255)');
+  });
+
   test('quick-add modal has calories input, label input, and meal type selector', async ({
     page,
   }) => {

@@ -138,6 +138,7 @@ describe('useResolvedTheme platform behavior', () => {
 
     expect(onStoreChange).toHaveBeenCalledTimes(1);
     expect(useResolvedThemeForPlatform('web').systemTheme).toBe('light');
+    expect(useResolvedThemeForPlatform('web').resolvedTheme).toBe('light');
     expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 

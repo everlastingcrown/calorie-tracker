@@ -2650,6 +2650,8 @@ export function DiaryScreenContent() {
     () => (Platform.OS === 'web' ? { onMouseDown: handleDiarySummaryWebMouseDown } : {}),
     [handleDiarySummaryWebMouseDown]
   );
+  const barcodePhotoDisabled = !barcodeCameraReady || barcodeImageLoading || barcodeLookupLoading;
+  const barcodePhotoIconColor = barcodePhotoDisabled && !isDark ? '#374151' : '#ffffff';
 
   return (
     <SafeAreaView
@@ -4725,25 +4727,30 @@ export function DiaryScreenContent() {
         onShow={handleBarcodeScannerShown}
         onRequestClose={barcodeScannerPopup ? dismissBarcodeScannerPopup : closeBarcodeScanner}
       >
-        <SafeAreaView className="flex-1 bg-gray-950">
-          <View className="flex-row items-center px-4 py-3 border-b border-gray-800">
+        <SafeAreaView
+          className="flex-1 bg-gray-50 dark:bg-gray-950"
+          testID="barcode-scanner-screen"
+        >
+          <View className="flex-row items-center px-4 py-3 border-b border-gray-200 dark:border-gray-800">
             <View className="flex-1 mr-3">
-              <Text className="text-white text-lg font-bold">Scan barcode</Text>
-              <Text className="text-gray-400 text-xs">Find packaged foods by product code</Text>
+              <Text className="text-gray-900 dark:text-white text-lg font-bold">Scan barcode</Text>
+              <Text className="text-gray-600 dark:text-gray-400 text-xs">
+                Find packaged foods by product code
+              </Text>
             </View>
             <TouchableOpacity
               onPress={closeBarcodeScanner}
-              className="w-9 h-9 rounded-full bg-gray-800 items-center justify-center"
+              className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-800 items-center justify-center"
               accessibilityLabel="Close barcode scanner"
               accessibilityRole="button"
             >
-              <Text className="text-gray-200 text-lg">{'✕'}</Text>
+              <Text className="text-gray-700 dark:text-gray-200 text-lg">{'✕'}</Text>
             </TouchableOpacity>
           </View>
 
           <View className="flex-1 px-4 py-5">
             {Platform.OS !== 'web' && cameraPermission?.granted && !barcodeScannerError ? (
-              <View className="rounded-2xl overflow-hidden bg-black border border-gray-800 mb-4">
+              <View className="rounded-2xl overflow-hidden bg-gray-200 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 mb-4">
                 <CameraView
                   ref={barcodeCameraRef}
                   style={{ height: 340 }}
@@ -4767,20 +4774,20 @@ export function DiaryScreenContent() {
                   pointerEvents="none"
                   className="absolute inset-x-5 top-5 bottom-5 items-center justify-between"
                 >
-                  <View className="rounded-full bg-black/70 px-4 py-2">
-                    <Text className="text-white text-sm font-semibold text-center">
+                  <View className="rounded-full bg-gray-50/90 dark:bg-gray-900/90 px-4 py-2">
+                    <Text className="text-gray-900 dark:text-white text-sm font-semibold text-center">
                       Point at a barcode — scanning is automatic
                     </Text>
                   </View>
-                  <View className="h-32 w-full rounded-2xl border-2 border-white/80" />
-                  <Text className="text-gray-200 text-xs text-center bg-black/70 rounded-full px-3 py-1.5">
+                  <View className="h-32 w-full rounded-2xl border-2 border-emerald-600 dark:border-emerald-400" />
+                  <Text className="text-gray-800 dark:text-gray-200 text-xs text-center bg-gray-50/90 dark:bg-gray-900/90 rounded-full px-3 py-1.5">
                     Keep the code inside the guide
                   </Text>
                 </View>
               </View>
             ) : (
-              <View className="rounded-2xl bg-gray-900 border border-gray-800 px-4 py-8 items-center mb-4">
-                <Text className="text-gray-300 text-sm text-center">
+              <View className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 px-4 py-8 items-center mb-4">
+                <Text className="text-gray-700 dark:text-gray-300 text-sm text-center">
                   {barcodeScannerError ?? CAMERA_PERMISSION_REQUIRED_MESSAGE}
                 </Text>
               </View>
@@ -4790,21 +4797,23 @@ export function DiaryScreenContent() {
               <View className="flex-row mb-4">
                 <TouchableOpacity
                   onPress={handleTakeBarcodePhoto}
-                  disabled={!barcodeCameraReady || barcodeImageLoading || barcodeLookupLoading}
+                  disabled={barcodePhotoDisabled}
                   className={`flex-1 rounded-xl py-3.5 mr-2 flex-row items-center justify-center ${
-                    !barcodeCameraReady || barcodeImageLoading || barcodeLookupLoading
-                      ? 'bg-gray-800'
-                      : 'bg-emerald-500'
+                    barcodePhotoDisabled
+                      ? 'bg-gray-200 dark:bg-gray-800'
+                      : 'bg-emerald-600 dark:bg-emerald-500'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel="Take photo and scan barcode"
                 >
                   {barcodeImageLoading && !barcodePhotoPickerActive ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
+                    <ActivityIndicator size="small" color={barcodePhotoIconColor} />
                   ) : (
-                    <Ionicons name="camera-outline" size={20} color="#ffffff" />
+                    <Ionicons name="camera-outline" size={20} color={barcodePhotoIconColor} />
                   )}
-                  <Text className="text-white font-bold ml-2">
+                  <Text
+                    className={`font-bold ml-2 ${barcodePhotoDisabled ? 'text-gray-700 dark:text-white' : 'text-white'}`}
+                  >
                     {barcodeImageLoading && !barcodePhotoPickerActive ? 'Scanning…' : 'Take Photo'}
                   </Text>
                 </TouchableOpacity>
@@ -4812,16 +4821,20 @@ export function DiaryScreenContent() {
                 <TouchableOpacity
                   onPress={handlePickBarcodeImage}
                   disabled={barcodeImageLoading || barcodeLookupLoading}
-                  className="flex-1 border border-gray-700 rounded-xl py-3.5 ml-2 flex-row items-center justify-center"
+                  className="flex-1 border border-gray-300 dark:border-gray-700 rounded-xl py-3.5 ml-2 flex-row items-center justify-center"
                   accessibilityRole="button"
                   accessibilityLabel="Choose barcode image"
                 >
                   {barcodePhotoPickerActive ? (
-                    <ActivityIndicator size="small" color="#d1d5db" />
+                    <ActivityIndicator size="small" color={isDark ? '#d1d5db' : '#374151'} />
                   ) : (
-                    <Ionicons name="images-outline" size={19} color="#d1d5db" />
+                    <Ionicons
+                      name="images-outline"
+                      size={19}
+                      color={isDark ? '#d1d5db' : '#374151'}
+                    />
                   )}
-                  <Text className="text-gray-200 font-semibold ml-2">
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold ml-2">
                     {barcodePhotoPickerActive ? 'Scanning…' : 'Photos'}
                   </Text>
                 </TouchableOpacity>
@@ -4830,16 +4843,20 @@ export function DiaryScreenContent() {
 
             {barcodeLookupLoading && (
               <View className="py-3 items-center">
-                <ActivityIndicator size="small" color="#10b981" />
-                <Text className="text-gray-400 text-sm mt-2">Searching product barcode…</Text>
+                <ActivityIndicator size="small" color={isDark ? '#34d399' : '#059669'} />
+                <Text className="text-gray-600 dark:text-gray-400 text-sm mt-2">
+                  Searching product barcode…
+                </Text>
               </View>
             )}
 
-            <Text className="text-sm font-medium text-gray-300 mb-1">Barcode number</Text>
+            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Barcode number
+            </Text>
             <TextInput
-              className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white mb-3"
+              className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 rounded-xl px-4 py-3 text-gray-900 dark:text-white mb-3"
               placeholder="e.g. 737628064502"
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
               value={manualBarcodeInput}
               onChangeText={(value) => {
                 setManualBarcodeInput(value);
@@ -4856,39 +4873,52 @@ export function DiaryScreenContent() {
               onPress={() => lookupBarcode(manualBarcodeInput)}
               disabled={barcodeLookupLoading}
               className={`rounded-xl py-4 items-center ${
-                barcodeLookupLoading ? 'bg-gray-800' : 'bg-emerald-500'
+                barcodeLookupLoading
+                  ? 'bg-gray-200 dark:bg-gray-800'
+                  : 'bg-emerald-600 dark:bg-emerald-500'
               }`}
               accessibilityRole="button"
               accessibilityLabel="Search scanned barcode"
             >
-              <Text className="text-white font-bold text-base">Search barcode</Text>
+              <Text
+                className={`font-bold text-base ${barcodeLookupLoading ? 'text-gray-700 dark:text-gray-200' : 'text-white'}`}
+              >
+                Search barcode
+              </Text>
             </TouchableOpacity>
           </View>
 
           {barcodeScannerPopup && (
             <Pressable
-              className="absolute inset-0 justify-center bg-black/70 px-5"
+              className="absolute inset-0 justify-center bg-gray-900/50 dark:bg-black/70 px-5"
               onPress={dismissBarcodeScannerPopup}
               accessibilityRole="button"
               accessibilityLabel="Dismiss barcode error"
               testID="barcode-error-backdrop"
             >
               <Pressable
-                className="rounded-2xl border border-gray-700 bg-gray-900 px-5 py-5"
+                className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-5"
                 onPress={(event) => event.stopPropagation()}
                 accessibilityViewIsModal
                 accessibilityLiveRegion="assertive"
                 testID="barcode-error-popup"
               >
                 <View className="mb-3 flex-row items-start">
-                  <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-amber-950">
-                    <Ionicons name="warning-outline" size={23} color="#fbbf24" />
+                  <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950">
+                    <Ionicons
+                      name="warning-outline"
+                      size={23}
+                      color={isDark ? '#fbbf24' : '#b45309'}
+                    />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xl font-bold text-white" accessibilityRole="header">
+                    <Text
+                      className="text-xl font-bold text-gray-900 dark:text-white"
+                      accessibilityRole="header"
+                    >
                       {barcodeScannerPopup.title}
                     </Text>
-                    <Text className="mt-2 text-sm leading-5 text-gray-300">
+                    <Text className="mt-2 text-sm leading-5 text-gray-700 dark:text-gray-300">
                       {barcodeScannerPopup.message}
                     </Text>
                   </View>
@@ -4898,7 +4928,7 @@ export function DiaryScreenContent() {
                   <View className="mt-2 gap-3">
                     <TouchableOpacity
                       onPress={installBrandedDatabase}
-                      className="items-center rounded-xl bg-emerald-500 py-3.5"
+                      className="items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
                       accessibilityRole="button"
                       accessibilityLabel="Install branded database"
                     >
@@ -4906,18 +4936,20 @@ export function DiaryScreenContent() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={dismissBarcodeScannerPopup}
-                      className="items-center rounded-xl border border-gray-700 py-3.5"
+                      className="items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
                       accessibilityRole="button"
                       accessibilityLabel="Cancel database installation"
                     >
-                      <Text className="font-semibold text-gray-200">Not now</Text>
+                      <Text className="font-semibold text-gray-700 dark:text-gray-200">
+                        Not now
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 ) : barcodeScannerPopup.kind === 'not_found' ? (
                   <View className="mt-2 gap-3">
                     <TouchableOpacity
                       onPress={searchManuallyAfterBarcodeFailure}
-                      className="items-center rounded-xl bg-emerald-500 py-3.5"
+                      className="items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
                       accessibilityRole="button"
                       accessibilityLabel="Search foods manually"
                     >
@@ -4925,17 +4957,19 @@ export function DiaryScreenContent() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={dismissBarcodeScannerPopup}
-                      className="items-center rounded-xl border border-gray-700 py-3.5"
+                      className="items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
                       accessibilityRole="button"
                       accessibilityLabel="Try barcode scan again"
                     >
-                      <Text className="font-semibold text-gray-200">Try again</Text>
+                      <Text className="font-semibold text-gray-700 dark:text-gray-200">
+                        Try again
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 ) : (
                   <TouchableOpacity
                     onPress={dismissBarcodeScannerPopup}
-                    className="mt-2 items-center rounded-xl bg-emerald-500 py-3.5"
+                    className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
                     accessibilityRole="button"
                     accessibilityLabel="Try barcode scan again"
                   >
