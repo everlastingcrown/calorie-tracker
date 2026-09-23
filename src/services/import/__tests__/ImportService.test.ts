@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Target } from '@/types';
 import { BurnRepository } from '@/db/repositories/BurnRepository';
 import { ImportService, MissingFoodSourcesError } from '../ImportService';
 
@@ -162,6 +163,26 @@ describe('ImportService', () => {
         }),
       ]);
     });
+
+    it.each(['grams', 'percentage', 'none'] as const)(
+      'preserves the %s macro approach',
+      (macroApproach) => {
+        const target = {
+          ...validV2Backup.targets[0],
+          macroApproach,
+          macroProfile: macroApproach === 'none' ? 'standard' : 'custom',
+          macroTargetMode: macroApproach === 'percentage' ? 'percentage' : 'grams',
+          proteinG: macroApproach === 'none' ? null : 150,
+          carbsG: macroApproach === 'none' ? null : 200,
+          fatG: macroApproach === 'none' ? null : 67,
+          proteinPercent: macroApproach === 'percentage' ? 30 : null,
+          carbsPercent: macroApproach === 'percentage' ? 40 : null,
+          fatPercent: macroApproach === 'percentage' ? 30 : null,
+        };
+        const raw = service.parse(JSON.stringify({ ...validV2Backup, targets: [target] }));
+        expect((raw.targets as Target[])[0].macroApproach).toBe(macroApproach);
+      }
+    );
 
     it.each([1, 2, 3, 4, 5, 6])(
       'rejects deprecated v%s backups with a start-fresh message',

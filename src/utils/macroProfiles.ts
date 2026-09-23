@@ -45,7 +45,6 @@ export const MACRO_PROFILE_OPTIONS: { value: MacroProfile; label: string }[] = [
   { value: 'low_fat', label: 'Low fat' },
   { value: 'keto', label: 'Keto' },
   { value: 'custom', label: 'Custom' },
-  { value: 'none', label: 'None' },
 ];
 
 const EMPTY_MACROS: MacroInputs = { protein: '', carbs: '', fat: '' };
@@ -81,6 +80,24 @@ export function bodyweightInputsForProfile(profile: MacroProfile): MacroInputs {
     protein: String(preset.protein),
     carbs: 'fixedCarbsG' in preset ? String(preset.fixedCarbsG) : String(preset.carbs),
     fat: String(preset.fat),
+  };
+}
+
+export function macroGramsToBodyweightInputs(
+  macros: MacroInputs,
+  bodyWeightInput: string
+): MacroInputs | null {
+  const bodyWeightKg = positiveNumber(bodyWeightInput);
+  if (!bodyWeightKg) return null;
+  const perKg = (value: string) => {
+    const grams = positiveNumber(value);
+    if (!grams) return '';
+    return String(Math.round((grams / bodyWeightKg) * 1000) / 1000);
+  };
+  return {
+    protein: perKg(macros.protein),
+    carbs: perKg(macros.carbs),
+    fat: perKg(macros.fat),
   };
 }
 
@@ -122,7 +139,16 @@ export function bodyweightInputsForTarget(target: Target | null): MacroInputs {
 }
 
 export function approachForTarget(target: Target | null): MacroApproach {
-  return target?.macroApproach === 'bodyweight' ? 'bodyweight' : 'percentage';
+  if (target?.macroProfile === 'none') return 'none';
+  if (
+    target?.macroApproach === 'grams' ||
+    target?.macroApproach === 'percentage' ||
+    target?.macroApproach === 'bodyweight' ||
+    target?.macroApproach === 'none'
+  ) {
+    return target.macroApproach;
+  }
+  return 'percentage';
 }
 
 export function caloriesFromMacroGrams(macros: MacroInputs): string {
@@ -149,7 +175,8 @@ export function percentagesFromMacroGrams(macros: MacroInputs): MacroSplit {
 
 export function profileForTarget(target: Target | null): MacroProfile {
   if (!target) return 'standard';
-  if (target.macroProfile) return target.macroProfile;
+  if (target.macroProfile && target.macroProfile !== 'none') return target.macroProfile;
+  if (target.macroProfile === 'none') return 'standard';
   if (
     target.macroTargetMode !== 'percentage' &&
     target.proteinG == null &&
@@ -162,8 +189,8 @@ export function profileForTarget(target: Target | null): MacroProfile {
 
 export function macroInputsForTarget(target: Target | null, caloriesInput: string): MacroInputs {
   if (!target) return macroGramsFromCalories(caloriesInput, 'standard');
+  if (approachForTarget(target) === 'none') return { ...EMPTY_MACROS };
   const profile = profileForTarget(target);
-  if (profile === 'none') return { ...EMPTY_MACROS };
   if (target.proteinG != null || target.carbsG != null || target.fatG != null) {
     return {
       protein: target.proteinG?.toString() ?? '',
@@ -179,6 +206,53 @@ export function macroInputsForTarget(target: Target | null, caloriesInput: strin
     });
   }
   return macroGramsFromCalories(caloriesInput, profile);
+}
+
+export function percentageInputsForTarget(target: Target | null): MacroInputs {
+  if (target?.proteinPercent != null && target.carbsPercent != null && target.fatPercent != null) {
+    return {
+      protein: String(target.proteinPercent),
+      carbs: String(target.carbsPercent),
+      fat: String(target.fatPercent),
+    };
+  }
+  const profile = profileForTarget(target);
+  if (profile !== 'custom' && profile !== 'none') {
+    const split = MACRO_PROFILE_SPLITS[profile];
+    return {
+      protein: String(split.protein),
+      carbs: String(split.carbs),
+      fat: String(split.fat),
+    };
+  }
+  const split = percentagesFromMacroGrams({
+    protein: target?.proteinG?.toString() ?? '',
+    carbs: target?.carbsG?.toString() ?? '',
+    fat: target?.fatG?.toString() ?? '',
+  });
+  return {
+    protein: String(split.protein),
+    carbs: String(split.carbs),
+    fat: String(split.fat),
+  };
+}
+
+export function splitFromPercentageInputs(inputs: MacroInputs): MacroSplit {
+  return {
+    protein: positiveNumber(inputs.protein),
+    carbs: positiveNumber(inputs.carbs),
+    fat: positiveNumber(inputs.fat),
+  };
+}
+
+export function isMacroPercentageSplitValid(split: MacroSplit | null): boolean {
+  return (
+    split !== null &&
+    split.protein > 0 &&
+    split.carbs > 0 &&
+    split.fat > 0 &&
+    Math.abs(split.protein + split.carbs + split.fat - 100) < 0.001
+  );
 }
 
 export function macroSplitForProfile(

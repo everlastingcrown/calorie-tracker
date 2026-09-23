@@ -45,6 +45,7 @@ import {
   showInstallActivityIndicator,
 } from '@/utils/brandedFoodDatabaseProgress';
 import { localDateString } from '@/utils/date';
+import { isMacroPercentageSplitValid } from '@/utils/macroProfiles';
 import { getFoodCountryPreferenceLabel } from '@/utils/foodCountryPreferences';
 import {
   CALORIE_TARGET_GUARDRAILS,
@@ -186,14 +187,20 @@ export default function SetupScreen() {
     Number(targetEditor.calories.trim()),
     preferences.units
   );
-  const targetIsValid =
+  const targetCaloriesAreValid =
     targetEditor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
-  const targetValidationMessage = targetIsValid
+  const macroPercentageIsValid =
+    targetEditor.approach !== 'percentage' || isMacroPercentageSplitValid(targetEditor.percentages);
+  const targetIsValid = targetCaloriesAreValid && macroPercentageIsValid;
+  const targetValidationMessage = targetCaloriesAreValid
     ? null
     : strings.invalidTargetBody(
         formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units),
         formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)
       );
+  const macroValidationMessage = macroPercentageIsValid
+    ? null
+    : 'Macro percentages must each be greater than 0 and total 100%.';
 
   useEffect(() => {
     loadProfile();
@@ -283,11 +290,14 @@ export default function SetupScreen() {
       );
       return;
     }
+    if (!macroPercentageIsValid) {
+      Alert.alert('Invalid value', 'Macro percentages must each be greater than 0 and total 100%.');
+      return;
+    }
     const bodyWeightKg =
       targetEditor.approach === 'bodyweight' ? Number(targetEditor.bodyWeight.trim()) : null;
     if (
       targetEditor.approach === 'bodyweight' &&
-      targetEditor.profile !== 'none' &&
       (!Number.isFinite(bodyWeightKg) || Number(bodyWeightKg) <= 0)
     ) {
       Alert.alert(
@@ -299,7 +309,7 @@ export default function SetupScreen() {
     setTarget({
       id: generateId(),
       calories,
-      macroTargetMode: 'grams',
+      macroTargetMode: targetEditor.approach === 'percentage' ? 'percentage' : 'grams',
       macroApproach: targetEditor.approach,
       bodyWeightKg,
       proteinGPerKg:
@@ -316,12 +326,15 @@ export default function SetupScreen() {
           : null,
       macroProfile: targetEditor.profile,
       proteinG:
-        targetEditor.profile === 'none' ? null : Number(targetEditor.macros.protein) || null,
-      carbsG: targetEditor.profile === 'none' ? null : Number(targetEditor.macros.carbs) || null,
-      fatG: targetEditor.profile === 'none' ? null : Number(targetEditor.macros.fat) || null,
-      proteinPercent: targetEditor.percentages?.protein ?? null,
-      carbsPercent: targetEditor.percentages?.carbs ?? null,
-      fatPercent: targetEditor.percentages?.fat ?? null,
+        targetEditor.approach === 'none' ? null : Number(targetEditor.macros.protein) || null,
+      carbsG: targetEditor.approach === 'none' ? null : Number(targetEditor.macros.carbs) || null,
+      fatG: targetEditor.approach === 'none' ? null : Number(targetEditor.macros.fat) || null,
+      proteinPercent:
+        targetEditor.approach === 'percentage' ? (targetEditor.percentages?.protein ?? null) : null,
+      carbsPercent:
+        targetEditor.approach === 'percentage' ? (targetEditor.percentages?.carbs ?? null) : null,
+      fatPercent:
+        targetEditor.approach === 'percentage' ? (targetEditor.percentages?.fat ?? null) : null,
       maintenanceCalories: calculatorResult?.tdee ?? null,
       effectiveFrom: localDateString(),
     });
@@ -485,6 +498,7 @@ export default function SetupScreen() {
                 labelColor={labelColor}
                 mutedColor={mutedColor}
                 calorieValidationMessage={targetValidationMessage}
+                macroValidationMessage={macroValidationMessage}
               />
               <Pressable
                 onPress={() => setCalculatorExpanded((value) => !value)}

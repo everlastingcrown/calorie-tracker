@@ -114,7 +114,7 @@ export interface DailyBurnTotal {
 }
 
 export type MacroTargetMode = 'grams' | 'percentage';
-export type MacroApproach = 'percentage' | 'bodyweight';
+export type MacroApproach = 'grams' | 'percentage' | 'bodyweight' | 'none';
 
 export type MacroProfile =
   | 'standard'

@@ -5,8 +5,10 @@ import {
   macroGramsFromBodyweight,
   macroGramsFromCalories,
   macroGramsFromSplit,
+  macroGramsToBodyweightInputs,
   macroInputsForTarget,
   macroSplitForProfile,
+  percentageInputsForTarget,
   percentagesFromMacroGrams,
   profileForTarget,
 } from '../macroProfiles';
@@ -43,6 +45,15 @@ describe('macro profiles', () => {
     ['keto', { protein: '128', carbs: '35', fat: '152' }],
   ] as const)('derives absolute grams for the %s bodyweight preset', (profile, expected) => {
     expect(macroGramsFromBodyweight('80', profile)).toEqual(expected);
+  });
+
+  it('converts absolute grams to g/kg when bodyweight becomes available', () => {
+    expect(macroGramsToBodyweightInputs({ protein: '160', carbs: '240', fat: '80' }, '80')).toEqual(
+      { protein: '2', carbs: '3', fat: '1' }
+    );
+    expect(
+      macroGramsToBodyweightInputs({ protein: '160', carbs: '240', fat: '80' }, '')
+    ).toBeNull();
   });
 
   it('uses entered g/kg values for a custom bodyweight profile', () => {
@@ -111,6 +122,29 @@ describe('macro profiles', () => {
 
   it('defaults legacy targets to percentage and restores custom bodyweight inputs', () => {
     expect(approachForTarget(null)).toBe('percentage');
+    expect(
+      approachForTarget({
+        id: 'none-target',
+        calories: 2000,
+        macroProfile: 'none',
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        effectiveFrom: '2026-09-21',
+      })
+    ).toBe('none');
+    expect(
+      approachForTarget({
+        id: 'grams-target',
+        calories: 2000,
+        macroApproach: 'grams',
+        macroProfile: 'custom',
+        proteinG: 150,
+        carbsG: 200,
+        fatG: 67,
+        effectiveFrom: '2026-09-21',
+      })
+    ).toBe('grams');
     const target = {
       id: 'bodyweight-target',
       calories: 2000,
@@ -132,5 +166,24 @@ describe('macro profiles', () => {
       carbs: '3.125',
       fat: '0.875',
     });
+  });
+
+  it('restores percentage inputs from stored percentages', () => {
+    expect(
+      percentageInputsForTarget({
+        id: 'percentage-target',
+        calories: 2000,
+        macroApproach: 'percentage',
+        macroTargetMode: 'percentage',
+        macroProfile: 'custom',
+        proteinG: 150,
+        carbsG: 200,
+        fatG: 67,
+        proteinPercent: 30,
+        carbsPercent: 40,
+        fatPercent: 30,
+        effectiveFrom: '2026-09-21',
+      })
+    ).toEqual({ protein: '30', carbs: '40', fat: '30' });
   });
 });
