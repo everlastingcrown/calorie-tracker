@@ -25,6 +25,28 @@ async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
 }
 
 test.describe('Nutrition breakdown', () => {
+  test('shows zero consumed against macro targets when no food is logged', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: /use grams macro approach/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
+
+    await expect(page.getByTestId('diary-macro-target-summary')).toBeVisible();
+    await expect(page.getByText('0 / 150g')).toBeVisible();
+    await expect(page.getByText('0 / 200g')).toBeVisible();
+    await expect(page.getByText('0 / 67g')).toBeVisible();
+    await expect(page.getByText('Macros unknown', { exact: true })).toHaveCount(0);
+  });
+
   test('shows a compact daily macro summary and per-meal macros', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
