@@ -2906,7 +2906,7 @@ export function DiaryScreenContent() {
                     )}
                   </View>
 
-                  {dailyMacroSummary.knownEntries === 0 ? (
+                  {dailyMacroSummary.knownEntries === 0 && dailyMacroSummary.unknownEntries > 0 ? (
                     <View className="flex-1 justify-center">
                       <Text className="text-lg font-semibold text-gray-700 dark:text-gray-200">
                         Macros unknown
