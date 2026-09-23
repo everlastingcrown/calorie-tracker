@@ -181,19 +181,18 @@ test.describe('Settings preferences', () => {
     const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
     await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
-    for (const profile of [
-      'High carb',
-      'High protein',
-      'Low carb',
-      'Low fat',
-      'Keto',
-      'Custom',
-      'None',
-    ]) {
+    for (const profile of ['High carb', 'High protein', 'Low carb', 'Low fat', 'Keto', 'Custom']) {
       await expect(
         page.getByRole('button', { name: 'Use ' + profile + ' macro profile' })
       ).toBeVisible();
     }
+
+    for (const approach of ['Grams', 'Percentage', 'Bodyweight', 'None']) {
+      await expect(
+        page.getByRole('button', { name: 'Use ' + approach + ' macro approach' })
+      ).toBeVisible();
+    }
+    await expect(page.getByRole('button', { name: 'Use None macro profile' })).toHaveCount(0);
 
     const saveBox = await saveButton.boundingBox();
     expect(saveBox).not.toBeNull();
@@ -206,28 +205,26 @@ test.describe('Settings preferences', () => {
     expect(calculatorBox).not.toBeNull();
     expect(saveBox!.y).toBeLessThan(calculatorBox!.y);
 
-    await page.getByRole('button', { name: 'Use None macro profile' }).click();
+    await page.getByRole('button', { name: 'Use None macro approach' }).click();
     await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveCount(0);
     await calorieInput.fill('2100');
+
+    await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
     await page.getByRole('button', { name: 'Use High protein macro profile' }).click();
-    await expect(proteinInput).toHaveValue('210');
-    await expect(carbsInput).toHaveValue('158');
-    await expect(fatInput).toHaveValue('70');
+    await expect(proteinInput).toHaveValue('40');
+    await expect(carbsInput).toHaveValue('30');
+    await expect(fatInput).toHaveValue('30');
     await page.getByRole('button', { name: 'Use Standard macro profile' }).click();
-    await expect(proteinInput).toHaveValue('158');
-    await expect(carbsInput).toHaveValue('210');
-    await expect(fatInput).toHaveValue('70');
-    await proteinInput.fill('150');
-    await carbsInput.fill('225');
-    await fatInput.fill('70');
-    await expect(page.getByLabel('Macro percentage split')).toContainText('28% protein');
+    await expect(proteinInput).toHaveValue('30');
+    await expect(carbsInput).toHaveValue('40');
+    await expect(fatInput).toHaveValue('30');
+    await proteinInput.fill('28');
+    await carbsInput.fill('42');
+    await fatInput.fill('30');
     await calorieInput.fill('2000');
-    await expect(proteinInput).toHaveValue('140');
-    await expect(carbsInput).toHaveValue('210');
-    await expect(fatInput).toHaveValue('67');
-    await proteinInput.fill('150');
-    await carbsInput.fill('225');
-    await fatInput.fill('70');
+    await expect(proteinInput).toHaveValue('28');
+    await expect(carbsInput).toHaveValue('42');
+    await expect(fatInput).toHaveValue('30');
     await saveButton.click();
 
     await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
@@ -239,32 +236,73 @@ test.describe('Settings preferences', () => {
             window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
           ) as {
             calories: number;
+            macroApproach: string;
+            macroTargetMode: string;
             proteinG: number | null;
             carbsG: number | null;
             fatG: number | null;
-            macroProfile: string;
+            proteinPercent: number | null;
           }[];
           const savedTarget = targets.at(-1);
           return savedTarget
             ? [
                 savedTarget.calories,
+                savedTarget.macroApproach,
+                savedTarget.macroTargetMode,
                 savedTarget.proteinG,
                 savedTarget.carbsG,
                 savedTarget.fatG,
-                savedTarget.macroProfile,
+                savedTarget.proteinPercent,
               ]
             : null;
         })
       )
-      .toEqual([2130, 150, 225, 70, 'custom']);
+      .toEqual([2000, 'percentage', 'percentage', 140, 210, 67, 28]);
 
-    await proteinInput.fill('160');
+    await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
+    await expect(proteinInput).toHaveValue('140');
+    await expect(carbsInput).toHaveValue('210');
+    await expect(fatInput).toHaveValue('67');
+    await proteinInput.fill('150');
+    await carbsInput.fill('225');
+    await fatInput.fill('70');
+    await expect(calorieInput).toHaveValue('2130');
     await saveButton.click();
-    await expect(page.getByLabel('Calories and protein updated')).toBeVisible();
 
     await page.reload();
-    await expect(proteinInput).toHaveValue('160');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (g)' })).toHaveValue(
+      '150'
+    );
     await expect(page.getByText(/Current goal:/i)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Use None macro approach' }).click();
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveCount(0);
+    await saveButton.click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as {
+            macroApproach: string;
+            macroProfile: string;
+            proteinG: number | null;
+            carbsG: number | null;
+            fatG: number | null;
+          }[];
+          const savedTarget = targets.at(-1);
+          return savedTarget
+            ? [
+                savedTarget.macroApproach,
+                savedTarget.macroProfile,
+                savedTarget.proteinG,
+                savedTarget.carbsG,
+                savedTarget.fatG,
+              ]
+            : null;
+        })
+      )
+      .toEqual(['none', 'custom', null, null, null]);
   });
 
   test('persists bodyweight macros and keeps keto carbs fixed at 35 g', async ({ page }) => {
@@ -277,7 +315,7 @@ test.describe('Settings preferences', () => {
 
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
 
-    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '2400'

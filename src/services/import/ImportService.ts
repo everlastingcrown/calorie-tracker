@@ -18,6 +18,7 @@ import type {
   FoodQuality,
   FoodServingSize,
   HealthSyncDetail,
+  MacroApproach,
   MacroProfile,
 } from '@/types';
 import {
@@ -532,7 +533,13 @@ function validateTarget(item: unknown): Target {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid target record');
   const t = item as Record<string, unknown>;
   const macroTargetMode = t.macroTargetMode === 'percentage' ? 'percentage' : 'grams';
-  const macroApproach = t.macroApproach === 'bodyweight' ? 'bodyweight' : 'percentage';
+  const macroApproach: MacroApproach =
+    t.macroApproach === 'grams' ||
+    t.macroApproach === 'percentage' ||
+    t.macroApproach === 'bodyweight' ||
+    t.macroApproach === 'none'
+      ? t.macroApproach
+      : 'percentage';
   const bodyWeightKg = t.bodyWeightKg ?? null;
   const macroProfile = (t.macroProfile ?? 'standard') as MacroProfile;
   const proteinGPerKg = t.proteinGPerKg ?? null;
@@ -549,8 +556,10 @@ function validateTarget(item: unknown): Target {
       t.macroTargetMode !== 'grams' &&
       t.macroTargetMode !== 'percentage') ||
     (t.macroApproach !== undefined &&
+      t.macroApproach !== 'grams' &&
       t.macroApproach !== 'percentage' &&
-      t.macroApproach !== 'bodyweight') ||
+      t.macroApproach !== 'bodyweight' &&
+      t.macroApproach !== 'none') ||
     !isNullOrPositiveNumber(bodyWeightKg) ||
     !isNullOrPositiveNumber(proteinGPerKg) ||
     !isNullOrPositiveNumber(carbsGPerKg) ||

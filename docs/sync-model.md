@@ -113,7 +113,7 @@ Quick Add macros are stored as nullable values in additive SQLite columns so exi
 
 ## Macro profile migration
 
-The optional targets.macro_profile and custom g/kg fields are added in place with an additive SQLite migration and defaults empty legacy rows to standard and preserves configured legacy gram or percentage targets as custom; target history and local user data are not rebuilt or deleted. The field is part of the shared Target backup record, import validation, fingerprints, conflict summaries, and round-trip fixture.
+The optional targets.macro_profile and custom g/kg fields are added in place with an additive SQLite migration and defaults empty legacy rows to standard and preserves configured legacy gram or percentage targets as custom; target history and local user data are not rebuilt or deleted. Macro approach accepts grams, percentage, bodyweight, or none; legacy records that stored none as a profile are normalized when edited. These fields are part of the shared Target backup record, import validation, fingerprints, conflict summaries, and round-trip fixture.
 
 ## Contract for new persistent features
 

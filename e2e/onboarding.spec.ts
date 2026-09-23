@@ -36,15 +36,13 @@ test.describe('First-run onboarding', () => {
     });
     await input.fill('1800');
     await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
-    await expect(
-      page.getByRole('button', { name: 'Use Percentage of calories macro approach' })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' })
-    ).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('135');
-    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('180');
-    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('60');
+    await expect(page.getByRole('button', { name: 'Use Percentage macro approach' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use Bodyweight macro approach' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use Grams macro approach' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use None macro approach' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('30');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('40');
+    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('30');
     await page.getByRole('button', { name: /^continue$/i }).click();
 
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
@@ -90,7 +88,7 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByTestId('calorie-target-validation-error')).toHaveCount(0);
     await expect(continueButton).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('20');
     await expect(input).toHaveValue('600');
     await expect(page.getByTestId('calorie-target-validation-error')).toBeVisible();
@@ -112,7 +110,7 @@ test.describe('First-run onboarding', () => {
       name: /onboarding daily calorie target input/i,
     });
 
-    await page.getByRole('button', { name: 'Use Bodyweight (g/kg) macro approach' }).click();
+    await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(calorieInput).toHaveValue('2400');
 

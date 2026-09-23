@@ -20,7 +20,7 @@ import {
   type TargetCalculatorResult,
 } from '@/utils/calorieTargets';
 import { localDateString } from '@/utils/date';
-import { macroGramsFromSplit } from '@/utils/macroProfiles';
+import { isMacroPercentageSplitValid, macroGramsFromSplit } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import { changedGoalFields, formatGoalSaveFeedback, generateId } from './settingsUtils';
 
@@ -87,6 +87,10 @@ export function GoalsSettingsSection({
   );
   const targetIsValid =
     editor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
+  const macroValidationMessage =
+    editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
+      ? 'Macro percentages must each be greater than 0 and total 100%.'
+      : null;
   const targetValidationMessage = targetIsValid
     ? null
     : `Enter a daily calorie target from ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}.`;
@@ -130,12 +134,14 @@ export function GoalsSettingsSection({
       return null;
     }
 
+    if (editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)) {
+      Alert.alert('Invalid value', 'Macro percentages must each be greater than 0 and total 100%.');
+      return null;
+    }
+
     const bodyWeightKg =
       editor.approach === 'bodyweight' ? optionalPositive(editor.bodyWeight) : null;
-    if (
-      bodyWeightKg === undefined ||
-      (editor.approach === 'bodyweight' && editor.profile !== 'none' && bodyWeightKg === null)
-    ) {
+    if (bodyWeightKg === undefined || (editor.approach === 'bodyweight' && bodyWeightKg === null)) {
       Alert.alert(
         'Invalid value',
         'Please enter a valid bodyweight greater than 0 kg for the bodyweight approach.'
@@ -146,9 +152,9 @@ export function GoalsSettingsSection({
       editor.approach === 'percentage' && calorieOverride && editor.percentages
         ? macroGramsFromSplit(String(calories), editor.percentages)
         : editor.macros;
-    const proteinG = editor.profile === 'none' ? null : optionalPositive(macroInputs.protein);
-    const carbsG = editor.profile === 'none' ? null : optionalPositive(macroInputs.carbs);
-    const fatG = editor.profile === 'none' ? null : optionalPositive(macroInputs.fat);
+    const proteinG = editor.approach === 'none' ? null : optionalPositive(macroInputs.protein);
+    const carbsG = editor.approach === 'none' ? null : optionalPositive(macroInputs.carbs);
+    const fatG = editor.approach === 'none' ? null : optionalPositive(macroInputs.fat);
     if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
       Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
       return null;
@@ -157,7 +163,7 @@ export function GoalsSettingsSection({
     return {
       id: generateId(),
       calories,
-      macroTargetMode: 'grams',
+      macroTargetMode: editor.approach === 'percentage' ? 'percentage' : 'grams',
       macroApproach: editor.approach,
       bodyWeightKg,
       proteinGPerKg:
@@ -176,9 +182,10 @@ export function GoalsSettingsSection({
       proteinG,
       carbsG,
       fatG,
-      proteinPercent: editor.percentages?.protein ?? null,
-      carbsPercent: editor.percentages?.carbs ?? null,
-      fatPercent: editor.percentages?.fat ?? null,
+      proteinPercent:
+        editor.approach === 'percentage' ? (editor.percentages?.protein ?? null) : null,
+      carbsPercent: editor.approach === 'percentage' ? (editor.percentages?.carbs ?? null) : null,
+      fatPercent: editor.approach === 'percentage' ? (editor.percentages?.fat ?? null) : null,
       effectiveFrom: localDateString(),
     };
   }
@@ -216,7 +223,7 @@ export function GoalsSettingsSection({
           Daily calorie and macro targets
         </Text>
         <Text className="text-xs text-gray-400 mb-3">
-          Enter calories or choose macro grams by calorie percentage or bodyweight.
+          Choose grams, percentage, bodyweight, or no macro targets.
         </Text>
         <MacroTargetEditor
           editor={editor}
@@ -225,6 +232,7 @@ export function GoalsSettingsSection({
           inputStyle={{ ...inputStyle, borderColor: cardStyle.borderColor }}
           labelColor={labelStyle.color}
           calorieValidationMessage={targetValidationMessage}
+          macroValidationMessage={macroValidationMessage}
         />
         <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
           <SettingsToggleRow
