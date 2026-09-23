@@ -35,6 +35,7 @@ test.describe('Nutrition breakdown', () => {
       .click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
     await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: /use grams macro approach/i }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await addMacroFood(page);
