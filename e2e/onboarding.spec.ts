@@ -48,7 +48,9 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect(page.getByText(/standard database includes common whole foods/i)).toBeVisible();
     await expect(page.getByText(/install one later in settings.*display & food/i)).toBeVisible();
-    await page.getByRole('button', { name: /skip branded database download/i }).click();
+    const skipDatabase = page.getByRole('button', { name: /skip branded database download/i });
+    await expect(skipDatabase).toBeEnabled();
+    await skipDatabase.click();
 
     await expect(page.getByLabel('Optional integrations screen')).toBeVisible();
     await expect(page.getByText('Health Connect', { exact: true })).toBeVisible();
@@ -141,6 +143,77 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByLabel('Branded database screen').getByText('Australia', { exact: true })
     ).toBeVisible();
+  });
+
+  test('locks database navigation during a download and restores it after an error', async ({
+    page,
+  }) => {
+    let releaseDownload: (() => void) | undefined;
+    const downloadCanFinish = new Promise<void>((resolve) => {
+      releaseDownload = resolve;
+    });
+    let markDownloadStarted: (() => void) | undefined;
+    const downloadStarted = new Promise<void>((resolve) => {
+      markDownloadStarted = resolve;
+    });
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          units: 'metric',
+          measurementSystem: 'metric',
+          theme: 'system',
+          countryCode: 'US',
+        })
+      );
+    });
+    await page.route(
+      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            schemaVersion: 1,
+            generatedAt: '2026-09-23T00:00:00.000Z',
+            databases: [
+              {
+                id: 'off-us',
+                countryCode: 'US',
+                countryName: 'United States',
+                version: '2026-09',
+                foodCount: 1,
+                url: 'https://example.test/onboarding-foods-us.json',
+                sha256: 'a'.repeat(64),
+                sizeBytes: 100,
+              },
+            ],
+          }),
+        })
+    );
+    await page.route('https://example.test/onboarding-foods-us.json', async (route) => {
+      markDownloadStarted?.();
+      await downloadCanFinish;
+      await route.fulfill({ status: 500, body: 'Download failed' });
+    });
+
+    await reachTarget(page);
+    await page.getByRole('button', { name: /^continue$/i }).click();
+    const skipDatabase = page.getByRole('button', { name: /skip branded database download/i });
+    await expect(skipDatabase).toBeEnabled();
+
+    await page
+      .getByRole('button', { name: /download united states branded food database now/i })
+      .click();
+    await downloadStarted;
+
+    await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
+    await expect(skipDatabase).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^continue$/i })).toHaveCount(0);
+
+    releaseDownload?.();
+    await expect(page.getByRole('button', { name: /retry download/i })).toBeVisible();
+    await expect(skipDatabase).toBeEnabled();
   });
 
   test('supports dark mode throughout the focused flow', async ({ page }) => {
