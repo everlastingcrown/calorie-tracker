@@ -2,6 +2,7 @@ import type { GoogleDriveSyncStatus } from '@/services/sync/GoogleDriveSyncServi
 import type { OneDriveSyncStatus } from '@/services/sync/OneDriveSyncService';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 import type { MacroTargetMode, Target } from '@/types';
+import { approachForTarget, profileForTarget } from '@/utils/macroProfiles';
 
 export type GoalField = 'calories' | 'protein' | 'carbs' | 'fat';
 
@@ -119,6 +120,37 @@ export function changedGoalFields(current: Target | null, next: Target): GoalFie
   }
 
   return changed;
+}
+
+export function hasPendingGoalChanges(current: Target | null, next: Target): boolean {
+  if (!current) return true;
+  const approach = next.macroApproach ?? 'grams';
+  if (
+    current.calories !== next.calories ||
+    approachForTarget(current) !== approach ||
+    profileForTarget(current) !== next.macroProfile
+  ) {
+    return true;
+  }
+
+  if (approach === 'none') return false;
+  if (approach === 'percentage') {
+    return (['proteinPercent', 'carbsPercent', 'fatPercent'] as const).some(
+      (field) => (current[field] ?? null) !== (next[field] ?? null)
+    );
+  }
+  if (approach === 'bodyweight') {
+    if ((current.bodyWeightKg ?? null) !== (next.bodyWeightKg ?? null)) return true;
+    if (next.macroProfile === 'custom') {
+      return (['proteinGPerKg', 'carbsGPerKg', 'fatGPerKg'] as const).some(
+        (field) => (current[field] ?? null) !== (next[field] ?? null)
+      );
+    }
+    return false;
+  }
+  return (['proteinG', 'carbsG', 'fatG'] as const).some(
+    (field) => (current[field] ?? null) !== (next[field] ?? null)
+  );
 }
 
 export function formatGoalSaveFeedback(fields: GoalField[], locale?: string): string {

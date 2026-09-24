@@ -136,6 +136,41 @@ test.describe('Settings preferences', () => {
     await expect(saveButton).toBeEnabled();
   });
 
+  test('only enables saving goal settings with pending changes', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+
+    const input = page.getByRole('textbox', { name: /daily calorie target input/i });
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    await input.fill('2000');
+    await saveButton.click();
+    await expect(saveButton).toBeDisabled();
+    await expect(saveButton).toHaveAttribute('aria-disabled', 'true');
+    await expect(saveButton).toHaveCSS('opacity', '0.5');
+    await expect(saveButton).toHaveCSS('cursor', 'not-allowed');
+
+    await input.fill('2100');
+    await expect(saveButton).toBeEnabled();
+    await input.fill('2000');
+    await expect(saveButton).toBeDisabled();
+    await input.fill('2100');
+    await saveButton.click();
+    await expect(saveButton).toBeDisabled();
+    await page.reload();
+    await expect(input).toHaveValue('2100');
+    await expect(saveButton).toBeDisabled();
+
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/settings/goals');
+    await expect(saveButton).toBeDisabled();
+    await expect(saveButton).toHaveCSS('opacity', '0.5');
+  });
+
   test('saves calorie and macro goals together from the bottom of the Goals card', async ({
     page,
   }) => {

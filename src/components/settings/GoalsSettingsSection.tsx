@@ -22,7 +22,12 @@ import {
 import { localDateString } from '@/utils/date';
 import { isMacroPercentageSplitValid, macroGramsFromSplit } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
-import { changedGoalFields, formatGoalSaveFeedback, generateId } from './settingsUtils';
+import {
+  changedGoalFields,
+  formatGoalSaveFeedback,
+  generateId,
+  hasPendingGoalChanges,
+} from './settingsUtils';
 
 interface GoalsSettingsSectionProps {
   isDark: boolean;
@@ -125,27 +130,33 @@ export function GoalsSettingsSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileBodyWeightKg]);
 
-  function targetFromEditor(calorieOverride?: number): Target | null {
+  function targetFromEditor(calorieOverride?: number, showValidation = true): Target | null {
     const calories =
       calorieOverride ??
       Math.round(preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units));
     if (!isCalorieTargetInRange(calories)) {
-      Alert.alert('Invalid value', targetValidationMessage ?? 'Enter a valid calorie target.');
+      if (showValidation)
+        Alert.alert('Invalid value', targetValidationMessage ?? 'Enter a valid calorie target.');
       return null;
     }
 
     if (editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)) {
-      Alert.alert('Invalid value', 'Macro percentages must each be greater than 0 and total 100%.');
+      if (showValidation)
+        Alert.alert(
+          'Invalid value',
+          'Macro percentages must each be greater than 0 and total 100%.'
+        );
       return null;
     }
 
     const bodyWeightKg =
       editor.approach === 'bodyweight' ? optionalPositive(editor.bodyWeight) : null;
     if (bodyWeightKg === undefined || (editor.approach === 'bodyweight' && bodyWeightKg === null)) {
-      Alert.alert(
-        'Invalid value',
-        'Please enter a valid bodyweight greater than 0 kg for the bodyweight approach.'
-      );
+      if (showValidation)
+        Alert.alert(
+          'Invalid value',
+          'Please enter a valid bodyweight greater than 0 kg for the bodyweight approach.'
+        );
       return null;
     }
     const macroInputs =
@@ -156,7 +167,8 @@ export function GoalsSettingsSection({
     const carbsG = editor.approach === 'none' ? null : optionalPositive(macroInputs.carbs);
     const fatG = editor.approach === 'none' ? null : optionalPositive(macroInputs.fat);
     if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
-      Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
+      if (showValidation)
+        Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
       return null;
     }
 
@@ -208,6 +220,12 @@ export function GoalsSettingsSection({
     persistTarget({ ...target, maintenanceCalories: calculatorResult.tdee });
     setCalculatorOpen(false);
   }
+
+  const draftTarget = targetFromEditor(undefined, false);
+  const saveDisabled =
+    !targetIsValid ||
+    !!macroValidationMessage ||
+    (draftTarget ? !hasPendingGoalChanges(currentTarget, draftTarget) : false);
 
   return (
     <>
@@ -266,11 +284,13 @@ export function GoalsSettingsSection({
         ) : null}
         <Pressable
           onPress={handleSaveTarget}
-          disabled={!targetIsValid}
-          className="bg-emerald-500 rounded-xl px-5 py-3 mt-4"
-          style={{ opacity: targetIsValid ? 1 : 0.5 }}
+          disabled={saveDisabled}
+          className="bg-emerald-500 rounded-xl px-5 py-3 mt-4 disabled:cursor-not-allowed"
+          style={{ opacity: saveDisabled ? 0.5 : 1 }}
           accessibilityRole="button"
           accessibilityLabel="Save"
+          accessibilityState={{ disabled: saveDisabled }}
+          accessibilityHint={saveDisabled ? 'Change a goal setting to enable saving.' : undefined}
         >
           <Text className="text-white font-semibold text-center">Save</Text>
         </Pressable>
