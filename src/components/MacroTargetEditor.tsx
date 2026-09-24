@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
@@ -30,6 +31,7 @@ export function MacroTargetEditor({
   calorieValidationMessage,
   macroValidationMessage,
 }: Props) {
+  const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
   const macros =
     editor.approach === 'percentage'
       ? editor.percentageMacros
@@ -44,12 +46,22 @@ export function MacroTargetEditor({
       </Text>
       <TextInput
         value={editor.calories}
-        onChangeText={editor.setCalories}
+        onChangeText={editor.setManualCalories}
+        onBlur={editor.commitManualCalories}
+        onEndEditing={editor.commitManualCalories}
         keyboardType="numeric"
         className="mt-2 rounded-xl border px-4 py-3 text-lg"
         style={inputStyle}
         accessibilityLabel={calorieAccessibilityLabel}
       />
+      {editor.effectiveCalories !== editor.calories ? (
+        <Text
+          className="mt-1 text-xs text-emerald-700 dark:text-emerald-300"
+          accessibilityLiveRegion="polite"
+        >
+          Activity-adjusted target: {editor.effectiveCalories} {energyUnit}/day
+        </Text>
+      ) : null}
       {calorieValidationMessage ? (
         <Text
           className="mt-2 text-sm text-red-600 dark:text-red-400"
@@ -64,33 +76,49 @@ export function MacroTargetEditor({
         <Text className="mb-1 text-xs font-semibold uppercase" style={{ color: mutedColor }}>
           Macro approach
         </Text>
-        <View className="flex-row -m-0.5" accessibilityLabel="Macro approach picker">
-          {APPROACH_OPTIONS.map((option) => {
-            const selected = editor.approach === option.value;
-            return (
-              <Pressable
-                key={option.value}
-                onPress={() => editor.setApproach(option.value)}
-                className={`m-0.5 flex-1 items-center rounded-lg border px-1 py-2 ${
-                  selected
-                    ? 'bg-emerald-500 border-emerald-500'
-                    : 'border-gray-300 dark:border-gray-600'
-                }`}
-                accessibilityRole="button"
-                accessibilityLabel={`Use ${option.label} macro approach`}
-                accessibilityState={{ selected }}
-              >
-                <Text
-                  className={`text-xs ${
-                    selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+        <Pressable
+          onPress={() => setOpenDropdown(openDropdown === 'approach' ? null : 'approach')}
+          className="rounded-xl border border-gray-300 dark:border-gray-600 px-3 py-3"
+          accessibilityRole="button"
+          accessibilityLabel="Macro approach dropdown"
+          accessibilityState={{ expanded: openDropdown === 'approach' }}
+        >
+          <Text style={{ color: inputStyle.color }}>
+            {APPROACH_OPTIONS.find((option) => option.value === editor.approach)?.label} ▾
+          </Text>
+        </Pressable>
+        {openDropdown === 'approach' ? (
+          <View accessibilityLabel="Macro approach picker">
+            {APPROACH_OPTIONS.map((option) => {
+              const selected = editor.approach === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => {
+                    editor.setApproach(option.value);
+                    setOpenDropdown(null);
+                  }}
+                  className={`m-0.5 flex-1 items-center rounded-lg border px-1 py-2 ${
+                    selected
+                      ? 'bg-emerald-500 border-emerald-500'
+                      : 'border-gray-300 dark:border-gray-600'
                   }`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${option.label} macro approach`}
+                  accessibilityState={{ selected }}
                 >
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text
+                    className={`text-xs ${
+                      selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+                    }`}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         {editor.approach === 'none' ? (
           <Text className="mt-2 text-xs" style={{ color: mutedColor }}>
@@ -104,33 +132,49 @@ export function MacroTargetEditor({
             >
               Macro profile
             </Text>
-            <View className="flex-row flex-wrap -m-0.5" accessibilityLabel="Macro profile picker">
-              {MACRO_PROFILE_OPTIONS.map((option) => {
-                const selected = editor.profile === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => editor.setProfile(option.value)}
-                    className={`m-0.5 rounded-lg border px-2 py-1.5 ${
-                      selected
-                        ? 'bg-emerald-500 border-emerald-500'
-                        : 'border-gray-300 dark:border-gray-600'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Use ${option.label} macro profile`}
-                    accessibilityState={{ selected }}
-                  >
-                    <Text
-                      className={`text-xs ${
-                        selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+            <Pressable
+              onPress={() => setOpenDropdown(openDropdown === 'profile' ? null : 'profile')}
+              className="rounded-xl border border-gray-300 dark:border-gray-600 px-3 py-3"
+              accessibilityRole="button"
+              accessibilityLabel="Macro profile dropdown"
+              accessibilityState={{ expanded: openDropdown === 'profile' }}
+            >
+              <Text style={{ color: inputStyle.color }}>
+                {MACRO_PROFILE_OPTIONS.find((option) => option.value === editor.profile)?.label} ▾
+              </Text>
+            </Pressable>
+            {openDropdown === 'profile' ? (
+              <View accessibilityLabel="Macro profile picker">
+                {MACRO_PROFILE_OPTIONS.map((option) => {
+                  const selected = editor.profile === option.value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => {
+                        editor.setProfile(option.value);
+                        setOpenDropdown(null);
+                      }}
+                      className={`m-0.5 rounded-lg border px-2 py-1.5 ${
+                        selected
+                          ? 'bg-emerald-500 border-emerald-500'
+                          : 'border-gray-300 dark:border-gray-600'
                       }`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Use ${option.label} macro profile`}
+                      accessibilityState={{ selected }}
                     >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      <Text
+                        className={`text-xs ${
+                          selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+                        }`}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {editor.approach === 'bodyweight' ? (
               <View className="mt-3">

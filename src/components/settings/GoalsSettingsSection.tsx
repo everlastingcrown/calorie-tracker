@@ -1,8 +1,14 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
-import { MacroTargetEditor } from '@/components/MacroTargetEditor';
+import { UnifiedTargetCalculator } from '@/components/UnifiedTargetCalculator';
 import { useMacroTargetEditor } from '@/hooks/useMacroTargetEditor';
+import {
+  createEmptyCalorieTargetCalculatorDraft,
+  useCalorieTargetCalculatorStore,
+} from '@/stores/calorieTargetCalculatorStore';
+import type { CalorieTargetCalculatorDraft } from '@/utils/calorieTargetCalculatorDraft';
+import { ACTIVITY_MULTIPLIERS } from '@/utils/calorieTargets';
 import {
   convertEnergyInputValue,
   energyUnitLabel,
@@ -20,6 +26,8 @@ import {
   type TargetCalculatorResult,
 } from '@/utils/calorieTargets';
 import { localDateString } from '@/utils/date';
+import { saveUnifiedTarget } from '@/utils/saveUnifiedTarget';
+import { rebaseTargetForActivity } from '@/utils/unifiedTargetActivity';
 import { isMacroPercentageSplitValid, macroGramsFromSplit } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import {
@@ -61,10 +69,18 @@ export function GoalsSettingsSection({
   );
   const currentTarget = useTargetsStore((state) => state.currentTarget);
   const loadCurrentTarget = useTargetsStore((state) => state.loadCurrentTarget);
-  const saveTarget = useTargetsStore((state) => state.saveTarget);
   const profileBodyWeightKg = useUserProfileStore((state) => state.profile?.bodyWeightKg ?? null);
   const loadProfile = useUserProfileStore((state) => state.loadProfile);
   const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
+  const storedCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.draft);
+  const loadCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
+  const [calculatorDraft, setCalculatorDraft] = useState<CalorieTargetCalculatorDraft>(
+    createEmptyCalorieTargetCalculatorDraft
+  );
+  const [openedCalculatorDraft, setOpenedCalculatorDraft] = useState<CalorieTargetCalculatorDraft>(
+    createEmptyCalorieTargetCalculatorDraft
+  );
+  const [calculatedResult, setCalculatedResult] = useState<TargetCalculatorResult | null>(null);
   const targetInputDraft = useTargetsStore((state) => state.targetInputDraft);
   const setTargetInputDraft = useTargetsStore((state) => state.setTargetInputDraft);
   const clearTargetInputDraft = useTargetsStore((state) => state.clearTargetInputDraft);
@@ -75,23 +91,17 @@ export function GoalsSettingsSection({
     (value) => formatEnergyInputValue(Number(value), preferences.units),
     (value) => setTargetInputDraft({ value, units: preferences.units }),
     profileBodyWeightKg,
-    (value) => {
-      const parsed = Number(value.trim());
-      if (!value.trim()) {
-        setProfileBodyWeightKg(null, preferences.measurementSystem);
-      } else if (Number.isFinite(parsed) && parsed > 0) {
-        setProfileBodyWeightKg(parsed, preferences.measurementSystem);
-      }
-    }
+    (value) =>
+      setCalculatorDraft((draft) => ({ ...draft, metric: { ...draft.metric, weight: value } })),
+    ACTIVITY_MULTIPLIERS[calculatorDraft.activity] / ACTIVITY_MULTIPLIERS.moderate
   );
-  const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
   const parsedTargetCalories = preferredEnergyInputToKcal(
-    Number(editor.calories.trim()),
+    Number(editor.effectiveCalories.trim()),
     preferences.units
   );
   const targetIsValid =
-    editor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
+    editor.effectiveCalories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
   const macroValidationMessage =
     editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
       ? 'Macro percentages must each be greater than 0 and total 100%.'
@@ -103,7 +113,18 @@ export function GoalsSettingsSection({
   useEffect(() => {
     loadCurrentTarget(localDateString());
     loadProfile();
-  }, [loadCurrentTarget, loadProfile]);
+    loadCalculatorDraft();
+  }, [loadCurrentTarget, loadProfile, loadCalculatorDraft]);
+
+  useEffect(() => {
+    const stored = storedCalculatorDraft ?? createEmptyCalorieTargetCalculatorDraft();
+    const snapshot =
+      profileBodyWeightKg != null && !stored.metric.weight
+        ? { ...stored, metric: { ...stored.metric, weight: String(profileBodyWeightKg) } }
+        : stored;
+    setCalculatorDraft(snapshot);
+    setOpenedCalculatorDraft(snapshot);
+  }, [storedCalculatorDraft, profileBodyWeightKg]);
 
   useEffect(() => {
     if (!currentTarget) return;
@@ -133,7 +154,9 @@ export function GoalsSettingsSection({
   function targetFromEditor(calorieOverride?: number, showValidation = true): Target | null {
     const calories =
       calorieOverride ??
-      Math.round(preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units));
+      Math.round(
+        preferredEnergyInputToKcal(Number(editor.effectiveCalories.trim()), preferences.units)
+      );
     if (!isCalorieTargetInRange(calories)) {
       if (showValidation)
         Alert.alert('Invalid value', targetValidationMessage ?? 'Enter a valid calorie target.');
@@ -203,29 +226,47 @@ export function GoalsSettingsSection({
   }
 
   function persistTarget(target: Target) {
-    clearTargetInputDraft();
     const saveMessage = formatGoalSaveFeedback(changedGoalFields(currentTarget, target));
-    saveTarget(target);
+    const weight = Number(editor.bodyWeight);
+    saveUnifiedTarget(
+      target,
+      calculatorDraft,
+      editor.bodyWeight.trim() && Number.isFinite(weight) && weight > 0 ? weight : null,
+      preferences.measurementSystem
+    );
+    clearTargetInputDraft();
+    setOpenedCalculatorDraft(calculatorDraft);
     setTargetSaveMessage(saveMessage);
   }
 
   function handleSaveTarget() {
     const target = targetFromEditor();
-    if (target) persistTarget(target);
+    if (target)
+      persistTarget({
+        ...target,
+        maintenanceCalories: calculatedResult?.tdee ?? currentTarget?.maintenanceCalories ?? null,
+      });
   }
 
-  function handleApplyCalculatedTarget(calculatorResult: TargetCalculatorResult) {
-    const target = targetFromEditor(calculatorResult.targetCalories);
-    if (!target) return;
-    persistTarget({ ...target, maintenanceCalories: calculatorResult.tdee });
-    setCalculatorOpen(false);
+  function handleReset() {
+    const displayValue = currentTarget
+      ? formatEnergyInputValue(currentTarget.calories, preferences.units)
+      : '';
+    editor.reset(displayValue, currentTarget, profileBodyWeightKg);
+    setCalculatorDraft(openedCalculatorDraft);
+    setCalculatedResult(null);
+    clearTargetInputDraft();
+    setTargetSaveMessage(null);
   }
 
   const draftTarget = targetFromEditor(undefined, false);
   const saveDisabled =
     !targetIsValid ||
     !!macroValidationMessage ||
-    (draftTarget ? !hasPendingGoalChanges(currentTarget, draftTarget) : false);
+    (draftTarget
+      ? !hasPendingGoalChanges(currentTarget, draftTarget) &&
+        JSON.stringify(calculatorDraft) === JSON.stringify(openedCalculatorDraft)
+      : false);
 
   return (
     <>
@@ -243,8 +284,39 @@ export function GoalsSettingsSection({
         <Text className="text-xs text-gray-400 mb-3">
           Choose grams, percentage, bodyweight, or no macro targets.
         </Text>
-        <MacroTargetEditor
+        <UnifiedTargetCalculator
           editor={editor}
+          draft={calculatorDraft}
+          onDraftChange={(next) => {
+            if (next.activity !== calculatorDraft.activity && editor.calories.trim()) {
+              const calories = preferredEnergyInputToKcal(
+                Number(editor.calories),
+                preferences.units
+              );
+              editor.setCalories(
+                formatEnergyInputValue(
+                  rebaseTargetForActivity(calories, calculatorDraft.activity, next.activity),
+                  preferences.units
+                )
+              );
+            }
+            setCalculatorDraft(next);
+            if (next.metric.weight !== calculatorDraft.metric.weight && next.metric.weight.trim()) {
+              editor.syncBodyWeight(next.metric.weight);
+            }
+          }}
+          onResultChange={(result) => {
+            setCalculatedResult(result);
+            if (
+              result &&
+              JSON.stringify(calculatorDraft) !== JSON.stringify(openedCalculatorDraft)
+            ) {
+              editor.setCalories(formatEnergyInputValue(result.targetCalories, preferences.units));
+            }
+          }}
+          onSave={handleSaveTarget}
+          onReset={handleReset}
+          saveDisabled={saveDisabled}
           energyUnit={energyUnitLabel(preferences.units)}
           calorieAccessibilityLabel={`Daily calorie target input (${energyUnitLabel(preferences.units)})`}
           inputStyle={{ ...inputStyle, borderColor: cardStyle.borderColor }}
@@ -261,33 +333,6 @@ export function GoalsSettingsSection({
             <Text className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
               {targetSaveMessage}
             </Text>
-          </View>
-        ) : null}
-        <Pressable
-          onPress={handleSaveTarget}
-          disabled={saveDisabled}
-          className="bg-emerald-500 rounded-xl px-5 py-3 mt-4 disabled:cursor-not-allowed"
-          style={{ opacity: saveDisabled ? 0.5 : 1 }}
-          accessibilityRole="button"
-          accessibilityLabel="Save"
-          accessibilityState={{ disabled: saveDisabled }}
-          accessibilityHint={saveDisabled ? 'Change a goal setting to enable saving.' : undefined}
-        >
-          <Text className="text-white font-semibold text-center">Save</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setCalculatorOpen((open) => !open)}
-          className="mt-4 border border-emerald-500 rounded-xl px-4 py-3"
-          accessibilityRole="button"
-          accessibilityLabel="Open target calorie calculator"
-        >
-          <Text className="text-emerald-600 font-semibold text-center">
-            {calculatorOpen ? 'Hide calculator' : 'Calculate from body metrics'}
-          </Text>
-        </Pressable>
-        {calculatorOpen ? (
-          <View className="mt-4 border-t pt-4" style={{ borderColor: cardStyle.borderColor }}>
-            <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
           </View>
         ) : null}
       </View>

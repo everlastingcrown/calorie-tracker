@@ -44,69 +44,27 @@ test.describe('Calorie targets', () => {
     await expect(page.getByTestId('diary-calorie-progress-over-target')).toBeVisible();
   });
 
-  test('calculates and applies a calorie target from body metrics', async ({ page }) => {
-    await page.goto('/');
-
-    await page
-      .getByRole('tab', { name: /settings/i })
-      .first()
-      .click();
-    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
-    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
-    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
-    await expect(page.getByText('Weight (kg)')).toBeVisible();
-    await expect(page.getByText('Height (cm)')).toBeVisible();
-    await expect(
-      page.getByText('This choice is the largest source of maintenance-calorie uncertainty.')
-    ).toBeVisible();
-    await expect(
-      page.getByText('About 45 min brisk walking, cycling, or similar exercise 3–5×/week.')
-    ).toBeVisible();
-    await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
-    await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
-    await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
-    await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
-    await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
-    await expect(
-      page.getByRole('textbox', { name: /calculator current weight input/i })
-    ).toHaveValue('80');
-    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('35');
-
-    await page.reload();
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
-    await expect(
-      page.getByRole('textbox', { name: /calculator height centimeters input/i })
-    ).toHaveValue('180');
-    await expect(page.getByRole('button', { name: /calculator goal lose weight/i })).toHaveCSS(
-      'background-color',
-      'rgb(16, 185, 129)'
-    );
-    await page.getByRole('textbox', { name: /calculator age input/i }).fill('36');
-    await page.getByRole('button', { name: /calculate target calories/i }).click();
-
-    await expect(page.getByText('Estimated daily target: 1905 kcal/day')).toBeVisible();
-    await expect(page.getByText(/Maintenance is a starting estimate/)).toBeVisible();
-    await expect(
-      page.getByText(/static short-term estimate, not a long-term weight forecast/)
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        /BMR 1584 kcal\/day .* Maintenance 2455 kcal\/day .* Adjustment -550 kcal\/day/
-      )
-    ).toBeVisible();
-
-    await page.getByRole('button', { name: /apply calculated target/i }).click();
-
-    await expect(page.getByLabel('Calories, protein, carbs, and fat updated')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+  test('calculates and saves a calorie target from body metrics', async ({ page }) => {
+    await page.goto('/settings/goals');
+    const surface = page.getByTestId('unified-target-calculator');
+    await expect(surface.getByText('Weight (kg)')).toBeVisible();
+    await surface.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
+    await surface
+      .getByRole('textbox', { name: /calculator height centimeters input/i })
+      .fill('180');
+    await surface.getByRole('textbox', { name: /calculator age input/i }).fill('36');
+    await surface.getByRole('button', { name: /calculator goal lose weight/i }).click();
+    await surface.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
+    await expect(surface.getByText('Estimated daily target: 1905 kcal/day')).toBeVisible();
+    await expect(surface.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '1905'
     );
-    await expect(
-      page.getByRole('textbox', { name: /calculator current weight input/i })
-    ).toHaveCount(0);
+    await surface.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+    await expect(surface.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('36');
+    await expect(surface.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '1905'
+    );
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -129,13 +87,13 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
 
     await expect(page.getByText(/study sample was ages 19–78/)).toBeVisible();
     await expect(page.getByText(/largest source of maintenance-calorie uncertainty/)).toBeVisible();
     await expect(
       page.getByText('60+ min hard training daily plus a physical job or twice-daily training.')
     ).toBeVisible();
+    await page.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await expect(page.getByText(/adults over 78 are not calculated/)).toBeVisible();
   });
@@ -151,8 +109,6 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /use imperial measurement system/i }).click();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
-    await page.getByRole('button', { name: /open target calorie calculator/i }).click();
-    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await expect(page.getByText('Weight (lb)')).toBeVisible();
     await expect(page.getByText('Height (ft)')).toBeVisible();
     await expect(page.getByText('Height (in)')).toBeVisible();
@@ -164,7 +120,6 @@ test.describe('Calorie targets', () => {
     await expect(page.getByText('Gradual limit: 2 lb per week.')).toBeVisible();
     await expect(page.getByText(/static 3,500 kcal\/lb estimate/)).toBeVisible();
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('1');
-    await page.getByRole('button', { name: /calculate target calories/i }).click();
 
     await expect(page.getByText('Estimated daily target: 1968 kcal/day')).toBeVisible();
     await expect(page.getByText(/The 3,500 kcal\/lb adjustment is a static/)).toBeVisible();
