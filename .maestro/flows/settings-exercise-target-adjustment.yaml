@@ -1,0 +1,18 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- tapOn: 'Open Goals & targets settings'
+- assertVisible: 'Daily calorie and macro targets'
+- scrollUntilVisible:
+    element: 'Exercise target adjustment'
+    direction: DOWN
+- assertVisible: 'Increase target for positive exercise offsets'
+- assertVisible: 'Reduce target for negative exercise offsets'

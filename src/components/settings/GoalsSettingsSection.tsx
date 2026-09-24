@@ -252,25 +252,6 @@ export function GoalsSettingsSection({
           calorieValidationMessage={targetValidationMessage}
           macroValidationMessage={macroValidationMessage}
         />
-        <View className="mt-4 border-t border-gray-100 dark:border-gray-700">
-          <SettingsToggleRow
-            label="Increase target for positive exercise offsets"
-            description="Increase today's target when synced calories exceed your maintenance baseline."
-            value={preferences.increaseTargetForPositiveExercise}
-            onValueChange={setIncreaseTargetForPositiveExercise}
-            isDark={isDark}
-            accessibilityLabel="Increase calorie target for positive exercise offsets"
-          />
-          <SettingsToggleRow
-            label="Reduce target for negative exercise offsets"
-            description="Reduce today's target when synced calories are below your maintenance baseline."
-            value={preferences.reduceTargetForNegativeExercise}
-            onValueChange={setReduceTargetForNegativeExercise}
-            isDark={isDark}
-            accessibilityLabel="Reduce calorie target for negative exercise offsets"
-            isLast
-          />
-        </View>
         {targetSaveMessage ? (
           <View
             className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
@@ -309,6 +290,35 @@ export function GoalsSettingsSection({
             <CalorieTargetCalculator onApply={handleApplyCalculatedTarget} />
           </View>
         ) : null}
+      </View>
+      <View
+        className="rounded-2xl px-4 py-4 mb-4 border"
+        style={cardStyle}
+        testID="settings-exercise-target-card"
+      >
+        <Text className="text-base font-semibold mb-1" style={cardTitleStyle}>
+          Exercise target adjustment
+        </Text>
+        <Text className="text-xs text-gray-400 mb-1">
+          Choose how exercise adjusts your daily calorie target. Changes apply immediately.
+        </Text>
+        <SettingsToggleRow
+          label="Increase target for positive exercise offsets"
+          description="Increase today's target when synced calories exceed your maintenance baseline."
+          value={preferences.increaseTargetForPositiveExercise}
+          onValueChange={setIncreaseTargetForPositiveExercise}
+          isDark={isDark}
+          accessibilityLabel="Increase calorie target for positive exercise offsets"
+        />
+        <SettingsToggleRow
+          label="Reduce target for negative exercise offsets"
+          description="Reduce today's target when synced calories are below your maintenance baseline."
+          value={preferences.reduceTargetForNegativeExercise}
+          onValueChange={setReduceTargetForNegativeExercise}
+          isDark={isDark}
+          accessibilityLabel="Reduce calorie target for negative exercise offsets"
+          isLast
+        />
       </View>
     </>
   );

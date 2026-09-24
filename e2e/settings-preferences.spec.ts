@@ -171,6 +171,43 @@ test.describe('Settings preferences', () => {
     await expect(saveButton).toHaveCSS('opacity', '0.5');
   });
 
+  test('shows exercise adjustments in a separate card below the goal card', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const page = await context.newPage();
+    await page.goto('/settings/goals');
+
+    const goalCard = page.getByTestId('settings-target-card');
+    const exerciseCard = page.getByTestId('settings-exercise-target-card');
+    await expect(exerciseCard.getByText('Exercise target adjustment')).toBeVisible();
+    await expect(
+      exerciseCard.getByText('Changes apply immediately.', { exact: false })
+    ).toBeVisible();
+    await expect(goalCard.getByRole('switch')).toHaveCount(0);
+    await expect(exerciseCard.getByRole('switch')).toHaveCount(2);
+
+    const goalBox = await goalCard.boundingBox();
+    const exerciseBox = await exerciseCard.boundingBox();
+    expect(goalBox).not.toBeNull();
+    expect(exerciseBox).not.toBeNull();
+    expect(exerciseBox!.y).toBeGreaterThanOrEqual(goalBox!.y + goalBox!.height);
+    expect(exerciseBox!.x).toBeGreaterThanOrEqual(0);
+    expect(exerciseBox!.x + exerciseBox!.width).toBeLessThanOrEqual(320);
+
+    const increaseToggle = exerciseCard.getByRole('switch', {
+      name: /increase calorie target for positive exercise offsets/i,
+    });
+    await increaseToggle.uncheck();
+    await page.reload();
+    await expect(increaseToggle).not.toBeChecked();
+
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/settings/goals');
+    await expect(exerciseCard.getByText('Exercise target adjustment')).toBeVisible();
+    await expect(exerciseCard.getByRole('switch')).toHaveCount(2);
+    await context.close();
+  });
+
   test('saves calorie and macro goals together from the bottom of the Goals card', async ({
     page,
   }) => {
