@@ -1,5 +1,7 @@
 import type { DiaryEntry, Food } from './types';
 import {
+  EAT_AGAIN_GROUP_LIMIT,
+  EAT_AGAIN_ITEM_LIMIT,
   handleConfirmEatAgain,
   recentMealGroups,
   selectEatAgainServingOption,
@@ -50,6 +52,45 @@ function entry(
 }
 
 describe('recentMealGroups', () => {
+  it('collapses repeated foods while preserving the full meal calories and quantities', () => {
+    const [group] = recentMealGroups(
+      [
+        {
+          ...entry('first', '2026-05-09', 'breakfast', 'eggs', 50),
+          servingQuantity: 1,
+          servingUnit: 'serving',
+        },
+        {
+          ...entry('second', '2026-05-09', 'breakfast', 'eggs', 75),
+          servingQuantity: 1.5,
+          servingUnit: 'serving',
+        },
+        entry('third', '2026-05-09', 'breakfast', 'rice', 100),
+      ],
+      new Map([
+        ['eggs', food('eggs', 150)],
+        ['rice', food('rice', 200)],
+      ]),
+      '2026-05-10'
+    );
+
+    expect(group.entries).toHaveLength(2);
+    expect(group.entries[0]).toMatchObject({
+      foodId: 'eggs',
+      quantityG: 125,
+      servingQuantity: 2.5,
+      servingUnit: 'serving',
+      totalCalories: 188,
+    });
+    expect(group.totalCalories).toBe(388);
+    expect(selectGroupToRepeat(group).items).toHaveLength(2);
+  });
+
+  it('uses one shared limit for meal previews', () => {
+    expect(EAT_AGAIN_GROUP_LIMIT).toBe(3);
+    expect(EAT_AGAIN_ITEM_LIMIT).toBe(5);
+  });
+
   it('excludes the selected date, groups by date and meal type, totals calories, and sorts recent meals', () => {
     const foods = new Map([
       ['eggs', food('eggs', 150)],

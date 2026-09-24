@@ -120,6 +120,8 @@ import { mealTypeForTime } from '@/utils/mealTypeTimeBuckets';
 import { getEntryMacroTotals, getMacroSummaryForEntries } from '@/utils/nutritionBreakdown';
 import type { BurnEntry, DiaryEntry, Food, ServingUnit } from '@/types';
 import {
+  EAT_AGAIN_GROUP_LIMIT,
+  EAT_AGAIN_ITEM_LIMIT,
   MEAL_TYPES,
   recentMealGroups as buildRecentMealGroups,
   selectGroupToRepeat as buildGroupToRepeatSelection,
@@ -3309,7 +3311,7 @@ export function DiaryScreenContent() {
                             <Text className="text-gray-300 dark:text-gray-500 text-sm text-center mb-3">
                               No entries yet
                             </Text>
-                            {recentGroupsForType.slice(0, 2).map((group) => (
+                            {recentGroupsForType.slice(0, EAT_AGAIN_GROUP_LIMIT).map((group) => (
                               <TouchableOpacity
                                 key={`${group.date}|${group.mealType}`}
                                 onPress={() => selectGroupToRepeat(group, mealType)}
@@ -3322,9 +3324,17 @@ export function DiaryScreenContent() {
                                     {formatDateLabel(group.date, today)}
                                   </Text>
                                   <FoodNameText
-                                    name={group.entries.map((e) => e.food.name).join(', ')}
+                                    name={group.entries
+                                      .slice(0, EAT_AGAIN_ITEM_LIMIT)
+                                      .map((e) => e.food.name)
+                                      .join(', ')}
                                     className="text-sm text-gray-700 dark:text-gray-200"
                                   />
+                                  {group.entries.length > EAT_AGAIN_ITEM_LIMIT && (
+                                    <Text className="text-xs text-gray-400">
+                                      +{group.entries.length - EAT_AGAIN_ITEM_LIMIT} more foods
+                                    </Text>
+                                  )}
                                 </View>
                                 <Text className="text-xs text-gray-400 mr-2">
                                   {formatEnergy(group.totalCalories, units)}
@@ -3332,17 +3342,16 @@ export function DiaryScreenContent() {
                                 <Text className="text-emerald-500 text-sm">↺</Text>
                               </TouchableOpacity>
                             ))}
-                            {recentGroupsForType.length > 2 && (
-                              <TouchableOpacity
-                                onPress={() => openEatAgainModal(mealType)}
-                                className="py-1"
-                              >
-                                <Text className="text-xs text-emerald-500 text-center">
-                                  {recentGroupsForType.length - 2} more recent{' '}
-                                  {MEAL_LABELS[mealType].toLowerCase()}s
-                                </Text>
-                              </TouchableOpacity>
-                            )}
+                            <TouchableOpacity
+                              onPress={() => router.push('/(tabs)/history')}
+                              className="py-1"
+                              accessibilityRole="link"
+                              accessibilityLabel="View full history"
+                            >
+                              <Text className="text-xs text-emerald-500 text-center">
+                                View full history
+                              </Text>
+                            </TouchableOpacity>
                           </>
                         )}
                       </View>
@@ -5269,9 +5278,10 @@ export function DiaryScreenContent() {
                       No recent meals found
                     </Text>
                   ) : (
-                    filteredGroups.map((group) => (
+                    filteredGroups.slice(0, EAT_AGAIN_GROUP_LIMIT).map((group) => (
                       <TouchableOpacity
                         key={`${group.date}|${group.mealType}`}
+                        testID="eat-again-meal"
                         onPress={() => selectGroupToRepeat(group)}
                         className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-100 dark:border-gray-700"
                         activeOpacity={0.6}
@@ -5291,12 +5301,33 @@ export function DiaryScreenContent() {
                         </View>
                         <FoodNameText
                           name={group.entries
+                            .slice(0, EAT_AGAIN_ITEM_LIMIT)
                             .map((e) => `${e.food.name} (${formatServingAmount(e)})`)
                             .join(' · ')}
                           className="text-sm text-gray-700 dark:text-gray-200"
                         />
+                        {group.entries.length > EAT_AGAIN_ITEM_LIMIT && (
+                          <Text className="text-xs text-gray-400 mt-1">
+                            +{group.entries.length - EAT_AGAIN_ITEM_LIMIT} more foods
+                          </Text>
+                        )}
                       </TouchableOpacity>
                     ))
+                  )}
+                  {filteredGroups.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setShowEatAgainModal(false);
+                        router.push('/(tabs)/history');
+                      }}
+                      className="py-3"
+                      accessibilityRole="link"
+                      accessibilityLabel="View full history"
+                    >
+                      <Text className="text-sm font-semibold text-emerald-500 text-center">
+                        View full history
+                      </Text>
+                    </TouchableOpacity>
                   )}
                 </ScrollView>
               </>
