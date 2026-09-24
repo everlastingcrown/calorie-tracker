@@ -19,7 +19,8 @@ export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
   {
     id: 'add-food',
     title: 'Add a food',
-    description: 'Tap the green + button to search for a food and add it to today’s diary.',
+    description:
+      'Tap the green + button to search for food. Press and hold it to reveal quick add, saved meals, scanning, and exercise options.',
     target: 'add',
   },
   {
