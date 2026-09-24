@@ -28,6 +28,7 @@ test.describe('Diary tutorial', () => {
     const next = page.getByRole('button', { name: 'Next diary tutorial step' });
     await expect(overlay).toBeVisible();
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await expect(page.getByText(/press and hold it to reveal quick add/i)).toBeVisible();
 
     await overlay.click({ position: { x: 2, y: 2 } });
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();

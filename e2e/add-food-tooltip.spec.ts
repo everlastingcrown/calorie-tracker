@@ -8,17 +8,14 @@ test('teaches the add-food hold gesture once and persists dismissal', async ({ p
   await page.reload();
 
   const addFoodButton = page.getByRole('button', { name: /add food to diary/i });
-  await expect(page.getByTestId('add-food-hold-affordance')).toBeVisible();
-
-  await addFoodButton.click();
+  await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
 
   const tooltip = page.getByRole('button', {
     name: /tip: press and hold add food for quick actions\. tap to dismiss\./i,
   });
   await expect(tooltip).toBeVisible();
-  await expect(page.getByText('Food Library')).toHaveCount(0);
-
-  await tooltip.click();
+  await addFoodButton.click();
+  await expect(page.getByText('Food Library')).toBeVisible();
   await expect(tooltip).toHaveCount(0);
   await expect(
     page.evaluate(() =>
@@ -27,7 +24,28 @@ test('teaches the add-food hold gesture once and persists dismissal', async ({ p
   ).resolves.toBe('1');
 
   await page.reload();
-  await addFoodButton.click();
-  await expect(page.getByText('Food Library')).toBeVisible();
   await expect(tooltip).toHaveCount(0);
+});
+
+test('shows hold progress while pressing and reveals extra actions on a hold', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('tab', { name: /settings/i })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+  await page.getByRole('button', { name: 'Use Dark theme' }).click();
+  await page.goto('/');
+
+  const addFoodButton = page.getByRole('button', { name: /add food to diary/i });
+  const box = await addFoodButton.boundingBox();
+  if (!box) throw new Error('Add food button was not measurable');
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByTestId('add-food-hold-indicator')).toBeVisible();
+  await page.waitForTimeout(450);
+  await expect(page.getByRole('button', { name: /^quick add calories$/i })).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
 });

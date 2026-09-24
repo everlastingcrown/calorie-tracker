@@ -36,6 +36,7 @@ import { FoodNameText } from '@/components/FoodNameText';
 import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
+import { AddFoodHoldIndicator } from '@/components/diary/AddFoodHoldIndicator';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -1403,15 +1404,16 @@ export function DiaryScreenContent() {
 
   const {
     addButtonRef,
+    addButtonPressed,
     addRadialActiveAction,
     handleAddButtonLongPress,
     handleAddButtonPress,
+    handleAddButtonPressIn,
     handleAddButtonPressMove,
     handleAddButtonPressOut,
     handleAddButtonWebMouseDown,
     handleAddRadialOptionPress,
     handleDismissAddFoodTooltip,
-    measureAddButtonPageFrame,
     showAddFoodTooltip,
     showAddRadialMenu,
     setTutorialRadialAction,
@@ -3863,7 +3865,7 @@ export function DiaryScreenContent() {
       {/* Floating add button */}
       <Pressable
         ref={addButtonRef}
-        onPressIn={() => measureAddButtonPageFrame()}
+        onPressIn={handleAddButtonPressIn}
         onPress={handleAddButtonPress}
         onLongPress={handleAddButtonLongPress}
         onPressOut={handleAddButtonPressOut}
@@ -3891,16 +3893,13 @@ export function DiaryScreenContent() {
           shadowRadius: 4,
         }}
       >
-        <Text className="text-white text-3xl font-light" style={{ lineHeight: 36 }}>
+        <Text
+          className="text-white text-3xl font-light"
+          style={{ lineHeight: 36, transform: [{ translateY: addButtonPressed ? -5 : 0 }] }}
+        >
           +
         </Text>
-        <View
-          className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-700 items-center justify-center"
-          testID="add-food-hold-affordance"
-          pointerEvents="none"
-        >
-          <Ionicons name="chevron-up" size={11} color="#ffffff" />
-        </View>
+        <AddFoodHoldIndicator pressed={addButtonPressed} />
       </Pressable>
 
       {showDatePickerModal && (

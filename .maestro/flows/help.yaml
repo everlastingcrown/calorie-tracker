@@ -8,6 +8,7 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Replay diary tutorial'
 - tapOn: 'Replay diary tutorial'
 - assertVisible: 'Diary guide · 1 of 11'
+- assertVisible: 'Press and hold it to reveal quick add, saved meals, scanning, and exercise options.'
 - tapOn: 'Next diary tutorial step'
 - assertVisible: 'Previous diary tutorial step'
 - tapOn: 'Previous diary tutorial step'
