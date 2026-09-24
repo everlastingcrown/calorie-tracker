@@ -10,6 +10,8 @@ import type { ServingUnitOption } from './foodServing';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
+export const EAT_AGAIN_GROUP_LIMIT = 3;
+export const EAT_AGAIN_ITEM_LIMIT = 5;
 
 export type EnrichedEntry = DiaryEntry & { food: Food; totalCalories: number };
 
@@ -46,7 +48,23 @@ export function recentMealGroups(
       });
     }
     const group = groupMap.get(key)!;
-    group.entries.push(enriched);
+    const existing = group.entries.find((item) => item.foodId === entry.foodId);
+    if (existing) {
+      existing.quantityG += entry.quantityG;
+      existing.totalCalories += totalCalories;
+      if (
+        existing.servingQuantity != null &&
+        entry.servingQuantity != null &&
+        existing.servingUnit === entry.servingUnit
+      ) {
+        existing.servingQuantity += entry.servingQuantity;
+      } else {
+        existing.servingQuantity = existing.quantityG;
+        existing.servingUnit = 'g';
+      }
+    } else {
+      group.entries.push(enriched);
+    }
     group.totalCalories += totalCalories;
   }
   return Array.from(groupMap.values()).sort(

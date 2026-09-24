@@ -8,6 +8,77 @@ function localDate(offsetDays: number): string {
 }
 
 test.describe('Quick Add Meal', () => {
+  test('limits recent meals, collapses duplicate foods, and links to history', async ({ page }) => {
+    const previousDate = localDate(-1);
+    await page.addInitScript(
+      ({ date }) => {
+        const foods = Array.from({ length: 7 }, (_, index) => ({
+          id: `preview-food-${index}`,
+          name: `Preview Food ${index}`,
+          caloriesPer100g: 100,
+          proteinPer100g: 0,
+          carbsPer100g: 0,
+          fatPer100g: 0,
+          servingSizeG: null,
+          barcode: null,
+          source: 'user',
+          createdAt: `${date}T07:00:00.000Z`,
+        }));
+        const entries = [
+          ...foods.map((food, index) => ({
+            id: `preview-entry-${index}`,
+            foodId: food.id,
+            date,
+            mealType: 'breakfast',
+            quantityG: 100,
+            createdAt: `${date}T07:00:00.000Z`,
+          })),
+          {
+            id: 'duplicate',
+            foodId: foods[0].id,
+            date,
+            mealType: 'breakfast',
+            quantityG: 50,
+            createdAt: `${date}T08:00:00.000Z`,
+          },
+          ...(['lunch', 'dinner', 'snack'] as const).map((mealType) => ({
+            id: `other-${mealType}`,
+            foodId: foods[0].id,
+            date,
+            mealType,
+            quantityG: 100,
+            createdAt: `${date}T12:00:00.000Z`,
+          })),
+        ];
+        window.localStorage.setItem('calorie-tracker:foods', JSON.stringify(foods));
+        window.localStorage.setItem('calorie-tracker:diary-entries', JSON.stringify(entries));
+      },
+      { date: previousDate }
+    );
+
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /Settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: 'Use Dark theme' }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await page.getByRole('tab', { name: /Diary/i }).first().click();
+    const breakfast = page.getByTestId('meal-section-breakfast');
+    await expect(breakfast.getByLabel('Repeat this meal')).toHaveCount(1);
+    await expect(breakfast.getByText('Preview Food 0')).toBeVisible();
+    await expect(breakfast.getByText('+2 more foods')).toBeVisible();
+    await expect(breakfast.getByLabel('View full history')).toBeVisible();
+
+    await openQuickAddMealFromRadial(page);
+    await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('eat-again-meal')).toHaveCount(3);
+    await expect(page.getByText('+2 more foods').last()).toBeVisible();
+    await page.getByLabel('View full history').last().click();
+    await expect(page).toHaveURL(/history/);
+  });
+
   test('logs a cached recent meal from the add radial', async ({ page }) => {
     await page.addInitScript(
       ({ previousDate }) => {
