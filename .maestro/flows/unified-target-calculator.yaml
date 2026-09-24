@@ -1,0 +1,24 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Accept health disclaimer'
+    commands:
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Start tracking'
+- tapOn: 'Settings'
+- tapOn: 'Open Goals & targets settings'
+- assertVisible: 'Daily calorie and macro targets'
+- assertVisible: 'Macro approach dropdown'
+- assertVisible: 'Macro profile dropdown'
+- scrollUntilVisible:
+    element: 'Calculator age input'
+    direction: DOWN
+- assertVisible: 'Calculator age input'
+- scrollUntilVisible:
+    element: 'Reset all target changes'
+    direction: DOWN
+- assertVisible: 'Reset all target changes'
+- assertVisible: 'Save'

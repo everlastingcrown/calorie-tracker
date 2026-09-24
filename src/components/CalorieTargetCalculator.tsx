@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -67,6 +68,9 @@ interface CalorieTargetCalculatorProps {
   onResultChange?: (result: TargetCalculatorResult | null) => void;
   onApply?: (result: TargetCalculatorResult) => void;
   resultHint?: string;
+  draft?: CalorieTargetCalculatorDraft;
+  onDraftChange?: (draft: CalorieTargetCalculatorDraft) => void;
+  embedded?: boolean;
 }
 
 function parsePositiveNumber(value: string): number | null {
@@ -78,6 +82,9 @@ export function CalorieTargetCalculator({
   onResultChange,
   onApply,
   resultHint,
+  draft: controlledDraft,
+  onDraftChange,
+  embedded = false,
 }: CalorieTargetCalculatorProps) {
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
@@ -92,7 +99,7 @@ export function CalorieTargetCalculator({
   const saveDraft = useCalorieTargetCalculatorStore((state) => state.saveDraft);
   const disclaimerAccepted = useCalorieTargetCalculatorStore((state) => state.disclaimerAccepted);
   const acceptDisclaimer = useCalorieTargetCalculatorStore((state) => state.acceptDisclaimer);
-  const draft = storedDraft ?? createEmptyCalorieTargetCalculatorDraft();
+  const draft = controlledDraft ?? storedDraft ?? createEmptyCalorieTargetCalculatorDraft();
   const measurements = usesMetricBodyUnits ? draft.metric : draft.imperial;
   const { weight, heightCm, heightFt, heightIn, weeklyRate } = measurements;
   const { age, sex, activity, goal } = draft;
@@ -100,19 +107,29 @@ export function CalorieTargetCalculator({
   const [disclaimerVisible, setDisclaimerVisible] = useState(false);
 
   useEffect(() => {
-    loadDraft();
-    loadProfile();
-  }, [loadDraft, loadProfile]);
+    if (!embedded) {
+      loadDraft();
+      loadProfile();
+    }
+  }, [embedded, loadDraft, loadProfile]);
 
   useEffect(() => {
-    if (!draftHydrated || profileBodyWeightKg == null) return;
+    if (embedded || !draftHydrated || profileBodyWeightKg == null) return;
     const profileWeight = usesMetricBodyUnits
       ? String(profileBodyWeightKg)
       : String(Number((profileBodyWeightKg * 2.2046226218).toFixed(2)));
     if (measurements.weight === profileWeight) return;
     const system = usesMetricBodyUnits ? 'metric' : 'imperial';
     saveDraft({ ...draft, [system]: { ...measurements, weight: profileWeight } });
-  }, [draft, draftHydrated, measurements, profileBodyWeightKg, saveDraft, usesMetricBodyUnits]);
+  }, [
+    draft,
+    draftHydrated,
+    embedded,
+    measurements,
+    profileBodyWeightKg,
+    saveDraft,
+    usesMetricBodyUnits,
+  ]);
 
   const inputStyle = {
     color: isDark ? '#f9fafb' : '#111827',
@@ -122,20 +139,60 @@ export function CalorieTargetCalculator({
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
 
+  useEffect(() => {
+    if (!embedded) return;
+    const parsedWeight = parsePositiveNumber(weight);
+    const parsedAge = parsePositiveNumber(age);
+    const parsedRate = parsePositiveNumber(weeklyRate);
+    const calculatedHeightCm = usesMetricBodyUnits
+      ? parsePositiveNumber(heightCm)
+      : inchesToCm(Number(heightFt || 0) * 12 + Number(heightIn || 0));
+    const next =
+      parsedWeight && parsedAge && calculatedHeightCm && (goal === 'maintain' || parsedRate)
+        ? calculateSafeGoalTargetCalories({
+            weightKg: usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight),
+            heightCm: calculatedHeightCm,
+            age: parsedAge,
+            sex,
+            activity,
+            goal,
+            rateKgPerWeek:
+              goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
+          }).result
+        : null;
+    setResult(next);
+    onResultChange?.(next);
+    // Recalculate only when calculator inputs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    embedded,
+    weight,
+    age,
+    weeklyRate,
+    heightCm,
+    heightFt,
+    heightIn,
+    usesMetricBodyUnits,
+    sex,
+    activity,
+    goal,
+  ]);
+
   function clearResult() {
     setResult(null);
     onResultChange?.(null);
   }
 
   function updateDraft(nextDraft: CalorieTargetCalculatorDraft) {
-    saveDraft(nextDraft);
+    if (onDraftChange) onDraftChange(nextDraft);
+    else saveDraft(nextDraft);
     clearResult();
   }
 
   function updateInput(field: keyof CalculatorMeasurementDraft, value: string) {
     const system = usesMetricBodyUnits ? 'metric' : 'imperial';
     updateDraft({ ...draft, [system]: { ...measurements, [field]: value } });
-    if (field !== 'weight') return;
+    if (field !== 'weight' || embedded) return;
     const parsed = parsePositiveNumber(value);
     if (!value.trim()) {
       setProfileBodyWeightKg(null, measurementSystem);
@@ -474,14 +531,16 @@ export function CalorieTargetCalculator({
           </Text>
         </View>
       ) : null}
-      <Pressable
-        onPress={calculate}
-        className="bg-emerald-500 rounded-xl px-4 py-3"
-        accessibilityRole="button"
-        accessibilityLabel="Calculate target calories"
-      >
-        <Text className="text-white font-semibold text-center">Calculate</Text>
-      </Pressable>
+      {!embedded ? (
+        <Pressable
+          onPress={calculate}
+          className="bg-emerald-500 rounded-xl px-4 py-3"
+          accessibilityRole="button"
+          accessibilityLabel="Calculate target calories"
+        >
+          <Text className="text-white font-semibold text-center">Calculate</Text>
+        </Pressable>
+      ) : null}
       {result ? (
         <View className="mt-3 rounded-xl border px-3 py-3" style={inputStyle}>
           <Text className="text-sm font-semibold mb-1" style={{ color: inputStyle.color }}>
@@ -532,7 +591,7 @@ export function CalorieTargetCalculator({
         </View>
       ) : null}
       <Modal
-        visible={!disclaimerAccepted || disclaimerVisible}
+        visible={(!embedded && !disclaimerAccepted) || disclaimerVisible}
         transparent
         animationType="fade"
         onRequestClose={disclaimerAccepted ? () => setDisclaimerVisible(false) : undefined}

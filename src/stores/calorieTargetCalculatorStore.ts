@@ -31,6 +31,7 @@ interface CalorieTargetCalculatorState {
   hydrated: boolean;
   loadDraft: () => void;
   saveDraft: (draft: CalorieTargetCalculatorDraft) => void;
+  saveDraftNow: (draft: CalorieTargetCalculatorDraft) => void;
   acceptDisclaimer: () => void;
 }
 
@@ -119,6 +120,12 @@ export const useCalorieTargetCalculatorStore = create<CalorieTargetCalculatorSta
       pendingNativeDraftWrite = null;
       writeDraft(draft);
     }, NATIVE_DRAFT_WRITE_DELAY_MS);
+  },
+  saveDraftNow: (draft) => {
+    if (pendingNativeDraftWrite) clearTimeout(pendingNativeDraftWrite);
+    pendingNativeDraftWrite = null;
+    writeDraft(draft);
+    set({ draft, hydrated: true });
   },
   acceptDisclaimer: () => {
     writeDisclaimerAccepted();

@@ -29,7 +29,8 @@ export function useMacroTargetEditor(
   fromKcalInput: (value: string) => string = (value) => value,
   onCaloriesChange?: (value: string) => void,
   initialBodyWeightKg?: number | null,
-  onBodyWeightChange?: (value: string) => void
+  onBodyWeightChange?: (value: string) => void,
+  derivedCalorieMultiplier = 1
 ) {
   const initialProfile = profileForTarget(initialTarget);
   const initialApproach = approachForTarget(initialTarget);
@@ -41,6 +42,7 @@ export function useMacroTargetEditor(
       ? fromKcalInput(caloriesFromMacroGrams(initialMacros))
       : initialCalories;
   const [calories, setCaloriesState] = useState(resolvedInitialCalories);
+  const [manualCaloriesPending, setManualCaloriesPending] = useState(false);
   const [profile, setProfileState] = useState<MacroProfile>(() => profileForTarget(initialTarget));
   const [approach, setApproachState] = useState<MacroApproach>(() =>
     approachForTarget(initialTarget)
@@ -59,12 +61,15 @@ export function useMacroTargetEditor(
   function setBodyweightResult(nextMacros: MacroInputs, nextProfile: MacroProfile) {
     setMacros(nextMacros);
     if (nextProfile === 'none') return;
-    const nextCalories = fromKcalInput(caloriesFromMacroGrams(nextMacros));
+    const nextCalories = fromKcalInput(
+      String(Math.round(Number(caloriesFromMacroGrams(nextMacros)) * derivedCalorieMultiplier))
+    );
     setCaloriesState(nextCalories);
     onCaloriesChange?.(nextCalories);
   }
 
   function setCalories(value: string) {
+    setManualCaloriesPending(false);
     setCaloriesState(value);
     onCaloriesChange?.(value);
     if (approach === 'bodyweight' || approach === 'none') return;
@@ -78,6 +83,21 @@ export function useMacroTargetEditor(
       setMacros(macroGramsFromSplit(toKcalInput(value), percentagesFromMacroGrams(macros)));
     } else {
       setMacros(macroGramsFromCalories(toKcalInput(value), profile));
+    }
+  }
+
+  function setManualCalories(value: string) {
+    setCalories(value);
+    setManualCaloriesPending(true);
+  }
+
+  function commitManualCalories() {
+    if (!manualCaloriesPending) return;
+    setManualCaloriesPending(false);
+    if (derivedCalorieMultiplier === 1 || !calories.trim()) return;
+    const baseCalories = Number(toKcalInput(calories));
+    if (Number.isFinite(baseCalories) && baseCalories > 0) {
+      setCalories(fromKcalInput(String(Math.round(baseCalories * derivedCalorieMultiplier))));
     }
   }
 
@@ -107,6 +127,7 @@ export function useMacroTargetEditor(
   }
 
   function setMacro(field: keyof MacroInputs, value: string) {
+    setManualCaloriesPending(false);
     if (approach === 'bodyweight') {
       const bodyWeightKg = Number(bodyWeight);
       const inputs =
@@ -132,7 +153,9 @@ export function useMacroTargetEditor(
     const next = { ...macros, [field]: value };
     setMacros(next);
     setProfileState('custom');
-    const nextCalories = fromKcalInput(caloriesFromMacroGrams(next));
+    const nextCalories = fromKcalInput(
+      String(Math.round(Number(caloriesFromMacroGrams(next)) * derivedCalorieMultiplier))
+    );
     setCaloriesState(nextCalories);
     onCaloriesChange?.(nextCalories);
   }
@@ -189,6 +212,7 @@ export function useMacroTargetEditor(
   }
 
   function reset(value: string, target: Target | null, bodyWeightKg = initialBodyWeightKg) {
+    setManualCaloriesPending(false);
     const nextProfile = profileForTarget(target);
     const nextApproach = approachForTarget(target);
     const nextMacros = target
@@ -207,8 +231,19 @@ export function useMacroTargetEditor(
     setMacros(nextMacros);
   }
 
+  const manualCaloriesKcal = Number(toKcalInput(calories));
+  const effectiveCalories =
+    manualCaloriesPending &&
+    derivedCalorieMultiplier !== 1 &&
+    calories.trim() &&
+    Number.isFinite(manualCaloriesKcal) &&
+    manualCaloriesKcal > 0
+      ? fromKcalInput(String(Math.round(manualCaloriesKcal * derivedCalorieMultiplier)))
+      : calories;
+
   return {
     calories,
+    effectiveCalories,
     profile,
     approach,
     bodyWeight,
@@ -217,6 +252,8 @@ export function useMacroTargetEditor(
     percentageMacros,
     percentages: approach === 'percentage' ? splitFromPercentageInputs(percentageMacros) : null,
     setCalories,
+    setManualCalories,
+    commitManualCalories,
     setProfile,
     setApproach,
     setBodyWeight,

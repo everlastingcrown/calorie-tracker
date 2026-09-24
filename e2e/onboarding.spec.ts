@@ -36,14 +36,16 @@ test.describe('First-run onboarding', () => {
     });
     await input.fill('1800');
     await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await expect(page.getByRole('button', { name: 'Use Percentage macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Bodyweight macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Grams macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use None macro approach' })).toBeVisible();
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('30');
     await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('40');
     await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('30');
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect(page.getByText(/standard database includes common whole foods/i)).toBeVisible();
@@ -76,7 +78,7 @@ test.describe('First-run onboarding', () => {
     const input = page.getByRole('textbox', {
       name: /onboarding daily calorie target input/i,
     });
-    const continueButton = page.getByRole('button', { name: /^continue$/i });
+    const continueButton = page.getByRole('button', { name: 'Save', exact: true });
 
     for (const invalidTarget of ['', 'not-a-number', '0', '-1', '999', '10001']) {
       await input.fill(invalidTarget);
@@ -90,6 +92,7 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByTestId('calorie-target-validation-error')).toHaveCount(0);
     await expect(continueButton).toBeEnabled();
 
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('20');
     await expect(input).toHaveValue('600');
@@ -106,12 +109,27 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByRole('tab')).toHaveCount(3);
   });
 
+  test('resets an empty target surface to its opened state', async ({ page }) => {
+    await reachTarget(page);
+    const surface = page.getByTestId('unified-target-calculator');
+    const calories = surface.getByRole('textbox', {
+      name: /onboarding daily calorie target input/i,
+    });
+    await calories.fill('1800');
+    await surface.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await surface.getByRole('button', { name: 'Reset all target changes' }).click();
+    await expect(calories).toHaveValue('');
+    await expect(surface.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('');
+    await expect(surface.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  });
+
   test('derives the calorie target from bodyweight g/kg macros', async ({ page }) => {
     await reachTarget(page);
     const calorieInput = page.getByRole('textbox', {
       name: /onboarding daily calorie target input/i,
     });
 
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(calorieInput).toHaveValue('2400');
@@ -120,6 +138,37 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
     await page.getByRole('textbox', { name: /fat target input/i }).fill('0.8');
     await expect(calorieInput).toHaveValue('2496');
+  });
+
+  test('includes activity when a calorie target comes from macros', async ({ page }) => {
+    await reachTarget(page);
+    await page.getByRole('button', { name: /calculator activity active/i }).click();
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(
+      page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
+    ).toHaveValue('2671');
+  });
+
+  test('applies activity to a directly entered calorie target', async ({ page }) => {
+    await reachTarget(page);
+    await page.getByRole('button', { name: /calculator activity active/i }).click();
+    const calories = page.getByRole('textbox', { name: /onboarding daily calorie target input/i });
+    await calories.fill('2000');
+    await expect(page.getByText('Activity-adjusted target: 2226 kcal/day')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByLabel('Branded database screen')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as Array<{ calories: number }>;
+          return targets.at(-1)?.calories;
+        })
+      )
+      .toBe(2226);
   });
 
   test('defaults the branded database country and allows changing it', async ({ page }) => {
@@ -135,7 +184,10 @@ test.describe('First-run onboarding', () => {
       );
     });
     await reachTarget(page);
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page
+      .getByRole('textbox', { name: /onboarding daily calorie target input/i })
+      .fill('5000');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('United States', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /change country/i }).click();
@@ -198,7 +250,10 @@ test.describe('First-run onboarding', () => {
     });
 
     await reachTarget(page);
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page
+      .getByRole('textbox', { name: /onboarding daily calorie target input/i })
+      .fill('5000');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     const skipDatabase = page.getByRole('button', { name: /skip branded database download/i });
     await expect(skipDatabase).toBeEnabled();
 
@@ -209,7 +264,7 @@ test.describe('First-run onboarding', () => {
 
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
     await expect(skipDatabase).toBeDisabled();
-    await expect(page.getByRole('button', { name: /^continue$/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 
     releaseDownload?.();
     await expect(page.getByRole('button', { name: /retry download/i })).toBeVisible();
@@ -229,18 +284,17 @@ test.describe('First-run onboarding', () => {
 
   test('uses the calculator result and permits overriding it', async ({ page }) => {
     await reachTarget(page);
-    await page.getByRole('button', { name: /calculate for me/i }).click();
+    await page.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
     await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
     await page.getByRole('button', { name: /calculator sex male/i }).click();
-    await page.getByRole('button', { name: /calculate target calories/i }).click();
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: /skip branded database download/i }).click();
     await page.getByRole('button', { name: /skip for now/i }).click();
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
