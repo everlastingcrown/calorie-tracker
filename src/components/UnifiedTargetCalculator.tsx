@@ -64,7 +64,7 @@ export function UnifiedTargetCalculator({
           labelColor={labelColor}
         />
       </MacroTargetEditor>
-      {!onOpenCalculator ? (
+      {!onOpenCalculator && editor.approach !== 'bodyweight' ? (
         <View className="mt-5 border-t pt-4" style={{ borderColor: inputStyle.borderColor }}>
           <CalorieTargetCalculator
             embedded

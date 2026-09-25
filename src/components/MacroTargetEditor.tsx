@@ -45,6 +45,8 @@ export function MacroTargetEditor({
       : editor.approach === 'bodyweight'
         ? editor.bodyweightMacros
         : editor.macros;
+  const bodyweightLocked = editor.approach === 'bodyweight';
+  const isCalculatorDisabled = calculatorDisabled || bodyweightLocked;
 
   return (
     <View>
@@ -57,20 +59,22 @@ export function MacroTargetEditor({
           onChangeText={editor.setManualCalories}
           onBlur={editor.commitManualCalories}
           onEndEditing={editor.commitManualCalories}
+          editable={!bodyweightLocked}
           keyboardType="numeric"
           className="flex-1 rounded-xl border px-4 py-3 text-lg"
-          style={inputStyle}
+          style={{ ...inputStyle, opacity: bodyweightLocked ? 0.6 : 1 }}
           accessibilityLabel={calorieAccessibilityLabel}
+          accessibilityState={{ disabled: bodyweightLocked }}
         />
         {onOpenCalculator ? (
           <Pressable
             onPress={onOpenCalculator}
-            disabled={calculatorDisabled}
+            disabled={isCalculatorDisabled}
             className="rounded-xl border px-3 py-3"
-            style={{ borderColor: inputStyle.borderColor, opacity: calculatorDisabled ? 0.5 : 1 }}
+            style={{ borderColor: inputStyle.borderColor, opacity: isCalculatorDisabled ? 0.5 : 1 }}
             accessibilityRole="button"
             accessibilityLabel="Open target calorie calculator"
-            accessibilityState={{ disabled: calculatorDisabled }}
+            accessibilityState={{ disabled: isCalculatorDisabled }}
           >
             <Text className="font-semibold" style={{ color: inputStyle.color }}>
               Calculate
@@ -78,6 +82,12 @@ export function MacroTargetEditor({
           </Pressable>
         ) : null}
       </View>
+      {bodyweightLocked ? (
+        <Text className="mt-2 text-xs" style={{ color: mutedColor }}>
+          Bodyweight approach calculates the daily target from your macros. Change the macro
+          approach to edit calories or use the calculator.
+        </Text>
+      ) : null}
       {editor.effectiveCalories !== editor.calories ? (
         <Text
           className="mt-1 text-xs text-emerald-700 dark:text-emerald-300"

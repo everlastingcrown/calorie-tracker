@@ -218,13 +218,42 @@ test.describe('Calorie targets', () => {
     await context.close();
   });
 
-  test('disables the calculator button for the bodyweight macro approach', async ({ page }) => {
+  test('locks bodyweight calories and restores editing for other approaches', async ({ page }) => {
     await page.goto('/settings/goals');
+    const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
+    const calculatorButton = page.getByRole('button', {
+      name: 'Open target calorie calculator',
+    });
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(calorieInput).toHaveValue('2400');
+    await expect(calorieInput).toHaveAttribute('readonly');
+    await expect(calculatorButton).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: 'Open target calorie calculator' })
-    ).toBeDisabled();
+      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
+    ).toBeVisible();
+    await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
+    await expect(calorieInput).toHaveValue('2320');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.goto('/');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2320 kcal');
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
+    await expect(page.getByTestId('diary-final-macros')).toContainText('P 160g · C 240g · F 80g');
+
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/settings/goals');
+    await expect(calorieInput).toHaveAttribute('readonly');
+    await expect(
+      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
+    await expect(calorieInput).not.toHaveAttribute('readonly');
+    await expect(calculatorButton).toBeEnabled();
+    await calorieInput.fill('2100');
+    await expect(calorieInput).toHaveValue('2100');
   });
 
   test('updates weekly diary details for the selected date on web', async ({ page }) => {
