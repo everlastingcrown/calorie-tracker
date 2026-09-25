@@ -46,12 +46,13 @@ test.describe('Quick Add Calories', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'calorie-tracker:app-preferences',
-        JSON.stringify({ theme: 'dark' })
-      );
-    });
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
     await page.goto('/');
     const addButton = page.getByRole('button', { name: /add food to diary/i });
     const addBox = await addButton.boundingBox();
