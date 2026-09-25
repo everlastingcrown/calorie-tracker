@@ -195,7 +195,7 @@ export function summarizeDiaryWeek(
 }
 
 export type TargetCalculatorSex = 'male' | 'female';
-export type TargetCalculatorActivity = 'light' | 'moderate' | 'active' | 'very_active';
+export type TargetCalculatorActivity = 'none' | 'light' | 'moderate' | 'active' | 'very_active';
 export type TargetCalculatorGoal = 'lose' | 'maintain' | 'gain';
 
 export interface TargetCalculatorInput {
@@ -266,6 +266,7 @@ export type SafeTargetCalculatorResult =
   | { result: null; error: TargetCalculatorError };
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
+  none: 1.55,
   light: 1.4,
   moderate: 1.55,
   active: 1.725,

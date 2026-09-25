@@ -8,7 +8,6 @@ import {
   useCalorieTargetCalculatorStore,
 } from '@/stores/calorieTargetCalculatorStore';
 import type { CalorieTargetCalculatorDraft } from '@/utils/calorieTargetCalculatorDraft';
-import { ACTIVITY_MULTIPLIERS } from '@/utils/calorieTargets';
 import {
   convertEnergyInputValue,
   energyUnitLabel,
@@ -28,8 +27,9 @@ import {
 import { localDateString } from '@/utils/date';
 import { saveUnifiedTarget } from '@/utils/saveUnifiedTarget';
 import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
-import { rebaseTargetForActivity } from '@/utils/unifiedTargetActivity';
-import { isMacroPercentageSplitValid, macroGramsFromSplit } from '@/utils/macroProfiles';
+import { finalMacroGrams, finalTargetCalories } from '@/utils/finalMacros';
+import { getMaximumWeightChangeRateKgPerWeek, poundsToKg } from '@/utils/calorieTargets';
+import { isMacroPercentageSplitValid } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
 import {
   changedGoalFields,
@@ -93,16 +93,35 @@ export function GoalsSettingsSection({
     (value) => setTargetInputDraft({ value, units: preferences.units }),
     profileBodyWeightKg,
     (value) =>
-      setCalculatorDraft((draft) => ({ ...draft, metric: { ...draft.metric, weight: value } })),
-    ACTIVITY_MULTIPLIERS[calculatorDraft.activity] / ACTIVITY_MULTIPLIERS.moderate
+      setCalculatorDraft((draft) => ({ ...draft, metric: { ...draft.metric, weight: value } }))
   );
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
-  const parsedTargetCalories = preferredEnergyInputToKcal(
-    Number(editor.effectiveCalories.trim()),
-    preferences.units
+  const baseCalories = Math.round(
+    preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units)
   );
+  const weeklyRateInput = calculatorDraft[preferences.measurementSystem].weeklyRate;
+  const parsedWeeklyRate = Number(weeklyRateInput);
+  const weeklyRateKg =
+    calculatorDraft.goal === 'maintain' ||
+    !Number.isFinite(parsedWeeklyRate) ||
+    parsedWeeklyRate <= 0
+      ? null
+      : preferences.measurementSystem === 'metric'
+        ? parsedWeeklyRate
+        : poundsToKg(parsedWeeklyRate);
+  const weeklyRateInvalid =
+    calculatorDraft.goal !== 'maintain' &&
+    (weeklyRateKg === null ||
+      weeklyRateKg > getMaximumWeightChangeRateKgPerWeek(calculatorDraft.goal));
+  const finalCalculation = finalTargetCalories(
+    baseCalories,
+    calculatorDraft.activity,
+    calculatorDraft.goal,
+    weeklyRateKg
+  );
+  const parsedTargetCalories = finalCalculation.calories;
   const targetIsValid =
-    editor.effectiveCalories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
+    editor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
   const macroValidationMessage =
     editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
       ? 'Macro percentages must each be greater than 0 and total 100%.'
@@ -119,13 +138,30 @@ export function GoalsSettingsSection({
 
   useEffect(() => {
     const stored = storedCalculatorDraft ?? createEmptyCalorieTargetCalculatorDraft();
-    const snapshot =
+    let snapshot =
       profileBodyWeightKg != null && !stored.metric.weight
         ? { ...stored, metric: { ...stored.metric, weight: String(profileBodyWeightKg) } }
         : stored;
+    if (currentTarget?.baseCalories != null) {
+      const weeklyRate =
+        currentTarget.weeklyRateKg == null
+          ? null
+          : preferences.measurementSystem === 'metric'
+            ? currentTarget.weeklyRateKg
+            : Math.round(currentTarget.weeklyRateKg * 2.20462 * 100) / 100;
+      snapshot = {
+        ...snapshot,
+        activity: currentTarget.activityLevel ?? 'none',
+        goal: currentTarget.weightGoal ?? 'maintain',
+        [preferences.measurementSystem]:
+          weeklyRate == null
+            ? snapshot[preferences.measurementSystem]
+            : { ...snapshot[preferences.measurementSystem], weeklyRate: String(weeklyRate) },
+      };
+    }
     setCalculatorDraft(snapshot);
     setOpenedCalculatorDraft(snapshot);
-  }, [storedCalculatorDraft, profileBodyWeightKg]);
+  }, [storedCalculatorDraft, profileBodyWeightKg, currentTarget, preferences.measurementSystem]);
 
   useEffect(() => {
     if (!currentTarget) return;
@@ -134,7 +170,10 @@ export function GoalsSettingsSection({
     }
     const displayValue = targetInputDraft
       ? convertEnergyInputValue(targetInputDraft.value, targetInputDraft.units, preferences.units)
-      : formatEnergyInputValue(currentTarget.calories, preferences.units);
+      : formatEnergyInputValue(
+          currentTarget.baseCalories ?? currentTarget.calories,
+          preferences.units
+        );
     editor.reset(displayValue, currentTarget, profileBodyWeightKg);
     // Reset only when persisted data or display units change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,12 +191,8 @@ export function GoalsSettingsSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileBodyWeightKg]);
 
-  function targetFromEditor(calorieOverride?: number, showValidation = true): Target | null {
-    const calories =
-      calorieOverride ??
-      Math.round(
-        preferredEnergyInputToKcal(Number(editor.effectiveCalories.trim()), preferences.units)
-      );
+  function targetFromEditor(showValidation = true): Target | null {
+    const calories = parsedTargetCalories;
     if (!isCalorieTargetInRange(calories)) {
       if (showValidation)
         Alert.alert('Invalid value', targetValidationMessage ?? 'Enter a valid calorie target.');
@@ -172,6 +207,11 @@ export function GoalsSettingsSection({
         );
       return null;
     }
+    if (weeklyRateInvalid) {
+      if (showValidation)
+        Alert.alert('Invalid value', 'Enter a gradual weekly rate greater than zero.');
+      return null;
+    }
 
     const bodyWeightKg =
       editor.approach === 'bodyweight' ? optionalPositive(editor.bodyWeight) : null;
@@ -183,10 +223,7 @@ export function GoalsSettingsSection({
         );
       return null;
     }
-    const macroInputs =
-      editor.approach === 'percentage' && calorieOverride && editor.percentages
-        ? macroGramsFromSplit(String(calories), editor.percentages)
-        : editor.macros;
+    const macroInputs = editor.macros;
     const proteinG = editor.approach === 'none' ? null : optionalPositive(macroInputs.protein);
     const carbsG = editor.approach === 'none' ? null : optionalPositive(macroInputs.carbs);
     const fatG = editor.approach === 'none' ? null : optionalPositive(macroInputs.fat);
@@ -199,6 +236,10 @@ export function GoalsSettingsSection({
     return {
       id: generateId(),
       calories,
+      baseCalories,
+      activityLevel: calculatorDraft.activity,
+      weightGoal: calculatorDraft.goal,
+      weeklyRateKg,
       macroTargetMode: editor.approach === 'percentage' ? 'percentage' : 'grams',
       macroApproach: editor.approach,
       bodyWeightKg,
@@ -246,14 +287,16 @@ export function GoalsSettingsSection({
       persistTarget({
         ...target,
         maintenanceCalories: calculatedResult?.tdee ?? currentTarget?.maintenanceCalories ?? null,
-        goalAdjustmentCalories:
-          calculatedResult?.dailyAdjustment ?? currentTarget?.goalAdjustmentCalories ?? 0,
+        goalAdjustmentCalories: finalCalculation.goalAdjustmentCalories,
       });
   }
 
   function handleReset() {
     const displayValue = currentTarget
-      ? formatEnergyInputValue(currentTarget.calories, preferences.units)
+      ? formatEnergyInputValue(
+          currentTarget.baseCalories ?? currentTarget.calories,
+          preferences.units
+        )
       : '';
     editor.reset(displayValue, currentTarget, profileBodyWeightKg);
     setCalculatorDraft(openedCalculatorDraft);
@@ -262,10 +305,11 @@ export function GoalsSettingsSection({
     setTargetSaveMessage(null);
   }
 
-  const draftTarget = targetFromEditor(undefined, false);
+  const draftTarget = targetFromEditor(false);
   const saveDisabled =
     !targetIsValid ||
     !!macroValidationMessage ||
+    weeklyRateInvalid ||
     (draftTarget
       ? !hasPendingGoalChanges(currentTarget, draftTarget) &&
         JSON.stringify(calculatorDraft) === JSON.stringify(openedCalculatorDraft)
@@ -291,18 +335,6 @@ export function GoalsSettingsSection({
           editor={editor}
           draft={calculatorDraft}
           onDraftChange={(next) => {
-            if (next.activity !== calculatorDraft.activity && editor.calories.trim()) {
-              const calories = preferredEnergyInputToKcal(
-                Number(editor.calories),
-                preferences.units
-              );
-              editor.setCalories(
-                formatEnergyInputValue(
-                  rebaseTargetForActivity(calories, calculatorDraft.activity, next.activity),
-                  preferences.units
-                )
-              );
-            }
             setCalculatorDraft(next);
             if (next.metric.weight !== calculatorDraft.metric.weight && next.metric.weight.trim()) {
               editor.syncBodyWeight(next.metric.weight);
@@ -310,12 +342,23 @@ export function GoalsSettingsSection({
           }}
           onResultChange={(result) => {
             setCalculatedResult(result);
+            // Calculator inputs provide a base target; activity and goals are applied below.
+            const calculatorInputsChanged =
+              calculatorDraft.age !== openedCalculatorDraft.age ||
+              calculatorDraft.sex !== openedCalculatorDraft.sex ||
+              (['metric', 'imperial'] as const).some((system) =>
+                (['weight', 'heightCm', 'heightFt', 'heightIn'] as const).some(
+                  (field) => calculatorDraft[system][field] !== openedCalculatorDraft[system][field]
+                )
+              );
             if (
               result &&
-              JSON.stringify(calculatorDraft) !== JSON.stringify(openedCalculatorDraft)
-            ) {
-              editor.setCalories(formatEnergyInputValue(result.targetCalories, preferences.units));
-            }
+              (!editor.calories.trim() ||
+                (calculatorInputsChanged && result.bmr !== calculatedResult?.bmr))
+            )
+              editor.setCalories(
+                formatEnergyInputValue(Math.round(result.bmr * 1.55), preferences.units)
+              );
           }}
           onSave={handleSaveTarget}
           onReset={handleReset}
@@ -327,6 +370,22 @@ export function GoalsSettingsSection({
           calorieValidationMessage={targetValidationMessage}
           macroValidationMessage={macroValidationMessage}
         />
+        {draftTarget ? (
+          <View
+            className="mt-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+            testID="final-target-review"
+          >
+            <Text className="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
+              Final macros
+            </Text>
+            <Text className="mt-1 text-sm" style={cardTitleStyle}>
+              {formatEnergy(draftTarget.calories, preferences.units)}/day · P{' '}
+              {finalMacroGrams(draftTarget).protein ?? '—'}g · C{' '}
+              {finalMacroGrams(draftTarget).carbs ?? '—'}g · F{' '}
+              {finalMacroGrams(draftTarget).fat ?? '—'}g
+            </Text>
+          </View>
+        ) : null}
         {targetSaveMessage ? (
           <View
             className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"

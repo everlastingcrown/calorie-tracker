@@ -37,7 +37,7 @@ export function createEmptyCalorieTargetCalculatorDraft(): CalorieTargetCalculat
     imperial: measurements('0.5'),
     age: '',
     sex: 'female',
-    activity: 'moderate',
+    activity: 'none',
     goal: 'maintain',
   };
 }
@@ -79,7 +79,9 @@ export function normalizeCalorieTargetCalculatorDraft(
     !imperial ||
     !isInput(raw.age) ||
     (raw.sex !== 'male' && raw.sex !== 'female') ||
-    !['sedentary', 'light', 'moderate', 'active', 'very_active'].includes(raw.activity as string) ||
+    !['none', 'sedentary', 'light', 'moderate', 'active', 'very_active'].includes(
+      raw.activity as string
+    ) ||
     !['maintain', 'lose', 'gain'].includes(raw.goal as string)
   ) {
     return null;

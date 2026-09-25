@@ -178,16 +178,16 @@ test.describe('Settings preferences', () => {
     const age = surface.getByRole('textbox', { name: /calculator age input/i });
     await calories.fill('2000');
     await age.fill('35');
+    await surface.getByRole('button', { name: 'Activity level dropdown' }).click();
     await surface.getByRole('button', { name: /calculator activity active/i }).click();
-    await expect(calories).toHaveValue('2226');
+    await expect(calories).toHaveValue('2000');
     await surface.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await surface.getByRole('button', { name: 'Use Grams macro approach' }).click();
     await surface.getByRole('button', { name: 'Reset all target changes' }).click();
     await expect(calories).toHaveValue('');
     await expect(age).toHaveValue('');
-    await expect(surface.getByRole('button', { name: /calculator activity moderate/i })).toHaveCSS(
-      'background-color',
-      'rgb(16, 185, 129)'
+    await expect(surface.getByRole('button', { name: 'Activity level dropdown' })).toContainText(
+      'None'
     );
     await expect(surface.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
       'Percentage'

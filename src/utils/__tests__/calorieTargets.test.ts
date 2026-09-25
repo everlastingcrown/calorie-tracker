@@ -41,8 +41,9 @@ describe('calorie target utilities', () => {
     expect(isCalorieTargetInRange(Number.POSITIVE_INFINITY)).toBe(false);
   });
 
-  it('uses reviewed activity factors without a sedentary option', () => {
+  it('uses reviewed activity factors with an explicit no-adjustment option', () => {
     expect(ACTIVITY_MULTIPLIERS).toEqual({
+      none: 1.55,
       light: 1.4,
       moderate: 1.55,
       active: 1.725,

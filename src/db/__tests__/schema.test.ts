@@ -5,6 +5,7 @@ type SchemaState =
   | 'fresh'
   | 'deprecated'
   | 'previous'
+  | 'previous10'
   | 'current'
   | 'legacy-column'
   | 'pre-profile';
@@ -23,7 +24,14 @@ function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
       }
       if (sql.includes('MAX(version)')) {
         return {
-          version: state === 'deprecated' ? 8 : state === 'previous' ? 9 : CURRENT_SCHEMA_VERSION,
+          version:
+            state === 'deprecated'
+              ? 8
+              : state === 'previous'
+                ? 9
+                : state === 'previous10'
+                  ? 10
+                  : CURRENT_SCHEMA_VERSION,
         };
       }
       return null;
@@ -57,12 +65,14 @@ describe('initialiseSchema', () => {
     initialiseSchema(db);
 
     const sql = canonicalSql(db);
-    expect(CURRENT_SCHEMA_VERSION).toBe(10);
+    expect(CURRENT_SCHEMA_VERSION).toBe(11);
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS foods');
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
     expect(sql).toContain("macro_approach TEXT NOT NULL DEFAULT 'percentage'");
     expect(sql).toContain('body_weight_kg REAL');
     expect(sql).toContain('goal_adjustment_calories REAL NOT NULL DEFAULT 0');
+    expect(sql).toContain('base_calories REAL');
+    expect(sql).toContain("activity_level TEXT NOT NULL DEFAULT 'none'");
     expect(sql).toContain('protein_g_per_kg REAL');
     expect(sql).toContain("macro_profile TEXT NOT NULL DEFAULT 'standard'");
     expect(sql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
@@ -91,6 +101,7 @@ describe('initialiseSchema', () => {
       "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
     );
     expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN body_weight_kg REAL');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN base_calories REAL');
     expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN protein_g_per_kg REAL');
     expect(db.runSync).toHaveBeenCalledWith(
       'ALTER TABLE user_profiles ADD COLUMN body_weight_kg REAL'
@@ -104,6 +115,13 @@ describe('initialiseSchema', () => {
     expect(db.runSync).toHaveBeenCalledWith(
       'ALTER TABLE targets ADD COLUMN goal_adjustment_calories REAL NOT NULL DEFAULT 0'
     );
+  });
+
+  it('upgrades version 10 without resetting user data', () => {
+    const db = createMockDb('previous10');
+    initialiseSchema(db);
+    expect((db.execSync as jest.Mock).mock.calls[0][0]).not.toContain('DROP TABLE');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN base_calories REAL');
   });
 
   it('adds the macro profile column without resetting current user data', () => {

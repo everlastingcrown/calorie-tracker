@@ -13,6 +13,7 @@ import { useDiaryStore } from '@/stores/diaryStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { useFoodStore } from '@/stores/foodStore';
 import { useTargetsStore } from '@/stores/targetsStore';
+import { finalMacroGrams } from '@/utils/finalMacros';
 import {
   energyUnitLabel,
   formatEnergy,
@@ -828,6 +829,14 @@ export default function HistoryScreen() {
                   {weeklyNutritionSummary.macroPercentages.carbs}% carbs ·{' '}
                   {weeklyNutritionSummary.macroPercentages.fat}% fat
                 </Text>
+                {currentTarget && finalMacroGrams(currentTarget).protein != null ? (
+                  <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Current final macros: P{' '}
+                    {formatMacroGrams(finalMacroGrams(currentTarget).protein ?? 0)}g · C{' '}
+                    {formatMacroGrams(finalMacroGrams(currentTarget).carbs ?? 0)}g · F{' '}
+                    {formatMacroGrams(finalMacroGrams(currentTarget).fat ?? 0)}g
+                  </Text>
+                ) : null}
               </View>
             </View>
 

@@ -37,6 +37,7 @@ import { FoodSearchResultRow } from '@/components/diary/FoodSearchResultRow';
 import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
+import { finalMacroGrams } from '@/utils/finalMacros';
 import { AddFoodHoldIndicator } from '@/components/diary/AddFoodHoldIndicator';
 import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { AdjustableMealItemList } from '@/components/AdjustableMealItemList';
@@ -2864,6 +2865,18 @@ export function DiaryScreenContent() {
                       </Text>
                     )}
                   </View>
+                  {currentTarget && finalMacroGrams(currentTarget).protein != null ? (
+                    <Text
+                      className="text-xs text-gray-500 dark:text-gray-400"
+                      numberOfLines={1}
+                      testID="diary-final-macros"
+                    >
+                      Final macros: P{' '}
+                      {formatMacroValue(finalMacroGrams(currentTarget).protein ?? 0)}g · C{' '}
+                      {formatMacroValue(finalMacroGrams(currentTarget).carbs ?? 0)}g · F{' '}
+                      {formatMacroValue(finalMacroGrams(currentTarget).fat ?? 0)}g
+                    </Text>
+                  ) : null}
 
                   {dailyMacroSummary.knownEntries === 0 && dailyMacroSummary.unknownEntries > 0 ? (
                     <View className="flex-1 justify-center">

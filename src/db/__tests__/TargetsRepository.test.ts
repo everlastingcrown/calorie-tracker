@@ -25,6 +25,10 @@ function createTargetsDb() {
     rowid: number;
     id: string;
     calories: number;
+    base_calories: number | null;
+    activity_level: string;
+    weight_goal: string;
+    weekly_rate_kg: number | null;
     maintenance_calories: number | null;
     goal_adjustment_calories: number;
     protein_g: number | null;
@@ -53,22 +57,26 @@ function createTargetsDb() {
         rowid: rows.length + 1,
         id: params[0] as string,
         calories: params[1] as number,
-        maintenance_calories: params[2] as number | null,
-        goal_adjustment_calories: params[3] as number,
-        macro_target_mode: params[4] as string,
-        macro_profile: params[5] as string,
-        macro_approach: params[6] as string,
-        body_weight_kg: params[7] as number | null,
-        protein_g_per_kg: params[8] as number | null,
-        carbs_g_per_kg: params[9] as number | null,
-        fat_g_per_kg: params[10] as number | null,
-        protein_g: params[11] as number | null,
-        carbs_g: params[12] as number | null,
-        fat_g: params[13] as number | null,
-        protein_percent: params[14] as number | null,
-        carbs_percent: params[15] as number | null,
-        fat_percent: params[16] as number | null,
-        effective_from: params[17] as string,
+        base_calories: params[2] as number | null,
+        activity_level: params[3] as string,
+        weight_goal: params[4] as string,
+        weekly_rate_kg: params[5] as number | null,
+        maintenance_calories: params[6] as number | null,
+        goal_adjustment_calories: params[7] as number,
+        macro_target_mode: params[8] as string,
+        macro_profile: params[9] as string,
+        macro_approach: params[10] as string,
+        body_weight_kg: params[11] as number | null,
+        protein_g_per_kg: params[12] as number | null,
+        carbs_g_per_kg: params[13] as number | null,
+        fat_g_per_kg: params[14] as number | null,
+        protein_g: params[15] as number | null,
+        carbs_g: params[16] as number | null,
+        fat_g: params[17] as number | null,
+        protein_percent: params[18] as number | null,
+        carbs_percent: params[19] as number | null,
+        fat_percent: params[20] as number | null,
+        effective_from: params[21] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -107,6 +115,10 @@ describe('TargetsRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         mockTarget.id,
         mockTarget.calories,
+        null,
+        'none',
+        'maintain',
+        null,
         mockTarget.maintenanceCalories,
         mockTarget.goalAdjustmentCalories,
         'grams',
@@ -143,6 +155,10 @@ describe('TargetsRepository', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         target.id,
         target.calories,
+        null,
+        'none',
+        'maintain',
+        null,
         target.maintenanceCalories,
         target.goalAdjustmentCalories,
         'percentage',
@@ -188,6 +204,10 @@ describe('TargetsRepository', () => {
       const result = repo.findCurrent('2026-04-08');
       expect(result).toEqual({
         ...mockTarget,
+        baseCalories: null,
+        activityLevel: 'none',
+        weightGoal: 'maintain',
+        weeklyRateKg: null,
         macroTargetMode: 'grams',
         macroProfile: 'standard',
         macroApproach: 'percentage',
@@ -215,6 +235,10 @@ describe('TargetsRepository', () => {
 
       expect(repoWithRows.findCurrent('2026-04-01')).toEqual({
         ...updatedTarget,
+        baseCalories: null,
+        activityLevel: 'none',
+        weightGoal: 'maintain',
+        weeklyRateKg: null,
         macroTargetMode: 'grams',
         macroProfile: 'standard',
         macroApproach: 'percentage',

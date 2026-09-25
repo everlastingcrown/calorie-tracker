@@ -442,94 +442,99 @@ export function CalorieTargetCalculator({
           </Pressable>
         ))}
       </View>
-      <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-        Activity level
-      </Text>
-      <Text className="text-xs mb-2" style={{ color: mutedColor }}>
-        This choice is the largest source of maintenance-calorie uncertainty.
-      </Text>
-      <View className="mb-2">
-        {ACTIVITY_OPTIONS.map((option) => (
-          <Pressable
-            key={option.value}
-            onPress={() => {
-              updateCommonInput('activity', option.value);
-            }}
-            className="rounded-xl border px-3 py-2 mb-2"
-            style={{
-              backgroundColor: activity === option.value ? '#10b981' : inputStyle.backgroundColor,
-              borderColor: activity === option.value ? '#10b981' : inputStyle.borderColor,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Calculator activity ${option.label}: ${option.description}`}
-            accessibilityState={{ selected: activity === option.value }}
-          >
-            <Text
-              className="font-semibold mb-0.5"
-              style={{ color: activity === option.value ? '#ffffff' : inputStyle.color }}
-            >
-              {option.label}
-            </Text>
-            <Text
-              className="text-xs"
-              style={{ color: activity === option.value ? '#ffffff' : mutedColor }}
-            >
-              {option.description}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-        Goal
-      </Text>
-      <View className="flex-row mb-3">
-        {GOAL_OPTIONS.map((option, index) => (
-          <Pressable
-            key={option.value}
-            onPress={() => selectGoal(option.value)}
-            className={`flex-1 rounded-xl border px-2 py-2 ${index > 0 ? 'ml-2' : ''}`}
-            style={{
-              backgroundColor: goal === option.value ? '#10b981' : inputStyle.backgroundColor,
-              borderColor: goal === option.value ? '#10b981' : inputStyle.borderColor,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Calculator goal ${option.label} weight`}
-            accessibilityState={{ selected: goal === option.value }}
-          >
-            <Text
-              className="font-semibold text-center"
-              style={{ color: goal === option.value ? '#ffffff' : inputStyle.color }}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {goal !== 'maintain' ? (
-        <View className="mb-3">
+      {!embedded ? (
+        <>
           <Text className="text-xs mb-1" style={{ color: mutedColor }}>
-            Weekly rate ({usesMetricBodyUnits ? 'kg' : 'lb'}/wk)
+            Activity level
           </Text>
-          <TextInput
-            className="rounded-xl border px-3 py-3"
-            style={inputStyle}
-            placeholder="e.g. 0.5"
-            placeholderTextColor="#9ca3af"
-            value={weeklyRate}
-            onChangeText={(value) => updateInput('weeklyRate', value)}
-            keyboardType="numeric"
-            accessibilityLabel="Calculator weekly rate input"
-          />
-          <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            Gradual limit: {calorieTargetMeasurementCopy(measurementSystem, goal).gradualRateLimit}{' '}
-            per week.
+          <Text className="text-xs mb-2" style={{ color: mutedColor }}>
+            This choice is the largest source of maintenance-calorie uncertainty.
           </Text>
-          <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-            The adjustment uses a static{' '}
-            {calorieTargetMeasurementCopy(measurementSystem, goal).adjustmentEstimate} estimate, not
-            a long-term weight forecast.
+          <View className="mb-2">
+            {ACTIVITY_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                onPress={() => {
+                  updateCommonInput('activity', option.value);
+                }}
+                className="rounded-xl border px-3 py-2 mb-2"
+                style={{
+                  backgroundColor:
+                    activity === option.value ? '#10b981' : inputStyle.backgroundColor,
+                  borderColor: activity === option.value ? '#10b981' : inputStyle.borderColor,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Calculator activity ${option.label}: ${option.description}`}
+                accessibilityState={{ selected: activity === option.value }}
+              >
+                <Text
+                  className="font-semibold mb-0.5"
+                  style={{ color: activity === option.value ? '#ffffff' : inputStyle.color }}
+                >
+                  {option.label}
+                </Text>
+                <Text
+                  className="text-xs"
+                  style={{ color: activity === option.value ? '#ffffff' : mutedColor }}
+                >
+                  {option.description}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text className="text-xs mb-1" style={{ color: mutedColor }}>
+            Goal
           </Text>
-        </View>
+          <View className="flex-row mb-3">
+            {GOAL_OPTIONS.map((option, index) => (
+              <Pressable
+                key={option.value}
+                onPress={() => selectGoal(option.value)}
+                className={`flex-1 rounded-xl border px-2 py-2 ${index > 0 ? 'ml-2' : ''}`}
+                style={{
+                  backgroundColor: goal === option.value ? '#10b981' : inputStyle.backgroundColor,
+                  borderColor: goal === option.value ? '#10b981' : inputStyle.borderColor,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Calculator goal ${option.label} weight`}
+                accessibilityState={{ selected: goal === option.value }}
+              >
+                <Text
+                  className="font-semibold text-center"
+                  style={{ color: goal === option.value ? '#ffffff' : inputStyle.color }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {goal !== 'maintain' ? (
+            <View className="mb-3">
+              <Text className="text-xs mb-1" style={{ color: mutedColor }}>
+                Weekly rate ({usesMetricBodyUnits ? 'kg' : 'lb'}/wk)
+              </Text>
+              <TextInput
+                className="rounded-xl border px-3 py-3"
+                style={inputStyle}
+                placeholder="e.g. 0.5"
+                placeholderTextColor="#9ca3af"
+                value={weeklyRate}
+                onChangeText={(value) => updateInput('weeklyRate', value)}
+                keyboardType="numeric"
+                accessibilityLabel="Calculator weekly rate input"
+              />
+              <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+                Gradual limit:{' '}
+                {calorieTargetMeasurementCopy(measurementSystem, goal).gradualRateLimit} per week.
+              </Text>
+              <Text className="text-xs mt-1" style={{ color: mutedColor }}>
+                The adjustment uses a static{' '}
+                {calorieTargetMeasurementCopy(measurementSystem, goal).adjustmentEstimate} estimate,
+                not a long-term weight forecast.
+              </Text>
+            </View>
+          ) : null}
+        </>
       ) : null}
       {!embedded ? (
         <Pressable

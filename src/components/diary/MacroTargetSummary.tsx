@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 
 import type { Target } from '@/types';
 import type { MacroSummary } from '@/utils/nutritionBreakdown';
+import { finalMacroGrams } from '@/utils/finalMacros';
 import { MACRO_CONFIG } from './diaryScreenConstants';
 import { formatMacroValue } from './diaryScreenHelpers';
 
@@ -13,6 +14,7 @@ interface MacroTargetSummaryProps {
 export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps) {
   const targetMode = target?.macroTargetMode ?? 'grams';
   const isPercentageTarget = targetMode === 'percentage';
+  const finalMacros = finalMacroGrams(target);
 
   return (
     <View className="flex-row" testID="diary-macro-target-summary">
@@ -22,7 +24,7 @@ export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps)
           : summary.totals[macro.key];
         const targetValue = isPercentageTarget
           ? (target?.[macro.targetPercentageKey] ?? null)
-          : (target?.[macro.targetKey] ?? null);
+          : finalMacros[macro.key];
         const hasTarget = targetValue !== null && targetValue > 0;
         const unit = isPercentageTarget ? '%' : 'g';
         const currentLabel = isPercentageTarget

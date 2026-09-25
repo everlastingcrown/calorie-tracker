@@ -380,6 +380,10 @@ describe('ImportService', () => {
       };
       const target = {
         ...validV2Backup.targets[0],
+        baseCalories: 2200,
+        activityLevel: 'active',
+        weightGoal: 'lose',
+        weeklyRateKg: 0.25,
         maintenanceCalories: 2450,
         goalAdjustmentCalories: -350,
       };
@@ -447,6 +451,10 @@ describe('ImportService', () => {
       expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO targets'), [
         target.id,
         target.calories,
+        target.baseCalories,
+        target.activityLevel,
+        target.weightGoal,
+        target.weeklyRateKg,
         target.maintenanceCalories,
         target.goalAdjustmentCalories,
         'grams',
