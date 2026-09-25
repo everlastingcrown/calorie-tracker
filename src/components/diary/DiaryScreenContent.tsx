@@ -33,6 +33,7 @@ import {
 import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
+import { FoodSearchResultRow } from '@/components/diary/FoodSearchResultRow';
 import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
@@ -511,6 +512,7 @@ export function DiaryScreenContent() {
   const [editComboQuantityDrafts, setEditComboQuantityDrafts] = useState<Record<number, string>>(
     {}
   );
+  const [revealedPickerSourceFoodId, setRevealedPickerSourceFoodId] = useState<string | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [debouncedPickerQuery, setDebouncedPickerQuery] = useState('');
   const [pickerFoodResultLimit, setPickerFoodResultLimit] = useState(FOOD_SEARCH_PAGE_SIZE);
@@ -1724,7 +1726,6 @@ export function DiaryScreenContent() {
     idx: number,
     options: { canDismissRecent?: boolean } = {}
   ) {
-    const displayBrand = brandedFoodDisplayBrand(food);
     const savedFood =
       foodMap.get(food.id) ??
       findSavedFoodMatch(food, libraryPersonalFoods) ??
@@ -1732,91 +1733,34 @@ export function DiaryScreenContent() {
     const foodForServing = savedFood ?? food;
     const showSource = revealedLibrarySourceFoodId === food.id;
     return (
-      <TouchableOpacity
+      <FoodSearchResultRow
         key={food.id}
-        onPress={() => selectLibraryFood(food)}
-        onLongPress={() =>
+        food={food}
+        subtitle={foodSearchNutritionSummary(foodForServing, units)}
+        index={idx}
+        compact
+        selectLabel={`Select ${food.name}`}
+        onSelect={() => selectLibraryFood(food)}
+        showSource={showSource}
+        onRevealSource={() =>
           handleFoodLongPress(() =>
             setRevealedLibrarySourceFoodId((revealedId) =>
               revealedId === food.id ? null : food.id
             )
           )
         }
-        delayLongPress={350}
-        className={`flex-row items-center px-4 py-1.5${idx > 0 ? ' border-t border-gray-100 dark:border-gray-700' : ''}`}
-        activeOpacity={0.6}
-        accessibilityLabel={`Select ${food.name}`}
-        accessibilityHint={`Long press to ${showSource ? 'hide' : 'show'} product source information`}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showSource }}
-        accessibilityActions={[
-          {
-            name: 'toggleSource',
-            label: `${showSource ? 'Hide' : 'Show'} source information`,
+        action={{
+          label: savedFood
+            ? `Quick add ${food.name}, ${foodSearchServing(foodForServing).description}`
+            : `Import ${food.name}`,
+          text: savedFood ? 'Quick Add' : 'Import',
+          onPress: () => {
+            if (savedFood) handleQuickAddLibraryFood(savedFood);
+            else selectLibraryFood(food);
           },
-        ]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === 'toggleSource') {
-            setRevealedLibrarySourceFoodId((revealedId) =>
-              revealedId === food.id ? null : food.id
-            );
-          }
         }}
-      >
-        <View className="flex-1 mr-3">
-          <FoodNameText name={food.name} className="text-gray-900 dark:text-gray-50 font-medium" />
-          {displayBrand && (
-            <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>
-              {displayBrand}
-            </Text>
-          )}
-          <View className="flex-row items-center mt-0.5">
-            <Text className="text-xs text-gray-400 flex-1" numberOfLines={1}>
-              {foodSearchNutritionSummary(foodForServing, units)}
-            </Text>
-            <FoodQualityIndicator quality={food.quality} className="ml-1" />
-          </View>
-          <FoodSourceReveal food={food} visible={showSource} />
-        </View>
-        <TouchableOpacity
-          onPress={(event) => {
-            event.stopPropagation();
-            if (savedFood) {
-              handleQuickAddLibraryFood(savedFood);
-            } else {
-              selectLibraryFood(food);
-            }
-          }}
-          className="items-center justify-center px-0.5"
-          style={{ minWidth: 44, minHeight: 44 }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            savedFood
-              ? `Quick add ${food.name}, ${foodSearchServing(foodForServing).description}`
-              : `Import ${food.name}`
-          }
-        >
-          <View className="px-1 py-1" testID={`food-search-row-action-visual-${food.id}`}>
-            <Text className="text-emerald-500 text-xs font-medium">
-              {savedFood ? 'Quick Add' : 'Import'}
-            </Text>
-          </View>
-        </TouchableOpacity>
-        {options.canDismissRecent && (
-          <TouchableOpacity
-            onPress={(event) => {
-              event.stopPropagation();
-              dismissRecentFood(food);
-            }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            className="ml-3"
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${food.name} from recent foods`}
-          >
-            <Ionicons name="close-circle" size={18} color={isDark ? '#9ca3af' : '#6b7280'} />
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
+        onDismissRecent={options.canDismissRecent ? () => dismissRecentFood(food) : undefined}
+      />
     );
   }
 
@@ -2453,6 +2397,7 @@ export function DiaryScreenContent() {
 
   function openComboFoodPicker() {
     setPickerQuery('');
+    setRevealedPickerSourceFoodId(null);
     setDebouncedPickerQuery('');
     setPickerFoodResultLimit(FOOD_SEARCH_PAGE_SIZE);
     setPickerSectionResultLimits({});
@@ -6005,26 +5950,24 @@ export function DiaryScreenContent() {
                           </Text>
                         </View>
                         <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-                          {visibleFoods.map((food) => (
-                            <TouchableOpacity
+                          {visibleFoods.map((food, idx) => (
+                            <FoodSearchResultRow
                               key={food.id}
-                              onPress={() => addFoodToComboEdit(food)}
-                              className="flex-row items-center px-3 py-3 border-b border-gray-100 dark:border-gray-700"
-                              activeOpacity={0.6}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Add ${food.name}`}
-                            >
-                              <View className="flex-1">
-                                <FoodNameText
-                                  name={food.name}
-                                  className="text-gray-900 dark:text-gray-50 font-medium"
-                                />
-                                <Text className="text-xs text-gray-400">
-                                  {formatEnergyPer100g(food.caloriesPer100g, units)}
-                                </Text>
-                              </View>
-                              <Text className="text-emerald-500 text-lg ml-2">+</Text>
-                            </TouchableOpacity>
+                              food={food}
+                              subtitle={formatEnergyPer100g(food.caloriesPer100g, units)}
+                              index={idx}
+                              selectLabel={`Add ${food.name}`}
+                              onSelect={() => addFoodToComboEdit(food)}
+                              showSource={revealedPickerSourceFoodId === food.id}
+                              onRevealSource={() =>
+                                handleFoodLongPress(() =>
+                                  setRevealedPickerSourceFoodId((revealedId) =>
+                                    revealedId === food.id ? null : food.id
+                                  )
+                                )
+                              }
+                              trailingText="+"
+                            />
                           ))}
                         </View>
                         {pickerQuery.trim() && section.foods.length > visibleFoods.length && (
