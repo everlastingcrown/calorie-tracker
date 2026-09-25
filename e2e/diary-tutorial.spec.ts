@@ -58,8 +58,8 @@ test.describe('Diary tutorial', () => {
       ['Quick add calories', 'add-radial-quick-add'],
       ['Repeat a recent meal', 'add-radial-quick-add-meal'],
       ['Use a saved meal', 'add-radial-templates'],
-      ['Log exercise', 'add-radial-exercise'],
       ['Scan a barcode', 'add-radial-scan'],
+      ['Log exercise', 'add-radial-exercise'],
     ] as const;
     for (const [title, testId] of radialSteps) {
       await next.click();
@@ -78,6 +78,64 @@ test.describe('Diary tutorial', () => {
       .toBe('1');
   });
 
+  for (const viewport of [
+    { width: 375, height: 667 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`outlines the rendered buttons at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.evaluate(() => {
+        window.localStorage.setItem('calorie-tracker:onboarding-completed', '1');
+        window.localStorage.setItem('calorie-tracker:health-disclaimer-accepted-version', '1');
+        window.localStorage.setItem('calorie-tracker:add-food-hold-tooltip-dismissed', '1');
+        window.localStorage.removeItem('calorie-tracker:diary-tutorial-completed');
+      });
+      await page.reload();
+
+      const next = page.getByRole('button', { name: 'Next diary tutorial step' });
+      const spotlight = page.getByTestId('diary-tutorial-spotlight');
+      async function expectAligned(testId: string) {
+        const target = page.getByTestId(testId);
+        await expect(target).toBeVisible();
+        await expect(spotlight).toBeVisible();
+        await expect
+          .poll(async () => {
+            const [targetBox, outlineBox] = await Promise.all([
+              target.boundingBox(),
+              spotlight.boundingBox(),
+            ]);
+            if (!targetBox || !outlineBox) return 'missing box';
+            const aligned = (['x', 'y', 'width', 'height'] as const).every(
+              (key) => Math.abs(targetBox[key] - outlineBox[key]) <= 1
+            );
+            return aligned ? 'aligned' : JSON.stringify({ targetBox, outlineBox });
+          })
+          .toBe('aligned');
+      }
+
+      await expectAligned('diary-add-food-button');
+      for (let index = 0; index < 4; index++) await next.click();
+      for (const testId of [
+        'add-radial-quick-add',
+        'add-radial-quick-add-meal',
+        'add-radial-templates',
+        'add-radial-scan',
+        'add-radial-exercise',
+      ]) {
+        await next.click();
+        await expectAligned(testId);
+      }
+
+      await page.getByRole('button', { name: 'Close diary tutorial' }).click();
+      await page.getByTestId('diary-add-food-button').click();
+      await expect(page.getByPlaceholder('Search foods')).toBeVisible();
+    });
+  }
+
   test('replays from Help and can be explicitly closed', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => {
@@ -90,9 +148,13 @@ test.describe('Diary tutorial', () => {
       .getByRole('tab', { name: /settings/i })
       .first()
       .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: 'Use Dark theme' }).click();
+    await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Help & guides settings' }).click();
     await page.getByRole('button', { name: 'Replay diary tutorial' }).click();
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('diary-tutorial-spotlight')).toBeVisible();
     await page.getByRole('button', { name: 'Close diary tutorial' }).click();
     await expect(page.getByTestId('diary-tutorial-overlay')).toHaveCount(0);
   });

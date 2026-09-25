@@ -11,8 +11,8 @@ describe('DiaryTutorialOverlay', () => {
       'radial-quick-add',
       'radial-quick-add-meal',
       'radial-templates',
-      'radial-exercise',
       'radial-scan',
+      'radial-exercise',
       'navigation',
     ]);
 
@@ -24,6 +24,6 @@ describe('DiaryTutorialOverlay', () => {
     ]);
     expect(
       DIARY_TUTORIAL_STEPS.filter((step) => step.radialAction).map((step) => step.radialAction)
-    ).toEqual(['quick_add', 'quick_add_meal', 'templates', 'exercise', 'scan']);
+    ).toEqual(['quick_add', 'quick_add_meal', 'templates', 'scan', 'exercise']);
   });
 });

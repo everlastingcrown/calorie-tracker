@@ -94,6 +94,7 @@ import {
   ADD_RADIAL_OPTIONS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_QUICK_ADD_ICON_NAME,
+  type AddRadialAction,
 } from '@/utils/addRadialMenu';
 import {
   hasValidMealTemplateItemQuantities,
@@ -212,7 +213,11 @@ import {
   type BarcodeScannerPopup,
 } from './barcodeScannerError';
 import { ExerciseModals } from './ExerciseModals';
-import { DiaryTutorialOverlay, type DiaryTutorialStep } from './DiaryTutorialOverlay';
+import {
+  DiaryTutorialOverlay,
+  type DiaryTutorialStep,
+  type TutorialTarget,
+} from './DiaryTutorialOverlay';
 
 function DiarySection({
   section,
@@ -330,6 +335,8 @@ export function DiaryScreenContent() {
   const [showQuickAddMacros, setShowQuickAddMacros] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showDiaryTutorial, setShowDiaryTutorial] = useState(false);
+  const radialTutorialRefs = useRef<Partial<Record<AddRadialAction, View | null>>>({});
+  const [tutorialTargetLayoutVersion, setTutorialTargetLayoutVersion] = useState(0);
   const diaryTutorialRestoreState = useRef<{
     summaryPage: DiarySummaryPage;
     summaryMode: 'target' | 'remaining';
@@ -1457,6 +1464,20 @@ export function DiaryScreenContent() {
     },
     [setCalorieSummaryModePreference, setTutorialRadialAction]
   );
+
+  const getTutorialTargetView = useCallback(
+    (target: TutorialTarget): View | null =>
+      target === 'add'
+        ? addButtonRef.current
+        : target === 'summary' || target === 'tabs'
+          ? null
+          : (radialTutorialRefs.current[target] ?? null),
+    [addButtonRef]
+  );
+
+  const handleTutorialTargetLayout = useCallback(() => {
+    if (showDiaryTutorial) setTutorialTargetLayoutVersion((version) => version + 1);
+  }, [showDiaryTutorial]);
 
   const dismissDiaryTutorial = useCallback(() => {
     const restoreState = diaryTutorialRestoreState.current;
@@ -3660,6 +3681,10 @@ export function DiaryScreenContent() {
         >
           {quickAddVisible && (
             <TouchableOpacity
+              ref={(view) => {
+                radialTutorialRefs.current.quick_add = view;
+              }}
+              onLayout={handleTutorialTargetLayout}
               onPress={() => handleAddRadialOptionPress('quick_add')}
               accessibilityLabel="Quick add calories"
               accessibilityRole="button"
@@ -3688,6 +3713,10 @@ export function DiaryScreenContent() {
           )}
 
           <TouchableOpacity
+            ref={(view) => {
+              radialTutorialRefs.current.quick_add_meal = view;
+            }}
+            onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('quick_add_meal')}
             accessibilityLabel="Quick add meal"
             accessibilityRole="button"
@@ -3717,6 +3746,10 @@ export function DiaryScreenContent() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            ref={(view) => {
+              radialTutorialRefs.current.templates = view;
+            }}
+            onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('templates')}
             accessibilityLabel="Templates"
             accessibilityRole="button"
@@ -3744,6 +3777,10 @@ export function DiaryScreenContent() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            ref={(view) => {
+              radialTutorialRefs.current.exercise = view;
+            }}
+            onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('exercise')}
             accessibilityLabel="Add exercise burn"
             accessibilityRole="button"
@@ -3773,6 +3810,10 @@ export function DiaryScreenContent() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            ref={(view) => {
+              radialTutorialRefs.current.scan = view;
+            }}
+            onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('scan')}
             accessibilityLabel="Scan product barcode"
             accessibilityRole="button"
@@ -3831,6 +3872,7 @@ export function DiaryScreenContent() {
       {/* Floating add button */}
       <Pressable
         ref={addButtonRef}
+        onLayout={handleTutorialTargetLayout}
         onPressIn={handleAddButtonPressIn}
         onPress={handleAddButtonPress}
         onLongPress={handleAddButtonLongPress}
@@ -3848,6 +3890,7 @@ export function DiaryScreenContent() {
           bottom: ADD_RADIAL_PRESS_RETENTION_OFFSET,
         }}
         accessibilityLabel="Add food to diary"
+        testID="diary-add-food-button"
         accessibilityHint="Hold for quick add and exercise options"
         accessibilityRole="button"
         className="absolute bottom-6 right-6 w-14 h-14 bg-emerald-500 rounded-full items-center justify-center"
@@ -3881,6 +3924,8 @@ export function DiaryScreenContent() {
         visible={showDiaryTutorial}
         onDismiss={dismissDiaryTutorial}
         onStepChange={handleDiaryTutorialStepChange}
+        getTargetView={getTutorialTargetView}
+        targetLayoutVersion={tutorialTargetLayoutVersion}
       />
 
       <ExerciseModals
