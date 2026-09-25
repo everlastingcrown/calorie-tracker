@@ -1,6 +1,11 @@
-import type { BurnEntry } from '@/types';
+import type { BurnEntry, Target } from '@/types';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 import { localDateString } from '@/utils/date';
+
+/** The saved target without its intentional weight-loss/gain effect. */
+export function getGoalExcludedTargetCalories(target: Target | null): number | null {
+  return target ? target.calories - (target.goalAdjustmentCalories ?? 0) : null;
+}
 
 export interface BurnDisplayDetails {
   displayCalories: number;
@@ -84,7 +89,7 @@ export function interpolateTdeeToSyncTime(
 
 export function getBurnDisplayDetails(
   entry: BurnEntry,
-  maintenanceCalories: number | null,
+  goalExcludedCalories: number | null,
   units: UnitPreference = 'imperial',
   calculationTime = new Date()
 ): BurnDisplayDetails {
@@ -115,7 +120,7 @@ export function getBurnDisplayDetails(
 
   const syncedAt = entry.syncedAt ?? fallbackSyncTime(entry);
   const syncedTotalCalories = Math.abs(rawCalories);
-  if (maintenanceCalories === null || maintenanceCalories <= 0) {
+  if (goalExcludedCalories === null || goalExcludedCalories <= 0) {
     return {
       displayCalories: rawCalories,
       rawCalories,
@@ -125,8 +130,7 @@ export function getBurnDisplayDetails(
       syncedAt,
       calculationDate: entry.date,
       sourceName: entry.sourceName ?? null,
-      explanation:
-        'Set a calorie target to compare synced total burn against estimated maintenance.',
+      explanation: 'Set a calorie target to compare synced total burn against your target.',
       breakdown: [
         { label: 'Source', value: entry.sourceName ?? 'Health sync' },
         { label: 'Type', value: burnRecordType(entry) },
@@ -134,7 +138,7 @@ export function getBurnDisplayDetails(
         { label: 'Synced total burn', value: formatEnergy(syncedTotalCalories, units) },
         { label: 'Calculation date', value: entry.date },
         { label: 'Source sync time', value: syncedAt },
-        { label: 'Maintenance baseline', value: 'Not set' },
+        { label: 'Goal-excluded target', value: 'Not set' },
         ...syncDetailBreakdown(entry, units),
       ],
     };
@@ -142,7 +146,7 @@ export function getBurnDisplayDetails(
 
   const baselineTime =
     entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
-  const interpolated = interpolateTdeeToSyncTime(maintenanceCalories, entry.date, baselineTime);
+  const interpolated = interpolateTdeeToSyncTime(goalExcludedCalories, entry.date, baselineTime);
   const displayCalories = syncedTotalCalories - interpolated.calories;
 
   return {
@@ -157,19 +161,22 @@ export function getBurnDisplayDetails(
     explanation: `${formatEnergy(syncedTotalCalories, units)} synced total - ${formatEnergy(
       interpolated.calories,
       units
-    )} interpolated maintenance baseline = ${formatEnergy(displayCalories, units)} offset.`,
+    )} interpolated goal-excluded target = ${formatEnergy(displayCalories, units)} offset.`,
     breakdown: [
       { label: 'Source', value: entry.sourceName ?? 'Health sync' },
       { label: 'Type', value: burnRecordType(entry) },
       { label: 'Duration', value: burnDuration(entry) },
       { label: 'Synced total burn', value: formatEnergy(syncedTotalCalories, units) },
       {
-        label: 'Maintenance baseline to sync time',
+        label: 'Goal-excluded target to sync time',
         value: formatEnergy(interpolated.calories, units),
       },
       { label: 'Calculation date', value: entry.date },
       { label: 'Source sync time', value: syncedAt },
-      { label: 'Calories relative to baseline', value: formatEnergy(displayCalories, units) },
+      {
+        label: 'Calories relative to goal-excluded target',
+        value: formatEnergy(displayCalories, units),
+      },
       { label: 'Displayed offset', value: formatEnergy(displayCalories, units) },
       ...syncDetailBreakdown(entry, units),
     ],
@@ -178,38 +185,39 @@ export function getBurnDisplayDetails(
 
 export function getDisplayBurnCalories(
   entry: BurnEntry,
-  maintenanceCalories: number | null,
+  goalExcludedCalories: number | null,
   calculationTime = new Date()
 ): number {
-  return getBurnDisplayDetails(entry, maintenanceCalories, 'imperial', calculationTime)
+  return getBurnDisplayDetails(entry, goalExcludedCalories, 'imperial', calculationTime)
     .displayCalories;
 }
 
 /** Returns the exercise adjustment applied to the diary target. */
 export function getBurnTargetAdjustment(
   entry: BurnEntry,
-  maintenanceCalories: number | null,
+  goalExcludedCalories: number | null,
   reduceTargetForNegativeExercise: boolean,
   increaseTargetForPositiveExercise: boolean,
   calculationTime = new Date()
 ): number {
-  const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
+  const displayCalories = getDisplayBurnCalories(entry, goalExcludedCalories, calculationTime);
   if (entry.sourceType === 'synced_total_calories') {
     if (displayCalories < 0) return reduceTargetForNegativeExercise ? displayCalories : 0;
     return increaseTargetForPositiveExercise ? displayCalories : 0;
   }
-  return entry.sourceType === 'synced_active_calories'
-    ? Math.abs(displayCalories)
-    : Math.max(0, displayCalories);
+  if (entry.sourceType === 'synced_active_calories') {
+    return increaseTargetForPositiveExercise ? Math.abs(displayCalories) : 0;
+  }
+  return Math.max(0, displayCalories);
 }
 
 /** Returns the signed burn adjustment used by net-calorie math and history. */
 export function getBurnCalorieAdjustment(
   entry: BurnEntry,
-  maintenanceCalories: number | null,
+  goalExcludedCalories: number | null,
   calculationTime = new Date()
 ): number {
-  const displayCalories = getDisplayBurnCalories(entry, maintenanceCalories, calculationTime);
+  const displayCalories = getDisplayBurnCalories(entry, goalExcludedCalories, calculationTime);
   if (entry.sourceType === 'synced_total_calories') return displayCalories;
   return entry.sourceType === 'synced_active_calories'
     ? Math.abs(displayCalories)

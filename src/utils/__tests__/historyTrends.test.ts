@@ -311,6 +311,25 @@ describe('historyTrends', () => {
     ]);
   });
 
+  it('uses signed historical offsets and respects the adjustment settings', () => {
+    const days = [{ date: '2026-04-07', calories: 0, burnedCalories: -200, hasFoodEntries: true }];
+    expect(getExerciseAdjustedTargets(days, () => 2100)).toEqual([
+      { date: '2026-04-07', calories: 1900 },
+    ]);
+    expect(getExerciseAdjustedTargets(days, () => 2100, false)).toEqual([
+      { date: '2026-04-07', calories: 2100 },
+    ]);
+  });
+
+  it('keeps a finalized synced total exact even below the normal target floor', () => {
+    const days = [
+      { date: '2026-04-07', calories: 0, burnedCalories: -1300, hasSyncedTotalCalories: true },
+    ];
+    expect(getExerciseAdjustedTargets(days, () => 2100)).toEqual([
+      { date: '2026-04-07', calories: 800 },
+    ]);
+  });
+
   it('tracks consecutive latest days at or below target', () => {
     expect(
       calculateStreakDays(

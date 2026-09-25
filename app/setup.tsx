@@ -356,6 +356,7 @@ export default function SetupScreen() {
       fatPercent:
         targetEditor.approach === 'percentage' ? (targetEditor.percentages?.fat ?? null) : null,
       maintenanceCalories: calculatorResult?.tdee ?? null,
+      goalAdjustmentCalories: calculatorResult?.dailyAdjustment ?? 0,
       effectiveFrom: localDateString(),
     };
     const weight = Number(targetEditor.bodyWeight);

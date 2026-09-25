@@ -6,6 +6,7 @@ const mockTarget: Target = {
   id: 'target-1',
   calories: 2000,
   maintenanceCalories: 2400,
+  goalAdjustmentCalories: -300,
   proteinG: 150,
   carbsG: 200,
   fatG: 65,
@@ -25,6 +26,7 @@ function createTargetsDb() {
     id: string;
     calories: number;
     maintenance_calories: number | null;
+    goal_adjustment_calories: number;
     protein_g: number | null;
     carbs_g: number | null;
     fat_g: number | null;
@@ -52,20 +54,21 @@ function createTargetsDb() {
         id: params[0] as string,
         calories: params[1] as number,
         maintenance_calories: params[2] as number | null,
-        macro_target_mode: params[3] as string,
-        macro_profile: params[4] as string,
-        macro_approach: params[5] as string,
-        body_weight_kg: params[6] as number | null,
-        protein_g_per_kg: params[7] as number | null,
-        carbs_g_per_kg: params[8] as number | null,
-        fat_g_per_kg: params[9] as number | null,
-        protein_g: params[10] as number | null,
-        carbs_g: params[11] as number | null,
-        fat_g: params[12] as number | null,
-        protein_percent: params[13] as number | null,
-        carbs_percent: params[14] as number | null,
-        fat_percent: params[15] as number | null,
-        effective_from: params[16] as string,
+        goal_adjustment_calories: params[3] as number,
+        macro_target_mode: params[4] as string,
+        macro_profile: params[5] as string,
+        macro_approach: params[6] as string,
+        body_weight_kg: params[7] as number | null,
+        protein_g_per_kg: params[8] as number | null,
+        carbs_g_per_kg: params[9] as number | null,
+        fat_g_per_kg: params[10] as number | null,
+        protein_g: params[11] as number | null,
+        carbs_g: params[12] as number | null,
+        fat_g: params[13] as number | null,
+        protein_percent: params[14] as number | null,
+        carbs_percent: params[15] as number | null,
+        fat_percent: params[16] as number | null,
+        effective_from: params[17] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -105,6 +108,7 @@ describe('TargetsRepository', () => {
         mockTarget.id,
         mockTarget.calories,
         mockTarget.maintenanceCalories,
+        mockTarget.goalAdjustmentCalories,
         'grams',
         'standard',
         'percentage',
@@ -140,6 +144,7 @@ describe('TargetsRepository', () => {
         target.id,
         target.calories,
         target.maintenanceCalories,
+        target.goalAdjustmentCalories,
         'percentage',
         'standard',
         'percentage',
@@ -164,6 +169,7 @@ describe('TargetsRepository', () => {
         id: mockTarget.id,
         calories: mockTarget.calories,
         maintenance_calories: mockTarget.maintenanceCalories,
+        goal_adjustment_calories: mockTarget.goalAdjustmentCalories,
         macro_target_mode: 'grams',
         macro_approach: 'percentage',
         body_weight_kg: null,

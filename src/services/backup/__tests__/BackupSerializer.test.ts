@@ -100,6 +100,7 @@ const fixture: ExportData = {
       id: 'target-1',
       calories: 1900,
       maintenanceCalories: 2400,
+      goalAdjustmentCalories: -300,
       macroTargetMode: 'grams',
       macroApproach: 'bodyweight',
       bodyWeightKg: 80,

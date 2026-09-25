@@ -24,6 +24,7 @@ interface BurnRow {
 interface DailyBurnRow {
   date: string;
   calories_burned: number;
+  has_synced_total_calories?: number;
 }
 
 function parseSyncDetails(value: string | null | undefined): HealthSyncDetail[] {
@@ -60,6 +61,7 @@ function rowToDailyBurnTotal(row: DailyBurnRow): DailyBurnTotal {
   return {
     date: row.date,
     caloriesBurned: row.calories_burned,
+    ...(row.has_synced_total_calories ? { hasSyncedTotalCalories: true } : {}),
   };
 }
 
@@ -150,11 +152,9 @@ export class BurnRepository {
                 SUM(
                   CASE
                     WHEN entry.source_type = 'synced_total_calories' AND entry.date < ? THEN
-                      MAX(
-                        0,
-                        ABS(ROUND(entry.calories_burned)) - ROUND(COALESCE(
+                      ABS(ROUND(entry.calories_burned)) - ROUND(COALESCE(
                           (
-                            SELECT COALESCE(target.maintenance_calories, target.calories)
+                            SELECT target.calories - COALESCE(target.goal_adjustment_calories, 0)
                             FROM targets target
                             WHERE target.effective_from <= entry.date
                             ORDER BY target.effective_from DESC, target.rowid DESC
@@ -162,12 +162,13 @@ export class BurnRepository {
                           ),
                           0
                         ))
-                      )
                     WHEN entry.source_type IN ('synced_active_calories', 'synced_total_calories')
                       THEN ABS(ROUND(entry.calories_burned))
                     ELSE ROUND(entry.calories_burned)
                   END
-                ) AS calories_burned
+                ) AS calories_burned,
+                MAX(CASE WHEN entry.source_type = 'synced_total_calories' THEN 1 ELSE 0 END)
+                  AS has_synced_total_calories
          FROM burn_entries entry
          WHERE entry.date >= ? AND entry.date <= ?
            AND NOT (

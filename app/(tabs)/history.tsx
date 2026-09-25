@@ -45,6 +45,7 @@ import {
   getTrendSeriesStyle,
   getWeeklyNutritionBarHeightPercent,
 } from '@/utils/trendChart';
+import { getGoalExcludedTargetCalories } from '@/utils/tdeeOffset';
 import { dateOffset, isValidLocalDateString, localDateString } from '@/utils/date';
 import {
   buildPlanningPrompt,
@@ -300,6 +301,12 @@ export default function HistoryScreen() {
   const { allFoods, loadFoods, getFoodsByIds } = useFoodStore();
   const { currentTarget, loadCurrentTarget, getTargetForDate } = useTargetsStore();
   const units = usePreferencesStore((state) => state.preferences.units);
+  const reduceTargetForNegativeExercise = usePreferencesStore(
+    (state) => state.preferences.reduceTargetForNegativeExercise
+  );
+  const increaseTargetForPositiveExercise = usePreferencesStore(
+    (state) => state.preferences.increaseTargetForPositiveExercise
+  );
   const brandedDatabaseService = useMemo(() => new BrandedFoodDatabaseService(), []);
 
   useFocusEffect(
@@ -360,7 +367,7 @@ export default function HistoryScreen() {
             periodDates,
             (date) => {
               const target = getTargetForDate(date);
-              return target?.maintenanceCalories ?? target?.calories ?? null;
+              return getGoalExcludedTargetCalories(target);
             }
           )
         : calculateDailyTotalsFromAggregates(
@@ -383,7 +390,7 @@ export default function HistoryScreen() {
       Platform.OS === 'web'
         ? calculateDailyTotals(historyEntries, allFoods, historyBurnEntries, monthDates, (date) => {
             const target = getTargetForDate(date);
-            return target?.maintenanceCalories ?? target?.calories ?? null;
+            return getGoalExcludedTargetCalories(target);
           })
         : calculateDailyTotalsFromAggregates(
             historyNutritionTotals,
@@ -410,7 +417,7 @@ export default function HistoryScreen() {
             historyDates,
             (date) => {
               const target = getTargetForDate(date);
-              return target?.maintenanceCalories ?? target?.calories ?? null;
+              return getGoalExcludedTargetCalories(target);
             }
           )
         : calculateDailyTotalsFromAggregates(
@@ -442,8 +449,18 @@ export default function HistoryScreen() {
   );
   const trendTargets = useMemo(
     () =>
-      getExerciseAdjustedTargets(periodTotals, (date) => getTargetForDate(date)?.calories ?? null),
-    [getTargetForDate, periodTotals]
+      getExerciseAdjustedTargets(
+        periodTotals,
+        (date) => getTargetForDate(date)?.calories ?? null,
+        reduceTargetForNegativeExercise,
+        increaseTargetForPositiveExercise
+      ),
+    [
+      getTargetForDate,
+      periodTotals,
+      reduceTargetForNegativeExercise,
+      increaseTargetForPositiveExercise,
+    ]
   );
   const weeklyNutritionSummary = useMemo(
     () =>

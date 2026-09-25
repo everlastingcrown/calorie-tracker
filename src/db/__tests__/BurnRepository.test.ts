@@ -178,9 +178,23 @@ describe('BurnRepository', () => {
       expect.any(Array)
     );
     expect(mockDb.getAllSync).toHaveBeenCalledWith(
-      expect.stringContaining('COALESCE(target.maintenance_calories, target.calories)'),
+      expect.stringContaining('target.calories - COALESCE(target.goal_adjustment_calories, 0)'),
       expect.any(Array)
     );
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining('AS has_synced_total_calories'),
+      expect.any(Array)
+    );
+  });
+
+  it('marks days with a synced total for exact historical targets', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([
+      { date: '2026-04-08', calories_burned: -1300, has_synced_total_calories: 1 },
+    ]);
+
+    expect(repo.findDailyCaloriesByDateRange('2026-04-08', '2026-04-08', '2026-04-09')).toEqual([
+      { date: '2026-04-08', caloriesBurned: -1300, hasSyncedTotalCalories: true },
+    ]);
   });
 
   it('returns the earliest and latest burn dates', () => {

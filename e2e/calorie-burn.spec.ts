@@ -123,9 +123,7 @@ test.describe('Calorie burn manual entry', () => {
     expect(csv).toContain(',0,175,-175');
   });
 
-  test('shows synced total calories as a TDEE offset with calculation details', async ({
-    page,
-  }) => {
+  test('shows synced total calories relative to the goal-excluded target', async ({ page }) => {
     await page.addInitScript(() => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -145,6 +143,7 @@ test.describe('Calorie burn manual entry', () => {
             id: 'target-1',
             calories: 1900,
             maintenanceCalories: 2400,
+            goalAdjustmentCalories: -500,
             proteinG: null,
             carbsG: null,
             fatG: null,
@@ -175,7 +174,7 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText('Google Fit TDEE offset')).toBeVisible();
     await expect(
       page.getByText(
-        '2600 kcal synced total - 1200 kcal interpolated maintenance baseline = 1400 kcal offset.'
+        '2600 kcal synced total - 1200 kcal interpolated goal-excluded target = 1400 kcal offset.'
       )
     ).toBeVisible();
     await expect(page.getByText(/1400 kcal\s+exercise/)).toHaveCount(0);
@@ -184,12 +183,14 @@ test.describe('Calorie burn manual entry', () => {
 
     await page.getByRole('button', { name: /Google Fit TDEE offset details/i }).click();
 
-    await expect(page.getByText('TDEE offset calculation')).toBeVisible();
+    await expect(page.getByText('Target offset calculation')).toBeVisible();
     await expect(page.getByText('Source sync time', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Maintenance baseline to sync time', { exact: true })
+      page.getByText('Goal-excluded target to sync time', { exact: true })
     ).toBeVisible();
-    await expect(page.getByText('Calories relative to baseline', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Calories relative to goal-excluded target', { exact: true })
+    ).toBeVisible();
     await expect(page.getByText('Displayed offset', { exact: true })).toBeVisible();
   });
 

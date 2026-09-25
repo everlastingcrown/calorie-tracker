@@ -2,6 +2,7 @@ import {
   getBurnDisplayDetails,
   getDisplayBurnCalories,
   getBurnTargetAdjustment,
+  getGoalExcludedTargetCalories,
   interpolateTdeeToSyncTime,
 } from '../tdeeOffset';
 import type { BurnEntry } from '@/types';
@@ -64,17 +65,17 @@ describe('tdeeOffset', () => {
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1400 kcal synced total - 1200 kcal interpolated maintenance baseline = 200 kcal offset.'
+      '1400 kcal synced total - 1200 kcal interpolated goal-excluded target = 200 kcal offset.'
     );
     expect(details.breakdown).toEqual([
       { label: 'Source', value: 'Google Fit' },
       { label: 'Type', value: 'Total calories' },
       { label: 'Duration', value: 'Not provided' },
       { label: 'Synced total burn', value: '1400 kcal' },
-      { label: 'Maintenance baseline to sync time', value: '1200 kcal' },
+      { label: 'Goal-excluded target to sync time', value: '1200 kcal' },
       { label: 'Calculation date', value: '2026-04-14' },
       { label: 'Source sync time', value: '2026-04-14T12:00:00.000Z' },
-      { label: 'Calories relative to baseline', value: '200 kcal' },
+      { label: 'Calories relative to goal-excluded target', value: '200 kcal' },
       { label: 'Displayed offset', value: '200 kcal' },
     ]);
   });
@@ -95,7 +96,7 @@ describe('tdeeOffset', () => {
       isSyncedTotal: true,
     });
     expect(details.explanation).toBe(
-      '1300 kcal synced total - 1200 kcal interpolated maintenance baseline = 100 kcal offset.'
+      '1300 kcal synced total - 1200 kcal interpolated goal-excluded target = 100 kcal offset.'
     );
   });
 
@@ -134,7 +135,7 @@ describe('tdeeOffset', () => {
     );
 
     expect(details.explanation).toBe(
-      '10878 kJ synced total - 5021 kJ interpolated maintenance baseline = 5858 kJ offset.'
+      '10878 kJ synced total - 5021 kJ interpolated goal-excluded target = 5858 kJ offset.'
     );
   });
 
@@ -258,6 +259,49 @@ describe('tdeeOffset', () => {
     `);
   });
 
+  it('uses the saved goal effect instead of the maintenance estimate', () => {
+    const target = {
+      id: 'macro',
+      calories: 2100,
+      maintenanceCalories: 2600,
+      goalAdjustmentCalories: -300,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      effectiveFrom: '2026-04-14',
+    };
+    const baseline = getGoalExcludedTargetCalories(target);
+    expect(baseline).toBe(2400);
+    expect(
+      getBurnTargetAdjustment(
+        syncedTotalBurn({ caloriesBurned: 2700 }),
+        baseline,
+        true,
+        true,
+        new Date('2026-04-15T00:01:00')
+      )
+    ).toBe(300);
+    expect(getExerciseAdjustedCalorieTargetProgress(0, target.calories, 300).adjustedBudget).toBe(
+      2400
+    );
+    expect(getGoalExcludedTargetCalories({ ...target, goalAdjustmentCalories: 0 })).toBe(2100);
+    expect(
+      getBurnTargetAdjustment(
+        syncedTotalBurn({ caloriesBurned: 2700 }),
+        2100,
+        true,
+        true,
+        new Date('2026-04-15T00:01:00')
+      )
+    ).toBe(600);
+  });
+
+  it('gates synced active calories with the positive adjustment setting', () => {
+    const active = syncedTotalBurn({ sourceType: 'synced_active_calories', caloriesBurned: -200 });
+    expect(getBurnTargetAdjustment(active, 2100, true, false)).toBe(0);
+    expect(getBurnTargetAdjustment(active, 2100, true, true)).toBe(200);
+  });
+
   it('leaves manual exercise burn unchanged', () => {
     const entry = syncedTotalBurn({
       id: 'manual-1',
@@ -276,7 +320,7 @@ describe('tdeeOffset', () => {
     expect(details.displayCalories).toBe(1300);
     expect(details.interpolatedTdee).toBeNull();
     expect(details.explanation).toBe(
-      'Set a calorie target to compare synced total burn against estimated maintenance.'
+      'Set a calorie target to compare synced total burn against your target.'
     );
   });
 });

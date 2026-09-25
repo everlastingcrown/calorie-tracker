@@ -75,6 +75,16 @@ test.describe('Calorie targets', () => {
         })
       )
       .toBe(2455);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const targets = JSON.parse(
+            window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
+          ) as Array<{ goalAdjustmentCalories?: number }>;
+          return targets.at(-1)?.goalAdjustmentCalories;
+        })
+      )
+      .toBe(-550);
   });
 
   test('keeps calculator safety guidance readable in dark theme', async ({ page }) => {

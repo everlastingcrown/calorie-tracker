@@ -1,7 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { CURRENT_SCHEMA_VERSION, initialiseSchema } from '../schema';
 
-type SchemaState = 'fresh' | 'deprecated' | 'current' | 'legacy-column' | 'pre-profile';
+type SchemaState =
+  | 'fresh'
+  | 'deprecated'
+  | 'previous'
+  | 'current'
+  | 'legacy-column'
+  | 'pre-profile';
 
 function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
   return {
@@ -17,7 +23,7 @@ function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
       }
       if (sql.includes('MAX(version)')) {
         return {
-          version: state === 'deprecated' ? CURRENT_SCHEMA_VERSION - 1 : CURRENT_SCHEMA_VERSION,
+          version: state === 'deprecated' ? 8 : state === 'previous' ? 9 : CURRENT_SCHEMA_VERSION,
         };
       }
       return null;
@@ -51,11 +57,12 @@ describe('initialiseSchema', () => {
     initialiseSchema(db);
 
     const sql = canonicalSql(db);
-    expect(CURRENT_SCHEMA_VERSION).toBe(9);
+    expect(CURRENT_SCHEMA_VERSION).toBe(10);
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS foods');
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
     expect(sql).toContain("macro_approach TEXT NOT NULL DEFAULT 'percentage'");
     expect(sql).toContain('body_weight_kg REAL');
+    expect(sql).toContain('goal_adjustment_calories REAL NOT NULL DEFAULT 0');
     expect(sql).toContain('protein_g_per_kg REAL');
     expect(sql).toContain("macro_profile TEXT NOT NULL DEFAULT 'standard'");
     expect(sql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS foods_fts');
@@ -87,6 +94,15 @@ describe('initialiseSchema', () => {
     expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE targets ADD COLUMN protein_g_per_kg REAL');
     expect(db.runSync).toHaveBeenCalledWith(
       'ALTER TABLE user_profiles ADD COLUMN body_weight_kg REAL'
+    );
+  });
+
+  it('upgrades version 9 without resetting user data', () => {
+    const db = createMockDb('previous');
+    initialiseSchema(db);
+    expect((db.execSync as jest.Mock).mock.calls[0][0]).not.toContain('DROP TABLE');
+    expect(db.runSync).toHaveBeenCalledWith(
+      'ALTER TABLE targets ADD COLUMN goal_adjustment_calories REAL NOT NULL DEFAULT 0'
     );
   });
 

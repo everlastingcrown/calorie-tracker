@@ -156,8 +156,15 @@ class CalorieWidgetProvider : AppWidgetProvider() {
           val target = readTarget(db, today)
           WidgetStats(
             intakeCalories,
-            readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories),
-            target?.calories
+            readBurnCalories(
+              db,
+              today,
+              target?.goalExcludedCalories,
+              readExerciseToggle(db, "increaseTargetForPositiveExercise"),
+              readExerciseToggle(db, "reduceTargetForNegativeExercise")
+            ),
+            target?.calories,
+            hasSyncedTotalCalories(db, today)
           )
         }
       } catch (_: Exception) {
@@ -181,12 +188,12 @@ class CalorieWidgetProvider : AppWidgetProvider() {
 
     private fun readTarget(db: SQLiteDatabase, today: String): TargetStats? {
       if (!tableExists(db, "targets")) return null
-      val maintenanceExpression =
-        if (tableHasColumn(db, "targets", "maintenance_calories")) "maintenance_calories" else "NULL"
+      val goalExpression =
+        if (tableHasColumn(db, "targets", "goal_adjustment_calories")) "goal_adjustment_calories" else "0"
 
       return db.rawQuery(
         """
-          SELECT calories, $maintenanceExpression
+          SELECT calories, $goalExpression
           FROM targets
           WHERE effective_from <= ?
           ORDER BY effective_from DESC, rowid DESC
@@ -197,12 +204,33 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         if (!cursor.moveToFirst()) return@use null
         TargetStats(
           calories = cursor.getDouble(0).roundToInt(),
-          maintenanceCalories = if (cursor.isNull(1)) null else cursor.getDouble(1).roundToInt()
+          goalExcludedCalories = cursor.getDouble(0).roundToInt() - cursor.getDouble(1).roundToInt()
         )
       }
     }
 
-    private fun readBurnCalories(db: SQLiteDatabase, today: String, targetCalories: Int?): Int {
+    private fun readExerciseToggle(db: SQLiteDatabase, key: String): Boolean {
+      if (!tableExists(db, "app_preferences")) return true
+      return db.rawQuery("SELECT value FROM app_preferences WHERE key = ?", arrayOf(key)).use {
+        if (it.moveToFirst()) it.getString(0) != "false" else true
+      }
+    }
+
+    private fun hasSyncedTotalCalories(db: SQLiteDatabase, today: String): Boolean {
+      if (!tableExists(db, "burn_entries") || !tableHasColumn(db, "burn_entries", "source_type")) return false
+      return db.rawQuery(
+        "SELECT 1 FROM burn_entries WHERE date = ? AND source_type = 'synced_total_calories' LIMIT 1",
+        arrayOf(today)
+      ).use { it.moveToFirst() }
+    }
+
+    private fun readBurnCalories(
+      db: SQLiteDatabase,
+      today: String,
+      targetCalories: Int?,
+      increase: Boolean,
+      reduce: Boolean
+    ): Int {
       if (!tableExists(db, "burn_entries")) return 0
       val sourceTypeExpression =
         if (tableHasColumn(db, "burn_entries", "source_type")) "source_type" else "'manual'"
@@ -242,11 +270,14 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         } else if (
           entry.sourceType == "synced_total_calories" && targetCalories != null && targetCalories > 0
         ) {
-          (calories - interpolatedTargetCalories(
+          val offset = calories - interpolatedTargetCalories(
             targetCalories,
             today,
             entry.syncedAt ?: entry.createdAt
-          )).coerceAtLeast(0)
+          )
+          if ((offset > 0 && increase) || (offset < 0 && reduce)) offset else 0
+        } else if (entry.sourceType == "synced_active_calories") {
+          if (increase) calories else 0
         } else {
           calories
         }
@@ -338,7 +369,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
 
 private data class TargetStats(
   val calories: Int,
-  val maintenanceCalories: Int?
+  val goalExcludedCalories: Int
 )
 
 private data class BurnStats(
@@ -361,11 +392,17 @@ private data class BurnStats(
 private data class WidgetStats(
   val intakeCalories: Int = 0,
   val burnCalories: Int = 0,
-  val targetCalories: Int? = null
+  val targetCalories: Int? = null,
+  val hasSyncedTotalCalories: Boolean = false
 ) {
   val adjustedTarget: Int? =
-    targetCalories?.takeIf { it > 0 }?.let { it + burnCalories.coerceAtLeast(0) }
+    targetCalories?.takeIf { it > 0 }?.let {
+      // A total-burn reading represents actual expenditure, including values below the
+      // calculator's floor. Other exercise adjustments retain the existing guardrail.
+      if (hasSyncedTotalCalories) (it + burnCalories).coerceAtLeast(0)
+      else (it + burnCalories.coerceAtLeast(-1000)).coerceAtLeast(minOf(it, 1000))
+    }
   val isOverTarget: Boolean = adjustedTarget?.let { intakeCalories > it } ?: false
-  val barMaximum: Int = if (isOverTarget) intakeCalories.coerceAtLeast(1) else adjustedTarget ?: 1
+  val barMaximum: Int = if (isOverTarget) intakeCalories.coerceAtLeast(1) else adjustedTarget?.coerceAtLeast(1) ?: 1
   val barProgress: Int = if (isOverTarget) adjustedTarget ?: 0 else intakeCalories.coerceAtLeast(0)
 }

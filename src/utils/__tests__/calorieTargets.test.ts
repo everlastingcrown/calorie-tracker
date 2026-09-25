@@ -174,6 +174,18 @@ describe('calorie target utilities', () => {
         adjustedBudget: 4000,
       });
     });
+
+    it('lets a synced total match actual burn below the calculator floor', () => {
+      expect(
+        getExerciseAdjustedCalorieTargetProgress(0, 2100, -1300, true, true, true)
+      ).toMatchObject({
+        exerciseAdjustment: -1300,
+        adjustedBudget: 800,
+      });
+      expect(getExerciseAdjustedCalorieTargetProgress(0, 2100, -1300)).toMatchObject({
+        adjustedBudget: 1100,
+      });
+    });
   });
 
   describe('getWeeklyAverageCalories', () => {

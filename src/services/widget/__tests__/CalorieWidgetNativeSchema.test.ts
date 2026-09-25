@@ -67,12 +67,11 @@ describe('CalorieWidget native SQL', () => {
     expect(providerSource).toContain(
       'views.setTextViewText(R.id.widget_calories, stats.intakeCalories.toString())'
     );
-    expect(providerSource).toContain('it + burnCalories.coerceAtLeast(0)');
+    expect(providerSource).toContain('it + burnCalories.coerceAtLeast(-1000)');
     expect(providerSource).toContain('startsWith("synced_")');
     expect(providerSource).toContain('abs(entry.calories)');
-    expect(providerSource).toContain(
-      'readBurnCalories(db, today, target?.maintenanceCalories ?: target?.calories)'
-    );
+    expect(providerSource).toContain('target?.goalExcludedCalories,');
+    expect(providerSource).toContain('hasSyncedTotalCalories(db, today)');
     expect(layout).toContain('android:id="@+id/widget_calories"');
     expect(layout).toContain('android:id="@+id/widget_target"');
     expect(layout).not.toContain('widget_status');
@@ -86,8 +85,10 @@ describe('CalorieWidget native SQL', () => {
     );
 
     expect(providerSource).toContain('calories = cursor.getDouble(0).roundToInt()');
-    expect(providerSource).toContain('(calories - interpolatedTargetCalories(');
-    expect(providerSource).toContain(').coerceAtLeast(0)');
+    expect(providerSource).toContain('val offset = calories - interpolatedTargetCalories(');
+    expect(providerSource).toContain(
+      'if ((offset > 0 && increase) || (offset < 0 && reduce)) offset else 0'
+    );
     expect(providerSource).toContain(
       'val ratio = ((sync - start).toDouble() / (end - start).toDouble()).coerceIn(0.0, 1.0)'
     );
@@ -202,7 +203,7 @@ describe('CalorieWidget native SQL', () => {
       'modules/calorie-widget/android/src/main/java/com/calorietracker/widget/CalorieWidgetProvider.kt'
     );
 
-    expect(providerSource).toContain('tableHasColumn(db, "targets", "maintenance_calories")');
+    expect(providerSource).toContain('tableHasColumn(db, "targets", "goal_adjustment_calories")');
     expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "source_type")');
     expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "synced_at")');
     expect(providerSource).toContain('tableHasColumn(db, "burn_entries", "source_name")');

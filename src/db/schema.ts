@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 interface TableNameRow {
   name: string;
@@ -55,7 +55,8 @@ function hasLegacySchemaMarkers(db: SQLiteDatabase): boolean {
   const recordedVersion = db.getFirstSync<SchemaVersionRow>(
     'SELECT MAX(version) AS version FROM schema_migrations'
   )?.version;
-  if (recordedVersion !== CURRENT_SCHEMA_VERSION) return true;
+  // Version 9 is the previous production schema and can be upgraded in place.
+  if (recordedVersion !== CURRENT_SCHEMA_VERSION && recordedVersion !== 9) return true;
 
   if (!tableExists(db, 'user_profiles')) return false;
   return db
@@ -136,6 +137,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       id TEXT PRIMARY KEY NOT NULL,
       calories REAL NOT NULL,
       maintenance_calories REAL,
+      goal_adjustment_calories REAL NOT NULL DEFAULT 0,
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
       macro_profile TEXT NOT NULL DEFAULT 'standard',
       macro_approach TEXT NOT NULL DEFAULT 'percentage',
@@ -302,6 +304,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   }
 
   db.withTransactionSync(() => {
+    if (!targetColumns.some((column) => column.name === 'goal_adjustment_calories')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN goal_adjustment_calories REAL NOT NULL DEFAULT 0');
+    }
     if (!targetColumns.some((column) => column.name === 'macro_approach')) {
       db.runSync(
         "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
