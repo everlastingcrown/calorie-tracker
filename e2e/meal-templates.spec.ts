@@ -53,6 +53,52 @@ test.describe('Meal templates', () => {
     ).toBeVisible();
   });
 
+  test('reveals a meal picker food source on long press and adds it on tap', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ theme: 'dark' })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'picker-long-press-food',
+            name: 'Picker Hold Oats',
+            caloriesPer100g: 380,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await openTemplatesFromRadial(page);
+    await page.getByText('+ New').click();
+    await page.getByRole('textbox', { name: /meal name input/i }).fill('Hold Test');
+    await page.getByText('+ Add item').click();
+    await page.getByRole('textbox', { name: /^search foods$/i }).fill('Picker Hold Oats');
+
+    const row = page.getByRole('button', { name: /^add picker hold oats$/i });
+    await expect(row).toBeVisible();
+    const bounds = await row.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.move(bounds!.x + 20, bounds!.y + bounds!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await page.mouse.up();
+    await expect(row.getByText('Source: My Foods')).toBeVisible();
+    await expect(page.getByText('Add Item')).toBeVisible();
+
+    await row.click();
+    await expect(
+      page.getByRole('textbox', { name: /meal item quantity for picker hold oats/i })
+    ).toBeVisible();
+  });
+
   test('keeps newly searched generic and branded foods visible and loggable', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
