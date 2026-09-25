@@ -1,10 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
-import { ADD_RADIAL_OPTIONS, type AddRadialAction } from '@/utils/addRadialMenu';
+import { type AddRadialAction } from '@/utils/addRadialMenu';
 
-type TutorialTarget = 'add' | 'summary' | 'tabs' | AddRadialAction;
+export type TutorialTarget = 'add' | 'summary' | 'tabs' | AddRadialAction;
 export type DiaryTutorialStep = {
   id: string;
   title: string;
@@ -82,18 +90,18 @@ export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
     radialAction: 'templates',
   },
   {
-    id: 'radial-exercise',
-    title: 'Log exercise',
-    description: 'Add calories burned from a workout or another activity.',
-    target: 'exercise',
-    radialAction: 'exercise',
-  },
-  {
     id: 'radial-scan',
     title: 'Scan a barcode',
     description: 'Open the barcode scanner to find a packaged food and add it to your diary.',
     target: 'scan',
     radialAction: 'scan',
+  },
+  {
+    id: 'radial-exercise',
+    title: 'Log exercise',
+    description: 'Add calories burned from a workout or another activity.',
+    target: 'exercise',
+    radialAction: 'exercise',
   },
   {
     id: 'navigation',
@@ -108,23 +116,20 @@ interface DiaryTutorialOverlayProps {
   visible: boolean;
   onDismiss: () => void;
   onStepChange?: (step: DiaryTutorialStep) => void;
+  getTargetView: (target: TutorialTarget) => View | null;
+  targetLayoutVersion: number;
 }
 type SpotlightFrame = { left: number; top: number; width: number; height: number; radius: number };
 
-function getSpotlightFrame(target: TutorialTarget, width: number, height: number): SpotlightFrame {
+function getSpotlightFrame(
+  target: TutorialTarget,
+  width: number,
+  height: number
+): SpotlightFrame | null {
   if (target === 'summary') return { left: 8, top: 4, width: width - 16, height: 224, radius: 24 };
   if (target === 'tabs')
     return { left: width / 3, top: height - 82, width: (width * 2) / 3, height: 82, radius: 24 };
-  if (target === 'add')
-    return { left: width - 84, top: height - 100, width: 72, height: 72, radius: 36 };
-  const option = ADD_RADIAL_OPTIONS[target];
-  return {
-    left: width - option.right - 62,
-    top: height - option.bottom - 62,
-    width: 68,
-    height: 68,
-    radius: 34,
-  };
+  return null;
 }
 
 function Spotlight({ frame }: { frame: SpotlightFrame }) {
@@ -160,13 +165,25 @@ export function DiaryTutorialOverlay({
   visible,
   onDismiss,
   onStepChange,
+  getTargetView,
+  targetLayoutVersion,
 }: DiaryTutorialOverlayProps) {
   const { isDark } = useResolvedTheme();
   const { width, height } = useWindowDimensions();
+  const overlayRef = useRef<View>(null);
   const [stepIndex, setStepIndex] = useState(0);
+  const [measuredFrame, setMeasuredFrame] = useState<{
+    target: TutorialTarget;
+    frame: SpotlightFrame;
+  } | null>(null);
   const step = DIARY_TUTORIAL_STEPS[stepIndex];
   const isLastStep = stepIndex === DIARY_TUTORIAL_STEPS.length - 1;
-  const frame = getSpotlightFrame(step.target, width, height);
+  const frame =
+    step.target === 'add' || step.radialAction
+      ? measuredFrame?.target === step.target
+        ? measuredFrame.frame
+        : null
+      : getSpotlightFrame(step.target, width, height);
   const cardColor = isDark ? '#1f2937' : '#ffffff';
   const borderColor = isDark ? '#374151' : '#d1d5db';
   const titleColor = isDark ? '#f9fafb' : '#111827';
@@ -184,6 +201,56 @@ export function DiaryTutorialOverlay({
     if (visible) onStepChange?.(step);
   }, [onStepChange, step, visible]);
 
+  useEffect(() => {
+    if (!visible || (step.target !== 'add' && !step.radialAction)) return;
+    // The radial target mounts when onStepChange opens the menu. Measure after that layout.
+    const request = requestAnimationFrame(() => {
+      const target = getTargetView(step.target);
+      if (!target || !overlayRef.current) return;
+      const updateFrame = (
+        targetX: number,
+        targetY: number,
+        targetWidth: number,
+        targetHeight: number,
+        overlayX: number,
+        overlayY: number
+      ) => {
+        if (targetWidth <= 0 || targetHeight <= 0) return;
+        setMeasuredFrame({
+          target: step.target,
+          frame: {
+            left: targetX - overlayX,
+            top: targetY - overlayY,
+            width: targetWidth,
+            height: targetHeight,
+            radius: Math.min(targetWidth, targetHeight) / 2,
+          },
+        });
+      };
+      if (Platform.OS === 'web') {
+        const targetBounds = (target as unknown as HTMLElement).getBoundingClientRect();
+        const overlayBounds = (
+          overlayRef.current as unknown as HTMLElement
+        ).getBoundingClientRect();
+        updateFrame(
+          targetBounds.x,
+          targetBounds.y,
+          targetBounds.width,
+          targetBounds.height,
+          overlayBounds.x,
+          overlayBounds.y
+        );
+        return;
+      }
+      target.measureInWindow((targetX, targetY, targetWidth, targetHeight) => {
+        overlayRef.current?.measureInWindow((overlayX, overlayY) => {
+          updateFrame(targetX, targetY, targetWidth, targetHeight, overlayX, overlayY);
+        });
+      });
+    });
+    return () => cancelAnimationFrame(request);
+  }, [getTargetView, height, step, targetLayoutVersion, visible, width]);
+
   function dismiss() {
     setStepIndex(0);
     onDismiss();
@@ -197,8 +264,8 @@ export function DiaryTutorialOverlay({
       onRequestClose={dismiss}
       statusBarTranslucent
     >
-      <View className="flex-1" testID="diary-tutorial-overlay">
-        <Spotlight frame={frame} />
+      <View ref={overlayRef} className="flex-1" testID="diary-tutorial-overlay">
+        {frame && <Spotlight frame={frame} />}
         <View className="absolute left-5 right-5" style={cardPosition}>
           <View
             className="rounded-3xl border p-5"
