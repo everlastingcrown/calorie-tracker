@@ -130,6 +130,11 @@ export type MacroProfile =
 export interface Target {
   id: string;
   calories: number;
+  /** Calories supplied by the calculator or macro editor before activity and goal adjustments. */
+  baseCalories?: number | null;
+  activityLevel?: 'none' | 'light' | 'moderate' | 'active' | 'very_active';
+  weightGoal?: 'maintain' | 'lose' | 'gain';
+  weeklyRateKg?: number | null;
   /** Estimated maintenance calories before any weight-goal adjustment. */
   maintenanceCalories?: number | null;
   /** Signed weight-goal effect included in calories; zero for maintenance/manual targets. */

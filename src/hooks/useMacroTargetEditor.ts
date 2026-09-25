@@ -79,9 +79,7 @@ export function useMacroTargetEditor(
       );
       return;
     }
-    if (profile === 'custom') {
-      setMacros(macroGramsFromSplit(toKcalInput(value), percentagesFromMacroGrams(macros)));
-    } else {
+    if (profile !== 'custom') {
       setMacros(macroGramsFromCalories(toKcalInput(value), profile));
     }
   }

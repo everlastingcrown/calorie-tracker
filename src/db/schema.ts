@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 interface TableNameRow {
   name: string;
@@ -55,8 +55,9 @@ function hasLegacySchemaMarkers(db: SQLiteDatabase): boolean {
   const recordedVersion = db.getFirstSync<SchemaVersionRow>(
     'SELECT MAX(version) AS version FROM schema_migrations'
   )?.version;
-  // Version 9 is the previous production schema and can be upgraded in place.
-  if (recordedVersion !== CURRENT_SCHEMA_VERSION && recordedVersion !== 9) return true;
+  // Production versions 9 and 10 can be upgraded in place.
+  if (recordedVersion !== CURRENT_SCHEMA_VERSION && recordedVersion !== 10 && recordedVersion !== 9)
+    return true;
 
   if (!tableExists(db, 'user_profiles')) return false;
   return db
@@ -136,6 +137,10 @@ export function initialiseSchema(db: SQLiteDatabase): void {
     CREATE TABLE IF NOT EXISTS targets (
       id TEXT PRIMARY KEY NOT NULL,
       calories REAL NOT NULL,
+      base_calories REAL,
+      activity_level TEXT NOT NULL DEFAULT 'none',
+      weight_goal TEXT NOT NULL DEFAULT 'maintain',
+      weekly_rate_kg REAL,
       maintenance_calories REAL,
       goal_adjustment_calories REAL NOT NULL DEFAULT 0,
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
@@ -304,6 +309,18 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   }
 
   db.withTransactionSync(() => {
+    if (!targetColumns.some((column) => column.name === 'base_calories')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN base_calories REAL');
+    }
+    if (!targetColumns.some((column) => column.name === 'activity_level')) {
+      db.runSync("ALTER TABLE targets ADD COLUMN activity_level TEXT NOT NULL DEFAULT 'none'");
+    }
+    if (!targetColumns.some((column) => column.name === 'weight_goal')) {
+      db.runSync("ALTER TABLE targets ADD COLUMN weight_goal TEXT NOT NULL DEFAULT 'maintain'");
+    }
+    if (!targetColumns.some((column) => column.name === 'weekly_rate_kg')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN weekly_rate_kg REAL');
+    }
     if (!targetColumns.some((column) => column.name === 'goal_adjustment_calories')) {
       db.runSync('ALTER TABLE targets ADD COLUMN goal_adjustment_calories REAL NOT NULL DEFAULT 0');
     }

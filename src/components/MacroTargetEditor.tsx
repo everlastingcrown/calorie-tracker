@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
 
 interface Props {
+  children?: ReactNode;
   editor: MacroTargetEditorState;
   energyUnit: string;
   calorieAccessibilityLabel: string;
@@ -22,6 +24,7 @@ const APPROACH_OPTIONS = [
 ] as const;
 
 export function MacroTargetEditor({
+  children,
   editor,
   energyUnit,
   calorieAccessibilityLabel,
@@ -261,6 +264,7 @@ export function MacroTargetEditor({
             ) : null}
           </>
         )}
+        {children}
       </View>
     </View>
   );

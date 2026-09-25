@@ -551,6 +551,14 @@ function validateTarget(item: unknown): Target {
   if (
     !isString(t.id) ||
     !isPositiveNumber(t.calories) ||
+    (t.baseCalories !== undefined && !isNullOrPositiveNumber(t.baseCalories)) ||
+    (t.activityLevel !== undefined &&
+      !['none', 'light', 'moderate', 'active', 'very_active'].includes(
+        t.activityLevel as string
+      )) ||
+    (t.weightGoal !== undefined &&
+      !['maintain', 'lose', 'gain'].includes(t.weightGoal as string)) ||
+    (t.weeklyRateKg !== undefined && !isNullOrPositiveNumber(t.weeklyRateKg)) ||
     (t.maintenanceCalories !== undefined && !isNullOrPositiveNumber(t.maintenanceCalories)) ||
     (t.goalAdjustmentCalories !== undefined &&
       (typeof t.goalAdjustmentCalories !== 'number' ||
@@ -587,6 +595,10 @@ function validateTarget(item: unknown): Target {
   return {
     id: t.id,
     calories: t.calories,
+    baseCalories: (t.baseCalories as number | null | undefined) ?? null,
+    activityLevel: (t.activityLevel as Target['activityLevel']) ?? 'none',
+    weightGoal: (t.weightGoal as Target['weightGoal']) ?? 'maintain',
+    weeklyRateKg: (t.weeklyRateKg as number | null | undefined) ?? null,
     macroTargetMode,
     macroApproach,
     bodyWeightKg: bodyWeightKg as number | null,

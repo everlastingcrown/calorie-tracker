@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { MacroTargetEditor } from '@/components/MacroTargetEditor';
+import { TargetAdjustments } from '@/components/TargetAdjustments';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import type { CalorieTargetCalculatorDraft } from '@/utils/calorieTargetCalculatorDraft';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
@@ -49,7 +50,14 @@ export function UnifiedTargetCalculator({
         mutedColor={mutedColor}
         calorieValidationMessage={calorieValidationMessage}
         macroValidationMessage={macroValidationMessage}
-      />
+      >
+        <TargetAdjustments
+          draft={draft}
+          onChange={onDraftChange}
+          inputStyle={inputStyle}
+          labelColor={labelColor}
+        />
+      </MacroTargetEditor>
       <View className="mt-5 border-t pt-4" style={{ borderColor: inputStyle.borderColor }}>
         <CalorieTargetCalculator
           embedded

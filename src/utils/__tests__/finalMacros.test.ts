@@ -1,0 +1,35 @@
+import type { Target } from '@/types';
+import { finalMacroGrams, finalTargetCalories } from '../finalMacros';
+
+const entered: Target = {
+  id: 'one',
+  calories: 2000,
+  baseCalories: 2000,
+  activityLevel: 'none',
+  weightGoal: 'maintain',
+  proteinG: 100,
+  carbsG: 200,
+  fatG: 80,
+  effectiveFrom: '2026-01-01',
+};
+
+describe('final target adjustments', () => {
+  it('leaves entered grams unchanged with no activity or goal', () => {
+    expect(finalTargetCalories(2000, 'none', 'maintain', null)).toEqual({
+      calories: 2000,
+      goalAdjustmentCalories: 0,
+    });
+    expect(finalMacroGrams(entered)).toEqual({ protein: 100, carbs: 200, fat: 80 });
+  });
+
+  it('applies activity before goal and scales only the final macro view', () => {
+    const adjusted = finalTargetCalories(2000, 'active', 'lose', 0.25);
+    expect(adjusted).toEqual({ calories: 1951, goalAdjustmentCalories: -275 });
+    expect(finalMacroGrams({ ...entered, calories: adjusted.calories })).toEqual({
+      protein: 97.6,
+      carbs: 195.1,
+      fat: 78,
+    });
+    expect(entered.proteinG).toBe(100);
+  });
+});
