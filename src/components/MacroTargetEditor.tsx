@@ -14,6 +14,8 @@ interface Props {
   mutedColor?: string;
   calorieValidationMessage?: string | null;
   macroValidationMessage?: string | null;
+  onOpenCalculator?: () => void;
+  calculatorDisabled?: boolean;
 }
 
 const APPROACH_OPTIONS = [
@@ -33,6 +35,8 @@ export function MacroTargetEditor({
   mutedColor = '#9ca3af',
   calorieValidationMessage,
   macroValidationMessage,
+  onOpenCalculator,
+  calculatorDisabled = false,
 }: Props) {
   const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
   const macros =
@@ -47,16 +51,33 @@ export function MacroTargetEditor({
       <Text className="text-sm font-medium" style={{ color: labelColor }}>
         Daily target ({energyUnit})
       </Text>
-      <TextInput
-        value={editor.calories}
-        onChangeText={editor.setManualCalories}
-        onBlur={editor.commitManualCalories}
-        onEndEditing={editor.commitManualCalories}
-        keyboardType="numeric"
-        className="mt-2 rounded-xl border px-4 py-3 text-lg"
-        style={inputStyle}
-        accessibilityLabel={calorieAccessibilityLabel}
-      />
+      <View className="mt-2 flex-row items-center gap-2">
+        <TextInput
+          value={editor.calories}
+          onChangeText={editor.setManualCalories}
+          onBlur={editor.commitManualCalories}
+          onEndEditing={editor.commitManualCalories}
+          keyboardType="numeric"
+          className="flex-1 rounded-xl border px-4 py-3 text-lg"
+          style={inputStyle}
+          accessibilityLabel={calorieAccessibilityLabel}
+        />
+        {onOpenCalculator ? (
+          <Pressable
+            onPress={onOpenCalculator}
+            disabled={calculatorDisabled}
+            className="rounded-xl border px-3 py-3"
+            style={{ borderColor: inputStyle.borderColor, opacity: calculatorDisabled ? 0.5 : 1 }}
+            accessibilityRole="button"
+            accessibilityLabel="Open target calorie calculator"
+            accessibilityState={{ disabled: calculatorDisabled }}
+          >
+            <Text className="font-semibold" style={{ color: inputStyle.color }}>
+              Calculate
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       {editor.effectiveCalories !== editor.calories ? (
         <Text
           className="mt-1 text-xs text-emerald-700 dark:text-emerald-300"

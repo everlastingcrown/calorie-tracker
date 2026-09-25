@@ -1,6 +1,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
+import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { UnifiedTargetCalculator } from '@/components/UnifiedTargetCalculator';
 import { useMacroTargetEditor } from '@/hooks/useMacroTargetEditor';
 import {
@@ -82,6 +84,10 @@ export function GoalsSettingsSection({
     createEmptyCalorieTargetCalculatorDraft
   );
   const [calculatedResult, setCalculatedResult] = useState<TargetCalculatorResult | null>(null);
+  const [calculatorVisible, setCalculatorVisible] = useState(false);
+  const [popupDraft, setPopupDraft] = useState<CalorieTargetCalculatorDraft>(
+    createEmptyCalorieTargetCalculatorDraft
+  );
   const targetInputDraft = useTargetsStore((state) => state.targetInputDraft);
   const setTargetInputDraft = useTargetsStore((state) => state.setTargetInputDraft);
   const clearTargetInputDraft = useTargetsStore((state) => state.clearTargetInputDraft);
@@ -305,6 +311,20 @@ export function GoalsSettingsSection({
     setTargetSaveMessage(null);
   }
 
+  function openCalculator() {
+    setPopupDraft(calculatorDraft);
+    setCalculatorVisible(true);
+  }
+
+  function applyCalculatorResult(result: TargetCalculatorResult) {
+    setCalculatorDraft(popupDraft);
+    setCalculatedResult(result);
+    // The daily input holds the base target; activity and goal adjustments are applied below.
+    editor.setCalories(formatEnergyInputValue(Math.round(result.bmr * 1.55), preferences.units));
+    if (popupDraft.metric.weight.trim()) editor.syncBodyWeight(popupDraft.metric.weight);
+    setCalculatorVisible(false);
+  }
+
   const draftTarget = targetFromEditor(false);
   const saveDisabled =
     !targetIsValid ||
@@ -340,26 +360,8 @@ export function GoalsSettingsSection({
               editor.syncBodyWeight(next.metric.weight);
             }
           }}
-          onResultChange={(result) => {
-            setCalculatedResult(result);
-            // Calculator inputs provide a base target; activity and goals are applied below.
-            const calculatorInputsChanged =
-              calculatorDraft.age !== openedCalculatorDraft.age ||
-              calculatorDraft.sex !== openedCalculatorDraft.sex ||
-              (['metric', 'imperial'] as const).some((system) =>
-                (['weight', 'heightCm', 'heightFt', 'heightIn'] as const).some(
-                  (field) => calculatorDraft[system][field] !== openedCalculatorDraft[system][field]
-                )
-              );
-            if (
-              result &&
-              (!editor.calories.trim() ||
-                (calculatorInputsChanged && result.bmr !== calculatedResult?.bmr))
-            )
-              editor.setCalories(
-                formatEnergyInputValue(Math.round(result.bmr * 1.55), preferences.units)
-              );
-          }}
+          onOpenCalculator={openCalculator}
+          calculatorDisabled={editor.approach === 'bodyweight'}
           onSave={handleSaveTarget}
           onReset={handleReset}
           saveDisabled={saveDisabled}
@@ -398,6 +400,52 @@ export function GoalsSettingsSection({
           </View>
         ) : null}
       </View>
+      <Modal
+        visible={calculatorVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCalculatorVisible(false)}
+      >
+        <ModalKeyboardView>
+          <Pressable
+            style={modalKeyboardBackdropStyle}
+            onPress={() => setCalculatorVisible(false)}
+            accessibilityLabel="Dismiss target calorie calculator"
+          />
+          <View
+            className="mx-3 rounded-t-2xl border px-4 pt-4 pb-2"
+            style={{ ...cardStyle, maxHeight: '95%' }}
+            accessibilityLabel="Target calorie calculator"
+            accessibilityViewIsModal
+            testID="target-calorie-calculator-modal"
+          >
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-lg font-bold" style={cardTitleStyle} accessibilityRole="header">
+                Target calorie calculator
+              </Text>
+              <Pressable
+                onPress={() => setCalculatorVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close target calorie calculator"
+                className="rounded-lg px-3 py-2"
+              >
+                <Text style={cardTitleStyle}>Close</Text>
+              </Pressable>
+            </View>
+            {calculatorVisible ? (
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <CalorieTargetCalculator
+                  embedded
+                  showCalculateButton
+                  draft={popupDraft}
+                  onDraftChange={setPopupDraft}
+                  onApply={applyCalculatorResult}
+                />
+              </ScrollView>
+            ) : null}
+          </View>
+        </ModalKeyboardView>
+      </Modal>
       <View
         className="rounded-2xl px-4 py-4 mb-4 border"
         style={cardStyle}
