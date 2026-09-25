@@ -42,6 +42,59 @@ test.describe('Quick Add Calories', () => {
     await expect(quickAddModal(page)).not.toBeVisible();
   });
 
+  test('shows readable labels inside every radial action at a narrow width in dark theme', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/');
+    const addButton = page.getByRole('button', { name: /add food to diary/i });
+    const addBox = await addButton.boundingBox();
+    if (!addBox) throw new Error('Add food button was not measurable');
+    await page.mouse.move(addBox.x + addBox.width / 2, addBox.y + addBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+
+    const actions = [
+      ['add-radial-quick-add', 'Calories'],
+      ['add-radial-quick-add-meal', 'Recent meal'],
+      ['add-radial-templates', 'Saved meals'],
+      ['add-radial-scan', 'Scan'],
+      ['add-radial-exercise', 'Exercise'],
+    ] as const;
+    const boxes = [];
+    for (const [testId, label] of actions) {
+      const action = page.getByTestId(testId);
+      const labelText = action.getByText(label, { exact: true });
+      await expect(labelText).toBeVisible();
+      const box = await action.boundingBox();
+      const labelBox = await labelText.boundingBox();
+      if (!box) throw new Error(`${testId} was not measurable`);
+      if (!labelBox) throw new Error(`${label} was not measurable`);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
+      expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width);
+      expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(box.y + box.height);
+      boxes.push(box);
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const centerX = boxes[i].x + boxes[i].width / 2 - boxes[j].x - boxes[j].width / 2;
+        const centerY = boxes[i].y + boxes[i].height / 2 - boxes[j].y - boxes[j].height / 2;
+        expect(Math.hypot(centerX, centerY)).toBeGreaterThanOrEqual(boxes[i].width);
+      }
+    }
+    await page.mouse.up();
+  });
+
   test('opens quick-add modal when button is tapped', async ({ page }) => {
     await page.goto('/');
     await openQuickAddFromRadial(page);
