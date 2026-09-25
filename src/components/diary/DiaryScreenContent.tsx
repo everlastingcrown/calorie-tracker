@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
+import { getAddRadialMenuStrings } from '@/i18n/addRadialMenu';
 import { useBurnStore } from '@/stores/burnStore';
 import { ClearableSearchInput } from '@/components/ClearableSearchInput';
 import { DiaryDatePicker } from '@/components/DiaryDatePicker';
@@ -233,6 +234,7 @@ function DiarySection({
 export function DiaryScreenContent() {
   const router = useRouter();
   const { isDark } = useResolvedTheme();
+  const radialStrings = getAddRadialMenuStrings();
   const { height: windowHeight } = useWindowDimensions();
   const exerciseDetailsBreakdownMaxHeight = getExerciseDetailsBreakdownMaxHeight(windowHeight);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -3686,7 +3688,7 @@ export function DiaryScreenContent() {
               }}
               onLayout={handleTutorialTargetLayout}
               onPress={() => handleAddRadialOptionPress('quick_add')}
-              accessibilityLabel="Quick add calories"
+              accessibilityLabel={radialStrings.quickAddAccessibility}
               accessibilityRole="button"
               testID="add-radial-quick-add"
               className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
@@ -3706,9 +3708,19 @@ export function DiaryScreenContent() {
             >
               <Ionicons
                 name={ADD_RADIAL_QUICK_ADD_ICON_NAME}
-                size={25}
+                size={20}
                 color={addRadialActiveAction === 'quick_add' ? '#ffffff' : '#10b981'}
               />
+              <Text
+                className={`text-xs leading-3 font-semibold text-center ${
+                  addRadialActiveAction === 'quick_add'
+                    ? 'text-white'
+                    : 'text-emerald-700 dark:text-emerald-300'
+                }`}
+                numberOfLines={2}
+              >
+                {radialStrings.quickAdd}
+              </Text>
             </TouchableOpacity>
           )}
 
@@ -3718,7 +3730,7 @@ export function DiaryScreenContent() {
             }}
             onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('quick_add_meal')}
-            accessibilityLabel="Quick add meal"
+            accessibilityLabel={radialStrings.quickAddMealAccessibility}
             accessibilityRole="button"
             testID="add-radial-quick-add-meal"
             className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
@@ -3737,11 +3749,21 @@ export function DiaryScreenContent() {
             }}
           >
             <Text
-              className={`text-lg font-bold ${
+              className={`text-lg leading-5 font-bold ${
                 addRadialActiveAction === 'quick_add_meal' ? 'text-white' : 'text-emerald-600'
               }`}
             >
               ↺
+            </Text>
+            <Text
+              className={`text-xs leading-3 font-semibold text-center ${
+                addRadialActiveAction === 'quick_add_meal'
+                  ? 'text-white'
+                  : 'text-emerald-700 dark:text-emerald-300'
+              }`}
+              numberOfLines={2}
+            >
+              {radialStrings.quickAddMeal}
             </Text>
           </TouchableOpacity>
 
@@ -3751,7 +3773,7 @@ export function DiaryScreenContent() {
             }}
             onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('templates')}
-            accessibilityLabel="Templates"
+            accessibilityLabel={radialStrings.templatesAccessibility}
             accessibilityRole="button"
             testID="add-radial-templates"
             className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
@@ -3771,9 +3793,19 @@ export function DiaryScreenContent() {
           >
             <Ionicons
               name="albums-outline"
-              size={25}
+              size={20}
               color={addRadialActiveAction === 'templates' ? '#ffffff' : '#8b5cf6'}
             />
+            <Text
+              className={`text-xs leading-3 font-semibold text-center ${
+                addRadialActiveAction === 'templates'
+                  ? 'text-white'
+                  : 'text-violet-700 dark:text-violet-300'
+              }`}
+              numberOfLines={2}
+            >
+              {radialStrings.templates}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -3782,7 +3814,7 @@ export function DiaryScreenContent() {
             }}
             onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('exercise')}
-            accessibilityLabel="Add exercise burn"
+            accessibilityLabel={radialStrings.exerciseAccessibility}
             accessibilityRole="button"
             testID="add-radial-exercise"
             className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
@@ -3801,11 +3833,21 @@ export function DiaryScreenContent() {
             }}
           >
             <Text
-              className={`text-xl font-bold ${
+              className={`text-xl leading-5 font-bold ${
                 addRadialActiveAction === 'exercise' ? 'text-white' : 'text-blue-500'
               }`}
             >
               ↯
+            </Text>
+            <Text
+              className={`text-xs leading-3 font-semibold text-center ${
+                addRadialActiveAction === 'exercise'
+                  ? 'text-white'
+                  : 'text-blue-700 dark:text-blue-300'
+              }`}
+              numberOfLines={2}
+            >
+              {radialStrings.exercise}
             </Text>
           </TouchableOpacity>
 
@@ -3815,7 +3857,7 @@ export function DiaryScreenContent() {
             }}
             onLayout={handleTutorialTargetLayout}
             onPress={() => handleAddRadialOptionPress('scan')}
-            accessibilityLabel="Scan product barcode"
+            accessibilityLabel={radialStrings.scanAccessibility}
             accessibilityRole="button"
             testID="add-radial-scan"
             className={`absolute w-14 h-14 rounded-full items-center justify-center border-2 ${
@@ -3835,9 +3877,17 @@ export function DiaryScreenContent() {
           >
             <Ionicons
               name="barcode-outline"
-              size={25}
+              size={20}
               color={addRadialActiveAction === 'scan' ? '#ffffff' : '#14b8a6'}
             />
+            <Text
+              className={`text-xs leading-3 font-semibold text-center ${
+                addRadialActiveAction === 'scan' ? 'text-white' : 'text-teal-700 dark:text-teal-300'
+              }`}
+              numberOfLines={2}
+            >
+              {radialStrings.scan}
+            </Text>
           </TouchableOpacity>
         </View>
       )}
