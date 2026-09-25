@@ -71,6 +71,7 @@ interface CalorieTargetCalculatorProps {
   draft?: CalorieTargetCalculatorDraft;
   onDraftChange?: (draft: CalorieTargetCalculatorDraft) => void;
   embedded?: boolean;
+  showCalculateButton?: boolean;
 }
 
 function parsePositiveNumber(value: string): number | null {
@@ -85,6 +86,7 @@ export function CalorieTargetCalculator({
   draft: controlledDraft,
   onDraftChange,
   embedded = false,
+  showCalculateButton = false,
 }: CalorieTargetCalculatorProps) {
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
@@ -442,7 +444,7 @@ export function CalorieTargetCalculator({
           </Pressable>
         ))}
       </View>
-      {!embedded ? (
+      {!embedded || showCalculateButton ? (
         <>
           <Text className="text-xs mb-1" style={{ color: mutedColor }}>
             Activity level
@@ -536,7 +538,7 @@ export function CalorieTargetCalculator({
           ) : null}
         </>
       ) : null}
-      {!embedded ? (
+      {!embedded || showCalculateButton ? (
         <Pressable
           onPress={calculate}
           className="bg-emerald-500 rounded-xl px-4 py-3"

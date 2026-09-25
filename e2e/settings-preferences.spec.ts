@@ -175,9 +175,12 @@ test.describe('Settings preferences', () => {
     await page.goto('/settings/goals');
     const surface = page.getByTestId('unified-target-calculator');
     const calories = surface.getByRole('textbox', { name: /daily calorie target input/i });
-    const age = surface.getByRole('textbox', { name: /calculator age input/i });
     await calories.fill('2000');
+    await surface.getByRole('button', { name: 'Open target calorie calculator' }).click();
+    const dialog = page.getByTestId('target-calorie-calculator-modal');
+    const age = dialog.getByRole('textbox', { name: /calculator age input/i });
     await age.fill('35');
+    await dialog.getByRole('button', { name: 'Close target calorie calculator' }).click();
     await surface.getByRole('button', { name: 'Activity level dropdown' }).click();
     await surface.getByRole('button', { name: /calculator activity active/i }).click();
     await expect(calories).toHaveValue('2000');
@@ -185,7 +188,9 @@ test.describe('Settings preferences', () => {
     await surface.getByRole('button', { name: 'Use Grams macro approach' }).click();
     await surface.getByRole('button', { name: 'Reset all target changes' }).click();
     await expect(calories).toHaveValue('');
+    await surface.getByRole('button', { name: 'Open target calorie calculator' }).click();
     await expect(age).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Close target calorie calculator' }).click();
     await expect(surface.getByRole('button', { name: 'Activity level dropdown' })).toContainText(
       'None'
     );
@@ -278,8 +283,8 @@ test.describe('Settings preferences', () => {
     const proteinInput = page.getByRole('textbox', { name: /protein target input/i });
     const carbsInput = page.getByRole('textbox', { name: /carbs target input/i });
     const fatInput = page.getByRole('textbox', { name: /fat target input/i });
-    const calculatorWeight = page.getByRole('textbox', {
-      name: /calculator current weight input/i,
+    const calculatorTrigger = page.getByRole('button', {
+      name: 'Open target calorie calculator',
     });
     const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
@@ -306,9 +311,12 @@ test.describe('Settings preferences', () => {
       expect(fieldBox).not.toBeNull();
       expect(saveBox!.y).toBeGreaterThan(fieldBox!.y);
     }
-    const calculatorBox = await calculatorWeight.boundingBox();
+    const calculatorBox = await calculatorTrigger.boundingBox();
     expect(calculatorBox).not.toBeNull();
-    expect(saveBox!.y).toBeGreaterThan(calculatorBox!.y);
+    expect(calculatorBox!.x).toBeGreaterThan((await calorieInput.boundingBox())!.x);
+    await expect(
+      page.getByRole('textbox', { name: /calculator current weight input/i })
+    ).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Use None macro approach' }).click();
     await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveCount(0);
@@ -442,14 +450,9 @@ test.describe('Settings preferences', () => {
     await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('3.125');
     await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('0.875');
 
-    const calculatorWeight = page.getByRole('textbox', {
-      name: /calculator current weight input/i,
-    });
-    await expect(calculatorWeight).toHaveValue('80');
-    await calculatorWeight.fill('82');
-    await expect(page.getByRole('textbox', { name: /bodyweight in kilograms/i })).toHaveValue('82');
-    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
-    await expect(calculatorWeight).toHaveValue('80');
+    await expect(
+      page.getByRole('button', { name: 'Open target calorie calculator' })
+    ).toBeDisabled();
 
     await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
     await page.getByRole('button', { name: 'Use Keto macro profile' }).click();

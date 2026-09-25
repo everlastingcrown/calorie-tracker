@@ -15,13 +15,16 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Macro profile dropdown'
 - assertVisible: 'Activity level dropdown'
 - assertVisible: 'Goals dropdown'
+- assertVisible: 'Open target calorie calculator'
 - tapOn: 'Activity level dropdown'
 - assertVisible: 'Calculator activity None'
 - tapOn: 'Calculator activity None'
+- tapOn: 'Open target calorie calculator'
 - scrollUntilVisible:
     element: 'Calculator age input'
     direction: DOWN
 - assertVisible: 'Calculator age input'
+- tapOn: 'Close target calorie calculator'
 - scrollUntilVisible:
     element: 'Reset all target changes'
     direction: DOWN

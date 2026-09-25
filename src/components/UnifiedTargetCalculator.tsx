@@ -10,7 +10,7 @@ interface Props {
   editor: MacroTargetEditorState;
   draft: CalorieTargetCalculatorDraft;
   onDraftChange: (draft: CalorieTargetCalculatorDraft) => void;
-  onResultChange: (result: TargetCalculatorResult | null) => void;
+  onResultChange?: (result: TargetCalculatorResult | null) => void;
   onSave: () => void;
   onReset: () => void;
   saveDisabled?: boolean;
@@ -21,6 +21,8 @@ interface Props {
   mutedColor?: string;
   calorieValidationMessage?: string | null;
   macroValidationMessage?: string | null;
+  onOpenCalculator?: () => void;
+  calculatorDisabled?: boolean;
 }
 
 export function UnifiedTargetCalculator({
@@ -38,6 +40,8 @@ export function UnifiedTargetCalculator({
   mutedColor,
   calorieValidationMessage,
   macroValidationMessage,
+  onOpenCalculator,
+  calculatorDisabled,
 }: Props) {
   return (
     <View testID="unified-target-calculator">
@@ -50,6 +54,8 @@ export function UnifiedTargetCalculator({
         mutedColor={mutedColor}
         calorieValidationMessage={calorieValidationMessage}
         macroValidationMessage={macroValidationMessage}
+        onOpenCalculator={onOpenCalculator}
+        calculatorDisabled={calculatorDisabled}
       >
         <TargetAdjustments
           draft={draft}
@@ -58,14 +64,16 @@ export function UnifiedTargetCalculator({
           labelColor={labelColor}
         />
       </MacroTargetEditor>
-      <View className="mt-5 border-t pt-4" style={{ borderColor: inputStyle.borderColor }}>
-        <CalorieTargetCalculator
-          embedded
-          draft={draft}
-          onDraftChange={onDraftChange}
-          onResultChange={onResultChange}
-        />
-      </View>
+      {!onOpenCalculator ? (
+        <View className="mt-5 border-t pt-4" style={{ borderColor: inputStyle.borderColor }}>
+          <CalorieTargetCalculator
+            embedded
+            draft={draft}
+            onDraftChange={onDraftChange}
+            onResultChange={onResultChange}
+          />
+        </View>
+      ) : null}
       <View className="mt-4 flex-row gap-3">
         <Pressable
           onPress={onReset}
