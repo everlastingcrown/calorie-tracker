@@ -2,6 +2,7 @@ import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food }
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
 import { getBurnCalorieAdjustment } from '@/utils/tdeeOffset';
+import { getExerciseAdjustedCalorieTargetProgress } from '@/utils/calorieTargets';
 import { createCsvDialect } from '@/services/export/csvFormatting';
 
 export { dateOffset } from '@/utils/date';
@@ -12,6 +13,7 @@ export interface DailyCalorieTotal {
   consumedCalories?: number;
   burnedCalories?: number;
   hasFoodEntries?: boolean;
+  hasSyncedTotalCalories?: boolean;
 }
 
 export interface DailyCalorieTarget {
@@ -136,7 +138,7 @@ export function calculateDailyTotals(
   foods: Food[],
   burnEntries: BurnEntry[],
   dates: string[],
-  getMaintenanceCalories: (date: string) => number | null = () => null,
+  getGoalExcludedCalories: (date: string) => number | null = () => null,
   calculationTime = new Date()
 ): DailyCalorieTotal[] {
   const foodMap = new Map(foods.map((food) => [food.id, food]));
@@ -144,6 +146,11 @@ export function calculateDailyTotals(
   const burnedTotals = new Map(dates.map((date) => [date, 0]));
   const datesWithFoodEntries = new Set(
     entries.filter((entry) => consumedTotals.has(entry.date)).map((entry) => entry.date)
+  );
+  const datesWithSyncedTotal = new Set(
+    burnEntries
+      .filter((entry) => entry.sourceType === 'synced_total_calories')
+      .map((entry) => entry.date)
   );
 
   for (const entry of entries) {
@@ -161,7 +168,7 @@ export function calculateDailyTotals(
       entry.date,
       (burnedTotals.get(entry.date) ?? 0) +
         Math.round(
-          getBurnCalorieAdjustment(entry, getMaintenanceCalories(entry.date), calculationTime)
+          getBurnCalorieAdjustment(entry, getGoalExcludedCalories(entry.date), calculationTime)
         )
     );
   }
@@ -175,6 +182,7 @@ export function calculateDailyTotals(
       consumedCalories,
       burnedCalories,
       hasFoodEntries: datesWithFoodEntries.has(date),
+      ...(datesWithSyncedTotal.has(date) ? { hasSyncedTotalCalories: true } : {}),
     };
   });
 }
@@ -186,6 +194,9 @@ export function calculateDailyTotalsFromAggregates(
 ): DailyCalorieTotal[] {
   const consumedTotals = new Map(nutritionTotals.map((entry) => [entry.date, entry.calories]));
   const burnedTotals = new Map(burnTotals.map((entry) => [entry.date, entry.caloriesBurned]));
+  const datesWithSyncedTotal = new Set(
+    burnTotals.filter((entry) => entry.hasSyncedTotalCalories).map((entry) => entry.date)
+  );
 
   return dates.map((date) => {
     const consumedCalories = consumedTotals.get(date) ?? 0;
@@ -196,13 +207,16 @@ export function calculateDailyTotalsFromAggregates(
       consumedCalories,
       burnedCalories,
       hasFoodEntries: consumedTotals.has(date),
+      ...(datesWithSyncedTotal.has(date) ? { hasSyncedTotalCalories: true } : {}),
     };
   });
 }
 
 export function getExerciseAdjustedTargets(
   dailyTotals: DailyCalorieTotal[],
-  getBaseTarget: (date: string) => number | null
+  getBaseTarget: (date: string) => number | null,
+  reduceTargetForNegativeExercise = true,
+  increaseTargetForPositiveExercise = true
 ): DailyCalorieTarget[] {
   return dailyTotals.flatMap((day) => {
     const baseTarget = getBaseTarget(day.date);
@@ -210,7 +224,14 @@ export function getExerciseAdjustedTargets(
     return [
       {
         date: day.date,
-        calories: Math.max(0, baseTarget) + Math.max(0, day.burnedCalories ?? 0),
+        calories: getExerciseAdjustedCalorieTargetProgress(
+          0,
+          baseTarget,
+          day.burnedCalories ?? 0,
+          reduceTargetForNegativeExercise,
+          increaseTargetForPositiveExercise,
+          day.hasSyncedTotalCalories
+        ).adjustedBudget,
       },
     ];
   });

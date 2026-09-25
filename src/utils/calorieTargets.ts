@@ -85,7 +85,8 @@ export function getExerciseAdjustedCalorieTargetProgress(
   targetCalories: number,
   exerciseCalories: number,
   reduceTargetForNegativeExercise = true,
-  increaseTargetForPositiveExercise = true
+  increaseTargetForPositiveExercise = true,
+  hasSyncedTotalCalories = false
 ): ExerciseAdjustedCalorieTargetProgress {
   const consumed = Math.max(0, Math.round(consumedCalories));
   const target = Math.max(1, Math.round(targetCalories));
@@ -95,14 +96,15 @@ export function getExerciseAdjustedCalorieTargetProgress(
     (roundedExercise > 0 && !increaseTargetForPositiveExercise)
       ? 0
       : roundedExercise;
-  const boundedAdjustment = Math.max(
-    -CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit,
-    requestedAdjustment
-  );
-  const minimumBudget = Math.min(target, CALORIE_TARGET_GUARDRAILS.minimumTargetCalories);
+  const boundedAdjustment = hasSyncedTotalCalories
+    ? requestedAdjustment
+    : Math.max(-CALORIE_TARGET_GUARDRAILS.maximumDailyDeficit, requestedAdjustment);
+  const minimumBudget = hasSyncedTotalCalories
+    ? 0
+    : Math.min(target, CALORIE_TARGET_GUARDRAILS.minimumTargetCalories);
   const adjustedBudget = Math.max(minimumBudget, target + boundedAdjustment);
   const exerciseAdjustment = adjustedBudget - target;
-  const ratio = consumed / adjustedBudget;
+  const ratio = consumed / Math.max(1, adjustedBudget);
   const remaining = Math.max(0, adjustedBudget - consumed);
   const over = Math.max(0, consumed - adjustedBudget);
 
@@ -138,6 +140,7 @@ export interface DiaryWeekCalorieDay {
   hasFoodEntries: boolean;
   baseTargetCalories: number | null;
   exerciseCalories: number;
+  hasSyncedTotalCalories?: boolean;
 }
 
 export interface DiaryWeekCalorieSummary {
@@ -162,7 +165,8 @@ export function summarizeDiaryWeek(
             day.baseTargetCalories,
             day.exerciseCalories,
             reduceTargetForNegativeExercise,
-            increaseTargetForPositiveExercise
+            increaseTargetForPositiveExercise,
+            day.hasSyncedTotalCalories
           ).adjustedBudget,
   }));
   const loggedDays = summarizedDays.filter((day) => day.hasFoodEntries);

@@ -6,6 +6,7 @@ interface TargetRow {
   id: string;
   calories: number;
   maintenance_calories?: number | null;
+  goal_adjustment_calories?: number;
   macro_target_mode?: MacroTargetMode | null;
 
   macro_profile?: MacroProfile | null;
@@ -28,6 +29,7 @@ function rowToTarget(row: TargetRow): Target {
     id: row.id,
     calories: row.calories,
     maintenanceCalories: row.maintenance_calories ?? null,
+    goalAdjustmentCalories: row.goal_adjustment_calories ?? 0,
     macroTargetMode: row.macro_target_mode ?? 'grams',
 
     macroProfile: row.macro_profile ?? 'standard',
@@ -53,12 +55,13 @@ export class TargetsRepository {
     withDatabaseErrorHandling('save calorie target', () => {
       this.db.runSync(
         `INSERT INTO targets
-        (id, calories, maintenance_calories, macro_target_mode, macro_profile, macro_approach, body_weight_kg, protein_g_per_kg, carbs_g_per_kg, fat_g_per_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, calories, maintenance_calories, goal_adjustment_calories, macro_target_mode, macro_profile, macro_approach, body_weight_kg, protein_g_per_kg, carbs_g_per_kg, fat_g_per_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           target.id,
           target.calories,
           target.maintenanceCalories ?? null,
+          target.goalAdjustmentCalories ?? 0,
           target.macroTargetMode ?? 'grams',
 
           target.macroProfile ?? 'standard',

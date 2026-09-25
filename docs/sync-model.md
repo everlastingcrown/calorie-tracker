@@ -29,7 +29,7 @@ branded database needed to resolve every referenced authored food. The authored
 database rows themselves remain device-local.
 
 The current shape preserves every persisted field on those portable foods, health burn
-source/provenance, target maintenance calories, and health deletion tombstones.
+source/provenance, target maintenance calories, each target's signed weight-goal adjustment, and health deletion tombstones.
 Restored tombstones delete any matching local health burn and continue to suppress
 the provider record during later health syncs.
 
@@ -57,7 +57,7 @@ normal sync path.
 | Add, edit, or delete manual exercise entries                                                                                                                                                       | Yes          | Yes         | Yes          | Canonical user history.                                                                                                                                                              |
 | Import exercise from a health provider                                                                                                                                                             | Yes          | Yes         | Yes          | Source type/name, sync time, and per-record detail/provenance restore with the entry.                                                                                                |
 | Delete a health-imported exercise entry                                                                                                                                                            | Yes          | Yes         | Yes          | Deletion tombstones restore and continue to suppress provider re-import.                                                                                                             |
-| Create or edit calorie and macro targets                                                                                                                                                           | Yes          | Yes         | Yes          | Includes macro approach, profile-backed bodyweight, exact custom g/kg inputs, derived grams/percentages, and calculated maintenance calories used by burn and planning calculations. |
+| Create or edit calorie and macro targets                                                                                                                                                           | Yes          | Yes         | Yes          | Includes macro approach, profile-backed bodyweight, exact custom g/kg inputs, derived grams/percentages, calculated maintenance calories, and the per-target weight-goal adjustment. |
 | Edit bodyweight in macro targets or the calorie calculator                                                                                                                                         | Yes          | Yes         | Yes          | A single profile-backed kilogram value keeps both editors in sync; each surface converts it for display as needed.                                                                   |
 | Edit calorie target calculator inputs                                                                                                                                                              | No           | No          | Yes          | Saved body-metric inputs stay device-local so onboarding can promise they never leave the device; the applied calorie/macro target remains portable.                                 |
 | Create, rename, edit, or delete a saved meal / eat-again template                                                                                                                                  | Yes          | Yes         | Yes          | Both meal-combo headers and items are in the payload.                                                                                                                                |
@@ -79,17 +79,21 @@ showing target calories; tapping the summary can persistently switch it to calor
 
 Health-synced burn entries use a signed calorie-offset convention. Health Connect and
 Apple Health entries are stored as negative values; diary rows calculate their signed display
-value from the entry type and, for total calories, the interpolated maintenance baseline. Manual exercise and legacy synced entries may remain positive. Restore
+value from the entry type and, for total calories, the interpolated goal-excluded calorie target. Manual exercise and legacy synced entries may remain positive. Restore
 validation accepts negative calories only for `synced_active_calories` and
 `synced_total_calories`; active-calorie calculations normalize either synced storage sign to a positive burn adjustment.
-Total-calorie entries instead retain the signed difference from their interpolated maintenance
-baseline, so below-baseline totals remain negative and above-baseline totals remain positive.
+Total-calorie entries retain the signed difference from their interpolated goal-excluded
+target, so below-target totals remain negative and above-target totals remain positive. The signed
+goal effect is saved with each target version, allowing historical days to use the target active
+on that date. Older target versions without this field use zero goal effect, since their exact
+goal effect cannot be recovered from the maintenance estimate when macros or manual edits differ.
 
 Positive and negative exercise target adjustments are independent portable preferences. Both
 default on; an existing explicit negative-adjustment preference is preserved. A synced
-total-calorie offset above maintenance increases the diary target when its positive toggle is on,
-while an offset below maintenance reduces the target when its negative toggle is on. Negative
-adjustments cannot take the target below the calculator's 1,000 kcal/day safety floor.
+total-calorie offset above the goal-excluded target increases the diary target when its positive toggle is on,
+while an offset below that target reduces the target when its negative toggle is on. Negative
+adjustments cannot take the target below the calculator's 1,000 kcal/day safety floor, except
+for synced total burn: an end-of-day reading sets a no-goal target to the actual burn exactly.
 
 Google Drive clear audit events are provider diagnostics and stay local so restoring a
 backup cannot overwrite the current device's support history.

@@ -552,6 +552,9 @@ function validateTarget(item: unknown): Target {
     !isString(t.id) ||
     !isPositiveNumber(t.calories) ||
     (t.maintenanceCalories !== undefined && !isNullOrPositiveNumber(t.maintenanceCalories)) ||
+    (t.goalAdjustmentCalories !== undefined &&
+      (typeof t.goalAdjustmentCalories !== 'number' ||
+        !Number.isFinite(t.goalAdjustmentCalories))) ||
     (t.macroTargetMode !== undefined &&
       t.macroTargetMode !== 'grams' &&
       t.macroTargetMode !== 'percentage') ||
@@ -598,6 +601,7 @@ function validateTarget(item: unknown): Target {
     carbsPercent: carbsPercent as number | null,
     fatPercent: fatPercent as number | null,
     maintenanceCalories: (t.maintenanceCalories as number | null | undefined) ?? null,
+    goalAdjustmentCalories: (t.goalAdjustmentCalories as number | undefined) ?? 0,
     effectiveFrom: t.effectiveFrom,
   };
 }

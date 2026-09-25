@@ -69,6 +69,7 @@ import {
   getBurnCalorieAdjustment,
   getBurnTargetAdjustment,
   getBurnDisplayDetails,
+  getGoalExcludedTargetCalories,
   type BurnDisplayDetails,
 } from '@/utils/tdeeOffset';
 import { isSyncedBurnChild, orderBurnEntriesWithSyncedChildren } from '@/utils/burnEntries';
@@ -676,7 +677,7 @@ export function DiaryScreenContent() {
     [enrichedEntries]
   );
   const targetCalories = currentTarget?.calories ?? null;
-  const maintenanceCalories = currentTarget?.maintenanceCalories ?? targetCalories;
+  const goalExcludedCalories = getGoalExcludedTargetCalories(currentTarget);
   const totalBurnCalories = useMemo(
     () =>
       burnEntries.reduce(
@@ -684,10 +685,10 @@ export function DiaryScreenContent() {
           sum +
           (isSyncedBurnChild(entry, burnEntries)
             ? 0
-            : Math.round(getBurnCalorieAdjustment(entry, maintenanceCalories))),
+            : Math.round(getBurnCalorieAdjustment(entry, goalExcludedCalories))),
         0
       ),
-    [burnEntries, maintenanceCalories]
+    [burnEntries, goalExcludedCalories]
   );
   const targetExerciseAdjustment = useMemo(
     () =>
@@ -699,7 +700,7 @@ export function DiaryScreenContent() {
             : Math.round(
                 getBurnTargetAdjustment(
                   entry,
-                  maintenanceCalories,
+                  goalExcludedCalories,
                   reduceTargetForNegativeExercise,
                   increaseTargetForPositiveExercise
                 )
@@ -709,7 +710,7 @@ export function DiaryScreenContent() {
     [
       burnEntries,
       increaseTargetForPositiveExercise,
-      maintenanceCalories,
+      goalExcludedCalories,
       reduceTargetForNegativeExercise,
     ]
   );
@@ -720,7 +721,11 @@ export function DiaryScreenContent() {
           targetCalories,
           targetExerciseAdjustment,
           reduceTargetForNegativeExercise,
-          increaseTargetForPositiveExercise
+          increaseTargetForPositiveExercise,
+          burnEntries.some(
+            (entry) =>
+              entry.sourceType === 'synced_total_calories' && !isSyncedBurnChild(entry, burnEntries)
+          )
         )
       : null;
   // 7 days ending on selectedDate
@@ -754,7 +759,7 @@ export function DiaryScreenContent() {
       summarizeDiaryWeek(
         weeklyTotals.map((day) => {
           const target = getTargetForDate(day.date);
-          const maintenance = target?.maintenanceCalories ?? target?.calories ?? null;
+          const goalExcluded = getGoalExcludedTargetCalories(target);
           const exerciseCalories = weeklyBurnEntries.reduce(
             (sum, entry) =>
               entry.date !== day.date || isSyncedBurnChild(entry, weeklyBurnEntries)
@@ -763,7 +768,7 @@ export function DiaryScreenContent() {
                   Math.round(
                     getBurnTargetAdjustment(
                       entry,
-                      maintenance,
+                      goalExcluded,
                       reduceTargetForNegativeExercise,
                       increaseTargetForPositiveExercise
                     )
@@ -776,6 +781,9 @@ export function DiaryScreenContent() {
             hasFoodEntries: day.hasFoodEntries,
             baseTargetCalories: target?.calories ?? null,
             exerciseCalories,
+            hasSyncedTotalCalories: weeklyBurnEntries.some(
+              (entry) => entry.date === day.date && entry.sourceType === 'synced_total_calories'
+            ),
           };
         }),
         reduceTargetForNegativeExercise,
@@ -3599,7 +3607,7 @@ export function DiaryScreenContent() {
                   </TouchableOpacity>
                 ) : (
                   orderBurnEntriesWithSyncedChildren(burnEntries).map((entry, idx) => {
-                    const burnDetails = getBurnDisplayDetails(entry, maintenanceCalories, units);
+                    const burnDetails = getBurnDisplayDetails(entry, goalExcludedCalories, units);
                     const canEditBurn = !entry.sourceType?.startsWith('synced_');
                     const isChild = isSyncedBurnChild(entry, burnEntries);
 

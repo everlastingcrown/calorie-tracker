@@ -378,7 +378,11 @@ describe('ImportService', () => {
           },
         ],
       };
-      const target = { ...validV2Backup.targets[0], maintenanceCalories: 2450 };
+      const target = {
+        ...validV2Backup.targets[0],
+        maintenanceCalories: 2450,
+        goalAdjustmentCalories: -350,
+      };
       const deletedHealthBurnEntry = {
         id: 'health-connect-deleted-2026-04-30',
         deletedAt: '2026-05-01T20:00:00.000Z',
@@ -444,6 +448,7 @@ describe('ImportService', () => {
         target.id,
         target.calories,
         target.maintenanceCalories,
+        target.goalAdjustmentCalories,
         'grams',
         target.macroProfile,
         'percentage',

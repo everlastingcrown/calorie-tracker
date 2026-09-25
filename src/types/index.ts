@@ -111,6 +111,7 @@ export interface DailyNutritionTotal {
 export interface DailyBurnTotal {
   date: string; // YYYY-MM-DD
   caloriesBurned: number;
+  hasSyncedTotalCalories?: boolean;
 }
 
 export type MacroTargetMode = 'grams' | 'percentage';
@@ -131,6 +132,8 @@ export interface Target {
   calories: number;
   /** Estimated maintenance calories before any weight-goal adjustment. */
   maintenanceCalories?: number | null;
+  /** Signed weight-goal effect included in calories; zero for maintenance/manual targets. */
+  goalAdjustmentCalories?: number;
   macroTargetMode?: MacroTargetMode;
   macroApproach?: MacroApproach;
   bodyWeightKg?: number | null;

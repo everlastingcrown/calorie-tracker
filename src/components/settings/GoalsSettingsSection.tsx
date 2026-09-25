@@ -27,6 +27,7 @@ import {
 } from '@/utils/calorieTargets';
 import { localDateString } from '@/utils/date';
 import { saveUnifiedTarget } from '@/utils/saveUnifiedTarget';
+import { refreshAndroidCalorieWidget } from '@/services/widget/CalorieWidget';
 import { rebaseTargetForActivity } from '@/utils/unifiedTargetActivity';
 import { isMacroPercentageSplitValid, macroGramsFromSplit } from '@/utils/macroProfiles';
 import { SettingsToggleRow } from './SettingsToggleRow';
@@ -245,6 +246,8 @@ export function GoalsSettingsSection({
       persistTarget({
         ...target,
         maintenanceCalories: calculatedResult?.tdee ?? currentTarget?.maintenanceCalories ?? null,
+        goalAdjustmentCalories:
+          calculatedResult?.dailyAdjustment ?? currentTarget?.goalAdjustmentCalories ?? 0,
       });
   }
 
@@ -349,17 +352,23 @@ export function GoalsSettingsSection({
         </Text>
         <SettingsToggleRow
           label="Increase target for positive exercise offsets"
-          description="Increase today's target when synced calories exceed your maintenance baseline."
+          description="Increase today's target when synced calories exceed your goal-excluded target."
           value={preferences.increaseTargetForPositiveExercise}
-          onValueChange={setIncreaseTargetForPositiveExercise}
+          onValueChange={(enabled) => {
+            setIncreaseTargetForPositiveExercise(enabled);
+            refreshAndroidCalorieWidget();
+          }}
           isDark={isDark}
           accessibilityLabel="Increase calorie target for positive exercise offsets"
         />
         <SettingsToggleRow
           label="Reduce target for negative exercise offsets"
-          description="Reduce today's target when synced calories are below your maintenance baseline."
+          description="Reduce today's target when synced calories are below your goal-excluded target."
           value={preferences.reduceTargetForNegativeExercise}
-          onValueChange={setReduceTargetForNegativeExercise}
+          onValueChange={(enabled) => {
+            setReduceTargetForNegativeExercise(enabled);
+            refreshAndroidCalorieWidget();
+          }}
           isDark={isDark}
           accessibilityLabel="Reduce calorie target for negative exercise offsets"
           isLast
