@@ -312,11 +312,13 @@ export function GoalsSettingsSection({
   }
 
   function openCalculator() {
+    if (editor.approach === 'bodyweight') return;
     setPopupDraft(calculatorDraft);
     setCalculatorVisible(true);
   }
 
   function applyCalculatorResult(result: TargetCalculatorResult) {
+    if (editor.approach === 'bodyweight') return;
     setCalculatorDraft(popupDraft);
     setCalculatedResult(result);
     // The daily input holds the base target; activity and goal adjustments are applied below.

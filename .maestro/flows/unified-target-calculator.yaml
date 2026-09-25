@@ -25,6 +25,11 @@ appId: com.github.everlastingcrown.calorietracker
     direction: DOWN
 - assertVisible: 'Calculator age input'
 - tapOn: 'Close target calorie calculator'
+- tapOn: 'Macro approach dropdown'
+- tapOn: 'Use Bodyweight macro approach'
+- assertVisible: 'Bodyweight approach calculates the daily target from your macros. Change the macro approach to edit calories or use the calculator.'
+- tapOn: 'Macro approach dropdown'
+- tapOn: 'Use Grams macro approach'
 - scrollUntilVisible:
     element: 'Reset all target changes'
     direction: DOWN

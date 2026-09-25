@@ -133,11 +133,20 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(calorieInput).toHaveValue('2400');
+    await expect(calorieInput).toHaveAttribute('readonly');
+    await expect(
+      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toHaveCount(0);
 
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
     await page.getByRole('textbox', { name: /fat target input/i }).fill('0.8');
     await expect(calorieInput).toHaveValue('2496');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
+    await expect(calorieInput).not.toHaveAttribute('readonly');
+    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toBeVisible();
   });
 
   test('includes activity when a calorie target comes from macros', async ({ page }) => {

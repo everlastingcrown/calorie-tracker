@@ -69,10 +69,11 @@ export function useMacroTargetEditor(
   }
 
   function setCalories(value: string) {
+    if (approach === 'bodyweight') return;
     setManualCaloriesPending(false);
     setCaloriesState(value);
     onCaloriesChange?.(value);
-    if (approach === 'bodyweight' || approach === 'none') return;
+    if (approach === 'none') return;
     if (approach === 'percentage') {
       setMacros(
         macroGramsFromSplit(toKcalInput(value), splitFromPercentageInputs(percentageMacros))
@@ -85,6 +86,7 @@ export function useMacroTargetEditor(
   }
 
   function setManualCalories(value: string) {
+    if (approach === 'bodyweight') return;
     setCalories(value);
     setManualCaloriesPending(true);
   }
@@ -159,6 +161,7 @@ export function useMacroTargetEditor(
   }
 
   function setApproach(value: MacroApproach) {
+    setManualCaloriesPending(false);
     setApproachState(value);
     if (value === 'bodyweight') {
       const inputs =
