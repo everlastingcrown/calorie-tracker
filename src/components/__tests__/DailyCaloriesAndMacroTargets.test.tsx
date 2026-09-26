@@ -91,6 +91,8 @@ interface TestProps {
   onDraftChange?: (draft: typeof mockDraft) => void;
   baseTargetOnly?: boolean;
   visible?: boolean;
+  finalCalories?: string | null;
+  finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
 }
 
 function findComponent(
@@ -138,6 +140,8 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     const surface = findComponent(tree, UnifiedTargetCalculator);
     expect(surface?.props.editor).toBe(mockEditor);
     expect(surface?.props.onOpenCalculator).toEqual(expect.any(Function));
+    expect(surface?.props.finalCalories).toBe('2000 kcal');
+    expect(surface?.props.finalMacros).toEqual({ protein: 120, carbs: 250, fat: 60 });
 
     surface?.props.onSave?.();
     expect(mockSave).toHaveBeenCalledTimes(1);

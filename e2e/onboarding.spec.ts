@@ -167,7 +167,7 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
     ).toHaveValue('2400');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('4140 kcal/day');
+    await expect(page.getByTestId('adjusted-calorie-target')).toContainText('4140 kcal/day');
   });
 
   test('applies activity to a directly entered calorie target', async ({ page }) => {
@@ -177,7 +177,7 @@ test.describe('First-run onboarding', () => {
     const calories = page.getByRole('textbox', { name: /onboarding daily calorie target input/i });
     await calories.fill('2000');
     await expect(calories).toHaveValue('2000');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('3450 kcal/day');
+    await expect(page.getByTestId('adjusted-calorie-target')).toContainText('3450 kcal/day');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect
@@ -324,7 +324,7 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
     ).toHaveValue('1750');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('1856 kcal/day');
+    await expect(page.getByTestId('adjusted-calorie-target')).toContainText('1856 kcal/day');
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');

@@ -14,6 +14,8 @@ interface Props {
   mutedColor?: string;
   calorieValidationMessage?: string | null;
   macroValidationMessage?: string | null;
+  finalCalories?: string | null;
+  finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
   onOpenCalculator?: () => void;
   calculatorDisabled?: boolean;
 }
@@ -35,6 +37,8 @@ export function MacroTargetEditor({
   mutedColor = '#9ca3af',
   calorieValidationMessage,
   macroValidationMessage,
+  finalCalories,
+  finalMacros,
   onOpenCalculator,
   calculatorDisabled = false,
 }: Props) {
@@ -66,34 +70,34 @@ export function MacroTargetEditor({
           accessibilityLabel={calorieAccessibilityLabel}
           accessibilityState={{ disabled: bodyweightLocked }}
         />
-        {onOpenCalculator ? (
-          <Pressable
-            onPress={onOpenCalculator}
-            disabled={isCalculatorDisabled}
-            className="rounded-xl border px-3 py-3"
-            style={{ borderColor: inputStyle.borderColor, opacity: isCalculatorDisabled ? 0.5 : 1 }}
-            accessibilityRole="button"
-            accessibilityLabel="Open target calorie calculator"
-            accessibilityState={{ disabled: isCalculatorDisabled }}
-          >
-            <Text className="font-semibold" style={{ color: inputStyle.color }}>
-              Calculate
+        {finalCalories ? (
+          <View className="flex-1 min-w-0 pl-2" testID="adjusted-calorie-target">
+            <Text className="text-xs text-gray-500 dark:text-gray-400">Adjusted</Text>
+            <Text className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              {finalCalories}/day
             </Text>
-          </Pressable>
+          </View>
         ) : null}
       </View>
+      {onOpenCalculator ? (
+        <Pressable
+          onPress={onOpenCalculator}
+          disabled={isCalculatorDisabled}
+          className="mt-2 self-start rounded-xl border px-3 py-2"
+          style={{ borderColor: inputStyle.borderColor, opacity: isCalculatorDisabled ? 0.5 : 1 }}
+          accessibilityRole="button"
+          accessibilityLabel="Open target calorie calculator"
+          accessibilityState={{ disabled: isCalculatorDisabled }}
+        >
+          <Text className="font-semibold" style={{ color: inputStyle.color }}>
+            Calculate
+          </Text>
+        </Pressable>
+      ) : null}
       {bodyweightLocked ? (
         <Text className="mt-2 text-xs" style={{ color: mutedColor }}>
           Bodyweight approach calculates the daily target from your macros. Change the macro
           approach to edit calories or use the calculator.
-        </Text>
-      ) : null}
-      {editor.effectiveCalories !== editor.calories ? (
-        <Text
-          className="mt-1 text-xs text-emerald-700 dark:text-emerald-300"
-          accessibilityLiveRegion="polite"
-        >
-          Activity-adjusted target: {editor.effectiveCalories} {energyUnit}/day
         </Text>
       ) : null}
       {calorieValidationMessage ? (
@@ -260,6 +264,14 @@ export function MacroTargetEditor({
                       }
                       accessibilityLabel={`${label} target input (${unit})`}
                     />
+                    {finalMacros ? (
+                      <View className="mt-1" testID={`adjusted-${field}-target`}>
+                        <Text className="text-xs text-gray-500 dark:text-gray-400">Adjusted</Text>
+                        <Text className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                          {finalMacros[field] ?? '—'}g
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 );
               })}
