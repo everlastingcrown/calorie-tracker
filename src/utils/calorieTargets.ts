@@ -266,8 +266,8 @@ export type SafeTargetCalculatorResult =
   | { result: null; error: TargetCalculatorError };
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
-  none: 1.55,
-  light: 1.4,
+  none: 1,
+  light: 1.375,
   moderate: 1.55,
   active: 1.725,
   very_active: 1.9,

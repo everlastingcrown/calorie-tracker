@@ -43,8 +43,8 @@ describe('calorie target utilities', () => {
 
   it('uses reviewed activity factors with an explicit no-adjustment option', () => {
     expect(ACTIVITY_MULTIPLIERS).toEqual({
-      none: 1.55,
-      light: 1.4,
+      none: 1,
+      light: 1.375,
       moderate: 1.55,
       active: 1.725,
       very_active: 1.9,
@@ -259,6 +259,28 @@ describe('calorie target utilities', () => {
   });
 
   describe('target calorie calculator', () => {
+    it('keeps None equal to BMR and strictly increases targets across activity levels', () => {
+      const levels = ['none', 'light', 'moderate', 'active', 'very_active'] as const;
+      const results = levels.map((activity) =>
+        calculateTargetCalories({
+          weightKg: 80,
+          heightCm: 180,
+          age: 35,
+          sex: 'male',
+          activity,
+          targetWeightKg: 80,
+          rateKgPerWeek: 0,
+        })
+      );
+
+      expect(results[0].targetCalories).toBe(results[0].bmr);
+      results.forEach((result, index) => {
+        expect(result.targetCalories).toBe(result.tdee);
+        if (index > 0)
+          expect(result.targetCalories).toBeGreaterThan(results[index - 1].targetCalories);
+      });
+    });
+
     it('calculates BMR with the Mifflin-St Jeor formula', () => {
       expect(Math.round(calculateBmr({ weightKg: 80, heightCm: 180, age: 35, sex: 'male' }))).toBe(
         1755
@@ -540,7 +562,7 @@ describe('calorie target utilities', () => {
             activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 1024, tdee: 1434, targetCalories: 1434 },
+          expected: { bmr: 1024, tdee: 1408, targetCalories: 1408 },
         },
         {
           label: 'tall, heavy adult',
@@ -552,7 +574,7 @@ describe('calorie target utilities', () => {
             activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 3655, tdee: 5117, targetCalories: 5117 },
+          expected: { bmr: 3655, tdee: 5026, targetCalories: 5026 },
         },
         {
           label: 'adult at the maximum supported age',
@@ -564,7 +586,7 @@ describe('calorie target utilities', () => {
             activity: 'light' as const,
             goal: 'maintain' as const,
           },
-          expected: { bmr: 1540, tdee: 2156, targetCalories: 2156 },
+          expected: { bmr: 1540, tdee: 2118, targetCalories: 2118 },
         },
         {
           label: 'very active athletic build',

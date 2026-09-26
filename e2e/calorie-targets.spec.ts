@@ -99,12 +99,12 @@ test.describe('Calorie targets', () => {
     await expect(surface.getByText('Apply to target')).toHaveCount(0);
     await surface.getByRole('button', { name: 'Calculate target calories' }).click();
     await expect(surface).not.toBeVisible();
-    await expect(targetInput).toHaveValue('2455');
+    await expect(targetInput).toHaveValue('1584');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.reload();
     await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
     await expect(surface.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('36');
-    await expect(targetInput).toHaveValue('2455');
+    await expect(targetInput).toHaveValue('1584');
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -114,7 +114,7 @@ test.describe('Calorie targets', () => {
           return targets.at(-1)?.maintenanceCalories;
         })
       )
-      .toBe(2455);
+      .toBe(1584);
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -171,7 +171,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Calculate target calories' }).click();
     await expect(page.getByTestId('target-calorie-calculator-modal')).not.toBeVisible();
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
-      '2467'
+      '1592'
     );
   });
 

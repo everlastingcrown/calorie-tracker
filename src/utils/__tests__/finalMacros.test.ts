@@ -24,12 +24,22 @@ describe('final target adjustments', () => {
 
   it('applies activity before goal and scales only the final macro view', () => {
     const adjusted = finalTargetCalories(2000, 'active', 'lose', 0.25);
-    expect(adjusted).toEqual({ calories: 1951, goalAdjustmentCalories: -275 });
+    expect(adjusted).toEqual({ calories: 3175, goalAdjustmentCalories: -275 });
     expect(finalMacroGrams({ ...entered, calories: adjusted.calories })).toEqual({
-      protein: 97.6,
-      carbs: 195.1,
-      fat: 78,
+      protein: 158.8,
+      carbs: 317.5,
+      fat: 127,
     });
     expect(entered.proteinG).toBe(100);
+  });
+
+  it('keeps None unchanged and increases entered targets at every activity level', () => {
+    const levels = ['none', 'light', 'moderate', 'active', 'very_active'] as const;
+    const calories = levels.map(
+      (level) => finalTargetCalories(2000, level, 'maintain', null).calories
+    );
+
+    expect(calories).toEqual([2000, 2750, 3100, 3450, 3800]);
+    calories.slice(1).forEach((value, index) => expect(value).toBeGreaterThan(calories[index]));
   });
 });

@@ -5,8 +5,6 @@ import {
   type TargetCalculatorGoal,
 } from './calorieTargets';
 
-const BASE_ACTIVITY = ACTIVITY_MULTIPLIERS.moderate;
-
 /** Apply settings after the calorie source has been chosen. */
 export function finalTargetCalories(
   baseCalories: number,
@@ -14,9 +12,7 @@ export function finalTargetCalories(
   goal: TargetCalculatorGoal,
   weeklyRateKg: number | null
 ): { calories: number; goalAdjustmentCalories: number } {
-  const activeCalories = Math.round(
-    baseCalories * (activity === 'none' ? 1 : ACTIVITY_MULTIPLIERS[activity] / BASE_ACTIVITY)
-  );
+  const activeCalories = Math.round(baseCalories * ACTIVITY_MULTIPLIERS[activity]);
   const requested = weeklyRateKg && weeklyRateKg > 0 ? Math.round((weeklyRateKg * 7700) / 7) : 0;
   const goalAdjustmentCalories =
     goal === 'lose' ? -Math.min(requested, 1000) : goal === 'gain' ? Math.min(requested, 500) : 0;
