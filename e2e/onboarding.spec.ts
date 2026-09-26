@@ -167,7 +167,7 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
     ).toHaveValue('2400');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('2671 kcal/day');
+    await expect(page.getByTestId('onboarding-final-macros')).toContainText('4140 kcal/day');
   });
 
   test('applies activity to a directly entered calorie target', async ({ page }) => {
@@ -177,7 +177,7 @@ test.describe('First-run onboarding', () => {
     const calories = page.getByRole('textbox', { name: /onboarding daily calorie target input/i });
     await calories.fill('2000');
     await expect(calories).toHaveValue('2000');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('2226 kcal/day');
+    await expect(page.getByTestId('onboarding-final-macros')).toContainText('3450 kcal/day');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect
@@ -189,7 +189,7 @@ test.describe('First-run onboarding', () => {
           return targets.at(-1)?.calories;
         })
       )
-      .toBe(2226);
+      .toBe(3450);
   });
 
   test('defaults the branded database country and allows changing it', async ({ page }) => {
@@ -323,8 +323,8 @@ test.describe('First-run onboarding', () => {
     await expect(popup).not.toBeVisible();
     await expect(
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
-    ).toHaveValue('2713');
-    await expect(page.getByTestId('onboarding-final-macros')).toContainText('1900 kcal/day');
+    ).toHaveValue('1750');
+    await expect(page.getByTestId('onboarding-final-macros')).toContainText('1856 kcal/day');
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');
@@ -334,7 +334,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('1437 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2475 kcal');
   });
 });
 

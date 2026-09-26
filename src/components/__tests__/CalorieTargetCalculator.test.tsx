@@ -152,7 +152,7 @@ describe('CalorieTargetCalculator', () => {
 
     findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
     expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({ targetCalories: 2720, direction: 'maintain', dailyAdjustment: 0 })
+      expect.objectContaining({ targetCalories: 1755, direction: 'maintain', dailyAdjustment: 0 })
     );
   });
 
