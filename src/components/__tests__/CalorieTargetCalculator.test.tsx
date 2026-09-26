@@ -132,16 +132,27 @@ describe('CalorieTargetCalculator', () => {
     expect(text).not.toContain('Recommended target');
   });
 
-  it('applies the calculated value after it round-trips through the component', () => {
+  it('commits a base target on Calculate without activity and goal controls', () => {
     const onApply = jest.fn();
-    const calculator = CalorieTargetCalculator({ onApply });
+    const calculator = CalorieTargetCalculator({
+      onApply,
+      embedded: true,
+      showCalculateButton: true,
+      baseTargetOnly: true,
+    });
+
+    expect(
+      findByAccessibilityLabel(
+        calculator,
+        'Calculator activity Moderate: About 45 min brisk walking, cycling, or similar exercise 3–5×/week.'
+      )
+    ).toBeNull();
+    expect(findByAccessibilityLabel(calculator, 'Calculator goal Lose weight')).toBeNull();
+    expect(collectText(calculator).join(' ')).not.toContain('Apply to target');
 
     findByAccessibilityLabel(calculator, 'Calculate target calories')?.props.onPress?.();
-    const result = CalorieTargetCalculator({ onApply });
-    findByAccessibilityLabel(result, 'Apply calculated target')?.props.onPress?.();
-
     expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({ targetCalories: 2170, direction: 'lose' })
+      expect.objectContaining({ targetCalories: 2720, direction: 'maintain', dailyAdjustment: 0 })
     );
   });
 

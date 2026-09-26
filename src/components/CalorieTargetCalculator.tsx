@@ -72,6 +72,7 @@ interface CalorieTargetCalculatorProps {
   onDraftChange?: (draft: CalorieTargetCalculatorDraft) => void;
   embedded?: boolean;
   showCalculateButton?: boolean;
+  baseTargetOnly?: boolean;
 }
 
 function parsePositiveNumber(value: string): number | null {
@@ -87,6 +88,7 @@ export function CalorieTargetCalculator({
   onDraftChange,
   embedded = false,
   showCalculateButton = false,
+  baseTargetOnly = false,
 }: CalorieTargetCalculatorProps) {
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
@@ -150,16 +152,23 @@ export function CalorieTargetCalculator({
       ? parsePositiveNumber(heightCm)
       : inchesToCm(Number(heightFt || 0) * 12 + Number(heightIn || 0));
     const next =
-      parsedWeight && parsedAge && calculatedHeightCm && (goal === 'maintain' || parsedRate)
+      parsedWeight &&
+      parsedAge &&
+      calculatedHeightCm &&
+      (baseTargetOnly || goal === 'maintain' || parsedRate)
         ? calculateSafeGoalTargetCalories({
             weightKg: usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight),
             heightCm: calculatedHeightCm,
             age: parsedAge,
             sex,
-            activity,
-            goal,
+            activity: baseTargetOnly ? 'none' : activity,
+            goal: baseTargetOnly ? 'maintain' : goal,
             rateKgPerWeek:
-              goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
+              baseTargetOnly || goal === 'maintain'
+                ? 0
+                : usesMetricBodyUnits
+                  ? parsedRate!
+                  : poundsToKg(parsedRate!),
           }).result
         : null;
     setResult(next);
@@ -178,6 +187,7 @@ export function CalorieTargetCalculator({
     sex,
     activity,
     goal,
+    baseTargetOnly,
   ]);
 
   function clearResult() {
@@ -234,12 +244,12 @@ export function CalorieTargetCalculator({
       !parsedWeight ||
       !calculatedHeightCm ||
       !parsedAge ||
-      (goal !== 'maintain' && !parsedRate)
+      (!baseTargetOnly && goal !== 'maintain' && !parsedRate)
     ) {
       Alert.alert(
         'Invalid calculator values',
         `Enter a valid weight and height, a whole-number age between ${CALORIE_TARGET_GUARDRAILS.minimumAge} and ${CALORIE_TARGET_GUARDRAILS.maximumAge}${
-          goal === 'maintain' ? '.' : ', and a weekly rate greater than 0.'
+          baseTargetOnly || goal === 'maintain' ? '.' : ', and a weekly rate greater than 0.'
         }`
       );
       return;
@@ -247,15 +257,20 @@ export function CalorieTargetCalculator({
 
     const weightKg = usesMetricBodyUnits ? parsedWeight : poundsToKg(parsedWeight);
     const calculateWithWeight = (supportedWeightKg: number) => {
+      // The popup returns the baseline TDEE; main-screen controls adjust it afterward.
       const calculation = calculateSafeGoalTargetCalories({
         weightKg: supportedWeightKg,
         heightCm: calculatedHeightCm,
         age: parsedAge,
         sex,
-        activity,
-        goal,
+        activity: baseTargetOnly ? 'none' : activity,
+        goal: baseTargetOnly ? 'maintain' : goal,
         rateKgPerWeek:
-          goal === 'maintain' ? 0 : usesMetricBodyUnits ? parsedRate! : poundsToKg(parsedRate!),
+          baseTargetOnly || goal === 'maintain'
+            ? 0
+            : usesMetricBodyUnits
+              ? parsedRate!
+              : poundsToKg(parsedRate!),
       });
       if (!calculation.result) {
         const measurementCopy = calorieTargetMeasurementCopy(
@@ -284,6 +299,7 @@ export function CalorieTargetCalculator({
       const nextResult = calculation.result;
       setResult(nextResult);
       onResultChange?.(nextResult);
+      onApply?.(nextResult);
     };
 
     if (
@@ -444,7 +460,7 @@ export function CalorieTargetCalculator({
           </Pressable>
         ))}
       </View>
-      {!embedded || showCalculateButton ? (
+      {!baseTargetOnly && (!embedded || showCalculateButton) ? (
         <>
           <Text className="text-xs mb-1" style={{ color: mutedColor }}>
             Activity level
@@ -584,16 +600,6 @@ export function CalorieTargetCalculator({
               Age 18 falls outside the equation's 19–78 study sample. Ask a qualified healthcare
               professional to confirm this estimate.
             </Text>
-          ) : null}
-          {onApply ? (
-            <Pressable
-              onPress={() => onApply(result)}
-              className="bg-emerald-500 rounded-xl px-4 py-3 mt-3"
-              accessibilityRole="button"
-              accessibilityLabel="Apply calculated target"
-            >
-              <Text className="text-white font-semibold text-center">Apply to target</Text>
-            </Pressable>
           ) : null}
         </View>
       ) : null}

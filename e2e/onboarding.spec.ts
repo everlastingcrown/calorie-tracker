@@ -305,6 +305,11 @@ test.describe('First-run onboarding', () => {
 
   test('uses the calculator result and permits overriding it', async ({ page }) => {
     await reachTarget(page);
+    await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+    await page.getByRole('button', { name: /calculator activity light/i }).click();
+    await page.getByRole('button', { name: 'Goals dropdown' }).click();
+    await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
+    await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
     await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
     const popup = page.getByTestId('target-calorie-calculator-modal');
     await popup.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
@@ -314,15 +319,12 @@ test.describe('First-run onboarding', () => {
     await popup.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await popup.getByRole('textbox', { name: /calculator age input/i }).fill('36');
     await popup.getByRole('button', { name: /calculator sex male/i }).click();
-    await popup.getByRole('button', { name: /calculator activity light/i }).click();
-    await popup.getByRole('button', { name: /calculator goal lose weight/i }).click();
-    await popup.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
     await popup.getByRole('button', { name: 'Calculate target calories' }).click();
-    await expect(popup.getByText('Estimated daily target: 1900 kcal/day')).toBeVisible();
-    await popup.getByRole('button', { name: 'Apply calculated target' }).click();
+    await expect(popup).not.toBeVisible();
     await expect(
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
     ).toHaveValue('2713');
+    await expect(page.getByTestId('onboarding-final-macros')).toContainText('1900 kcal/day');
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');

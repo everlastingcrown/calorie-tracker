@@ -2,8 +2,12 @@ import React from 'react';
 import type { ReactElement } from 'react';
 import { DailyCaloriesAndMacroTargets } from '../DailyCaloriesAndMacroTargets';
 import { UnifiedTargetCalculator } from '../UnifiedTargetCalculator';
+import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 
 const mockSave = jest.fn();
+const mockSetCalories = jest.fn();
+const mockState: unknown[] = [];
+let mockStateIndex = 0;
 const mockEditor = {
   calories: '2000',
   approach: 'grams',
@@ -14,6 +18,7 @@ const mockEditor = {
   profile: 'custom',
   reset: jest.fn(),
   syncBodyWeight: jest.fn(),
+  setCalories: mockSetCalories,
 };
 const mockDraft = {
   metric: { weight: '', heightCm: '', heightFt: '', heightIn: '', weeklyRate: '' },
@@ -27,7 +32,17 @@ const mockDraft = {
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useEffect: () => undefined,
-  useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, jest.fn()],
+  useState: (initial: unknown) => {
+    const index = mockStateIndex++;
+    if (!(index in mockState))
+      mockState[index] = typeof initial === 'function' ? initial() : initial;
+    return [
+      mockState[index],
+      (value: unknown) => {
+        mockState[index] = value;
+      },
+    ];
+  },
 }));
 jest.mock('@/hooks/useMacroTargetEditor', () => ({ useMacroTargetEditor: () => mockEditor }));
 jest.mock('@/stores/preferencesStore', () => ({
@@ -66,6 +81,16 @@ interface TestProps {
   editor?: unknown;
   onOpenCalculator?: () => void;
   onSave?: () => void;
+  onApply?: (result: {
+    bmr: number;
+    tdee: number;
+    dailyAdjustment: number;
+    targetCalories: number;
+    direction: 'maintain';
+  }) => void;
+  onDraftChange?: (draft: typeof mockDraft) => void;
+  baseTargetOnly?: boolean;
+  visible?: boolean;
 }
 
 function findComponent(
@@ -91,7 +116,17 @@ const styles = {
 };
 
 describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onboarding) => {
-  beforeEach(() => mockSave.mockClear());
+  beforeEach(() => {
+    mockSave.mockClear();
+    mockSetCalories.mockClear();
+    mockState.length = 0;
+    mockStateIndex = 0;
+  });
+
+  const renderSurface = () => {
+    mockStateIndex = 0;
+    return DailyCaloriesAndMacroTargets({ ...styles, onboarding }) as ReactElement<TestProps>;
+  };
 
   it('uses the same editor, calculator trigger, and persistence path', () => {
     const onSaved = jest.fn();
@@ -109,5 +144,31 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     const target = mockSave.mock.calls[0][0];
     expect(target).toMatchObject({ calories: 2000, baseCalories: 2000, proteinG: 120 });
     expect(onSaved).toHaveBeenCalledWith(target);
+  });
+
+  it('opens the base calculator and closes it when the result updates the daily input', () => {
+    const surface = findComponent(renderSurface(), UnifiedTargetCalculator);
+    surface?.props.onOpenCalculator?.();
+
+    const opened = renderSurface();
+    const calculator = findComponent(opened, CalorieTargetCalculator);
+    expect(calculator?.props.baseTargetOnly).toBe(true);
+    calculator?.props.onDraftChange?.({
+      ...mockDraft,
+      metric: { ...mockDraft.metric, weight: '80', heightCm: '180' },
+      age: '36',
+    });
+    const withInputs = findComponent(renderSurface(), CalorieTargetCalculator);
+    withInputs?.props.onApply?.({
+      bmr: 1750,
+      tdee: 2713,
+      dailyAdjustment: 0,
+      targetCalories: 2713,
+      direction: 'maintain',
+    });
+
+    expect(mockSetCalories).toHaveBeenCalledWith('2713');
+    const closed = renderSurface();
+    expect(findComponent(closed, CalorieTargetCalculator)).toBeNull();
   });
 });
