@@ -116,10 +116,14 @@ test.describe('First-run onboarding', () => {
       name: /onboarding daily calorie target input/i,
     });
     await calories.fill('1800');
-    await surface.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await surface.getByRole('button', { name: 'Open target calorie calculator' }).click();
+    const popup = page.getByTestId('target-calorie-calculator-modal');
+    await popup.getByRole('textbox', { name: /calculator age input/i }).fill('35');
+    await popup.getByRole('button', { name: 'Close target calorie calculator' }).click();
     await surface.getByRole('button', { name: 'Reset all target changes' }).click();
     await expect(calories).toHaveValue('');
-    await expect(surface.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('');
+    await surface.getByRole('button', { name: 'Open target calorie calculator' }).click();
+    await expect(popup.getByRole('textbox', { name: /calculator age input/i })).toHaveValue('');
     await expect(surface.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   });
 
@@ -137,7 +141,9 @@ test.describe('First-run onboarding', () => {
     await expect(
       page.getByText(/Bodyweight approach calculates the daily target from your macros/)
     ).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Open target calorie calculator' })
+    ).toBeDisabled();
 
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
@@ -146,7 +152,9 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
     await expect(calorieInput).not.toHaveAttribute('readonly');
-    await expect(page.getByRole('textbox', { name: /calculator age input/i })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Open target calorie calculator' })
+    ).toBeEnabled();
   });
 
   test('includes activity when a calorie target comes from macros', async ({ page }) => {
@@ -177,7 +185,7 @@ test.describe('First-run onboarding', () => {
         page.evaluate(() => {
           const targets = JSON.parse(
             window.localStorage.getItem('calorie-tracker:targets') ?? '[]'
-          ) as Array<{ calories: number }>;
+          ) as { calories: number }[];
           return targets.at(-1)?.calories;
         })
       )
@@ -297,13 +305,24 @@ test.describe('First-run onboarding', () => {
 
   test('uses the calculator result and permits overriding it', async ({ page }) => {
     await reachTarget(page);
-    await page.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
+    await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+    const popup = page.getByTestId('target-calorie-calculator-modal');
+    await popup.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
-    await page.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
-    await page.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
-    await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
-    await page.getByRole('button', { name: /calculator sex male/i }).click();
+    await popup.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
+    await popup.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
+    await popup.getByRole('textbox', { name: /calculator age input/i }).fill('36');
+    await popup.getByRole('button', { name: /calculator sex male/i }).click();
+    await popup.getByRole('button', { name: /calculator activity light/i }).click();
+    await popup.getByRole('button', { name: /calculator goal lose weight/i }).click();
+    await popup.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
+    await popup.getByRole('button', { name: 'Calculate target calories' }).click();
+    await expect(popup.getByText('Estimated daily target: 1900 kcal/day')).toBeVisible();
+    await popup.getByRole('button', { name: 'Apply calculated target' }).click();
+    await expect(
+      page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
+    ).toHaveValue('2713');
     await page
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');
@@ -313,7 +332,7 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
     await page.getByRole('button', { name: /finish onboarding/i }).click();
 
-    await expect(page.getByTestId('diary-target-energy')).toHaveText('2200 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('1437 kcal');
   });
 });
 
