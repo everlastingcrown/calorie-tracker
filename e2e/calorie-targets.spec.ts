@@ -96,7 +96,8 @@ test.describe('Calorie targets', () => {
 
     await page.goto('/');
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
-    await expect(page.getByTestId('diary-final-macros')).toContainText('Final macros:');
+    await expect(page.getByTestId('diary-macro-target-summary')).toBeVisible();
+    await expect(page.getByTestId('diary-final-macros')).toHaveCount(0);
   });
 
   test('shows a calm visual offset below and above the calorie target', async ({ page }) => {
@@ -289,10 +290,19 @@ test.describe('Calorie targets', () => {
     await page.goto('/');
     await expect(page.getByTestId('diary-target-energy')).toHaveText('2320 kcal');
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
-    await expect(page.getByTestId('diary-final-macros')).toContainText('P 160g · C 240g · F 80g');
+    await expect(page.getByTestId('diary-macro-protein')).toContainText('0 / 160g');
+    await expect(page.getByTestId('diary-macro-carbs')).toContainText('0 / 240g');
+    await expect(page.getByTestId('diary-macro-fat')).toContainText('0 / 80g');
+    await expect(page.getByTestId('diary-final-macros')).toHaveCount(0);
 
     await page.goto('/settings/display');
     await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/');
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
+    await expect(page.getByTestId('diary-macro-protein')).toContainText('0 / 160g');
+    await expect(page.getByTestId('diary-macro-carbs')).toContainText('0 / 240g');
+    await expect(page.getByTestId('diary-macro-fat')).toContainText('0 / 80g');
+    await expect(page.getByTestId('diary-final-macros')).toHaveCount(0);
     await page.goto('/settings/goals');
     await expect(calorieInput).toHaveAttribute('readonly');
     await expect(
