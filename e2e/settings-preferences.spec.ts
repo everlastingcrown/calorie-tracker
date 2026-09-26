@@ -734,8 +734,8 @@ test.describe('Settings preferences', () => {
     await page.mouse.move(addBox!.x + addBox!.width / 2, addBox!.y + addBox!.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(450);
-    await expect(page.getByRole('button', { name: /^quick add calories$/i })).toHaveCount(0);
-    const radialTemplates = page.getByRole('button', { name: /^templates$/i });
+    await expect(page.getByRole('button', { name: /^quick$/i })).toHaveCount(0);
+    const radialTemplates = page.getByRole('button', { name: /^meals$/i });
     await expect(radialTemplates).toBeVisible();
     const radialTemplatesBox = await radialTemplates.boundingBox();
     expect(radialTemplatesBox).not.toBeNull();

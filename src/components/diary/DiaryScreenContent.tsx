@@ -3761,7 +3761,8 @@ export function DiaryScreenContent() {
                   ? 'text-white'
                   : 'text-emerald-700 dark:text-emerald-300'
               }`}
-              numberOfLines={2}
+              numberOfLines={1}
+              style={{ transform: [{ translateX: 2 }, { translateY: 2 }] }}
             >
               {radialStrings.quickAddMeal}
             </Text>
@@ -3802,7 +3803,8 @@ export function DiaryScreenContent() {
                   ? 'text-white'
                   : 'text-violet-700 dark:text-violet-300'
               }`}
-              numberOfLines={2}
+              numberOfLines={1}
+              style={{ transform: [{ translateX: 2 }, { translateY: 2 }] }}
             >
               {radialStrings.templates}
             </Text>
@@ -3845,7 +3847,8 @@ export function DiaryScreenContent() {
                   ? 'text-white'
                   : 'text-blue-700 dark:text-blue-300'
               }`}
-              numberOfLines={2}
+              numberOfLines={1}
+              style={{ transform: [{ translateX: 2 }, { translateY: 2 }] }}
             >
               {radialStrings.exercise}
             </Text>

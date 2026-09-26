@@ -1,14 +1,14 @@
 import { getLocales } from 'expo-localization';
 
 const en = {
-  quickAdd: 'Calories',
-  quickAddMeal: 'Recent meal',
-  templates: 'Saved meals',
+  quickAdd: 'Quick',
+  quickAddMeal: 'Recent',
+  templates: 'Meals',
   scan: 'Scan',
   exercise: 'Exercise',
-  quickAddAccessibility: 'Quick add calories',
-  quickAddMealAccessibility: 'Quick add meal',
-  templatesAccessibility: 'Templates',
+  quickAddAccessibility: 'Quick',
+  quickAddMealAccessibility: 'Recent',
+  templatesAccessibility: 'Meals',
   scanAccessibility: 'Scan product barcode',
   exerciseAccessibility: 'Add exercise burn',
 };

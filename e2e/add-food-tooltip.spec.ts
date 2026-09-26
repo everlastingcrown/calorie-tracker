@@ -45,7 +45,7 @@ test('shows hold progress while pressing and reveals extra actions on a hold', a
   await page.mouse.down();
   await expect(page.getByTestId('add-food-hold-indicator')).toBeVisible();
   await page.waitForTimeout(450);
-  await expect(page.getByRole('button', { name: /^quick add calories$/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^quick$/i })).toBeVisible();
   await page.mouse.up();
   await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
 });

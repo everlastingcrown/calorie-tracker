@@ -25,15 +25,15 @@ export async function releaseAddRadialAction(
 }
 
 export async function openQuickAddFromRadial(page: Page): Promise<void> {
-  await releaseAddRadialAction(page, /^quick add calories$/i);
+  await releaseAddRadialAction(page, /^quick$/i);
 }
 
 export async function openQuickAddMealFromRadial(page: Page): Promise<void> {
-  await releaseAddRadialAction(page, /^quick add meal$/i);
+  await releaseAddRadialAction(page, /^recent$/i);
 }
 
 export async function openTemplatesFromRadial(page: Page): Promise<void> {
-  await releaseAddRadialAction(page, /^templates$/i);
+  await releaseAddRadialAction(page, /^meals$/i);
 }
 
 export async function openScanFromRadial(page: Page): Promise<void> {
