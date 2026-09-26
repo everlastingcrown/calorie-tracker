@@ -4,6 +4,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  StatusBar,
   Text,
   useWindowDimensions,
   View,
@@ -121,6 +122,24 @@ interface DiaryTutorialOverlayProps {
 }
 type SpotlightFrame = { left: number; top: number; width: number; height: number; radius: number };
 
+export function getMeasuredSpotlightFrame(
+  targetX: number,
+  targetY: number,
+  targetWidth: number,
+  targetHeight: number,
+  overlayX: number,
+  overlayY: number,
+  androidStatusBarHeight = 0
+): SpotlightFrame {
+  return {
+    left: targetX - overlayX,
+    top: targetY + androidStatusBarHeight - overlayY,
+    width: targetWidth,
+    height: targetHeight,
+    radius: Math.min(targetWidth, targetHeight) / 2,
+  };
+}
+
 function getSpotlightFrame(
   target: TutorialTarget,
   width: number,
@@ -218,13 +237,17 @@ export function DiaryTutorialOverlay({
         if (targetWidth <= 0 || targetHeight <= 0) return;
         setMeasuredFrame({
           target: step.target,
-          frame: {
-            left: targetX - overlayX,
-            top: targetY - overlayY,
-            width: targetWidth,
-            height: targetHeight,
-            radius: Math.min(targetWidth, targetHeight) / 2,
-          },
+          frame: getMeasuredSpotlightFrame(
+            targetX,
+            targetY,
+            targetWidth,
+            targetHeight,
+            overlayX,
+            overlayY,
+            // Android reports the activity view below its status bar, while the
+            // translucent modal measures from the screen's top edge.
+            Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0
+          ),
         });
       };
       if (Platform.OS === 'web') {
