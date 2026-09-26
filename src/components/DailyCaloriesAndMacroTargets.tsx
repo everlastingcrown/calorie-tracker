@@ -320,7 +320,7 @@ export function DailyCaloriesAndMacroTargets({
     setCalculatorDraft(popupDraft);
     setCalculatedResult(result);
     // The daily input holds the base target; activity and goal adjustments are applied below.
-    editor.setCalories(formatEnergyInputValue(Math.round(result.bmr * 1.55), preferences.units));
+    editor.setCalories(formatEnergyInputValue(result.tdee, preferences.units));
     if (popupDraft.metric.weight.trim()) editor.syncBodyWeight(popupDraft.metric.weight);
     setCalculatorVisible(false);
   }
@@ -442,6 +442,7 @@ export function DailyCaloriesAndMacroTargets({
                 <CalorieTargetCalculator
                   embedded
                   showCalculateButton
+                  baseTargetOnly
                   draft={popupDraft}
                   onDraftChange={setPopupDraft}
                   onApply={applyCalculatorResult}

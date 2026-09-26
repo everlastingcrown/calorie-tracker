@@ -94,12 +94,10 @@ test.describe('Calorie targets', () => {
       .getByRole('textbox', { name: /calculator height centimeters input/i })
       .fill('180');
     await surface.getByRole('textbox', { name: /calculator age input/i }).fill('36');
-    await surface.getByRole('button', { name: /calculator goal lose weight/i }).click();
-    await surface.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
+    await expect(surface.getByText('Activity level')).toHaveCount(0);
+    await expect(surface.getByText('Goal', { exact: true })).toHaveCount(0);
+    await expect(surface.getByText('Apply to target')).toHaveCount(0);
     await surface.getByRole('button', { name: 'Calculate target calories' }).click();
-    await expect(surface.getByText('Estimated daily target: 1905 kcal/day')).toBeVisible();
-    await expect(targetInput).toHaveValue('');
-    await surface.getByRole('button', { name: 'Apply calculated target' }).click();
     await expect(surface).not.toBeVisible();
     await expect(targetInput).toHaveValue('2455');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -126,7 +124,7 @@ test.describe('Calorie targets', () => {
           return targets.at(-1)?.goalAdjustmentCalories;
         })
       )
-      .toBe(-550);
+      .toBe(0);
   });
 
   test('keeps calculator safety guidance readable in dark theme', async ({ page }) => {
@@ -144,12 +142,8 @@ test.describe('Calorie targets', () => {
 
     await expect(page.getByText(/study sample was ages 19–78/)).toBeVisible();
     const dialog = page.getByTestId('target-calorie-calculator-modal');
-    await expect(
-      dialog.getByText(/largest source of maintenance-calorie uncertainty/)
-    ).toBeVisible();
-    await expect(
-      dialog.getByText('60+ min hard training daily plus a physical job or twice-daily training.')
-    ).toBeVisible();
+    await expect(dialog.getByText('Activity level')).toHaveCount(0);
+    await expect(dialog.getByText('Goal', { exact: true })).toHaveCount(0);
     await dialog.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
     await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
     await expect(page.getByText(/adults over 78 are not calculated/)).toBeVisible();
@@ -174,13 +168,11 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator height feet input/i }).fill('5');
     await page.getByRole('textbox', { name: /calculator height inches input/i }).fill('10');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
-    await page.getByRole('button', { name: /calculator goal lose weight/i }).click();
-    await expect(page.getByText(/The adjustment uses a static/)).toBeVisible();
-    await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('1');
     await page.getByRole('button', { name: 'Calculate target calories' }).click();
-
-    await expect(page.getByText('Estimated daily target: 1968 kcal/day')).toBeVisible();
-    await expect(page.getByText(/The 3,500 kcal\/lb adjustment is a static/)).toBeVisible();
+    await expect(page.getByTestId('target-calorie-calculator-modal')).not.toBeVisible();
+    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '2467'
+    );
   });
 
   test('cancels the calculator without changing the target and traps focus on a small viewport', async ({
