@@ -154,7 +154,33 @@ test.describe('Diary tutorial', () => {
     await page.getByRole('button', { name: 'Open Help & guides settings' }).click();
     await page.getByRole('button', { name: 'Replay diary tutorial' }).click();
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('diary-tutorial-spotlight')).toBeVisible();
+    const spotlight = page.getByTestId('diary-tutorial-spotlight');
+    await expect(spotlight).toBeVisible();
+    async function expectVerticalAlignment(testId: string) {
+      const target = page.getByTestId(testId).filter({ visible: true });
+      await expect
+        .poll(async () => {
+          const [targetBox, outline] = await Promise.all([
+            target.boundingBox(),
+            spotlight.boundingBox(),
+          ]);
+          return targetBox && outline ? Math.abs(targetBox.y - outline.y) : null;
+        })
+        .toBeLessThanOrEqual(1);
+    }
+    await expectVerticalAlignment('diary-add-food-button');
+    const next = page.getByRole('button', { name: 'Next diary tutorial step' });
+    for (let index = 0; index < 4; index++) await next.click();
+    for (const testId of [
+      'add-radial-quick-add',
+      'add-radial-quick-add-meal',
+      'add-radial-templates',
+      'add-radial-scan',
+      'add-radial-exercise',
+    ]) {
+      await next.click();
+      await expectVerticalAlignment(testId);
+    }
     await page.getByRole('button', { name: 'Close diary tutorial' }).click();
     await expect(page.getByTestId('diary-tutorial-overlay')).toHaveCount(0);
   });
