@@ -2,6 +2,57 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  test('keeps adjusted targets beside their inputs on phone and tablet in both themes', async ({
+    page,
+  }) => {
+    await page.goto('/settings/goals');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const field of ['calorie', 'protein', 'carbs', 'fat']) {
+        const adjusted = page.getByTestId(`adjusted-${field}-target`);
+        await expect(adjusted).toContainText('Adjusted');
+        const box = await adjusted.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      }
+      const input = await page
+        .getByRole('textbox', { name: /daily calorie target input/i })
+        .boundingBox();
+      const adjusted = await page.getByTestId('adjusted-calorie-target').boundingBox();
+      expect(input).not.toBeNull();
+      expect(adjusted).not.toBeNull();
+      expect(adjusted!.x).toBeGreaterThanOrEqual(input!.x + input!.width);
+      expect(adjusted!.y).toBeLessThan(input!.y + input!.height);
+      for (const field of ['protein', 'carbs', 'fat']) {
+        const macroInput = await page
+          .getByRole('textbox', { name: new RegExp(`${field} target input`, 'i') })
+          .boundingBox();
+        const macroAdjusted = await page.getByTestId(`adjusted-${field}-target`).boundingBox();
+        expect(macroInput).not.toBeNull();
+        expect(macroAdjusted).not.toBeNull();
+        expect(macroAdjusted!.x).toBeGreaterThanOrEqual(macroInput!.x);
+        expect(macroAdjusted!.y).toBeGreaterThanOrEqual(macroInput!.y + macroInput!.height);
+      }
+    }
+
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/settings/goals');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      const adjusted = page.getByTestId('adjusted-calorie-target');
+      await expect(adjusted).toContainText('2000 kcal/day');
+      const box = await adjusted.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await expect(page.getByTestId('adjusted-protein-target')).toBeVisible();
+    }
+  });
+
   test('keeps entered macros and shows final macros after activity adjustment', async ({
     page,
   }) => {
@@ -18,15 +69,22 @@ test.describe('Calorie targets', () => {
 
     await page.getByRole('button', { name: 'Activity level dropdown' }).click();
     await page.getByRole('button', { name: 'Calculator activity None' }).click();
-    await expect(page.getByTestId('final-target-review')).toContainText('P 100g · C 200g · F 80g');
+    await expect(page.getByTestId('adjusted-calorie-target')).toContainText(
+      `${enteredCalories} kcal/day`
+    );
+    await expect(page.getByTestId('adjusted-protein-target')).toContainText('100g');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('200g');
+    await expect(page.getByTestId('adjusted-fat-target')).toContainText('80g');
     await page.getByRole('button', { name: 'Activity level dropdown' }).click();
     await page.getByRole('button', { name: 'Calculator activity Active' }).click();
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       enteredCalories
     );
-    await expect(page.getByTestId('final-target-review')).not.toContainText(
-      'P 100g · C 200g · F 80g'
+    await expect(page.getByTestId('adjusted-calorie-target')).not.toContainText(
+      `${enteredCalories} kcal/day`
     );
+    await expect(page.getByTestId('adjusted-protein-target')).not.toContainText('100g');
+    await expect(page.getByTestId('final-target-review')).toHaveCount(0);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     const saved = await page.evaluate(() => {
@@ -189,8 +247,8 @@ test.describe('Calorie targets', () => {
     const triggerBounds = await trigger.boundingBox();
     expect(inputBounds).not.toBeNull();
     expect(triggerBounds).not.toBeNull();
-    expect(triggerBounds!.x).toBeGreaterThan(inputBounds!.x + inputBounds!.width);
-    expect(triggerBounds!.y).toBeLessThan(inputBounds!.y + inputBounds!.height);
+    expect(triggerBounds!.y).toBeGreaterThanOrEqual(inputBounds!.y + inputBounds!.height);
+    expect(triggerBounds!.x + triggerBounds!.width).toBeLessThanOrEqual(320);
     await trigger.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

@@ -312,8 +312,10 @@ test.describe('Settings preferences', () => {
       expect(saveBox!.y).toBeGreaterThan(fieldBox!.y);
     }
     const calculatorBox = await calculatorTrigger.boundingBox();
+    const calorieBox = await calorieInput.boundingBox();
     expect(calculatorBox).not.toBeNull();
-    expect(calculatorBox!.x).toBeGreaterThan((await calorieInput.boundingBox())!.x);
+    expect(calorieBox).not.toBeNull();
+    expect(calculatorBox!.y).toBeGreaterThanOrEqual(calorieBox!.y + calorieBox!.height);
     await expect(
       page.getByRole('textbox', { name: /calculator current weight input/i })
     ).toHaveCount(0);

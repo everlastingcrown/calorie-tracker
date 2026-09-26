@@ -376,23 +376,9 @@ export function DailyCaloriesAndMacroTargets({
           labelColor={labelStyle.color}
           calorieValidationMessage={targetValidationMessage}
           macroValidationMessage={macroValidationMessage}
+          finalCalories={draftTarget ? formatEnergy(draftTarget.calories, preferences.units) : null}
+          finalMacros={draftTarget ? finalMacroGrams(draftTarget) : null}
         />
-        {draftTarget ? (
-          <View
-            className="mt-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700"
-            testID={onboarding ? 'onboarding-final-macros' : 'final-target-review'}
-          >
-            <Text className="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
-              Final macros
-            </Text>
-            <Text className="mt-1 text-sm" style={cardTitleStyle}>
-              {formatEnergy(draftTarget.calories, preferences.units)}/day · P{' '}
-              {finalMacroGrams(draftTarget).protein ?? '—'}g · C{' '}
-              {finalMacroGrams(draftTarget).carbs ?? '—'}g · F{' '}
-              {finalMacroGrams(draftTarget).fat ?? '—'}g
-            </Text>
-          </View>
-        ) : null}
         {targetSaveMessage ? (
           <View
             className="mt-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 px-3 py-3"
