@@ -516,6 +516,7 @@ export function DiaryScreenContent() {
   const logComboQuantityDrafts = useRef<Record<number, string>>({});
   const [logComboServings, setLogComboServings] = useState('1');
   const [editingComboId, setEditingComboId] = useState<string | null>(null);
+  const [comboEditOpenedFromList, setComboEditOpenedFromList] = useState(false);
   const [editComboName, setEditComboName] = useState('');
   const [editComboItems, setEditComboItems] = useState<AdjustableMealItem[]>([]);
   const [editComboQuantityDrafts, setEditComboQuantityDrafts] = useState<Record<number, string>>(
@@ -2299,6 +2300,7 @@ export function DiaryScreenContent() {
 
   function openMealCombosModal(initialStep: ComboStep = 'list') {
     setTemplateTargetMealType(null);
+    setComboEditOpenedFromList(false);
     if (initialStep === 'edit') {
       setEditingComboId(null);
       setEditComboName('');
@@ -2317,6 +2319,7 @@ export function DiaryScreenContent() {
 
   function openSaveMealTemplate(mealType: MealType, mealEntries: EnrichedEntryWithMacros[]) {
     setTemplateTargetMealType(null);
+    setComboEditOpenedFromList(false);
     setEditingComboId(null);
     setEditComboName(
       `${formatDateLabel(selectedDate, today)} ${MEAL_LABELS[mealType].toLowerCase()}`
@@ -2407,6 +2410,7 @@ export function DiaryScreenContent() {
   }
 
   function openEditCombo(combo: EnrichedCombo | null) {
+    setComboEditOpenedFromList(true);
     setEditingComboId(combo?.id ?? null);
     setEditComboName(combo?.name ?? '');
     setEditComboItems(
@@ -2485,6 +2489,14 @@ export function DiaryScreenContent() {
       return;
     }
     setMealCombosStep('list');
+  }
+
+  function handleCancelComboEdit() {
+    if (comboEditOpenedFromList) {
+      setMealCombosStep('list');
+    } else {
+      setShowMealCombosModal(false);
+    }
   }
 
   function handleDeleteCombo(id: string) {
@@ -5868,10 +5880,7 @@ export function DiaryScreenContent() {
                     Save Meal
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setShowMealCombosModal(false)}
-                  className="py-3 items-center"
-                >
+                <TouchableOpacity onPress={handleCancelComboEdit} className="py-3 items-center">
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
                 </TouchableOpacity>
               </ScrollView>

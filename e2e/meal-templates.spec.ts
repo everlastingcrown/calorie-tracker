@@ -2,6 +2,84 @@ import { test, expect } from '@playwright/test';
 import { openTemplatesFromRadial } from './helpers/diaryActions';
 
 test.describe('Meal templates', () => {
+  test('returns to saved meals after cancelling or saving an edit', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ theme: 'dark' })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: 'saved-meal-toast',
+            name: 'Saved Meal Toast',
+            caloriesPer100g: 250,
+            proteinPer100g: 8,
+            carbsPer100g: 45,
+            fatPer100g: 3,
+            servingSizeG: 40,
+            servingQuantity: 1,
+            servingUnit: 'slice',
+            servingWeightsG: { slice: 40 },
+            barcode: null,
+            source: 'user',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combos',
+        JSON.stringify([
+          {
+            id: 'saved-breakfast',
+            name: 'Saved Breakfast',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:meal-combo-items',
+        JSON.stringify([
+          {
+            id: 'saved-breakfast-item',
+            comboId: 'saved-breakfast',
+            foodId: 'saved-meal-toast',
+            quantityG: 40,
+            servingQuantity: 1,
+            servingUnit: 'slice',
+            sortOrder: 0,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await openTemplatesFromRadial(page);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Edit Saved Breakfast' }).click();
+    await dialog.getByRole('textbox', { name: 'Meal name input' }).fill('Discarded Name');
+    await dialog.getByText('Cancel', { exact: true }).click();
+    await expect(dialog.getByText('Saved Meals', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Saved Breakfast', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Discarded Name')).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Edit Saved Breakfast' }).click();
+    await dialog.getByRole('textbox', { name: 'Meal name input' }).fill('Updated Breakfast');
+    await dialog.getByRole('button', { name: 'Save meal' }).click();
+    await expect(dialog.getByText('Saved Meals', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Updated Breakfast', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Edit Updated Breakfast' })).toBeVisible();
+
+    await dialog.getByText('Close', { exact: true }).click();
+    await page.getByRole('button', { name: 'Expand Saved Meals' }).click();
+    await page.getByRole('button', { name: 'Create saved meal' }).click();
+    await expect(dialog.getByText('New Meal', { exact: true })).toBeVisible();
+    await dialog.getByText('Cancel', { exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test('creates the first template from an empty meal action menu', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
