@@ -3319,16 +3319,18 @@ export function DiaryScreenContent() {
                                 <Text className="text-emerald-500 text-sm">↺</Text>
                               </TouchableOpacity>
                             ))}
-                            <TouchableOpacity
-                              onPress={() => router.push('/(tabs)/history')}
-                              className="py-1"
-                              accessibilityRole="link"
-                              accessibilityLabel="View full history"
-                            >
-                              <Text className="text-xs text-emerald-500 text-center">
-                                View full history
-                              </Text>
-                            </TouchableOpacity>
+                            {recentGroupsForType.length > EAT_AGAIN_GROUP_LIMIT && (
+                              <TouchableOpacity
+                                onPress={() => openEatAgainModal(mealType)}
+                                className="py-1"
+                                accessibilityRole="button"
+                                accessibilityLabel="View more Eat Again meals"
+                              >
+                                <Text className="text-xs text-emerald-500 text-center">
+                                  View more Eat Again meals
+                                </Text>
+                              </TouchableOpacity>
+                            )}
                           </>
                         )}
                       </View>
@@ -5327,7 +5329,7 @@ export function DiaryScreenContent() {
                       No recent meals found
                     </Text>
                   ) : (
-                    filteredGroups.slice(0, EAT_AGAIN_GROUP_LIMIT).map((group) => (
+                    filteredGroups.map((group) => (
                       <TouchableOpacity
                         key={`${group.date}|${group.mealType}`}
                         testID="eat-again-meal"
@@ -5362,21 +5364,6 @@ export function DiaryScreenContent() {
                         )}
                       </TouchableOpacity>
                     ))
-                  )}
-                  {filteredGroups.length > 0 && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setShowEatAgainModal(false);
-                        router.push('/(tabs)/history');
-                      }}
-                      className="py-3"
-                      accessibilityRole="link"
-                      accessibilityLabel="View full history"
-                    >
-                      <Text className="text-sm font-semibold text-emerald-500 text-center">
-                        View full history
-                      </Text>
-                    </TouchableOpacity>
                   )}
                 </ScrollView>
               </>

@@ -16,6 +16,4 @@ appId: com.github.everlastingcrown.calorietracker
 - hideKeyboard
 - tapOn: 'Add to diary'
 - tapOn: 'Next day'
-- assertVisible: 'View full history'
-- tapOn: 'View full history'
-- assertVisible: 'History'
+- assertNotVisible: 'View more Eat Again meals'
