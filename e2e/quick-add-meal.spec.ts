@@ -8,7 +8,7 @@ function localDate(offsetDays: number): string {
 }
 
 test.describe('Quick Add Meal', () => {
-  test('limits recent meals, collapses duplicate foods, and links to history', async ({ page }) => {
+  test('shows meal previews without an overflow action when they fit', async ({ page }) => {
     const previousDate = localDate(-1);
     await page.addInitScript(
       ({ date }) => {
@@ -69,14 +69,57 @@ test.describe('Quick Add Meal', () => {
     await expect(breakfast.getByLabel('Repeat this meal')).toHaveCount(1);
     await expect(breakfast.getByText('Preview Food 0')).toBeVisible();
     await expect(breakfast.getByText('+2 more foods')).toBeVisible();
-    await expect(breakfast.getByLabel('View full history')).toBeVisible();
+    await expect(breakfast.getByRole('button', { name: /more Eat Again meals/i })).toHaveCount(0);
 
     await openQuickAddMealFromRadial(page);
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('eat-again-meal')).toHaveCount(3);
+    await expect(page.getByTestId('eat-again-meal')).toHaveCount(4);
     await expect(page.getByText('+2 more foods').last()).toBeVisible();
-    await page.getByLabel('View full history').last().click();
-    await expect(page).toHaveURL(/history/);
+    await expect(page.getByLabel('View full history')).toHaveCount(0);
+  });
+
+  test('opens the remaining Eat Again meals from a diary preview and replays one', async ({
+    page,
+  }) => {
+    const dates = [1, 2, 3, 4].map((daysAgo) => localDate(-daysAgo));
+    await page.addInitScript(
+      ({ dates }) => {
+        const foods = dates.map((date, index) => ({
+          id: `repeat-food-${index}`,
+          name: `Repeat Food ${index}`,
+          caloriesPer100g: 100,
+          proteinPer100g: 0,
+          carbsPer100g: 0,
+          fatPer100g: 0,
+          servingSizeG: 100,
+          barcode: null,
+          source: 'user',
+          createdAt: `${date}T07:00:00.000Z`,
+        }));
+        const entries = dates.map((date, index) => ({
+          id: `repeat-entry-${index}`,
+          foodId: foods[index].id,
+          date,
+          mealType: 'breakfast',
+          quantityG: 100,
+          createdAt: `${date}T07:00:00.000Z`,
+        }));
+        window.localStorage.setItem('calorie-tracker:foods', JSON.stringify(foods));
+        window.localStorage.setItem('calorie-tracker:diary-entries', JSON.stringify(entries));
+      },
+      { dates }
+    );
+
+    await page.goto('/');
+    const breakfast = page.getByTestId('meal-section-breakfast');
+    await expect(breakfast.getByLabel('Repeat this meal')).toHaveCount(3);
+    await breakfast.getByRole('button', { name: 'View more Eat Again meals' }).click();
+    await expect(page).not.toHaveURL(/history/);
+    await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('eat-again-meal')).toHaveCount(4);
+    await page.getByTestId('eat-again-meal').filter({ hasText: 'Repeat Food 3' }).click();
+    await page.getByRole('button', { name: 'Add repeated meal to diary' }).click();
+    await expect(breakfast.getByText('Repeat Food 3')).toBeVisible();
   });
 
   test('logs a cached recent meal from the add radial', async ({ page }) => {
