@@ -149,32 +149,37 @@ export function getTrendChartSegments(
 export function getTrendChartStepSegments(
   points: TrendChartPoint[],
   chartWidth: number,
-  chartHeight: number
+  chartHeight: number,
+  totalDays = points.length
 ): TrendChartSegment[] {
   if (chartWidth <= 0 || chartHeight <= 0) return [];
+  const dayWidth = totalDays > 1 ? chartWidth / (totalDays - 1) : chartWidth;
 
-  return points.slice(0, -1).flatMap((point, index) => {
+  return points.flatMap((point, index) => {
+    const previous = points[index - 1];
     const next = points[index + 1];
-    const x1 = (point.xPercent / 100) * chartWidth;
+    const x = (point.xPercent / 100) * chartWidth;
+    const previousX = previous ? (previous.xPercent / 100) * chartWidth : x;
     const y1 = (point.yPercent / 100) * chartHeight;
-    const x2 = (next.xPercent / 100) * chartWidth;
-    const y2 = (next.yPercent / 100) * chartHeight;
-    const key = `${point.date}-${next.date}`;
+    const nextX = next ? (next.xPercent / 100) * chartWidth : x;
+    const left = previous ? (previousX + x) / 2 : Math.max(0, x - dayWidth / 2);
+    const right = next ? (x + nextX) / 2 : Math.min(chartWidth, x + dayWidth / 2);
     const horizontalSegment: TrendChartSegment = {
-      key: `${key}-level`,
-      left: x1,
+      key: `${point.date}-level`,
+      left,
       bottom: y1,
-      width: Math.max(0, x2 - x1),
+      width: Math.max(0, right - left),
       angle: 0,
     };
 
-    if (y1 === y2) return [horizontalSegment];
+    if (!next || y1 === (next.yPercent / 100) * chartHeight) return [horizontalSegment];
+    const y2 = (next.yPercent / 100) * chartHeight;
 
     return [
       horizontalSegment,
       {
-        key: `${key}-change`,
-        left: x2,
+        key: `${point.date}-${next.date}-change`,
+        left: right,
         bottom: y1,
         width: Math.abs(y2 - y1),
         angle: y2 > y1 ? -90 : 90,
