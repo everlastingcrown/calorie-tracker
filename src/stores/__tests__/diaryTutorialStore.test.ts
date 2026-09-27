@@ -1,7 +1,18 @@
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 const mockSecureStorage = new Map<string, string>();
-let mockPlatformOS: 'android' | 'web' = 'web';
+const mockAppPreferences = new Map<string, string>();
+let mockPlatformOS: 'android' | 'ios' | 'web' = 'web';
+
+jest.mock('@/db/database', () => ({
+  getDatabase: () => ({
+    getFirstSync: (_query: string, [key]: string[]) =>
+      mockAppPreferences.has(key) ? { value: mockAppPreferences.get(key) } : null,
+    runSync: (_query: string, [key, value]: string[]) => {
+      mockAppPreferences.set(key, value);
+    },
+  }),
+}));
 
 jest.mock('react-native', () => ({
   __esModule: true,
@@ -19,16 +30,18 @@ jest.mock('expo-secure-store', () => ({
   }),
 }));
 
-function loadStore(
-  platform: 'android' | 'web'
-): typeof import('../diaryTutorialStore').useDiaryTutorialStore {
+function loadModule(platform: 'android' | 'ios' | 'web'): typeof import('../diaryTutorialStore') {
   jest.resetModules();
   mockPlatformOS = platform;
-  let useDiaryTutorialStore: typeof import('../diaryTutorialStore').useDiaryTutorialStore;
+  let tutorialModule: typeof import('../diaryTutorialStore');
   jest.isolateModules(() => {
-    useDiaryTutorialStore = require('../diaryTutorialStore').useDiaryTutorialStore;
+    tutorialModule = require('../diaryTutorialStore');
   });
-  return useDiaryTutorialStore!;
+  return tutorialModule!;
+}
+
+function loadStore(platform: 'android' | 'ios' | 'web') {
+  return loadModule(platform).useDiaryTutorialStore;
 }
 
 describe('diaryTutorialStore', () => {
@@ -36,6 +49,7 @@ describe('diaryTutorialStore', () => {
     installMockLocalStorage();
     globalThis.localStorage.clear();
     mockSecureStorage.clear();
+    mockAppPreferences.clear();
   });
 
   it('shows the guide after hydration when it has not been completed', async () => {
@@ -66,5 +80,37 @@ describe('diaryTutorialStore', () => {
     const reloaded = loadStore('android');
     await reloaded.getState().loadCompletionStatus();
     expect(reloaded.getState()).toMatchObject({ completed: true, hydrated: true });
+  });
+
+  it('ignores a stale iOS keychain flag after reinstall and stores completion in app data', async () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockSecureStorage.set('diary-tutorial-completed', '1');
+    const { initializeIosDiaryTutorialCompletion, useDiaryTutorialStore: store } =
+      loadModule('ios');
+
+    await initializeIosDiaryTutorialCompletion(false);
+    await initializeIosDiaryTutorialCompletion(true);
+
+    await store.getState().loadCompletionStatus();
+    expect(store.getState()).toMatchObject({ completed: false, hydrated: true });
+
+    await store.getState().complete();
+    expect(mockAppPreferences.get('diary-tutorial-completed')).toBe('1');
+
+    const reloaded = loadStore('ios');
+    await reloaded.getState().loadCompletionStatus();
+    expect(reloaded.getState()).toMatchObject({ completed: true, hydrated: true });
+  });
+
+  it('migrates the completed guide flag for an existing iOS install', async () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockSecureStorage.set('diary-tutorial-completed', '1');
+    const { initializeIosDiaryTutorialCompletion, useDiaryTutorialStore } = loadModule('ios');
+
+    await initializeIosDiaryTutorialCompletion(true);
+    await useDiaryTutorialStore.getState().loadCompletionStatus();
+
+    expect(useDiaryTutorialStore.getState()).toMatchObject({ completed: true, hydrated: true });
+    expect(mockAppPreferences.get('diary-tutorial-ios-storage-migrated')).toBe('1');
   });
 });

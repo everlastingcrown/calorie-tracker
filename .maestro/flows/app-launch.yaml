@@ -11,5 +11,7 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Accept health disclaimer'
 - tapOn: 'Accept health disclaimer'
 - tapOn: 'Accept and start tracking'
+- assertVisible: 'Diary guide · 1 of 11'
+- tapOn: 'Close diary tutorial'
 - assertVisible: 'Saved Meals'
 - assertNotVisible: 'Quick Add'

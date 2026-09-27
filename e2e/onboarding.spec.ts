@@ -338,6 +338,24 @@ test.describe('First-run onboarding', () => {
   });
 });
 
+test('opens the diary guide after first-run onboarding and remembers dismissal', async ({
+  page,
+}) => {
+  await reachDisclaimer(page);
+  await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
+  await page.getByRole('button', { name: /finish onboarding/i }).click();
+
+  const guide = page.getByTestId('diary-tutorial-overlay');
+  await expect(guide).toBeVisible();
+  await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close diary tutorial' }).click();
+  await expect(guide).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByTestId('diary-add-food-button')).toBeVisible();
+  await expect(guide).toHaveCount(0);
+});
+
 test.describe('Health disclaimer version gate', () => {
   test('does not re-prompt after the current version was accepted', async ({ page }) => {
     await page.addInitScript(() => {

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { getDatabase } from '@/db/database';
+import { initializeIosDiaryTutorialCompletion } from '@/stores/diaryTutorialStore';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
 
 const STORAGE_KEY = 'onboarding-completed';
@@ -94,9 +95,13 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
       readCompleted().catch(() => false),
       readDisclaimerAccepted().catch(() => false),
     ]);
+    await initializeIosDiaryTutorialCompletion(completed).catch(() => {
+      // Tutorial state can be retried independently of the onboarding gate.
+    });
     set({ completed, disclaimerAccepted, hydrated: true });
   },
   completeOnboarding: async () => {
+    await initializeIosDiaryTutorialCompletion(false);
     await writeDisclaimerAcceptance();
     await writeCompleted();
     set({ completed: true, disclaimerAccepted: true, hydrated: true });

@@ -14,6 +14,7 @@ import {
   Alert,
   Keyboard,
   Platform,
+  InteractionManager,
   ActivityIndicator,
   LayoutAnimation,
   PanResponder,
@@ -366,30 +367,43 @@ export function DiaryScreenContent() {
     void loadDiaryTutorialStatus();
   }, [loadDiaryTutorialStatus]);
 
-  useEffect(() => {
-    const replayRequested = params.tutorial === '1';
-    if (!replayRequested) {
-      if (!diaryTutorialHydrated || diaryTutorialCompleted || autoTutorialHandled.current) return;
-      autoTutorialHandled.current = true;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      const replayRequested = params.tutorial === '1';
+      if (
+        !replayRequested &&
+        (!diaryTutorialHydrated || diaryTutorialCompleted || autoTutorialHandled.current)
+      ) {
+        return;
+      }
 
-    const openTutorial = setTimeout(() => {
-      diaryTutorialRestoreState.current = {
-        summaryPage: diarySummaryPage,
-        summaryMode: calorieSummaryMode,
+      // iOS cannot reliably present a modal while the onboarding route is closing.
+      // Keep the request pending until both navigation and the next render settle.
+      let openTutorial: ReturnType<typeof setTimeout> | undefined;
+      const interaction = InteractionManager.runAfterInteractions(() => {
+        openTutorial = setTimeout(() => {
+          diaryTutorialRestoreState.current = {
+            summaryPage: diarySummaryPage,
+            summaryMode: calorieSummaryMode,
+          };
+          if (!replayRequested) autoTutorialHandled.current = true;
+          setShowDiaryTutorial(true);
+          if (replayRequested) router.setParams({ tutorial: undefined });
+        }, 0);
+      });
+      return () => {
+        interaction.cancel();
+        if (openTutorial) clearTimeout(openTutorial);
       };
-      setShowDiaryTutorial(true);
-      if (replayRequested) router.setParams({ tutorial: undefined });
-    }, 0);
-    return () => clearTimeout(openTutorial);
-  }, [
-    calorieSummaryMode,
-    diarySummaryPage,
-    diaryTutorialCompleted,
-    diaryTutorialHydrated,
-    params.tutorial,
-    router,
-  ]);
+    }, [
+      calorieSummaryMode,
+      diarySummaryPage,
+      diaryTutorialCompleted,
+      diaryTutorialHydrated,
+      params.tutorial,
+      router,
+    ])
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || openMealActionMenu === null || typeof document === 'undefined') {

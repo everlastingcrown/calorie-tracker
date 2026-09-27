@@ -1,9 +1,16 @@
 import { installMockLocalStorage } from '../testUtils/webStorageTestUtils';
 
 const mockSecureStorage = new Map<string, string>();
+const mockAppPreferences = new Map<string, string>();
 
 jest.mock('@/db/database', () => ({
-  getDatabase: jest.fn(),
+  getDatabase: () => ({
+    getFirstSync: (_query: string, [key]: string[]) =>
+      mockAppPreferences.has(key) ? { value: mockAppPreferences.get(key) } : null,
+    runSync: (_query: string, [key, value]: string[]) => {
+      mockAppPreferences.set(key, value);
+    },
+  }),
 }));
 
 jest.mock('expo-secure-store', () => ({
@@ -14,7 +21,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 function loadOnboardingStore(
-  platform: 'android' | 'web'
+  platform: 'android' | 'ios' | 'web'
 ): typeof import('../onboardingStore').useOnboardingStore {
   jest.resetModules();
   jest.doMock('react-native', () => ({
@@ -33,6 +40,7 @@ describe('onboardingStore', () => {
     installMockLocalStorage();
     globalThis.localStorage.clear();
     mockSecureStorage.clear();
+    mockAppPreferences.clear();
   });
 
   it('persists completed onboarding on native secure storage', async () => {
@@ -96,5 +104,30 @@ describe('onboardingStore', () => {
 
     expect(mockSecureStorage.get('health-disclaimer-accepted-version')).toBe('1');
     expect(useOnboardingStore.getState().disclaimerAccepted).toBe(true);
+  });
+
+  it('migrates the tutorial flag only when iOS onboarding existed before launch', async () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockSecureStorage.set('diary-tutorial-completed', '1');
+    const freshInstall = loadOnboardingStore('ios');
+
+    await freshInstall.getState().loadOnboardingStatus();
+    expect(mockAppPreferences.has('diary-tutorial-completed')).toBe(false);
+
+    await freshInstall.getState().completeOnboarding();
+    const afterOnboarding = loadOnboardingStore('ios');
+    await afterOnboarding.getState().loadOnboardingStatus();
+    expect(mockAppPreferences.has('diary-tutorial-completed')).toBe(false);
+
+    mockAppPreferences.clear();
+    const directCompletion = loadOnboardingStore('ios');
+    await directCompletion.getState().completeOnboarding();
+    expect(mockAppPreferences.has('diary-tutorial-completed')).toBe(false);
+
+    mockAppPreferences.clear();
+    mockAppPreferences.set('onboarding-completed', '1');
+    const existingInstall = loadOnboardingStore('ios');
+    await existingInstall.getState().loadOnboardingStatus();
+    expect(mockAppPreferences.get('diary-tutorial-completed')).toBe('1');
   });
 });
