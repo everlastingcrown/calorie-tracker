@@ -9,3 +9,7 @@ appId: com.github.everlastingcrown.calorietracker
     duration: 1000
 - assertVisible: 'Saved Meals'
 - assertVisible: '+ New'
+- tapOn: '+ New'
+- assertVisible: 'New Meal'
+- tapOn: 'Cancel'
+- assertNotVisible: 'New Meal'
