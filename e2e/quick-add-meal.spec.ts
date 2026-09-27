@@ -14,7 +14,12 @@ test.describe('Quick Add Meal', () => {
       ({ date }) => {
         const foods = Array.from({ length: 7 }, (_, index) => ({
           id: `preview-food-${index}`,
-          name: `Preview Food ${index}`,
+          name:
+            index === 0
+              ? 'Eggs, scrambled'
+              : index === 1
+                ? 'Cheese, cheddar, sharp'
+                : `Preview Food ${index}`,
           caloriesPer100g: 100,
           proteinPer100g: 0,
           carbsPer100g: 0,
@@ -67,13 +72,26 @@ test.describe('Quick Add Meal', () => {
     await page.getByRole('tab', { name: /Diary/i }).first().click();
     const breakfast = page.getByTestId('meal-section-breakfast');
     await expect(breakfast.getByLabel('Repeat this meal')).toHaveCount(1);
-    await expect(breakfast.getByText('Preview Food 0')).toBeVisible();
+    await expect(breakfast.getByText('Eggs, scrambled', { exact: true })).toBeVisible();
+    await expect(breakfast.getByText('Cheese, cheddar, sharp', { exact: true })).toBeVisible();
+    await expect(breakfast.getByText('Eggs, scrambled, Cheese, cheddar, sharp')).toHaveCount(0);
     await expect(breakfast.getByText('+2 more foods')).toBeVisible();
     await expect(breakfast.getByRole('button', { name: /more Eat Again meals/i })).toHaveCount(0);
 
     await openQuickAddMealFromRadial(page);
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
     await expect(page.getByTestId('eat-again-meal')).toHaveCount(4);
+    const breakfastMeal = page.getByTestId('eat-again-meal').filter({ hasText: 'Eggs, scrambled' });
+    await expect(breakfastMeal.getByText('Eggs, scrambled (150 g)', { exact: true })).toBeVisible();
+    await expect(
+      breakfastMeal.getByText('Cheese, cheddar, sharp (100g)', { exact: true })
+    ).toBeVisible();
+    await expect(
+      breakfastMeal.getByRole('listitem', { name: 'Eggs, scrambled (150 g)' })
+    ).toBeVisible();
+    await expect(
+      breakfastMeal.getByRole('listitem', { name: 'Cheese, cheddar, sharp (100g)' })
+    ).toBeVisible();
     await expect(page.getByText('+2 more foods').last()).toBeVisible();
     await expect(page.getByLabel('View full history')).toHaveCount(0);
   });
@@ -215,7 +233,11 @@ test.describe('Quick Add Meal', () => {
 
     await openQuickAddMealFromRadial(page);
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
-    await page.getByText(/Quick Meal Oats \(150 g\).*Quick Meal Toast \(1 serving\)/).click();
+    await page
+      .getByTestId('eat-again-meal')
+      .filter({ hasText: 'Quick Meal Oats' })
+      .getByRole('button', { name: 'Repeat this meal' })
+      .click();
     await expect(page.getByText('Confirm', { exact: true })).toBeVisible();
     const dinner = page.getByRole('button', { name: /^dinner$/i });
     const breakfast = page.getByRole('button', { name: /^breakfast$/i });

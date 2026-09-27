@@ -35,6 +35,7 @@ import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
 import { FoodSearchResultRow } from '@/components/diary/FoodSearchResultRow';
+import { EatAgainFoodList } from '@/components/diary/EatAgainFoodList';
 import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
 import { CalorieTargetProgressBar } from '@/components/diary/CalorieTargetProgressBar';
 import { MacroTargetSummary } from '@/components/diary/MacroTargetSummary';
@@ -126,7 +127,6 @@ import { getEntryMacroTotals, getMacroSummaryForEntries } from '@/utils/nutritio
 import type { BurnEntry, DiaryEntry, Food, ServingUnit } from '@/types';
 import {
   EAT_AGAIN_GROUP_LIMIT,
-  EAT_AGAIN_ITEM_LIMIT,
   MEAL_TYPES,
   recentMealGroups as buildRecentMealGroups,
   selectGroupToRepeat as buildGroupToRepeatSelection,
@@ -3294,29 +3294,25 @@ export function DiaryScreenContent() {
                                 onPress={() => selectGroupToRepeat(group, mealType)}
                                 className="flex-row items-center bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-2 border border-gray-100 dark:border-gray-700"
                                 activeOpacity={0.6}
-                                accessibilityLabel="Repeat this meal"
+                                accessible={false}
                               >
                                 <View className="flex-1 mr-2">
                                   <Text className="text-xs text-gray-400 mb-0.5">
                                     {formatDateLabel(group.date, today)}
                                   </Text>
-                                  <FoodNameText
-                                    name={group.entries
-                                      .slice(0, EAT_AGAIN_ITEM_LIMIT)
-                                      .map((e) => e.food.name)
-                                      .join(', ')}
-                                    className="text-sm text-gray-700 dark:text-gray-200"
-                                  />
-                                  {group.entries.length > EAT_AGAIN_ITEM_LIMIT && (
-                                    <Text className="text-xs text-gray-400">
-                                      +{group.entries.length - EAT_AGAIN_ITEM_LIMIT} more foods
-                                    </Text>
-                                  )}
+                                  <EatAgainFoodList entries={group.entries} />
                                 </View>
-                                <Text className="text-xs text-gray-400 mr-2">
-                                  {formatEnergy(group.totalCalories, units)}
-                                </Text>
-                                <Text className="text-emerald-500 text-sm">↺</Text>
+                                <TouchableOpacity
+                                  onPress={() => selectGroupToRepeat(group, mealType)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Repeat this meal"
+                                  className="flex-row items-center"
+                                >
+                                  <Text className="text-xs text-gray-400 mr-2">
+                                    {formatEnergy(group.totalCalories, units)}
+                                  </Text>
+                                  <Text className="text-emerald-500 text-sm">↺</Text>
+                                </TouchableOpacity>
                               </TouchableOpacity>
                             ))}
                             {recentGroupsForType.length > EAT_AGAIN_GROUP_LIMIT && (
@@ -5334,10 +5330,16 @@ export function DiaryScreenContent() {
                         key={`${group.date}|${group.mealType}`}
                         testID="eat-again-meal"
                         onPress={() => selectGroupToRepeat(group)}
+                        accessible={false}
                         className="bg-gray-50 dark:bg-gray-900 rounded-2xl px-4 py-3 mb-3 border border-gray-100 dark:border-gray-700"
                         activeOpacity={0.6}
                       >
-                        <View className="flex-row items-center mb-1.5">
+                        <TouchableOpacity
+                          onPress={() => selectGroupToRepeat(group)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Repeat this meal"
+                          className="flex-row items-center mb-1.5"
+                        >
                           <Text className="text-xs text-gray-400 font-medium mr-2">
                             {formatDateLabel(group.date, today)}
                           </Text>
@@ -5349,19 +5351,11 @@ export function DiaryScreenContent() {
                           <Text className="text-xs text-gray-400 ml-auto">
                             {formatEnergy(group.totalCalories, units)}
                           </Text>
-                        </View>
-                        <FoodNameText
-                          name={group.entries
-                            .slice(0, EAT_AGAIN_ITEM_LIMIT)
-                            .map((e) => `${e.food.name} (${formatServingAmount(e)})`)
-                            .join(' · ')}
-                          className="text-sm text-gray-700 dark:text-gray-200"
+                        </TouchableOpacity>
+                        <EatAgainFoodList
+                          entries={group.entries}
+                          describeServing={formatServingAmount}
                         />
-                        {group.entries.length > EAT_AGAIN_ITEM_LIMIT && (
-                          <Text className="text-xs text-gray-400 mt-1">
-                            +{group.entries.length - EAT_AGAIN_ITEM_LIMIT} more foods
-                          </Text>
-                        )}
                       </TouchableOpacity>
                     ))
                   )}
