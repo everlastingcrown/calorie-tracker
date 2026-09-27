@@ -2,6 +2,54 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('History trend chart', () => {
+  test('plots dated targets and exercise offsets on empty days in week and month views', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-09-19T12:00:00'));
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([
+          { id: 'old', calories: 2000, effectiveFrom: '2026-09-13' },
+          { id: 'new', calories: 2200, effectiveFrom: '2026-09-18' },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: 'exercise',
+            name: 'Walk',
+            date: '2026-09-15',
+            durationMinutes: 60,
+            caloriesBurned: 400,
+            createdAt: '2026-09-15T12:00:00.000Z',
+          },
+        ])
+      );
+    });
+    await page.goto('/history');
+
+    const targetLevels = async () => {
+      const height = (await page.getByTestId('history-trend-plot').boundingBox())!.height;
+      return page
+        .getByTestId('history-trend-target-segment')
+        .evaluateAll(
+          (segments, plotHeight) =>
+            segments
+              .filter((segment) => (segment as HTMLElement).style.transform === 'rotate(0deg)')
+              .map((segment) =>
+                Math.round((parseFloat((segment as HTMLElement).style.bottom) / plotHeight) * 3000)
+              ),
+          height
+        );
+    };
+
+    await expect.poll(targetLevels).toEqual([2000, 2000, 2400, 2000, 2000, 2200, 2200]);
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    await expect.poll(targetLevels).toEqual([2000, 2000, 2400, 2000, 2000, 2200, 2200]);
+  });
+
   test('renders measured connector lines between logged days', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.clock.setFixedTime(new Date('2026-09-15T12:00:00'));

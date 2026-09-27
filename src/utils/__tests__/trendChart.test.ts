@@ -161,26 +161,88 @@ describe('trendChart', () => {
 
     expect(getTrendChartStepSegments(targetPoints, 300, 120)).toEqual([
       {
-        key: '2026-04-01-2026-04-02-level',
+        key: '2026-04-01-level',
         left: 0,
         bottom: expect.closeTo(80, 5),
-        width: 150,
+        width: 75,
         angle: 0,
       },
       {
-        key: '2026-04-02-2026-04-03-level',
-        left: 150,
+        key: '2026-04-02-level',
+        left: 75,
         bottom: expect.closeTo(80, 5),
         width: 150,
         angle: 0,
       },
       {
         key: '2026-04-02-2026-04-03-change',
-        left: 300,
+        left: 225,
         bottom: expect.closeTo(80, 5),
         width: expect.closeTo(16, 5),
         angle: -90,
       },
+      {
+        key: '2026-04-03-level',
+        left: 225,
+        bottom: 96,
+        width: 75,
+        angle: 0,
+      },
+    ]);
+  });
+
+  it('holds each daily target through its day, including an exercise offset on an empty day', () => {
+    const dates = ['2026-04-01', '2026-04-02', '2026-04-03', '2026-04-04'];
+    const data = dates.map((date) => ({ date, calories: 0, hasFoodEntries: false }));
+    const targets = [2000, 2400, 2000, 2200].map((calories, index) => ({
+      date: dates[index],
+      calories,
+    }));
+    const { targetPoints } = getTrendChartPoints(data, targets);
+    const segments = getTrendChartStepSegments(targetPoints, 300, 120);
+
+    expect(segments.filter((segment) => segment.key.endsWith('-level'))).toEqual([
+      {
+        key: `${dates[0]}-level`,
+        left: 0,
+        bottom: expect.closeTo(80, 5),
+        width: expect.closeTo(50, 5),
+        angle: 0,
+      },
+      {
+        key: `${dates[1]}-level`,
+        left: expect.closeTo(50, 5),
+        bottom: 96,
+        width: expect.closeTo(100, 5),
+        angle: 0,
+      },
+      {
+        key: `${dates[2]}-level`,
+        left: expect.closeTo(150, 5),
+        bottom: expect.closeTo(80, 5),
+        width: expect.closeTo(100, 5),
+        angle: 0,
+      },
+      {
+        key: `${dates[3]}-level`,
+        left: expect.closeTo(250, 5),
+        bottom: 88,
+        width: expect.closeTo(50, 5),
+        angle: 0,
+      },
+    ]);
+    expect(segments.filter((segment) => segment.key.endsWith('-change'))).toHaveLength(3);
+  });
+
+  it('shows a target that starts late in the range for the full plotted day', () => {
+    const dates = ['2026-04-01', '2026-04-02', '2026-04-03', '2026-04-04'];
+    const { points, targetPoints } = getTrendChartPoints(
+      dates.map((date) => ({ date, calories: 0, hasFoodEntries: false })),
+      [{ date: '2026-04-03', calories: 2000 }]
+    );
+
+    expect(getTrendChartStepSegments(targetPoints, 300, 120, points.length)).toEqual([
+      { key: '2026-04-03-level', left: expect.closeTo(150, 5), bottom: 120, width: 100, angle: 0 },
     ]);
   });
 

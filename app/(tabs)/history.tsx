@@ -131,8 +131,8 @@ function TrendLineChart({
     [points, chartSize]
   );
   const targetSegments = useMemo(
-    () => getTrendChartStepSegments(targetPoints, chartSize.width, chartSize.height),
-    [targetPoints, chartSize]
+    () => getTrendChartStepSegments(targetPoints, chartSize.width, chartSize.height, points.length),
+    [targetPoints, chartSize, points.length]
   );
   const selectedPoint = points.find((point) => point.date === selectedDate) ?? null;
   const actualSeriesStyle = getTrendSeriesStyle('actual', isDark);
