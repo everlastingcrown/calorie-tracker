@@ -1,9 +1,11 @@
+const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const sharp = require('sharp');
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
+const { ImportService } = require('../../src/services/import/ImportService');
 const { assembleScreenshots } = require('../play-store-screenshots/assemble');
 const {
   CAPTIONS,
@@ -30,13 +32,32 @@ describe('Play Store screenshot runner options', () => {
     expect(parseArgs([])).toEqual({
       apk: null,
       keepEmulatorRunning: false,
+      manual: false,
       useRunningEmulator: false,
     });
     expect(parseArgs(['--keep-emulator-running'])).toEqual({
       apk: null,
       keepEmulatorRunning: true,
+      manual: false,
       useRunningEmulator: false,
     });
+    expect(parseArgs(['--manual', '--use-running-emulator', '--apk', './demo.apk'])).toEqual({
+      apk: path.resolve('./demo.apk'),
+      keepEmulatorRunning: false,
+      manual: true,
+      useRunningEmulator: true,
+    });
+  });
+
+  it('requires a terminal for manual mode before preparing any capture output', () => {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(process.cwd(), 'scripts/play-store-screenshots/run.js'), '--manual'],
+      { encoding: 'utf8' }
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('--manual requires an interactive terminal');
   });
 
   it('sets the demo clock through AlarmManager shell commands', async () => {
@@ -87,7 +108,31 @@ describe('Play Store screenshot runner options', () => {
 });
 
 describe('Play Store screenshot fixture', () => {
-  it('creates a version-7 backup through the supplied current day with no identity data', () => {
+  it('imports both generated files through the current backup service', () => {
+    const db = {
+      getAllSync: jest.fn(() => []),
+      getFirstSync: jest.fn(() => null),
+      runSync: jest.fn(),
+      withTransactionSync: jest.fn((callback) => callback()),
+    };
+    const service = new ImportService(db);
+    const main = service.parse(JSON.stringify(createFixture('2026-08-20')));
+    const branded = service.parse(JSON.stringify(createBrandedFixture('2026-08-20')));
+
+    expect(service.importData(main, 'overwrite')).toEqual(
+      expect.objectContaining({
+        foodsImported: 6,
+        diaryEntriesImported: 20,
+        burnEntriesImported: 7,
+        targetsImported: 1,
+      })
+    );
+    expect(service.importData(branded, 'merge')).toEqual(
+      expect.objectContaining({ foodsImported: 3 })
+    );
+  });
+
+  it('creates a version-8 backup through the supplied current day with no identity data', () => {
     const demoDate = '2026-08-20';
     const fixture = createFixture(demoDate);
     const dates = [...new Set(fixture.diaryEntries.map((entry) => entry.date))];
@@ -99,8 +144,8 @@ describe('Play Store screenshot fixture', () => {
       0
     );
 
-    expect(fixture.version).toBe(7);
-    expect(DEMO_FILENAME).toMatch(/\.json$/);
+    expect(fixture.version).toBe(8);
+    expect(DEMO_FILENAME).toBe('calorie-tracker-play-store-demo-v8.json');
     expect(dates).toEqual(Array.from({ length: 7 }, (_, index) => dateOffset(demoDate, index - 6)));
     expect(demoEntries.map((entry) => entry.mealType)).toEqual(['breakfast', 'lunch']);
     expect(demoCalories).toBe(1425);
@@ -150,8 +195,11 @@ describe('Play Store screenshot fixture', () => {
   it('creates a small fictional branded search fixture without real trademarks', () => {
     const fixture = createBrandedFixture('2026-08-20');
 
-    expect(BRANDED_DEMO_FILENAME).toMatch(/\.json$/);
-    expect(fixture.version).toBe(7);
+    expect(BRANDED_DEMO_FILENAME).toBe('calorie-tracker-play-store-branded-demo-v8.json');
+    expect(fixture.version).toBe(8);
+    expect(fixture.foodReferences).toEqual([]);
+    expect(fixture.deletedHealthBurnEntries).toEqual([]);
+    expect(fixture.appPreferences).toEqual({});
     expect(fixture.foods).toHaveLength(3);
     expect(fixture.foods.every((food) => food.source === 'user')).toBe(true);
     expect(fixture.foods.every((food) => food.countryCode === 'AU' && food.brandName)).toBe(true);

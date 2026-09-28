@@ -6,6 +6,7 @@ const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const readline = require('node:readline/promises');
 const { setTimeout } = require('node:timers');
 const { promisify } = require('node:util');
 const { assembleScreenshots } = require('./assemble');
@@ -24,11 +25,17 @@ const projectRoot = path.resolve(__dirname, '../..');
 const appId = 'com.github.everlastingcrown.calorietracker';
 
 function parseArgs(argv) {
-  const options = { apk: null, keepEmulatorRunning: false, useRunningEmulator: false };
+  const options = {
+    apk: null,
+    keepEmulatorRunning: false,
+    manual: false,
+    useRunningEmulator: false,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--use-running-emulator') options.useRunningEmulator = true;
     else if (argument === '--keep-emulator-running') options.keepEmulatorRunning = true;
+    else if (argument === '--manual') options.manual = true;
     else if (argument === '--apk') {
       options.apk = argv[index + 1] ? path.resolve(argv[++index]) : null;
       if (!options.apk) throw new Error('--apk requires a file path');
@@ -39,6 +46,12 @@ function parseArgs(argv) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.manual && (!process.stdin.isTTY || !process.stdout.isTTY)) {
+    throw new Error('--manual requires an interactive terminal');
+  }
+  const terminal = options.manual
+    ? readline.createInterface({ input: process.stdin, output: process.stdout })
+    : null;
   const packageJson = require(path.join(projectRoot, 'package.json'));
   const outputRoot = path.join(projectRoot, 'build', 'play-store-screenshots', packageJson.version);
   const rawDir = path.join(outputRoot, 'raw');
@@ -87,6 +100,26 @@ async function main() {
   let startedEmulator = false;
   let emulatorProcess = null;
   let serial;
+  const manualStep = async (title, instructions, captureDelayMs = 0) => {
+    log(`Manual stage: ${title}. ${instructions}`);
+    const answer = await terminal.question(
+      `\n${title}\n${instructions}\nPress Enter to continue (or type q to stop): `
+    );
+    if (answer.trim().toLowerCase() === 'q') throw new Error(`Manual capture stopped at ${title}`);
+    if (captureDelayMs) {
+      log(`Capturing ${title} in ${captureDelayMs / 1000} seconds. Switch to the emulator now.`);
+      await new Promise((resolve) => setTimeout(resolve, captureDelayMs));
+    }
+    log(`Manual stage ready: ${title}.`);
+  };
+  const prepareStage = async (title, instructions, flow) => {
+    if (options.manual) await manualStep(title, instructions);
+    else await maestro(run, logsDir, flow);
+  };
+  const captureStage = async (id, instructions) => {
+    await prepareStage(id, instructions, `${id}.yaml`);
+    await capture(serial, adb, path.join(rawDir, `${id}.png`));
+  };
 
   try {
     const devicesBefore = await emulatorSerials(run);
@@ -146,25 +179,54 @@ async function main() {
     await fsp.writeFile(brandedFixturePath, `${JSON.stringify(createBrandedFixture(), null, 2)}\n`);
     await adb(serial, ['push', brandedFixturePath, `/sdcard/Download/${BRANDED_DEMO_FILENAME}`]);
 
-    await maestro(run, logsDir, '00-bootstrap-import.yaml');
-    await maestro(run, logsDir, '07-data-sources.yaml');
-    await capture(serial, adb, path.join(rawDir, '07-data-sources.png'));
+    await prepareStage(
+      'Set up demo data',
+      `Open the app and finish onboarding (skip the branded database download). In Settings > Sync & backup, import ${DEMO_FILENAME} from Downloads with Overwrite all data, then import ${BRANDED_DEMO_FILENAME} with Add missing only. Return to the app.`,
+      '00-bootstrap-import.yaml'
+    );
+    await captureStage(
+      '07-data-sources',
+      'Open Settings > Data sources and databases. Scroll until Bundled food seed, Branded food databases, Australia, and Download database are visible.'
+    );
 
     await freezeClock(serial, adb);
-    await maestro(run, logsDir, '01-diary.yaml');
-    await capture(serial, adb, path.join(rawDir, '01-diary.png'));
+    await captureStage(
+      '01-diary',
+      'Reopen the app after the clock changes, select Diary, and position the page so Today, the 1425 kcal intake, breakfast, lunch, and Health Connect active calories are visible.'
+    );
 
-    await captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log });
-
-    await maestro(run, logsDir, '03-food-search.yaml');
-    await capture(serial, adb, path.join(rawDir, '03-food-search.png'));
-    await maestro(run, logsDir, '04-serving.yaml');
-    await capture(serial, adb, path.join(rawDir, '04-serving.png'));
-
-    for (const id of ['05-history', '06-health-connect', '08-backup']) {
-      await maestro(run, logsDir, `${id}.yaml`);
-      await capture(serial, adb, path.join(rawDir, `${id}.png`));
+    if (options.manual) {
+      await manualStep(
+        '02-add-menu',
+        'On Diary, press Enter, switch to the emulator, then press and hold Add food until the radial actions appear. Keep holding through the screenshot countdown.',
+        8000
+      );
+      await capture(serial, adb, path.join(rawDir, '02-add-menu.png'));
+    } else {
+      await captureHeldRadialMenu({ serial, adb, run, logsDir, rawDir, log });
     }
+
+    await captureStage(
+      '03-food-search',
+      'Release the add menu, tap Add food to diary > Search food databases, and search for gran. Wait for Granola berry almond and the three fictional brands to appear.'
+    );
+    await captureStage(
+      '04-serving',
+      'Select Granola berry almond. Show its add-food sheet with 438 kcal per 100g, the 197 kcal serving, and the macro details.'
+    );
+
+    await captureStage(
+      '05-history',
+      'Open History and scroll until the Trend, Weekly nutrition, and Macro averages sections are visible.'
+    );
+    await captureStage(
+      '06-health-connect',
+      'Open Settings > Connected Services and position Health Connect, its availability text, Connect Health Connect, and Sync health data now on screen.'
+    );
+    await captureStage(
+      '08-backup',
+      'In Settings, scroll to Sync & backup. Show File backup, Export data as JSON, Import from JSON backup, Cloud backup — Google Drive, and Sign in with Google.'
+    );
 
     const rawFiles = (await fsp.readdir(rawDir)).filter((file) => file.endsWith('.png'));
     if (rawFiles.length !== CAPTIONS.length) {
@@ -189,6 +251,7 @@ async function main() {
           density: 420,
           fictionalDate: DEMO_DATE,
           apk: options.apk ? path.basename(options.apk) : null,
+          manual: options.manual,
           usedRunningEmulator: options.useRunningEmulator,
         },
       },
@@ -199,6 +262,7 @@ async function main() {
     log(`Partial screenshots and diagnostics are preserved in ${outputRoot}`);
     process.exitCode = 1;
   } finally {
+    terminal?.close();
     if (startedEmulator && serial && !options.keepEmulatorRunning) {
       await adb(serial, ['emu', 'kill'], { tolerateFailure: true });
       log(`Stopped emulator ${serial}.`);

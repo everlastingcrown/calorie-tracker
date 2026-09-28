@@ -25,9 +25,47 @@ raw and captioned assets to `build/play-store-screenshots/<version>/`. That igno
 contains a contact sheet, a hash manifest, and capture logs. If a capture fails, partial output and
 diagnostics are retained.
 
-The branded-search fixture uses the current v7 shape with fictional user-created foods carrying
+The branded-search fixture uses the current v8 shape with fictional user-created foods carrying
 brand labels. It is generated only under the ignored build output and does not rely on a legacy
 import path or copy authored database rows between devices.
+
+### Manual in-app capture
+
+To perform the app navigation yourself while the script handles the emulator, release APK,
+device settings, demo files, clock, screenshots, and final assets, run:
+
+```sh
+npm run screenshots:play-store -- --manual
+```
+
+Run this in an interactive terminal and keep the emulator window visible. Maestro is not needed in
+this mode. The script pauses at each stage; complete the displayed actions in the app, then press
+Enter in the terminal to capture that screen. Type `q` at a prompt to stop and retain partial
+output. The script does not verify the screen's content in manual mode, so review the raw images
+and contact sheet before uploading.
+
+The prompts proceed in this order:
+
+1. Finish first-run onboarding and skip the branded database download. In Settings → Sync & backup,
+   import `calorie-tracker-play-store-demo-v8.json` from Downloads with **Overwrite all data**,
+   then `calorie-tracker-play-store-branded-demo-v8.json` with **Add missing only**. The script
+   pushes both files to Downloads before this prompt.
+2. Open Settings → Data sources and databases and position the bundled seed and optional Australia
+   database on screen. The script captures `07-data-sources.png`, then sets the fictional diary
+   date and force-stops the app.
+3. Reopen Diary and position its totals, breakfast, lunch, and active-calorie entry for
+   `01-diary.png`.
+4. Press Enter in the terminal, switch to the emulator, then press and hold **Add food** until its
+   radial menu appears. Keep holding through the eight-second countdown for `02-add-menu.png`.
+5. Release the menu, open **Add food to diary** → **Search food databases**, and search `gran` for
+   `03-food-search.png`. Select **Granola berry almond** for the serving sheet in
+   `04-serving.png`.
+6. Open and position History, Settings → Connected Services, and Settings → Sync & backup for
+   `05-history.png`, `06-health-connect.png`, and `08-backup.png` respectively.
+
+The same `--apk`, `--use-running-emulator`, and `--keep-emulator-running` options work with
+`--manual`. A newly started emulator is still wiped and normally stopped at the end; a reused
+emulator stays running.
 
 For faster local iteration, append `--keep-emulator-running` to leave an emulator started by the
 script available for retrying failed flows. On later runs, reuse the only running emulator with

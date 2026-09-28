@@ -1,6 +1,6 @@
 const DEMO_TIME_ZONE = 'Australia/Brisbane';
-const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v7.json';
-const BRANDED_DEMO_FILENAME = 'calorie-tracker-play-store-branded-demo-v7.json';
+const DEMO_FILENAME = 'calorie-tracker-play-store-demo-v8.json';
+const BRANDED_DEMO_FILENAME = 'calorie-tracker-play-store-branded-demo-v8.json';
 
 function currentDemoDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -124,7 +124,7 @@ function createFixture(demoDate = DEMO_DATE) {
   }));
 
   return {
-    version: 7,
+    version: 8,
     exportedAt: `${demoDate}T20:05:00+10:00`,
     foods: fixtureFoods,
     foodReferences: [],
@@ -182,7 +182,7 @@ function createBrandedFixture(demoDate = DEMO_DATE) {
   ];
 
   return {
-    version: 7,
+    version: 8,
     exportedAt: `${demoDate}T20:06:00+10:00`,
     foods: products.map(([id, name, brandName, calories, protein, carbs, fat, servingSizeG]) => ({
       id: `demo-branded-${id}`,
@@ -217,13 +217,15 @@ function createBrandedFixture(demoDate = DEMO_DATE) {
       sourceUpdatedAt: `${demoDate}T05:00:00+10:00`,
       createdAt,
     })),
+    foodReferences: [],
     diaryEntries: [],
     burnEntries: [],
+    deletedHealthBurnEntries: [],
     targets: [],
     userProfile: null,
     mealCombos: [],
     mealComboItems: [],
-    appPreferences: null,
+    appPreferences: {},
   };
 }
 
