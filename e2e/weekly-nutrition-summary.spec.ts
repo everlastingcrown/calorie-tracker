@@ -132,6 +132,8 @@ test.describe('Weekly nutrition summary', () => {
     await expect(page.getByText(`${expectedDifference} kcal over target`)).toBeVisible();
     await expect(page.getByText(/P 15.8g .* C 26.3g .* F 10.5g/)).toBeVisible();
     await expect(page.getByText(/24% protein .* 40% carbs .* 36% fat/)).toBeVisible();
+    await expect(weeklyNutrition.getByText('Best day')).toHaveCount(0);
+    await expect(weeklyNutrition.getByText('Worst day')).toHaveCount(0);
 
     const barGeometry = await weeklyNutrition
       .locator('[data-testid^="weekly-nutrition-bar-"]')
@@ -170,6 +172,8 @@ test.describe('Weekly nutrition summary', () => {
 
     await expect(weeklyNutrition.getByText('900', { exact: true })).toBeVisible();
     await expect(page.getByText('600 kcal over target')).toBeVisible();
+    await expect(weeklyNutrition.getByText('Best day')).toHaveCount(0);
+    await expect(weeklyNutrition.getByText('Worst day')).toHaveCount(0);
     await expect
       .poll(() =>
         page.locator('[data-testid^="history-trend-dot-"]').first().getAttribute('data-testid')

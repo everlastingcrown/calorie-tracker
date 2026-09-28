@@ -52,8 +52,6 @@ export interface WeeklyNutritionSummary {
     carbs: number;
     fat: number;
   };
-  bestDay: WeeklyNutritionDay | null;
-  worstDay: WeeklyNutritionDay | null;
 }
 
 export function getHistoryDayConsumedCalories(day: DailyCalorieTotal): number {
@@ -309,9 +307,6 @@ export function summarizeWeeklyNutrition(
     { protein: 0, carbs: 0, fat: 0 }
   );
   const loggedDays = days.filter((day) => day.hasFoodEntries);
-  const sortedLoggedDays = [...loggedDays].sort(
-    (a, b) => a.calories - b.calories || a.date.localeCompare(b.date)
-  );
   const loggedDayCount = loggedDays.length;
   const averageCalories =
     loggedDayCount === 0 ? 0 : Math.max(0, Math.round(totalCalories / loggedDayCount));
@@ -327,8 +322,6 @@ export function summarizeWeeklyNutrition(
       fat: roundGram(totals.fat / Math.max(loggedDayCount, 1)),
     },
     macroPercentages: calculateMacroPercentages(totals),
-    bestDay: sortedLoggedDays[0] ?? null,
-    worstDay: sortedLoggedDays[sortedLoggedDays.length - 1] ?? null,
   };
 }
 
@@ -359,9 +352,6 @@ export function summarizeWeeklyNutritionFromAggregates(
     { protein: 0, carbs: 0, fat: 0 }
   );
   const loggedDays = days.filter((day) => day.hasFoodEntries);
-  const sortedLoggedDays = [...loggedDays].sort(
-    (a, b) => a.calories - b.calories || a.date.localeCompare(b.date)
-  );
   const loggedDayCount = loggedDays.length;
   const averageCalories =
     loggedDayCount === 0 ? 0 : Math.max(0, Math.round(totalCalories / loggedDayCount));
@@ -377,8 +367,6 @@ export function summarizeWeeklyNutritionFromAggregates(
       fat: roundGram(totals.fat / Math.max(loggedDayCount, 1)),
     },
     macroPercentages: calculateMacroPercentages(totals),
-    bestDay: sortedLoggedDays[0] ?? null,
-    worstDay: sortedLoggedDays[sortedLoggedDays.length - 1] ?? null,
   };
 }
 

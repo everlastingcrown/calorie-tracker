@@ -485,8 +485,6 @@ describe('historyTrends', () => {
     expect(summary.calorieTargetDifference).toBe(-30);
     expect(summary.macroAverages).toEqual({ protein: 16.5, carbs: 37.5, fat: 5.5 });
     expect(summary.macroPercentages).toEqual({ protein: 25, carbs: 56, fat: 19 });
-    expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
-    expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
   });
 
   it('summarizes weekly nutrition from aggregate rows', () => {
@@ -503,7 +501,5 @@ describe('historyTrends', () => {
     expect(summary.totalCalories).toBe(540);
     expect(summary.calorieTargetDifference).toBe(-30);
     expect(summary.macroAverages).toEqual({ protein: 16.5, carbs: 37.5, fat: 5.5 });
-    expect(summary.bestDay).toMatchObject({ date: '2026-04-07', calories: 160 });
-    expect(summary.worstDay).toMatchObject({ date: '2026-04-06', calories: 380 });
   });
 });
