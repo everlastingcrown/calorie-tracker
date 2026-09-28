@@ -36,7 +36,6 @@ import {
   summarizeWeeklyNutrition,
   summarizeWeeklyNutritionFromAggregates,
   type DailyCalorieTotal,
-  type WeeklyNutritionDay,
 } from '@/utils/historyTrends';
 import {
   getTrendChartPoints,
@@ -92,11 +91,6 @@ function formatTargetDifference(difference: number | null, units: UnitPreference
   if (difference === 0) return 'On target';
   const direction = difference > 0 ? 'over' : 'under';
   return `${formatEnergy(Math.abs(difference), units)} ${direction} target`;
-}
-
-function formatBestWorstDay(day: WeeklyNutritionDay | null, units: UnitPreference): string {
-  if (!day) return 'No logged days';
-  return `${formatShortDate(day.date)} · ${formatEnergy(day.calories, units)}`;
 }
 
 function downloadWebCsv(csv: string, filename: string): void {
@@ -871,21 +865,6 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
               ))}
-            </View>
-
-            <View className="flex-row gap-3">
-              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-                <Text className="text-xs text-gray-500 dark:text-gray-400">Best day</Text>
-                <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                  {formatBestWorstDay(weeklyNutritionSummary.bestDay, units)}
-                </Text>
-              </View>
-              <View className="flex-1 rounded border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-                <Text className="text-xs text-gray-500 dark:text-gray-400">Worst day</Text>
-                <Text className="mt-1 font-semibold text-gray-900 dark:text-gray-50">
-                  {formatBestWorstDay(weeklyNutritionSummary.worstDay, units)}
-                </Text>
-              </View>
             </View>
           </View>
         </View>
