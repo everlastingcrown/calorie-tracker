@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Text, View } from 'react-native';
 
-/** Only appears while the Add button is pressed, then fills over the hold threshold. */
+/** Shows hold progress beside the Add button, clear of the pressing thumb. */
 export function AddFoodHoldIndicator({ pressed }: { pressed: boolean }) {
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -24,13 +24,16 @@ export function AddFoodHoldIndicator({ pressed }: { pressed: boolean }) {
   return (
     <View
       pointerEvents="none"
-      className="absolute bottom-2 items-center"
+      className="absolute bottom-8 right-24 w-32 rounded-xl bg-gray-900 px-3 py-2 dark:bg-gray-100"
       testID="add-food-hold-indicator"
     >
-      <Text className="text-[8px] font-bold tracking-wider text-white">HOLD</Text>
-      <View className="mt-0.5 h-0.5 w-7 overflow-hidden rounded-full bg-emerald-700">
+      <Text className="text-center text-[10px] font-bold tracking-wide text-white dark:text-gray-900">
+        HOLD FOR MORE
+      </Text>
+      <View className="mt-1 h-1 overflow-hidden rounded-full bg-gray-600 dark:bg-gray-300">
         <Animated.View
-          className="h-full w-full rounded-full bg-white"
+          className="h-full w-full rounded-full bg-emerald-400 dark:bg-emerald-600"
+          testID="add-food-hold-progress"
           style={{ transform: [{ scaleX: progress }] }}
         />
       </View>

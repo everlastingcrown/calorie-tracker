@@ -3971,8 +3971,8 @@ export function DiaryScreenContent() {
         >
           +
         </Text>
-        <AddFoodHoldIndicator pressed={addButtonPressed} />
       </Pressable>
+      <AddFoodHoldIndicator pressed={addButtonPressed && !showAddRadialMenu} />
 
       {showDatePickerModal && (
         <DiaryDatePicker
