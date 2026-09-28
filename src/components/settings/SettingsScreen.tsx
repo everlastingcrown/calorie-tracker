@@ -654,22 +654,46 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     []
   );
 
+  const handleManualHealthSync = useCallback(async (freshAfterInFlight = false) => {
+    setManualHealthSyncing(true);
+    setManualHealthSyncProgress(null);
+    setManualHealthSyncError(false);
+    setManualHealthSyncMessage(null);
+    try {
+      const result = await new HealthAutoSyncService().syncConnectedHealthApps({
+        force: true,
+        freshAfterInFlight,
+        onProgress: (completedDays, totalDays) =>
+          setManualHealthSyncProgress({ completedDays, totalDays }),
+      });
+      setManualHealthSyncError(result.results.some((providerResult) => providerResult.error));
+      setManualHealthSyncMessage(formatManualHealthSyncResult(result));
+    } catch (error) {
+      setManualHealthSyncError(true);
+      setManualHealthSyncMessage(
+        `Health sync failed: ${error instanceof Error ? error.message : 'Please try again.'}`
+      );
+    } finally {
+      setManualHealthSyncing(false);
+      setManualHealthSyncProgress(null);
+    }
+  }, []);
+
   const handleHealthSourceChange = useCallback(
     async (nextOrigin: string | null, nextLabel: string) => {
-      if (preferences.preferredHealthSource === nextOrigin) return;
+      if (manualHealthSyncing || preferences.preferredHealthSource === nextOrigin) return;
       const currentLabel = preferences.preferredHealthSource
         ? (healthDataOrigins.find((origin) => origin.id === preferences.preferredHealthSource)
             ?.label ?? 'Previously selected source')
         : `All ${nativeHealthLabel} sources`;
       if (!(await confirmHealthSourceSwitch(nativeHealthLabel, currentLabel, nextLabel))) return;
       setPreferredHealthSource(nextOrigin);
-      setManualHealthSyncError(false);
-      setManualHealthSyncMessage(
-        `${nativeHealthLabel} source changed to ${nextLabel}. Existing imported entries were kept.`
-      );
+      await handleManualHealthSync(true);
     },
     [
       healthDataOrigins,
+      handleManualHealthSync,
+      manualHealthSyncing,
       nativeHealthLabel,
       preferences.preferredHealthSource,
       setPreferredHealthSource,
@@ -840,30 +864,6 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     },
     [handleOneDriveSignIn, oneDriveStatus.lastSyncedAt]
   );
-
-  const handleManualHealthSync = useCallback(async () => {
-    setManualHealthSyncing(true);
-    setManualHealthSyncProgress(null);
-    setManualHealthSyncError(false);
-    setManualHealthSyncMessage(null);
-    try {
-      const result = await new HealthAutoSyncService().syncConnectedHealthApps({
-        force: true,
-        onProgress: (completedDays, totalDays) =>
-          setManualHealthSyncProgress({ completedDays, totalDays }),
-      });
-      setManualHealthSyncError(result.results.some((providerResult) => providerResult.error));
-      setManualHealthSyncMessage(formatManualHealthSyncResult(result));
-    } catch (error) {
-      setManualHealthSyncError(true);
-      setManualHealthSyncMessage(
-        `Health sync failed: ${error instanceof Error ? error.message : 'Please try again.'}`
-      );
-    } finally {
-      setManualHealthSyncing(false);
-      setManualHealthSyncProgress(null);
-    }
-  }, []);
 
   const handleDriveSignOut = useCallback(async () => {
     const service = new GoogleDriveSyncService(getDatabase());
@@ -1839,6 +1839,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                       onPress={() =>
                         handleHealthSourceChange(null, `All ${nativeHealthLabel} sources`)
                       }
+                      disabled={manualHealthSyncing}
                       className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
                       accessibilityRole="button"
                       accessibilityLabel={`Use all ${nativeHealthLabel} sources`}
@@ -1853,6 +1854,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                       <Pressable
                         key={origin.id}
                         onPress={() => handleHealthSourceChange(origin.id, origin.label)}
+                        disabled={manualHealthSyncing}
                         className="rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-3 mb-2"
                         accessibilityRole="button"
                         accessibilityLabel={`Use ${origin.label} ${nativeHealthLabel} source`}
@@ -1900,7 +1902,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                   title="Health sync didn’t finish"
                   message={manualHealthSyncMessage}
                   actionLabel="Retry health sync"
-                  onAction={handleManualHealthSync}
+                  onAction={() => void handleManualHealthSync()}
                   isDark={isDark}
                   testID="health-sync-error-banner"
                 />
@@ -1914,7 +1916,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 </Text>
               ) : null}
               <Pressable
-                onPress={handleManualHealthSync}
+                onPress={() => void handleManualHealthSync()}
                 disabled={
                   manualHealthSyncing ||
                   !activeHealthProvider ||

@@ -223,6 +223,50 @@ describe('HealthAutoSyncService', () => {
     ]);
   });
 
+  it.each([
+    ['android', 'health_connect'],
+    ['ios', 'apple_health'],
+  ] as const)(
+    'forces a fresh %s read after an in-flight sync when the source changes',
+    async (platform, provider) => {
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+        key === 'active-health-sync-provider' ? provider : null
+      );
+      let releaseFirstRead: (() => void) | undefined;
+      const firstRead = new Promise<void>((resolve) => {
+        releaseFirstRead = resolve;
+      });
+      let firstReadStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        firstReadStarted = resolve;
+      });
+      nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => {
+        if (nativeHealthService.getCaloriesBurned.mock.calls.length === 1) {
+          firstReadStarted?.();
+          await firstRead;
+        }
+        return [{ type: 'total_calories', value: 220, date, source: provider }];
+      });
+      const service = new HealthAutoSyncService(nativeHealthService, platform);
+      const firstSync = service.syncConnectedHealthApps({ force: true });
+      await started;
+      mockPreferences.preferredHealthSource = 'new-source';
+      const sourceChangeSync = service.syncConnectedHealthApps({
+        force: true,
+        freshAfterInFlight: true,
+      });
+      releaseFirstRead?.();
+      await Promise.all([firstSync, sourceChangeSync]);
+
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+        dataOrigin: 'new-source',
+      });
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
+        INITIAL_HEALTH_SYNC_LOOKBACK_DAYS * 2
+      );
+    }
+  );
+
   it('uses the explicit all-sources default when no origin is selected', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null

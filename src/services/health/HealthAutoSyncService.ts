@@ -32,6 +32,7 @@ export interface HealthAutoSyncResult {
 
 export interface HealthAutoSyncOptions {
   force?: boolean;
+  freshAfterInFlight?: boolean;
   minimumIntervalMs?: number;
   onProgress?: (completedDays: number, totalDays: number) => void;
 }
@@ -93,7 +94,11 @@ export class HealthAutoSyncService {
       return { skipped: true, results: [] };
     }
 
-    if (syncInFlight) return syncInFlight;
+    if (syncInFlight) {
+      if (!options.freshAfterInFlight) return syncInFlight;
+      // A source change must read the newly saved origin after an older sync completes.
+      await syncInFlight;
+    }
 
     const sync = this.performSync(now, Boolean(options.force), status, options.onProgress);
     syncInFlight = sync;
