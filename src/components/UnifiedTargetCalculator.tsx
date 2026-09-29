@@ -26,6 +26,12 @@ interface Props {
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
   onOpenCalculator?: () => void;
   calculatorDisabled?: boolean;
+  onApplyBmr?: () => void;
+  bmrCalories?: number | null;
+  onApplyMacros?: () => void;
+  macroCalories?: number | null;
+  macroApplyDisabled?: boolean;
+  currentCalories?: number;
 }
 
 export function UnifiedTargetCalculator({
@@ -48,6 +54,12 @@ export function UnifiedTargetCalculator({
   finalMacros,
   onOpenCalculator,
   calculatorDisabled,
+  onApplyBmr,
+  bmrCalories,
+  onApplyMacros,
+  macroCalories,
+  macroApplyDisabled,
+  currentCalories,
 }: Props) {
   return (
     <View testID="unified-target-calculator">
@@ -65,6 +77,12 @@ export function UnifiedTargetCalculator({
         finalMacros={finalMacros}
         onOpenCalculator={onOpenCalculator}
         calculatorDisabled={calculatorDisabled}
+        onApplyBmr={onApplyBmr}
+        bmrCalories={bmrCalories}
+        onApplyMacros={onApplyMacros}
+        macroCalories={macroCalories}
+        macroApplyDisabled={macroApplyDisabled}
+        currentCalories={currentCalories}
       >
         <TargetAdjustments
           draft={draft}

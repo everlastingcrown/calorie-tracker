@@ -6,6 +6,7 @@ import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 
 const mockSave = jest.fn();
 const mockSetCalories = jest.fn();
+const mockSaveDraft = jest.fn();
 const mockState: unknown[] = [];
 let mockStateIndex = 0;
 const mockEditor = {
@@ -19,6 +20,7 @@ const mockEditor = {
   reset: jest.fn(),
   syncBodyWeight: jest.fn(),
   setCalories: mockSetCalories,
+  macroCalories: 2020,
 };
 const mockDraft = {
   metric: { weight: '', heightCm: '', heightFt: '', heightIn: '', weeklyRate: '' },
@@ -70,7 +72,7 @@ jest.mock('@/stores/userProfileStore', () => ({
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
   createEmptyCalorieTargetCalculatorDraft: () => mockDraft,
   useCalorieTargetCalculatorStore: (selector: (state: unknown) => unknown) =>
-    selector({ draft: mockDraft, loadDraft: jest.fn() }),
+    selector({ draft: mockDraft, loadDraft: jest.fn(), saveDraftNow: mockSaveDraft }),
 }));
 jest.mock('@/utils/saveUnifiedTarget', () => ({
   saveUnifiedTarget: (...args: unknown[]) => mockSave(...args),
@@ -80,6 +82,7 @@ interface TestProps {
   children?: React.ReactNode;
   editor?: unknown;
   onOpenCalculator?: () => void;
+  onApplyMacros?: () => void;
   onSave?: () => void;
   onApply?: (result: {
     bmr: number;
@@ -90,6 +93,7 @@ interface TestProps {
   }) => void;
   onDraftChange?: (draft: typeof mockDraft) => void;
   baseTargetOnly?: boolean;
+  saveInputsOnly?: boolean;
   visible?: boolean;
   finalCalories?: string | null;
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
@@ -121,6 +125,7 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
   beforeEach(() => {
     mockSave.mockClear();
     mockSetCalories.mockClear();
+    mockSaveDraft.mockClear();
     mockState.length = 0;
     mockStateIndex = 0;
   });
@@ -150,13 +155,14 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     expect(onSaved).toHaveBeenCalledWith(target);
   });
 
-  it('opens the base calculator and closes it when the result updates the daily input', () => {
+  it('saves BMR inputs without changing the daily target, then applies calories explicitly', () => {
     const surface = findComponent(renderSurface(), UnifiedTargetCalculator);
     surface?.props.onOpenCalculator?.();
 
     const opened = renderSurface();
     const calculator = findComponent(opened, CalorieTargetCalculator);
     expect(calculator?.props.baseTargetOnly).toBe(true);
+    expect(calculator?.props.saveInputsOnly).toBe(true);
     calculator?.props.onDraftChange?.({
       ...mockDraft,
       metric: { ...mockDraft.metric, weight: '80', heightCm: '180' },
@@ -171,8 +177,11 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
       direction: 'maintain',
     });
 
-    expect(mockSetCalories).toHaveBeenCalledWith('2713');
+    expect(mockSaveDraft).toHaveBeenCalledWith(expect.objectContaining({ age: '36' }));
+    expect(mockSetCalories).not.toHaveBeenCalled();
     const closed = renderSurface();
     expect(findComponent(closed, CalorieTargetCalculator)).toBeNull();
+    findComponent(closed, UnifiedTargetCalculator)?.props.onApplyMacros?.();
+    expect(mockSetCalories).toHaveBeenCalledWith('2020');
   });
 });

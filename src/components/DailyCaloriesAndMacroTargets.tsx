@@ -23,6 +23,8 @@ import { useUserProfileStore } from '@/stores/userProfileStore';
 import type { Target } from '@/types';
 import {
   CALORIE_TARGET_GUARDRAILS,
+  calculateSafeGoalTargetCalories,
+  inchesToCm,
   isCalorieTargetInRange,
   type TargetCalculatorResult,
 } from '@/utils/calorieTargets';
@@ -80,6 +82,7 @@ export function DailyCaloriesAndMacroTargets({
   const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
   const storedCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.draft);
   const loadCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
+  const saveCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.saveDraftNow);
   const [calculatorDraft, setCalculatorDraft] = useState<CalorieTargetCalculatorDraft>(
     createEmptyCalorieTargetCalculatorDraft
   );
@@ -108,6 +111,29 @@ export function DailyCaloriesAndMacroTargets({
   const baseCalories = Math.round(
     preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units)
   );
+  const bmrMeasurements = calculatorDraft[preferences.measurementSystem];
+  const bmrWeight = Number(bmrMeasurements.weight);
+  const bmrHeight =
+    preferences.measurementSystem === 'metric'
+      ? Number(bmrMeasurements.heightCm)
+      : inchesToCm(Number(bmrMeasurements.heightFt) * 12 + Number(bmrMeasurements.heightIn));
+  const bmrAge = Number(calculatorDraft.age);
+  const bmrResult =
+    bmrMeasurements.weight.trim() &&
+    calculatorDraft.age.trim() &&
+    bmrHeight > 0 &&
+    Number.isFinite(bmrWeight) &&
+    bmrWeight > 0
+      ? calculateSafeGoalTargetCalories({
+          weightKg: preferences.measurementSystem === 'metric' ? bmrWeight : poundsToKg(bmrWeight),
+          heightCm: bmrHeight,
+          age: bmrAge,
+          sex: calculatorDraft.sex,
+          activity: 'none',
+          goal: 'maintain',
+          rateKgPerWeek: 0,
+        }).result
+      : null;
   const weeklyRateInput = calculatorDraft[preferences.measurementSystem].weeklyRate;
   const parsedWeeklyRate = Number(weeklyRateInput);
   const weeklyRateKg =
@@ -329,13 +355,23 @@ export function DailyCaloriesAndMacroTargets({
     setCalculatorVisible(true);
   }
 
-  function applyCalculatorResult(result: TargetCalculatorResult) {
+  function saveCalculatorInputs() {
     setCalculatorDraft(popupDraft);
-    setCalculatedResult(result);
-    // The daily input holds the base target; activity and goal adjustments are applied below.
+    setCalculatedResult(null);
+    saveCalculatorDraft(popupDraft);
     if (popupDraft.metric.weight.trim()) editor.syncBodyWeight(popupDraft.metric.weight);
-    editor.setCalories(formatEnergyInputValue(result.tdee, preferences.units));
     setCalculatorVisible(false);
+  }
+
+  function applyBmr() {
+    if (!bmrResult) return;
+    setCalculatedResult(bmrResult);
+    editor.setCalories(formatEnergyInputValue(bmrResult.tdee, preferences.units));
+  }
+
+  function applyMacros() {
+    if (editor.macroCalories == null) return;
+    editor.setCalories(formatEnergyInputValue(editor.macroCalories, preferences.units));
   }
 
   const draftTarget = targetFromEditor(false);
@@ -376,7 +412,24 @@ export function DailyCaloriesAndMacroTargets({
             }
           }}
           onOpenCalculator={openCalculator}
-          calculatorDisabled={false}
+          onApplyBmr={applyBmr}
+          bmrCalories={bmrResult?.tdee ?? null}
+          onApplyMacros={applyMacros}
+          macroCalories={editor.macroCalories}
+          macroApplyDisabled={
+            editor.macroCalories == null ||
+            !isCalorieTargetInRange(
+              finalTargetCalories(
+                editor.macroCalories,
+                calculatorDraft.activity,
+                calculatorDraft.goal,
+                weeklyRateKg
+              ).calories
+            ) ||
+            (editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages))
+          }
+          currentCalories={baseCalories}
+          calculatorDisabled={!bmrResult}
           onSave={handleSaveTarget}
           onReset={handleReset}
           saveDisabled={saveDisabled}
@@ -390,7 +443,11 @@ export function DailyCaloriesAndMacroTargets({
           calorieValidationMessage={targetValidationMessage}
           macroValidationMessage={macroValidationMessage}
           macroWarningMessage={bodyweightAdjustment?.warning}
-          finalCalories={draftTarget ? formatEnergy(draftTarget.calories, preferences.units) : null}
+          finalCalories={
+            editor.calories.trim() && Number.isFinite(parsedTargetCalories)
+              ? formatEnergy(parsedTargetCalories, preferences.units)
+              : '—'
+          }
           finalMacros={draftTarget ? finalMacroGrams(draftTarget) : null}
         />
         {targetSaveMessage ? (
@@ -443,9 +500,10 @@ export function DailyCaloriesAndMacroTargets({
                   embedded
                   showCalculateButton
                   baseTargetOnly
+                  saveInputsOnly
                   draft={popupDraft}
                   onDraftChange={setPopupDraft}
-                  onApply={applyCalculatorResult}
+                  onApply={saveCalculatorInputs}
                 />
               </ScrollView>
             ) : null}
