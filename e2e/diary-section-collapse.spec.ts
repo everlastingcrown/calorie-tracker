@@ -81,6 +81,7 @@ test.describe('Diary section collapsing', () => {
     const exercise = page.getByTestId('exercise-section');
     await expect(breakfast.getByText('Collapse Test Oats')).toBeVisible();
     await expect(exercise.getByText('Collapse Test Walk')).toBeVisible();
+    await expect(exercise.getByRole('button', { name: 'Add exercise' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Collapse Breakfast' }).click();
     await expect(breakfast.getByText('Collapse Test Oats')).toHaveCount(0);
@@ -99,6 +100,10 @@ test.describe('Diary section collapsing', () => {
     await expect(exercise.getByText('Collapse Test Walk')).toHaveCount(0);
     await expect(exercise.getByText('1 item')).toBeVisible();
     await expect(exercise.getByText('+120 kcal')).toBeVisible();
+    await exercise.getByRole('button', { name: 'Add exercise' }).click();
+    await expect(page.getByText('Log calorie burn without a fitness device')).toBeVisible();
+    await page.getByText('Cancel', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Expand Exercise' })).toBeVisible();
 
     await page.reload();
 
