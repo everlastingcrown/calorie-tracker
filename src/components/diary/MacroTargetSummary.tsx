@@ -13,8 +13,13 @@ interface MacroTargetSummaryProps {
 
 export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps) {
   const targetMode = target?.macroTargetMode ?? 'grams';
-  const isPercentageTarget = targetMode === 'percentage';
   const finalMacros = finalMacroGrams(target);
+  const hasAnyTarget = MACRO_CONFIG.some((macro) => {
+    const value =
+      targetMode === 'percentage' ? target?.[macro.targetPercentageKey] : finalMacros[macro.key];
+    return value != null && value > 0;
+  });
+  const isPercentageTarget = targetMode === 'percentage' && hasAnyTarget;
 
   return (
     <View className="flex-row" testID="diary-macro-target-summary">
@@ -22,19 +27,18 @@ export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps)
         const currentValue = isPercentageTarget
           ? summary.percentages[macro.key]
           : summary.totals[macro.key];
-        const targetValue = isPercentageTarget
-          ? (target?.[macro.targetPercentageKey] ?? null)
-          : finalMacros[macro.key];
+        const targetValue =
+          targetMode === 'percentage'
+            ? (target?.[macro.targetPercentageKey] ?? null)
+            : finalMacros[macro.key];
         const hasTarget = targetValue !== null && targetValue > 0;
         const unit = isPercentageTarget ? '%' : 'g';
         const currentLabel = isPercentageTarget
           ? `${formatMacroValue(currentValue)} percent current`
           : `${formatMacroValue(currentValue)} grams current`;
         const targetLabel = hasTarget
-          ? isPercentageTarget
-            ? `${formatMacroValue(targetValue)} percent target`
-            : `${formatMacroValue(targetValue)} grams target`
-          : 'target not configured';
+          ? `, ${formatMacroValue(targetValue)} ${isPercentageTarget ? 'percent' : 'grams'} target`
+          : '';
         const progress = hasTarget ? Math.min(currentValue / targetValue, 1) : 0;
 
         return (
@@ -43,7 +47,7 @@ export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps)
             className="flex-1 px-1"
             accessible
             accessibilityRole={hasTarget ? 'progressbar' : undefined}
-            accessibilityLabel={`${macro.label}, ${currentLabel}, ${targetLabel}`}
+            accessibilityLabel={`${macro.label}, ${currentLabel}${targetLabel}`}
             accessibilityValue={
               hasTarget
                 ? {
@@ -68,18 +72,21 @@ export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps)
               className="text-sm font-semibold text-gray-900 dark:text-gray-50"
               numberOfLines={1}
             >
-              {formatMacroValue(currentValue)} / {hasTarget ? formatMacroValue(targetValue) : '—'}
+              {formatMacroValue(currentValue)}
+              {hasTarget ? ` / ${formatMacroValue(targetValue)}` : ''}
               {unit}
             </Text>
-            <View className="h-1 mt-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-              {hasTarget && progress > 0 && (
-                <View
-                  className={`h-full ${macro.bg}`}
-                  style={{ width: `${progress * 100}%` }}
-                  testID={`diary-macro-${macro.key}-progress`}
-                />
-              )}
-            </View>
+            {hasTarget && (
+              <View className="h-1 mt-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                {progress > 0 && (
+                  <View
+                    className={`h-full ${macro.bg}`}
+                    style={{ width: `${progress * 100}%` }}
+                    testID={`diary-macro-${macro.key}-progress`}
+                  />
+                )}
+              </View>
+            )}
           </View>
         );
       })}
