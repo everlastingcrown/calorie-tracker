@@ -33,8 +33,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleRestart = () => {
-    this.setState({ hasError: false });
     (this.props.restartApp ?? restartApp)();
+    this.setState({ hasError: false });
   };
 
   render() {

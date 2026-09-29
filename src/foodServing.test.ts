@@ -407,6 +407,33 @@ describe('serving display helpers', () => {
     ).toBe('2 tranches');
   });
 
+  it('formats older branded and generic diary entries without Intl.PluralRules', () => {
+    const pluralRules = Intl.PluralRules;
+    Object.defineProperty(Intl, 'PluralRules', { configurable: true, value: undefined });
+    try {
+      expect(
+        formatServingAmount({
+          servingQuantity: 1,
+          servingUnit: 'serving',
+          quantityG: 45,
+          food: { servingDescription: '1 bar (45 g)' },
+          locale: 'en',
+        })
+      ).toBe('1 bar (45 g)');
+      expect(
+        formatServingAmount({
+          servingQuantity: 1.5,
+          servingUnit: 'cup',
+          quantityG: 135,
+          food: { servingDescription: '1 cup (90 g)' },
+          locale: 'en',
+        })
+      ).toBe('1.5 cups');
+    } finally {
+      Object.defineProperty(Intl, 'PluralRules', { configurable: true, value: pluralRules });
+    }
+  });
+
   it('falls back to grams for existing diary entries', () => {
     expect(formatServingAmount({ quantityG: 85 })).toBe('85g');
   });

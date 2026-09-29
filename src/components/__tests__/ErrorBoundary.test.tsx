@@ -66,4 +66,19 @@ describe('ErrorBoundary', () => {
     expect(boundary.state.hasError).toBe(false);
     expect(restartApp).toHaveBeenCalledTimes(1);
   });
+
+  it('runs recovery before rendering children again', () => {
+    const boundary = new ErrorBoundary({
+      children: <Text>Diary</Text>,
+      restartApp: () => expect(boundary.state.hasError).toBe(true),
+    });
+    boundary.state = { hasError: true };
+    boundary.setState = jest.fn((nextState: { hasError: boolean }) => {
+      boundary.state = nextState;
+    });
+
+    boundary.handleRestart();
+
+    expect(boundary.state.hasError).toBe(false);
+  });
 });

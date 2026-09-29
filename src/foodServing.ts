@@ -516,7 +516,9 @@ function diaryLocale(locale?: string): string {
 
 function diaryUnitLabel(unit: DiaryUnitName, quantity: number, locale: string): string {
   const names = locale.toLowerCase().startsWith('fr') ? diaryUnitNames.fr : diaryUnitNames.en;
-  return names[unit][new Intl.PluralRules(locale).select(quantity) === 'one' ? 0 : 1];
+  // Hermes does not expose Intl.PluralRules on native builds.
+  const singular = names === diaryUnitNames.fr ? quantity >= 0 && quantity < 2 : quantity === 1;
+  return names[unit][singular ? 0 : 1];
 }
 
 export function formatServingAmount({
