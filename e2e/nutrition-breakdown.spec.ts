@@ -25,6 +25,28 @@ async function addFoodWithoutMacros(page: import('@playwright/test').Page) {
 }
 
 test.describe('Nutrition breakdown', () => {
+  test('shows current macros without goals or progress tracks in both themes', async ({ page }) => {
+    await addMacroFood(page);
+
+    for (const theme of ['light', 'dark']) {
+      if (theme === 'dark') {
+        await page.goto('/settings/display');
+        await page.getByRole('button', { name: /use dark theme/i }).click();
+        await page.goto('/');
+      }
+      await page.getByRole('button', { name: /show macros diary summary/i }).click();
+
+      const macros = page.getByTestId('diary-macro-target-summary');
+      await expect(macros).toBeVisible();
+      await expect(page.getByTestId('diary-macro-protein')).toContainText('20g');
+      await expect(page.getByTestId('diary-macro-carbs')).toContainText('30g');
+      await expect(page.getByTestId('diary-macro-fat')).toContainText('10g');
+      await expect(macros.getByText(/\/|—/)).toHaveCount(0);
+      await expect(macros.getByRole('progressbar')).toHaveCount(0);
+      await expect(macros.locator('.rounded-full.overflow-hidden')).toHaveCount(0);
+    }
+  });
+
   test('shows zero consumed against macro targets when no food is logged', async ({ page }) => {
     await page.goto('/');
 

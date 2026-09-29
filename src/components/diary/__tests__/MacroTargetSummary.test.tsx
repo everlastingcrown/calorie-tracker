@@ -38,7 +38,9 @@ function snapshotRows(target: Target | null) {
   const widget = MacroTargetSummary({ summary, target });
   return (widget.props.children as TestElement[]).map((row) => {
     const [, value, progressTrack] = row.props.children as TestElement[];
-    const progressFill = progressTrack.props.children as TestElement | false;
+    const progressFill = progressTrack
+      ? (progressTrack.props.children as TestElement | false)
+      : false;
 
     return {
       testID: row.props.testID,
@@ -47,6 +49,7 @@ function snapshotRows(target: Target | null) {
       accessibilityValue: row.props.accessibilityValue,
       value: (value.props.children as (string | number)[]).join(''),
       progressWidth: progressFill ? progressFill.props.style?.width : null,
+      hasProgressTrack: Boolean(progressTrack),
     };
   });
 }
@@ -63,6 +66,7 @@ describe('MacroTargetSummary', () => {
             "min": 0,
             "now": 20,
           },
+          "hasProgressTrack": true,
           "progressWidth": "20%",
           "testID": "diary-macro-protein",
           "value": "20 / 100g",
@@ -75,6 +79,7 @@ describe('MacroTargetSummary', () => {
             "min": 0,
             "now": 30,
           },
+          "hasProgressTrack": true,
           "progressWidth": "20%",
           "testID": "diary-macro-carbs",
           "value": "30 / 150g",
@@ -87,6 +92,7 @@ describe('MacroTargetSummary', () => {
             "min": 0,
             "now": 10,
           },
+          "hasProgressTrack": true,
           "progressWidth": "20%",
           "testID": "diary-macro-fat",
           "value": "10 / 50g",
@@ -123,39 +129,72 @@ describe('MacroTargetSummary', () => {
     ]);
   });
 
-  it('shows an em dash without progress semantics when targets are not configured', () => {
+  it('shows only current grams when no targets are configured', () => {
     expect(
       snapshotRows(null).map(
-        ({ accessibilityLabel, accessibilityRole, accessibilityValue, progressWidth, value }) => ({
+        ({
           accessibilityLabel,
           accessibilityRole,
           accessibilityValue,
-          progressWidth,
+          hasProgressTrack,
+          value,
+        }) => ({
+          accessibilityLabel,
+          accessibilityRole,
+          accessibilityValue,
+          hasProgressTrack,
           value,
         })
       )
     ).toEqual([
       {
-        accessibilityLabel: 'Protein, 20 grams current, target not configured',
+        accessibilityLabel: 'Protein, 20 grams current',
         accessibilityRole: undefined,
         accessibilityValue: undefined,
-        progressWidth: null,
-        value: '20 / —g',
+        hasProgressTrack: false,
+        value: '20g',
       },
       {
-        accessibilityLabel: 'Carbs, 30 grams current, target not configured',
+        accessibilityLabel: 'Carbs, 30 grams current',
         accessibilityRole: undefined,
         accessibilityValue: undefined,
-        progressWidth: null,
-        value: '30 / —g',
+        hasProgressTrack: false,
+        value: '30g',
       },
       {
-        accessibilityLabel: 'Fat, 10 grams current, target not configured',
+        accessibilityLabel: 'Fat, 10 grams current',
         accessibilityRole: undefined,
         accessibilityValue: undefined,
-        progressWidth: null,
-        value: '10 / —g',
+        hasProgressTrack: false,
+        value: '10g',
       },
+    ]);
+  });
+
+  it('hides only the rows without goals when some gram targets are set', () => {
+    expect(snapshotRows({ ...gramTarget, carbsG: null, fatG: null })).toMatchObject([
+      { value: '20 / 100g', hasProgressTrack: true, progressWidth: '20%' },
+      { value: '30g', hasProgressTrack: false, progressWidth: null },
+      { value: '10g', hasProgressTrack: false, progressWidth: null },
+    ]);
+  });
+
+  it('shows current grams when percentage mode has no configured goals', () => {
+    expect(
+      snapshotRows({
+        ...gramTarget,
+        macroTargetMode: 'percentage',
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        proteinPercent: null,
+        carbsPercent: null,
+        fatPercent: null,
+      }).map(({ value, hasProgressTrack }) => ({ value, hasProgressTrack }))
+    ).toEqual([
+      { value: '20g', hasProgressTrack: false },
+      { value: '30g', hasProgressTrack: false },
+      { value: '10g', hasProgressTrack: false },
     ]);
   });
 });
