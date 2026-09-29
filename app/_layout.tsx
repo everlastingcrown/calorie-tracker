@@ -19,6 +19,9 @@ import { useThemePreferenceSync } from '@/hooks/useThemePreferenceSync';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useFoodLongPressHintStore } from '@/stores/foodLongPressHintStore';
+import { useDiaryStore } from '@/stores/diaryStore';
+import { useBurnStore } from '@/stores/burnStore';
+import { localDateString } from '@/utils/date';
 import {
   parseWidgetDeepLink,
   resolveInitialWidgetDeepLink,
@@ -36,6 +39,12 @@ if (typeof document === 'undefined') {
 }
 
 export default function RootLayout() {
+  const recoverApp = React.useCallback(() => {
+    const today = localDateString();
+    useDiaryStore.getState().loadEntriesForDate(today);
+    useBurnStore.getState().loadEntriesForDate(today);
+    router.replace('/(tabs)');
+  }, []);
   const { isDark, resolvedTheme, themePreference } = useResolvedTheme();
   useThemePreferenceSync(themePreference);
   const pathname = usePathname();
@@ -163,7 +172,7 @@ export default function RootLayout() {
 
   if (!onboardingHydrated) {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary restartApp={recoverApp}>
         <View
           style={{
             flex: 1,
@@ -193,7 +202,7 @@ export default function RootLayout() {
 
   if (initialWidgetLink === 'pending') {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary restartApp={recoverApp}>
         <View
           style={{
             flex: 1,
@@ -210,7 +219,7 @@ export default function RootLayout() {
   }
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary restartApp={recoverApp}>
       <View style={{ flex: 1, backgroundColor }}>
         <FoodDatabaseUpdateBanner
           updates={foodDatabaseUpdates}

@@ -1,6 +1,99 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Serving units', () => {
+  test('opens and edits previous days with 1.22.0 branded and generic entries', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const dateDaysAgo = (days: number) => {
+        const date = new Date();
+        date.setDate(date.getDate() - days);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      };
+      const createdAt = '2026-09-01T08:00:00.000Z';
+      window.localStorage.setItem(
+        'calorie-tracker:foods',
+        JSON.stringify([
+          {
+            id: '4088700110706',
+            name: 'Nut Butter Hillcrest',
+            caloriesPer100g: 450,
+            proteinPer100g: 15,
+            carbsPer100g: 45,
+            fatPer100g: 20,
+            servingSizeG: 40,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            servingDescription: '1 bar (40 g)',
+            barcode: '4088700110706',
+            source: 'openfoodfacts',
+            createdAt,
+          },
+          {
+            id: 'legacy-rolled-oats',
+            name: 'Oats, rolled, uncooked',
+            caloriesPer100g: 380,
+            proteinPer100g: 13,
+            carbsPer100g: 68,
+            fatPer100g: 7,
+            servingSizeG: 90,
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            barcode: null,
+            source: 'usda',
+            createdAt,
+          },
+        ])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:diary-entries',
+        JSON.stringify([
+          {
+            id: 'legacy-nut-butter-entry',
+            foodId: '4088700110706',
+            date: dateDaysAgo(1),
+            mealType: 'snack',
+            quantityG: 40,
+            servingQuantity: 1,
+            servingUnit: 'serving',
+            createdAt,
+          },
+          {
+            id: 'legacy-oats-entry',
+            foodId: 'legacy-rolled-oats',
+            date: dateDaysAgo(2),
+            mealType: 'breakfast',
+            quantityG: 90,
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            createdAt,
+          },
+        ])
+      );
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /previous day/i }).click();
+    await expect(
+      page.getByRole('button', { name: /edit nut butter hillcrest diary entry/i })
+    ).toBeVisible();
+    await expect(page.getByText(/^1 bar \(40 g\) ·/)).toBeVisible();
+    await page.getByRole('button', { name: /edit nut butter hillcrest diary entry/i }).click();
+    await page.getByRole('textbox', { name: /edit food quantity/i }).fill('2');
+    await page.getByRole('button', { name: /save diary entry changes/i }).click();
+    await expect(page.getByText(/^2 bars \(80 g\) ·/)).toBeVisible();
+
+    await page.getByRole('button', { name: /previous day/i }).click();
+    await expect(
+      page.getByRole('button', { name: /edit oats, rolled, uncooked diary entry/i })
+    ).toBeVisible();
+    await expect(page.getByText(/^1 cup ·/)).toBeVisible();
+    await page.getByRole('button', { name: /edit oats, rolled, uncooked diary entry/i }).click();
+    await page.getByRole('textbox', { name: /edit food quantity/i }).fill('2');
+    await page.getByRole('button', { name: /save diary entry changes/i }).click();
+    await expect(page.getByText(/^2 cups ·/)).toBeVisible();
+  });
+
   test('explains by-weight and high, medium, and low serving quality', async ({ page }) => {
     await page.goto('/');
     await page
