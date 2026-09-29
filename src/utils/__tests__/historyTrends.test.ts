@@ -8,6 +8,9 @@ import {
   getHistoryDateRangeFromDates,
   getHistoryDayConsumedCalories,
   getHistoryTrendDateRange,
+  getMonthlyTrendDates,
+  aggregateMonthlyTrend,
+  monthOffset,
   getMonthDateRange,
   getExerciseAdjustedTargets,
   getWeekDateRange,
@@ -91,10 +94,44 @@ describe('historyTrends', () => {
     ]);
   });
 
-  it('uses the weekly summary dates for the weekly trend range', () => {
+  it('uses the selected calendar month for the monthly summary range', () => {
     const week = getWeekDateRange('2026-04-08');
     expect(getHistoryTrendDateRange('week', '2026-04-08', week)).toEqual(week);
-    expect(getHistoryTrendDateRange('month', '2026-04-08', week)).toHaveLength(30);
+    expect(getHistoryTrendDateRange('month', '2026-02-08', week)).toEqual(
+      getMonthDateRange('2026-02-08')
+    );
+    expect(monthOffset('2026-01-31', 1)).toBe('2026-02-01');
+    const trendDates = getMonthlyTrendDates('2026-02-08', 2);
+    expect(trendDates[0]).toBe('2026-01-01');
+    expect(trendDates[trendDates.length - 1]).toBe('2026-02-28');
+  });
+
+  it('aggregates one average intake and adjusted target per calendar month', () => {
+    expect(
+      aggregateMonthlyTrend(
+        [
+          { date: '2026-01-31', calories: 500, hasFoodEntries: true },
+          { date: '2026-02-01', calories: 300, hasFoodEntries: true },
+          { date: '2026-02-02', calories: 0, hasFoodEntries: false },
+          { date: '2026-02-03', calories: 700, hasFoodEntries: true },
+        ],
+        [
+          { date: '2026-01-31', calories: 1000 },
+          { date: '2026-02-01', calories: 1200 },
+          { date: '2026-02-02', calories: 1600 },
+          { date: '2026-02-03', calories: 1400 },
+        ]
+      )
+    ).toEqual({
+      totals: [
+        { date: '2026-01-01', calories: 500, hasFoodEntries: true },
+        { date: '2026-02-01', calories: 500, hasFoodEntries: true },
+      ],
+      targets: [
+        { date: '2026-01-01', calories: 1000 },
+        { date: '2026-02-01', calories: 1400 },
+      ],
+    });
   });
 
   it('builds the full history date range from earliest entry through today', () => {

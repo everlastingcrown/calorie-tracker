@@ -612,6 +612,12 @@ test.describe('Settings preferences', () => {
       'background-color',
       'rgb(31, 41, 55)'
     );
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    await expect(page.getByTestId('month-nutrition-card')).toHaveCSS(
+      'background-color',
+      'rgb(31, 41, 55)'
+    );
+    await expect(page.getByTestId('history-selected-month-label')).toBeVisible();
 
     await page.reload();
     await page
