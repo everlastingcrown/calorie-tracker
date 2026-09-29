@@ -47,7 +47,8 @@ test.describe('History trend chart', () => {
 
     await expect.poll(targetLevels).toEqual([2000, 2000, 2400, 2000, 2000, 2200, 2200]);
     await page.getByRole('button', { name: 'Month', exact: true }).click();
-    await expect.poll(targetLevels).toEqual([2000, 2000, 2400, 2000, 2000, 2200, 2200]);
+    await expect(page.locator('[data-testid^="history-trend-dot-"]')).toHaveCount(6);
+    await expect.poll(targetLevels).toEqual([2167]);
   });
 
   test('renders measured connector lines between logged days', async ({ page }) => {

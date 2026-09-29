@@ -1,0 +1,26 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Get started'
+    commands:
+      - tapOn: 'Get started'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Skip branded database download'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Accept and start tracking'
+- tapOn: 'History'
+- scrollUntilVisible:
+    element: 'Month'
+    direction: DOWN
+- tapOn: 'Month'
+- assertVisible: 'Selected month'
+- assertVisible: 'Monthly nutrition'
+- tapOn: 'Previous monthly nutrition summary'
+- assertVisible: 'Monthly nutrition'
+- tapOn: 'Week'
+- assertVisible: 'Selected week'
+- assertVisible: 'Weekly nutrition'

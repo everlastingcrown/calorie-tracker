@@ -68,10 +68,56 @@ export function getDateRange(endDate: string, days: number): string[] {
 
 export function getHistoryTrendDateRange(
   period: 'week' | 'month',
-  today: string,
+  monthAnchor: string,
   weeklySummaryDates: string[]
 ): string[] {
-  return period === 'week' ? weeklySummaryDates : getDateRange(today, 30);
+  return period === 'week' ? weeklySummaryDates : getMonthDateRange(monthAnchor);
+}
+
+export function monthOffset(anchorDate: string, months: number): string {
+  const anchor = parseLocalDate(anchorDate);
+  return formatLocalDate(new Date(anchor.getFullYear(), anchor.getMonth() + months, 1));
+}
+
+export function getMonthlyTrendDates(anchorDate: string, months = 6): string[] {
+  return Array.from({ length: months }, (_, index) =>
+    getMonthDateRange(monthOffset(anchorDate, index - months + 1))
+  ).flat();
+}
+
+export function aggregateMonthlyTrend(
+  days: DailyCalorieTotal[],
+  targets: DailyCalorieTarget[]
+): { totals: DailyCalorieTotal[]; targets: DailyCalorieTarget[] } {
+  const months = new Map<
+    string,
+    { calories: number; loggedDays: number; target: number; targetDays: number }
+  >();
+  const targetByDate = new Map(targets.map((target) => [target.date, target.calories]));
+  for (const day of days) {
+    const month = `${day.date.slice(0, 7)}-01`;
+    const aggregate = months.get(month) ?? { calories: 0, loggedDays: 0, target: 0, targetDays: 0 };
+    if (day.hasFoodEntries) {
+      aggregate.calories += getHistoryDayConsumedCalories(day);
+      aggregate.loggedDays++;
+    }
+    const target = targetByDate.get(day.date);
+    if (target !== undefined) {
+      aggregate.target += target;
+      aggregate.targetDays++;
+    }
+    months.set(month, aggregate);
+  }
+  return {
+    totals: [...months].map(([date, month]) => ({
+      date,
+      calories: month.loggedDays ? Math.round(month.calories / month.loggedDays) : 0,
+      hasFoodEntries: month.loggedDays > 0,
+    })),
+    targets: [...months].flatMap(([date, month]) =>
+      month.targetDays ? [{ date, calories: Math.round(month.target / month.targetDays) }] : []
+    ),
+  };
 }
 
 export function getWeekDateRange(anchorDate: string): string[] {
