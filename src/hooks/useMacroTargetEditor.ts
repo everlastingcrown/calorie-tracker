@@ -63,14 +63,8 @@ export function useMacroTargetEditor(
     setMacroLocks((current) => ({ ...current, [field]: !current[field] }));
   }
 
-  function setBodyweightResult(nextMacros: MacroInputs, nextProfile: MacroProfile) {
+  function setBodyweightResult(nextMacros: MacroInputs) {
     setMacros(nextMacros);
-    if (nextProfile === 'none') return;
-    const nextCalories = fromKcalInput(
-      String(Math.round(Number(caloriesFromMacroGrams(nextMacros)) * derivedCalorieMultiplier))
-    );
-    setCaloriesState(nextCalories);
-    onCaloriesChange?.(nextCalories);
   }
 
   function setCalories(value: string) {
@@ -115,7 +109,7 @@ export function useMacroTargetEditor(
     if (approach === 'bodyweight') {
       const inputs = bodyweightInputsForProfile(value);
       setBodyweightMacros(inputs);
-      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, value, inputs), value);
+      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, value, inputs));
     } else if (approach === 'percentage') {
       const split = MACRO_PROFILE_SPLITS[value];
       const inputs = {
@@ -144,7 +138,7 @@ export function useMacroTargetEditor(
       const next = { ...inputs, [field]: value };
       setBodyweightMacros(next);
       setProfileState('custom');
-      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, 'custom', next), 'custom');
+      setBodyweightResult(macroGramsFromBodyweight(bodyWeight, 'custom', next));
       return;
     }
     if (approach === 'percentage') {
@@ -157,11 +151,6 @@ export function useMacroTargetEditor(
     const next = { ...macros, [field]: value };
     setMacros(next);
     setProfileState('custom');
-    const nextCalories = fromKcalInput(
-      String(Math.round(Number(caloriesFromMacroGrams(next)) * derivedCalorieMultiplier))
-    );
-    setCaloriesState(nextCalories);
-    onCaloriesChange?.(nextCalories);
   }
 
   function setApproach(value: MacroApproach) {
@@ -176,7 +165,7 @@ export function useMacroTargetEditor(
           : bodyweightInputsForProfile(profile);
       if (inputs) {
         setBodyweightMacros(inputs);
-        setBodyweightResult(macroGramsFromBodyweight(bodyWeight, profile, inputs), profile);
+        setBodyweightResult(macroGramsFromBodyweight(bodyWeight, profile, inputs));
       }
     } else if (value === 'percentage') {
       const split =
@@ -206,7 +195,7 @@ export function useMacroTargetEditor(
           : bodyweightMacros;
       if (inputs) {
         setBodyweightMacros(inputs);
-        setBodyweightResult(macroGramsFromBodyweight(value, profile, inputs), profile);
+        setBodyweightResult(macroGramsFromBodyweight(value, profile, inputs));
       }
     }
   }
@@ -251,6 +240,7 @@ export function useMacroTargetEditor(
     approach,
     bodyWeight,
     macros,
+    macroCalories: approach === 'none' ? null : Number(caloriesFromMacroGrams(macros)) || null,
     macroLocks,
     toggleMacroLock,
     bodyweightMacros,

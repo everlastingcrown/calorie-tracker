@@ -20,6 +20,7 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Activity level dropdown'
 - assertVisible: 'Goals dropdown'
 - assertVisible: 'Open target calorie calculator'
+- assertVisible: 'Apply BMR: configure body measurements'
 - tapOn: 'Activity level dropdown'
 - assertVisible: 'Calculator activity None'
 - tapOn: 'Calculator activity None'
@@ -28,6 +29,10 @@ appId: com.github.everlastingcrown.calorietracker
     element: 'Calculator age input'
     direction: DOWN
 - assertVisible: 'Calculator age input'
+- scrollUntilVisible:
+    element: 'Save BMR inputs'
+    direction: DOWN
+- assertVisible: 'Save BMR inputs'
 - tapOn: 'Close target calorie calculator'
 - tapOn: 'Macro approach dropdown'
 - tapOn: 'Use Bodyweight macro approach'

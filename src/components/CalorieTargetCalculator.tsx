@@ -73,6 +73,7 @@ interface CalorieTargetCalculatorProps {
   embedded?: boolean;
   showCalculateButton?: boolean;
   baseTargetOnly?: boolean;
+  saveInputsOnly?: boolean;
 }
 
 function parsePositiveNumber(value: string): number | null {
@@ -89,6 +90,7 @@ export function CalorieTargetCalculator({
   embedded = false,
   showCalculateButton = false,
   baseTargetOnly = false,
+  saveInputsOnly = false,
 }: CalorieTargetCalculatorProps) {
   const { isDark } = useResolvedTheme();
   const preferences = usePreferencesStore((state) => state.preferences);
@@ -559,12 +561,14 @@ export function CalorieTargetCalculator({
           onPress={calculate}
           className="bg-emerald-500 rounded-xl px-4 py-3"
           accessibilityRole="button"
-          accessibilityLabel="Calculate target calories"
+          accessibilityLabel={saveInputsOnly ? 'Save BMR inputs' : 'Calculate target calories'}
         >
-          <Text className="text-white font-semibold text-center">Calculate</Text>
+          <Text className="text-white font-semibold text-center">
+            {saveInputsOnly ? 'Save' : 'Calculate'}
+          </Text>
         </Pressable>
       ) : null}
-      {result ? (
+      {result && !saveInputsOnly ? (
         <View className="mt-3 rounded-xl border px-3 py-3" style={inputStyle}>
           <Text className="text-sm font-semibold mb-1" style={{ color: inputStyle.color }}>
             Estimated daily target: {formatEnergy(result.targetCalories, preferences.units)}/day

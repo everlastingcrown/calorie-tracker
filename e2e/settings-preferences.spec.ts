@@ -385,6 +385,8 @@ test.describe('Settings preferences', () => {
     await proteinInput.fill('150');
     await carbsInput.fill('225');
     await fatInput.fill('70');
+    await expect(calorieInput).toHaveValue('2000');
+    await page.getByRole('button', { name: 'Apply macros: 2130 kcal' }).click();
     await expect(calorieInput).toHaveValue('2130');
     await saveButton.click();
 
@@ -439,8 +441,9 @@ test.describe('Settings preferences', () => {
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
-      '2400'
+      '2000'
     );
+    await page.getByRole('button', { name: 'Apply macros: 2400 kcal' }).click();
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2.225');
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('3.125');
     await page.getByRole('textbox', { name: /fat target input/i }).fill('0.875');
@@ -459,6 +462,10 @@ test.describe('Settings preferences', () => {
     await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
     await page.getByRole('button', { name: 'Use Keto macro profile' }).click();
 
+    await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
+      '2400'
+    );
+    await page.getByRole('button', { name: 'Apply macros: 2020 kcal' }).click();
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '2020'
     );

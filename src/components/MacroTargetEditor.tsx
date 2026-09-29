@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
+import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 
 interface Props {
   children?: ReactNode;
@@ -19,6 +20,12 @@ interface Props {
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
   onOpenCalculator?: () => void;
   calculatorDisabled?: boolean;
+  onApplyBmr?: () => void;
+  bmrCalories?: number | null;
+  onApplyMacros?: () => void;
+  macroCalories?: number | null;
+  macroApplyDisabled?: boolean;
+  currentCalories?: number;
 }
 
 const APPROACH_OPTIONS = [
@@ -43,7 +50,14 @@ export function MacroTargetEditor({
   finalMacros,
   onOpenCalculator,
   calculatorDisabled = false,
+  onApplyBmr,
+  bmrCalories,
+  onApplyMacros,
+  macroCalories,
+  macroApplyDisabled,
+  currentCalories,
 }: Props) {
+  const units = usePreferencesStore((state) => state.preferences.units);
   const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
   const [showBodyweightInfo, setShowBodyweightInfo] = useState(false);
   const macros =
@@ -79,20 +93,62 @@ export function MacroTargetEditor({
           </View>
         ) : null}
       </View>
-      {onOpenCalculator ? (
+      {onApplyMacros && macroCalories != null ? (
         <Pressable
-          onPress={onOpenCalculator}
-          disabled={isCalculatorDisabled}
+          onPress={onApplyMacros}
+          disabled={macroApplyDisabled || macroCalories === currentCalories}
           className="mt-2 self-start rounded-xl border px-3 py-2"
-          style={{ borderColor: inputStyle.borderColor, opacity: isCalculatorDisabled ? 0.5 : 1 }}
+          style={{
+            borderColor: inputStyle.borderColor,
+            opacity: macroApplyDisabled || macroCalories === currentCalories ? 0.5 : 1,
+          }}
           accessibilityRole="button"
-          accessibilityLabel="Open target calorie calculator"
-          accessibilityState={{ disabled: isCalculatorDisabled }}
+          accessibilityLabel={`Apply macros: ${formatEnergy(macroCalories, units)}`}
+          accessibilityState={{ disabled: macroApplyDisabled || macroCalories === currentCalories }}
         >
           <Text className="font-semibold" style={{ color: inputStyle.color }}>
-            Calculate
+            Apply macros: {formatEnergy(macroCalories, units)}
           </Text>
         </Pressable>
+      ) : null}
+      {onOpenCalculator ? (
+        <View className="mt-2 flex-row flex-wrap items-center gap-2">
+          {onApplyBmr ? (
+            <Pressable
+              onPress={onApplyBmr}
+              disabled={isCalculatorDisabled}
+              className="rounded-xl border px-3 py-2"
+              style={{
+                borderColor: inputStyle.borderColor,
+                opacity: isCalculatorDisabled ? 0.5 : 1,
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                bmrCalories == null
+                  ? 'Apply BMR: configure body measurements'
+                  : `Apply BMR: ${formatEnergy(bmrCalories, units)}`
+              }
+              accessibilityState={{ disabled: isCalculatorDisabled }}
+            >
+              <Text className="font-semibold" style={{ color: inputStyle.color }}>
+                {bmrCalories == null
+                  ? 'Apply BMR'
+                  : `Apply BMR: ${formatEnergy(bmrCalories, units)}`}
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={onOpenCalculator}
+            className="rounded-xl border px-3 py-2"
+            style={{ borderColor: inputStyle.borderColor }}
+            accessibilityRole="button"
+            accessibilityLabel="Open target calorie calculator"
+          >
+            <Text className="font-semibold" style={{ color: inputStyle.color }}>
+              ⚙
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
       {calorieValidationMessage ? (
         <Text

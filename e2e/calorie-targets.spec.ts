@@ -2,6 +2,28 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  test('preserves a manual calorie target when macro grams change', async ({ page }) => {
+    await page.goto('/settings/goals');
+    const target = page.getByRole('textbox', { name: /daily calorie target input/i });
+    await target.fill('2100');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
+    await page.getByRole('textbox', { name: 'Protein target input (g)' }).fill('100');
+    await page.getByRole('textbox', { name: 'Carbs target input (g)' }).fill('200');
+    await page.getByRole('textbox', { name: 'Fat target input (g)' }).fill('80');
+    await expect(target).toHaveValue('2100');
+    await expect(page.getByRole('button', { name: 'Apply macros: 1920 kcal' })).toBeEnabled();
+    await expect(page.getByTestId('adjusted-calorie-target')).toContainText('2100 kcal/day');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+    await expect(target).toHaveValue('2100');
+    await page.getByRole('button', { name: 'Apply macros: 1920 kcal' }).click();
+    await expect(target).toHaveValue('1920');
+    await expect(page.getByRole('button', { name: 'Apply macros: 1920 kcal' })).toBeDisabled();
+  });
+
   test('keeps adjusted targets beside their inputs on phone and tablet in both themes', async ({
     page,
   }) => {
@@ -145,6 +167,9 @@ test.describe('Calorie targets', () => {
   test('calculates and saves a calorie target from body metrics', async ({ page }) => {
     await page.goto('/settings/goals');
     const targetInput = page.getByRole('textbox', { name: /daily calorie target input/i });
+    await expect(
+      page.getByRole('button', { name: /Apply BMR: configure body measurements/ })
+    ).toBeDisabled();
     await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
     const surface = page.getByTestId('target-calorie-calculator-modal');
     await expect(surface.getByText('Weight (kg)')).toBeVisible();
@@ -156,8 +181,10 @@ test.describe('Calorie targets', () => {
     await expect(surface.getByText('Activity level')).toHaveCount(0);
     await expect(surface.getByText('Goal', { exact: true })).toHaveCount(0);
     await expect(surface.getByText('Apply to target')).toHaveCount(0);
-    await surface.getByRole('button', { name: 'Calculate target calories' }).click();
+    await surface.getByRole('button', { name: 'Save BMR inputs' }).click();
     await expect(surface).not.toBeVisible();
+    await expect(targetInput).not.toHaveValue('1584');
+    await page.getByRole('button', { name: 'Apply BMR: 1584 kcal' }).click();
     await expect(targetInput).toHaveValue('1584');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.reload();
@@ -227,8 +254,9 @@ test.describe('Calorie targets', () => {
     await page.getByRole('textbox', { name: /calculator height feet input/i }).fill('5');
     await page.getByRole('textbox', { name: /calculator height inches input/i }).fill('10');
     await page.getByRole('textbox', { name: /calculator age input/i }).fill('35');
-    await page.getByRole('button', { name: 'Calculate target calories' }).click();
+    await page.getByRole('button', { name: 'Save BMR inputs' }).click();
     await expect(page.getByTestId('target-calorie-calculator-modal')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Apply BMR: 1592 kcal' }).click();
     await expect(page.getByRole('textbox', { name: /daily calorie target input/i })).toHaveValue(
       '1592'
     );
@@ -278,6 +306,8 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await expect(calorieInput).not.toHaveValue('2400');
+    await page.getByRole('button', { name: 'Apply macros: 2400 kcal' }).click();
     await expect(calorieInput).toHaveValue('2400');
     await expect(calorieInput).not.toHaveAttribute('readonly');
     await expect(calculatorButton).toBeEnabled();
@@ -305,10 +335,14 @@ test.describe('Calorie targets', () => {
       .getByRole('textbox', { name: /calculator height centimeters input/i })
       .fill('180');
     await calculator.getByRole('textbox', { name: /calculator age input/i }).fill('36');
-    await calculator.getByRole('button', { name: 'Calculate target calories' }).click();
+    await calculator.getByRole('button', { name: 'Save BMR inputs' }).click();
     await expect(calculator).not.toBeVisible();
+    await expect(calorieInput).not.toHaveValue('1584');
+    await page.getByRole('button', { name: 'Apply BMR: 1584 kcal' }).click();
     await expect(calorieInput).toHaveValue('1584');
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
+    await expect(calorieInput).toHaveValue('1584');
+    await page.getByRole('button', { name: 'Apply macros: 2320 kcal' }).click();
     await expect(calorieInput).toHaveValue('2320');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.goto('/');
