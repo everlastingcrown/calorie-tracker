@@ -1,0 +1,25 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Get started'
+    commands:
+      - tapOn: 'Get started'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Skip branded database download'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Accept and start tracking'
+- runFlow:
+    when:
+      visible: 'Close diary tutorial'
+    commands:
+      - tapOn: 'Close diary tutorial'
+- scrollUntilVisible:
+    element: '+ Add exercise'
+    direction: DOWN
+- tapOn: '+ Add exercise'
+- assertVisible: 'Log calorie burn without a fitness device'
+- tapOn: 'Cancel'

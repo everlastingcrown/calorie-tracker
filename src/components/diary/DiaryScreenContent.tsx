@@ -3556,32 +3556,43 @@ export function DiaryScreenContent() {
             className="mb-4"
             testID="exercise-section"
           >
-            <TouchableOpacity
-              onPress={() => toggleDiarySection('exercise')}
-              className="flex-row items-center justify-between mb-1.5 px-1 py-1"
-              accessibilityRole="button"
-              accessibilityLabel={`${collapsedDiarySections.includes('exercise') ? 'Expand' : 'Collapse'} Exercise`}
-              accessibilityState={{ expanded: !collapsedDiarySections.includes('exercise') }}
-            >
-              <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                Exercise
-              </Text>
-              <View className="flex-row items-center justify-end flex-1 ml-3">
-                {collapsedDiarySections.includes('exercise') && (
-                  <Text className="text-xs text-gray-400 mr-3">
-                    {burnEntries.length} item{burnEntries.length === 1 ? '' : 's'}
-                  </Text>
-                )}
-                {(totalBurnCalories !== 0 || collapsedDiarySections.includes('exercise')) && (
-                  <Text className="text-xs text-blue-500 font-medium mr-2">
-                    {formatSignedEnergy(totalBurnCalories, units)}
-                  </Text>
-                )}
-                <Text className="text-xs text-blue-500 font-semibold">
-                  {collapsedDiarySections.includes('exercise') ? 'Show' : 'Hide'}
+            <View className="flex-row items-center mb-1.5 px-1">
+              <TouchableOpacity
+                onPress={() => toggleDiarySection('exercise')}
+                className="flex-1 flex-row items-center justify-between py-1"
+                accessibilityRole="button"
+                accessibilityLabel={`${collapsedDiarySections.includes('exercise') ? 'Expand' : 'Collapse'} Exercise`}
+                accessibilityState={{ expanded: !collapsedDiarySections.includes('exercise') }}
+              >
+                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+                  Exercise
                 </Text>
-              </View>
-            </TouchableOpacity>
+                <View className="flex-row items-center justify-end flex-1 ml-3">
+                  {collapsedDiarySections.includes('exercise') && (
+                    <Text className="text-xs text-gray-400 mr-3">
+                      {burnEntries.length} item{burnEntries.length === 1 ? '' : 's'}
+                    </Text>
+                  )}
+                  {(totalBurnCalories !== 0 || collapsedDiarySections.includes('exercise')) && (
+                    <Text className="text-xs text-blue-500 font-medium mr-2">
+                      {formatSignedEnergy(totalBurnCalories, units)}
+                    </Text>
+                  )}
+                  <Text className="text-xs text-blue-500 font-semibold">
+                    {collapsedDiarySections.includes('exercise') ? 'Show' : 'Hide'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openExerciseModal()}
+                className="ml-3 py-1"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Add exercise"
+              >
+                <Text className="text-xs text-emerald-500 font-medium">+ Add exercise</Text>
+              </TouchableOpacity>
+            </View>
             {!collapsedDiarySections.includes('exercise') && (
               <View className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
                 {burnEntries.length === 0 ? (
