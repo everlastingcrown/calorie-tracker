@@ -269,7 +269,7 @@ test.describe('Calorie targets', () => {
     await context.close();
   });
 
-  test('locks bodyweight calories and restores editing for other approaches', async ({ page }) => {
+  test('adjusts unlocked bodyweight macros and permits editing calories', async ({ page }) => {
     await page.goto('/settings/goals');
     const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });
     const calculatorButton = page.getByRole('button', {
@@ -279,11 +279,35 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(calorieInput).toHaveValue('2400');
-    await expect(calorieInput).toHaveAttribute('readonly');
-    await expect(calculatorButton).toBeDisabled();
-    await expect(
-      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
-    ).toBeVisible();
+    await expect(calorieInput).not.toHaveAttribute('readonly');
+    await expect(calculatorButton).toBeEnabled();
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'About bodyweight macro approach' }).click();
+    await expect(page.getByTestId('bodyweight-macro-info')).toContainText('source of truth');
+    await expect(page.getByRole('button', { name: 'Unlock protein' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Unlock fat' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock carbs' })).toBeVisible();
+    await calorieInput.fill('2600');
+    await expect(page.getByLabel('Calculated macro grams')).toContainText('290 g carbs');
+    await page.getByRole('button', { name: 'Lock carbs' }).click();
+    await expect(page.getByTestId('macro-target-warning')).toContainText(
+      'Saved macros will not match target calories'
+    );
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Unlock carbs' }).click();
+    await calorieInput.fill('1000');
+    await expect(page.getByTestId('macro-target-validation-error')).toContainText('negative');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await calculatorButton.click();
+    const calculator = page.getByTestId('target-calorie-calculator-modal');
+    await calculator.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
+    await calculator
+      .getByRole('textbox', { name: /calculator height centimeters input/i })
+      .fill('180');
+    await calculator.getByRole('textbox', { name: /calculator age input/i }).fill('36');
+    await calculator.getByRole('button', { name: 'Calculate target calories' }).click();
+    await expect(calculator).not.toBeVisible();
+    await expect(calorieInput).toHaveValue('1584');
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
     await expect(calorieInput).toHaveValue('2320');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -304,10 +328,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByTestId('diary-macro-fat')).toContainText('0 / 80g');
     await expect(page.getByTestId('diary-final-macros')).toHaveCount(0);
     await page.goto('/settings/goals');
-    await expect(calorieInput).toHaveAttribute('readonly');
-    await expect(
-      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
-    ).toBeVisible();
+    await expect(calorieInput).not.toHaveAttribute('readonly');
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
     await expect(calorieInput).not.toHaveAttribute('readonly');

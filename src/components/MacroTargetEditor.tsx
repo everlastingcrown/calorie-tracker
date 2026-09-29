@@ -14,6 +14,7 @@ interface Props {
   mutedColor?: string;
   calorieValidationMessage?: string | null;
   macroValidationMessage?: string | null;
+  macroWarningMessage?: string | null;
   finalCalories?: string | null;
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
   onOpenCalculator?: () => void;
@@ -37,20 +38,21 @@ export function MacroTargetEditor({
   mutedColor = '#9ca3af',
   calorieValidationMessage,
   macroValidationMessage,
+  macroWarningMessage,
   finalCalories,
   finalMacros,
   onOpenCalculator,
   calculatorDisabled = false,
 }: Props) {
   const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
+  const [showBodyweightInfo, setShowBodyweightInfo] = useState(false);
   const macros =
     editor.approach === 'percentage'
       ? editor.percentageMacros
       : editor.approach === 'bodyweight'
         ? editor.bodyweightMacros
         : editor.macros;
-  const bodyweightLocked = editor.approach === 'bodyweight';
-  const isCalculatorDisabled = calculatorDisabled || bodyweightLocked;
+  const isCalculatorDisabled = calculatorDisabled;
 
   return (
     <View>
@@ -63,12 +65,10 @@ export function MacroTargetEditor({
           onChangeText={editor.setManualCalories}
           onBlur={editor.commitManualCalories}
           onEndEditing={editor.commitManualCalories}
-          editable={!bodyweightLocked}
           keyboardType="numeric"
           className="flex-1 rounded-xl border px-4 py-3 text-lg"
-          style={{ ...inputStyle, opacity: bodyweightLocked ? 0.6 : 1 }}
+          style={inputStyle}
           accessibilityLabel={calorieAccessibilityLabel}
-          accessibilityState={{ disabled: bodyweightLocked }}
         />
         {finalCalories ? (
           <View className="flex-1 min-w-0 pl-2" testID="adjusted-calorie-target">
@@ -93,12 +93,6 @@ export function MacroTargetEditor({
             Calculate
           </Text>
         </Pressable>
-      ) : null}
-      {bodyweightLocked ? (
-        <Text className="mt-2 text-xs" style={{ color: mutedColor }}>
-          Bodyweight approach calculates the daily target from your macros. Change the macro
-          approach to edit calories or use the calculator.
-        </Text>
       ) : null}
       {calorieValidationMessage ? (
         <Text
@@ -130,32 +124,55 @@ export function MacroTargetEditor({
             {APPROACH_OPTIONS.map((option) => {
               const selected = editor.approach === option.value;
               return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    editor.setApproach(option.value);
-                    setOpenDropdown(null);
-                  }}
-                  className={`m-0.5 flex-1 items-center rounded-lg border px-1 py-2 ${
-                    selected
-                      ? 'bg-emerald-500 border-emerald-500'
-                      : 'border-gray-300 dark:border-gray-600'
-                  }`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${option.label} macro approach`}
-                  accessibilityState={{ selected }}
-                >
-                  <Text
-                    className={`text-xs ${
-                      selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+                <View key={option.value} className="flex-row items-center">
+                  <Pressable
+                    onPress={() => {
+                      editor.setApproach(option.value);
+                      setOpenDropdown(null);
+                      setShowBodyweightInfo(false);
+                    }}
+                    className={`m-0.5 flex-1 items-center rounded-lg border px-1 py-2 ${
+                      selected
+                        ? 'bg-emerald-500 border-emerald-500'
+                        : 'border-gray-300 dark:border-gray-600'
                     }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${option.label} macro approach`}
+                    accessibilityState={{ selected }}
                   >
-                    {option.label}
-                  </Text>
-                </Pressable>
+                    <Text
+                      className={`text-xs ${
+                        selected ? 'text-white font-semibold' : 'text-gray-600 dark:text-gray-300'
+                      }`}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                  {option.value === 'bodyweight' ? (
+                    <Pressable
+                      onPress={() => setShowBodyweightInfo((shown) => !shown)}
+                      accessibilityRole="button"
+                      accessibilityLabel="About bodyweight macro approach"
+                      className="px-3 py-2"
+                    >
+                      <Text className="text-emerald-700 dark:text-emerald-300">ⓘ</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               );
             })}
           </View>
+        ) : null}
+        {showBodyweightInfo ? (
+          <Text
+            className="mt-2 text-xs text-gray-600 dark:text-gray-300"
+            testID="bodyweight-macro-info"
+          >
+            Macros start from your bodyweight and selected profile. Activity level and weight gain
+            or loss change adjusted calories. Locked macros stay fixed; unlocked macros share the
+            calorie change proportionally. Macros converted to kcal are the source of truth for the
+            plan. If all macros are locked, target calories may differ from macro calories.
+          </Text>
         ) : null}
 
         {editor.approach === 'none' ? (
@@ -249,6 +266,19 @@ export function MacroTargetEditor({
                     <Text className="text-xs mb-1" style={{ color: mutedColor }}>
                       {label} ({unit})
                     </Text>
+                    {editor.approach === 'bodyweight' ? (
+                      <Pressable
+                        onPress={() => editor.toggleMacroLock(field)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${editor.macroLocks[field] ? 'Unlock' : 'Lock'} ${label.toLowerCase()}`}
+                        accessibilityState={{ selected: editor.macroLocks[field] }}
+                        className="mb-1 self-start"
+                      >
+                        <Text className="text-xs text-emerald-700 dark:text-emerald-300">
+                          {editor.macroLocks[field] ? '🔒 Locked' : '🔓 Unlocked'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
                     <TextInput
                       className="rounded-xl border px-3 py-2"
                       style={inputStyle}
@@ -292,8 +322,9 @@ export function MacroTargetEditor({
                 style={{ color: mutedColor }}
                 accessibilityLabel="Calculated macro grams"
               >
-                Daily total: {editor.macros.protein || '0'} g protein · {editor.macros.carbs || '0'}{' '}
-                g carbs · {editor.macros.fat || '0'} g fat
+                Daily total: {finalMacros?.protein ?? editor.macros.protein ?? '0'} g protein ·{' '}
+                {finalMacros?.carbs ?? editor.macros.carbs ?? '0'} g carbs ·{' '}
+                {finalMacros?.fat ?? editor.macros.fat ?? '0'} g fat
               </Text>
             ) : null}
             {macroValidationMessage ? (
@@ -303,6 +334,15 @@ export function MacroTargetEditor({
                 testID="macro-target-validation-error"
               >
                 {macroValidationMessage}
+              </Text>
+            ) : null}
+            {macroWarningMessage ? (
+              <Text
+                className="mt-2 text-sm text-amber-700 dark:text-amber-300"
+                accessibilityLiveRegion="polite"
+                testID="macro-target-warning"
+              >
+                {macroWarningMessage}
               </Text>
             ) : null}
           </>

@@ -100,5 +100,6 @@ describe('pending goal changes', () => {
       true
     );
     expect(hasPendingGoalChanges(bodyweight, target({ ...bodyweight, fatGPerKg: 1.2 }))).toBe(true);
+    expect(hasPendingGoalChanges(bodyweight, target({ ...bodyweight, carbsG: 250 }))).toBe(true);
   });
 });

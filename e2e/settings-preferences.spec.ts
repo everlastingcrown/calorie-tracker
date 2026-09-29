@@ -454,7 +454,7 @@ test.describe('Settings preferences', () => {
 
     await expect(
       page.getByRole('button', { name: 'Open target calorie calculator' })
-    ).toBeDisabled();
+    ).toBeEnabled();
 
     await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
     await page.getByRole('button', { name: 'Use Keto macro profile' }).click();

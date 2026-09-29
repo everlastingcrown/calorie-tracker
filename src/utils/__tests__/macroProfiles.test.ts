@@ -1,4 +1,5 @@
 import {
+  adjustUnlockedMacros,
   approachForTarget,
   bodyweightInputsForTarget,
   caloriesFromMacroGrams,
@@ -12,6 +13,35 @@ import {
   percentagesFromMacroGrams,
   profileForTarget,
 } from '../macroProfiles';
+
+describe('bodyweight macro calorie adjustment', () => {
+  const macros = { protein: '180', carbs: '240', fat: '80' }; // 2400 kcal
+  const defaults = { protein: true, carbs: false, fat: true };
+
+  it('uses unlocked carbs to absorb a calorie change', () => {
+    expect(adjustUnlockedMacros(macros, 2600, defaults)).toEqual({
+      macros: { protein: '180', carbs: '290', fat: '80' },
+      error: null,
+      warning: null,
+    });
+  });
+
+  it('splits the change by energy across unlocked macros', () => {
+    const result = adjustUnlockedMacros(macros, 2760, { ...defaults, protein: false });
+    expect(result.error).toBeNull();
+    expect(
+      Number(result.macros.protein) * 4 + Number(result.macros.carbs) * 4 + 80 * 9
+    ).toBeCloseTo(2760, 1);
+    expect(result.macros.fat).toBe('80');
+  });
+
+  it('blocks negative macros and warns for an all-locked mismatch', () => {
+    expect(adjustUnlockedMacros(macros, 1000, defaults).error).toMatch(/negative/);
+    const locked = adjustUnlockedMacros(macros, 2600, { protein: true, carbs: true, fat: true });
+    expect(locked.error).toBeNull();
+    expect(locked.warning).toMatch(/Saved macros will not match target calories/);
+  });
+});
 
 describe('macro profiles', () => {
   it('uses the fixed standard 30/40/30 split', () => {
