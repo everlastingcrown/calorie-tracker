@@ -30,7 +30,7 @@ import { localDateString } from '@/utils/date';
 import { saveUnifiedTarget } from '@/utils/saveUnifiedTarget';
 import { finalMacroGrams, finalTargetCalories } from '@/utils/finalMacros';
 import { getMaximumWeightChangeRateKgPerWeek, poundsToKg } from '@/utils/calorieTargets';
-import { isMacroPercentageSplitValid } from '@/utils/macroProfiles';
+import { adjustUnlockedMacros, isMacroPercentageSplitValid } from '@/utils/macroProfiles';
 import {
   changedGoalFields,
   formatGoalSaveFeedback,
@@ -53,6 +53,12 @@ function optionalPositive(value: string): number | null | undefined {
   if (!value.trim()) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function optionalNonnegative(value: string): number | null | undefined {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 export function DailyCaloriesAndMacroTargets({
@@ -123,12 +129,17 @@ export function DailyCaloriesAndMacroTargets({
     weeklyRateKg
   );
   const parsedTargetCalories = finalCalculation.calories;
+  const bodyweightAdjustment =
+    editor.approach === 'bodyweight'
+      ? adjustUnlockedMacros(editor.macros, parsedTargetCalories, editor.macroLocks)
+      : null;
   const targetIsValid =
     editor.calories.trim() !== '' && isCalorieTargetInRange(parsedTargetCalories);
   const macroValidationMessage =
-    editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
+    bodyweightAdjustment?.error ??
+    (editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
       ? 'Macro percentages must each be greater than 0 and total 100%.'
-      : null;
+      : null);
   const targetValidationMessage = targetIsValid
     ? null
     : `Enter a daily calorie target from ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}.`;
@@ -226,13 +237,17 @@ export function DailyCaloriesAndMacroTargets({
         );
       return null;
     }
-    const macroInputs = editor.macros;
-    const proteinG = editor.approach === 'none' ? null : optionalPositive(macroInputs.protein);
-    const carbsG = editor.approach === 'none' ? null : optionalPositive(macroInputs.carbs);
-    const fatG = editor.approach === 'none' ? null : optionalPositive(macroInputs.fat);
+    if (bodyweightAdjustment?.error) {
+      if (showValidation) Alert.alert('Invalid settings', bodyweightAdjustment.error);
+      return null;
+    }
+    const macroInputs = bodyweightAdjustment?.macros ?? editor.macros;
+    const proteinG = editor.approach === 'none' ? null : optionalNonnegative(macroInputs.protein);
+    const carbsG = editor.approach === 'none' ? null : optionalNonnegative(macroInputs.carbs);
+    const fatG = editor.approach === 'none' ? null : optionalNonnegative(macroInputs.fat);
     if (proteinG === undefined || carbsG === undefined || fatG === undefined) {
       if (showValidation)
-        Alert.alert('Invalid value', 'Macro targets must be empty or greater than 0.');
+        Alert.alert('Invalid value', 'Macro targets must be empty or at least 0.');
       return null;
     }
 
@@ -310,18 +325,16 @@ export function DailyCaloriesAndMacroTargets({
   }
 
   function openCalculator() {
-    if (editor.approach === 'bodyweight') return;
     setPopupDraft(calculatorDraft);
     setCalculatorVisible(true);
   }
 
   function applyCalculatorResult(result: TargetCalculatorResult) {
-    if (editor.approach === 'bodyweight') return;
     setCalculatorDraft(popupDraft);
     setCalculatedResult(result);
     // The daily input holds the base target; activity and goal adjustments are applied below.
-    editor.setCalories(formatEnergyInputValue(result.tdee, preferences.units));
     if (popupDraft.metric.weight.trim()) editor.syncBodyWeight(popupDraft.metric.weight);
+    editor.setCalories(formatEnergyInputValue(result.tdee, preferences.units));
     setCalculatorVisible(false);
   }
 
@@ -363,7 +376,7 @@ export function DailyCaloriesAndMacroTargets({
             }
           }}
           onOpenCalculator={openCalculator}
-          calculatorDisabled={editor.approach === 'bodyweight'}
+          calculatorDisabled={false}
           onSave={handleSaveTarget}
           onReset={handleReset}
           saveDisabled={saveDisabled}
@@ -376,6 +389,7 @@ export function DailyCaloriesAndMacroTargets({
           labelColor={labelStyle.color}
           calorieValidationMessage={targetValidationMessage}
           macroValidationMessage={macroValidationMessage}
+          macroWarningMessage={bodyweightAdjustment?.warning}
           finalCalories={draftTarget ? formatEnergy(draftTarget.calories, preferences.units) : null}
           finalMacros={draftTarget ? finalMacroGrams(draftTarget) : null}
         />

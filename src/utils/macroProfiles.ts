@@ -12,6 +12,41 @@ export interface MacroInputs {
   fat: string;
 }
 
+export type MacroLocks = Record<keyof MacroInputs, boolean>;
+
+export function adjustUnlockedMacros(
+  macros: MacroInputs,
+  targetCalories: number,
+  locks: MacroLocks
+): { macros: MacroInputs; error: string | null; warning: string | null } {
+  const fields = ['protein', 'carbs', 'fat'] as const;
+  const factors = { protein: 4, carbs: 4, fat: 9 };
+  const energy = Object.fromEntries(
+    fields.map((field) => [field, Number(macros[field]) * factors[field]])
+  ) as Record<keyof MacroInputs, number>;
+  const current = fields.reduce((sum, field) => sum + energy[field], 0);
+  const free = fields.filter((field) => !locks[field]);
+  const delta = targetCalories - current;
+  const invalid =
+    'Current settings are invalid: an unlocked macro would become negative. Raise the calorie target or unlock another macro.';
+  const mismatch =
+    'All macros are locked. Saved macros will not match target calories (macros → kcal differs from target cals).';
+  if (!Number.isFinite(targetCalories) || fields.some((field) => !Number.isFinite(energy[field]))) {
+    return { macros, error: invalid, warning: null };
+  }
+  if (!free.length)
+    return { macros, error: null, warning: Math.abs(delta) > 0.5 ? mismatch : null };
+  const freeEnergy = free.reduce((sum, field) => sum + energy[field], 0);
+  const next = { ...macros };
+  for (const field of free) {
+    const share = freeEnergy > 0 ? energy[field] / freeEnergy : 1 / free.length;
+    const adjusted = energy[field] + delta * share;
+    if (adjusted < -0.0001) return { macros, error: invalid, warning: null };
+    next[field] = String(Math.round((Math.max(0, adjusted) / factors[field]) * 1000) / 1000);
+  }
+  return { macros: next, error: null, warning: null };
+}
+
 export interface BodyweightMacroPreset {
   protein: number;
   carbs: number;

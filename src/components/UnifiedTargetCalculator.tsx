@@ -21,6 +21,7 @@ interface Props {
   mutedColor?: string;
   calorieValidationMessage?: string | null;
   macroValidationMessage?: string | null;
+  macroWarningMessage?: string | null;
   finalCalories?: string | null;
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
   onOpenCalculator?: () => void;
@@ -42,6 +43,7 @@ export function UnifiedTargetCalculator({
   mutedColor,
   calorieValidationMessage,
   macroValidationMessage,
+  macroWarningMessage,
   finalCalories,
   finalMacros,
   onOpenCalculator,
@@ -58,6 +60,7 @@ export function UnifiedTargetCalculator({
         mutedColor={mutedColor}
         calorieValidationMessage={calorieValidationMessage}
         macroValidationMessage={macroValidationMessage}
+        macroWarningMessage={macroWarningMessage}
         finalCalories={finalCalories}
         finalMacros={finalMacros}
         onOpenCalculator={onOpenCalculator}

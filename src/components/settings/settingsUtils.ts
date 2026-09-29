@@ -141,6 +141,12 @@ export function hasPendingGoalChanges(current: Target | null, next: Target): boo
   }
   if (approach === 'bodyweight') {
     if ((current.bodyWeightKg ?? null) !== (next.bodyWeightKg ?? null)) return true;
+    if (
+      (['proteinG', 'carbsG', 'fatG'] as const).some(
+        (field) => (current[field] ?? null) !== (next[field] ?? null)
+      )
+    )
+      return true;
     if (next.macroProfile === 'custom') {
       return (['proteinGPerKg', 'carbsGPerKg', 'fatGPerKg'] as const).some(
         (field) => (current[field] ?? null) !== (next[field] ?? null)

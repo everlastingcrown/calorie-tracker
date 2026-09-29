@@ -137,13 +137,10 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
     await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
     await expect(calorieInput).toHaveValue('2400');
-    await expect(calorieInput).toHaveAttribute('readonly');
-    await expect(
-      page.getByText(/Bodyweight approach calculates the daily target from your macros/)
-    ).toBeVisible();
+    await expect(calorieInput).not.toHaveAttribute('readonly');
     await expect(
       page.getByRole('button', { name: 'Open target calorie calculator' })
-    ).toBeDisabled();
+    ).toBeEnabled();
 
     await page.getByRole('textbox', { name: /protein target input/i }).fill('2');
     await page.getByRole('textbox', { name: /carbs target input/i }).fill('4');
@@ -168,6 +165,7 @@ test.describe('First-run onboarding', () => {
       page.getByRole('textbox', { name: /onboarding daily calorie target input/i })
     ).toHaveValue('2400');
     await expect(page.getByTestId('adjusted-calorie-target')).toContainText('4140 kcal/day');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('675g');
   });
 
   test('applies activity to a directly entered calorie target', async ({ page }) => {

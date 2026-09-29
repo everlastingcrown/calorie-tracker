@@ -164,6 +164,18 @@ describe('ImportService', () => {
       ]);
     });
 
+    it('accepts a bodyweight macro reduced to zero grams', () => {
+      const target = {
+        ...validV2Backup.targets[0],
+        macroApproach: 'bodyweight',
+        bodyWeightKg: 80,
+        carbsG: 0,
+      };
+      expect(() =>
+        service.parse(JSON.stringify({ ...validV2Backup, targets: [target] }))
+      ).not.toThrow();
+    });
+
     it.each(['grams', 'percentage', 'none'] as const)(
       'preserves the %s macro approach',
       (macroApproach) => {
@@ -932,10 +944,10 @@ describe('ImportService', () => {
         'Invalid target',
       ],
       [
-        'zero macro target',
+        'negative macro target',
         {
           ...validV2Backup,
-          targets: [{ ...validV2Backup.targets[0], proteinG: 0 }],
+          targets: [{ ...validV2Backup.targets[0], proteinG: -1 }],
         },
         'Invalid target',
       ],

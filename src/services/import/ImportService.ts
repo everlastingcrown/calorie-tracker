@@ -576,9 +576,9 @@ function validateTarget(item: unknown): Target {
     !isNullOrPositiveNumber(carbsGPerKg) ||
     !isNullOrPositiveNumber(fatGPerKg) ||
     !MACRO_PROFILES.includes(macroProfile) ||
-    !isNullOrPositiveNumber(t.proteinG) ||
-    !isNullOrPositiveNumber(t.carbsG) ||
-    !isNullOrPositiveNumber(t.fatG) ||
+    !isNullOrNonnegativeNumber(t.proteinG) ||
+    !isNullOrNonnegativeNumber(t.carbsG) ||
+    !isNullOrNonnegativeNumber(t.fatG) ||
     !isNullOrPositiveNumber(proteinPercent) ||
     !isNullOrPositiveNumber(carbsPercent) ||
     !isNullOrPositiveNumber(fatPercent) ||

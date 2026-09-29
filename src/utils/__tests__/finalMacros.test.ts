@@ -33,6 +33,12 @@ describe('final target adjustments', () => {
     expect(entered.proteinG).toBe(100);
   });
 
+  it('keeps saved bodyweight grams fixed because they already include adjustments', () => {
+    expect(
+      finalMacroGrams({ ...entered, macroApproach: 'bodyweight', calories: 2600, carbsG: 350 })
+    ).toEqual({ protein: 100, carbs: 350, fat: 80 });
+  });
+
   it('keeps None unchanged and increases entered targets at every activity level', () => {
     const levels = ['none', 'light', 'moderate', 'active', 'very_active'] as const;
     const calories = levels.map(

@@ -22,7 +22,9 @@ export function finalTargetCalories(
 /** The saved gram inputs remain the source of truth; final grams are a derived view. */
 export function finalMacroGrams(target: Target | null) {
   const scale =
-    target?.baseCalories && target.baseCalories > 0 ? target.calories / target.baseCalories : 1;
+    target?.macroApproach !== 'bodyweight' && target?.baseCalories && target.baseCalories > 0
+      ? target.calories / target.baseCalories
+      : 1;
   const adjust = (grams: number | null | undefined) =>
     grams == null ? null : Math.round(grams * scale * 10) / 10;
   return {
