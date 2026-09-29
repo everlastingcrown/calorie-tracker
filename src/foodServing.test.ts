@@ -318,9 +318,93 @@ describe('serving display helpers', () => {
   });
 
   it('formats diary entries in the selected serving unit when present', () => {
-    expect(formatServingAmount({ servingQuantity: 1.5, servingUnit: 'cup', quantityG: 180 })).toBe(
-      '1.5 cup'
-    );
+    for (const [unit, singular, plural] of [
+      ['cup', 'cup', 'cups'],
+      ['tbsp', 'tablespoon', 'tablespoons'],
+      ['tsp', 'teaspoon', 'teaspoons'],
+      ['g', 'gram', 'grams'],
+    ] as const) {
+      expect(
+        formatServingAmount({ servingQuantity: 1, servingUnit: unit, quantityG: 100, locale: 'en' })
+      ).toBe(`1 ${singular}`);
+      expect(
+        formatServingAmount({
+          servingQuantity: 1.5,
+          servingUnit: unit,
+          quantityG: 150,
+          locale: 'en',
+        })
+      ).toBe(`1.5 ${plural}`);
+      expect(
+        formatServingAmount({ servingQuantity: 2, servingUnit: unit, quantityG: 200, locale: 'en' })
+      ).toBe(`2 ${plural}`);
+    }
+  });
+
+  it('uses the source serving description for diary entries', () => {
+    for (const [description, singular, plural] of [
+      ['1 slice', '1 slice', '3 slices'],
+      ['1 piece', '1 piece', '3 pieces'],
+      ['1 slice of bread', '1 slice of bread', '3 slices of bread'],
+    ]) {
+      const food = { servingDescription: description };
+      expect(
+        formatServingAmount({
+          servingQuantity: 1,
+          servingUnit: 'serving',
+          quantityG: 50,
+          food,
+          locale: 'en',
+        })
+      ).toBe(singular);
+      expect(
+        formatServingAmount({
+          servingQuantity: 3,
+          servingUnit: 'serving',
+          quantityG: 150,
+          food,
+          locale: 'en',
+        })
+      ).toBe(plural);
+    }
+    expect(
+      formatServingAmount({
+        servingQuantity: 1.5,
+        servingUnit: 'serving',
+        quantityG: 360,
+        food: { servingDescription: '1 cup (240 g)' },
+        locale: 'en',
+      })
+    ).toBe('1.5 cups (360 g)');
+    expect(
+      formatServingAmount({
+        servingQuantity: 2,
+        servingUnit: 'serving',
+        quantityG: 100,
+        food: { servingDescription: 'large bar' },
+        locale: 'en',
+      })
+    ).toBe('2 × large bar');
+  });
+
+  it('uses the current locale for serving names and plural rules', () => {
+    expect(
+      formatServingAmount({
+        servingQuantity: 1.5,
+        servingUnit: 'cup',
+        quantityG: 180,
+        locale: 'fr',
+      })
+    ).toBe('1.5 tasse');
+    expect(
+      formatServingAmount({
+        servingQuantity: 2,
+        servingUnit: 'serving',
+        quantityG: 80,
+        food: { servingDescription: '1 slice' },
+        locale: 'fr',
+      })
+    ).toBe('2 tranches');
   });
 
   it('falls back to grams for existing diary entries', () => {

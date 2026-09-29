@@ -61,7 +61,13 @@ test.describe('Serving units', () => {
     await page.getByText('Add to diary').click();
 
     await expect(page.getByText('Serving Unit Oats').first()).toBeVisible();
-    await expect(page.getByText(/1 cup/).first()).toBeVisible();
+    await expect(page.getByText(/^1 cup ·/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit Serving Unit Oats diary entry' }).click();
+    await page.getByRole('textbox', { name: /edit food quantity/i }).fill('1.5');
+    await page.getByRole('button', { name: 'Save diary entry changes' }).click();
+    await expect(page.getByText(/^1.5 cups ·/)).toBeVisible();
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('225');
   });
 
   test('calculates calories from the selected unit instead of the stored serving type', async ({
@@ -91,7 +97,7 @@ test.describe('Serving units', () => {
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
 
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('270');
-    await expect(page.getByText(/2 tbsp/).first()).toBeVisible();
+    await expect(page.getByText(/^2 tablespoons ·/)).toBeVisible();
 
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('button', { name: /select serving unit milk/i }).click();

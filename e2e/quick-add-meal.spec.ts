@@ -82,12 +82,14 @@ test.describe('Quick Add Meal', () => {
     await expect(page.getByText('Eat again', { exact: true })).toBeVisible();
     await expect(page.getByTestId('eat-again-meal')).toHaveCount(4);
     const breakfastMeal = page.getByTestId('eat-again-meal').filter({ hasText: 'Eggs, scrambled' });
-    await expect(breakfastMeal.getByText('Eggs, scrambled (150 g)', { exact: true })).toBeVisible();
+    await expect(
+      breakfastMeal.getByText('Eggs, scrambled (150 grams)', { exact: true })
+    ).toBeVisible();
     await expect(
       breakfastMeal.getByText('Cheese, cheddar, sharp (100g)', { exact: true })
     ).toBeVisible();
     await expect(
-      breakfastMeal.getByRole('listitem', { name: 'Eggs, scrambled (150 g)' })
+      breakfastMeal.getByRole('listitem', { name: 'Eggs, scrambled (150 grams)' })
     ).toBeVisible();
     await expect(
       breakfastMeal.getByRole('listitem', { name: 'Cheese, cheddar, sharp (100g)' })

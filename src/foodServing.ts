@@ -1,5 +1,6 @@
 import type { Food, FoodServingSize, ServingUnit } from './types';
 import { foodQualityLabel } from './utils/foodQuality';
+import { getLocales } from 'expo-localization';
 
 export const DEFAULT_SERVING_SIZE_G = 100;
 export const DEFAULT_SERVING_UNIT: ServingUnit = 'g';
@@ -462,17 +463,101 @@ export function formatServingQuantity(quantity: number): string {
   return Number.isInteger(quantity) ? String(quantity) : Number(quantity.toFixed(2)).toString();
 }
 
+const diaryUnitNames = {
+  en: {
+    cup: ['cup', 'cups'],
+    slice: ['slice', 'slices'],
+    tablespoon: ['tablespoon', 'tablespoons'],
+    teaspoon: ['teaspoon', 'teaspoons'],
+    gram: ['gram', 'grams'],
+    piece: ['piece', 'pieces'],
+    serving: ['serving', 'servings'],
+  },
+  fr: {
+    cup: ['tasse', 'tasses'],
+    slice: ['tranche', 'tranches'],
+    tablespoon: ['cuillère à soupe', 'cuillères à soupe'],
+    teaspoon: ['cuillère à café', 'cuillères à café'],
+    gram: ['gramme', 'grammes'],
+    piece: ['pièce', 'pièces'],
+    serving: ['portion', 'portions'],
+  },
+} as const;
+
+type DiaryUnitName = keyof typeof diaryUnitNames.en;
+const diaryUnitAliases: Record<string, DiaryUnitName> = {
+  cup: 'cup',
+  cups: 'cup',
+  slice: 'slice',
+  slices: 'slice',
+  tablespoon: 'tablespoon',
+  tablespoons: 'tablespoon',
+  tbsp: 'tablespoon',
+  teaspoon: 'teaspoon',
+  teaspoons: 'teaspoon',
+  tsp: 'teaspoon',
+  gram: 'gram',
+  grams: 'gram',
+  g: 'gram',
+  piece: 'piece',
+  pieces: 'piece',
+  serving: 'serving',
+  servings: 'serving',
+};
+
+function diaryLocale(locale?: string): string {
+  if (locale) return locale;
+  try {
+    return getLocales()[0]?.languageTag ?? 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function diaryUnitLabel(unit: DiaryUnitName, quantity: number, locale: string): string {
+  const names = locale.toLowerCase().startsWith('fr') ? diaryUnitNames.fr : diaryUnitNames.en;
+  return names[unit][new Intl.PluralRules(locale).select(quantity) === 'one' ? 0 : 1];
+}
+
 export function formatServingAmount({
   servingQuantity,
   servingUnit,
   quantityG,
+  food,
+  locale,
 }: {
   servingQuantity?: number | null;
   servingUnit?: ServingUnit | null;
   quantityG: number;
+  food?: Pick<Food, 'servingDescription'> | null;
+  locale?: string;
 }): string {
   if (servingQuantity != null && servingQuantity > 0 && servingUnit != null) {
-    return `${formatServingQuantity(servingQuantity)} ${servingUnitLabel(servingUnit)}`;
+    const currentLocale = diaryLocale(locale);
+    if (servingUnit === 'serving' && food?.servingDescription?.trim()) {
+      const description = food.servingDescription.trim();
+      const match = description.match(/^\d+(?:[.,]\d+)?\s+(.+?)(\s*\([^)]*\))?$/);
+      if (match) {
+        const words = match[1].split(' ');
+        const unitIndex = diaryUnitAliases[words[0].toLowerCase()] ? 0 : words.length - 1;
+        const unit = words[unitIndex].toLowerCase();
+        const canonical = diaryUnitAliases[unit];
+        words[unitIndex] = canonical
+          ? diaryUnitLabel(canonical, servingQuantity, currentLocale)
+          : servingQuantity === 1 || unit.endsWith('s')
+            ? unit
+            : `${unit}s`;
+        const detail = /^\s*\(\s*\d+(?:[.,]\d+)?\s*g\s*\)$/i.test(match[2] ?? '')
+          ? ` (${formatServingQuantity(quantityG)} g)`
+          : (match[2] ?? '');
+        return `${formatServingQuantity(servingQuantity)} ${words.join(' ')}${detail}`;
+      }
+      return `${formatServingQuantity(servingQuantity)} × ${description}`;
+    }
+    const unit =
+      servingUnit === 'tbsp' ? 'tablespoon' : servingUnit === 'tsp' ? 'teaspoon' : servingUnit;
+    const canonical = diaryUnitAliases[unit];
+    return `${formatServingQuantity(servingQuantity)} ${canonical ? diaryUnitLabel(canonical, servingQuantity, currentLocale) : servingUnitLabel(servingUnit)}`;
   }
   return `${formatServingQuantity(quantityG)}g`;
 }
