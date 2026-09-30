@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
+import { isSyncedBurnChild } from '@/utils/burnEntries';
+import { getBurnCalorieAdjustment } from '@/utils/burnCalorieAdjustment';
 import type {
   BurnEntry,
   DailyBurnTotal,
@@ -186,7 +188,33 @@ export class BurnRepository {
          ORDER BY date ASC`,
         [today, startDate, endDate]
       );
-      return rows.map(rowToDailyBurnTotal);
+      const totals = rows.map(rowToDailyBurnTotal);
+      const currentDay = totals.find((total) => total.date === today);
+      if (currentDay?.hasSyncedTotalCalories) {
+        // A synced total is measured only through its sync time today. Match the
+        // diary's interpolated baseline instead of treating the raw total as exercise.
+        const target = this.db.getFirstSync<{
+          calories: number;
+          goal_adjustment_calories: number | null;
+        }>(
+          `SELECT calories, goal_adjustment_calories FROM targets
+           WHERE effective_from <= ? ORDER BY effective_from DESC, rowid DESC LIMIT 1`,
+          [today]
+        );
+        const goalExcludedCalories = target
+          ? target.calories - (target.goal_adjustment_calories ?? 0)
+          : null;
+        const entries = this.findByDate(today);
+        currentDay.caloriesBurned = entries.reduce(
+          (sum, entry) =>
+            sum +
+            (isSyncedBurnChild(entry, entries)
+              ? 0
+              : Math.round(getBurnCalorieAdjustment(entry, goalExcludedCalories))),
+          0
+        );
+      }
+      return totals;
     });
   }
 

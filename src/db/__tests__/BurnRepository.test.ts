@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { BurnRepository } from '../repositories/BurnRepository';
 import type { BurnEntry } from '@/types';
+import { getBurnTargetAdjustment } from '@/utils/tdeeOffset';
+import { getExerciseAdjustedCalorieTargetProgress } from '@/utils/calorieTargets';
 
 const mockEntry: BurnEntry = {
   id: 'burn-1',
@@ -196,6 +198,72 @@ describe('BurnRepository', () => {
       { date: '2026-04-08', caloriesBurned: -1300, hasSyncedTotalCalories: true },
     ]);
   });
+
+  it.each([
+    { totalBurn: 1100, expectedTarget: 2300 },
+    { totalBurn: 1200, expectedTarget: 2400 },
+    { totalBurn: 1300, expectedTarget: 2500 },
+  ])(
+    "matches today's diary target with $totalBurn synced burn",
+    ({ totalBurn, expectedTarget }) => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-04-08T12:30:00'));
+      try {
+        const syncedAt = new Date('2026-04-08T12:00:00').toISOString();
+        const healthEntry: BurnEntry = {
+          ...mockEntry,
+          id: 'health-total',
+          caloriesBurned: totalBurn,
+          sourceType: 'synced_total_calories',
+          syncedAt,
+        };
+        (mockDb.getAllSync as jest.Mock)
+          .mockReturnValueOnce([
+            { date: '2026-04-07', calories_burned: -200, has_synced_total_calories: 1 },
+            { date: '2026-04-08', calories_burned: totalBurn, has_synced_total_calories: 1 },
+          ])
+          .mockReturnValueOnce([
+            {
+              id: healthEntry.id,
+              name: healthEntry.name,
+              date: healthEntry.date,
+              duration_minutes: healthEntry.durationMinutes,
+              calories_burned: healthEntry.caloriesBurned,
+              created_at: healthEntry.createdAt,
+              source_type: healthEntry.sourceType,
+              synced_at: healthEntry.syncedAt,
+            },
+          ]);
+        (mockDb.getFirstSync as jest.Mock).mockReturnValue({
+          calories: 2400,
+          goal_adjustment_calories: 0,
+        });
+
+        const totals = repo.findDailyCaloriesByDateRange('2026-04-07', '2026-04-08', '2026-04-08');
+        const diaryTarget = getExerciseAdjustedCalorieTargetProgress(
+          0,
+          2400,
+          getBurnTargetAdjustment(healthEntry, 2400, true, true),
+          true,
+          true,
+          true
+        ).adjustedBudget;
+        const historyTarget = getExerciseAdjustedCalorieTargetProgress(
+          0,
+          2400,
+          totals[1].caloriesBurned,
+          true,
+          true,
+          true
+        ).adjustedBudget;
+
+        expect(historyTarget).toBe(expectedTarget);
+        expect(historyTarget).toBe(diaryTarget);
+        expect(totals[0].caloriesBurned).toBe(-200);
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  );
 
   it('returns the earliest and latest burn dates', () => {
     (mockDb.getFirstSync as jest.Mock).mockReturnValue({

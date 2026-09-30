@@ -1,6 +1,14 @@
 import type { BurnEntry, Target } from '@/types';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 import { localDateString } from '@/utils/date';
+import {
+  dateEnd,
+  fallbackSyncTime,
+  getBurnCalorieAdjustment,
+  interpolateTdeeToSyncTime,
+} from '@/utils/burnCalorieAdjustment';
+
+export { getBurnCalorieAdjustment, interpolateTdeeToSyncTime } from '@/utils/burnCalorieAdjustment';
 
 /** The saved target without its intentional weight-loss/gain effect. */
 export function getGoalExcludedTargetCalories(target: Target | null): number | null {
@@ -18,22 +26,6 @@ export interface BurnDisplayDetails {
   sourceName: string | null;
   explanation: string | null;
   breakdown: Array<{ label: string; value: string }>;
-}
-
-function dateStart(date: string): Date {
-  return new Date(`${date}T00:00:00`);
-}
-
-function dateEnd(date: string): Date {
-  const end = dateStart(date);
-  end.setDate(end.getDate() + 1);
-  return end;
-}
-
-function fallbackSyncTime(entry: BurnEntry): string {
-  const parsedCreatedAt = new Date(entry.createdAt);
-  if (!Number.isNaN(parsedCreatedAt.getTime())) return entry.createdAt;
-  return dateEnd(entry.date).toISOString();
 }
 
 function syncDetailBreakdown(
@@ -67,24 +59,6 @@ function burnRecordType(entry: BurnEntry): string {
 function burnDuration(entry: BurnEntry): string {
   if (entry.durationMinutes > 0) return `${entry.durationMinutes} min`;
   return entry.sourceType?.startsWith('synced_') ? 'Not provided' : '0 min';
-}
-
-export function interpolateTdeeToSyncTime(
-  dailyTdee: number,
-  date: string,
-  syncedAt: string
-): { calories: number; ratio: number } {
-  const start = dateStart(date).getTime();
-  const end = dateEnd(date).getTime();
-  const sync = new Date(syncedAt).getTime();
-  const dayMs = end - start;
-  const ratio =
-    dayMs > 0 && Number.isFinite(sync) ? Math.min(1, Math.max(0, (sync - start) / dayMs)) : 1;
-
-  return {
-    calories: Math.round(Math.max(0, dailyTdee) * ratio),
-    ratio,
-  };
 }
 
 export function getBurnDisplayDetails(
@@ -147,7 +121,7 @@ export function getBurnDisplayDetails(
   const baselineTime =
     entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
   const interpolated = interpolateTdeeToSyncTime(goalExcludedCalories, entry.date, baselineTime);
-  const displayCalories = syncedTotalCalories - interpolated.calories;
+  const displayCalories = getBurnCalorieAdjustment(entry, goalExcludedCalories, calculationTime);
 
   return {
     displayCalories,
@@ -209,17 +183,4 @@ export function getBurnTargetAdjustment(
     return increaseTargetForPositiveExercise ? Math.abs(displayCalories) : 0;
   }
   return Math.max(0, displayCalories);
-}
-
-/** Returns the signed burn adjustment used by net-calorie math and history. */
-export function getBurnCalorieAdjustment(
-  entry: BurnEntry,
-  goalExcludedCalories: number | null,
-  calculationTime = new Date()
-): number {
-  const displayCalories = getDisplayBurnCalories(entry, goalExcludedCalories, calculationTime);
-  if (entry.sourceType === 'synced_total_calories') return displayCalories;
-  return entry.sourceType === 'synced_active_calories'
-    ? Math.abs(displayCalories)
-    : Math.max(0, displayCalories);
 }
