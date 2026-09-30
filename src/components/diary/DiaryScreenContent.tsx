@@ -208,6 +208,7 @@ import {
 } from './barcodeScannerPermission';
 import { useAddFoodMenu } from './useAddFoodMenu';
 import { useBarcodeScannerModalTransition } from './useBarcodeScannerModalTransition';
+import { createBarcodeAutoScanGate } from './barcodeAutoScanGate';
 import {
   barcodeLookupFailure,
   barcodeScanFailure,
@@ -327,6 +328,7 @@ export function DiaryScreenContent() {
 
   const quickAddLabelRef = useRef<TextInput>(null);
   const barcodeCameraRef = useRef<CameraView>(null);
+  const barcodeAutoScanGate = useRef(createBarcodeAutoScanGate());
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
@@ -1383,6 +1385,7 @@ export function DiaryScreenContent() {
   }
 
   const presentBarcodeScanner = useCallback(() => {
+    barcodeAutoScanGate.current.reset();
     setManualBarcodeInput('');
     setBarcodeScannerError(null);
     setBarcodeScannerPopup(null);
@@ -1400,6 +1403,7 @@ export function DiaryScreenContent() {
   }, []);
 
   const dismissBarcodeScanner = useCallback(() => {
+    barcodeAutoScanGate.current.reset();
     setShowBarcodeScanner(false);
     setBarcodeLookupLoading(false);
     setBarcodeImageLoading(false);
@@ -1614,9 +1618,10 @@ export function DiaryScreenContent() {
     selectLibraryFood(food);
   }
 
-  async function lookupBarcode(barcode: string) {
+  async function lookupBarcode(barcode: string, automated = false) {
     const code = barcode.replace(/\D/g, '');
     if (!code) {
+      if (automated && Platform.OS === 'ios') barcodeAutoScanGate.current.reject(code);
       setBarcodeScannerPopup(barcodeScanFailure('Enter a barcode number, then try again.'));
       setBarcodeScanned(false);
       return;
@@ -1627,6 +1632,7 @@ export function DiaryScreenContent() {
     try {
       const result = await unifiedFoodSearchService.findByBarcode(code, findFoodByBarcode);
       if (!result) {
+        if (automated && Platform.OS === 'ios') barcodeAutoScanGate.current.reject(code);
         setManualBarcodeInput(barcode);
         let installedDatabaseCount = 0;
         try {
@@ -1643,6 +1649,7 @@ export function DiaryScreenContent() {
       showBarcodeLookupResult(result, code);
       setManualBarcodeInput('');
     } catch {
+      if (automated && Platform.OS === 'ios') barcodeAutoScanGate.current.reject(code);
       setBarcodeScannerPopup(
         barcodeScanFailure('The barcode lookup could not finish. Check the code and try again.')
       );
@@ -1736,11 +1743,17 @@ export function DiaryScreenContent() {
 
   function handleBarcodeScanned(result: BarcodeScanningResult) {
     if (barcodeScanned || barcodeLookupLoading || barcodeImageLoading) return;
+    if (
+      Platform.OS === 'ios' &&
+      (barcodeScannerPopup || !barcodeAutoScanGate.current.accept(result.data.replace(/\D/g, '')))
+    )
+      return;
     setBarcodeScanned(true);
-    void lookupBarcode(result.data);
+    void lookupBarcode(result.data, true);
   }
 
   function dismissBarcodeScannerPopup() {
+    if (Platform.OS === 'ios') barcodeAutoScanGate.current.dismiss();
     setBarcodeScannerPopup(null);
     setBarcodeScanned(false);
   }
@@ -4851,7 +4864,9 @@ export function DiaryScreenContent() {
                   active={showBarcodeScanner && !barcodePhotoPickerActive}
                   animateShutter={false}
                   barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
-                  onBarcodeScanned={handleBarcodeScanned}
+                  onBarcodeScanned={
+                    Platform.OS === 'ios' && barcodeScannerPopup ? undefined : handleBarcodeScanned
+                  }
                   onCameraReady={() => setBarcodeCameraReady(true)}
                   onMountError={() => {
                     setBarcodeCameraReady(false);
