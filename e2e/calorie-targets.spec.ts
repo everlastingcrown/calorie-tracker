@@ -297,6 +297,39 @@ test.describe('Calorie targets', () => {
     await context.close();
   });
 
+  test('restores bodyweight locks and uses chosen grams when applying macros', async ({ page }) => {
+    await page.goto('/settings/goals');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2400');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
+    await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+    await page.getByRole('textbox', { name: 'Carbs target input (g/kg)' }).fill('4');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+
+    await expect(page.getByRole('button', { name: 'Lock carbs' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Carbs target input (g/kg)' })).toHaveValue('4');
+    await expect(page.getByRole('button', { name: 'Apply macros: 2720 kcal' })).toBeVisible();
+    await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+    await page.getByRole('button', { name: 'Calculator activity Active' }).click();
+    await expect(page.getByTestId('adjusted-calorie-target')).not.toContainText('2400 kcal/day');
+    await expect(page.getByRole('button', { name: 'Apply macros: 2720 kcal' })).toBeVisible();
+    await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+    await page.getByRole('button', { name: 'Calculator activity None' }).click();
+    await page.getByRole('button', { name: 'Unlock fat' }).click();
+    await page.getByRole('button', { name: 'Lock carbs' }).click();
+    await expect(page.getByRole('button', { name: 'Unlock carbs' })).toBeVisible();
+    await expect(page.getByLabel('Calculated macro grams')).toContainText('240 g carbs');
+    await expect(page.getByRole('textbox', { name: 'Fat target input (g/kg)' })).toHaveValue(
+      '1.444'
+    );
+    await expect(page.getByRole('button', { name: 'Apply macros: 2720 kcal' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Unlock carbs' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock fat' })).toBeVisible();
+  });
+
   test('adjusts unlocked bodyweight macros and permits editing calories', async ({ page }) => {
     await page.goto('/settings/goals');
     const calorieInput = page.getByRole('textbox', { name: /daily calorie target input/i });

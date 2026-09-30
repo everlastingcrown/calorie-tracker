@@ -133,3 +133,5 @@ Never include credentials, authorization grants, provider diagnostics, stable
 device identifiers, or reproducible caches. If a new setting mixes portable user
 intent with device capability, back up only the intent and require local
 permission/authentication before applying it.
+
+Bodyweight targets also carry optional `macroEditorState` (per-macro locks, locked g/kg inputs, and pre-adjustment chosen grams). SQLite v12 adds this as a nullable JSON column to existing target rows without rewriting target history; older rows use the editor defaults and derive chosen grams from their profile. The shared JSON/Drive target record, import validation, and whole-export fingerprint include this state so restoring a backup preserves lock choices and `Apply macros` calories.

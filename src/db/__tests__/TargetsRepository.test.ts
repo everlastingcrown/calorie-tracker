@@ -38,6 +38,7 @@ function createTargetsDb() {
     macro_profile: string;
     protein_percent: number | null;
     macro_approach: string;
+    macro_editor_state: string | null;
     body_weight_kg: number | null;
     protein_g_per_kg: number | null;
     carbs_g_per_kg: number | null;
@@ -66,17 +67,18 @@ function createTargetsDb() {
         macro_target_mode: params[8] as string,
         macro_profile: params[9] as string,
         macro_approach: params[10] as string,
-        body_weight_kg: params[11] as number | null,
-        protein_g_per_kg: params[12] as number | null,
-        carbs_g_per_kg: params[13] as number | null,
-        fat_g_per_kg: params[14] as number | null,
-        protein_g: params[15] as number | null,
-        carbs_g: params[16] as number | null,
-        fat_g: params[17] as number | null,
-        protein_percent: params[18] as number | null,
-        carbs_percent: params[19] as number | null,
-        fat_percent: params[20] as number | null,
-        effective_from: params[21] as string,
+        macro_editor_state: params[11] as string | null,
+        body_weight_kg: params[12] as number | null,
+        protein_g_per_kg: params[13] as number | null,
+        carbs_g_per_kg: params[14] as number | null,
+        fat_g_per_kg: params[15] as number | null,
+        protein_g: params[16] as number | null,
+        carbs_g: params[17] as number | null,
+        fat_g: params[18] as number | null,
+        protein_percent: params[19] as number | null,
+        carbs_percent: params[20] as number | null,
+        fat_percent: params[21] as number | null,
+        effective_from: params[22] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params?: unknown[]) => {
@@ -128,6 +130,7 @@ describe('TargetsRepository', () => {
         null,
         null,
         null,
+        null,
         mockTarget.proteinG,
         mockTarget.carbsG,
         mockTarget.fatG,
@@ -164,6 +167,7 @@ describe('TargetsRepository', () => {
         'percentage',
         'standard',
         'percentage',
+        null,
         null,
         null,
         null,
@@ -211,6 +215,7 @@ describe('TargetsRepository', () => {
         macroTargetMode: 'grams',
         macroProfile: 'standard',
         macroApproach: 'percentage',
+        macroEditorState: null,
         bodyWeightKg: null,
         proteinGPerKg: null,
         carbsGPerKg: null,
@@ -242,6 +247,7 @@ describe('TargetsRepository', () => {
         macroTargetMode: 'grams',
         macroProfile: 'standard',
         macroApproach: 'percentage',
+        macroEditorState: null,
         bodyWeightKg: null,
         proteinGPerKg: null,
         carbsGPerKg: null,

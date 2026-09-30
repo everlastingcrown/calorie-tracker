@@ -1,4 +1,6 @@
 import type { Target } from '@/types';
+import { getDatabase } from '@/db/database';
+import { TargetsRepository } from '@/db/repositories/TargetsRepository';
 
 const mockTargetRows: Target[] = [];
 
@@ -17,17 +19,18 @@ jest.mock('@/db/database', () => ({
         macroTargetMode: params[8] as Target['macroTargetMode'],
         macroProfile: params[9] as Target['macroProfile'],
         macroApproach: params[10] as Target['macroApproach'],
-        bodyWeightKg: params[11] as number | null,
-        proteinGPerKg: params[12] as number | null,
-        carbsGPerKg: params[13] as number | null,
-        fatGPerKg: params[14] as number | null,
-        proteinG: params[15] as number | null,
-        carbsG: params[16] as number | null,
-        fatG: params[17] as number | null,
-        proteinPercent: params[18] as number | null,
-        carbsPercent: params[19] as number | null,
-        fatPercent: params[20] as number | null,
-        effectiveFrom: params[21] as string,
+        macroEditorState: params[11] ? JSON.parse(params[11] as string) : null,
+        bodyWeightKg: params[12] as number | null,
+        proteinGPerKg: params[13] as number | null,
+        carbsGPerKg: params[14] as number | null,
+        fatGPerKg: params[15] as number | null,
+        proteinG: params[16] as number | null,
+        carbsG: params[17] as number | null,
+        fatG: params[18] as number | null,
+        proteinPercent: params[19] as number | null,
+        carbsPercent: params[20] as number | null,
+        fatPercent: params[21] as number | null,
+        effectiveFrom: params[22] as string,
       });
     }),
     getFirstSync: jest.fn((_sql: string, params: unknown[]) => {
@@ -52,6 +55,9 @@ jest.mock('@/db/database', () => ({
             macro_target_mode: target.macroTargetMode ?? 'grams',
             macro_profile: target.macroProfile ?? 'standard',
             macro_approach: target.macroApproach ?? 'percentage',
+            macro_editor_state: target.macroEditorState
+              ? JSON.stringify(target.macroEditorState)
+              : null,
             body_weight_kg: target.bodyWeightKg ?? null,
             protein_g_per_kg: target.proteinGPerKg ?? null,
             carbs_g_per_kg: target.carbsGPerKg ?? null,
@@ -79,6 +85,9 @@ jest.mock('@/db/database', () => ({
         macro_target_mode: target.macroTargetMode ?? 'grams',
         macro_profile: target.macroProfile ?? 'standard',
         macro_approach: target.macroApproach ?? 'percentage',
+        macro_editor_state: target.macroEditorState
+          ? JSON.stringify(target.macroEditorState)
+          : null,
         body_weight_kg: target.bodyWeightKg ?? null,
         protein_g_per_kg: target.proteinGPerKg ?? null,
         carbs_g_per_kg: target.carbsGPerKg ?? null,
@@ -124,6 +133,7 @@ function target(id: string, effectiveFrom: string, calories = 2100): Target {
     macroProfile: 'standard',
     proteinG: null,
     macroApproach: 'percentage',
+    macroEditorState: null,
     bodyWeightKg: null,
     proteinGPerKg: null,
     carbsGPerKg: null,
@@ -150,6 +160,23 @@ describe('targetsStore web persistence', () => {
       targetCache: {},
       targetRevision: 0,
     });
+  });
+
+  it('round-trips bodyweight editor state through the native target repository', () => {
+    const repository = new TargetsRepository(getDatabase());
+    const saved = {
+      ...target('bodyweight', '2026-04-14', 2400),
+      macroApproach: 'bodyweight' as const,
+      bodyWeightKg: 80,
+      macroEditorState: {
+        locks: { protein: false, carbs: true, fat: false },
+        lockedInputs: { protein: '2.25', carbs: '3', fat: '1' },
+        chosenGrams: { protein: '160', carbs: '240', fat: '100' },
+      },
+    };
+    repository.save(saved);
+    const reloaded = new TargetsRepository(getDatabase()).findCurrent('2026-04-15');
+    expect(reloaded?.macroEditorState).toEqual(saved.macroEditorState);
   });
 
   it('loads the current persisted web target after the store module is reloaded', () => {
