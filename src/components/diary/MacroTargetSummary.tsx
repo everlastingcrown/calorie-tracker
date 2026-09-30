@@ -12,33 +12,16 @@ interface MacroTargetSummaryProps {
 }
 
 export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps) {
-  const targetMode = target?.macroTargetMode ?? 'grams';
   const finalMacros = finalMacroGrams(target);
-  const hasAnyTarget = MACRO_CONFIG.some((macro) => {
-    const value =
-      targetMode === 'percentage' ? target?.[macro.targetPercentageKey] : finalMacros[macro.key];
-    return value != null && value > 0;
-  });
-  const isPercentageTarget = targetMode === 'percentage' && hasAnyTarget;
 
   return (
     <View className="flex-row" testID="diary-macro-target-summary">
       {MACRO_CONFIG.map((macro) => {
-        const currentValue = isPercentageTarget
-          ? summary.percentages[macro.key]
-          : summary.totals[macro.key];
-        const targetValue =
-          targetMode === 'percentage'
-            ? (target?.[macro.targetPercentageKey] ?? null)
-            : finalMacros[macro.key];
+        const currentValue = summary.totals[macro.key];
+        const targetValue = finalMacros[macro.key];
         const hasTarget = targetValue !== null && targetValue > 0;
-        const unit = isPercentageTarget ? '%' : 'g';
-        const currentLabel = isPercentageTarget
-          ? `${formatMacroValue(currentValue)} percent current`
-          : `${formatMacroValue(currentValue)} grams current`;
-        const targetLabel = hasTarget
-          ? `, ${formatMacroValue(targetValue)} ${isPercentageTarget ? 'percent' : 'grams'} target`
-          : '';
+        const currentLabel = `${formatMacroValue(currentValue)} grams current`;
+        const targetLabel = hasTarget ? `, ${formatMacroValue(targetValue)} grams target` : '';
         const progress = hasTarget ? Math.min(currentValue / targetValue, 1) : 0;
 
         return (
@@ -73,8 +56,7 @@ export function MacroTargetSummary({ summary, target }: MacroTargetSummaryProps)
               numberOfLines={1}
             >
               {formatMacroValue(currentValue)}
-              {hasTarget ? ` / ${formatMacroValue(targetValue)}` : ''}
-              {unit}
+              {hasTarget ? ` / ${formatMacroValue(targetValue)}` : ''}g
             </Text>
             {hasTarget && (
               <View className="h-1 mt-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">

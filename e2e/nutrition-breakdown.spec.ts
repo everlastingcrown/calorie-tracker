@@ -70,6 +70,36 @@ test.describe('Nutrition breakdown', () => {
     await expect(page.getByText('Macros unknown', { exact: true })).toHaveCount(0);
   });
 
+  test('keeps diary macros in grams when switching from grams to percentage targets', async ({
+    page,
+  }) => {
+    await page.goto('/settings/goals');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await addMacroFood(page);
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('200');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2000 kcal');
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
+    await expect(page.getByTestId('diary-macro-protein')).toContainText('20 / 150g');
+
+    await page.goto('/settings/goals');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await page.goto('/');
+    await expect(page.getByTestId('diary-current-energy-value')).toHaveText('200');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2000 kcal');
+    await page.getByRole('button', { name: /show macros diary summary/i }).click();
+    await expect(page.getByTestId('diary-macro-protein')).toContainText('20 / 150g');
+    await expect(page.getByTestId('diary-macro-carbs')).toContainText('30 / 200g');
+    await expect(page.getByTestId('diary-macro-fat')).toContainText('10 / 67g');
+    await expect(page.getByLabel('Protein, 20 grams current, 150 grams target')).toBeVisible();
+  });
+
   test('shows a compact daily macro summary and per-meal macros', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
