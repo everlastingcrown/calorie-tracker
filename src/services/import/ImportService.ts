@@ -541,6 +541,23 @@ function validateTarget(item: unknown): Target {
       ? t.macroApproach
       : 'percentage';
   const bodyWeightKg = t.bodyWeightKg ?? null;
+  const editorState = t.macroEditorState ?? null;
+  const validEditorState =
+    editorState === null ||
+    (typeof editorState === 'object' &&
+      editorState !== null &&
+      ['locks', 'lockedInputs', 'chosenGrams'].every((key) => {
+        const group = (editorState as Record<string, unknown>)[key];
+        return (
+          typeof group === 'object' &&
+          group !== null &&
+          ['protein', 'carbs', 'fat'].every((field) =>
+            key === 'locks'
+              ? typeof (group as Record<string, unknown>)[field] === 'boolean'
+              : typeof (group as Record<string, unknown>)[field] === 'string'
+          )
+        );
+      }));
   const macroProfile = (t.macroProfile ?? 'standard') as MacroProfile;
   const proteinGPerKg = t.proteinGPerKg ?? null;
   const carbsGPerKg = t.carbsGPerKg ?? null;
@@ -571,6 +588,7 @@ function validateTarget(item: unknown): Target {
       t.macroApproach !== 'percentage' &&
       t.macroApproach !== 'bodyweight' &&
       t.macroApproach !== 'none') ||
+    !validEditorState ||
     !isNullOrPositiveNumber(bodyWeightKg) ||
     !isNullOrPositiveNumber(proteinGPerKg) ||
     !isNullOrPositiveNumber(carbsGPerKg) ||
@@ -601,6 +619,7 @@ function validateTarget(item: unknown): Target {
     weeklyRateKg: (t.weeklyRateKg as number | null | undefined) ?? null,
     macroTargetMode,
     macroApproach,
+    macroEditorState: editorState as Target['macroEditorState'],
     bodyWeightKg: bodyWeightKg as number | null,
     proteinGPerKg: proteinGPerKg as number | null,
     carbsGPerKg: carbsGPerKg as number | null,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MacroApproach, MacroProfile, Target } from '@/types';
 import {
+  adjustUnlockedMacros,
   approachForTarget,
   bodyweightInputsForProfile,
   bodyweightInputsForTarget,
@@ -23,6 +24,23 @@ function hasMacroInputs(inputs: MacroInputs): boolean {
   return Object.values(inputs).some((value) => value.trim() !== '');
 }
 
+function displayedBodyweightInputs(target: Target | null, grams: MacroInputs): MacroInputs {
+  const baseline = target?.macroEditorState?.lockedInputs ?? bodyweightInputsForTarget(target);
+  if (!target?.macroEditorState) return baseline;
+  const entered = macroGramsToBodyweightInputs(grams, String(target.bodyWeightKg ?? ''));
+  return {
+    protein: target.macroEditorState.locks.protein
+      ? baseline.protein
+      : (entered?.protein ?? baseline.protein),
+    carbs: target.macroEditorState.locks.carbs
+      ? baseline.carbs
+      : target.macroProfile === 'keto'
+        ? grams.carbs
+        : (entered?.carbs ?? baseline.carbs),
+    fat: target.macroEditorState.locks.fat ? baseline.fat : (entered?.fat ?? baseline.fat),
+  };
+}
+
 export function useMacroTargetEditor(
   initialCalories: string,
   initialTarget: Target | null = null,
@@ -33,9 +51,18 @@ export function useMacroTargetEditor(
   onBodyWeightChange?: (value: string) => void,
   derivedCalorieMultiplier = 1
 ) {
-  const initialMacros = initialTarget
-    ? macroInputsForTarget(initialTarget, initialCalories)
-    : macroGramsFromCalories(toKcalInput(initialCalories), 'standard');
+  const initialMacros =
+    initialTarget?.macroApproach === 'bodyweight' && initialTarget.macroEditorState
+      ? initialTarget.macroEditorState.chosenGrams
+      : initialTarget?.macroApproach === 'bodyweight'
+        ? macroGramsFromBodyweight(
+            String(initialTarget.bodyWeightKg ?? ''),
+            profileForTarget(initialTarget),
+            bodyweightInputsForTarget(initialTarget)
+          )
+        : initialTarget
+          ? macroInputsForTarget(initialTarget, initialCalories)
+          : macroGramsFromCalories(toKcalInput(initialCalories), 'standard');
   const resolvedInitialCalories = initialCalories;
   const [calories, setCaloriesState] = useState(resolvedInitialCalories);
   const [manualCaloriesPending, setManualCaloriesPending] = useState(false);
@@ -47,20 +74,41 @@ export function useMacroTargetEditor(
     initialBodyWeightKg?.toString() ?? initialTarget?.bodyWeightKg?.toString() ?? ''
   );
   const [bodyweightMacros, setBodyweightMacros] = useState<MacroInputs>(() =>
-    bodyweightInputsForTarget(initialTarget)
+    displayedBodyweightInputs(initialTarget, initialMacros)
+  );
+  const [lockedBodyweightMacros, setLockedBodyweightMacros] = useState<MacroInputs>(
+    () => initialTarget?.macroEditorState?.lockedInputs ?? bodyweightInputsForTarget(initialTarget)
   );
   const [percentageMacros, setPercentageMacros] = useState<MacroInputs>(() =>
     percentageInputsForTarget(initialTarget)
   );
   const [macros, setMacros] = useState<MacroInputs>(initialMacros);
-  const [macroLocks, setMacroLocks] = useState<MacroLocks>({
-    protein: true,
-    carbs: false,
-    fat: true,
-  });
+  const [macroLocks, setMacroLocks] = useState<MacroLocks>(
+    initialTarget?.macroEditorState?.locks ?? { protein: true, carbs: false, fat: true }
+  );
 
   function toggleMacroLock(field: keyof MacroInputs) {
-    setMacroLocks((current) => ({ ...current, [field]: !current[field] }));
+    const nextLocks = { ...macroLocks, [field]: !macroLocks[field] };
+    setMacroLocks(nextLocks);
+    if (approach !== 'bodyweight' || !nextLocks[field]) return;
+    const derived = macroGramsFromBodyweight(bodyWeight, profile, lockedBodyweightMacros);
+    const next = { ...macros, [field]: derived[field] };
+    const previousCalories = Number(caloriesFromMacroGrams(macros));
+    const adjusted = adjustUnlockedMacros(next, previousCalories, nextLocks);
+    const result = adjusted.error ? next : adjusted.macros;
+    setMacros(result);
+    setBodyweightMacros((current) => ({
+      ...current,
+      [field]: lockedBodyweightMacros[field],
+      ...Object.fromEntries(
+        (['protein', 'carbs', 'fat'] as const)
+          .filter((key) => !nextLocks[key])
+          .map((key) => [
+            key,
+            macroGramsToBodyweightInputs(result, bodyWeight)?.[key] ?? current[key],
+          ])
+      ),
+    }));
   }
 
   function setBodyweightResult(nextMacros: MacroInputs) {
@@ -109,6 +157,7 @@ export function useMacroTargetEditor(
     if (approach === 'bodyweight') {
       const inputs = bodyweightInputsForProfile(value);
       setBodyweightMacros(inputs);
+      setLockedBodyweightMacros(inputs);
       setBodyweightResult(macroGramsFromBodyweight(bodyWeight, value, inputs));
     } else if (approach === 'percentage') {
       const split = MACRO_PROFILE_SPLITS[value];
@@ -137,7 +186,10 @@ export function useMacroTargetEditor(
           : bodyweightMacros;
       const next = { ...inputs, [field]: value };
       setBodyweightMacros(next);
-      setProfileState('custom');
+      if (macroLocks[field]) {
+        setLockedBodyweightMacros((current) => ({ ...current, [field]: value }));
+        setProfileState('custom');
+      }
       setBodyweightResult(macroGramsFromBodyweight(bodyWeight, 'custom', next));
       return;
     }
@@ -165,6 +217,7 @@ export function useMacroTargetEditor(
           : bodyweightInputsForProfile(profile);
       if (inputs) {
         setBodyweightMacros(inputs);
+        setLockedBodyweightMacros(inputs);
         setBodyweightResult(macroGramsFromBodyweight(bodyWeight, profile, inputs));
       }
     } else if (value === 'percentage') {
@@ -209,18 +262,24 @@ export function useMacroTargetEditor(
     setManualCaloriesPending(false);
     const nextProfile = profileForTarget(target);
     const nextApproach = approachForTarget(target);
-    const nextMacros = target
-      ? macroInputsForTarget(target, value)
-      : macroGramsFromCalories(toKcalInput(value), 'standard');
+    const nextMacros =
+      target?.macroApproach === 'bodyweight' && target.macroEditorState
+        ? target.macroEditorState.chosenGrams
+        : target
+          ? macroInputsForTarget(target, value)
+          : macroGramsFromCalories(toKcalInput(value), 'standard');
     const nextCalories = value;
     setCaloriesState(nextCalories);
     setProfileState(nextProfile);
     setApproachState(nextApproach);
     setBodyWeightState(bodyWeightKg?.toString() ?? target?.bodyWeightKg?.toString() ?? '');
-    setBodyweightMacros(bodyweightInputsForTarget(target));
+    setBodyweightMacros(displayedBodyweightInputs(target, nextMacros));
+    setLockedBodyweightMacros(
+      target?.macroEditorState?.lockedInputs ?? bodyweightInputsForTarget(target)
+    );
     setPercentageMacros(percentageInputsForTarget(target));
     setMacros(nextMacros);
-    setMacroLocks({ protein: true, carbs: false, fat: true });
+    setMacroLocks(target?.macroEditorState?.locks ?? { protein: true, carbs: false, fat: true });
   }
 
   const manualCaloriesKcal = Number(toKcalInput(calories));
@@ -244,6 +303,7 @@ export function useMacroTargetEditor(
     macroLocks,
     toggleMacroLock,
     bodyweightMacros,
+    lockedBodyweightMacros,
     percentageMacros,
     percentages: approach === 'percentage' ? splitFromPercentageInputs(percentageMacros) : null,
     setCalories,

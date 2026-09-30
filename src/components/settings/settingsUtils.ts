@@ -133,6 +133,12 @@ export function hasPendingGoalChanges(current: Target | null, next: Target): boo
     return true;
   }
 
+  if (
+    approach === 'bodyweight' &&
+    JSON.stringify(current.macroEditorState ?? null) !==
+      JSON.stringify(next.macroEditorState ?? null)
+  )
+    return true;
   if (approach === 'none') return false;
   if (approach === 'percentage') {
     return (['proteinPercent', 'carbsPercent', 'fatPercent'] as const).some(

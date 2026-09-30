@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 
 interface TableNameRow {
   name: string;
@@ -56,7 +56,12 @@ function hasLegacySchemaMarkers(db: SQLiteDatabase): boolean {
     'SELECT MAX(version) AS version FROM schema_migrations'
   )?.version;
   // Production versions 9 and 10 can be upgraded in place.
-  if (recordedVersion !== CURRENT_SCHEMA_VERSION && recordedVersion !== 10 && recordedVersion !== 9)
+  if (
+    recordedVersion !== CURRENT_SCHEMA_VERSION &&
+    recordedVersion !== 11 &&
+    recordedVersion !== 10 &&
+    recordedVersion !== 9
+  )
     return true;
 
   if (!tableExists(db, 'user_profiles')) return false;
@@ -146,6 +151,7 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       macro_target_mode TEXT NOT NULL DEFAULT 'grams',
       macro_profile TEXT NOT NULL DEFAULT 'standard',
       macro_approach TEXT NOT NULL DEFAULT 'percentage',
+      macro_editor_state TEXT,
       body_weight_kg REAL,
       protein_g_per_kg REAL,
       carbs_g_per_kg REAL,
@@ -328,6 +334,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
       db.runSync(
         "ALTER TABLE targets ADD COLUMN macro_approach TEXT NOT NULL DEFAULT 'percentage'"
       );
+    }
+    if (!targetColumns.some((column) => column.name === 'macro_editor_state')) {
+      db.runSync('ALTER TABLE targets ADD COLUMN macro_editor_state TEXT');
     }
     if (!targetColumns.some((column) => column.name === 'body_weight_kg')) {
       db.runSync('ALTER TABLE targets ADD COLUMN body_weight_kg REAL');

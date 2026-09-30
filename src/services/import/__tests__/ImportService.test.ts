@@ -142,6 +142,11 @@ describe('ImportService', () => {
       const bodyweightTarget = {
         ...validV2Backup.targets[0],
         macroApproach: 'bodyweight',
+        macroEditorState: {
+          locks: { protein: false, carbs: true, fat: true },
+          lockedInputs: { protein: '1.6', carbs: '0.44', fat: '1.9' },
+          chosenGrams: { protein: '120', carbs: '35', fat: '152' },
+        },
         bodyWeightKg: 80,
         proteinGPerKg: 1.6,
         carbsGPerKg: 0.44,
@@ -155,6 +160,9 @@ describe('ImportService', () => {
       expect(raw.targets).toEqual([
         expect.objectContaining({
           macroApproach: 'bodyweight',
+          macroEditorState: expect.objectContaining({
+            locks: { protein: false, carbs: true, fat: true },
+          }),
           bodyWeightKg: 80,
           proteinGPerKg: 1.6,
           carbsGPerKg: 0.44,
@@ -472,6 +480,7 @@ describe('ImportService', () => {
         'grams',
         target.macroProfile,
         'percentage',
+        null,
         null,
         target.proteinGPerKg ?? null,
         target.carbsGPerKg ?? null,

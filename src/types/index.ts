@@ -141,6 +141,11 @@ export interface Target {
   goalAdjustmentCalories?: number;
   macroTargetMode?: MacroTargetMode;
   macroApproach?: MacroApproach;
+  macroEditorState?: {
+    locks: { protein: boolean; carbs: boolean; fat: boolean };
+    lockedInputs: { protein: string; carbs: string; fat: string };
+    chosenGrams: { protein: string; carbs: string; fat: string };
+  } | null;
   bodyWeightKg?: number | null;
   proteinGPerKg?: number | null;
   carbsGPerKg?: number | null;

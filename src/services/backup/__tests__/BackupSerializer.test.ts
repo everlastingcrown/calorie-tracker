@@ -103,6 +103,11 @@ const fixture: ExportData = {
       goalAdjustmentCalories: -300,
       macroTargetMode: 'grams',
       macroApproach: 'bodyweight',
+      macroEditorState: {
+        locks: { protein: true, carbs: false, fat: true },
+        lockedInputs: { protein: '2.25', carbs: '3', fat: '1' },
+        chosenGrams: { protein: '180', carbs: '240', fat: '80' },
+      },
       bodyWeightKg: 80,
       proteinGPerKg: 2.25,
       carbsGPerKg: 3,

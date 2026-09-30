@@ -15,6 +15,7 @@ interface TargetRow {
 
   macro_profile?: MacroProfile | null;
   macro_approach?: MacroApproach | null;
+  macro_editor_state?: string | null;
   body_weight_kg?: number | null;
   protein_g_per_kg?: number | null;
   carbs_g_per_kg?: number | null;
@@ -42,6 +43,7 @@ function rowToTarget(row: TargetRow): Target {
 
     macroProfile: row.macro_profile ?? 'standard',
     macroApproach: row.macro_approach ?? 'percentage',
+    macroEditorState: row.macro_editor_state ? JSON.parse(row.macro_editor_state) : null,
     bodyWeightKg: row.body_weight_kg ?? null,
     proteinGPerKg: row.protein_g_per_kg ?? null,
     carbsGPerKg: row.carbs_g_per_kg ?? null,
@@ -63,8 +65,8 @@ export class TargetsRepository {
     withDatabaseErrorHandling('save calorie target', () => {
       this.db.runSync(
         `INSERT INTO targets
-        (id, calories, base_calories, activity_level, weight_goal, weekly_rate_kg, maintenance_calories, goal_adjustment_calories, macro_target_mode, macro_profile, macro_approach, body_weight_kg, protein_g_per_kg, carbs_g_per_kg, fat_g_per_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, calories, base_calories, activity_level, weight_goal, weekly_rate_kg, maintenance_calories, goal_adjustment_calories, macro_target_mode, macro_profile, macro_approach, macro_editor_state, body_weight_kg, protein_g_per_kg, carbs_g_per_kg, fat_g_per_kg, protein_g, carbs_g, fat_g, protein_percent, carbs_percent, fat_percent, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           target.id,
           target.calories,
@@ -78,6 +80,7 @@ export class TargetsRepository {
 
           target.macroProfile ?? 'standard',
           target.macroApproach ?? 'percentage',
+          target.macroEditorState ? JSON.stringify(target.macroEditorState) : null,
           target.bodyWeightKg ?? null,
           target.proteinGPerKg ?? null,
           target.carbsGPerKg ?? null,

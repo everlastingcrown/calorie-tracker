@@ -286,6 +286,14 @@ export function DailyCaloriesAndMacroTargets({
       weeklyRateKg,
       macroTargetMode: editor.approach === 'percentage' ? 'percentage' : 'grams',
       macroApproach: editor.approach,
+      macroEditorState:
+        editor.approach === 'bodyweight'
+          ? {
+              locks: editor.macroLocks,
+              lockedInputs: editor.lockedBodyweightMacros,
+              chosenGrams: editor.macros,
+            }
+          : null,
       bodyWeightKg,
       proteinGPerKg:
         editor.approach === 'bodyweight' && editor.profile === 'custom'
