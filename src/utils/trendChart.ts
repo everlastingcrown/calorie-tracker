@@ -40,9 +40,31 @@ export function getTrendSeriesStyle(
   };
 }
 
-export function getWeeklyNutritionBarHeightPercent(calories: number, maxCalories: number): number {
-  if (!Number.isFinite(calories) || !Number.isFinite(maxCalories) || maxCalories <= 0) return 0;
-  return Math.min(100, Math.max(0, (calories / maxCalories) * 100));
+export function getWeeklyNutritionBarScale(calories: number[]): {
+  minCalories: number;
+  maxCalories: number;
+} {
+  const values = calories.filter(Number.isFinite).map((value) => Math.max(0, value));
+  const max = Math.max(...values, 0);
+  if (max === 0) return { minCalories: 0, maxCalories: 1 };
+
+  const smallest = Math.min(...values);
+  const range = max - smallest;
+  if (range === 0) return { minCalories: 0, maxCalories: max * 1.1 };
+  const padding = range * 0.1;
+  return {
+    minCalories: Math.max(0, smallest - padding),
+    maxCalories: max + padding,
+  };
+}
+
+export function getWeeklyNutritionBarHeightPercent(
+  calories: number,
+  minCalories: number,
+  maxCalories: number
+): number {
+  if (!Number.isFinite(calories) || maxCalories <= minCalories) return 0;
+  return Math.min(100, Math.max(0, ((calories - minCalories) / (maxCalories - minCalories)) * 100));
 }
 
 function getNiceTickStep(maxCalories: number, maxIntervals: number): number {
