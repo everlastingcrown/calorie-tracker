@@ -375,13 +375,13 @@ test.describe('Settings preferences', () => {
             : null;
         })
       )
-      .toEqual([2000, 'percentage', 'percentage', 140, 210, 67, 28]);
+      .toEqual([2000, 'percentage', 'percentage', 140, 210, 66.67, 28]);
 
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await page.getByRole('button', { name: 'Use Grams macro approach' }).click();
     await expect(proteinInput).toHaveValue('140');
     await expect(carbsInput).toHaveValue('210');
-    await expect(fatInput).toHaveValue('67');
+    await expect(fatInput).toHaveValue('66.67');
     await proteinInput.fill('150');
     await carbsInput.fill('225');
     await fatInput.fill('70');

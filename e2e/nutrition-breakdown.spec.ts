@@ -66,7 +66,7 @@ test.describe('Nutrition breakdown', () => {
     await expect(page.getByTestId('diary-macro-target-summary')).toBeVisible();
     await expect(page.getByText('0 / 150g')).toBeVisible();
     await expect(page.getByText('0 / 200g')).toBeVisible();
-    await expect(page.getByText('0 / 67g')).toBeVisible();
+    await expect(page.getByText('0 / 66.7g')).toBeVisible();
     await expect(page.getByText('Macros unknown', { exact: true })).toHaveCount(0);
   });
 
@@ -96,7 +96,7 @@ test.describe('Nutrition breakdown', () => {
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByTestId('diary-macro-protein')).toContainText('20 / 150g');
     await expect(page.getByTestId('diary-macro-carbs')).toContainText('30 / 200g');
-    await expect(page.getByTestId('diary-macro-fat')).toContainText('10 / 67g');
+    await expect(page.getByTestId('diary-macro-fat')).toContainText('10 / 66.7g');
     await expect(page.getByLabel('Protein, 20 grams current, 150 grams target')).toBeVisible();
   });
 
