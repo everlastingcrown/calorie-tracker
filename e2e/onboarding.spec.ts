@@ -35,7 +35,7 @@ test.describe('First-run onboarding', () => {
       name: /onboarding daily calorie target input/i,
     });
     await input.fill('1800');
-    await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (%)' })).toHaveValue('30');
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await expect(page.getByRole('button', { name: 'Use Percentage macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Bodyweight macro approach' })).toBeVisible();

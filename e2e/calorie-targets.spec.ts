@@ -22,10 +22,8 @@ test.describe('Calorie targets', () => {
           '66.67'
         );
       } else {
-        await expect(page.getByLabel('Macro percentage split')).toHaveText(
-          profile === 'Standard'
-            ? '30% protein · 40% carbs · 30% fat'
-            : '40% protein · 30% carbs · 30% fat'
+        await expect(page.getByRole('textbox', { name: 'Protein target input (%)' })).toHaveValue(
+          profile === 'Standard' ? '30' : '40'
         );
       }
     });
@@ -63,7 +61,7 @@ test.describe('Calorie targets', () => {
       await page.setViewportSize({ width, height: 800 });
       for (const field of ['calorie', 'protein', 'carbs', 'fat']) {
         const adjusted = page.getByTestId(`adjusted-${field}-target`);
-        await expect(adjusted).toContainText('Adjusted');
+        await expect(adjusted).toContainText(field === 'calorie' ? 'Adjusted' : 'Final');
         const box = await adjusted.boundingBox();
         expect(box).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -149,6 +147,37 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: /show macros diary summary/i }).click();
     await expect(page.getByTestId('diary-macro-target-summary')).toBeVisible();
     await expect(page.getByTestId('diary-final-macros')).toHaveCount(0);
+  });
+
+  test('explains adjusted grams for every macro and approach and closes on the backdrop', async ({
+    page,
+  }) => {
+    await page.goto('/settings/goals');
+    await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+    await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+    await page.getByRole('button', { name: 'Calculator activity Active' }).click();
+    await expect(page.getByRole('button', { name: 'Activity level dropdown' })).toContainText(
+      '×1.725'
+    );
+    for (const approach of ['Percentage', 'Grams', 'Bodyweight']) {
+      await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+      await page.getByRole('button', { name: `Use ${approach} macro approach` }).click();
+      if (approach === 'Bodyweight') {
+        await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+      }
+      for (const field of ['protein', 'carbs', 'fat']) {
+        await page.getByRole('button', { name: `Explain adjusted ${field} target` }).click();
+        const explanation = page.getByTestId('macro-adjustment-explanation');
+        await expect(explanation).toContainText('Base');
+        await expect(explanation).toContainText('Activity level (×1.725');
+        await expect(explanation).toContainText('Weekly goal');
+        if (approach === 'Bodyweight' && field === 'protein') {
+          await expect(explanation).toContainText('locked');
+        }
+        await page.getByLabel('Close macro explanation').click({ position: { x: 2, y: 2 } });
+        await expect(explanation).not.toBeVisible();
+      }
+    }
   });
 
   test('shows a calm visual offset below and above the calorie target', async ({ page }) => {
@@ -348,7 +377,7 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Unlock fat' }).click();
     await page.getByRole('button', { name: 'Lock carbs' }).click();
     await expect(page.getByRole('button', { name: 'Unlock carbs' })).toBeVisible();
-    await expect(page.getByLabel('Calculated macro grams')).toContainText('240 g carbs');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('240g');
     await expect(page.getByRole('textbox', { name: 'Fat target input (g/kg)' })).toHaveValue(
       '1.444'
     );
@@ -380,7 +409,7 @@ test.describe('Calorie targets', () => {
     await expect(page.getByRole('button', { name: 'Unlock fat' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Lock carbs' })).toBeVisible();
     await calorieInput.fill('2600');
-    await expect(page.getByLabel('Calculated macro grams')).toContainText('290 g carbs');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('290g');
     await page.getByRole('button', { name: 'Lock carbs' }).click();
     await expect(page.getByTestId('macro-target-warning')).toContainText(
       'Saved macros will not match target calories'

@@ -5,6 +5,7 @@ import { TargetAdjustments } from '@/components/TargetAdjustments';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import type { CalorieTargetCalculatorDraft } from '@/utils/calorieTargetCalculatorDraft';
 import type { TargetCalculatorResult } from '@/utils/calorieTargets';
+import type { TargetCalculatorActivity } from '@/utils/calorieTargets';
 
 interface Props {
   editor: MacroTargetEditorState;
@@ -32,6 +33,7 @@ interface Props {
   macroCalories?: number | null;
   macroApplyDisabled?: boolean;
   currentCalories?: number;
+  adjustment?: { baseCalories: number; finalCalories: number; activity: TargetCalculatorActivity };
 }
 
 export function UnifiedTargetCalculator({
@@ -60,6 +62,7 @@ export function UnifiedTargetCalculator({
   macroCalories,
   macroApplyDisabled,
   currentCalories,
+  adjustment,
 }: Props) {
   return (
     <View testID="unified-target-calculator">
@@ -83,6 +86,7 @@ export function UnifiedTargetCalculator({
         macroCalories={macroCalories}
         macroApplyDisabled={macroApplyDisabled}
         currentCalories={currentCalories}
+        adjustment={adjustment}
       >
         <TargetAdjustments
           draft={draft}

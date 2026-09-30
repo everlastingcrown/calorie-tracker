@@ -288,7 +288,7 @@ test.describe('Settings preferences', () => {
     });
     const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
-    await expect(page.getByLabel('Macro percentage split')).toContainText('30% protein');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (%)' })).toHaveValue('30');
     await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
     for (const profile of ['High carb', 'High protein', 'Low carb', 'Low fat', 'Keto', 'Custom']) {
       await expect(
@@ -477,9 +477,9 @@ test.describe('Settings preferences', () => {
       'readonly'
     );
     await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('1.9');
-    await expect(page.getByLabel('Calculated macro grams')).toContainText(
-      '128 g protein · 35 g carbs · 152 g fat'
-    );
+    await expect(page.getByTestId('adjusted-protein-target')).toContainText('128g');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('35g');
+    await expect(page.getByTestId('adjusted-fat-target')).toContainText('152g');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect
@@ -504,7 +504,7 @@ test.describe('Settings preferences', () => {
     await page.reload();
     await expect(page.getByRole('textbox', { name: /bodyweight in kilograms/i })).toHaveValue('80');
     await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('35');
-    await expect(page.getByLabel('Calculated macro grams')).toContainText('35 g carbs');
+    await expect(page.getByTestId('adjusted-carbs-target')).toContainText('35g');
   });
 
   test('round-trips a kJ target and preserves an unsaved edit across a unit switch', async ({
