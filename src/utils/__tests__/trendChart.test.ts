@@ -5,6 +5,7 @@ import {
   getTrendChartTicks,
   getTrendPointLabel,
   getTrendSeriesStyle,
+  getWeeklyNutritionBarScale,
   getWeeklyNutritionBarHeightPercent,
 } from '../trendChart';
 
@@ -263,10 +264,31 @@ describe('trendChart', () => {
     expect(target.height).toBeLessThan(actual.height);
   });
 
-  it('clamps weekly bars to the plot area for tall, negative, and burn-adjusted values', () => {
-    expect(getWeeklyNutritionBarHeightPercent(5000, 2000)).toBe(100);
-    expect(getWeeklyNutritionBarHeightPercent(-200, 2000)).toBe(0);
-    expect(getWeeklyNutritionBarHeightPercent(800 - 300, 2000)).toBe(25);
-    expect(getWeeklyNutritionBarHeightPercent(500, 0)).toBe(0);
+  it('scales varying weekly bars across the available height', () => {
+    const scale = getWeeklyNutritionBarScale([1800, 1900, 2100, 2400]);
+    expect(scale).toEqual({ minCalories: 1740, maxCalories: 2460 });
+    expect(
+      getWeeklyNutritionBarHeightPercent(1800, scale.minCalories, scale.maxCalories)
+    ).toBeCloseTo(8.33, 1);
+    expect(
+      getWeeklyNutritionBarHeightPercent(2400, scale.minCalories, scale.maxCalories)
+    ).toBeCloseTo(91.67, 1);
+    expect(getWeeklyNutritionBarHeightPercent(5000, scale.minCalories, scale.maxCalories)).toBe(
+      100
+    );
+    expect(getWeeklyNutritionBarHeightPercent(-200, scale.minCalories, scale.maxCalories)).toBe(0);
+  });
+
+  it('keeps identical and zero calorie weeks visible', () => {
+    expect(getWeeklyNutritionBarScale(Array(7).fill(2000))).toEqual({
+      minCalories: 0,
+      maxCalories: 2200,
+    });
+    expect(getWeeklyNutritionBarScale(Array(7).fill(0))).toEqual({
+      minCalories: 0,
+      maxCalories: 1,
+    });
+    expect(getWeeklyNutritionBarHeightPercent(2000, 0, 2200)).toBeCloseTo(90.9, 1);
+    expect(getWeeklyNutritionBarHeightPercent(0, 0, 1)).toBe(0);
   });
 });

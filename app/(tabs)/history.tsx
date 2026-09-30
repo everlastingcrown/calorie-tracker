@@ -46,6 +46,7 @@ import {
   getTrendChartStepSegments,
   getTrendPointLabel,
   getTrendSeriesStyle,
+  getWeeklyNutritionBarScale,
   getWeeklyNutritionBarHeightPercent,
 } from '@/utils/trendChart';
 import { getGoalExcludedTargetCalories } from '@/utils/tdeeOffset';
@@ -514,10 +515,8 @@ export default function HistoryScreen() {
           ),
     [historyEntries, allFoods, historyNutritionTotals, selectedDates, targetCalories]
   );
-  const maxNutritionCalories = Math.max(
-    ...nutritionSummary.days.map((day) => day.calories),
-    targetCalories ?? 0,
-    1
+  const nutritionBarScale = getWeeklyNutritionBarScale(
+    nutritionSummary.days.map((day) => day.calories)
   );
   const maxCalendarCalories = Math.max(
     ...monthTotals.map((day) => getHistoryDayConsumedCalories(day)),
@@ -900,20 +899,24 @@ export default function HistoryScreen() {
               </View>
             </View>
 
+            <Text className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              Scale {formatEnergyValue(nutritionBarScale.minCalories, units)}–
+              {formatEnergyValue(nutritionBarScale.maxCalories, units)} {energyUnitLabel(units)}
+            </Text>
             <ScrollView
               horizontal={period === 'month'}
-              className="mb-4 h-36"
+              className="mb-4"
               showsHorizontalScrollIndicator={false}
             >
               <View
-                className="h-full flex-row gap-2"
+                className="flex-row gap-2"
                 style={{ width: period === 'month' ? nutritionSummary.days.length * 26 : '100%' }}
               >
                 {nutritionSummary.days.map((day) => (
                   <View key={day.date} className="flex-1">
                     <View
                       testID={`weekly-nutrition-plot-${day.date}`}
-                      className="flex-1 justify-end overflow-hidden border-b border-gray-100 dark:border-gray-700"
+                      className="h-28 justify-end overflow-hidden border-b border-gray-100 dark:border-gray-700"
                     >
                       <View
                         testID={`weekly-nutrition-bar-${day.date}`}
@@ -925,9 +928,10 @@ export default function HistoryScreen() {
                         style={{
                           height: `${getWeeklyNutritionBarHeightPercent(
                             day.calories,
-                            maxNutritionCalories
+                            nutritionBarScale.minCalories,
+                            nutritionBarScale.maxCalories
                           )}%`,
-                          minHeight: day.calories > 0 ? 3 : 0,
+                          minHeight: 3,
                           opacity: day.calories > 0 ? 1 : 0.2,
                         }}
                       />
