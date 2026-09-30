@@ -17,6 +17,12 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Adjusted'
 - assertVisible: 'Macro approach dropdown'
 - assertVisible: 'Macro profile dropdown'
+- scrollUntilVisible:
+    element: 'Explain adjusted protein target'
+    direction: DOWN
+- tapOn: 'Explain adjusted protein target'
+- assertVisible: 'Activity level (×1; +0 kcal)'
+- back
 - assertVisible: 'Activity level dropdown'
 - assertVisible: 'Goals dropdown'
 - assertVisible: 'Open target calorie calculator'

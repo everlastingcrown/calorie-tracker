@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { CalorieTargetCalculatorDraft } from '@/utils/calorieTargetCalculatorDraft';
 import {
+  ACTIVITY_MULTIPLIERS,
   calorieTargetMeasurementCopy,
   type TargetCalculatorActivity,
   type TargetCalculatorGoal,
@@ -96,7 +97,8 @@ export function TargetAdjustments({
             accessibilityState={{ expanded: open === row.key }}
           >
             <Text style={{ color: inputStyle.color }}>
-              {row.options.find((option) => option.value === row.value)?.label} ▾
+              {row.options.find((option) => option.value === row.value)?.label}
+              {row.key === 'activity' ? ` · ×${ACTIVITY_MULTIPLIERS[draft.activity]}` : ''} ▾
             </Text>
           </Pressable>
           {open === row.key ? (

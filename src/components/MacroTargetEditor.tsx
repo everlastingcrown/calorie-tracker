@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
+import { macroAdjustmentSteps } from '@/utils/macroAdjustmentSteps';
+import type { TargetCalculatorActivity } from '@/utils/calorieTargets';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 
 interface Props {
@@ -26,6 +28,7 @@ interface Props {
   macroCalories?: number | null;
   macroApplyDisabled?: boolean;
   currentCalories?: number;
+  adjustment?: { baseCalories: number; finalCalories: number; activity: TargetCalculatorActivity };
 }
 
 const APPROACH_OPTIONS = [
@@ -56,10 +59,12 @@ export function MacroTargetEditor({
   macroCalories,
   macroApplyDisabled,
   currentCalories,
+  adjustment,
 }: Props) {
   const units = usePreferencesStore((state) => state.preferences.units);
   const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
   const [showBodyweightInfo, setShowBodyweightInfo] = useState(false);
+  const [openMacro, setOpenMacro] = useState<'protein' | 'carbs' | 'fat' | null>(null);
   const macros =
     editor.approach === 'percentage'
       ? editor.percentageMacros
@@ -303,7 +308,10 @@ export function MacroTargetEditor({
               </View>
             ) : null}
 
-            <View className="flex-row mt-3">
+            <Text className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              Base inputs → adjusted daily grams. Tap a final value for the calculation.
+            </Text>
+            <View className="flex-row mt-2">
               {(['protein', 'carbs', 'fat'] as const).map((field, index) => {
                 const label = field === 'protein' ? 'Protein' : field === 'carbs' ? 'Carbs' : 'Fat';
                 const unit =
@@ -351,38 +359,26 @@ export function MacroTargetEditor({
                       accessibilityLabel={`${label} target input (${unit})`}
                     />
                     {finalMacros ? (
-                      <View className="mt-1" testID={`adjusted-${field}-target`}>
-                        <Text className="text-xs text-gray-500 dark:text-gray-400">Adjusted</Text>
+                      <Pressable
+                        onPress={() => setOpenMacro(field)}
+                        className="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-2 dark:border-emerald-700 dark:bg-emerald-950"
+                        testID={`adjusted-${field}-target`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Explain adjusted ${label.toLowerCase()} target`}
+                      >
+                        <Text className="text-xs text-emerald-800 dark:text-emerald-200">
+                          Final ↗
+                        </Text>
                         <Text className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                           {finalMacros[field] ?? '—'}g
                         </Text>
-                      </View>
+                      </Pressable>
                     ) : null}
                   </View>
                 );
               })}
             </View>
 
-            {editor.approach === 'percentage' && editor.percentages ? (
-              <Text
-                className="text-xs mt-2"
-                style={{ color: mutedColor }}
-                accessibilityLabel="Macro percentage split"
-              >
-                {editor.percentages.protein}% protein · {editor.percentages.carbs}% carbs ·{' '}
-                {editor.percentages.fat}% fat
-              </Text>
-            ) : editor.approach === 'bodyweight' && editor.bodyWeight ? (
-              <Text
-                className="text-xs mt-2"
-                style={{ color: mutedColor }}
-                accessibilityLabel="Calculated macro grams"
-              >
-                Daily total: {finalMacros?.protein ?? editor.macros.protein ?? '0'} g protein ·{' '}
-                {finalMacros?.carbs ?? editor.macros.carbs ?? '0'} g carbs ·{' '}
-                {finalMacros?.fat ?? editor.macros.fat ?? '0'} g fat
-              </Text>
-            ) : null}
             {macroValidationMessage ? (
               <Text
                 className="mt-2 text-sm text-red-600 dark:text-red-400"
@@ -405,6 +401,63 @@ export function MacroTargetEditor({
         )}
         {children}
       </View>
+      <Modal
+        visible={openMacro !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenMacro(null)}
+      >
+        <Pressable
+          className="flex-1 justify-center bg-black/50 px-5"
+          onPress={() => setOpenMacro(null)}
+          accessibilityLabel="Close macro explanation"
+        >
+          <Pressable
+            onPress={(event) => event.stopPropagation()}
+            className="rounded-2xl bg-white p-5 dark:bg-gray-900"
+            testID="macro-adjustment-explanation"
+          >
+            <Text className="mb-3 text-lg font-semibold text-gray-900 dark:text-white">
+              {openMacro === 'protein' ? 'Protein' : openMacro === 'carbs' ? 'Carbs' : 'Fat'} daily
+              grams
+            </Text>
+            {openMacro && finalMacros?.[openMacro] != null && adjustment?.baseCalories ? (
+              macroAdjustmentSteps({
+                field: openMacro,
+                approach: editor.approach,
+                baseMacros: editor.macros,
+                finalGrams: finalMacros[openMacro],
+                locks: editor.macroLocks,
+                ...adjustment,
+              }).map((step, index) => (
+                <View key={step.label} className="mb-2 flex-row justify-between gap-2">
+                  <Text className="flex-1 text-sm text-gray-700 dark:text-gray-200">
+                    {step.label}
+                    {index && editor.approach === 'bodyweight' && editor.macroLocks[openMacro]
+                      ? ' · locked'
+                      : ''}
+                  </Text>
+                  <Text className="text-sm font-medium text-gray-900 dark:text-white">
+                    {index
+                      ? `${step.change >= 0 ? '+' : ''}${Number(step.change.toFixed(3))}g → `
+                      : ''}
+                    {step.grams}g
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text className="text-sm text-gray-700 dark:text-gray-200">
+                Enter a valid calorie target and macro inputs to see the calculation.
+              </Text>
+            )}
+            <Text className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Activity changes calories first; the weekly goal changes them next. Unlocked
+              bodyweight macros share those changes. Final grams can include decimals from calorie
+              conversion.
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

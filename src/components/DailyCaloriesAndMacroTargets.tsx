@@ -457,6 +457,11 @@ export function DailyCaloriesAndMacroTargets({
               : '—'
           }
           finalMacros={draftTarget ? finalMacroGrams(draftTarget) : null}
+          adjustment={{
+            baseCalories,
+            finalCalories: parsedTargetCalories,
+            activity: calculatorDraft.activity,
+          }}
         />
         {targetSaveMessage ? (
           <View
