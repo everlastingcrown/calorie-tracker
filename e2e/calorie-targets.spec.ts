@@ -2,6 +2,35 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  for (const { approach, profile } of [
+    { approach: 'Grams', profile: 'Standard' },
+    { approach: 'Percentage', profile: 'Standard' },
+    { approach: 'Percentage', profile: 'High protein' },
+  ]) {
+    test(`${approach} ${profile} macros round-trip a 2000 kcal target`, async ({ page }) => {
+      await page.goto('/settings/goals');
+      await page.getByRole('textbox', { name: /daily calorie target input/i }).fill('2000');
+      await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+      await page.getByRole('button', { name: `Use ${approach} macro approach` }).click();
+      await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
+      await page.getByRole('button', { name: `Use ${profile} macro profile` }).click();
+
+      const apply = page.getByRole('button', { name: 'Apply macros: 2000 kcal' });
+      await expect(apply).toBeDisabled();
+      if (approach === 'Grams') {
+        await expect(page.getByRole('textbox', { name: 'Fat target input (g)' })).toHaveValue(
+          '66.67'
+        );
+      } else {
+        await expect(page.getByLabel('Macro percentage split')).toHaveText(
+          profile === 'Standard'
+            ? '30% protein · 40% carbs · 30% fat'
+            : '40% protein · 30% carbs · 30% fat'
+        );
+      }
+    });
+  }
+
   test('preserves a manual calorie target when macro grams change', async ({ page }) => {
     await page.goto('/settings/goals');
     const target = page.getByRole('textbox', { name: /daily calorie target input/i });

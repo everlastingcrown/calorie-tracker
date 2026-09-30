@@ -48,7 +48,7 @@ describe('macro profiles', () => {
     expect(macroGramsFromCalories('2000', 'standard')).toEqual({
       protein: '150',
       carbs: '200',
-      fat: '67',
+      fat: '66.67',
     });
     expect(macroSplitForProfile('standard', { protein: '', carbs: '', fat: '' })).toEqual({
       protein: 30,
@@ -58,13 +58,14 @@ describe('macro profiles', () => {
   });
 
   it.each([
-    ['high_protein', { protein: '200', carbs: '150', fat: '67' }],
-    ['high_carb', { protein: '100', carbs: '250', fat: '67' }],
+    ['high_protein', { protein: '200', carbs: '150', fat: '66.67' }],
+    ['high_carb', { protein: '100', carbs: '250', fat: '66.67' }],
     ['low_carb', { protein: '175', carbs: '100', fat: '100' }],
-    ['low_fat', { protein: '125', carbs: '300', fat: '33' }],
-    ['keto', { protein: '125', carbs: '50', fat: '144' }],
+    ['low_fat', { protein: '125', carbs: '300', fat: '33.33' }],
+    ['keto', { protein: '125', carbs: '50', fat: '144.44' }],
   ] as const)('derives grams for %s', (profile, expected) => {
     expect(macroGramsFromCalories('2000', profile)).toEqual(expected);
+    expect(caloriesFromMacroGrams(macroGramsFromCalories('2000', profile))).toBe('2000');
   });
   it.each([
     ['standard', { protein: '180', carbs: '240', fat: '80' }],
@@ -100,8 +101,11 @@ describe('macro profiles', () => {
     expect(macroGramsFromSplit('2000', { protein: 28, carbs: 42, fat: 30 })).toEqual({
       protein: '140',
       carbs: '210',
-      fat: '67',
+      fat: '66.67',
     });
+    expect(
+      caloriesFromMacroGrams(macroGramsFromSplit('2000', { protein: 28, carbs: 42, fat: 30 }))
+    ).toBe('2000');
   });
 
   it('keeps macros blank for none and blank calories', () => {
@@ -132,7 +136,7 @@ describe('macro profiles', () => {
     expect(macroInputsForTarget(base, '2000')).toEqual({
       protein: '150',
       carbs: '200',
-      fat: '67',
+      fat: '66.67',
     });
     expect(profileForTarget({ ...base, proteinG: 150 })).toBe('custom');
     const percentageTarget = {
@@ -146,7 +150,7 @@ describe('macro profiles', () => {
     expect(macroInputsForTarget(percentageTarget, '8368')).toEqual({
       protein: '200',
       carbs: '150',
-      fat: '67',
+      fat: '66.67',
     });
   });
 

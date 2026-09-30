@@ -92,10 +92,14 @@ function positiveNumber(value: string): number {
 export function macroGramsFromSplit(caloriesInput: string, split: MacroSplit): MacroInputs {
   const calories = positiveNumber(caloriesInput);
   if (!calories) return { ...EMPTY_MACROS };
+  // Two decimal places keep the summed energy within 0.1 kcal of an integer
+  // target for a percentage split that totals 100.
+  const grams = (percentage: number, caloriesPerGram: number) =>
+    String(Math.round(((calories * percentage) / 100 / caloriesPerGram) * 100) / 100);
   return {
-    protein: String(Math.round((calories * split.protein) / 100 / 4)),
-    carbs: String(Math.round((calories * split.carbs) / 100 / 4)),
-    fat: String(Math.round((calories * split.fat) / 100 / 9)),
+    protein: grams(split.protein, 4),
+    carbs: grams(split.carbs, 4),
+    fat: grams(split.fat, 9),
   };
 }
 
