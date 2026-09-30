@@ -101,30 +101,38 @@ describe('MacroTargetSummary', () => {
     `);
   });
 
-  it('compares the current macro split with percentage targets', () => {
+  it('shows current and target grams for the percentage approach', () => {
     expect(
       snapshotRows({
         ...gramTarget,
         macroTargetMode: 'percentage',
-        proteinG: null,
-        carbsG: null,
-        fatG: null,
+        macroApproach: 'percentage',
+        proteinG: 150,
+        carbsG: 200,
+        fatG: 67,
         proteinPercent: 30,
         carbsPercent: 40,
         fatPercent: 30,
-      }).map(({ accessibilityLabel, value }) => ({ accessibilityLabel, value }))
+      }).map(({ accessibilityLabel, value, progressWidth }) => ({
+        accessibilityLabel,
+        value,
+        progressWidth,
+      }))
     ).toEqual([
       {
-        accessibilityLabel: 'Protein, 28 percent current, 30 percent target',
-        value: '28 / 30%',
+        accessibilityLabel: 'Protein, 20 grams current, 150 grams target',
+        value: '20 / 150g',
+        progressWidth: `${(20 / 150) * 100}%`,
       },
       {
-        accessibilityLabel: 'Carbs, 42 percent current, 40 percent target',
-        value: '42 / 40%',
+        accessibilityLabel: 'Carbs, 30 grams current, 200 grams target',
+        value: '30 / 200g',
+        progressWidth: '15%',
       },
       {
-        accessibilityLabel: 'Fat, 30 percent current, 30 percent target',
-        value: '30 / 30%',
+        accessibilityLabel: 'Fat, 10 grams current, 67 grams target',
+        value: '10 / 67g',
+        progressWidth: `${(10 / 67) * 100}%`,
       },
     ]);
   });
