@@ -14,6 +14,7 @@ import {
   type ManifestFetchOptions,
 } from '@/services/manifest-cache/ManifestCache';
 import { githubArtifactFetch } from '@/services/github/GithubArtifactThrottle';
+import { githubRateLimitError } from '@/services/github/GithubRateLimit';
 import { decompressFoodSeedText, type FoodSeedCompression } from './compression';
 
 export const FOOD_SEED_VERSION_INDEX_URL =
@@ -195,7 +196,11 @@ export class FoodSeedVersionService {
   ): Promise<FoodSeedVersionIndex> {
     return this.indexCache.fetch(async () => {
       const response = await githubArtifactFetch(this.fetcher, this.indexUrl);
-      if (!response.ok) throw new Error('Could not load food seed versions.');
+      if (!response.ok)
+        throw (
+          githubRateLimitError(response.status, response.headers) ??
+          new Error('Could not load food seed versions.')
+        );
 
       const parsed = indexSchema.safeParse(await response.json());
       if (!parsed.success) throw new Error('Food seed version index is invalid.');
@@ -218,7 +223,11 @@ export class FoodSeedVersionService {
     }
 
     const manifestResponse = await githubArtifactFetch(this.fetcher, version.assets.manifest);
-    if (!manifestResponse.ok) throw new Error('Could not verify the selected food seed.');
+    if (!manifestResponse.ok)
+      throw (
+        githubRateLimitError(manifestResponse.status, manifestResponse.headers) ??
+        new Error('Could not verify the selected food seed.')
+      );
     const manifest = releaseManifestSchema.safeParse(await manifestResponse.json());
     if (
       !manifest.success ||
@@ -230,7 +239,11 @@ export class FoodSeedVersionService {
     }
 
     const assetResponse = await githubArtifactFetch(this.fetcher, version.assets.generic);
-    if (!assetResponse.ok) throw new Error('Could not download the selected food seed.');
+    if (!assetResponse.ok)
+      throw (
+        githubRateLimitError(assetResponse.status, assetResponse.headers) ??
+        new Error('Could not download the selected food seed.')
+      );
     const contentLength = Number(assetResponse.headers.get('content-length'));
     if (Number.isFinite(contentLength) && contentLength > MAX_COMPRESSED_SEED_BYTES) {
       throw new Error('Selected food seed is larger than the app storage limit.');

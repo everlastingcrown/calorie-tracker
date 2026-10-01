@@ -218,6 +218,42 @@ function storage(): BrandedFoodDatabaseStorage & {
 }
 
 describe('BrandedFoodDatabaseService', () => {
+  it('shows rate limit guidance for metadata and database downloads', async () => {
+    const throttled = {
+      ok: false,
+      status: 403,
+      headers: new Headers({ 'X-RateLimit-Remaining': '0' }),
+    } as Response;
+    const metadataService = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(throttled),
+      repository: storage(),
+    });
+    await expect(metadataService.fetchManifest({ forceRefresh: true })).rejects.toThrow(
+      'GitHub rate limit reached. Try again in about an hour.'
+    );
+
+    const downloadService = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue({
+        ...throttled,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '3600' }),
+      }),
+      repository: storage(),
+    });
+    await expect(
+      downloadService.install({
+        id: 'off-us',
+        countryCode: 'US',
+        countryName: 'United States',
+        version: '2026-06',
+        foodCount: 1,
+        url: 'https://example.com/us.json',
+        sha256: 'a'.repeat(64),
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+      })
+    ).rejects.toThrow(/GitHub rate limit reached. Try again after /);
+  });
   const originalPlatformOS = Platform.OS;
 
   function setPlatformOS(os: typeof Platform.OS): void {
