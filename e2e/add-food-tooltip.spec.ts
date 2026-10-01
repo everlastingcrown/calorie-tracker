@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('teaches the add-food hold gesture once and persists dismissal', async ({ page }) => {
+test('never shows the old hold tooltip and preserves first-use dismissal tracking', async ({
+  page,
+}) => {
   await page.goto('/');
   await page.evaluate(() => {
     window.localStorage.removeItem('calorie-tracker:add-food-hold-tooltip-dismissed');
@@ -10,10 +12,9 @@ test('teaches the add-food hold gesture once and persists dismissal', async ({ p
   const addFoodButton = page.getByRole('button', { name: /add food to diary/i });
   await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
 
-  const tooltip = page.getByRole('button', {
-    name: /tip: press and hold add food for quick actions\. tap to dismiss\./i,
-  });
-  await expect(tooltip).toBeVisible();
+  const tooltip = page.getByTestId('add-food-hold-tooltip');
+  await expect(tooltip).toHaveCount(0);
+  await expect(page.getByText('More ways to add')).toHaveCount(0);
   await addFoodButton.click();
   await expect(page.getByText('Food Library')).toBeVisible();
   await expect(tooltip).toHaveCount(0);
@@ -25,6 +26,7 @@ test('teaches the add-food hold gesture once and persists dismissal', async ({ p
 
   await page.reload();
   await expect(tooltip).toHaveCount(0);
+  await expect(page.getByText('More ways to add')).toHaveCount(0);
 });
 
 test('shows hold progress while pressing and reveals extra actions on a hold', async ({ page }) => {

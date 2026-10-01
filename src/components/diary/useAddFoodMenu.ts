@@ -22,7 +22,7 @@ type UseAddFoodMenuOptions = {
   openTemplatesModal: () => void;
 };
 
-/** Owns the FAB long-press gesture, radial selection, and first-use tooltip state. */
+/** Owns the FAB long-press gesture, radial selection, and first-use dismissal tracking. */
 export function useAddFoodMenu({
   addFoodTooltipDismissed,
   addFoodTooltipHydrated,
@@ -47,10 +47,7 @@ export function useAddFoodMenu({
   const webAddRadialLongPressTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showAddRadialMenu, setShowAddRadialMenu] = useState(false);
   const [addRadialActiveAction, setAddRadialActiveAction] = useState<AddRadialAction | null>(null);
-  const [addFoodTooltipHidden, setAddFoodTooltipHidden] = useState(false);
   const [addButtonPressed, setAddButtonPressed] = useState(false);
-  const showAddFoodTooltip =
-    addFoodTooltipHydrated && !addFoodTooltipDismissed && !addFoodTooltipHidden;
 
   useEffect(
     () => () => {
@@ -104,7 +101,6 @@ export function useAddFoodMenu({
 
   const openAddRadialMenuAtPoint = useCallback(
     (pageX: number, pageY: number) => {
-      setAddFoodTooltipHidden(true);
       if (addFoodTooltipHydrated && !addFoodTooltipDismissed) void dismissAddFoodTooltip();
       suppressNextAddButtonPressRef.current = true;
       addRadialMenuOpenRef.current = true;
@@ -144,7 +140,6 @@ export function useAddFoodMenu({
 
   const handleAddButtonLongPress = useCallback(
     (event: GestureResponderEvent) => {
-      setAddFoodTooltipHidden(true);
       if (addFoodTooltipHydrated && !addFoodTooltipDismissed) void dismissAddFoodTooltip();
       if (Platform.OS === 'web' && addRadialMenuOpenRef.current) return;
 
@@ -288,7 +283,6 @@ export function useAddFoodMenu({
       suppressNextAddButtonPressRef.current = false;
       return;
     }
-    setAddFoodTooltipHidden(true);
     if (addFoodTooltipHydrated && !addFoodTooltipDismissed) void dismissAddFoodTooltip();
     openFoodSearchModal();
   }, [addFoodTooltipDismissed, addFoodTooltipHydrated, dismissAddFoodTooltip, openFoodSearchModal]);
@@ -298,15 +292,9 @@ export function useAddFoodMenu({
     setAddButtonPressed(true);
   }, [measureAddButtonPageFrame]);
 
-  const handleDismissAddFoodTooltip = useCallback(() => {
-    setAddFoodTooltipHidden(true);
-    void dismissAddFoodTooltip();
-  }, [dismissAddFoodTooltip]);
-
   const setTutorialRadialAction = useCallback((action: AddRadialAction | null) => {
     addRadialMenuOpenRef.current = action !== null;
     addRadialActiveActionRef.current = action;
-    setAddFoodTooltipHidden(true);
     setShowAddRadialMenu(action !== null);
     setAddRadialActiveAction(action);
   }, []);
@@ -322,9 +310,7 @@ export function useAddFoodMenu({
     handleAddButtonPressOut,
     handleAddButtonWebMouseDown,
     handleAddRadialOptionPress,
-    handleDismissAddFoodTooltip,
     measureAddButtonPageFrame,
-    showAddFoodTooltip,
     showAddRadialMenu,
     setTutorialRadialAction,
   };
