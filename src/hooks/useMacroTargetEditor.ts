@@ -41,6 +41,36 @@ function displayedBodyweightInputs(target: Target | null, grams: MacroInputs): M
   };
 }
 
+function editorSnapshot(values: {
+  calories: string;
+  profile: MacroProfile;
+  approach: MacroApproach;
+  bodyWeight: string;
+  bodyweightMacros: MacroInputs;
+  lockedBodyweightMacros: MacroInputs;
+  percentageMacros: MacroInputs;
+  macros: MacroInputs;
+  macroLocks: MacroLocks;
+}): string {
+  const { calories, profile, approach } = values;
+  return JSON.stringify({
+    calories,
+    profile,
+    approach,
+    ...(approach === 'grams' ? { macros: values.macros } : {}),
+    ...(approach === 'percentage' ? { percentageMacros: values.percentageMacros } : {}),
+    ...(approach === 'bodyweight'
+      ? {
+          bodyWeight: values.bodyWeight,
+          bodyweightMacros: values.bodyweightMacros,
+          lockedBodyweightMacros: values.lockedBodyweightMacros,
+          macros: values.macros,
+          macroLocks: values.macroLocks,
+        }
+      : {}),
+  });
+}
+
 export function useMacroTargetEditor(
   initialCalories: string,
   initialTarget: Target | null = null,
@@ -86,6 +116,19 @@ export function useMacroTargetEditor(
   const [macroLocks, setMacroLocks] = useState<MacroLocks>(
     initialTarget?.macroEditorState?.locks ?? { protein: true, carbs: false, fat: true }
   );
+  const snapshot = () =>
+    editorSnapshot({
+      calories,
+      profile,
+      approach,
+      bodyWeight,
+      bodyweightMacros,
+      lockedBodyweightMacros,
+      percentageMacros,
+      macros,
+      macroLocks,
+    });
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
 
   function toggleMacroLock(field: keyof MacroInputs) {
     const nextLocks = { ...macroLocks, [field]: !macroLocks[field] };
@@ -280,6 +323,20 @@ export function useMacroTargetEditor(
     setPercentageMacros(percentageInputsForTarget(target));
     setMacros(nextMacros);
     setMacroLocks(target?.macroEditorState?.locks ?? { protein: true, carbs: false, fat: true });
+    setSavedSnapshot(
+      editorSnapshot({
+        calories: nextCalories,
+        profile: nextProfile,
+        approach: nextApproach,
+        bodyWeight: bodyWeightKg?.toString() ?? target?.bodyWeightKg?.toString() ?? '',
+        bodyweightMacros: displayedBodyweightInputs(target, nextMacros),
+        lockedBodyweightMacros:
+          target?.macroEditorState?.lockedInputs ?? bodyweightInputsForTarget(target),
+        percentageMacros: percentageInputsForTarget(target),
+        macros: nextMacros,
+        macroLocks: target?.macroEditorState?.locks ?? { protein: true, carbs: false, fat: true },
+      })
+    );
   }
 
   const manualCaloriesKcal = Number(toKcalInput(calories));
@@ -301,6 +358,8 @@ export function useMacroTargetEditor(
     macros,
     macroCalories: approach === 'none' ? null : Number(caloriesFromMacroGrams(macros)) || null,
     macroLocks,
+    isDirty: snapshot() !== savedSnapshot,
+    markSaved: () => setSavedSnapshot(snapshot()),
     toggleMacroLock,
     bodyweightMacros,
     lockedBodyweightMacros,
