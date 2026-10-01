@@ -1451,8 +1451,6 @@ export function DiaryScreenContent() {
     handleAddButtonPressOut,
     handleAddButtonWebMouseDown,
     handleAddRadialOptionPress,
-    handleDismissAddFoodTooltip,
-    showAddFoodTooltip,
     showAddRadialMenu,
     setTutorialRadialAction,
   } = useAddFoodMenu({
@@ -3927,33 +3925,6 @@ export function DiaryScreenContent() {
             </Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {showAddFoodTooltip && (
-        <Pressable
-          onPress={handleDismissAddFoodTooltip}
-          accessibilityLabel="Tip: Press and hold Add food for quick actions. Tap to dismiss."
-          accessibilityRole="button"
-          accessibilityLiveRegion="polite"
-          testID="add-food-hold-tooltip"
-          className="absolute bottom-24 right-4 w-64 rounded-2xl bg-gray-900 dark:bg-gray-100 px-4 py-3"
-          style={{
-            elevation: 8,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: 0.24,
-            shadowRadius: 6,
-          }}
-        >
-          <Text className="text-white dark:text-gray-900 font-semibold">More ways to add</Text>
-          <Text className="text-gray-200 dark:text-gray-700 text-sm mt-1">
-            Press and hold Add food for quick add, templates, scanning, and exercise.
-          </Text>
-          <Text className="text-emerald-300 dark:text-emerald-700 text-xs font-semibold mt-2">
-            Tap to dismiss
-          </Text>
-          <View className="absolute -bottom-2 right-8 w-4 h-4 bg-gray-900 dark:bg-gray-100 rotate-45" />
-        </Pressable>
       )}
 
       {/* Floating add button */}

@@ -15,3 +15,7 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Close diary tutorial'
 - assertVisible: 'Saved Meals'
 - assertNotVisible: 'Quick Add'
+- assertNotVisible: 'More ways to add'
+- tapOn: 'Add food to diary'
+- assertVisible: 'Food Library'
+- assertNotVisible: 'More ways to add'
