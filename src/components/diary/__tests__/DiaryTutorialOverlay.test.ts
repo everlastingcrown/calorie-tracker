@@ -6,8 +6,9 @@ describe('DiaryTutorialOverlay', () => {
       'add-food',
       'daily-summary-target',
       'daily-summary-remaining',
-      'daily-summary-weekly',
       'daily-summary-macros',
+      'daily-summary-weekly',
+      'radial-menu',
       'radial-quick-add',
       'radial-quick-add-meal',
       'radial-templates',
@@ -19,9 +20,17 @@ describe('DiaryTutorialOverlay', () => {
     expect(DIARY_TUTORIAL_STEPS.filter((step) => step.target === 'summary')).toMatchObject([
       { summaryPage: 'calories', summaryMode: 'target' },
       { summaryPage: 'calories', summaryMode: 'remaining' },
-      { summaryPage: 'weekly', summaryMode: 'target' },
       { summaryPage: 'macros', summaryMode: 'target' },
+      { summaryPage: 'weekly', summaryMode: 'target' },
     ]);
+    const radialMenuIndex = DIARY_TUTORIAL_STEPS.findIndex((step) => step.id === 'radial-menu');
+    expect(DIARY_TUTORIAL_STEPS[radialMenuIndex]).toMatchObject({
+      target: 'add',
+      description: expect.stringMatching(/long-press the Add Food button to open the radial menu/i),
+    });
+    expect(DIARY_TUTORIAL_STEPS.slice(0, radialMenuIndex).every((step) => !step.radialAction)).toBe(
+      true
+    );
     expect(
       DIARY_TUTORIAL_STEPS.filter((step) => step.radialAction).map((step) => step.radialAction)
     ).toEqual(['quick_add', 'quick_add_meal', 'templates', 'scan', 'exercise']);
