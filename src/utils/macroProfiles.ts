@@ -178,6 +178,7 @@ export function bodyweightInputsForTarget(target: Target | null): MacroInputs {
 }
 
 export function approachForTarget(target: Target | null): MacroApproach {
+  if (!target) return 'grams';
   if (target?.macroProfile === 'none') return 'none';
   if (
     target?.macroApproach === 'grams' ||

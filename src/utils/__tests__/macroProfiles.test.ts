@@ -154,8 +154,27 @@ describe('macro profiles', () => {
     });
   });
 
+  it('defaults new targets to grams with the standard profile', () => {
+    expect(approachForTarget(null)).toBe('grams');
+    expect(profileForTarget(null)).toBe('standard');
+    expect(macroInputsForTarget(null, '2000')).toEqual({
+      protein: '150',
+      carbs: '200',
+      fat: '66.67',
+    });
+  });
+
   it('defaults legacy targets to percentage and restores custom bodyweight inputs', () => {
-    expect(approachForTarget(null)).toBe('percentage');
+    expect(
+      approachForTarget({
+        id: 'legacy-target',
+        calories: 1800,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        effectiveFrom: '2026-09-21',
+      })
+    ).toBe('percentage');
     expect(
       approachForTarget({
         id: 'none-target',
