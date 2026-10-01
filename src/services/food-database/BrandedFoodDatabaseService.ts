@@ -15,6 +15,7 @@ import {
   githubArtifactRequest,
   isGithubArtifactUrl,
 } from '@/services/github/GithubArtifactThrottle';
+import { GithubRateLimitError, githubRateLimitError } from '@/services/github/GithubRateLimit';
 import { decompressFoodSeedText, type FoodSeedCompression } from '../food-seed/compression';
 import { FOOD_SEED_VERSION_INDEX_URL } from '../food-seed/FoodSeedVersionService';
 import { WebBrandedFoodDatabaseRepository } from './WebBrandedFoodDatabaseRepository';
@@ -374,10 +375,15 @@ async function fetchReleaseFoodCounts(
   if (!url) return {};
   try {
     const response = await githubArtifactFetch(fetcher, url);
-    if (!response.ok) return {};
+    if (!response.ok) {
+      const rateLimit = githubRateLimitError(response.status, response.headers);
+      if (rateLimit) throw rateLimit;
+      return {};
+    }
     const parsed = releaseFoodCountsSchema.safeParse(JSON.parse(await response.text()));
     return parsed.success ? (parsed.data.totals.brandedSeedCountsByCountry ?? {}) : {};
-  } catch {
+  } catch (error) {
+    if (error instanceof GithubRateLimitError) throw error;
     // Counts are additive metadata. Legacy or malformed manifests remain installable with
     // indeterminate row progress and are still protected by payload validation.
     return {};
@@ -394,7 +400,11 @@ async function fetchGithubReleases(
 
   while (url && releasesByTag.size < expectedTags.size) {
     const response = await githubArtifactFetch(fetcher, url);
-    if (!response.ok) throw new Error('Could not load a verified branded food database release.');
+    if (!response.ok)
+      throw (
+        githubRateLimitError(response.status, response.headers) ??
+        new Error('Could not load a verified branded food database release.')
+      );
     const releases = githubReleasesSchema.parse(JSON.parse(await response.text()));
     for (const release of releases) {
       if (expectedTags.has(release.tag_name)) releasesByTag.set(release.tag_name, release);
@@ -569,7 +579,8 @@ async function downloadBytesWithFetch(
 ): Promise<DownloadBytesResult> {
   throwIfInstallCancelled(signal);
   const response = await fetcher(url, { signal });
-  if (!response.ok) throw new Error('download failed');
+  if (!response.ok)
+    throw githubRateLimitError(response.status, response.headers) ?? new Error('download failed');
 
   const contentLength = Number(response.headers.get('content-length'));
   const expectedBytes =
@@ -609,7 +620,10 @@ function downloadBytesWithXmlHttpRequest(
         return;
       }
       if (xhr.status < 200 || xhr.status >= 300) {
-        reject(new Error('download failed'));
+        reject(
+          githubRateLimitError(xhr.status, { get: (name) => xhr.getResponseHeader(name) }) ??
+            new Error('download failed')
+        );
         return;
       }
 
@@ -680,7 +694,10 @@ async function downloadBytesWithFileSystem(
     signal?.removeEventListener('abort', cancel);
     throwIfInstallCancelled(signal);
     if (!result || result.status < 200 || result.status >= 300) {
-      throw new Error('download failed');
+      throw (
+        (result && githubRateLimitError(result.status, result.headers)) ??
+        new Error('download failed')
+      );
     }
 
     // The native download is complete, but copying the file into JS and decoding its base64
@@ -771,7 +788,11 @@ export class BrandedFoodDatabaseService {
 
   private async fetchManifestFromNetwork(): Promise<BrandedFoodDatabaseManifest> {
     const response = await githubArtifactFetch(this.fetcher, this.manifestUrl);
-    if (!response.ok) throw new Error('Could not load branded food database list.');
+    if (!response.ok)
+      throw (
+        githubRateLimitError(response.status, response.headers) ??
+        new Error('Could not load branded food database list.')
+      );
     const text = await response.text();
     try {
       return parseJson(text, manifestSchema, 'Branded food database manifest');
@@ -801,6 +822,7 @@ export class BrandedFoodDatabaseService {
           databases: releases.flatMap((release) => release.databases),
         };
       } catch (error) {
+        if (error instanceof GithubRateLimitError) throw error;
         if (error instanceof Error && error.message.includes('verified branded')) throw error;
         const counts = await fetchReleaseFoodCounts(this.fetcher, releaseManifestUrl(text));
         return manifestFromGithubRelease(text, undefined, counts);
@@ -945,6 +967,7 @@ export class BrandedFoodDatabaseService {
         });
       } catch (error) {
         if (isBrandedFoodDatabaseInstallCancelledError(error) || signal?.aborted) throw error;
+        if (error instanceof GithubRateLimitError) throw error;
         throw new Error('Download failed. Please check your internet connection and try again.');
       }
       diagnostics.durationsMs.fileRead = download.fileReadMs;

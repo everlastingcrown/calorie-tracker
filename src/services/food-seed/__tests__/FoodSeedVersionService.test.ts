@@ -76,6 +76,23 @@ const index: FoodSeedVersionIndex = {
 };
 
 describe('FoodSeedVersionService', () => {
+  it('shows rate limit guidance for the version index and seed download', async () => {
+    const throttled = {
+      ok: false,
+      status: 429,
+      headers: new Headers(),
+    } as Response;
+    const service = new FoodSeedVersionService({
+      fetcher: jest.fn().mockResolvedValue(throttled),
+      getInstalledVersionId: () => null,
+    });
+    await expect(service.fetchIndex({ forceRefresh: true })).rejects.toThrow(
+      'GitHub rate limit reached. Try again in about an hour.'
+    );
+    await expect(service.installVersion(index.versions[1])).rejects.toThrow(
+      'GitHub rate limit reached. Try again in about an hour.'
+    );
+  });
   it('defaults to the explicitly promoted latest verified version', () => {
     expect(latestVerifiedFoodSeedVersion(index)?.versionId).toBe('2.0.0+20260719T091437Z');
     expect(verifiedFoodSeedVersions(index).map((version) => version.versionId)).not.toContain(
