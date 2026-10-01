@@ -103,7 +103,7 @@ export function DailyCaloriesAndMacroTargets({
   const setTargetInputDraft = useTargetsStore((state) => state.setTargetInputDraft);
   const clearTargetInputDraft = useTargetsStore((state) => state.clearTargetInputDraft);
   const editor = useMacroTargetEditor(
-    '',
+    formatEnergyInputValue(2000, preferences.units),
     null,
     (value) => String(preferredEnergyInputToKcal(Number(value), preferences.units)),
     (value) => formatEnergyInputValue(Number(value), preferences.units),
@@ -412,7 +412,7 @@ export function DailyCaloriesAndMacroTargets({
           currentTarget.baseCalories ?? currentTarget.calories,
           preferences.units
         )
-      : '';
+      : formatEnergyInputValue(2000, preferences.units);
     editor.reset(displayValue, currentTarget, profileBodyWeightKg);
     setCalculatorDraft(openedCalculatorDraft);
     setCalculatedResult(null);

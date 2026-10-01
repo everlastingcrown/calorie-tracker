@@ -11,7 +11,11 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Settings'
 - tapOn: 'Open Goals & targets settings'
 - assertVisible: 'Daily calorie and macro targets'
+- assertVisible: '2000'
+- assertVisible: 'Grams.*'
+- assertVisible: 'Standard.*'
 - tapOn: 'Daily calorie target input (kcal)'
+- eraseText
 - inputText: '2000'
 - hideKeyboard
 - assertVisible: 'Adjusted'

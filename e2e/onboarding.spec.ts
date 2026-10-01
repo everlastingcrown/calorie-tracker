@@ -47,17 +47,26 @@ test.describe('First-run onboarding', () => {
     const input = page.getByRole('textbox', {
       name: /onboarding daily calorie target input/i,
     });
+    await expect(input).toHaveValue('2000');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Grams'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'Standard'
+    );
     await input.fill('1800');
-    await expect(page.getByRole('textbox', { name: 'Protein target input (%)' })).toHaveValue('30');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (g)' })).toHaveValue(
+      '135'
+    );
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await expect(page.getByRole('button', { name: 'Use Percentage macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Bodyweight macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use Grams macro approach' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use None macro approach' })).toBeVisible();
     await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
-    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('30');
-    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('40');
-    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('30');
+    await expect(page.getByRole('textbox', { name: /protein target input/i })).toHaveValue('135');
+    await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('180');
+    await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('60');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByLabel('Branded database screen')).toBeVisible();

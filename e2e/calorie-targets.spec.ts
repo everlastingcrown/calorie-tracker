@@ -2,6 +2,96 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  test('starts with 2000 kcal, Grams and Standard, and saves without manual input', async ({
+    page,
+  }) => {
+    await page.goto('/settings/goals');
+    const target = page.getByRole('textbox', { name: /daily calorie target input/i });
+    await expect(target).toHaveValue('2000');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Grams'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'Standard'
+    );
+    await expect(page.getByRole('textbox', { name: 'Protein target input (g)' })).toHaveValue(
+      '150'
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.reload();
+    await expect(target).toHaveValue('2000');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Grams'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'Standard'
+    );
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('calorie-tracker:targets') ?? '[]').at(-1)
+    );
+    expect(saved).toMatchObject({
+      calories: 2000,
+      macroApproach: 'grams',
+      macroProfile: 'standard',
+      proteinG: 150,
+      carbsG: 200,
+    });
+
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goto('/settings/goals');
+    await expect(target).toHaveValue('2000');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Grams'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'Standard'
+    );
+  });
+
+  test('resets a new target to defaults and displays 2000 kcal in kJ units', async ({ page }) => {
+    await page.goto('/settings/display');
+    await page.getByRole('button', { name: /use kJ units/i }).click();
+    await page.goto('/settings/goals');
+    const target = page.getByRole('textbox', { name: /daily calorie target input/i });
+    await expect(target).toHaveValue('8368');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (g)' })).toHaveValue(
+      '150'
+    );
+    await target.fill('9000');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use None macro approach' }).click();
+    await page.getByRole('button', { name: 'Reset all target changes' }).click();
+    await expect(target).toHaveValue('8368');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Grams'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'Standard'
+    );
+  });
+
+  test('preserves saved calorie, approach and profile overrides on open', async ({ page }) => {
+    await page.goto('/settings/goals');
+    const target = page.getByRole('textbox', { name: /daily calorie target input/i });
+    await target.fill('1800');
+    await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+    await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
+    await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
+    await page.getByRole('button', { name: 'Use High protein macro profile' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const before = await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'));
+    await page.reload();
+    await expect(target).toHaveValue('1800');
+    await expect(page.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
+      'Percentage'
+    );
+    await expect(page.getByRole('button', { name: 'Macro profile dropdown' })).toContainText(
+      'High protein'
+    );
+    expect(await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'))).toBe(before);
+  });
+
   test('warns before discarding edits and leaves freely after save', async ({ page }) => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();

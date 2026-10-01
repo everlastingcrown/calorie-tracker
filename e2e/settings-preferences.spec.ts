@@ -288,7 +288,9 @@ test.describe('Settings preferences', () => {
     });
     const saveButton = page.getByRole('button', { name: 'Save', exact: true });
 
-    await expect(page.getByRole('textbox', { name: 'Protein target input (%)' })).toHaveValue('30');
+    await expect(page.getByRole('textbox', { name: 'Protein target input (g)' })).toHaveValue(
+      '150'
+    );
     await page.getByRole('button', { name: 'Macro profile dropdown' }).click();
     for (const profile of ['High carb', 'High protein', 'Low carb', 'Low fat', 'Keto', 'Custom']) {
       await expect(
