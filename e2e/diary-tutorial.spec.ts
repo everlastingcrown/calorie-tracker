@@ -28,7 +28,7 @@ test.describe('Diary tutorial', () => {
     const next = page.getByRole('button', { name: 'Next diary tutorial step' });
     await expect(overlay).toBeVisible();
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
-    await expect(page.getByText(/press and hold it to reveal quick add/i)).toBeVisible();
+    await expect(page.getByText(/tap the Add Food \(\+\) button to search/i)).toBeVisible();
 
     await overlay.click({ position: { x: 2, y: 2 } });
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
@@ -47,17 +47,24 @@ test.describe('Diary tutorial', () => {
 
     await next.click();
     await next.click();
-    await expect(page.getByText('Swipe through your week', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('diary-weekly-details')).toBeVisible();
-
-    await next.click();
     await expect(page.getByText('Review your macros', { exact: true })).toBeVisible();
     await expect(page.getByTestId('diary-macro-details')).toBeVisible();
 
+    await next.click();
+    await expect(page.getByText('See your weekly average', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('diary-weekly-details')).toBeVisible();
+
+    await next.click();
+    await expect(page.getByText('Open the radial menu', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/long-press the Add Food button to open the radial menu/i)
+    ).toBeVisible();
+    await expect(page.getByTestId('diary-add-food-button')).toBeVisible();
+
     const radialSteps = [
-      ['Quick add calories', 'add-radial-quick-add'],
-      ['Repeat a recent meal', 'add-radial-quick-add-meal'],
-      ['Use a saved meal', 'add-radial-templates'],
+      ['Quick: add calories', 'add-radial-quick-add'],
+      ['Recent: repeat a meal', 'add-radial-quick-add-meal'],
+      ['Meals: use a template', 'add-radial-templates'],
       ['Scan a barcode', 'add-radial-scan'],
       ['Log exercise', 'add-radial-exercise'],
     ] as const;
@@ -118,7 +125,8 @@ test.describe('Diary tutorial', () => {
       }
 
       await expectAligned('diary-add-food-button');
-      for (let index = 0; index < 4; index++) await next.click();
+      for (let index = 0; index < 5; index++) await next.click();
+      await expectAligned('diary-add-food-button');
       for (const testId of [
         'add-radial-quick-add',
         'add-radial-quick-add-meal',
@@ -170,7 +178,8 @@ test.describe('Diary tutorial', () => {
     }
     await expectVerticalAlignment('diary-add-food-button');
     const next = page.getByRole('button', { name: 'Next diary tutorial step' });
-    for (let index = 0; index < 4; index++) await next.click();
+    for (let index = 0; index < 5; index++) await next.click();
+    await expectVerticalAlignment('diary-add-food-button');
     for (const testId of [
       'add-radial-quick-add',
       'add-radial-quick-add-meal',

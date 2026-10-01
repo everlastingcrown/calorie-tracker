@@ -28,15 +28,14 @@ export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
   {
     id: 'add-food',
     title: 'Add a food',
-    description:
-      'Tap the green + button to search for food. Press and hold it to reveal quick add, saved meals, scanning, and exercise options.',
+    description: 'Tap the Add Food (+) button to search and log a food in your diary.',
     target: 'add',
   },
   {
     id: 'daily-summary-target',
     title: 'Your calorie target',
     description:
-      'The top card keeps the selected date, calories eaten, and today’s calorie target together.',
+      'Check the calorie summary card for your selected date, calories eaten, and daily target.',
     target: 'summary',
     summaryPage: 'calories',
     summaryMode: 'target',
@@ -45,62 +44,67 @@ export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
     id: 'daily-summary-remaining',
     title: 'See what remains',
     description:
-      'Tap Target or Remaining to switch between your full daily allowance and what you have left.',
+      'Tap Target or Remaining on the calorie summary to see your goal or calories left today.',
     target: 'summary',
     summaryPage: 'calories',
     summaryMode: 'remaining',
   },
   {
-    id: 'daily-summary-weekly',
-    title: 'Swipe through your week',
-    description:
-      'Swipe the summary card left or right to move between calories, macro progress, and your weekly average.',
-    target: 'summary',
-    summaryPage: 'weekly',
-    summaryMode: 'target',
-  },
-  {
     id: 'daily-summary-macros',
     title: 'Review your macros',
     description:
-      'The macro view shows how protein, carbs, and fat compare with your daily goals. Swipe again to keep exploring.',
+      'Swipe the summary card left to compare protein, carbs, and fat with your daily goals.',
     target: 'summary',
     summaryPage: 'macros',
     summaryMode: 'target',
   },
   {
+    id: 'daily-summary-weekly',
+    title: 'See your weekly average',
+    description: 'Swipe left again to see your average calories across the week and spot trends.',
+    target: 'summary',
+    summaryPage: 'weekly',
+    summaryMode: 'target',
+  },
+  {
+    id: 'radial-menu',
+    title: 'Open the radial menu',
+    description:
+      'Long-press the Add Food button to open the radial menu. Choose Quick, Recent, Meals, Scan, or Exercise to log faster.',
+    target: 'add',
+  },
+  {
     id: 'radial-quick-add',
-    title: 'Quick add calories',
-    description: 'Log a calorie amount in seconds when you do not need to choose a specific food.',
+    title: 'Quick: add calories',
+    description: 'Tap Quick to log calories without searching for a food.',
     target: 'quick_add',
     radialAction: 'quick_add',
   },
   {
     id: 'radial-quick-add-meal',
-    title: 'Repeat a recent meal',
-    description: 'Choose Quick add meal to copy foods from a meal you logged recently.',
+    title: 'Recent: repeat a meal',
+    description: 'Tap Recent to copy a recent meal instead of logging each food again.',
     target: 'quick_add_meal',
     radialAction: 'quick_add_meal',
   },
   {
     id: 'radial-templates',
-    title: 'Use a saved meal',
-    description:
-      'Templates let you log a saved group of foods or create and manage your meal templates.',
+    title: 'Meals: use a template',
+    description: 'Tap Meals to log a saved meal or manage meals you reuse.',
     target: 'templates',
     radialAction: 'templates',
   },
   {
     id: 'radial-scan',
     title: 'Scan a barcode',
-    description: 'Open the barcode scanner to find a packaged food and add it to your diary.',
+    description: 'Tap Scan to find a packaged food by barcode and add it to your diary.',
     target: 'scan',
     radialAction: 'scan',
   },
   {
     id: 'radial-exercise',
     title: 'Log exercise',
-    description: 'Add calories burned from a workout or another activity.',
+    description: 'Tap Exercise to log calories burned by a workout or other activity.',
     target: 'exercise',
     radialAction: 'exercise',
   },
@@ -108,7 +112,7 @@ export const DIARY_TUTORIAL_STEPS: readonly DiaryTutorialStep[] = [
     id: 'navigation',
     title: 'History and settings',
     description:
-      'Use History to review trends and exports. Open Settings to change targets, diary preferences, integrations, and more.',
+      'Tap History to review trends or export data. Tap Settings to adjust your targets and diary preferences.',
     target: 'tabs',
   },
 ];
