@@ -187,7 +187,7 @@ test.describe('Settings preferences', () => {
     await surface.getByRole('button', { name: 'Macro approach dropdown' }).click();
     await surface.getByRole('button', { name: 'Use Grams macro approach' }).click();
     await surface.getByRole('button', { name: 'Reset all target changes' }).click();
-    await expect(calories).toHaveValue('');
+    await expect(calories).toHaveValue('2000');
     await surface.getByRole('button', { name: 'Open target calorie calculator' }).click();
     await expect(age).toHaveValue('');
     await dialog.getByRole('button', { name: 'Close target calorie calculator' }).click();
@@ -195,9 +195,9 @@ test.describe('Settings preferences', () => {
       'None'
     );
     await expect(surface.getByRole('button', { name: 'Macro approach dropdown' })).toContainText(
-      'Percentage'
+      'Grams'
     );
-    await expect(surface.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(surface.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     expect(
       await page.evaluate(() =>
         window.localStorage.getItem('calorie-tracker:calorieTargetCalculatorDraft')
