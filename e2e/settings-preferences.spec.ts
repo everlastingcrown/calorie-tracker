@@ -507,9 +507,7 @@ test.describe('Settings preferences', () => {
     await expect(page.getByTestId('adjusted-carbs-target')).toContainText('35g');
   });
 
-  test('round-trips a kJ target and preserves an unsaved edit across a unit switch', async ({
-    page,
-  }) => {
+  test('round-trips a kJ target across a unit switch', async ({ page }) => {
     await page.goto('/');
     await page
       .getByRole('tab', { name: /settings/i })
@@ -546,6 +544,7 @@ test.describe('Settings preferences', () => {
     ).toHaveValue('8786');
 
     await page.getByRole('textbox', { name: /daily calorie target input.*kJ/i }).fill('9000');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: /back to settings/i }).click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /use cal units/i }).click();

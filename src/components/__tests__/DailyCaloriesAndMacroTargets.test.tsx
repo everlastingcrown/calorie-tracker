@@ -7,6 +7,7 @@ import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 const mockSave = jest.fn();
 const mockSetCalories = jest.fn();
 const mockSaveDraft = jest.fn();
+const mockMarkSaved = jest.fn();
 const mockState: unknown[] = [];
 let mockStateIndex = 0;
 const mockEditor = {
@@ -21,6 +22,8 @@ const mockEditor = {
   syncBodyWeight: jest.fn(),
   setCalories: mockSetCalories,
   macroCalories: 2020,
+  isDirty: false,
+  markSaved: mockMarkSaved,
 };
 const mockDraft = {
   metric: { weight: '', heightCm: '', heightFt: '', heightIn: '', weeklyRate: '' },
@@ -34,6 +37,7 @@ const mockDraft = {
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useEffect: () => undefined,
+  useRef: (initial: unknown) => ({ current: initial }),
   useState: (initial: unknown) => {
     const index = mockStateIndex++;
     if (!(index in mockState))
@@ -47,6 +51,10 @@ jest.mock('react', () => ({
   },
 }));
 jest.mock('@/hooks/useMacroTargetEditor', () => ({ useMacroTargetEditor: () => mockEditor }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ dispatch: jest.fn() }),
+  usePreventRemove: jest.fn(),
+}));
 jest.mock('@/stores/preferencesStore', () => ({
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
     selector({ preferences: { units: 'imperial', measurementSystem: 'metric' } }),
@@ -126,6 +134,7 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     mockSave.mockClear();
     mockSetCalories.mockClear();
     mockSaveDraft.mockClear();
+    mockMarkSaved.mockClear();
     mockState.length = 0;
     mockStateIndex = 0;
   });
@@ -150,6 +159,7 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
 
     surface?.props.onSave?.();
     expect(mockSave).toHaveBeenCalledTimes(1);
+    expect(mockMarkSaved).toHaveBeenCalledTimes(1);
     const target = mockSave.mock.calls[0][0];
     expect(target).toMatchObject({ calories: 2000, baseCalories: 2000, proteinG: 120 });
     expect(onSaved).toHaveBeenCalledWith(target);

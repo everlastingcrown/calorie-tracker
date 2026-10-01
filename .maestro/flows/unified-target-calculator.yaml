@@ -55,3 +55,10 @@ appId: com.github.everlastingcrown.calorietracker
     direction: DOWN
 - assertVisible: 'Reset all target changes'
 - assertVisible: 'Save'
+- back
+- assertVisible: 'You have unsaved changes. Discard them?'
+- tapOn: 'Keep editing'
+- assertVisible: 'Daily calorie and macro targets'
+- back
+- tapOn: 'Discard'
+- assertVisible: 'Settings'

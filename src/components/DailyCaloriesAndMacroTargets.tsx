@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useNavigation, usePreventRemove, type NavigationAction } from '@react-navigation/native';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
 import { UnifiedTargetCalculator } from '@/components/UnifiedTargetCalculator';
@@ -42,6 +43,8 @@ import {
 
 export interface DailyCaloriesAndMacroTargetsProps {
   onSaved?: (target: Target) => void;
+  skipRequest?: number;
+  onSkip?: () => void;
   onboarding?: boolean;
   calorieAccessibilityLabel?: string;
   cardStyle: { backgroundColor: string; borderColor: string };
@@ -65,6 +68,8 @@ function optionalNonnegative(value: string): number | null | undefined {
 
 export function DailyCaloriesAndMacroTargets({
   onSaved,
+  skipRequest = 0,
+  onSkip,
   onboarding = false,
   calorieAccessibilityLabel,
   cardStyle,
@@ -108,6 +113,62 @@ export function DailyCaloriesAndMacroTargets({
       setCalculatorDraft((draft) => ({ ...draft, metric: { ...draft.metric, weight: value } }))
   );
   const [targetSaveMessage, setTargetSaveMessage] = useState<string | null>(null);
+  const navigation = useNavigation();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [allowLeave, setAllowLeave] = useState(false);
+  const pendingAction = useRef<NavigationAction | null>(null);
+  const pendingSkip = useRef(false);
+  const previousSkipRequest = useRef(skipRequest);
+  const isDirty =
+    editor.isDirty || JSON.stringify(calculatorDraft) !== JSON.stringify(openedCalculatorDraft);
+
+  usePreventRemove(isDirty && !allowLeave, ({ data }) => {
+    pendingAction.current = data.action;
+    setConfirmOpen(true);
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isDirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    if (skipRequest === previousSkipRequest.current) return;
+    previousSkipRequest.current = skipRequest;
+    if (!isDirty) onSkip?.();
+    else {
+      pendingSkip.current = true;
+      setConfirmOpen(true);
+    }
+  }, [skipRequest, isDirty, onSkip]);
+
+  useEffect(() => {
+    if (!allowLeave || !pendingAction.current) return;
+    const action = pendingAction.current;
+    pendingAction.current = null;
+    navigation.dispatch(action);
+  }, [allowLeave, navigation]);
+
+  function discardChanges() {
+    const action = pendingAction.current;
+    const skip = pendingSkip.current;
+    pendingSkip.current = false;
+    setConfirmOpen(false);
+    clearTargetInputDraft();
+    if (skip) onSkip?.();
+    else if (action) setAllowLeave(true);
+  }
+
+  function keepEditing() {
+    pendingAction.current = null;
+    pendingSkip.current = false;
+    setConfirmOpen(false);
+  }
   const baseCalories = Math.round(
     preferredEnergyInputToKcal(Number(editor.calories.trim()), preferences.units)
   );
@@ -328,6 +389,7 @@ export function DailyCaloriesAndMacroTargets({
       editor.bodyWeight.trim() && Number.isFinite(weight) && weight > 0 ? weight : null,
       preferences.measurementSystem
     );
+    editor.markSaved();
     clearTargetInputDraft();
     setOpenedCalculatorDraft(calculatorDraft);
     setTargetSaveMessage(onboarding ? null : saveMessage);
@@ -394,6 +456,34 @@ export function DailyCaloriesAndMacroTargets({
 
   return (
     <>
+      <Modal visible={confirmOpen} transparent animationType="fade" onRequestClose={keepEditing}>
+        <View className="flex-1 justify-center px-6 bg-black/50">
+          <View className="rounded-2xl border p-5" style={cardStyle} accessibilityViewIsModal>
+            <Text className="text-lg font-semibold" style={cardTitleStyle}>
+              Unsaved changes
+            </Text>
+            <Text className="mt-2 text-base" style={labelStyle}>
+              You have unsaved changes. Discard them?
+            </Text>
+            <View className="mt-5 flex-row justify-end gap-4">
+              <Pressable
+                onPress={keepEditing}
+                accessibilityRole="button"
+                accessibilityLabel="Keep editing"
+              >
+                <Text className="font-semibold text-emerald-600">Keep editing</Text>
+              </Pressable>
+              <Pressable
+                onPress={discardChanges}
+                accessibilityRole="button"
+                accessibilityLabel="Discard"
+              >
+                <Text className="font-semibold text-red-600 dark:text-red-400">Discard</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       {!onboarding ? (
         <Text className="text-xs font-semibold uppercase mb-2" style={sectionTitleStyle}>
           Goals

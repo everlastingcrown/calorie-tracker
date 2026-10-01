@@ -2,6 +2,36 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  test('warns before discarding edits and leaves freely after save', async ({ page }) => {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    const input = page.getByRole('textbox', { name: /daily calorie target input/i });
+    const unloadIsBlocked = () =>
+      page.evaluate(() => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    expect(await unloadIsBlocked()).toBe(false);
+    await input.fill('2050');
+    expect(await unloadIsBlocked()).toBe(true);
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await expect(page.getByText('You have unsaved changes. Discard them?')).toBeVisible();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(input).toHaveValue('2050');
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page).toHaveURL(/\/settings\/?$/);
+
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await expect(input).not.toHaveValue('2050');
+    await input.fill('2100');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect(await unloadIsBlocked()).toBe(false);
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/?$/);
+  });
+
   for (const { approach, profile } of [
     { approach: 'Grams', profile: 'Standard' },
     { approach: 'Percentage', profile: 'Standard' },

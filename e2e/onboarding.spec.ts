@@ -26,6 +26,19 @@ test.describe('First-run onboarding', () => {
     });
   });
 
+  test('warns before skipping an edited target', async ({ page }) => {
+    await reachTarget(page);
+    const input = page.getByRole('textbox', { name: /onboarding daily calorie target input/i });
+    await input.fill('2050');
+    await page.getByRole('button', { name: /skip for now/i }).click();
+    await expect(page.getByText('You have unsaved changes. Discard them?')).toBeVisible();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(input).toHaveValue('2050');
+    await page.getByRole('button', { name: /skip for now/i }).click();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.getByLabel('Branded database screen')).toBeVisible();
+  });
+
   test('shows five focused steps, saves a target, and lands on the diary', async ({ page }) => {
     await reachTarget(page);
 

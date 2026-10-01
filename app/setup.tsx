@@ -102,6 +102,7 @@ export default function SetupScreen() {
   const preferences = usePreferencesStore((state) => state.preferences);
   const setCountryCodePreference = usePreferencesStore((state) => state.setCountryCodePreference);
   const [step, setStep] = useState(1);
+  const [targetSkipRequest, setTargetSkipRequest] = useState(0);
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -357,6 +358,8 @@ export default function SetupScreen() {
             />
             <DailyCaloriesAndMacroTargets
               onboarding
+              skipRequest={targetSkipRequest}
+              onSkip={() => setStep(3)}
               calorieAccessibilityLabel={strings.targetInputLabel(
                 energyUnitLabel(preferences.units)
               )}
@@ -367,7 +370,10 @@ export default function SetupScreen() {
               labelStyle={{ color: labelColor }}
               sectionTitleStyle={{ color: titleColor }}
             />
-            <SkipButton onPress={() => setStep(3)} hint={strings.targetSkipHint} />
+            <SkipButton
+              onPress={() => setTargetSkipRequest((request) => request + 1)}
+              hint={strings.targetSkipHint}
+            />
           </View>
         ) : null}
 
