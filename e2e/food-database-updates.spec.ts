@@ -1,105 +1,137 @@
 import { expect, test } from '@playwright/test';
 
-test('notifies about installed database updates and opens the matching data source', async ({
-  page,
-}) => {
-  const versionId = '2.1.0+20260801T000000Z';
-  const releaseTag = 'food-seed-v2.1.0-20260801T000000Z';
-  await page.addInitScript(() => {
-    window.localStorage.setItem(
-      'calorie-tracker:installed-food-databases',
-      JSON.stringify([
-        {
-          id: 'off-us',
-          countryCode: 'US',
-          countryName: 'United States',
-          version: '2.0.0+20260601T000000Z',
-          foodCount: 10,
-          source: 'Open Food Facts',
-          license: 'ODbL 1.0',
-          sha256: 'a'.repeat(64),
-          sizeBytes: 100,
-          installedAt: '2026-06-01T00:00:00.000Z',
-          updatedAt: '2026-06-01T00:00:00.000Z',
-        },
-      ])
+for (const enabled of [true, false]) {
+  test(`dataset update checks continue with notifications enabled=${enabled}`, async ({ page }) => {
+    const versionId = '2.1.0+20260801T000000Z';
+    const releaseTag = 'food-seed-v2.1.0-20260801T000000Z';
+    await page.addInitScript((notificationsEnabled) => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ inAppNotificationsEnabled: notificationsEnabled })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:installed-food-databases',
+        JSON.stringify([
+          {
+            id: 'off-us',
+            countryCode: 'US',
+            countryName: 'United States',
+            version: '2.0.0+20260601T000000Z',
+            foodCount: 10,
+            source: 'Open Food Facts',
+            license: 'ODbL 1.0',
+            sha256: 'a'.repeat(64),
+            sizeBytes: 100,
+            installedAt: '2026-06-01T00:00:00.000Z',
+            updatedAt: '2026-06-01T00:00:00.000Z',
+          },
+        ])
+      );
+      window.localStorage.removeItem('calorie-tracker:food-database-update-status');
+    }, enabled);
+    await page.route(
+      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            schemaVersion: 1,
+            updatedAt: '2026-08-01T00:00:00.000Z',
+            latestVerified: versionId,
+            versions: [
+              {
+                versionId,
+                semver: '2.1.0',
+                compatibility: 'compatible',
+                runAt: '2026-08-01T00:00:00.000Z',
+                verified: true,
+                releaseTag,
+                compression: {
+                  codec: 'gzip',
+                  mediaType: 'application/gzip',
+                  fileExtension: '.gz',
+                },
+                assets: {
+                  generic: 'https://example.test/foods.seed.json.gz',
+                  brandedTemplate: 'https://example.test/foods-{country}.branded.json.gz',
+                  manifest: 'https://example.test/update.manifest.json',
+                  sha256: 'c'.repeat(64),
+                },
+              },
+            ],
+          }),
+        })
     );
-    window.localStorage.removeItem('calorie-tracker:food-database-update-status');
-  });
-  await page.route(
-    'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
-    (route) =>
+    await page.route(
+      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              tag_name: releaseTag,
+              published_at: '2026-08-01T00:00:00.000Z',
+              assets: [
+                {
+                  name: 'foods-us.branded.json',
+                  size: 100,
+                  digest: `sha256:${'b'.repeat(64)}`,
+                  browser_download_url: 'https://example.test/foods-us.branded.json',
+                },
+              ],
+            },
+          ]),
+        })
+    );
+
+    await page.route('https://example.test/update.manifest.json', (route) =>
       route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
           schemaVersion: 1,
-          updatedAt: '2026-08-01T00:00:00.000Z',
-          latestVerified: versionId,
-          versions: [
-            {
-              versionId,
-              semver: '2.1.0',
-              compatibility: 'compatible',
-              runAt: '2026-08-01T00:00:00.000Z',
-              verified: true,
-              releaseTag,
-              compression: {
-                codec: 'gzip',
-                mediaType: 'application/gzip',
-                fileExtension: '.gz',
-              },
-              assets: {
-                generic: 'https://example.test/foods.seed.json.gz',
-                brandedTemplate: 'https://example.test/foods-{country}.branded.json.gz',
-                manifest: 'https://example.test/update.manifest.json',
-                sha256: 'c'.repeat(64),
-              },
-            },
-          ],
+          totals: { brandedSeedCountsByCountry: { us: 10 } },
         }),
       })
-  );
-  await page.route(
-    'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
-    (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            tag_name: releaseTag,
-            published_at: '2026-08-01T00:00:00.000Z',
-            assets: [
-              {
-                name: 'foods-us.branded.json',
-                size: 100,
-                digest: `sha256:${'b'.repeat(64)}`,
-                browser_download_url: 'https://example.test/foods-us.branded.json',
-              },
-            ],
-          },
-        ]),
-      })
-  );
+    );
 
-  await page.route('https://example.test/update.manifest.json', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        schemaVersion: 1,
-        totals: { brandedSeedCountsByCountry: { us: 10 } },
-      }),
-    })
-  );
+    await page.goto('/');
+    const banner = page.getByTestId('food-database-update-banner');
+    if (!enabled) {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              JSON.parse(
+                window.localStorage.getItem('calorie-tracker:food-database-update-status') ?? '{}'
+              ).lastCheckedAt
+          )
+        )
+        .toBeTruthy();
+      await expect(banner).toHaveCount(0);
+      return;
+    }
+    await expect(banner).toContainText('United States: 2.0.0+20260601T000000Z');
+    await expect(banner).toContainText(versionId);
 
-  await page.goto('/');
-  const banner = page.getByTestId('food-database-update-banner');
-  await expect(banner).toContainText('United States: 2.0.0+20260601T000000Z');
-  await expect(banner).toContainText(versionId);
-
-  await page.getByRole('button', { name: 'View food database updates' }).click();
-  await expect(page).toHaveURL(/\/settings\/data-sources\?updates=off-us/);
-  await expect(page.getByTestId('data-sources-screen')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Hide United States branded food database versions' })
-  ).toBeVisible({ timeout: 15_000 });
-});
+    await page.getByRole('button', { name: 'View food database updates' }).click();
+    await expect(page).toHaveURL(/\/settings\/data-sources\?updates=off-us/);
+    await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Hide United States branded food database versions' })
+    ).toBeVisible({ timeout: 15_000 });
+    // Navigate within the app to keep session deduplication alive.
+    await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    const toggle = page.getByRole('switch', { name: 'In-app notifications', exact: true });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(banner).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(banner).toHaveCount(0);
+  });
+}

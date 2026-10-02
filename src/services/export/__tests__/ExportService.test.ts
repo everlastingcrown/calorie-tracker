@@ -162,6 +162,7 @@ describe('ExportService', () => {
         showEatAgainSuggestions: 'false',
         increaseTargetForPositiveExercise: 'false',
         reduceTargetForNegativeExercise: 'true',
+        inAppNotificationsEnabled: 'false',
         mealReminderEnabled: 'true',
         mealReminderTime: '07:45',
         preferredHealthSource: 'com.garmin.android.apps.connectmobile',
@@ -181,6 +182,7 @@ describe('ExportService', () => {
     expect(data.appPreferences.calorieSummaryMode).toBe('remaining');
     expect(data.appPreferences).toHaveProperty('countryCode');
     expect(data.appPreferences).toMatchObject({
+      inAppNotificationsEnabled: 'false',
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
       preferredHealthSource: 'com.garmin.android.apps.connectmobile',

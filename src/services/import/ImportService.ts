@@ -87,6 +87,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'countryCode',
   'collapsedDiarySections',
   'hiddenDiarySections',
+  'inAppNotificationsEnabled',
   'showEatAgainSuggestions',
   'increaseTargetForPositiveExercise',
   'reduceTargetForNegativeExercise',
@@ -107,6 +108,7 @@ function isValidPortablePreference(
   if (typeof value !== 'string') return false;
   if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
   if (
+    key === 'inAppNotificationsEnabled' ||
     key === 'showEatAgainSuggestions' ||
     key === 'increaseTargetForPositiveExercise' ||
     key === 'reduceTargetForNegativeExercise'

@@ -24,6 +24,8 @@ export function SyncMessageBanner({
         backgroundColor: isDark ? '#451a03' : '#fffbeb',
         borderColor: isDark ? '#92400e' : '#fbbf24',
       }}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
       testID={testID}
     >
       <Text

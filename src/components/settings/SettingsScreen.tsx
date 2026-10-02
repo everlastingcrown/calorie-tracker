@@ -294,6 +294,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     setCountryCodePreference,
     setDiarySectionVisible,
     setShowEatAgainSuggestions,
+    setInAppNotificationsEnabled,
     setMealReminderPreference,
     setPreferredHealthSource,
     setMealTypeTimeBuckets,
@@ -1072,6 +1073,17 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
         {section === 'display' && (
           <>
+            <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+              <SettingsToggleRow
+                label="In-app notifications"
+                description="Show backup sync results and food database updates."
+                value={preferences.inAppNotificationsEnabled}
+                onValueChange={setInAppNotificationsEnabled}
+                isDark={isDark}
+                accessibilityLabel="In-app notifications"
+                isLast
+              />
+            </View>
             <Text className="text-xs font-semibold uppercase mt-2 mb-2" style={sectionTitleStyle}>
               Display and food data
             </Text>
