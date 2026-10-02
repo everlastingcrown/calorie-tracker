@@ -231,8 +231,9 @@ export class FoodDatabaseUpdateService {
       for (const update of updates) {
         if (update.databaseId === BUNDLED_FOOD_SEED_DATABASE_ID && latestSeedVersion) {
           if (!this.seedSource?.installVersion) throw new Error('Seed installer is unavailable.');
-          await this.seedSource.installVersion(latestSeedVersion);
+          const applied = await this.seedSource.installVersion(latestSeedVersion);
           usePreferencesStore.getState().setFoodSeedVersionPreference(latestSeedVersion.versionId);
+          if (!applied) continue;
         } else {
           const candidate = manifest.databases.find(
             (item) => item.id === update.databaseId && item.version === update.availableVersion

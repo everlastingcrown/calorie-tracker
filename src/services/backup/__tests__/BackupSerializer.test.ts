@@ -160,6 +160,7 @@ const fixture: ExportData = {
     showEatAgainSuggestions: 'false',
     increaseTargetForPositiveExercise: 'false',
     inAppNotificationsEnabled: 'false',
+    datasetUpdateStrategy: 'manual',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'com.garmin.android.apps.connectmobile',

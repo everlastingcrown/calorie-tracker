@@ -155,6 +155,16 @@ describe('FoodDatabaseUpdateService', () => {
     expect(applied).toHaveBeenCalledWith(
       expect.objectContaining({ databaseId: 'bundled-food-seed' })
     );
+    applied.mockClear();
+    seedSource.installVersion.mockResolvedValue(false);
+    await new FoodDatabaseUpdateService(
+      source,
+      memoryStorage(),
+      () => 1000,
+      seedSource,
+      applied
+    ).check('auto');
+    expect(applied).not.toHaveBeenCalled();
   });
 
   it('debounces checks for 24 hours', async () => {
