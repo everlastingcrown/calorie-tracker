@@ -1,6 +1,6 @@
 const { CAPTIONS: sharedCaptions } = require('../store-screenshots/config');
 
-const DEFAULT_SIMULATOR = 'iPhone SE (3rd generation)';
+const DEFAULT_SIMULATOR = 'iPhone SE';
 const CAPTIONS = sharedCaptions.map((shot) =>
   shot.id === '06-health-connect' ? { ...shot, id: '06-apple-health' } : shot
 );
