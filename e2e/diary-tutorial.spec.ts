@@ -30,10 +30,42 @@ test.describe('Diary tutorial', () => {
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
     await expect(page.getByText(/tap the Add Food \(\+\) button to search/i)).toBeVisible();
 
-    await overlay.click({ position: { x: 2, y: 2 } });
+    const spotlightBox = await page.getByTestId('diary-tutorial-spotlight').boundingBox();
+    expect(spotlightBox).toBeTruthy();
+    await page.mouse.click(
+      spotlightBox!.x + spotlightBox!.width / 2,
+      spotlightBox!.y + spotlightBox!.height / 2
+    );
+    await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await page.getByText('Add a food', { exact: true }).click();
+    await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await page.mouse.move(2, 400);
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.move(90, 400, { steps: 5 });
+    await page.mouse.move(2, 400, { steps: 5 });
+    await page.mouse.up();
     await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
 
-    await next.click();
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
+        { x: 2, y: 400, id: 1 },
+        { x: 80, y: 400, id: 2 },
+      ],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByText('Add a food', { exact: true })).toBeVisible();
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: 2, y: 2, id: 1 }],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
     await expect(page.getByText('Your calorie target', { exact: true })).toBeVisible();
     await expect(page.getByTestId('diary-calorie-summary-mode-label')).toHaveText('Target');
 
@@ -177,8 +209,20 @@ test.describe('Diary tutorial', () => {
         .toBeLessThanOrEqual(1);
     }
     await expectVerticalAlignment('diary-add-food-button');
-    const next = page.getByRole('button', { name: 'Next diary tutorial step' });
-    for (let index = 0; index < 5; index++) await next.click();
+    const background = page.getByTestId('diary-tutorial-background');
+    async function tapOpenArea() {
+      const outline = await spotlight.boundingBox();
+      expect(outline).toBeTruthy();
+      const guide = await page.getByText(/Diary guide ·/).textContent();
+      await page.mouse.click(outline!.x + outline!.width / 2, outline!.y + outline!.height / 2);
+      await expect(page.getByText(guide!, { exact: true })).toBeVisible();
+      await background.click({ position: { x: 2, y: 400 } });
+    }
+
+    for (let index = 0; index < 5; index++) {
+      await tapOpenArea();
+      await expect(page.getByText(`Diary guide · ${index + 2} of 12`)).toBeVisible();
+    }
     await expectVerticalAlignment('diary-add-food-button');
     for (const testId of [
       'add-radial-quick-add',
@@ -187,10 +231,12 @@ test.describe('Diary tutorial', () => {
       'add-radial-scan',
       'add-radial-exercise',
     ]) {
-      await next.click();
+      await tapOpenArea();
       await expectVerticalAlignment(testId);
     }
-    await page.getByRole('button', { name: 'Close diary tutorial' }).click();
+    await tapOpenArea();
+    await expect(page.getByText('History and settings', { exact: true })).toBeVisible();
+    await tapOpenArea();
     await expect(page.getByTestId('diary-tutorial-overlay')).toHaveCount(0);
   });
 });
