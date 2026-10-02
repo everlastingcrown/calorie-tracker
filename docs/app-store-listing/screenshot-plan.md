@@ -1,5 +1,9 @@
 # Final-candidate iPhone screenshot plan
 
+For local layout preparation, use the [manual simulator screenshot process](README.md#local-manual-simulator-screenshots).
+It defaults to iPhone SE (3rd generation); SE assets do not fulfill the 6.9-inch final-candidate
+contract below.
+
 ## Capture contract
 
 - Capture only the final signed iOS candidate after its visible feature set passes the physical-device

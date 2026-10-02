@@ -106,3 +106,10 @@ Maestro, emulator, ADB, and orchestration diagnostics. This future implementatio
 updates to the release workflow contract tests and release documentation so the extra APK is clearly
 non-promotable and the AAB remains the sole Play release artifact. It must not enable the currently
 disabled general Maestro workflow merely to provide screenshot capture.
+
+## Shared screenshot tooling
+
+Fictional backup generation and caption/contact-sheet/hash assembly live in
+`scripts/store-screenshots/`. Android entry points remain under `scripts/play-store-screenshots/`.
+The [iOS manual simulator flow](../app-store-listing/README.md#local-manual-simulator-screenshots)
+uses the same asset assembly with native iPhone dimensions and iOS-specific prompts and exercise data.
