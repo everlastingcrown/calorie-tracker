@@ -121,6 +121,10 @@ for (const enabled of [true, false]) {
     ).toBeVisible({ timeout: 15_000 });
     // Navigate within the app to keep session deduplication alive.
     await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     const toggle = page.getByRole('switch', { name: 'In-app notifications', exact: true });
     await toggle.click();
