@@ -6,16 +6,20 @@ import { useTargetsStore } from '@/stores/targetsStore';
 import { dateOffset, localDateString } from '@/utils/date';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
-import type { HealthReading } from '@/types';
 
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 export const HEALTH_APP_OPEN_DEBOUNCE_MS = 2 * 60 * 1000;
 export const HEALTH_SYNC_LOOKBACK_DAYS = 30;
-export const INITIAL_HEALTH_SYNC_LOOKBACK_DAYS = 7;
 
 interface HealthAutoSyncStatus {
   lastAttemptedAt: string | null;
+  // Device-only query bookkeeping; imported burn entries remain the source of truth.
+  completion?: {
+    provider: HealthSyncProvider;
+    dataOrigin: string | null;
+    dates: string[];
+  };
 }
 
 interface SyncProviderResult {
@@ -66,14 +70,6 @@ async function writeAutoSyncStatus(status: HealthAutoSyncStatus): Promise<void> 
   }
 }
 
-async function importReadings(
-  date: string,
-  readings: HealthReading[],
-  force: boolean
-): Promise<boolean> {
-  return Boolean(useBurnStore.getState().importHealthReadings(date, readings, { force }));
-}
-
 export class HealthAutoSyncService {
   constructor(
     private nativeHealthService: IHealthService | null = healthService,
@@ -95,7 +91,7 @@ export class HealthAutoSyncService {
     }
 
     if (syncInFlight) {
-      if (!options.freshAfterInFlight) return syncInFlight;
+      if (!options.freshAfterInFlight && !options.force) return syncInFlight;
       // A source change must read the newly saved origin after an older sync completes.
       await syncInFlight;
     }
@@ -116,15 +112,13 @@ export class HealthAutoSyncService {
     onProgress?: HealthAutoSyncOptions['onProgress']
   ): Promise<HealthAutoSyncResult> {
     const date = localDateString(now);
-    const lookbackDays = status.lastAttemptedAt
-      ? HEALTH_SYNC_LOOKBACK_DAYS
-      : INITIAL_HEALTH_SYNC_LOOKBACK_DAYS;
     const activeProvider = await getActiveHealthProvider();
     const results = activeProvider
       ? [
           await this.syncNativeHealth(
             activeProvider,
-            syncDates(date, lookbackDays),
+            syncDates(date, HEALTH_SYNC_LOOKBACK_DAYS),
+            status,
             force,
             onProgress
           ),
@@ -133,7 +127,7 @@ export class HealthAutoSyncService {
     const attempted = results.some((result) => result.attempted);
 
     if (attempted) {
-      await writeAutoSyncStatus({ lastAttemptedAt: now.toISOString() });
+      await writeAutoSyncStatus({ ...status, lastAttemptedAt: now.toISOString() });
     }
 
     return { skipped: false, results };
@@ -142,6 +136,7 @@ export class HealthAutoSyncService {
   private async syncNativeHealth(
     provider: HealthSyncProvider,
     dates: string[],
+    status: HealthAutoSyncStatus,
     force: boolean,
     onProgress?: HealthAutoSyncOptions['onProgress']
   ): Promise<SyncProviderResult> {
@@ -167,12 +162,46 @@ export class HealthAutoSyncService {
       }
       usePreferencesStore.getState().loadPreferences();
       const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
+      const completion = status.completion;
+      const completedDates = new Set(
+        completion?.provider === provider &&
+          completion.dataOrigin === dataOrigin &&
+          Array.isArray(completion.dates)
+          ? completion.dates.filter((date) => dates.includes(date))
+          : []
+      );
+      const storedTotals = new Set(
+        useBurnStore
+          .getState()
+          .getEntriesByDateRange(dates[dates.length - 1], dates[0])
+          .filter(
+            (entry) =>
+              entry.id.startsWith('health-') &&
+              entry.sourceType === 'synced_total_calories' &&
+              Number.isFinite(entry.caloriesBurned) &&
+              entry.caloriesBurned !== 0
+          )
+          .map((entry) => entry.date)
+      );
+      const pendingDates = dates.filter(
+        (date) => force || date === dates[0] || !completedDates.has(date) || !storedTotals.has(date)
+      );
+      status.completion = { provider, dataOrigin, dates: Array.from(completedDates) };
       let imported = false;
-      onProgress?.(0, dates.length);
-      for (const [index, date] of dates.entries()) {
+      onProgress?.(0, pendingDates.length);
+      for (const [index, date] of pendingDates.entries()) {
+        // Invalidate before reading so failures and empty responses remain retryable.
+        completedDates.delete(date);
+        status.completion.dates = Array.from(completedDates);
         const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
-        imported = (await importReadings(date, readings, force)) || imported;
-        onProgress?.(index + 1, dates.length);
+        const entry = useBurnStore.getState().importHealthReadings(date, readings, { force });
+        imported = Boolean(entry) || imported;
+        // Today is still changing. Active-only fallback may later acquire total calories.
+        if (date !== dates[0] && entry?.sourceType === 'synced_total_calories') {
+          completedDates.add(date);
+          status.completion.dates = Array.from(completedDates);
+        }
+        onProgress?.(index + 1, pendingDates.length);
       }
       return {
         provider,

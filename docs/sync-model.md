@@ -138,3 +138,13 @@ intent with device capability, back up only the intent and require local
 permission/authentication before applying it.
 
 Bodyweight targets also carry optional `macroEditorState` (per-macro locks, locked g/kg inputs, and pre-adjustment chosen grams). SQLite v12 adds this as a nullable JSON column to existing target rows without rewriting target history; older rows use the editor defaults and derive chosen grams from their profile. The shared JSON/Drive target record, import validation, and whole-export fingerprint include this state so restoring a backup preserves lock choices and `Apply macros` calories.
+
+Routine health sync queries the last 30 local calendar days, including the first sync.
+A past day is complete once the selected provider/origin has imported an authoritative
+total-calorie snapshot after that day ended and that total-calorie burn entry still
+exists. Today, empty days, active-only fallbacks, deleted entries, and failed reads
+remain eligible. Forced manual syncs query all 30 days, including when an automatic
+sync is already running (the manual read follows it). Changing provider or origin
+invalidates completion. Completion dates are bounded device-only query bookkeeping
+in SecureStore alongside auto-sync status, excluded from portable backups; imported
+burn entries remain portable. No SQLite or backup schema migration is needed.

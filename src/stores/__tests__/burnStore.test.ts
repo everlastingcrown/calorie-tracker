@@ -102,6 +102,17 @@ describe('burnStore', () => {
     expect(refreshAndroidCalorieWidget).toHaveBeenCalledTimes(3);
   });
 
+  it('reads the sync window directly from native storage without changing selected data', () => {
+    const { useBurnStore } = loadBurnModules('android');
+    const burn = entry('health-test', '2026-04-14');
+    mockBurnRepository.findByDateRange.mockReturnValue([burn]);
+    const previous = useBurnStore.getState();
+    expect(previous.getEntriesByDateRange('2026-03-16', '2026-04-14')).toEqual([burn]);
+    expect(mockBurnRepository.findByDateRange).toHaveBeenCalledWith('2026-03-16', '2026-04-14');
+    expect(useBurnStore.getState()).toBe(previous);
+    expect(mockBurnRepository.findAll).not.toHaveBeenCalled();
+  });
+
   it('prefetches burn entries without changing the selected burn date', () => {
     const { useBurnStore } = loadBurnModules('android');
     const prefetchedEntry = entry('burn-2', '2026-04-15');
