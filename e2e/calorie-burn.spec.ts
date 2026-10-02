@@ -3,6 +3,71 @@ import { readFile } from 'node:fs/promises';
 import { openExerciseFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie burn manual entry', () => {
+  for (const increase of [false, true]) {
+    for (const reduce of [false, true]) {
+      test(`scopes health suppression with increase=${increase} and reduce=${reduce}`, async ({
+        page,
+      }) => {
+        await page.clock.setFixedTime(new Date('2026-09-19T12:00:00'));
+        await page.addInitScript(
+          ({ increase, reduce }) => {
+            const date = '2026-09-19';
+            window.localStorage.setItem(
+              'calorie-tracker:app-preferences',
+              JSON.stringify({
+                increaseTargetForPositiveExercise: increase,
+                reduceTargetForNegativeExercise: reduce,
+              })
+            );
+            window.localStorage.setItem(
+              'calorie-tracker:targets',
+              JSON.stringify([{ id: 'target', calories: 2100, effectiveFrom: date }])
+            );
+            window.localStorage.setItem(
+              'calorie-tracker:burn-entries',
+              JSON.stringify(
+                [
+                  { id: 'manual', name: 'Manual walk', caloriesBurned: 300, sourceType: 'manual' },
+                  { id: 'legacy', name: 'Legacy walk', caloriesBurned: 100 },
+                  {
+                    id: 'active',
+                    name: 'Health active',
+                    caloriesBurned: 200,
+                    sourceType: 'synced_active_calories',
+                  },
+                  {
+                    id: 'positive',
+                    name: 'Positive health offset',
+                    caloriesBurned: 1250,
+                    sourceType: 'synced_total_calories',
+                  },
+                  {
+                    id: 'negative',
+                    name: 'Negative health offset',
+                    caloriesBurned: 850,
+                    sourceType: 'synced_total_calories',
+                  },
+                ].map((entry) => ({
+                  ...entry,
+                  date,
+                  durationMinutes: 30,
+                  createdAt: `${date}T12:00:00`,
+                  syncedAt: `${date}T12:00:00`,
+                }))
+              )
+            );
+          },
+          { increase, reduce }
+        );
+        await page.goto('/');
+        const budget = 2500 + (increase ? 400 : 0) - (reduce ? 200 : 0);
+        await expect(page.getByTestId('diary-target-energy')).toHaveText(`${budget} kcal`);
+        await page.reload();
+        await expect(page.getByTestId('diary-target-energy')).toHaveText(`${budget} kcal`);
+      });
+    }
+  }
+
   test('wraps a long exercise description in the diary and details sheet', async ({ page }) => {
     const longName =
       '45 min easy jog with four 30 second hill sprints followed by a gentle stretching cooldown';
@@ -68,7 +133,22 @@ test.describe('Calorie burn manual entry', () => {
       .toBe(true);
   });
 
-  test('logs exercise from a preset without reducing current calories', async ({ page }) => {
+  test('logs manual exercise with health adjustments disabled without reducing current calories', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          increaseTargetForPositiveExercise: false,
+          reduceTargetForNegativeExercise: false,
+        })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([{ id: 'manual-target', calories: 2100, effectiveFrom: '2020-01-01' }])
+      );
+    });
     await page.goto('/');
 
     await openExerciseFromRadial(page);
@@ -86,6 +166,7 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByText(/0 kcal\s+intake/)).toHaveCount(0);
     await expect(page.getByText(/210 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+210 kcal').first()).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2310 kcal');
     await expect(page.getByText('-210 kcal net')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Edit Walking exercise/i }).click();
@@ -100,6 +181,7 @@ test.describe('Calorie burn manual entry', () => {
     await expect(page.getByTestId('diary-current-energy-unit')).toHaveText('kcal');
     await expect(page.getByText(/175 kcal\s+exercise/)).toHaveCount(0);
     await expect(page.getByText('+175 kcal').first()).toBeVisible();
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2275 kcal');
     await expect(page.getByText('-175 kcal net')).toHaveCount(0);
 
     await page

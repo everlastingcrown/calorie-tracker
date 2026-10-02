@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
-import { getBurnCalorieAdjustment } from '@/utils/burnCalorieAdjustment';
+import { addExerciseAdjustment, getBurnCalorieAdjustment } from '@/utils/burnCalorieAdjustment';
 import type {
   BurnEntry,
   DailyBurnTotal,
@@ -27,6 +27,9 @@ interface DailyBurnRow {
   date: string;
   calories_burned: number;
   has_synced_total_calories?: number;
+  manual_calories?: number;
+  positive_health_calories?: number;
+  negative_health_calories?: number;
 }
 
 function parseSyncDetails(value: string | null | undefined): HealthSyncDetail[] {
@@ -63,6 +66,11 @@ function rowToDailyBurnTotal(row: DailyBurnRow): DailyBurnTotal {
   return {
     date: row.date,
     caloriesBurned: row.calories_burned,
+    exerciseAdjustments: {
+      manual: row.manual_calories ?? 0,
+      positiveHealth: row.positive_health_calories ?? 0,
+      negativeHealth: row.negative_health_calories ?? 0,
+    },
     ...(row.has_synced_total_calories ? { hasSyncedTotalCalories: true } : {}),
   };
 }
@@ -150,8 +158,8 @@ export class BurnRepository {
   ): DailyBurnTotal[] {
     return withDatabaseErrorHandling('load exercise calorie history', () => {
       const rows = this.db.getAllSync<DailyBurnRow>(
-        `SELECT entry.date,
-                SUM(
+        `WITH adjustments AS (
+         SELECT entry.*,
                   CASE
                     WHEN entry.source_type = 'synced_total_calories' AND entry.date < ? THEN
                       ABS(ROUND(entry.calories_burned)) - ROUND(COALESCE(
@@ -166,11 +174,8 @@ export class BurnRepository {
                         ))
                     WHEN entry.source_type IN ('synced_active_calories', 'synced_total_calories')
                       THEN ABS(ROUND(entry.calories_burned))
-                    ELSE ROUND(entry.calories_burned)
-                  END
-                ) AS calories_burned,
-                MAX(CASE WHEN entry.source_type = 'synced_total_calories' THEN 1 ELSE 0 END)
-                  AS has_synced_total_calories
+                    ELSE MAX(0, ROUND(entry.calories_burned))
+                  END AS adjustment
          FROM burn_entries entry
          WHERE entry.date >= ? AND entry.date <= ?
            AND NOT (
@@ -184,6 +189,14 @@ export class BurnRepository {
                  AND LOWER(parent.source_name) = LOWER(entry.source_name)
              )
            )
+         )
+         SELECT entry.date,
+                SUM(entry.adjustment) AS calories_burned,
+                SUM(CASE WHEN COALESCE(entry.source_type, 'manual') = 'manual' THEN entry.adjustment ELSE 0 END) AS manual_calories,
+                SUM(CASE WHEN entry.source_type IN ('synced_active_calories', 'synced_total_calories') THEN MAX(0, entry.adjustment) ELSE 0 END) AS positive_health_calories,
+                SUM(CASE WHEN entry.source_type IN ('synced_active_calories', 'synced_total_calories') THEN MIN(0, entry.adjustment) ELSE 0 END) AS negative_health_calories,
+                MAX(CASE WHEN entry.source_type = 'synced_total_calories' THEN 1 ELSE 0 END) AS has_synced_total_calories
+         FROM adjustments entry
          GROUP BY entry.date
          ORDER BY date ASC`,
         [today, startDate, endDate]
@@ -205,14 +218,14 @@ export class BurnRepository {
           ? target.calories - (target.goal_adjustment_calories ?? 0)
           : null;
         const entries = this.findByDate(today);
-        currentDay.caloriesBurned = entries.reduce(
-          (sum, entry) =>
-            sum +
-            (isSyncedBurnChild(entry, entries)
-              ? 0
-              : Math.round(getBurnCalorieAdjustment(entry, goalExcludedCalories))),
-          0
-        );
+        currentDay.exerciseAdjustments = { manual: 0, positiveHealth: 0, negativeHealth: 0 };
+        currentDay.caloriesBurned = 0;
+        for (const entry of entries) {
+          if (isSyncedBurnChild(entry, entries)) continue;
+          const adjustment = Math.round(getBurnCalorieAdjustment(entry, goalExcludedCalories));
+          currentDay.caloriesBurned += adjustment;
+          addExerciseAdjustment(currentDay.exerciseAdjustments, entry, adjustment);
+        }
       }
       return totals;
     });

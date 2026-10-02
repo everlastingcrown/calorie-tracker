@@ -748,8 +748,9 @@ export function DiaryScreenContent() {
           totalCalories,
           targetCalories,
           targetExerciseAdjustment,
-          reduceTargetForNegativeExercise,
-          increaseTargetForPositiveExercise,
+          // Preferences were applied per health entry; manual exercise always counts.
+          true,
+          true,
           burnEntries.some(
             (entry) =>
               entry.sourceType === 'synced_total_calories' && !isSyncedBurnChild(entry, burnEntries)
@@ -813,9 +814,7 @@ export function DiaryScreenContent() {
               (entry) => entry.date === day.date && entry.sourceType === 'synced_total_calories'
             ),
           };
-        }),
-        reduceTargetForNegativeExercise,
-        increaseTargetForPositiveExercise
+        })
       ),
     [
       getTargetForDate,

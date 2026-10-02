@@ -108,9 +108,17 @@ export interface DailyNutritionTotal {
   fat: number;
 }
 
+/** Derived source totals; never persisted in portable backups. */
+export interface ExerciseAdjustmentTotals {
+  manual: number;
+  positiveHealth: number;
+  negativeHealth: number;
+}
+
 export interface DailyBurnTotal {
   date: string; // YYYY-MM-DD
   caloriesBurned: number;
+  exerciseAdjustments?: ExerciseAdjustmentTotals;
   hasSyncedTotalCalories?: boolean;
 }
 

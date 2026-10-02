@@ -124,6 +124,13 @@ test.describe('Diary information density', () => {
 
   test('averages logged days against their exercise-adjusted daily targets', async ({ page }) => {
     await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          increaseTargetForPositiveExercise: false,
+          reduceTargetForNegativeExercise: false,
+        })
+      );
       const formatDate = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       const today = new Date();
