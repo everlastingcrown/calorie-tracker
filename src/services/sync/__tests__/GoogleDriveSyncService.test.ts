@@ -1,3 +1,5 @@
+import { useInAppNotificationStore } from '@/stores/inAppNotificationStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService, type ExportData } from '@/services/export/ExportService';
@@ -90,6 +92,13 @@ describe('GoogleDriveSyncService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    usePreferencesStore.setState({
+      preferences: {
+        ...usePreferencesStore.getState().preferences,
+        inAppNotificationsEnabled: true,
+      },
+    });
+    useInAppNotificationStore.setState({ notifications: [], seenEvents: new Set() });
     global.fetch = jest.fn();
     secureValues = new Map();
     (SecureStore.getItemAsync as jest.Mock).mockImplementation((key: string) =>
@@ -715,6 +724,9 @@ describe('GoogleDriveSyncService', () => {
       retryable: false,
       lastOutcome: 'rolled_back',
     });
+    expect(useInAppNotificationStore.getState().notifications[0].title).toBe(
+      'Backup sync needs attention'
+    );
     expect(importData).not.toHaveBeenCalled();
   });
 
@@ -790,5 +802,20 @@ describe('GoogleDriveSyncService', () => {
         }),
       ],
     });
+  });
+  it('still uploads a backup when in-app notifications are disabled', async () => {
+    usePreferencesStore.setState({
+      preferences: {
+        ...usePreferencesStore.getState().preferences,
+        inAppNotificationsEnabled: false,
+      },
+    });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ files: [] }) }))
+      .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ id: 'new-backup' }) }));
+    const status = await service().syncNow('token-1');
+    expect(status.state).toBe('synced');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(useInAppNotificationStore.getState().notifications).toEqual([]);
   });
 });

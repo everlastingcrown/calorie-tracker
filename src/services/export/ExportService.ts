@@ -61,6 +61,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'countryCode',
   'collapsedDiarySections',
   'hiddenDiarySections',
+  'inAppNotificationsEnabled',
   'showEatAgainSuggestions',
   'increaseTargetForPositiveExercise',
   'reduceTargetForNegativeExercise',

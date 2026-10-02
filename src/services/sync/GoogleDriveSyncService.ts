@@ -1,3 +1,4 @@
+import { nextBackupNotificationId, notifyBackupResult } from '@/stores/inAppNotificationStore';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { CURRENT_SCHEMA_VERSION } from '@/db/schema';
 import * as SecureStore from 'expo-secure-store';
@@ -429,6 +430,18 @@ export class GoogleDriveSyncService {
   }
 
   async syncNow(accessToken: string): Promise<GoogleDriveSyncStatus> {
+    const notificationId = nextBackupNotificationId('Google Drive');
+    try {
+      const status = await this.performSyncNow(accessToken);
+      notifyBackupResult(notificationId, 'Google Drive', status);
+      return status;
+    } catch (error) {
+      notifyBackupResult(notificationId, 'Google Drive', { state: 'error', lastError: null });
+      throw error;
+    }
+  }
+
+  private async performSyncNow(accessToken: string): Promise<GoogleDriveSyncStatus> {
     const previous = await this.safeGetStatus();
     let remoteBackupExists = previous.remoteBackupExists ?? null;
     const attemptedAt = this.clock().toISOString();
@@ -583,6 +596,21 @@ export class GoogleDriveSyncService {
   }
 
   async resolveConflict(
+    accessToken: string,
+    choice: GoogleDriveConflictChoice
+  ): Promise<GoogleDriveSyncStatus> {
+    const notificationId = nextBackupNotificationId('Google Drive');
+    try {
+      const status = await this.performResolveConflict(accessToken, choice);
+      notifyBackupResult(notificationId, 'Google Drive', status);
+      return status;
+    } catch (error) {
+      notifyBackupResult(notificationId, 'Google Drive', { state: 'error', lastError: null });
+      throw error;
+    }
+  }
+
+  private async performResolveConflict(
     accessToken: string,
     choice: GoogleDriveConflictChoice
   ): Promise<GoogleDriveSyncStatus> {

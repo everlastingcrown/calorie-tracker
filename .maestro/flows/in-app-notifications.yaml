@@ -1,0 +1,10 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display settings'
+- assertVisible: 'In-app notifications'
+- tapOn: 'In-app notifications'
+- tapOn: 'Use dark theme'
+- assertVisible: 'In-app notifications'
+- tapOn: 'In-app notifications'
