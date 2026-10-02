@@ -26,6 +26,7 @@ type ExerciseModalsProps = {
   exerciseForm: ExerciseForm;
   handleAddExercise: () => void;
   selectedBurnDetails: SelectedBurnDetails;
+  targetExclusionNote: string | null;
   setExerciseForm: Dispatch<SetStateAction<ExerciseForm>>;
   setSelectedBurnDetails: Dispatch<SetStateAction<SelectedBurnDetails>>;
   showExerciseModal: boolean;
@@ -42,6 +43,7 @@ export function ExerciseModals({
   exerciseForm,
   handleAddExercise,
   selectedBurnDetails,
+  targetExclusionNote,
   setExerciseForm,
   setSelectedBurnDetails,
   showExerciseModal,
@@ -202,6 +204,11 @@ export function ExerciseModals({
                 ? `${syncedProviderLabel} · ${selectedBurnDetails.details.isSyncedTotal ? 'Target offset calculation' : 'Active calories'}`
                 : 'Exercise entry'}
             </Text>
+            {targetExclusionNote && (
+              <Text className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                {targetExclusionNote}
+              </Text>
+            )}
             <ScrollView
               showsVerticalScrollIndicator
               nestedScrollEnabled

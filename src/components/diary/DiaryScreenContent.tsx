@@ -70,8 +70,8 @@ import {
   summarizeDiaryWeek,
 } from '@/utils/calorieTargets';
 import {
-  getBurnCalorieAdjustment,
   getBurnTargetAdjustment,
+  getBurnTargetExclusionNote,
   getBurnDisplayDetails,
   getGoalExcludedTargetCalories,
   type BurnDisplayDetails,
@@ -706,18 +706,6 @@ export function DiaryScreenContent() {
   );
   const targetCalories = currentTarget?.calories ?? null;
   const goalExcludedCalories = getGoalExcludedTargetCalories(currentTarget);
-  const totalBurnCalories = useMemo(
-    () =>
-      burnEntries.reduce(
-        (sum, entry) =>
-          sum +
-          (isSyncedBurnChild(entry, burnEntries)
-            ? 0
-            : Math.round(getBurnCalorieAdjustment(entry, goalExcludedCalories))),
-        0
-      ),
-    [burnEntries, goalExcludedCalories]
-  );
   const targetExerciseAdjustment = useMemo(
     () =>
       burnEntries.reduce(
@@ -3584,9 +3572,12 @@ export function DiaryScreenContent() {
                       {burnEntries.length} item{burnEntries.length === 1 ? '' : 's'}
                     </Text>
                   )}
-                  {(totalBurnCalories !== 0 || collapsedDiarySections.includes('exercise')) && (
-                    <Text className="text-xs text-blue-500 font-medium mr-2">
-                      {formatSignedEnergy(totalBurnCalories, units)}
+                  {(burnEntries.length > 0 || collapsedDiarySections.includes('exercise')) && (
+                    <Text
+                      className="text-xs text-blue-500 font-medium mr-2"
+                      testID="exercise-category-total"
+                    >
+                      {formatSignedEnergy(targetExerciseAdjustment, units)}
                     </Text>
                   )}
                   <Text className="text-xs text-blue-500 font-semibold">
@@ -3623,6 +3614,13 @@ export function DiaryScreenContent() {
                     const burnDetails = getBurnDisplayDetails(entry, goalExcludedCalories, units);
                     const canEditBurn = !entry.sourceType?.startsWith('synced_');
                     const isChild = isSyncedBurnChild(entry, burnEntries);
+                    const exclusionNote = getBurnTargetExclusionNote(
+                      entry,
+                      burnEntries,
+                      goalExcludedCalories,
+                      reduceTargetForNegativeExercise,
+                      increaseTargetForPositiveExercise
+                    );
 
                     return (
                       <View
@@ -3655,8 +3653,12 @@ export function DiaryScreenContent() {
                             />
                             <Text className="text-gray-400 text-xs mt-0.5">
                               {burnEntrySubtitle(entry, burnDetails)}
-                              {isChild ? ' · Included in daily total' : ''}
                             </Text>
+                            {exclusionNote && (
+                              <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
+                                {exclusionNote}
+                              </Text>
+                            )}
                           </View>
                           <Text className="text-blue-500 font-semibold text-sm mr-3">
                             {formatSignedEnergy(Math.round(burnDetails.displayCalories), units)}
@@ -3994,6 +3996,17 @@ export function DiaryScreenContent() {
         exerciseForm={exerciseForm}
         handleAddExercise={handleAddExercise}
         selectedBurnDetails={selectedBurnDetails}
+        targetExclusionNote={
+          selectedBurnDetails
+            ? getBurnTargetExclusionNote(
+                selectedBurnDetails.entry,
+                burnEntries,
+                goalExcludedCalories,
+                reduceTargetForNegativeExercise,
+                increaseTargetForPositiveExercise
+              )
+            : null
+        }
         setExerciseForm={setExerciseForm}
         setSelectedBurnDetails={setSelectedBurnDetails}
         showExerciseModal={showExerciseModal}

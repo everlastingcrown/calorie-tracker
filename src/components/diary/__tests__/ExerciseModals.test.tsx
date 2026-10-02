@@ -31,7 +31,11 @@ function exerciseDetailsName(node: unknown): string | null {
   return exerciseDetailsName(props.children);
 }
 
-function renderExerciseDetails(entry: BurnEntry, maintenanceCalories: number | null = null) {
+function renderExerciseDetails(
+  entry: BurnEntry,
+  maintenanceCalories: number | null = null,
+  targetExclusionNote: string | null = null
+) {
   const screen = ExerciseModals({
     applyExercisePreset: jest.fn(),
     closeExerciseModal: jest.fn(),
@@ -40,6 +44,7 @@ function renderExerciseDetails(entry: BurnEntry, maintenanceCalories: number | n
     exerciseForm: { name: '', durationMinutes: '30', calories: '', presetId: null },
     handleAddExercise: jest.fn(),
     selectedBurnDetails: { entry, details: getBurnDisplayDetails(entry, maintenanceCalories) },
+    targetExclusionNote,
     setExerciseForm: jest.fn(),
     setSelectedBurnDetails: jest.fn(),
     showExerciseModal: false,
@@ -151,4 +156,21 @@ describe('ExerciseModals', () => {
       }
     `);
   });
+});
+
+it('preserves recorded kcal while marking the details as excluded', () => {
+  const entry: BurnEntry = {
+    id: 'excluded',
+    name: 'Apple Health exercise',
+    date: '2026-08-25',
+    durationMinutes: 30,
+    caloriesBurned: 320,
+    createdAt: '2026-08-25T12:00:00Z',
+    sourceType: 'synced_active_calories',
+    sourceName: 'Apple Health',
+  };
+  expect(collectText(renderExerciseDetails(entry, null, 'Does not count toward target'))).toEqual(
+    expect.arrayContaining(['320 kcal', 'Does not count toward target'])
+  );
+  expect(collectText(renderExerciseDetails(entry))).not.toContain('Does not count toward target');
 });

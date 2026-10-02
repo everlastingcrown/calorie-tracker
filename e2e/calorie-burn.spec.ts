@@ -62,6 +62,13 @@ test.describe('Calorie burn manual entry', () => {
         await page.goto('/');
         const budget = 2500 + (increase ? 400 : 0) - (reduce ? 200 : 0);
         await expect(page.getByTestId('diary-target-energy')).toHaveText(`${budget} kcal`);
+        const exerciseTotal = budget - 2100;
+        await expect(page.getByTestId('exercise-category-total')).toHaveText(
+          `${exerciseTotal > 0 ? '+' : ''}${exerciseTotal} kcal`
+        );
+        await expect(page.getByText('Does not count toward target', { exact: true })).toHaveCount(
+          (increase ? 0 : 2) + (reduce ? 0 : 1)
+        );
         await page.reload();
         await expect(page.getByTestId('diary-target-energy')).toHaveText(`${budget} kcal`);
       });
@@ -629,3 +636,82 @@ test.describe('Calorie burn manual entry', () => {
     await expect(doneButton).toBeInViewport();
   });
 });
+
+for (const sourceName of ['Apple Health', 'Google Fit']) {
+  test(`updates excluded ${sourceName} exercise totals and details when toggled in dark theme`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-09-19T12:00:00'));
+    await page.addInitScript((sourceName) => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({
+          increaseTargetForPositiveExercise: false,
+        })
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:targets',
+        JSON.stringify([{ id: 'target', calories: 2100, effectiveFrom: '2026-09-19' }])
+      );
+      window.localStorage.setItem(
+        'calorie-tracker:burn-entries',
+        JSON.stringify([
+          {
+            id: 'synced',
+            name: `${sourceName} exercise`,
+            sourceName,
+            sourceType: 'synced_active_calories',
+            caloriesBurned: 300,
+            date: '2026-09-19',
+            durationMinutes: 30,
+            createdAt: '2026-09-19T12:00:00',
+          },
+        ])
+      );
+    }, sourceName);
+    await page.goto('/');
+    const exerciseRow = page.getByRole('button', { name: `${sourceName} exercise details` });
+    await expect(exerciseRow).toContainText('Does not count toward target');
+    await expect(exerciseRow).toContainText('+300 kcal');
+    await expect(page.getByTestId('exercise-category-total')).toHaveText('0 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2100 kcal');
+    await exerciseRow.click();
+    await expect(
+      page.getByText('Does not count toward target', { exact: true }).last()
+    ).toBeVisible();
+    await expect(page.getByText('300 kcal', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close exercise details' }).click();
+
+    await page.getByRole('tab', { name: /settings/i }).click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await page
+      .getByRole('switch', { name: /increase calorie target for positive exercise offsets/i })
+      .check();
+    await page.goBack();
+    await page.getByRole('tab', { name: /diary/i }).click();
+    await expect(exerciseRow).not.toContainText('Does not count toward target');
+    await expect(page.getByTestId('exercise-category-total')).toHaveText('+300 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2400 kcal');
+    await exerciseRow.click();
+    await expect(page.getByText('Does not count toward target', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close exercise details' }).click();
+
+    await page.getByRole('tab', { name: /settings/i }).click();
+    await page.getByRole('button', { name: 'Open Goals & targets settings' }).click();
+    await page
+      .getByRole('switch', { name: /increase calorie target for positive exercise offsets/i })
+      .uncheck();
+    await page.goBack();
+    await page.getByRole('tab', { name: /diary/i }).click();
+    await expect(exerciseRow).toContainText('Does not count toward target');
+    await expect(page.getByTestId('exercise-category-total')).toHaveText('0 kcal');
+    await expect(page.getByTestId('diary-target-energy')).toHaveText('2100 kcal');
+    await exerciseRow.click();
+    await expect(
+      page.getByText('Does not count toward target', { exact: true }).last()
+    ).toBeVisible();
+  });
+}
