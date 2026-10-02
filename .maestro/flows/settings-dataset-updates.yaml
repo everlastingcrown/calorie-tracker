@@ -1,0 +1,17 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Open data sources and databases'
+- assertVisible: 'Dataset updates'
+- tapOn: 'Auto update'
+- assertVisible: '.*Keep the app open until downloads finish.*'
+- tapOn: 'Manual update'
+- stopApp
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Open data sources and databases'
+- assertVisible: 'Dataset updates'
+- tapOn: 'Notify when available'

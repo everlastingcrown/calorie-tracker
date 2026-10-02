@@ -11,6 +11,11 @@ import {
 
 export type UnitPreference = 'imperial' | 'metric';
 export type MeasurementSystemPreference = 'imperial' | 'metric';
+export type DatasetUpdateStrategy = 'auto' | 'notify' | 'manual';
+export function isDatasetUpdateStrategy(value: unknown): value is DatasetUpdateStrategy {
+  return value === 'auto' || value === 'notify' || value === 'manual';
+}
+
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type CalorieSummaryModePreference = 'target' | 'remaining';
 export type CountryCodePreference = string | null;
@@ -40,6 +45,7 @@ export interface AppPreferences {
   calorieSummaryMode: CalorieSummaryModePreference;
   countryCode: CountryCodePreference;
   foodSeedVersionId: FoodSeedVersionPreference;
+  datasetUpdateStrategy: DatasetUpdateStrategy;
   collapsedDiarySections: DiarySectionPreference[];
   hiddenDiarySections: DiaryCategoryPreference[];
   showEatAgainSuggestions: boolean;
@@ -63,6 +69,7 @@ interface NativePreferenceValue {
 interface PreferencesState {
   preferences: AppPreferences;
   loadPreferences: () => void;
+  setDatasetUpdateStrategy: (strategy: DatasetUpdateStrategy) => void;
   setUnitsPreference: (units: UnitPreference) => void;
   setMeasurementSystemPreference: (measurementSystem: MeasurementSystemPreference) => void;
   setThemePreference: (theme: ThemePreference) => void;
@@ -106,6 +113,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   calorieSummaryMode: 'target',
   countryCode: null,
   foodSeedVersionId: null,
+  datasetUpdateStrategy: 'notify',
   collapsedDiarySections: ['saved_meals'],
   hiddenDiarySections: [],
   showEatAgainSuggestions: true,
@@ -213,6 +221,9 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       typeof raw?.foodSeedVersionId === 'string' && raw.foodSeedVersionId.length > 0
         ? raw.foodSeedVersionId
         : null,
+    datasetUpdateStrategy: isDatasetUpdateStrategy(raw?.datasetUpdateStrategy)
+      ? raw.datasetUpdateStrategy
+      : DEFAULT_PREFERENCES.datasetUpdateStrategy,
     collapsedDiarySections: normalizeCollapsedDiarySections(raw?.collapsedDiarySections),
     hiddenDiarySections: normalizeHiddenDiarySections(raw?.hiddenDiarySections),
     showEatAgainSuggestions:
@@ -333,6 +344,10 @@ function readPreferences(): AppPreferences {
       ? normalizeCountryCodePreference(countryCode.value)
       : detectedCountryCode,
     foodSeedVersionId: foodSeedVersionId || null,
+    datasetUpdateStrategy: (() => {
+      const value = readNativePreference('datasetUpdateStrategy');
+      return isDatasetUpdateStrategy(value) ? value : DEFAULT_PREFERENCES.datasetUpdateStrategy;
+    })(),
     collapsedDiarySections: (() => {
       if (collapsedDiarySections === null) {
         return DEFAULT_PREFERENCES.collapsedDiarySections;
@@ -383,6 +398,7 @@ function readPreferences(): AppPreferences {
 function writePreference(
   key: keyof AppPreferences,
   value:
+    | DatasetUpdateStrategy
     | UnitPreference
     | MeasurementSystemPreference
     | ThemePreference
@@ -449,6 +465,10 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   preferences: DEFAULT_PREFERENCES,
   loadPreferences: () => {
     set({ preferences: readPreferences() });
+  },
+  setDatasetUpdateStrategy: (datasetUpdateStrategy) => {
+    writePreference('datasetUpdateStrategy', datasetUpdateStrategy);
+    set({ preferences: { ...get().preferences, datasetUpdateStrategy } });
   },
   setUnitsPreference: (units) => {
     writePreference('units', units);

@@ -57,6 +57,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'units',
   'measurementSystem',
   'theme',
+  'datasetUpdateStrategy',
   'calorieSummaryMode',
   'countryCode',
   'collapsedDiarySections',

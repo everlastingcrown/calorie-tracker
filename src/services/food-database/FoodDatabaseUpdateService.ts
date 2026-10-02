@@ -1,3 +1,5 @@
+import { useFoodStore } from '@/stores/foodStore';
+import { usePreferencesStore, type DatasetUpdateStrategy } from '@/stores/preferencesStore';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { readWebStorageValue, writeWebStorageValue } from '@/stores/webStorage';
@@ -6,6 +8,8 @@ import { BUNDLED_FOOD_SEED_DATABASE_ID } from '@/data/foodSeedMetadata';
 import {
   FoodSeedVersionService,
   latestVerifiedFoodSeedVersion,
+  isFoodSeedVersionSupported,
+  type FoodSeedVersion,
   type FoodSeedVersionIndex,
 } from '@/services/food-seed/FoodSeedVersionService';
 import type { BrandedFoodDatabaseManifestItem } from './BrandedFoodDatabaseService';
@@ -34,11 +38,13 @@ export interface FoodDatabaseUpdateStorage {
 
 interface FoodSeedUpdateSource {
   installedVersionId(): string | null;
+  installVersion?(version: FoodSeedVersion): Promise<boolean>;
   fetchIndex(options: { forceRefresh: boolean }): Promise<FoodSeedVersionIndex>;
 }
 
 interface FoodDatabaseUpdateSource {
   getInstalledDatabases(): InstalledFoodDatabase[];
+  install?(item: BrandedFoodDatabaseManifestItem): Promise<InstalledFoodDatabase>;
   fetchManifest(options: { forceRefresh: boolean }): Promise<{
     databases: BrandedFoodDatabaseManifestItem[];
   }>;
@@ -132,7 +138,8 @@ export class FoodDatabaseUpdateService {
     private readonly source: FoodDatabaseUpdateSource = new BrandedFoodDatabaseService(),
     private readonly storage: FoodDatabaseUpdateStorage = deviceStorage,
     private readonly now: () => number = Date.now,
-    seedSource?: FoodSeedUpdateSource | null
+    seedSource?: FoodSeedUpdateSource | null,
+    private readonly onApplied: (update: FoodDatabaseUpdate) => void = () => undefined
   ) {
     this.seedSource =
       seedSource === undefined && source instanceof BrandedFoodDatabaseService
@@ -140,21 +147,26 @@ export class FoodDatabaseUpdateService {
         : (seedSource ?? null);
   }
 
-  check(): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
+  check(
+    strategy: DatasetUpdateStrategy = 'notify'
+  ): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
+    if (strategy === 'manual') return Promise.resolve({ updates: [], skipped: true });
     if (this.checkInFlight) return this.checkInFlight;
-    this.checkInFlight = this.performCheck().finally(() => {
+    this.checkInFlight = this.performCheck(strategy).finally(() => {
       this.checkInFlight = null;
     });
     return this.checkInFlight;
   }
 
-  private async performCheck(): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
+  private async performCheck(
+    strategy: DatasetUpdateStrategy
+  ): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
     const status = readStatus(await this.storage.read().catch(() => null));
     const now = this.now();
     if (
       (status.lastCheckedAt !== null &&
         now - status.lastCheckedAt < FOOD_DATABASE_UPDATE_CHECK_INTERVAL_MS) ||
-      (status.snoozedUntil !== null && now < status.snoozedUntil)
+      (strategy === 'notify' && status.snoozedUntil !== null && now < status.snoozedUntil)
     ) {
       return { updates: [], skipped: true };
     }
@@ -183,7 +195,12 @@ export class FoodDatabaseUpdateService {
       ];
     });
     const installedSeedVersion = this.seedSource?.installedVersionId() ?? null;
-    const latestSeedVersion = seedIndex ? latestVerifiedFoodSeedVersion(seedIndex) : null;
+    const latestSeedVersion = seedIndex
+      ? latestVerifiedFoodSeedVersion({
+          ...seedIndex,
+          versions: seedIndex.versions.filter(isFoodSeedVersionSupported),
+        })
+      : null;
     const installedSeed = seedIndex?.versions.find(
       (version) => version.versionId === installedSeedVersion
     );
@@ -208,12 +225,33 @@ export class FoodDatabaseUpdateService {
           ]
         : []),
     ];
+    if (strategy === 'auto') {
+      // Use the exact validated release detected above; never install an uninstalled country.
+      // Notification snoozes/dismissals do not suppress automatic installation.
+      for (const update of updates) {
+        if (update.databaseId === BUNDLED_FOOD_SEED_DATABASE_ID && latestSeedVersion) {
+          if (!this.seedSource?.installVersion) throw new Error('Seed installer is unavailable.');
+          await this.seedSource.installVersion(latestSeedVersion);
+          usePreferencesStore.getState().setFoodSeedVersionPreference(latestSeedVersion.versionId);
+        } else {
+          const candidate = manifest.databases.find(
+            (item) => item.id === update.databaseId && item.version === update.availableVersion
+          );
+          if (!candidate || !this.source.install)
+            throw new Error('Database installer is unavailable.');
+          await this.source.install(candidate);
+        }
+        useFoodStore.getState().loadFrequentAndRecent();
+        this.onApplied(update);
+      }
+    }
     await this.storage
       .write(JSON.stringify({ ...status, lastCheckedAt: now }))
       .catch(() => undefined);
     const dismissed = new Set(status.dismissedUpdates);
     return {
-      updates: updates.filter((update) => !dismissed.has(updateKey(update))),
+      updates:
+        strategy === 'auto' ? [] : updates.filter((update) => !dismissed.has(updateKey(update))),
       skipped: false,
     };
   }

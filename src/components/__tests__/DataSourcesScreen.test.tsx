@@ -108,6 +108,39 @@ describe('DataSourcesScreen', () => {
     Reflect.deleteProperty(globalThis, 'confirm');
   });
 
+  it('shows the selected strategy and forwards each dataset choice', () => {
+    const onDatasetUpdateStrategyChange = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions: [],
+      availableDatabases: [],
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: null,
+      installProgress: null,
+      loadingDatabases: false,
+      datasetUpdateStrategy: 'manual',
+      onDatasetUpdateStrategyChange,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    for (const [label, value] of [
+      ['Auto update', 'auto'],
+      ['Notify when available', 'notify'],
+      ['Manual update', 'manual'],
+    ]) {
+      const choice = findByAccessibilityLabel(screen, label);
+      const props = choice?.props as {
+        onPress: () => void;
+        accessibilityState: { checked: boolean };
+      };
+      expect(props.accessibilityState.checked).toBe(value === 'manual');
+      props.onPress();
+      expect(onDatasetUpdateStrategyChange).toHaveBeenLastCalledWith(value);
+    }
+  });
+
   it('renders attribution, available branded databases, and links', async () => {
     const screen = DataSourcesScreenContent({
       attributions,

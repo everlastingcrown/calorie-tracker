@@ -7,7 +7,6 @@ import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner'
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
 import { startGoogleDriveAutoSync } from '@/services/sync/GoogleDriveAutoSyncService';
 import { startBurnBaselineRollover } from '@/services/burn/BurnBaselineRolloverService';
-import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
 import {
   cleanupAbandonedBrandedFoodDatabaseDownloads,
   FoodDatabaseUpdateService,
@@ -48,6 +47,9 @@ export default function RootLayout() {
   const { isDark, resolvedTheme, themePreference } = useResolvedTheme();
   useThemePreferenceSync(themePreference);
   const pathname = usePathname();
+  const datasetUpdateStrategy = usePreferencesStore(
+    (state) => state.preferences.datasetUpdateStrategy
+  );
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
   const loadFoodLongPressHintStatus = useFoodLongPressHintStore(
     (state) => state.loadDismissedStatus
@@ -126,9 +128,6 @@ export default function RootLayout() {
     loadPreferences();
     void loadFoodLongPressHintStatus();
     loadOnboardingStatus();
-    void synchronizeFoodSeedVersion().catch(() => {
-      // The bundled seed remains the known-good offline fallback. Settings exposes retry/errors.
-    });
   }, [loadFoodLongPressHintStatus, loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
@@ -144,7 +143,7 @@ export default function RootLayout() {
     if (!onboardingCompleted || !disclaimerAccepted) return;
     const check = () => {
       void foodDatabaseUpdateService
-        .check()
+        .check(usePreferencesStore.getState().preferences.datasetUpdateStrategy)
         .then((result) => {
           if (!result.skipped) setFoodDatabaseUpdates(result.updates);
         })
@@ -222,7 +221,7 @@ export default function RootLayout() {
     <ErrorBoundary restartApp={recoverApp}>
       <View style={{ flex: 1, backgroundColor }}>
         <FoodDatabaseUpdateBanner
-          updates={foodDatabaseUpdates}
+          updates={datasetUpdateStrategy === 'notify' ? foodDatabaseUpdates : []}
           isDark={isDark}
           onOpen={() => {
             const updates = foodDatabaseUpdates.map((update) => update.databaseId).join(',');

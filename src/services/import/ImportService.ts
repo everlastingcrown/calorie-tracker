@@ -83,6 +83,7 @@ const SYNCED_PREFERENCE_KEYS = [
   'units',
   'measurementSystem',
   'theme',
+  'datasetUpdateStrategy',
   'calorieSummaryMode',
   'countryCode',
   'collapsedDiarySections',
@@ -105,6 +106,8 @@ function isValidPortablePreference(
 ): value is string | null {
   if (value === null) return true;
   if (typeof value !== 'string') return false;
+  if (key === 'datasetUpdateStrategy')
+    return value === 'auto' || value === 'notify' || value === 'manual';
   if (key === 'mealReminderEnabled') return value === 'true' || value === 'false';
   if (
     key === 'showEatAgainSuggestions' ||

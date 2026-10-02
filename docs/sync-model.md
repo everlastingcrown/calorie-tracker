@@ -148,3 +148,17 @@ sync is already running (the manual read follows it). Changing provider or origi
 invalidates completion. Completion dates are bounded device-only query bookkeeping
 in SecureStore alongside auto-sync status, excluded from portable backups; imported
 burn entries remain portable. No SQLite or backup schema migration is needed.
+
+Dataset update strategy (`datasetUpdateStrategy`: `auto`, `notify`, or `manual`)
+is a portable app preference included in JSON and Google Drive backups, restore,
+fingerprints, and preference conflict comparisons. Older backups omit the field;
+new and existing users without a stored value default to `notify`. This is an
+additive preference stored in the existing key/value table; no schema migration
+or dataset deletion is needed. Installed releases, check timestamps, and prompt
+dismissals remain device-local.
+
+Automatic updates currently run on the next foreground check, at most once per
+day after a successful check. They reuse the verified seed installer and validated
+branded installer; only installed branded countries are updated. Manual mode
+performs no background checks; Data Sources retains explicit refresh and install.
+The bundled offline seed remains available without a network download.

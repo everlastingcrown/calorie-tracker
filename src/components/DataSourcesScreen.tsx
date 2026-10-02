@@ -37,7 +37,7 @@ import {
   type FoodSeedVersion,
 } from '@/services/food-seed/FoodSeedVersionService';
 import { useFoodStore } from '@/stores/foodStore';
-import { usePreferencesStore } from '@/stores/preferencesStore';
+import { usePreferencesStore, type DatasetUpdateStrategy } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
 import {
   formatInstallProgressDetail,
@@ -56,6 +56,8 @@ interface DataSourcesScreenProps {
 }
 
 interface DataSourcesScreenContentProps {
+  datasetUpdateStrategy?: DatasetUpdateStrategy;
+  onDatasetUpdateStrategyChange?: (strategy: DatasetUpdateStrategy) => void;
   attributions: FoodSourceAttribution[];
   availableDatabases: BrandedFoodDatabaseManifestItem[];
   databaseError: string | null;
@@ -325,6 +327,8 @@ export function refreshFoodLibraryAfterDatabaseInstall(): void {
 }
 
 export function DataSourcesScreenContent({
+  datasetUpdateStrategy: strategy = 'notify',
+  onDatasetUpdateStrategyChange: setStrategy,
   attributions = foodSourceAttributions,
   availableDatabases,
   databaseError,
@@ -445,6 +449,52 @@ export function DataSourcesScreenContent({
           <Text className="text-2xl font-bold flex-1" style={{ color: titleColor }}>
             Data Sources
           </Text>
+        </View>
+
+        <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
+          <Text className="text-base font-semibold mb-2" style={{ color: titleColor }}>
+            Dataset updates
+          </Text>
+          <Text className="text-sm mb-2" style={{ color: labelColor }}>
+            Applies to bundled foods and installed branded databases.
+          </Text>
+          {(
+            [
+              [
+                'auto',
+                'Auto update',
+                'Download and apply updates when you next open the app. Keep the app open until downloads finish.',
+              ],
+              [
+                'notify',
+                'Notify when available',
+                'Check for updates and let you choose when to download and apply them.',
+              ],
+              [
+                'manual',
+                'Manual update',
+                'Only check and download when you open Data Sources and choose an update.',
+              ],
+            ] as const
+          ).map(([value, label, description]) => (
+            <Pressable
+              key={value}
+              onPress={() => setStrategy?.(value)}
+              accessibilityRole="radio"
+              accessibilityLabel={label}
+              accessibilityState={{ checked: strategy === value }}
+              className="rounded-xl border px-3 py-3 mt-2"
+              style={{ borderColor: strategy === value ? '#10b981' : cardStyle.borderColor }}
+            >
+              <Text className="font-semibold" style={{ color: titleColor }}>
+                {strategy === value ? '● ' : '○ '}
+                {label}
+              </Text>
+              <Text className="text-sm mt-1" style={{ color: labelColor }}>
+                {description}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         <Text className="text-sm mb-4" style={{ color: labelColor }}>
@@ -1190,6 +1240,10 @@ export function DataSourcesScreen({
     () => foodSeedVersionService ?? new FoodSeedVersionService(),
     [foodSeedVersionService]
   );
+  const datasetUpdateStrategy = usePreferencesStore(
+    (state) => state.preferences.datasetUpdateStrategy
+  );
+  const setDatasetUpdateStrategy = usePreferencesStore((state) => state.setDatasetUpdateStrategy);
   const userCountryCode = usePreferencesStore((state) => state.preferences.countryCode);
   const selectedSeedVersionId = usePreferencesStore((state) => state.preferences.foodSeedVersionId);
   const setFoodSeedVersionPreference = usePreferencesStore(
@@ -1425,6 +1479,8 @@ export function DataSourcesScreen({
 
   return (
     <DataSourcesScreenContent
+      datasetUpdateStrategy={datasetUpdateStrategy}
+      onDatasetUpdateStrategyChange={setDatasetUpdateStrategy}
       attributions={attributions}
       availableDatabases={availableDatabases}
       databaseError={databaseError}

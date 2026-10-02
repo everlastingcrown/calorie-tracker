@@ -93,6 +93,7 @@ const validV2Backup = {
     units: 'metric',
     theme: 'dark',
     calorieSummaryMode: 'remaining',
+    datasetUpdateStrategy: 'manual',
     countryCode: 'GB',
     hiddenDiarySections: JSON.stringify(['lunch']),
     showEatAgainSuggestions: 'false',
@@ -493,8 +494,36 @@ describe('ImportService', () => {
         null,
         target.effectiveFrom,
       ]);
+      expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+        'datasetUpdateStrategy',
+        'manual',
+        expect.any(String),
+      ]);
       expect(result.deletedHealthBurnEntriesImported).toBe(1);
       expect(new BurnRepository(mockDb).isHealthEntryDeleted(deletedHealthBurnEntry.id)).toBe(true);
+    });
+
+    it.each(['auto', 'notify', 'manual'])(
+      'restores dataset strategy %s',
+      (datasetUpdateStrategy) => {
+        const raw = service.parse(
+          JSON.stringify({ ...validV2Backup, appPreferences: { datasetUpdateStrategy } })
+        );
+        service.importData(raw, 'merge');
+        expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+          'datasetUpdateStrategy',
+          datasetUpdateStrategy,
+          expect.any(String),
+        ]);
+      }
+    );
+
+    it('rejects unsupported dataset strategy before changing local data', () => {
+      const raw = service.parse(
+        JSON.stringify({ ...validV2Backup, appPreferences: { datasetUpdateStrategy: 'sometimes' } })
+      );
+      expect(() => service.importData(raw, 'merge')).toThrow();
+      expect(mockDb.runSync).not.toHaveBeenCalled();
     });
 
     it('fails before the transaction when a referenced branded database is missing', () => {
