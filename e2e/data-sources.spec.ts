@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { gzipSync } from 'zlib';
 
 test.describe('Data sources attribution', () => {
-  test('defaults to the latest verified seed and persists an older verified pin', async ({
+  test('requires confirmation to install a verified seed and persists an older verified pin', async ({
     page,
   }) => {
     const latestVersionId = '2.1.0+20260720T080000Z';
@@ -121,6 +121,9 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByRole('button', { name: 'Hide seed versions' })).toBeVisible();
     const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
     const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
+    await expect(page.getByRole('radio', { name: 'Notify when available' })).toBeChecked();
+    await expect(latestButton).toContainText('Use this version');
+    await latestButton.click();
     await expect(page.getByLabel(`Active food seed version ${latestVersionId}`)).toBeVisible();
     await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();

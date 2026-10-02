@@ -134,8 +134,10 @@ describe('DataSourcesScreen', () => {
       const props = choice?.props as {
         onPress: () => void;
         accessibilityState: { checked: boolean };
+        'aria-checked': boolean;
       };
       expect(props.accessibilityState.checked).toBe(value === 'manual');
+      expect(props['aria-checked']).toBe(value === 'manual');
       props.onPress();
       expect(onDatasetUpdateStrategyChange).toHaveBeenLastCalledWith(value);
     }

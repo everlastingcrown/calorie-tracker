@@ -483,6 +483,7 @@ export function DataSourcesScreenContent({
               accessibilityRole="radio"
               accessibilityLabel={label}
               accessibilityState={{ checked: strategy === value }}
+              aria-checked={strategy === value}
               className="rounded-xl border px-3 py-3 mt-2"
               style={{ borderColor: strategy === value ? '#10b981' : cardStyle.borderColor }}
             >
