@@ -1,0 +1,34 @@
+appId: com.github.everlastingcrown.calorietracker
+# Fixture: today's diary contains a positive standalone Apple Health or Health
+# Connect exercise, with a target set and positive adjustments initially enabled.
+# Run once per provider. Preserve device data so the integration entry remains.
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Goals & targets settings'
+- scrollUntilVisible:
+    element: 'Increase calorie target for positive exercise offsets'
+    direction: DOWN
+- tapOn: 'Increase calorie target for positive exercise offsets'
+- back
+- tapOn: 'Diary'
+- scrollUntilVisible:
+    element: 'Does not count toward target'
+    direction: DOWN
+- tapOn: 'Does not count toward target'
+- assertVisible: 'Does not count toward target'
+- assertVisible: 'Calories burned'
+- tapOn: 'Close exercise details'
+- tapOn: 'Settings'
+- tapOn: 'Open Goals & targets settings'
+- scrollUntilVisible:
+    element: 'Increase calorie target for positive exercise offsets'
+    direction: DOWN
+- tapOn: 'Increase calorie target for positive exercise offsets'
+- back
+- tapOn: 'Diary'
+- scrollUntilVisible:
+    element:
+      id: 'exercise-category-total'
+    direction: DOWN
+- assertNotVisible: 'Does not count toward target'

@@ -2,6 +2,7 @@ import {
   getBurnDisplayDetails,
   getDisplayBurnCalories,
   getBurnTargetAdjustment,
+  getBurnTargetExclusionNote,
   getGoalExcludedTargetCalories,
   interpolateTdeeToSyncTime,
 } from '../tdeeOffset';
@@ -338,6 +339,40 @@ describe('manual exercise target adjustments', () => {
         const entry = syncedTotalBurn({ sourceType, caloriesBurned: 210 });
         expect(getBurnTargetAdjustment(entry, 2400, reduce, increase)).toBe(210);
       }
+    }
+  );
+});
+
+describe('burn target exclusion notes', () => {
+  it.each(['Apple Health', 'Google Fit'])(
+    'tracks positive and negative settings for %s',
+    (sourceName) => {
+      const positive = syncedTotalBurn({ sourceName, caloriesBurned: 2600 });
+      const negative = syncedTotalBurn({ sourceName, caloriesBurned: 2200 });
+      const active = syncedTotalBurn({
+        sourceName,
+        sourceType: 'synced_active_calories',
+        caloriesBurned: 300,
+      });
+      for (const entry of [positive, active]) {
+        expect(getBurnTargetExclusionNote(entry, [entry], 2400, true, false)).toBe(
+          'Does not count toward target'
+        );
+        expect(getBurnTargetExclusionNote(entry, [entry], 2400, false, true)).toBeNull();
+      }
+      expect(getBurnTargetExclusionNote(negative, [negative], 2400, false, true)).toBe(
+        'Does not count toward target'
+      );
+      expect(getBurnTargetExclusionNote(negative, [negative], 2400, true, false)).toBeNull();
+      const entries = [positive, active];
+      expect(getBurnTargetExclusionNote(active, entries, 2400, true, true)).toBe(
+        'Included in daily total'
+      );
+      expect(getBurnTargetExclusionNote(active, entries, 2400, true, false)).toBe(
+        'Does not count toward target'
+      );
+      const manual = syncedTotalBurn({ sourceType: 'manual', caloriesBurned: 300 });
+      expect(getBurnTargetExclusionNote(manual, [manual], 2400, false, false)).toBeNull();
     }
   );
 });

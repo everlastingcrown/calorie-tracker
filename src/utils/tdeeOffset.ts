@@ -1,6 +1,7 @@
 import type { BurnEntry, Target } from '@/types';
 import { formatEnergy, type UnitPreference } from '@/stores/preferencesStore';
 import { localDateString } from '@/utils/date';
+import { getSyncedBurnParent } from '@/utils/burnEntries';
 import {
   dateEnd,
   fallbackSyncTime,
@@ -183,4 +184,28 @@ export function getBurnTargetAdjustment(
     return increaseTargetForPositiveExercise ? Math.abs(displayCalories) : 0;
   }
   return Math.max(0, displayCalories);
+}
+
+/** Explain why a recorded burn entry is excluded from the exercise category total. */
+export function getBurnTargetExclusionNote(
+  entry: BurnEntry,
+  entries: BurnEntry[],
+  goalExcludedCalories: number | null,
+  reduceTargetForNegativeExercise: boolean,
+  increaseTargetForPositiveExercise: boolean
+): string | null {
+  const parent = getSyncedBurnParent(entry, entries);
+  const targetEntry = parent ?? entry;
+  if (
+    targetEntry.sourceType?.startsWith('synced_') &&
+    getBurnTargetAdjustment(
+      targetEntry,
+      goalExcludedCalories,
+      reduceTargetForNegativeExercise,
+      increaseTargetForPositiveExercise
+    ) === 0
+  ) {
+    return 'Does not count toward target';
+  }
+  return parent ? 'Included in daily total' : null;
 }
