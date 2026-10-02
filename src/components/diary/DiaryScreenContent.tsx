@@ -1740,10 +1740,11 @@ export function DiaryScreenContent() {
   }
 
   function handleBarcodeScanned(result: BarcodeScanningResult) {
-    if (barcodeScanned || barcodeLookupLoading || barcodeImageLoading) return;
+    if (barcodeScannerPopup || barcodeScanned || barcodeLookupLoading || barcodeImageLoading)
+      return;
     if (
       Platform.OS === 'ios' &&
-      (barcodeScannerPopup || !barcodeAutoScanGate.current.accept(result.data.replace(/\D/g, '')))
+      !barcodeAutoScanGate.current.accept(result.data.replace(/\D/g, ''))
     )
       return;
     setBarcodeScanned(true);
@@ -4835,9 +4836,7 @@ export function DiaryScreenContent() {
                   active={showBarcodeScanner && !barcodePhotoPickerActive}
                   animateShutter={false}
                   barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
-                  onBarcodeScanned={
-                    Platform.OS === 'ios' && barcodeScannerPopup ? undefined : handleBarcodeScanned
-                  }
+                  onBarcodeScanned={barcodeScannerPopup ? undefined : handleBarcodeScanned}
                   onCameraReady={() => setBarcodeCameraReady(true)}
                   onMountError={() => {
                     setBarcodeCameraReady(false);
@@ -5004,57 +5003,32 @@ export function DiaryScreenContent() {
                 </View>
 
                 {barcodeScannerPopup.kind === 'no_database' ? (
-                  <View className="mt-2 gap-3">
-                    <TouchableOpacity
-                      onPress={installBrandedDatabase}
-                      className="items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
-                      accessibilityRole="button"
-                      accessibilityLabel="Install branded database"
-                    >
-                      <Text className="font-bold text-white">Install database</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={dismissBarcodeScannerPopup}
-                      className="items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel database installation"
-                    >
-                      <Text className="font-semibold text-gray-700 dark:text-gray-200">
-                        Not now
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : barcodeScannerPopup.kind === 'not_found' ? (
-                  <View className="mt-2 gap-3">
-                    <TouchableOpacity
-                      onPress={searchManuallyAfterBarcodeFailure}
-                      className="items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
-                      accessibilityRole="button"
-                      accessibilityLabel="Search foods manually"
-                    >
-                      <Text className="font-bold text-white">Search manually</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={dismissBarcodeScannerPopup}
-                      className="items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
-                      accessibilityRole="button"
-                      accessibilityLabel="Try barcode scan again"
-                    >
-                      <Text className="font-semibold text-gray-700 dark:text-gray-200">
-                        Try again
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
                   <TouchableOpacity
-                    onPress={dismissBarcodeScannerPopup}
+                    onPress={installBrandedDatabase}
                     className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
                     accessibilityRole="button"
-                    accessibilityLabel="Try barcode scan again"
+                    accessibilityLabel="Install branded database"
                   >
-                    <Text className="font-bold text-white">Try again</Text>
+                    <Text className="font-bold text-white">Install database</Text>
                   </TouchableOpacity>
-                )}
+                ) : barcodeScannerPopup.kind === 'not_found' ? (
+                  <TouchableOpacity
+                    onPress={searchManuallyAfterBarcodeFailure}
+                    className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
+                    accessibilityRole="button"
+                    accessibilityLabel="Search foods manually"
+                  >
+                    <Text className="font-bold text-white">Search manually</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={dismissBarcodeScannerPopup}
+                  className="mt-3 items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
+                  accessibilityRole="button"
+                  accessibilityLabel="Close barcode error"
+                >
+                  <Text className="font-semibold text-gray-700 dark:text-gray-200">Close</Text>
+                </TouchableOpacity>
               </Pressable>
             </Pressable>
           )}
