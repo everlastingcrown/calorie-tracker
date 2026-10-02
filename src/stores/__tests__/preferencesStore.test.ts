@@ -79,6 +79,7 @@ describe('preferencesStore web persistence', () => {
       datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
+      inAppNotificationsEnabled: true,
       showEatAgainSuggestions: true,
       increaseTargetForPositiveExercise: true,
       reduceTargetForNegativeExercise: true,
@@ -103,6 +104,7 @@ describe('preferencesStore web persistence', () => {
       datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
+      inAppNotificationsEnabled: true,
       showEatAgainSuggestions: true,
       increaseTargetForPositiveExercise: true,
       reduceTargetForNegativeExercise: true,
@@ -176,6 +178,7 @@ describe('preferencesStore web persistence', () => {
       datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
+      inAppNotificationsEnabled: true,
       showEatAgainSuggestions: false,
       increaseTargetForPositiveExercise: true,
       reduceTargetForNegativeExercise: true,
@@ -199,6 +202,7 @@ describe('preferencesStore web persistence', () => {
       datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
+      inAppNotificationsEnabled: true,
       showEatAgainSuggestions: false,
       increaseTargetForPositiveExercise: true,
       reduceTargetForNegativeExercise: true,
@@ -500,5 +504,45 @@ describe('preferencesStore web persistence', () => {
 
     expect(usePreferencesStore.getState().preferences.countryCode).toBeNull();
     expect(mockDb.runSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('in-app notification preference', () => {
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+    installMockLocalStorage();
+    globalThis.localStorage.clear();
+  });
+
+  it('defaults on for existing web preferences and persists opt-out', () => {
+    globalThis.localStorage.setItem('app-preferences', JSON.stringify({ theme: 'dark' }));
+    const { usePreferencesStore } = loadPreferencesModule();
+    usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().preferences.inAppNotificationsEnabled).toBe(true);
+    usePreferencesStore.getState().setInAppNotificationsEnabled(false);
+    usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().preferences.inAppNotificationsEnabled).toBe(false);
+    usePreferencesStore.getState().setInAppNotificationsEnabled(true);
+    usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().preferences.inAppNotificationsEnabled).toBe(true);
+  });
+
+  it('defaults on for existing Android preferences and writes opt-out to SQLite', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockReturnValue(null);
+    const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+    usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().preferences.inAppNotificationsEnabled).toBe(true);
+    usePreferencesStore.getState().setInAppNotificationsEnabled(false);
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO app_preferences'),
+      ['inAppNotificationsEnabled', 'false', expect.any(String)]
+    );
+    mockDb.getFirstSync.mockImplementation((_sql, [key]) =>
+      key === 'inAppNotificationsEnabled' ? { value: 'false' } : null
+    );
+    usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().preferences.inAppNotificationsEnabled).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { nextBackupNotificationId, notifyBackupResult } from '@/stores/inAppNotificationStore';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService } from '@/services/export/ExportService';
@@ -88,6 +89,21 @@ export class CloudBackupSyncService {
   }
 
   async syncNow(accessToken: string): Promise<CloudBackupSyncStatus> {
+    const notificationId = nextBackupNotificationId(this.provider.id);
+    try {
+      const status = await this.performSyncNow(accessToken);
+      notifyBackupResult(notificationId, this.provider.displayName, status);
+      return status;
+    } catch (error) {
+      notifyBackupResult(notificationId, this.provider.displayName, {
+        state: 'error',
+        lastError: null,
+      });
+      throw error;
+    }
+  }
+
+  private async performSyncNow(accessToken: string): Promise<CloudBackupSyncStatus> {
     await this.saveStatus({ ...(await this.getStatus()), state: 'pending', lastError: null });
 
     try {

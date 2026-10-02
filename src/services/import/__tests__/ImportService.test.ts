@@ -99,6 +99,7 @@ const validV2Backup = {
     showEatAgainSuggestions: 'false',
     increaseTargetForPositiveExercise: 'false',
     reduceTargetForNegativeExercise: 'true',
+    inAppNotificationsEnabled: 'false',
     mealReminderEnabled: 'true',
     mealReminderTime: '07:45',
     preferredHealthSource: 'com.garmin.android.apps.connectmobile',
@@ -622,6 +623,10 @@ describe('ImportService', () => {
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
         expect.stringContaining('INSERT INTO app_preferences'),
+        ['inAppNotificationsEnabled', 'false', expect.any(String)]
+      );
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO app_preferences'),
         ['mealReminderTime', '07:45', expect.any(String)]
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
@@ -695,6 +700,7 @@ describe('ImportService', () => {
     it('rejects malformed portable reminder, health-source, meal-bucket, or food-list preferences', () => {
       for (const appPreferences of [
         { calorieSummaryMode: 'unknown' },
+        { inAppNotificationsEnabled: 'yes' },
         { mealReminderEnabled: 'yes' },
         { mealReminderTime: '25:00' },
         { preferredHealthSource: 'unknown_provider' },

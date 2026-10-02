@@ -654,6 +654,7 @@ test.describe('Settings preferences', () => {
     );
     expect(JSON.parse(stored ?? '{}')).toEqual({
       datasetUpdateStrategy: 'notify',
+      inAppNotificationsEnabled: true,
       units: 'metric',
       measurementSystem: 'metric',
       theme: 'dark',

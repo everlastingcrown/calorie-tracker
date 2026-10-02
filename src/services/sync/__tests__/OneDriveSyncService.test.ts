@@ -1,3 +1,5 @@
+import { useInAppNotificationStore } from '@/stores/inAppNotificationStore';
+import { usePreferencesStore } from '@/stores/preferencesStore';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService } from '@/services/export/ExportService';
@@ -29,6 +31,13 @@ function response(overrides: Partial<Response> = {}): Response {
 describe('OneDriveSyncService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    usePreferencesStore.setState({
+      preferences: {
+        ...usePreferencesStore.getState().preferences,
+        inAppNotificationsEnabled: true,
+      },
+    });
+    useInAppNotificationStore.setState({ notifications: [], seenEvents: new Set() });
     global.fetch = jest.fn();
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
     (ExportService as jest.Mock).mockImplementation(() => ({
@@ -61,6 +70,7 @@ describe('OneDriveSyncService', () => {
       })
     );
     expect(status.state).toBe('synced');
+    expect(useInAppNotificationStore.getState().notifications[0].title).toBe('Backup synced');
     expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith(
       'onedrive-sync-status',
       expect.stringContaining('"state":"synced"')
@@ -94,6 +104,9 @@ describe('OneDriveSyncService', () => {
 
     const status = await new OneDriveSyncService(mockDb).syncNow('expired-token');
 
+    expect(useInAppNotificationStore.getState().notifications[0].title).toBe(
+      'Backup sync needs attention'
+    );
     expect(status).toEqual({
       state: 'error',
       lastSyncedAt: '2026-07-20T10:00:00.000Z',

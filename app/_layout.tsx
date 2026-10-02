@@ -1,3 +1,5 @@
+import { InAppBackupBanner } from '@/components/InAppBackupBanner';
+import { claimDatasetUpdates, notifyDatasetApplied } from '@/stores/inAppNotificationStore';
 import React, { useEffect } from 'react';
 import { Redirect, Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -50,6 +52,9 @@ export default function RootLayout() {
   const datasetUpdateStrategy = usePreferencesStore(
     (state) => state.preferences.datasetUpdateStrategy
   );
+  const notificationsEnabled = usePreferencesStore(
+    (state) => state.preferences.inAppNotificationsEnabled
+  );
   const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
   const loadFoodLongPressHintStatus = useFoodLongPressHintStore(
     (state) => state.loadDismissedStatus
@@ -67,7 +72,13 @@ export default function RootLayout() {
   const widgetNavigationReady = React.useRef(false);
   const widgetUrlEventQueued = React.useRef(false);
   const onboardingReady = onboardingHydrated && onboardingCompleted && disclaimerAccepted;
-  const foodDatabaseUpdateService = React.useMemo(() => new FoodDatabaseUpdateService(), []);
+  const foodDatabaseUpdateService = React.useMemo(
+    () =>
+      new FoodDatabaseUpdateService(undefined, undefined, undefined, undefined, (update) => {
+        notifyDatasetApplied(update.databaseId, update.countryName, update.availableVersion);
+      }),
+    []
+  );
 
   const handleWidgetLink = React.useCallback((result: WidgetDeepLinkResult) => {
     if (result.kind === 'action') {
@@ -145,7 +156,10 @@ export default function RootLayout() {
       void foodDatabaseUpdateService
         .check(usePreferencesStore.getState().preferences.datasetUpdateStrategy)
         .then((result) => {
-          if (!result.skipped) setFoodDatabaseUpdates(result.updates);
+          if (!result.skipped) {
+            const updates = claimDatasetUpdates(result.updates);
+            setFoodDatabaseUpdates(updates);
+          }
         })
         .catch(() => undefined);
     };
@@ -155,6 +169,14 @@ export default function RootLayout() {
     });
     return () => subscription.remove();
   }, [disclaimerAccepted, foodDatabaseUpdateService, onboardingCompleted]);
+
+  useEffect(
+    () =>
+      usePreferencesStore.subscribe((state) => {
+        if (!state.preferences.inAppNotificationsEnabled) setFoodDatabaseUpdates([]);
+      }),
+    []
+  );
 
   React.useLayoutEffect(() => {
     if (Platform.OS === 'web') {
@@ -220,8 +242,11 @@ export default function RootLayout() {
   return (
     <ErrorBoundary restartApp={recoverApp}>
       <View style={{ flex: 1, backgroundColor }}>
+        <InAppBackupBanner isDark={isDark} />
         <FoodDatabaseUpdateBanner
-          updates={datasetUpdateStrategy === 'notify' ? foodDatabaseUpdates : []}
+          updates={
+            notificationsEnabled && datasetUpdateStrategy === 'notify' ? foodDatabaseUpdates : []
+          }
           isDark={isDark}
           onOpen={() => {
             const updates = foodDatabaseUpdates.map((update) => update.databaseId).join(',');

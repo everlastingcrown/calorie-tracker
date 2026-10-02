@@ -48,6 +48,7 @@ export interface AppPreferences {
   datasetUpdateStrategy: DatasetUpdateStrategy;
   collapsedDiarySections: DiarySectionPreference[];
   hiddenDiarySections: DiaryCategoryPreference[];
+  inAppNotificationsEnabled: boolean;
   showEatAgainSuggestions: boolean;
   increaseTargetForPositiveExercise: boolean;
   reduceTargetForNegativeExercise: boolean;
@@ -78,6 +79,7 @@ interface PreferencesState {
   setFoodSeedVersionPreference: (versionId: FoodSeedVersionPreference) => void;
   setDiarySectionCollapsed: (section: DiarySectionPreference, collapsed: boolean) => void;
   setDiarySectionVisible: (section: DiaryCategoryPreference, visible: boolean) => void;
+  setInAppNotificationsEnabled: (enabled: boolean) => void;
   setShowEatAgainSuggestions: (visible: boolean) => void;
   setIncreaseTargetForPositiveExercise: (enabled: boolean) => void;
   setReduceTargetForNegativeExercise: (enabled: boolean) => void;
@@ -116,6 +118,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   datasetUpdateStrategy: 'notify',
   collapsedDiarySections: ['saved_meals'],
   hiddenDiarySections: [],
+  inAppNotificationsEnabled: true,
   showEatAgainSuggestions: true,
   increaseTargetForPositiveExercise: true,
   reduceTargetForNegativeExercise: true,
@@ -226,6 +229,10 @@ function normalizePreferences(raw: Partial<AppPreferences> | null | undefined): 
       : DEFAULT_PREFERENCES.datasetUpdateStrategy,
     collapsedDiarySections: normalizeCollapsedDiarySections(raw?.collapsedDiarySections),
     hiddenDiarySections: normalizeHiddenDiarySections(raw?.hiddenDiarySections),
+    inAppNotificationsEnabled:
+      typeof raw?.inAppNotificationsEnabled === 'boolean'
+        ? raw.inAppNotificationsEnabled
+        : DEFAULT_PREFERENCES.inAppNotificationsEnabled,
     showEatAgainSuggestions:
       typeof raw?.showEatAgainSuggestions === 'boolean'
         ? raw.showEatAgainSuggestions
@@ -318,6 +325,7 @@ function readPreferences(): AppPreferences {
   const foodSeedVersionId = readNativePreference('foodSeedVersionId');
   const collapsedDiarySections = readNativePreference('collapsedDiarySections');
   const hiddenDiarySections = readNativePreference('hiddenDiarySections');
+  const inAppNotificationsEnabled = readNativePreference('inAppNotificationsEnabled');
   const showEatAgainSuggestions = readNativePreference('showEatAgainSuggestions');
   const increaseTargetForPositiveExercise = readNativePreference(
     'increaseTargetForPositiveExercise'
@@ -366,6 +374,7 @@ function readPreferences(): AppPreferences {
         return DEFAULT_PREFERENCES.hiddenDiarySections;
       }
     })(),
+    inAppNotificationsEnabled: inAppNotificationsEnabled !== 'false',
     showEatAgainSuggestions:
       showEatAgainSuggestions === null
         ? DEFAULT_PREFERENCES.showEatAgainSuggestions
@@ -520,6 +529,14 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       writeNativePreference('hiddenDiarySections', JSON.stringify(hiddenDiarySections));
     }
     set({ preferences: { ...get().preferences, hiddenDiarySections } });
+  },
+  setInAppNotificationsEnabled: (inAppNotificationsEnabled) => {
+    if (shouldUseWebStorage()) {
+      writeWebPreferences({ ...readWebPreferences(), inAppNotificationsEnabled });
+    } else {
+      writeNativePreference('inAppNotificationsEnabled', String(inAppNotificationsEnabled));
+    }
+    set({ preferences: { ...get().preferences, inAppNotificationsEnabled } });
   },
   setShowEatAgainSuggestions: (showEatAgainSuggestions) => {
     if (shouldUseWebStorage()) {

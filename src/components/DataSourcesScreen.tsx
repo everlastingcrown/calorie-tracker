@@ -1,3 +1,4 @@
+import { notifyDatasetApplied } from '@/stores/inAppNotificationStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -1425,6 +1426,7 @@ export function DataSourcesScreen({
         finalizeAfterCommit: refreshFoodLibraryAfterDatabaseInstall,
       });
       setInstalledDatabases(service.getInstalledDatabases());
+      notifyDatasetApplied(database.id, `${database.countryName} branded foods`, database.version);
     } catch (error) {
       if (isBrandedFoodDatabaseInstallCancelledError(error)) {
         return;
@@ -1551,9 +1553,15 @@ export function DataSourcesScreen({
           setSeedVersionError(null);
           setInstallingSeedVersionId(version.versionId);
           try {
-            await seedService.installVersion(version);
+            const applied = await seedService.installVersion(version);
             setFoodSeedVersionPreference(version.versionId);
             setInstalledSeedVersionId(version.versionId);
+            if (applied)
+              notifyDatasetApplied(
+                BUNDLED_FOOD_SEED_DATABASE_ID,
+                'Bundled food seed',
+                version.versionId
+              );
             refreshFoodLibraryAfterDatabaseInstall();
           } catch (error) {
             setSeedVersionError(
