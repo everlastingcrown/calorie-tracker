@@ -1,3 +1,10 @@
+jest.mock('@/stores/foodStore', () => ({
+  useFoodStore: { getState: () => ({ loadFrequentAndRecent: jest.fn() }) },
+}));
+jest.mock('@/stores/preferencesStore', () => ({
+  usePreferencesStore: { getState: () => ({ setFoodSeedVersionPreference: jest.fn() }) },
+}));
+
 import {
   FOOD_DATABASE_UPDATE_CHECK_INTERVAL_MS,
   FoodDatabaseUpdateService,
@@ -111,6 +118,7 @@ describe('FoodDatabaseUpdateService', () => {
     };
     const seedSource = {
       installedVersionId: jest.fn(() => installedSeed.versionId),
+      installVersion: jest.fn(async () => true),
       fetchIndex: jest.fn(async () => ({
         schemaVersion: 1 as const,
         updatedAt: latestSeed.runAt,
@@ -134,6 +142,29 @@ describe('FoodDatabaseUpdateService', () => {
     });
     expect(source.fetchManifest).not.toHaveBeenCalled();
     expect(seedSource.fetchIndex).toHaveBeenCalledWith({ forceRefresh: true });
+    expect(seedSource.installVersion).not.toHaveBeenCalled();
+    const applied = jest.fn();
+    await new FoodDatabaseUpdateService(
+      source,
+      memoryStorage(),
+      () => 1000,
+      seedSource,
+      applied
+    ).check('auto');
+    expect(seedSource.installVersion).toHaveBeenCalledWith(latestSeed);
+    expect(applied).toHaveBeenCalledWith(
+      expect.objectContaining({ databaseId: 'bundled-food-seed' })
+    );
+    applied.mockClear();
+    seedSource.installVersion.mockResolvedValue(false);
+    await new FoodDatabaseUpdateService(
+      source,
+      memoryStorage(),
+      () => 1000,
+      seedSource,
+      applied
+    ).check('auto');
+    expect(applied).not.toHaveBeenCalled();
   });
 
   it('debounces checks for 24 hours', async () => {
@@ -194,5 +225,72 @@ describe('FoodDatabaseUpdateService', () => {
     await expect(service.check()).resolves.toMatchObject({
       updates: [{ availableVersion: '2026-09' }],
     });
+  });
+});
+
+describe('dataset update strategies', () => {
+  it('does not read status or fetch either manifest in manual mode', async () => {
+    const source = { getInstalledDatabases: jest.fn(), fetchManifest: jest.fn() };
+    const storage = { read: jest.fn(), write: jest.fn() };
+    const seed = { installedVersionId: jest.fn(), fetchIndex: jest.fn() };
+    const service = new FoodDatabaseUpdateService(source, storage, Date.now, seed);
+    await expect(service.check('manual')).resolves.toEqual({ updates: [], skipped: true });
+    expect(storage.read).not.toHaveBeenCalled();
+    expect(source.fetchManifest).not.toHaveBeenCalled();
+    expect(seed.fetchIndex).not.toHaveBeenCalled();
+  });
+
+  it('auto installs only installed countries, ignoring notification snoozes and dismissals', async () => {
+    const item = available();
+    const source = {
+      getInstalledDatabases: () => [installed],
+      fetchManifest: jest.fn(async () => ({ databases: [item, { ...item, id: 'off-gb' }] })),
+      install: jest.fn(async () => installed),
+    };
+    const storage = memoryStorage(
+      JSON.stringify({ snoozedUntil: 999999, dismissedUpdates: ['off-us:2026-08'] })
+    );
+    const applied = jest.fn();
+    const service = new FoodDatabaseUpdateService(source, storage, () => 1000, null, applied);
+    await expect(service.check('auto')).resolves.toEqual({ updates: [], skipped: false });
+    expect(source.install).toHaveBeenCalledTimes(1);
+    expect(source.install).toHaveBeenCalledWith(item);
+    expect(applied).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'off-us' }));
+  });
+
+  it('notify detects but does not install, then a later auto cycle applies without restarting', async () => {
+    let now = 1000;
+    const source = {
+      getInstalledDatabases: () => [installed],
+      fetchManifest: jest.fn(async () => ({ databases: [available()] })),
+      install: jest.fn(async () => installed),
+    };
+    const service = new FoodDatabaseUpdateService(source, memoryStorage(), () => now);
+    expect((await service.check('notify')).updates).toHaveLength(1);
+    expect(source.install).not.toHaveBeenCalled();
+    now += FOOD_DATABASE_UPDATE_CHECK_INTERVAL_MS;
+    await service.check('auto');
+    expect(source.install).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves failed auto installs eligible for retry and does not report completion', async () => {
+    const source = {
+      getInstalledDatabases: () => [installed],
+      fetchManifest: jest.fn(async () => ({ databases: [available()] })),
+      install: jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(installed),
+    };
+    const applied = jest.fn();
+    const service = new FoodDatabaseUpdateService(
+      source,
+      memoryStorage(),
+      () => 1000,
+      null,
+      applied
+    );
+    await expect(service.check('auto')).rejects.toThrow('offline');
+    expect(applied).not.toHaveBeenCalled();
+    await service.check('auto');
+    expect(source.install).toHaveBeenCalledTimes(2);
+    expect(applied).toHaveBeenCalledTimes(1);
   });
 });

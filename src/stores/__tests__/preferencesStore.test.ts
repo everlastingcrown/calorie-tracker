@@ -40,6 +40,30 @@ describe('preferencesStore web persistence', () => {
     globalThis.localStorage.clear();
   });
 
+  it.each(['auto', 'notify', 'manual'] as const)(
+    'persists dataset strategy %s across reloads',
+    (strategy) => {
+      const { usePreferencesStore } = loadPreferencesModule();
+      usePreferencesStore.getState().loadPreferences();
+      usePreferencesStore.getState().setDatasetUpdateStrategy(strategy);
+      usePreferencesStore.getState().loadPreferences();
+      expect(usePreferencesStore.getState().preferences.datasetUpdateStrategy).toBe(strategy);
+    }
+  );
+
+  it.each([undefined, 'invalid'])(
+    'defaults legacy or invalid dataset strategy to notify',
+    (value) => {
+      globalThis.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ datasetUpdateStrategy: value })
+      );
+      const { usePreferencesStore } = loadPreferencesModule();
+      usePreferencesStore.getState().loadPreferences();
+      expect(usePreferencesStore.getState().preferences.datasetUpdateStrategy).toBe('notify');
+    }
+  );
+
   it('detects and stores the country from the device locale when none is stored', () => {
     const { usePreferencesStore } = loadPreferencesModule();
 
@@ -52,6 +76,7 @@ describe('preferencesStore web persistence', () => {
       calorieSummaryMode: 'target',
       countryCode: 'AU',
       foodSeedVersionId: null,
+      datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       inAppNotificationsEnabled: true,
@@ -76,6 +101,7 @@ describe('preferencesStore web persistence', () => {
       calorieSummaryMode: 'target',
       countryCode: 'AU',
       foodSeedVersionId: null,
+      datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals'],
       hiddenDiarySections: [],
       inAppNotificationsEnabled: true,
@@ -110,6 +136,7 @@ describe('preferencesStore web persistence', () => {
         theme: 'system',
         countryCode: null,
         foodSeedVersionId: null,
+        datasetUpdateStrategy: 'notify',
       })
     );
     const { usePreferencesStore } = loadPreferencesModule();
@@ -148,6 +175,7 @@ describe('preferencesStore web persistence', () => {
       calorieSummaryMode: 'remaining',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
+      datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       inAppNotificationsEnabled: true,
@@ -171,6 +199,7 @@ describe('preferencesStore web persistence', () => {
       calorieSummaryMode: 'remaining',
       countryCode: 'AU',
       foodSeedVersionId: '2.0.0+20260719T091437Z',
+      datasetUpdateStrategy: 'notify',
       collapsedDiarySections: ['saved_meals', 'quick_add_foods', 'breakfast', 'exercise'],
       hiddenDiarySections: ['saved_meals', 'quick_add_foods', 'lunch'],
       inAppNotificationsEnabled: true,
@@ -329,6 +358,27 @@ describe('preferencesStore web persistence', () => {
       expect.any(String),
     ]);
   });
+
+  it.each(['auto', 'notify', 'manual'] as const)(
+    'writes and restores Android dataset strategy %s',
+    (strategy) => {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+      const rows = new Map<string, string>();
+      mockDb.getFirstSync.mockImplementation((_sql: string, params: string[]) =>
+        rows.has(params[0]) ? { value: rows.get(params[0]) } : null
+      );
+      mockDb.runSync.mockImplementation((_sql: string, params: string[]) =>
+        rows.set(params[0], params[1])
+      );
+      const { usePreferencesStore } = loadPreferencesModule({ platform: 'android' });
+      usePreferencesStore.getState().loadPreferences();
+      expect(usePreferencesStore.getState().preferences.datasetUpdateStrategy).toBe('notify');
+      usePreferencesStore.getState().setDatasetUpdateStrategy(strategy);
+      usePreferencesStore.getState().loadPreferences();
+      expect(rows.get('datasetUpdateStrategy')).toBe(strategy);
+      expect(usePreferencesStore.getState().preferences.datasetUpdateStrategy).toBe(strategy);
+    }
+  );
 
   it('persists the calorie summary mode to native preferences', () => {
     delete (globalThis as { localStorage?: Storage }).localStorage;

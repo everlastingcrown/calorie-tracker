@@ -158,6 +158,7 @@ describe('ExportService', () => {
       const values: Record<string, string> = {
         theme: 'dark',
         calorieSummaryMode: 'remaining',
+        datasetUpdateStrategy: 'manual',
         hiddenDiarySections: JSON.stringify(['lunch']),
         showEatAgainSuggestions: 'false',
         increaseTargetForPositiveExercise: 'false',
@@ -178,6 +179,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(new ExportService(mockDb as never).exportAsJson());
 
+    expect(data.appPreferences.datasetUpdateStrategy).toBe('manual');
     expect(data.appPreferences.theme).toBe('dark');
     expect(data.appPreferences.calorieSummaryMode).toBe('remaining');
     expect(data.appPreferences).toHaveProperty('countryCode');

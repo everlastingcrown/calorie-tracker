@@ -1,6 +1,7 @@
 import { usePreferencesStore } from '../preferencesStore';
 import {
   claimDatasetUpdates,
+  notifyDatasetApplied,
   notifyBackupResult,
   nextBackupNotificationId,
   useInAppNotificationStore,
@@ -84,6 +85,30 @@ describe('session in-app notifications', () => {
       claimDatasetUpdates(updates.map((update) => ({ ...update, availableVersion: 'v3' })))
     ).toEqual([]);
   });
+
+  it.each(['bundled-food-seed', 'off-us'])(
+    'reports %s completion separately from availability and honors opt-out',
+    (databaseId) => {
+      useInAppNotificationStore.getState().claimEvent(`dataset:${databaseId}:v2`);
+      notifyDatasetApplied(databaseId, 'Food database', 'v2');
+      notifyDatasetApplied(databaseId, 'Food database', 'v2');
+      expect(useInAppNotificationStore.getState().notifications).toEqual([
+        expect.objectContaining({
+          kind: 'dataset',
+          title: 'Dataset updated',
+          message: 'Food database updated to v2.',
+        }),
+      ]);
+      usePreferencesStore.setState({
+        preferences: {
+          ...usePreferencesStore.getState().preferences,
+          inAppNotificationsEnabled: false,
+        },
+      });
+      notifyDatasetApplied(databaseId, 'Food database', 'v3');
+      expect(useInAppNotificationStore.getState().notifications).toEqual([]);
+    }
+  );
 
   it('does not notify about pending or signed out syncs', () => {
     for (const state of ['pending', 'signed_out']) {

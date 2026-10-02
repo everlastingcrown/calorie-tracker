@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 import { InAppBackupBanner } from '../InAppBackupBanner';
 import { usePreferencesStore } from '@/stores/preferencesStore';
-import { notifyBackupResult, useInAppNotificationStore } from '@/stores/inAppNotificationStore';
+import {
+  notifyDatasetApplied,
+  notifyBackupResult,
+  useInAppNotificationStore,
+} from '@/stores/inAppNotificationStore';
 
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
@@ -36,6 +40,20 @@ describe('InAppBackupBanner', () => {
     banner?.props.onAction();
     expect(InAppBackupBanner({ isDark })).toBeNull();
   });
+
+  it.each([false, true])(
+    'renders dataset completion with the correct dismiss label in dark=%s',
+    (isDark) => {
+      notifyDatasetApplied('off-us', 'United States', 'v2');
+      const banner = InAppBackupBanner({ isDark });
+      expect(banner?.props.title).toBe('Dataset updated');
+      expect(banner?.props.testID).toBe('in-app-dataset-banner');
+      expect(banner?.props.actionLabel).toBe('Dismiss dataset notification');
+      expect(banner?.props.isDark).toBe(isDark);
+      banner?.props.onAction();
+      expect(InAppBackupBanner({ isDark })).toBeNull();
+    }
+  );
 
   it('expires results in order and immediately hides them on opt-out', () => {
     notifyBackupResult('backup:1', 'Google Drive', { state: 'synced', lastError: null });

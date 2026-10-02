@@ -653,6 +653,7 @@ test.describe('Settings preferences', () => {
       window.localStorage.getItem('calorie-tracker:app-preferences')
     );
     expect(JSON.parse(stored ?? '{}')).toEqual({
+      datasetUpdateStrategy: 'notify',
       inAppNotificationsEnabled: true,
       units: 'metric',
       measurementSystem: 'metric',

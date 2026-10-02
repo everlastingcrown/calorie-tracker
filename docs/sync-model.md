@@ -149,4 +149,23 @@ invalidates completion. Completion dates are bounded device-only query bookkeepi
 in SecureStore alongside auto-sync status, excluded from portable backups; imported
 burn entries remain portable. No SQLite or backup schema migration is needed.
 
+Dataset update strategy (`datasetUpdateStrategy`: `auto`, `notify`, or `manual`)
+is a portable app preference included in JSON and Google Drive backups, restore,
+fingerprints, and preference conflict comparisons. Older backups omit the field;
+new and existing users without a stored value default to `notify`. This is an
+additive preference stored in the existing key/value table; no schema migration
+or dataset deletion is needed. Installed releases, check timestamps, and prompt
+dismissals remain device-local.
+
+Automatic updates currently run on the next foreground check, at most once per
+day after a successful check. They reuse the verified seed installer and validated
+branded installer; only installed branded countries are updated. Manual mode
+performs no background checks; Data Sources retains explicit refresh and install.
+The bundled offline seed remains available without a network download.
 In-app notifications are a portable, default-enabled preference (`inAppNotificationsEnabled`). Older backups omit this key and preserve the current preference; users without a stored value default to enabled. Session notification queues and event deduplication are derived device-only state and are excluded from JSON and cloud backups.
+
+Successful automatic and user-confirmed dataset installs emit session-only completion
+notifications through the shared in-app queue. Availability prompts appear only in
+Notify mode. Both availability and completion honor `inAppNotificationsEnabled`;
+disabling notifications does not stop checks or automatic installation. Completion
+event IDs are separate from availability IDs so detection cannot suppress completion.

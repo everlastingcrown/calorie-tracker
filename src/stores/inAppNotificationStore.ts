@@ -6,6 +6,7 @@ interface InAppNotification {
   id: string;
   title: string;
   message: string;
+  kind?: 'dataset';
 }
 
 interface NotificationState {
@@ -71,4 +72,13 @@ export function claimDatasetUpdates(updates: FoodDatabaseUpdate[]): FoodDatabase
       .getState()
       .claimEvent(`dataset:${update.databaseId}:${update.availableVersion}`)
   );
+}
+
+export function notifyDatasetApplied(databaseId: string, name: string, version: string): void {
+  useInAppNotificationStore.getState().notify({
+    id: `dataset-applied:${databaseId}:${version}`,
+    kind: 'dataset',
+    title: 'Dataset updated',
+    message: `${name} updated to ${version}.`,
+  });
 }

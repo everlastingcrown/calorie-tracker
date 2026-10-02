@@ -135,3 +135,39 @@ for (const enabled of [true, false]) {
     await expect(banner).toHaveCount(0);
   });
 }
+
+test('dataset strategy defaults to notify and persists all choices in dark theme', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('tab', { name: /settings/i })
+    .first()
+    .click();
+  await page.getByRole('button', { name: /open display.*settings/i }).click();
+  await page.getByRole('button', { name: /dark theme/i }).click();
+  await page.goto('/settings/data-sources');
+  await expect(page.getByRole('radio', { name: 'Notify when available' })).toBeChecked();
+  for (const label of ['Auto update', 'Manual update', 'Notify when available']) {
+    await page.getByRole('radio', { name: label, exact: true }).click();
+    await page.reload();
+    await expect(page.getByRole('radio', { name: label, exact: true })).toBeChecked();
+  }
+});
+
+test('manual strategy makes no startup dataset requests', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({ datasetUpdateStrategy: 'manual' })
+    );
+  });
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('calorie-tracker-data')) requests.push(request.url());
+  });
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: /settings/i }).first()).toBeVisible();
+  expect(requests).toEqual([]);
+  await expect(page.getByTestId('food-database-update-banner')).toHaveCount(0);
+});

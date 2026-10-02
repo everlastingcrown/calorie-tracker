@@ -3,148 +3,192 @@ import { createHash } from 'crypto';
 import { gzipSync } from 'zlib';
 
 test.describe('Data sources attribution', () => {
-  test('defaults to the latest verified seed and persists an older verified pin', async ({
-    page,
-  }) => {
-    const latestVersionId = '2.1.0+20260720T080000Z';
-    const olderVersionId = '2.0.0+20260719T091437Z';
-    const version = (versionId: string, semver: string, runAt: string, sha256: string) => ({
-      versionId,
-      semver,
-      compatibility: 'compatible',
-      runAt,
-      verified: true,
-      releaseTag: `food-seed-v${semver}-${runAt.replace(/[-:.]/g, '').replace('000Z', 'Z')}`,
-      compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
-      assets: {
-        generic: `https://example.test/${versionId}.seed.json.gz`,
-        brandedTemplate: 'https://example.test/foods-{country}.json.gz',
-        manifest: `https://example.test/${versionId}.manifest.json`,
-        sha256,
-      },
-    });
-    const seedFood = (id: string, name: string) => ({
-      id,
-      name,
-      caloriesPer100g: 100,
-      proteinPer100g: 4,
-      carbsPer100g: 16,
-      fatPer100g: 2,
-      servingSizeG: 100,
-      barcode: null,
-      source: 'usda',
-      createdAt: '2026-07-20T08:00:00.000Z',
-    });
-    const assets = new Map([
-      [latestVersionId, gzipSync(JSON.stringify([seedFood('latest-seed', 'Latest seed food')]))],
-      [olderVersionId, gzipSync(JSON.stringify([seedFood('older-seed', 'Older seed food')]))],
-    ]);
-    const latest = version(
-      latestVersionId,
-      '2.1.0',
-      '2026-07-20T08:00:00.000Z',
-      createHash('sha256').update(assets.get(latestVersionId)!).digest('hex')
-    );
-    const older = version(
-      olderVersionId,
-      '2.0.0',
-      '2026-07-19T09:14:37.000Z',
-      createHash('sha256').update(assets.get(olderVersionId)!).digest('hex')
-    );
-
-    await page.route(
-      'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
-      (route) =>
-        route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify({
-            schemaVersion: 1,
-            updatedAt: latest.runAt,
-            latestVerified: latestVersionId,
-            versions: [latest, older, { ...latest, versionId: 'unverified', verified: false }],
-          }),
-        })
-    );
-    await page.route(
-      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
-      (route) =>
-        route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify([
-            { tag_name: latest.releaseTag, published_at: null, assets: [] },
-            { tag_name: older.releaseTag, published_at: null, assets: [] },
-          ]),
-        })
-    );
-    await page.route(/https:\/\/example\.test\/(.+)\.manifest\.json/, (route) => {
-      const versionId = route
-        .request()
-        .url()
-        .match(/example\.test\/(.+)\.manifest/)?.[1];
-      const selected = versionId === olderVersionId ? older : latest;
-      return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ release: selected }),
+  for (const [strategy, enabled] of [
+    ['notify', true],
+    ['manual', true],
+    ['auto', true],
+    ['auto', false],
+  ] as const) {
+    test(`installs verified seeds with strategy=${strategy}, notifications=${enabled} and persists an older pin`, async ({
+      page,
+    }) => {
+      const latestVersionId = '2.1.0+20260720T080000Z';
+      const olderVersionId = '2.0.0+20260719T091437Z';
+      const version = (versionId: string, semver: string, runAt: string, sha256: string) => ({
+        versionId,
+        semver,
+        compatibility: 'compatible',
+        runAt,
+        verified: true,
+        releaseTag: `food-seed-v${semver}-${runAt.replace(/[-:.]/g, '').replace('000Z', 'Z')}`,
+        compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+        assets: {
+          generic: `https://example.test/${versionId}.seed.json.gz`,
+          brandedTemplate: 'https://example.test/foods-{country}.json.gz',
+          manifest: `https://example.test/${versionId}.manifest.json`,
+          sha256,
+        },
       });
-    });
-    await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, (route) => {
-      const versionId =
-        route
+      const seedFood = (id: string, name: string) => ({
+        id,
+        name,
+        caloriesPer100g: 100,
+        proteinPer100g: 4,
+        carbsPer100g: 16,
+        fatPer100g: 2,
+        servingSizeG: 100,
+        barcode: null,
+        source: 'usda',
+        createdAt: '2026-07-20T08:00:00.000Z',
+      });
+      const assets = new Map([
+        [latestVersionId, gzipSync(JSON.stringify([seedFood('latest-seed', 'Latest seed food')]))],
+        [olderVersionId, gzipSync(JSON.stringify([seedFood('older-seed', 'Older seed food')]))],
+      ]);
+      const latest = version(
+        latestVersionId,
+        '2.1.0',
+        '2026-07-20T08:00:00.000Z',
+        createHash('sha256').update(assets.get(latestVersionId)!).digest('hex')
+      );
+      const older = version(
+        olderVersionId,
+        '2.0.0',
+        '2026-07-19T09:14:37.000Z',
+        createHash('sha256').update(assets.get(olderVersionId)!).digest('hex')
+      );
+
+      await page.route(
+        'https://github.com/everlastingcrown/calorie-tracker-data/releases/download/food-seed-index/foods.versions.json',
+        (route) =>
+          route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify({
+              schemaVersion: 1,
+              updatedAt: latest.runAt,
+              latestVerified: latestVersionId,
+              versions: [latest, older, { ...latest, versionId: 'unverified', verified: false }],
+            }),
+          })
+      );
+      await page.route(
+        'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases?per_page=100',
+        (route) =>
+          route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify([
+              { tag_name: latest.releaseTag, published_at: null, assets: [] },
+              { tag_name: older.releaseTag, published_at: null, assets: [] },
+            ]),
+          })
+      );
+      await page.route(/https:\/\/example\.test\/(.+)\.manifest\.json/, (route) => {
+        const versionId = route
           .request()
           .url()
-          .match(/example\.test\/(.+)\.seed/)?.[1] ?? '';
-      const body = assets.get(versionId);
-      if (!body) return route.abort();
-      return route.fulfill({ body, headers: { 'content-length': String(body.byteLength) } });
-    });
-    await page.route(
-      'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
-      (route) =>
-        route.fulfill({
+          .match(/example\.test\/(.+)\.manifest/)?.[1];
+        const selected = versionId === olderVersionId ? older : latest;
+        return route.fulfill({
           contentType: 'application/json',
-          body: JSON.stringify({ tag_name: 'empty', published_at: null, assets: [] }),
-        })
-    );
+          body: JSON.stringify({ release: selected }),
+        });
+      });
+      await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, (route) => {
+        const versionId =
+          route
+            .request()
+            .url()
+            .match(/example\.test\/(.+)\.seed/)?.[1] ?? '';
+        const body = assets.get(versionId);
+        if (!body) return route.abort();
+        return route.fulfill({ body, headers: { 'content-length': String(body.byteLength) } });
+      });
+      await page.route(
+        'https://api.github.com/repos/everlastingcrown/calorie-tracker-data/releases/latest',
+        (route) =>
+          route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify({ tag_name: 'empty', published_at: null, assets: [] }),
+          })
+      );
 
-    await page.goto('/');
-    await page
-      .getByRole('tab', { name: /settings/i })
-      .first()
-      .click();
-    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
-    await page.getByRole('button', { name: /open data sources/i }).click();
+      await page.addInitScript(
+        ({ strategy, enabled, olderVersionId }) => {
+          if (!localStorage.getItem('calorie-tracker:app-preferences')) {
+            localStorage.setItem(
+              'calorie-tracker:app-preferences',
+              JSON.stringify({
+                datasetUpdateStrategy: strategy,
+                inAppNotificationsEnabled: enabled,
+                theme: 'dark',
+              })
+            );
+            localStorage.setItem('calorie-tracker:food-seed-installed-version', olderVersionId);
+          }
+        },
+        { strategy, enabled, olderVersionId }
+      );
+      await page.goto('/');
+      if (strategy === 'auto') {
+        await expect
+          .poll(() =>
+            page.evaluate(() => localStorage.getItem('calorie-tracker:food-seed-installed-version'))
+          )
+          .toBe(latestVersionId);
+        if (enabled)
+          await expect(page.getByTestId('in-app-dataset-banner')).toContainText('Dataset updated');
+        else await expect(page.getByTestId('in-app-dataset-banner')).toHaveCount(0);
+        await expect(page.getByTestId('food-database-update-banner')).toHaveCount(0);
+      }
+      await page
+        .getByRole('tab', { name: /settings/i })
+        .first()
+        .click();
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: /open data sources/i }).click();
 
-    const browseSeedVersions = page.getByRole('button', { name: 'Browse seed versions' });
-    await expect(browseSeedVersions).toBeVisible();
-    await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
-    await browseSeedVersions.click();
-    await expect(page.getByRole('button', { name: 'Hide seed versions' })).toBeVisible();
-    const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
-    const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
-    await expect(page.getByLabel(`Active food seed version ${latestVersionId}`)).toBeVisible();
-    await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();
-    await expect(latestButton).toContainText('Selected');
-    await olderButton.click();
-    await expect(olderButton).toContainText('Selected');
-    await expect(page.getByLabel(`Active food seed version ${olderVersionId}`)).toBeVisible();
-    await expect(page.getByText('Verified update available')).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            JSON.parse(window.localStorage.getItem('calorie-tracker:app-preferences') ?? '{}')
-              .foodSeedVersionId
+      const browseSeedVersions = page.getByRole('button', { name: 'Browse seed versions' });
+      await expect(browseSeedVersions).toBeVisible();
+      await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
+      await browseSeedVersions.click();
+      await expect(page.getByRole('button', { name: 'Hide seed versions' })).toBeVisible();
+      const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
+      const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
+      if (strategy !== 'auto') {
+        await expect(latestButton).toContainText('Use this version');
+        expect(
+          await page.evaluate(() =>
+            localStorage.getItem('calorie-tracker:food-seed-installed-version')
+          )
+        ).toBe(olderVersionId);
+        await latestButton.click();
+        await expect(page.getByTestId('in-app-dataset-banner')).toContainText('Dataset updated');
+      }
+      await expect(page.getByLabel(`Active food seed version ${latestVersionId}`)).toBeVisible();
+      await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();
+      await expect(latestButton).toContainText('Selected');
+      await olderButton.click();
+      await expect(olderButton).toContainText('Selected');
+      await expect(page.getByLabel(`Active food seed version ${olderVersionId}`)).toBeVisible();
+      await expect(page.getByText('Verified update available')).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              JSON.parse(window.localStorage.getItem('calorie-tracker:app-preferences') ?? '{}')
+                .foodSeedVersionId
+          )
         )
-      )
-      .toBe(olderVersionId);
+        .toBe(olderVersionId);
 
-    await page.reload();
-    await page.getByRole('button', { name: 'Browse seed versions' }).click();
-    await expect(
-      page.getByRole('button', { name: `Use food seed ${olderVersionId}` })
-    ).toContainText('Selected');
-  });
+      await page.reload();
+      await page.getByRole('button', { name: 'Browse seed versions' }).click();
+      await expect(
+        page.getByRole('button', { name: `Use food seed ${olderVersionId}` })
+      ).toContainText('Selected');
+    });
+  }
 
   test('opens the Settings About data sources screen', async ({ page }) => {
     const foods = Array.from({ length: 6001 }, (_, index) => ({

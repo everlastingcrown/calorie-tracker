@@ -1,5 +1,5 @@
 import { InAppBackupBanner } from '@/components/InAppBackupBanner';
-import { claimDatasetUpdates } from '@/stores/inAppNotificationStore';
+import { claimDatasetUpdates, notifyDatasetApplied } from '@/stores/inAppNotificationStore';
 import React, { useEffect } from 'react';
 import { Redirect, Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -9,7 +9,6 @@ import { FoodDatabaseUpdateBanner } from '@/components/FoodDatabaseUpdateBanner'
 import { startHealthAutoSync } from '@/services/health/HealthAutoSyncService';
 import { startGoogleDriveAutoSync } from '@/services/sync/GoogleDriveAutoSyncService';
 import { startBurnBaselineRollover } from '@/services/burn/BurnBaselineRolloverService';
-import { synchronizeFoodSeedVersion } from '@/services/food-seed/FoodSeedVersionSync';
 import {
   cleanupAbandonedBrandedFoodDatabaseDownloads,
   FoodDatabaseUpdateService,
@@ -50,6 +49,9 @@ export default function RootLayout() {
   const { isDark, resolvedTheme, themePreference } = useResolvedTheme();
   useThemePreferenceSync(themePreference);
   const pathname = usePathname();
+  const datasetUpdateStrategy = usePreferencesStore(
+    (state) => state.preferences.datasetUpdateStrategy
+  );
   const notificationsEnabled = usePreferencesStore(
     (state) => state.preferences.inAppNotificationsEnabled
   );
@@ -70,7 +72,13 @@ export default function RootLayout() {
   const widgetNavigationReady = React.useRef(false);
   const widgetUrlEventQueued = React.useRef(false);
   const onboardingReady = onboardingHydrated && onboardingCompleted && disclaimerAccepted;
-  const foodDatabaseUpdateService = React.useMemo(() => new FoodDatabaseUpdateService(), []);
+  const foodDatabaseUpdateService = React.useMemo(
+    () =>
+      new FoodDatabaseUpdateService(undefined, undefined, undefined, undefined, (update) => {
+        notifyDatasetApplied(update.databaseId, update.countryName, update.availableVersion);
+      }),
+    []
+  );
 
   const handleWidgetLink = React.useCallback((result: WidgetDeepLinkResult) => {
     if (result.kind === 'action') {
@@ -131,9 +139,6 @@ export default function RootLayout() {
     loadPreferences();
     void loadFoodLongPressHintStatus();
     loadOnboardingStatus();
-    void synchronizeFoodSeedVersion().catch(() => {
-      // The bundled seed remains the known-good offline fallback. Settings exposes retry/errors.
-    });
   }, [loadFoodLongPressHintStatus, loadOnboardingStatus, loadPreferences]);
 
   useEffect(() => startHealthAutoSync(), []);
@@ -149,11 +154,11 @@ export default function RootLayout() {
     if (!onboardingCompleted || !disclaimerAccepted) return;
     const check = () => {
       void foodDatabaseUpdateService
-        .check()
+        .check(usePreferencesStore.getState().preferences.datasetUpdateStrategy)
         .then((result) => {
           if (!result.skipped) {
             const updates = claimDatasetUpdates(result.updates);
-            if (updates.length > 0) setFoodDatabaseUpdates(updates);
+            setFoodDatabaseUpdates(updates);
           }
         })
         .catch(() => undefined);
@@ -239,7 +244,9 @@ export default function RootLayout() {
       <View style={{ flex: 1, backgroundColor }}>
         <InAppBackupBanner isDark={isDark} />
         <FoodDatabaseUpdateBanner
-          updates={notificationsEnabled ? foodDatabaseUpdates : []}
+          updates={
+            notificationsEnabled && datasetUpdateStrategy === 'notify' ? foodDatabaseUpdates : []
+          }
           isDark={isDark}
           onOpen={() => {
             const updates = foodDatabaseUpdates.map((update) => update.databaseId).join(',');

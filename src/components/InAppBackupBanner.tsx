@@ -20,9 +20,13 @@ export function InAppBackupBanner({ isDark }: { isDark: boolean }) {
       title={notification.title}
       message={notification.message}
       isDark={isDark}
-      actionLabel="Dismiss backup notification"
+      actionLabel={
+        notification.kind === 'dataset'
+          ? 'Dismiss dataset notification'
+          : 'Dismiss backup notification'
+      }
       onAction={() => dismiss(notification.id)}
-      testID="in-app-backup-banner"
+      testID={notification.kind === 'dataset' ? 'in-app-dataset-banner' : 'in-app-backup-banner'}
     />
   );
 }
