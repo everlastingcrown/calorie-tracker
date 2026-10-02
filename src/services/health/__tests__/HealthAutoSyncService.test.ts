@@ -52,7 +52,6 @@ import {
   HEALTH_APP_OPEN_DEBOUNCE_MS,
   HEALTH_AUTO_SYNC_INTERVAL_MS,
   HEALTH_SYNC_LOOKBACK_DAYS,
-  INITIAL_HEALTH_SYNC_LOOKBACK_DAYS,
   HealthAutoSyncService,
   startHealthAutoSync,
 } from '../HealthAutoSyncService';
@@ -76,6 +75,7 @@ describe('HealthAutoSyncService', () => {
       { type: 'total_calories', value: 220, date, source: 'Health Connect' },
     ]);
     (useBurnStore.getState as jest.Mock).mockReturnValue({
+      getEntriesByDateRange: jest.fn(() => []),
       importHealthReadings: jest.fn(() => ({ id: 'health-health-connect-2026-06-02' })),
     });
     useTargetsStore.setState({ targetRevision: 0 });
@@ -155,30 +155,27 @@ describe('HealthAutoSyncService', () => {
     expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
   });
 
-  it('uses a seven-day window for the first sync after install', async () => {
+  it('uses a thirty-day window for the first sync after install', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null
     );
     const onProgress = jest.fn();
 
     await new HealthAutoSyncService(nativeHealthService, 'android').syncConnectedHealthApps({
-      force: true,
       onProgress,
     });
 
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
-      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
-    );
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(HEALTH_SYNC_LOOKBACK_DAYS);
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenNthCalledWith(1, '2026-06-02', {
       dataOrigin: null,
     });
-    expect(nativeHealthService.getCaloriesBurned).toHaveBeenLastCalledWith('2026-05-27', {
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenLastCalledWith('2026-05-04', {
       dataOrigin: null,
     });
-    expect(onProgress).toHaveBeenNthCalledWith(1, 0, INITIAL_HEALTH_SYNC_LOOKBACK_DAYS);
+    expect(onProgress).toHaveBeenNthCalledWith(1, 0, HEALTH_SYNC_LOOKBACK_DAYS);
     expect(onProgress).toHaveBeenLastCalledWith(
-      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS,
-      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
+      HEALTH_SYNC_LOOKBACK_DAYS,
+      HEALTH_SYNC_LOOKBACK_DAYS
     );
   });
 
@@ -262,7 +259,7 @@ describe('HealthAutoSyncService', () => {
         dataOrigin: 'new-source',
       });
       expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
-        INITIAL_HEALTH_SYNC_LOOKBACK_DAYS * 2
+        HEALTH_SYNC_LOOKBACK_DAYS * 2
       );
     }
   );
@@ -289,7 +286,10 @@ describe('HealthAutoSyncService', () => {
       key === 'active-health-sync-provider' ? 'health_connect' : null
     );
     const importHealthReadings = jest.fn(() => ({ id: 'health-health-connect-2026-06-01' }));
-    (useBurnStore.getState as jest.Mock).mockReturnValue({ importHealthReadings });
+    (useBurnStore.getState as jest.Mock).mockReturnValue({
+      importHealthReadings,
+      getEntriesByDateRange: jest.fn(() => []),
+    });
     nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
       {
         type: 'total_calories',
@@ -425,10 +425,10 @@ describe('HealthAutoSyncService', () => {
         error: 'Permission was revoked.',
       },
     ]);
-    expect(useBurnStore.getState).not.toHaveBeenCalled();
+    expect(useBurnStore.getState().importHealthReadings).not.toHaveBeenCalled();
   });
 
-  it('shares an in-flight sync across automatic and manual service instances', async () => {
+  it('performs a full manual resync after an in-flight automatic sync', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
       key === 'active-health-sync-provider' ? 'health_connect' : null
     );
@@ -451,10 +451,149 @@ describe('HealthAutoSyncService', () => {
     resolveReadings([
       { type: 'total_calories', value: 220, date: '2026-06-02', source: 'Health Connect' },
     ]);
-    await expect(manualResult).resolves.toEqual(await automaticResult);
+    await automaticResult;
+    await manualResult;
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(
-      INITIAL_HEALTH_SYNC_LOOKBACK_DAYS
+      HEALTH_SYNC_LOOKBACK_DAYS * 2
     );
+  });
+
+  it.each([
+    ['android', 'health_connect'],
+    ['ios', 'apple_health'],
+  ] as const)(
+    'skips stored complete days on routine %s syncs and fully resyncs manually',
+    async (platform, provider) => {
+      const storage = new Map<string, string>([['active-health-sync-provider', provider]]);
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(
+        async (key: string) => storage.get(key) ?? null
+      );
+      (SecureStore.setItemAsync as jest.Mock).mockImplementation(
+        async (key: string, value: string) => {
+          storage.set(key, value);
+        }
+      );
+      const entries = new Map<
+        string,
+        { id: string; date: string; sourceType: string; caloriesBurned: number }
+      >();
+      const importHealthReadings = jest.fn((date: string, readings: Array<{ type: string }>) => {
+        if (!readings.length) {
+          entries.delete(date);
+          return null;
+        }
+        const entry = {
+          id: `health-test-${date}`,
+          date,
+          sourceType: `synced_${readings[0].type}`,
+          caloriesBurned: -220,
+        };
+        entries.set(date, entry);
+        return entry;
+      });
+      const getEntriesByDateRange = jest.fn(() => Array.from(entries.values()));
+      (useBurnStore.getState as jest.Mock).mockReturnValue({
+        importHealthReadings,
+        getEntriesByDateRange,
+      });
+      const service = new HealthAutoSyncService(nativeHealthService, platform);
+      await service.syncConnectedHealthApps();
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(30);
+      expect(getEntriesByDateRange).toHaveBeenCalledWith('2026-05-04', '2026-06-02');
+
+      nativeHealthService.getCaloriesBurned.mockClear();
+      importHealthReadings.mockClear();
+      const onProgress = jest.fn();
+      await new HealthAutoSyncService(nativeHealthService, platform).syncConnectedHealthApps({
+        minimumIntervalMs: 0,
+        onProgress,
+      });
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith('2026-06-02', {
+        dataOrigin: null,
+      });
+      expect(importHealthReadings).toHaveBeenCalledTimes(1);
+      expect(onProgress).toHaveBeenLastCalledWith(1, 1);
+
+      // A removed entry and an active-only fallback are both incomplete.
+      entries.delete('2026-06-01');
+      entries.get('2026-05-31')!.sourceType = 'synced_active_calories';
+      nativeHealthService.getCaloriesBurned.mockClear();
+      await service.syncConnectedHealthApps({ minimumIntervalMs: 0 });
+      expect(nativeHealthService.getCaloriesBurned.mock.calls.map(([date]) => date)).toEqual([
+        '2026-06-02',
+        '2026-06-01',
+        '2026-05-31',
+      ]);
+
+      nativeHealthService.getCaloriesBurned.mockClear();
+      await service.syncConnectedHealthApps({ force: true });
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(30);
+
+      // A day imported while current must be finalized after midnight.
+      jest.setSystemTime(new Date('2026-06-03T12:00:00.000Z'));
+      nativeHealthService.getCaloriesBurned.mockClear();
+      await service.syncConnectedHealthApps({ minimumIntervalMs: 0 });
+      expect(nativeHealthService.getCaloriesBurned.mock.calls.map(([date]) => date)).toEqual([
+        '2026-06-03',
+        '2026-06-02',
+      ]);
+
+      mockPreferences.preferredHealthSource = 'another-source';
+      nativeHealthService.getCaloriesBurned.mockClear();
+      await service.syncConnectedHealthApps({ minimumIntervalMs: 0 });
+      expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(30);
+    }
+  );
+
+  it('retries empty, active-only and failed days while retaining successful completion', async () => {
+    const storage = new Map<string, string>([['active-health-sync-provider', 'health_connect']]);
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(
+      async (key: string) => storage.get(key) ?? null
+    );
+    (SecureStore.setItemAsync as jest.Mock).mockImplementation(
+      async (key: string, value: string) => {
+        storage.set(key, value);
+      }
+    );
+    const entries: Array<{ id: string; date: string; sourceType: string; caloriesBurned: number }> =
+      [];
+    (useBurnStore.getState as jest.Mock).mockReturnValue({
+      getEntriesByDateRange: () => entries,
+      importHealthReadings: (date: string, readings: Array<{ type: string }>) => {
+        if (!readings.length) return null;
+        const entry = {
+          id: `health-test-${date}`,
+          date,
+          sourceType: `synced_${readings[0].type}`,
+          caloriesBurned: -220,
+        };
+        entries.push(entry);
+        return entry;
+      },
+    });
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => {
+      if (date === '2026-05-29') throw new Error('read failed');
+      if (date === '2026-05-31') return [];
+      return [
+        {
+          date,
+          type: date === '2026-05-30' ? 'active_calories' : 'total_calories',
+          value: -220,
+          source: 'Health Connect',
+        },
+      ];
+    });
+    const service = new HealthAutoSyncService(nativeHealthService, 'android');
+    await service.syncConnectedHealthApps();
+    nativeHealthService.getCaloriesBurned.mockClear();
+    await service.syncConnectedHealthApps({ minimumIntervalMs: 0 });
+    expect(nativeHealthService.getCaloriesBurned.mock.calls.map(([date]) => date)).toEqual([
+      '2026-06-02',
+      '2026-05-31',
+      '2026-05-30',
+      '2026-05-29',
+    ]);
   });
 
   it('triggers on cold start and foreground while keeping the schedule interval', () => {

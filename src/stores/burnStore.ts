@@ -16,6 +16,7 @@ interface BurnState {
   historyCalorieTotals: DailyBurnTotal[];
   entryCache: Record<string, BurnEntry[]>;
   weeklyEntryCache: Record<string, BurnEntry[]>;
+  getEntriesByDateRange: (startDate: string, endDate: string) => BurnEntry[];
   loadEntriesForDate: (date: string) => void;
   prefetchEntriesForDate: (date: string) => void;
   addEntry: (entry: BurnEntry) => void;
@@ -153,6 +154,8 @@ function mergeBurnEntries(existing: BurnEntry[], imported: BurnEntry[]): BurnEnt
 }
 
 export const useBurnStore = create<BurnState>((set, get) => ({
+  getEntriesByDateRange: (startDate, endDate) =>
+    burnEntryStorage.findByDateRange(startDate, endDate) ?? [],
   entries: [],
   selectedDate: localDateString(),
   weeklyEntries: [],
