@@ -9,7 +9,9 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Replay diary tutorial'
 - assertVisible: 'Diary guide · 1 of 12'
 - assertVisible: 'Tap the Add Food (+) button to search and log a food in your diary.'
-- tapOn: 'Next diary tutorial step'
+- tapOn:
+    point: '2%,55%'
+- assertVisible: 'Your calorie target'
 - assertVisible: 'Previous diary tutorial step'
 - tapOn: 'Previous diary tutorial step'
 - assertVisible: 'Diary guide · 1 of 12'

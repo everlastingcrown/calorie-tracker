@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
   type ViewStyle,
+  type GestureResponderEvent,
 } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { type AddRadialAction } from '@/utils/addRadialMenu';
@@ -195,6 +196,13 @@ export function DiaryTutorialOverlay({
   const { width, height } = useWindowDimensions();
   const overlayRef = useRef<View>(null);
   const [stepIndex, setStepIndex] = useState(0);
+  const backgroundTap = useRef<{
+    x: number;
+    y: number;
+    startedAt: number;
+    stepIndex: number;
+    cancelled: boolean;
+  } | null>(null);
   const [measuredFrame, setMeasuredFrame] = useState<{
     target: TutorialTarget;
     frame: SpotlightFrame;
@@ -283,6 +291,34 @@ export function DiaryTutorialOverlay({
     onDismiss();
   }
 
+  function advance() {
+    if (isLastStep) dismiss();
+    else setStepIndex((index) => index + 1);
+  }
+
+  function isOpenArea(event: GestureResponderEvent) {
+    const { locationX: x, locationY: y } = event.nativeEvent;
+    // Wait for the highlighted target to be measured before accepting background taps.
+    return (
+      frame !== null &&
+      !(
+        x >= frame.left &&
+        x <= frame.left + frame.width &&
+        y >= frame.top &&
+        y <= frame.top + frame.height
+      )
+    );
+  }
+
+  function trackBackgroundGesture(event: GestureResponderEvent) {
+    const tap = backgroundTap.current;
+    if (!tap) return;
+    const { pageX, pageY, touches } = event.nativeEvent;
+    if (touches.length > 1 || Math.hypot(pageX - tap.x, pageY - tap.y) > 10) {
+      tap.cancelled = true;
+    }
+  }
+
   return (
     <Modal
       visible={visible}
@@ -292,8 +328,47 @@ export function DiaryTutorialOverlay({
       statusBarTranslucent
     >
       <View ref={overlayRef} className="flex-1" testID="diary-tutorial-overlay">
+        <View
+          className="absolute inset-0"
+          testID="diary-tutorial-background"
+          accessible={false}
+          onStartShouldSetResponder={isOpenArea}
+          onResponderGrant={(event) => {
+            const { pageX, pageY, touches } = event.nativeEvent;
+            backgroundTap.current = {
+              x: pageX,
+              y: pageY,
+              startedAt: Date.now(),
+              stepIndex,
+              cancelled: touches.length !== 1,
+            };
+          }}
+          onResponderStart={trackBackgroundGesture}
+          onResponderMove={trackBackgroundGesture}
+          onResponderRelease={(event) => {
+            trackBackgroundGesture(event);
+            const tap = backgroundTap.current;
+            backgroundTap.current = null;
+            if (
+              tap &&
+              !tap.cancelled &&
+              tap.stepIndex === stepIndex &&
+              Date.now() - tap.startedAt < 500 &&
+              isOpenArea(event)
+            ) {
+              advance();
+            }
+          }}
+          onResponderTerminate={() => {
+            backgroundTap.current = null;
+          }}
+        />
         {frame && <Spotlight frame={frame} />}
-        <View className="absolute left-5 right-5" style={cardPosition}>
+        <View
+          className="absolute left-5 right-5"
+          style={cardPosition}
+          onStartShouldSetResponder={() => true}
+        >
           <View
             className="rounded-3xl border p-5"
             style={{ backgroundColor: cardColor, borderColor }}
@@ -339,7 +414,7 @@ export function DiaryTutorialOverlay({
                   </Pressable>
                 ) : null}
                 <Pressable
-                  onPress={() => (isLastStep ? dismiss() : setStepIndex((index) => index + 1))}
+                  onPress={advance}
                   accessibilityRole="button"
                   accessibilityLabel={
                     isLastStep ? 'Done with diary tutorial' : 'Next diary tutorial step'
