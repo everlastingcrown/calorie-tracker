@@ -149,12 +149,8 @@ export interface DiaryWeekCalorieSummary {
   averageTargetDelta: number | null;
 }
 
-/** Summarizes only logged diary days against each day's exercise-adjusted target. */
-export function summarizeDiaryWeek(
-  days: DiaryWeekCalorieDay[],
-  reduceTargetForNegativeExercise = true,
-  increaseTargetForPositiveExercise = true
-): DiaryWeekCalorieSummary {
+/** Exercise calories have already been filtered per source by getBurnTargetAdjustment. */
+export function summarizeDiaryWeek(days: DiaryWeekCalorieDay[]): DiaryWeekCalorieSummary {
   const summarizedDays = days.map((day) => ({
     ...day,
     actualTargetCalories:
@@ -164,8 +160,8 @@ export function summarizeDiaryWeek(
             0,
             day.baseTargetCalories,
             day.exerciseCalories,
-            reduceTargetForNegativeExercise,
-            increaseTargetForPositiveExercise,
+            true,
+            true,
             day.hasSyncedTotalCalories
           ).adjustedBudget,
   }));

@@ -160,11 +160,15 @@ describe('BurnRepository', () => {
 
   it('returns daily burned calorie totals grouped by date', () => {
     (mockDb.getAllSync as jest.Mock).mockReturnValue([
-      { date: '2026-04-08', calories_burned: 320 },
+      { date: '2026-04-08', calories_burned: 320, manual_calories: 320 },
     ]);
 
     expect(repo.findDailyCaloriesByDateRange('2026-04-01', '2026-04-30', '2026-05-01')).toEqual([
-      { date: '2026-04-08', caloriesBurned: 320 },
+      {
+        date: '2026-04-08',
+        caloriesBurned: 320,
+        exerciseAdjustments: { manual: 320, positiveHealth: 0, negativeHealth: 0 },
+      },
     ]);
     expect(mockDb.getAllSync).toHaveBeenCalledWith(expect.stringContaining('GROUP BY entry.date'), [
       '2026-05-01',
@@ -191,11 +195,21 @@ describe('BurnRepository', () => {
 
   it('marks days with a synced total for exact historical targets', () => {
     (mockDb.getAllSync as jest.Mock).mockReturnValue([
-      { date: '2026-04-08', calories_burned: -1300, has_synced_total_calories: 1 },
+      {
+        date: '2026-04-08',
+        calories_burned: -1300,
+        negative_health_calories: -1300,
+        has_synced_total_calories: 1,
+      },
     ]);
 
     expect(repo.findDailyCaloriesByDateRange('2026-04-08', '2026-04-08', '2026-04-09')).toEqual([
-      { date: '2026-04-08', caloriesBurned: -1300, hasSyncedTotalCalories: true },
+      {
+        date: '2026-04-08',
+        caloriesBurned: -1300,
+        hasSyncedTotalCalories: true,
+        exerciseAdjustments: { manual: 0, positiveHealth: 0, negativeHealth: -1300 },
+      },
     ]);
   });
 

@@ -1,4 +1,4 @@
-import type { BurnEntry } from '@/types';
+import type { BurnEntry, ExerciseAdjustmentTotals } from '@/types';
 import { localDateString } from '@/utils/date';
 
 function dateStart(date: string): Date {
@@ -55,4 +55,30 @@ export function getBurnCalorieAdjustment(
   return entry.sourceType === 'synced_active_calories'
     ? Math.abs(rawCalories)
     : Math.max(0, rawCalories);
+}
+
+export function addExerciseAdjustment(
+  totals: ExerciseAdjustmentTotals,
+  entry: BurnEntry,
+  adjustment: number
+): void {
+  if (
+    entry.sourceType === 'synced_total_calories' ||
+    entry.sourceType === 'synced_active_calories'
+  ) {
+    if (adjustment < 0) totals.negativeHealth += adjustment;
+    else totals.positiveHealth += adjustment;
+  } else {
+    totals.manual += Math.max(0, adjustment);
+  }
+}
+
+export function getEnabledExerciseAdjustment(
+  totals: ExerciseAdjustmentTotals,
+  reduce: boolean,
+  increase: boolean
+): number {
+  return (
+    totals.manual + (increase ? totals.positiveHealth : 0) + (reduce ? totals.negativeHealth : 0)
+  );
 }

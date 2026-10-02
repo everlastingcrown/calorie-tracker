@@ -324,3 +324,20 @@ describe('tdeeOffset', () => {
     );
   });
 });
+
+describe('manual exercise target adjustments', () => {
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])(
+    'counts explicit and legacy manual entries with reduce=%s and increase=%s',
+    (reduce, increase) => {
+      for (const sourceType of ['manual', undefined] as const) {
+        const entry = syncedTotalBurn({ sourceType, caloriesBurned: 210 });
+        expect(getBurnTargetAdjustment(entry, 2400, reduce, increase)).toBe(210);
+      }
+    }
+  );
+});

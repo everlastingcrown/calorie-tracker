@@ -216,6 +216,13 @@ test.describe('Settings preferences', () => {
     await expect(
       exerciseCard.getByText('Changes apply immediately.', { exact: false })
     ).toBeVisible();
+    await expect(exerciseCard.getByText(/manual exercise always counts/i)).toBeVisible();
+    await expect(
+      exerciseCard.getByText(/apply positive offsets from health integration entries only/i)
+    ).toBeVisible();
+    await expect(
+      exerciseCard.getByText(/apply negative offsets from health integration entries only/i)
+    ).toBeVisible();
     await expect(goalCard.getByRole('switch')).toHaveCount(0);
     await expect(exerciseCard.getByRole('switch')).toHaveCount(2);
 
@@ -265,7 +272,7 @@ test.describe('Settings preferences', () => {
     await expect(increaseToggle).not.toBeChecked();
     await expect(reductionToggle).not.toBeChecked();
     await expect(
-      page.getByText(/reduce today.s target when synced calories are below/i)
+      page.getByText(/apply negative offsets from health integration entries only/i)
     ).toBeVisible();
     await page.reload();
     await expect(

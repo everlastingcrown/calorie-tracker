@@ -16,3 +16,9 @@ appId: com.github.everlastingcrown.calorietracker
     direction: DOWN
 - assertVisible: 'Increase target for positive exercise offsets'
 - assertVisible: 'Reduce target for negative exercise offsets'
+- assertVisible: '.*Manual exercise always counts.*'
+- assertVisible: '.*Apply positive offsets from health integration entries only.*'
+- scrollUntilVisible:
+    element: '.*Apply negative offsets from health integration entries only.*'
+    direction: DOWN
+- assertVisible: '.*Apply negative offsets from health integration entries only.*'

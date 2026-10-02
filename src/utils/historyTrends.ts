@@ -1,7 +1,15 @@
-import type { BurnEntry, DailyBurnTotal, DailyNutritionTotal, DiaryEntry, Food } from '@/types';
+import type {
+  BurnEntry,
+  ExerciseAdjustmentTotals,
+  DailyBurnTotal,
+  DailyNutritionTotal,
+  DiaryEntry,
+  Food,
+} from '@/types';
 import { dateOffset, formatLocalDate, parseLocalDate } from '@/utils/date';
 import { isSyncedBurnChild } from '@/utils/burnEntries';
 import { getBurnCalorieAdjustment } from '@/utils/tdeeOffset';
+import { addExerciseAdjustment, getEnabledExerciseAdjustment } from '@/utils/burnCalorieAdjustment';
 import { getExerciseAdjustedCalorieTargetProgress } from '@/utils/calorieTargets';
 import { createCsvDialect } from '@/services/export/csvFormatting';
 
@@ -12,6 +20,7 @@ export interface DailyCalorieTotal {
   calories: number;
   consumedCalories?: number;
   burnedCalories?: number;
+  exerciseAdjustments?: ExerciseAdjustmentTotals;
   hasFoodEntries?: boolean;
   hasSyncedTotalCalories?: boolean;
 }
@@ -188,6 +197,9 @@ export function calculateDailyTotals(
   const foodMap = new Map(foods.map((food) => [food.id, food]));
   const consumedTotals = new Map(dates.map((date) => [date, 0]));
   const burnedTotals = new Map(dates.map((date) => [date, 0]));
+  const exerciseTotals = new Map(
+    dates.map((date) => [date, { manual: 0, positiveHealth: 0, negativeHealth: 0 }])
+  );
   const datesWithFoodEntries = new Set(
     entries.filter((entry) => consumedTotals.has(entry.date)).map((entry) => entry.date)
   );
@@ -208,13 +220,11 @@ export function calculateDailyTotals(
   for (const entry of burnEntries) {
     if (!burnedTotals.has(entry.date)) continue;
     if (isSyncedBurnChild(entry, burnEntries)) continue;
-    burnedTotals.set(
-      entry.date,
-      (burnedTotals.get(entry.date) ?? 0) +
-        Math.round(
-          getBurnCalorieAdjustment(entry, getGoalExcludedCalories(entry.date), calculationTime)
-        )
+    const adjustment = Math.round(
+      getBurnCalorieAdjustment(entry, getGoalExcludedCalories(entry.date), calculationTime)
     );
+    burnedTotals.set(entry.date, (burnedTotals.get(entry.date) ?? 0) + adjustment);
+    addExerciseAdjustment(exerciseTotals.get(entry.date)!, entry, adjustment);
   }
 
   return dates.map((date) => {
@@ -225,6 +235,7 @@ export function calculateDailyTotals(
       calories: consumedCalories - burnedCalories,
       consumedCalories,
       burnedCalories,
+      exerciseAdjustments: exerciseTotals.get(date),
       hasFoodEntries: datesWithFoodEntries.has(date),
       ...(datesWithSyncedTotal.has(date) ? { hasSyncedTotalCalories: true } : {}),
     };
@@ -238,6 +249,9 @@ export function calculateDailyTotalsFromAggregates(
 ): DailyCalorieTotal[] {
   const consumedTotals = new Map(nutritionTotals.map((entry) => [entry.date, entry.calories]));
   const burnedTotals = new Map(burnTotals.map((entry) => [entry.date, entry.caloriesBurned]));
+  const exerciseTotals = new Map(
+    burnTotals.map((entry) => [entry.date, entry.exerciseAdjustments])
+  );
   const datesWithSyncedTotal = new Set(
     burnTotals.filter((entry) => entry.hasSyncedTotalCalories).map((entry) => entry.date)
   );
@@ -250,6 +264,7 @@ export function calculateDailyTotalsFromAggregates(
       calories: consumedCalories - burnedCalories,
       consumedCalories,
       burnedCalories,
+      ...(exerciseTotals.get(date) ? { exerciseAdjustments: exerciseTotals.get(date) } : {}),
       hasFoodEntries: consumedTotals.has(date),
       ...(datesWithSyncedTotal.has(date) ? { hasSyncedTotalCalories: true } : {}),
     };
@@ -271,9 +286,15 @@ export function getExerciseAdjustedTargets(
         calories: getExerciseAdjustedCalorieTargetProgress(
           0,
           baseTarget,
-          day.burnedCalories ?? 0,
-          reduceTargetForNegativeExercise,
-          increaseTargetForPositiveExercise,
+          day.exerciseAdjustments
+            ? getEnabledExerciseAdjustment(
+                day.exerciseAdjustments,
+                reduceTargetForNegativeExercise,
+                increaseTargetForPositiveExercise
+              )
+            : (day.burnedCalories ?? 0),
+          day.exerciseAdjustments ? true : reduceTargetForNegativeExercise,
+          day.exerciseAdjustments ? true : increaseTargetForPositiveExercise,
           day.hasSyncedTotalCalories
         ).adjustedBudget,
       },

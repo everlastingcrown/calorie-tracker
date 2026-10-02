@@ -230,7 +230,7 @@ describe('calorie target utilities', () => {
       expect(summary.days.map((day) => day.actualTargetCalories)).toEqual([2300, 2000, 2200]);
     });
 
-    it('reduces weekly targets only when negative exercise reduction is enabled', () => {
+    it('uses the per-entry filtered exercise adjustment without suppressing it again', () => {
       const day = {
         date: '2026-04-06',
         consumedCalories: 1100,
@@ -239,8 +239,10 @@ describe('calorie target utilities', () => {
         exerciseCalories: -200,
       };
 
-      expect(summarizeDiaryWeek([day], true).days[0].actualTargetCalories).toBe(1300);
-      expect(summarizeDiaryWeek([day], false).days[0].actualTargetCalories).toBe(1500);
+      expect(summarizeDiaryWeek([day]).days[0].actualTargetCalories).toBe(1300);
+      expect(
+        summarizeDiaryWeek([{ ...day, exerciseCalories: 0 }]).days[0].actualTargetCalories
+      ).toBe(1500);
     });
 
     it('returns an unavailable summary for an all-empty week', () => {

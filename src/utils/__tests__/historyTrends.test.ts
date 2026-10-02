@@ -192,6 +192,7 @@ describe('historyTrends', () => {
         calories: 350,
         consumedCalories: 350,
         burnedCalories: 0,
+        exerciseAdjustments: { manual: 0, positiveHealth: 0, negativeHealth: 0 },
         hasFoodEntries: true,
       },
       {
@@ -199,6 +200,7 @@ describe('historyTrends', () => {
         calories: 0,
         consumedCalories: 0,
         burnedCalories: 0,
+        exerciseAdjustments: { manual: 0, positiveHealth: 0, negativeHealth: 0 },
         hasFoodEntries: true,
       },
     ]);
@@ -217,6 +219,7 @@ describe('historyTrends', () => {
         date: '2026-04-07',
         consumedCalories: 380,
         burnedCalories: 125,
+        exerciseAdjustments: { manual: 125, positiveHealth: 0, negativeHealth: 0 },
         calories: 255,
         hasFoodEntries: true,
       },
@@ -224,6 +227,7 @@ describe('historyTrends', () => {
         date: '2026-04-08',
         consumedCalories: 0,
         burnedCalories: 200,
+        exerciseAdjustments: { manual: 200, positiveHealth: 0, negativeHealth: 0 },
         calories: -200,
         hasFoodEntries: false,
       },
@@ -538,5 +542,46 @@ describe('historyTrends', () => {
     expect(summary.totalCalories).toBe(540);
     expect(summary.calorieTargetDifference).toBe(-30);
     expect(summary.macroAverages).toEqual({ protein: 16.5, carbs: 37.5, fat: 5.5 });
+  });
+});
+
+describe('source-scoped exercise target settings', () => {
+  it.each([false, true])('preserves manual calories with reduction=%s', (reduce) => {
+    const date = '2026-04-07';
+    const burns: BurnEntry[] = [
+      burnEntry('manual', date, 300),
+      { ...burnEntry('legacy', date, 100), sourceType: undefined },
+      { ...burnEntry('active', date, 200), sourceType: 'synced_active_calories' },
+      { ...burnEntry('total', date, 1900), sourceType: 'synced_total_calories' },
+    ];
+    const days = calculateDailyTotals(
+      [],
+      foods,
+      burns,
+      [date],
+      () => 2100,
+      new Date('2026-04-08T12:00:00')
+    );
+    expect(getExerciseAdjustedTargets(days, () => 2100, reduce, false)).toEqual([
+      { date, calories: reduce ? 2300 : 2500 },
+    ]);
+    expect(getExerciseAdjustedTargets(days, () => 2100, reduce, true)).toEqual([
+      { date, calories: reduce ? 2500 : 2700 },
+    ]);
+    const aggregates = calculateDailyTotalsFromAggregates(
+      [],
+      [
+        {
+          date,
+          caloriesBurned: days[0].burnedCalories!,
+          exerciseAdjustments: days[0].exerciseAdjustments,
+          hasSyncedTotalCalories: true,
+        },
+      ],
+      [date]
+    );
+    expect(getExerciseAdjustedTargets(aggregates, () => 2100, reduce, false)).toEqual(
+      getExerciseAdjustedTargets(days, () => 2100, reduce, false)
+    );
   });
 });

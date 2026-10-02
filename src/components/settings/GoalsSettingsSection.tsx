@@ -46,11 +46,12 @@ export function GoalsSettingsSection({
           Exercise target adjustment
         </Text>
         <Text className="text-xs text-gray-400 mb-1">
-          Choose how exercise adjusts your daily calorie target. Changes apply immediately.
+          Choose how health integration entries adjust your daily calorie target. Manual exercise
+          always counts. Changes apply immediately.
         </Text>
         <SettingsToggleRow
           label="Increase target for positive exercise offsets"
-          description="Increase today's target when synced calories exceed your goal-excluded target."
+          description="Apply positive offsets from health integration entries only. Turning this off ignores synced increases; manual exercise still counts."
           value={preferences.increaseTargetForPositiveExercise}
           onValueChange={(enabled) => {
             setIncreaseTargetForPositiveExercise(enabled);
@@ -61,7 +62,7 @@ export function GoalsSettingsSection({
         />
         <SettingsToggleRow
           label="Reduce target for negative exercise offsets"
-          description="Reduce today's target when synced calories are below your goal-excluded target."
+          description="Apply negative offsets from health integration entries only when synced burn is below your goal-excluded target. Manual exercise still counts."
           value={preferences.reduceTargetForNegativeExercise}
           onValueChange={(enabled) => {
             setReduceTargetForNegativeExercise(enabled);

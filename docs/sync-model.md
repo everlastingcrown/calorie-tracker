@@ -89,7 +89,10 @@ on that date. Older target versions without this field use zero goal effect, sin
 goal effect cannot be recovered from the maintenance estimate when macros or manual edits differ.
 
 Positive and negative exercise target adjustments are independent portable preferences. Both
-default on; an existing explicit negative-adjustment preference is preserved. A synced
+default on; existing explicit values are preserved under the same preference keys. Both
+apply only to health integration entries; manual exercise (including legacy entries without
+a source type) always increases the target. No stored data migration is required. Source
+breakdowns used for history targets are derived aggregates and stay out of backups. A synced
 total-calorie offset above the goal-excluded target increases the diary target when its positive toggle is on,
 while an offset below that target reduces the target when its negative toggle is on. Negative
 adjustments cannot take the target below the calculator's 1,000 kcal/day safety floor, except
