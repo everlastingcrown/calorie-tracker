@@ -375,7 +375,9 @@ test.describe('Diary entry editing', () => {
     await expect(page.getByText('Dinner').first()).toBeVisible();
   });
 
-  test('keeps the entered serving quantity when switching edit units', async ({ page }) => {
+  test('converts and remembers serving quantities using the canonical add controls', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       const createdAt = '2026-01-01T00:00:00.000Z';
       const today = new Date();
@@ -422,16 +424,20 @@ test.describe('Diary entry editing', () => {
     await page.getByRole('button', { name: /edit edit serving switch bar diary entry/i }).click();
     await page.getByRole('textbox', { name: /edit food quantity/i }).fill('2.00');
     await page.getByRole('button', { name: /edit quantity unit g/i }).click();
-    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('2.00');
-    await expect(page.getByText('2.00 × g = 8 kcal')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('90');
+    await expect(page.getByTestId('edit-food-serving-nutrition')).toContainText('360 kcal');
 
     await page.getByRole('button', { name: /edit quantity unit 1 bar \(45 g\)/i }).click();
 
     await expect(page.getByRole('textbox', { name: /edit food quantity/i })).toHaveValue('2.00');
-    await expect(page.getByText('2.00 × 1 bar (45 g) = 360 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('edit-food-serving-nutrition').getByText('360 kcal')
+    ).toBeVisible();
 
     await page.getByRole('textbox', { name: /edit food quantity/i }).fill('3');
-    await expect(page.getByText('3 × 1 bar (45 g) = 540 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('edit-food-serving-nutrition').getByText('540 kcal')
+    ).toBeVisible();
   });
 
   test('restores the original serving after viewing another food suggestion', async ({ page }) => {
@@ -510,7 +516,9 @@ test.describe('Diary entry editing', () => {
     await expect(
       page.getByRole('button', { name: /edit quantity unit 1 original bar \(50 g\).*selected/i })
     ).toBeVisible();
-    await expect(page.getByText('2.5 × 1 original bar (50 g) = 500 kcal')).toBeVisible();
+    await expect(
+      page.getByTestId('edit-food-serving-nutrition').getByText('500 kcal')
+    ).toBeVisible();
   });
 
   test('selects and restores one source serving when multiple servings share a unit', async ({

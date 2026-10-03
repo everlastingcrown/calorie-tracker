@@ -1,0 +1,42 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: 'Get started'
+    commands:
+      - tapOn: 'Get started'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Skip branded database download'
+      - tapOn: 'Skip for now'
+      - tapOn: 'Accept health disclaimer'
+      - tapOn: 'Accept and start tracking'
+- runFlow:
+    when:
+      visible: 'Close diary tutorial'
+    commands:
+      - tapOn: 'Close diary tutorial'
+- tapOn: 'Add food to diary'
+- tapOn: 'Create new food manually'
+- tapOn: 'Food name'
+- inputText: 'Shared fields sample'
+- tapOn: 'Calories'
+- inputText: '200'
+- tapOn: 'Quantity'
+- eraseText
+- inputText: '100'
+- hideKeyboard
+- tapOn: 'Add to diary'
+- tapOn: 'Edit Shared fields sample diary entry'
+- assertVisible: 'Your entry'
+- assertVisible: 'Protein · Carbs · Fat'
+- tapOn: 'Edit food quantity'
+- eraseText
+- inputText: '200'
+- hideKeyboard
+- assertVisible: '400 kcal'
+- scrollUntilVisible:
+    element: 'Save diary entry changes'
+    direction: DOWN
+- tapOn: 'Save diary entry changes'

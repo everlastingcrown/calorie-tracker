@@ -1,3 +1,5 @@
+import { FoodLogFields } from '@/components/diary/FoodLogFields';
+import { resolveFoodLogServing } from '@/utils/foodLogServing';
 import { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -21,7 +23,6 @@ import { FoodSourceReveal } from '@/components/FoodSourceReveal';
 import { FoodQualityIndicator } from '@/components/FoodQualityIndicator';
 import { FoodNameText } from '@/components/FoodNameText';
 import { FoodLongPressHintBanner } from '@/components/FoodLongPressHintBanner';
-import { ServingQualityIndicator } from '@/components/ServingQualityIndicator';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useFoodStore } from '@/stores/foodStore';
 import { useDiaryStore } from '@/stores/diaryStore';
@@ -45,14 +46,11 @@ import { brandedFoodDisplayBrand } from '@/utils/foodBrand';
 import {
   SERVING_UNIT_OPTIONS,
   availableServingUnitOptions,
-  convertServingQuantityInputForUnit,
   defaultServingInputString,
   defaultServingUnit,
-  formatServingAmount,
+  servingQuantityToGrams,
   servingDescription,
   servingDescriptionQualityLabel,
-  servingQuantityToGrams,
-  servingUnitDisplayLabel,
   servingUnitLabel,
 } from '@/foodServing';
 import type { Food, DiaryEntry, ServingUnit } from '@/types';
@@ -344,6 +342,8 @@ export default function SearchScreen() {
   const [quickAddMealType, setQuickAddMealType] = useState<MealType>('breakfast');
   const [quickAddQuantity, setQuickAddQuantity] = useState('100');
   const [quickAddUnit, setQuickAddUnit] = useState<ServingUnit>('g');
+  const [quickAddOptionKey, setQuickAddOptionKey] = useState('g');
+  const [quickAddGramsPerUnit, setQuickAddGramsPerUnit] = useState<number | null>(null);
 
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryLoadError, setLibraryLoadError] = useState<string | null>(null);
@@ -529,7 +529,19 @@ export default function SearchScreen() {
   function openQuickAdd(food: Food) {
     setQuickAddFood(food);
     setQuickAddMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
-    setQuickAddUnit(defaultServingUnit(food));
+    const options = availableServingUnitOptions(food);
+    const option =
+      options.find(
+        (candidate) =>
+          candidate.unit === defaultServingUnit(food) &&
+          (candidate.gramsPerUnit == null ||
+            food.servingSizeG == null ||
+            Math.abs(candidate.gramsPerUnit - food.servingSizeG / (food.servingQuantity ?? 1)) <
+              0.001)
+      ) ?? options[0];
+    setQuickAddUnit(option.unit);
+    setQuickAddOptionKey(option.key);
+    setQuickAddGramsPerUnit(option.gramsPerUnit ?? null);
     setQuickAddQuantity(defaultServingInputString(food));
   }
 
@@ -581,19 +593,17 @@ export default function SearchScreen() {
 
   function handleQuickAdd() {
     if (!quickAddFood) return;
-    const servingQuantity = parseFloat(quickAddQuantity);
-    if (isNaN(servingQuantity) || servingQuantity <= 0) {
+    const serving = resolveFoodLogServing(
+      quickAddFood,
+      quickAddQuantity,
+      quickAddUnit,
+      quickAddGramsPerUnit
+    );
+    if (!serving) {
       Alert.alert('Invalid quantity', 'Please enter a valid amount.');
       return;
     }
-    const quantityG = servingQuantityToGrams({
-      foodName: quickAddFood.name,
-      quantity: servingQuantity,
-      unit: quickAddUnit,
-      servingSizeG: quickAddFood.servingSizeG,
-      servingUnit: quickAddFood.servingUnit,
-      servingWeightsG: quickAddFood.servingWeightsG,
-    });
+    const { servingQuantity, quantityG } = serving;
     const entry: DiaryEntry = {
       id: generateId(),
       foodId: quickAddFood.id,
@@ -614,22 +624,6 @@ export default function SearchScreen() {
     }
     setQuickAddFood(null);
   }
-
-  const quickAddCalories =
-    quickAddFood && quickAddQuantity && !isNaN(parseFloat(quickAddQuantity))
-      ? Math.round(
-          (quickAddFood.caloriesPer100g *
-            servingQuantityToGrams({
-              foodName: quickAddFood.name,
-              quantity: parseFloat(quickAddQuantity),
-              unit: quickAddUnit,
-              servingSizeG: quickAddFood.servingSizeG,
-              servingUnit: quickAddFood.servingUnit,
-              servingWeightsG: quickAddFood.servingWeightsG,
-            })) /
-            100
-        )
-      : null;
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900">
@@ -1144,106 +1138,31 @@ export default function SearchScreen() {
               </View>
             )}
 
-            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
-              Quantity ({servingUnitDisplayLabel(quickAddFood, quickAddUnit)})
-            </Text>
-            <TextInput
-              className="bg-gray-100 dark:bg-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-50 mb-3"
-              value={quickAddQuantity}
-              onChangeText={setQuickAddQuantity}
-              keyboardType="numeric"
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleQuickAdd}
-              accessibilityLabel="Food quantity"
-            />
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-              {availableServingUnitOptions(quickAddFood).map(
-                ({ unit, label, qualityLabel }, idx) => (
-                  <TouchableOpacity
-                    key={unit}
-                    onPress={() => {
-                      setQuickAddQuantity((quantity) =>
-                        convertServingQuantityInputForUnit({
-                          food: quickAddFood,
-                          quantity,
-                          unit: quickAddUnit,
-                          nextUnit: unit,
-                        })
-                      );
-                      setQuickAddUnit(unit);
-                    }}
-                    className={`rounded-xl px-3 py-2 border${idx > 0 ? ' ml-2' : ''}${
-                      quickAddUnit === unit
-                        ? ' bg-emerald-500 border-emerald-500'
-                        : ' bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: quickAddUnit === unit }}
-                    accessibilityLabel={`Quantity unit ${label}, ${qualityLabel}${
-                      quickAddUnit === unit ? ', selected' : ''
-                    }`}
-                  >
-                    <Text
-                      className={`text-sm font-semibold${
-                        quickAddUnit === unit ? ' text-white' : ' text-gray-700 dark:text-gray-200'
-                      }`}
-                      numberOfLines={1}
-                    >
-                      {label}
-                    </Text>
-                    <ServingQualityIndicator
-                      label={qualityLabel}
-                      selected={quickAddUnit === unit}
-                    />
-                  </TouchableOpacity>
-                )
-              )}
-            </ScrollView>
-
-            {quickAddCalories !== null && (
-              <Text className="text-gray-400 text-sm text-center mb-4">
-                = {formatEnergy(quickAddCalories, units)} (
-                {formatServingAmount({
-                  servingQuantity: parseFloat(quickAddQuantity),
-                  servingUnit: quickAddUnit,
-                  quantityG: quickAddFood
-                    ? servingQuantityToGrams({
-                        foodName: quickAddFood.name,
-                        quantity: parseFloat(quickAddQuantity),
-                        unit: quickAddUnit,
-                        servingSizeG: quickAddFood.servingSizeG,
-                        servingUnit: quickAddFood.servingUnit,
-                        servingWeightsG: quickAddFood.servingWeightsG,
-                      })
-                    : 0,
-                })}
-                )
-              </Text>
+            {quickAddFood && (
+              <FoodLogFields
+                key={quickAddFood.id}
+                food={quickAddFood}
+                quantity={quickAddQuantity}
+                unit={quickAddUnit}
+                optionKey={quickAddOptionKey}
+                gramsPerUnit={quickAddGramsPerUnit}
+                mealType={quickAddMealType}
+                units={units}
+                onQuantityChange={setQuickAddQuantity}
+                onOptionChange={(option, quantity) => {
+                  setQuickAddQuantity(quantity);
+                  setQuickAddUnit(option.unit);
+                  setQuickAddOptionKey(option.key);
+                  setQuickAddGramsPerUnit(option.gramsPerUnit ?? null);
+                }}
+                onMealTypeChange={setQuickAddMealType}
+                onSubmit={handleQuickAdd}
+                autoFocus
+                quantityLabel="Food quantity"
+                unitLabel="Quantity unit"
+                nutritionTestID="quick-add-food-serving-nutrition"
+              />
             )}
-
-            <Text className="text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Meal</Text>
-            <View className="flex-row mb-6">
-              {MEAL_TYPES.map((mt, idx) => (
-                <TouchableOpacity
-                  key={mt}
-                  onPress={() => setQuickAddMealType(mt)}
-                  accessibilityRole="button"
-                  accessibilityLabel={MEAL_LABELS[mt]}
-                  accessibilityState={{ checked: quickAddMealType === mt }}
-                  className={`flex-1 py-2.5 rounded-xl items-center${idx > 0 ? ' ml-2' : ''}${quickAddMealType === mt ? ' bg-emerald-500' : ' bg-gray-100 dark:bg-gray-700'}`}
-                >
-                  <Text
-                    className={`text-xs font-semibold${quickAddMealType === mt ? ' text-white' : ' text-gray-600 dark:text-gray-300'}`}
-                    numberOfLines={1}
-                  >
-                    {MEAL_LABELS[mt]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <TouchableOpacity
               onPress={handleQuickAdd}
               className="bg-emerald-500 rounded-xl py-4 items-center mb-3"
