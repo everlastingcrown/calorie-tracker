@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
 import { macroAdjustmentSteps } from '@/utils/macroAdjustmentSteps';
@@ -149,9 +149,13 @@ export function MacroTargetEditor({
             accessibilityRole="button"
             accessibilityLabel="Open target calorie calculator"
           >
-            <Text className="font-semibold" style={{ color: inputStyle.color }}>
-              ⚙
-            </Text>
+            <Image
+              source={require('@/assets/calculator/cog.png')}
+              style={{ width: 16, height: 20, tintColor: inputStyle.color }}
+              resizeMode="contain"
+              accessible={false}
+              testID="target-calculator-cog-icon"
+            />
           </Pressable>
         </View>
       ) : null}
@@ -336,10 +340,21 @@ export function MacroTargetEditor({
                         accessibilityRole="button"
                         accessibilityLabel={`${editor.macroLocks[field] ? 'Unlock' : 'Lock'} ${label.toLowerCase()}`}
                         accessibilityState={{ selected: editor.macroLocks[field] }}
-                        className="mb-1 self-start"
+                        className="mb-1 self-start flex-row items-center gap-1"
                       >
+                        <Image
+                          source={
+                            editor.macroLocks[field]
+                              ? require('@/assets/calculator/locked.png')
+                              : require('@/assets/calculator/unlocked.png')
+                          }
+                          style={{ width: 12, height: 16 }}
+                          resizeMode="contain"
+                          accessible={false}
+                          testID={`macro-${field}-lock-icon`}
+                        />
                         <Text className="text-xs text-emerald-700 dark:text-emerald-300">
-                          {editor.macroLocks[field] ? '🔒 Locked' : '🔓 Unlocked'}
+                          {editor.macroLocks[field] ? 'Locked' : 'Unlocked'}
                         </Text>
                       </Pressable>
                     ) : null}
