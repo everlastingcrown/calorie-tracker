@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { FoodDatabaseUpdate } from '@/services/food-database';
 
@@ -16,6 +17,7 @@ export function FoodDatabaseUpdateBanner({
   onRemindLater,
   onDismiss,
 }: FoodDatabaseUpdateBannerProps) {
+  const openedUpdates = useRef<FoodDatabaseUpdate[] | null>(null);
   if (updates.length === 0) return null;
   const details = updates
     .map(
@@ -42,7 +44,16 @@ export function FoodDatabaseUpdateBanner({
       </Text>
       <View className="mt-2 flex-row flex-wrap gap-2">
         <Pressable
-          onPress={onOpen}
+          onPress={() => {
+            if (openedUpdates.current === updates) return;
+            openedUpdates.current = updates;
+            try {
+              onOpen();
+            } catch (error) {
+              openedUpdates.current = null;
+              throw error;
+            }
+          }}
           className="rounded-lg bg-amber-600 px-3 py-2"
           accessibilityRole="button"
           accessibilityLabel="View food database updates"

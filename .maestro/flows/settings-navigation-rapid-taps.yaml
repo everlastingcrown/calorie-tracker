@@ -1,0 +1,22 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn:
+    text: 'Open Display & food settings'
+    repeat: 5
+    delay: 100
+- assertVisible: 'Units and appearance'
+- back
+- assertVisible: 'Choose a section.'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- tapOn:
+    text: 'Open data sources and databases'
+    repeat: 5
+    delay: 100
+- assertVisible: 'Dataset updates'
+- back
+- assertVisible: 'Units and appearance'
+- tapOn: 'Open data sources and databases'
+- assertVisible: 'Dataset updates'

@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
+import { useSettingsNavigation } from '@/hooks/useSettingsNavigation';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   View,
@@ -235,6 +236,7 @@ function DiarySection({
 
 export function DiaryScreenContent() {
   const router = useRouter();
+  const openSettings = useSettingsNavigation();
   const { isDark } = useResolvedTheme();
   const radialStrings = getAddRadialMenuStrings();
   const { height: windowHeight } = useWindowDimensions();
@@ -1730,7 +1732,7 @@ export function DiaryScreenContent() {
   function installBrandedDatabase() {
     setBarcodeScannerPopup(null);
     leaveBarcodeScanner();
-    router.push('/settings/data-sources');
+    openSettings('/settings/data-sources');
   }
 
   function renderLibraryFoodSearchRow(

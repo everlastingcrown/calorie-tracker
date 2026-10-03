@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSettingsNavigation } from '@/hooks/useSettingsNavigation';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { getSettingsDescriptions } from './settingsDescriptions';
 
@@ -59,6 +60,7 @@ const SETTINGS_SECTIONS: Array<{
 
 export function SettingsIndexScreen() {
   const { isDark } = useResolvedTheme();
+  const openSettings = useSettingsNavigation();
   const backgroundColor = isDark ? '#111827' : '#f9fafb';
   const cardColor = isDark ? '#1f2937' : '#ffffff';
   const borderColor = isDark ? '#374151' : '#e5e7eb';
@@ -79,7 +81,7 @@ export function SettingsIndexScreen() {
           {SETTINGS_SECTIONS.map((section, index) => (
             <Pressable
               key={section.title}
-              onPress={() => router.push(section.route)}
+              onPress={() => openSettings(section.route)}
               className="flex-row items-center px-4 py-4"
               style={{
                 backgroundColor: cardColor,

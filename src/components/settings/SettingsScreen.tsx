@@ -39,6 +39,7 @@ import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { FileTransport } from '@/services/backup/FileTransport';
 import type { ImportMode, MissingFoodSource } from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
+import { useSettingsNavigation } from '@/hooks/useSettingsNavigation';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { useDiaryStore } from '@/stores/diaryStore';
 import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
@@ -114,7 +115,10 @@ async function getDriveAccessToken(
   );
 }
 
-function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
+function showMissingFoodSourcesPrompt(
+  sources: MissingFoodSource[],
+  openSettings: ReturnType<typeof useSettingsNavigation>
+): void {
   if (sources.length === 0) return;
   const hasBundled = sources.some((source) => source.sourceType === 'bundled_seed');
   const hasBranded = sources.some((source) => source.sourceType === 'branded_database');
@@ -128,14 +132,14 @@ function showMissingFoodSourcesPrompt(sources: MissingFoodSource[]): void {
     actions.push({
       text: 'Restore offline foods',
       style: 'default' as const,
-      onPress: () => router.push('/settings/data-sources'),
+      onPress: () => openSettings('/settings/data-sources'),
     });
   }
   if (hasBranded) {
     actions.push({
       text: 'Install branded DB',
       style: 'default' as const,
-      onPress: () => router.push('/settings/data-sources'),
+      onPress: () => openSettings('/settings/data-sources'),
     });
   }
   Alert.alert(
@@ -209,7 +213,8 @@ function executeImport(
   rawData: ReturnType<typeof service.deserialize>,
   mode: ImportMode,
   onStart: () => void,
-  onDone: () => void
+  onDone: () => void,
+  openSettings: ReturnType<typeof useSettingsNavigation>
 ): void {
   onStart();
   try {
@@ -222,7 +227,8 @@ function executeImport(
   } catch (err) {
     if ((err as { name?: string })?.name === 'MissingFoodSourcesError') {
       showMissingFoodSourcesPrompt(
-        (err as { missingSources?: MissingFoodSource[] }).missingSources ?? []
+        (err as { missingSources?: MissingFoodSource[] }).missingSources ?? [],
+        openSettings
       );
       return;
     }
@@ -247,6 +253,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
 };
 
 export function SettingsScreen({ section }: { section: SettingsSection }) {
+  const openSettings = useSettingsNavigation();
   const { isDark, systemTheme } = useResolvedTheme();
   const googleOAuthConfig = useMemo(() => getGoogleOAuthConfig(), []);
   const isGoogleOAuthConfigured = hasGoogleOAuthConfig(googleOAuthConfig);
@@ -558,7 +565,8 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 rawData,
                 'merge',
                 () => setImporting(true),
-                () => setImporting(false)
+                () => setImporting(false),
+                openSettings
               ),
           },
           {
@@ -570,7 +578,8 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 rawData,
                 'overwrite',
                 () => setImporting(true),
-                () => setImporting(false)
+                () => setImporting(false),
+                openSettings
               ),
           },
         ]
@@ -578,7 +587,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     } catch {
       Alert.alert('Import failed', 'Unable to open file. Please try again.');
     }
-  }, []);
+  }, [openSettings]);
 
   const connectGoogleDrive = useCallback(
     async (forceReauthorization: boolean) => {
@@ -619,7 +628,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
           const status = await service.syncNow(token.accessToken);
           setDriveStatus(status);
           setDriveSignedIn(status.state !== 'signed_out');
-          showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
+          showMissingFoodSourcesPrompt(status.missingFoodSources ?? [], openSettings);
         } catch (error) {
           Alert.alert(
             forceReauthorization ? 'Google Drive reconnect failed' : 'Google sign-in failed',
@@ -632,7 +641,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       }
       await promptDriveGoogleSignIn();
     },
-    [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn]
+    [googleOAuthConfig, isGoogleOAuthConfigured, promptDriveGoogleSignIn, openSettings]
   );
 
   const handleGoogleSignIn = useCallback(async () => {
@@ -805,7 +814,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         setDriveStatus(status);
         setDriveSignedIn(status.state !== 'signed_out');
         setDriveDiffVisible(false);
-        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
+        showMissingFoodSourcesPrompt(status.missingFoodSources ?? [], openSettings);
       } catch (error) {
         setDriveStatus({
           state: 'error',
@@ -816,7 +825,13 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         setDriveSyncing(false);
       }
     },
-    [driveStatus.lastSyncedAt, googleOAuthConfig, handleGoogleSignIn, setDriveDiffVisible]
+    [
+      driveStatus.lastSyncedAt,
+      googleOAuthConfig,
+      handleGoogleSignIn,
+      setDriveDiffVisible,
+      openSettings,
+    ]
   );
 
   const handleDriveConflictResolution = useCallback(
@@ -838,12 +853,12 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         const status = await service.resolveConflict(token, choice);
         setDriveStatus(status);
         setDriveDiffVisible(false);
-        showMissingFoodSourcesPrompt(status.missingFoodSources ?? []);
+        showMissingFoodSourcesPrompt(status.missingFoodSources ?? [], openSettings);
       } finally {
         setDriveSyncing(false);
       }
     },
-    [googleOAuthConfig, handleGoogleSignIn]
+    [googleOAuthConfig, handleGoogleSignIn, openSettings]
   );
 
   const handleOneDriveSync = useCallback(
@@ -1246,7 +1261,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                 Review food source licenses and manage downloadable branded food databases.
               </Text>
               <Pressable
-                onPress={() => router.push('/settings/data-sources')}
+                onPress={() => openSettings('/settings/data-sources')}
                 className="bg-gray-900 rounded-xl py-3 px-5 items-center"
                 accessibilityRole="button"
                 accessibilityLabel="Open data sources and databases"
@@ -1746,7 +1761,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                   driveStatus.failureCode === 'authentication'
                     ? handleGoogleReconnect
                     : driveStatus.failureCode === 'missing_food_sources'
-                      ? () => router.push('/settings/data-sources')
+                      ? () => openSettings('/settings/data-sources')
                       : driveStatus.retryable
                         ? () => handleDriveSync()
                         : undefined

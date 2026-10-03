@@ -905,3 +905,63 @@ test.describe('Settings preferences', () => {
     );
   });
 });
+
+test('rapid settings taps create one history entry and work again after Back', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('tab', { name: /settings/i })
+    .first()
+    .click();
+  const sections = [
+    ['Display & food', 'display'],
+    ['Goals & targets', 'goals'],
+    ['Diary', 'diary'],
+    ['Sync & backup', 'sync'],
+    ['Integrations', 'integrations'],
+    ['Help & guides', 'help'],
+    ['About, privacy & data', 'about'],
+  ];
+  for (const [label, route] of sections) {
+    const button = page.getByRole('button', { name: `Open ${label} settings` });
+    await button.evaluate((element: HTMLElement) => {
+      for (let i = 0; i < 5; i++) element.click();
+    });
+    await expect(page).toHaveURL(new RegExp(`/settings/${route}$`));
+    await page.goBack();
+    await expect(page.getByTestId('settings-index-screen')).toBeVisible();
+    await button.click();
+    await expect(page).toHaveURL(new RegExp(`/settings/${route}$`));
+    await page.goBack();
+    await expect(page.getByTestId('settings-index-screen')).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+  await page.getByRole('button', { name: /use dark theme/i }).click();
+  const sources = page.getByRole('button', { name: /open data sources and databases/i });
+  await sources.evaluate((element: HTMLElement) => {
+    for (let i = 0; i < 5; i++) element.click();
+  });
+  await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/display$/);
+  await sources.click();
+  await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+});
+
+test('help settings links ignore rapid taps and reopen after Back', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('tab', { name: /settings/i })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Open Help & guides settings' }).click();
+  await page.getByRole('button', { name: 'Expand Goals & insights help' }).click();
+  const link = page.getByRole('link', { name: 'Open target settings' });
+  await link.evaluate((element: HTMLElement) => {
+    for (let i = 0; i < 5; i++) element.click();
+  });
+  await expect(page).toHaveURL(/\/settings\/goals$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/help$/);
+  await link.click();
+  await expect(page).toHaveURL(/\/settings\/goals$/);
+});
