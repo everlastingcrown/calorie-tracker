@@ -532,7 +532,7 @@ describe('calorie target utilities', () => {
             goal: 'gain',
             rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumGainRateKgPerWeek,
           })
-        ).toEqual({ result: null, error: 'target_above_maximum' });
+        ).toEqual({ result: null, error: 'target_above_maximum', rejectedCalories: 14389 });
       } finally {
         ACTIVITY_MULTIPLIERS.very_active = originalMultiplier;
       }
@@ -549,7 +549,7 @@ describe('calorie target utilities', () => {
           goal: 'lose',
           rateKgPerWeek: CALORIE_TARGET_GUARDRAILS.maximumLossRateKgPerWeek,
         })
-      ).toEqual({ result: null, error: 'target_below_minimum' });
+      ).toEqual({ result: null, error: 'target_below_minimum', rejectedCalories: -4 });
     });
 
     describe('audited edge-case matrix', () => {

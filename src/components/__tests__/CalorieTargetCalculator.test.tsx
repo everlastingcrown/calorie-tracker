@@ -208,7 +208,7 @@ describe('CalorieTargetCalculator', () => {
     expect(mockResult).toBeNull();
     expect(alert).toHaveBeenCalledWith(
       'Unable to calculate a safe estimate',
-      expect.stringContaining('below 4184 kJ/day')
+      expect.stringContaining('Adjusted target: 25 kJ/day. Safe range: 4184 kJ to 41840 kJ/day.')
     );
   });
 
