@@ -17,13 +17,13 @@ describe('iOS App Store listing package', () => {
     const notes = readListing('review-notes.txt');
 
     for (const requiredDetail of [
-      'no account or login',
+      'No account, sign-in or demo credentials',
       'Active Energy Burned',
       'Basal Energy Burned',
-      'Deny or cancel',
-      'manual barcode entry',
+      'deny/cancel',
+      'enter the digits in Barcode number',
       'optional',
-      'iOS v1 does not use iCloud',
+      'Export data as JSON or Import from JSON backup',
     ]) {
       expect(notes).toContain(requiredDetail);
     }
