@@ -34,6 +34,20 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Activity level dropdown'
 - assertVisible: 'Calculator activity None'
 - tapOn: 'Calculator activity None'
+- tapOn: 'Daily calorie target input (kcal)'
+- eraseText
+- inputText: '1200'
+- hideKeyboard
+- tapOn: 'Goals dropdown'
+- tapOn: 'Calculator goal Lose weight'
+- tapOn: 'Calculator weekly rate input'
+- eraseText
+- inputText: '0.5'
+- hideKeyboard
+- assertVisible: 'Adjusted target: 650 kcal/day. Safe range: 1000 kcal to 10000 kcal/day.*'
+- tapOn: 'Goals dropdown'
+- tapOn: 'Calculator goal None / maintain weight'
+- assertNotVisible: 'Adjusted target: 650 kcal/day.*'
 - tapOn: 'Open target calorie calculator'
 - scrollUntilVisible:
     element: 'Calculator age input'

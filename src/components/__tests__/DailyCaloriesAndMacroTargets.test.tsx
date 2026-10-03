@@ -103,6 +103,8 @@ interface TestProps {
   baseTargetOnly?: boolean;
   saveInputsOnly?: boolean;
   visible?: boolean;
+  calorieValidationMessage?: string | null;
+  saveDisabled?: boolean;
   finalCalories?: string | null;
   finalMacros?: { protein: number | null; carbs: number | null; fat: number | null } | null;
 }
@@ -164,6 +166,39 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     expect(target).toMatchObject({ calories: 2000, baseCalories: 2000, proteinG: 120 });
     expect(onSaved).toHaveBeenCalledWith(target);
   });
+
+  it.each([
+    { base: '1200', activity: 'none', goal: 'lose', rate: '0.5', rejected: 650 },
+    { base: '6000', activity: 'very_active', goal: 'maintain', rate: '', rejected: 11400 },
+  ])(
+    'shows rejected adjusted calories and blocks saving ($rejected kcal)',
+    ({ base, activity, goal, rate, rejected }) => {
+      const originalCalories = mockEditor.calories;
+      mockEditor.calories = base;
+      try {
+        const surface = findComponent(renderSurface(), UnifiedTargetCalculator);
+        surface?.props.onDraftChange?.({
+          ...mockDraft,
+          activity,
+          goal,
+          metric: { ...mockDraft.metric, weeklyRate: rate },
+        });
+        const invalid = findComponent(renderSurface(), UnifiedTargetCalculator);
+        expect(invalid?.props.calorieValidationMessage).toBe(
+          `Adjusted target: ${rejected} kcal/day. Safe range: 1000 kcal to 10000 kcal/day. Adjust your daily calorie target, activity level, or goal.`
+        );
+        expect(invalid?.props.saveDisabled).toBe(true);
+        invalid?.props.onSave?.();
+        expect(mockSave).not.toHaveBeenCalled();
+        invalid?.props.onDraftChange?.(mockDraft);
+        const valid = findComponent(renderSurface(), UnifiedTargetCalculator);
+        expect(valid?.props.calorieValidationMessage).toBeNull();
+        expect(valid?.props.saveDisabled).toBe(false);
+      } finally {
+        mockEditor.calories = originalCalories;
+      }
+    }
+  );
 
   it('saves BMR inputs without changing the daily target, then applies calories explicitly', () => {
     const surface = findComponent(renderSurface(), UnifiedTargetCalculator);

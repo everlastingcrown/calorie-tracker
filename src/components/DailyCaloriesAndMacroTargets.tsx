@@ -227,9 +227,12 @@ export function DailyCaloriesAndMacroTargets({
     (editor.approach === 'percentage' && !isMacroPercentageSplitValid(editor.percentages)
       ? 'Macro percentages must each be greater than 0 and total 100%.'
       : null);
+  const safeTargetRange = `${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}`;
   const targetValidationMessage = targetIsValid
     ? null
-    : `Enter a daily calorie target from ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}.`;
+    : editor.calories.trim() !== '' && Number.isFinite(parsedTargetCalories)
+      ? `Adjusted target: ${formatEnergy(parsedTargetCalories, preferences.units)}/day. Safe range: ${safeTargetRange}/day. Adjust your daily calorie target, activity level, or goal.`
+      : `Enter a daily calorie target from ${safeTargetRange}.`;
 
   useEffect(() => {
     if (!onboarding) loadCurrentTarget(localDateString());

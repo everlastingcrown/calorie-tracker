@@ -288,11 +288,9 @@ export function CalorieTargetCalculator({
                 ? `Enter ${measurementCopy.anthropometricRange}, or ask a qualified healthcare professional for guidance.`
                 : calculation.error === 'weight_loss_below_healthy_bmi'
                   ? 'A weight-loss target is not shown when BMI is below 18.5. Ask a qualified healthcare professional for individualized guidance.'
-                  : calculation.error === 'target_below_minimum'
-                    ? `These inputs produce an estimate below ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)}/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
-                    : calculation.error === 'target_above_maximum'
-                      ? `These inputs produce an estimate above ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}/day, so no target will be shown. Ask a qualified healthcare professional for guidance.`
-                      : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
+                  : calculation.rejectedCalories !== undefined
+                    ? `Adjusted target: ${formatEnergy(calculation.rejectedCalories, preferences.units)}/day. Safe range: ${formatEnergy(CALORIE_TARGET_GUARDRAILS.minimumTargetCalories, preferences.units)} to ${formatEnergy(CALORIE_TARGET_GUARDRAILS.maximumTargetCalories, preferences.units)}/day. Check your inputs, activity level, or goal, or ask a qualified healthcare professional for guidance.`
+                    : 'These inputs cannot produce a reliable estimate. Check the values or ask a qualified healthcare professional for guidance.';
         Alert.alert('Unable to calculate a safe estimate', message);
         clearResult();
         return;

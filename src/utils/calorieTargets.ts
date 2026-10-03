@@ -259,7 +259,7 @@ export type TargetCalculatorError =
 
 export type SafeTargetCalculatorResult =
   | { result: TargetCalculatorResult; error: null }
-  | { result: null; error: TargetCalculatorError };
+  | { result: null; error: TargetCalculatorError; rejectedCalories?: number };
 
 export const ACTIVITY_MULTIPLIERS: Record<TargetCalculatorActivity, number> = {
   none: 1,
@@ -467,10 +467,10 @@ export function calculateSafeGoalTargetCalories(
     result.tdee <= 0 ||
     result.targetCalories < CALORIE_TARGET_GUARDRAILS.minimumTargetCalories
   ) {
-    return { result: null, error: 'target_below_minimum' };
+    return { result: null, error: 'target_below_minimum', rejectedCalories: result.targetCalories };
   }
   if (result.targetCalories > CALORIE_TARGET_GUARDRAILS.maximumTargetCalories) {
-    return { result: null, error: 'target_above_maximum' };
+    return { result: null, error: 'target_above_maximum', rejectedCalories: result.targetCalories };
   }
 
   return { result, error: null };

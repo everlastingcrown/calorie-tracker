@@ -39,6 +39,49 @@ test.describe('Calorie targets', () => {
     });
   }
 
+  for (const theme of ['Light', 'Dark']) {
+    test(`explains unsafe adjusted calories and recovers in ${theme.toLowerCase()} theme`, async ({
+      page,
+    }) => {
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+      await page.goto('/settings/goals');
+      const target = page.getByRole('textbox', { name: /daily calorie target input/i });
+      const error = page.getByTestId('calorie-target-validation-error');
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await target.fill('1200');
+      await page.getByRole('button', { name: 'Goals dropdown' }).click();
+      await page.getByRole('button', { name: 'Calculator goal Lose weight' }).click();
+      await page.getByRole('textbox', { name: 'Calculator weekly rate input' }).fill('0.5');
+      await expect(error).toContainText(
+        'Adjusted target: 650 kcal/day. Safe range: 1000 kcal to 10000 kcal/day.'
+      );
+      await expect(target).toHaveValue('1200');
+      await expect(save).toBeDisabled();
+      await page.getByRole('button', { name: 'Goals dropdown' }).click();
+      await page.getByRole('button', { name: 'Calculator goal None / maintain weight' }).click();
+      await expect(error).toHaveCount(0);
+      await expect(save).toBeEnabled();
+      await target.fill('6000');
+      await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+      await page
+        .getByRole('button', { name: 'Calculator activity Very active', exact: true })
+        .click();
+      await expect(error).toContainText(
+        'Adjusted target: 11400 kcal/day. Safe range: 1000 kcal to 10000 kcal/day.'
+      );
+      await expect(target).toHaveValue('6000');
+      await expect(save).toBeDisabled();
+      await page.getByRole('button', { name: 'Activity level dropdown' }).click();
+      await page.getByRole('button', { name: 'Calculator activity None' }).click();
+      await expect(error).toHaveCount(0);
+      await expect(save).toBeEnabled();
+      await save.click();
+      await page.reload();
+      await expect(target).toHaveValue('6000');
+    });
+  }
+
   test('starts with 2000 kcal, Grams and Standard, and saves without manual input', async ({
     page,
   }) => {
