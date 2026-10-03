@@ -25,7 +25,7 @@ import {
   useWindowDimensions,
   type ViewProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { getAddRadialMenuStrings } from '@/i18n/addRadialMenu';
 import { useBurnStore } from '@/stores/burnStore';
@@ -4624,234 +4624,241 @@ export function DiaryScreenContent() {
         onShow={handleBarcodeScannerShown}
         onRequestClose={barcodeScannerPopup ? dismissBarcodeScannerPopup : closeBarcodeScanner}
       >
-        <SafeAreaView
-          className="flex-1 bg-gray-50 dark:bg-gray-950"
-          testID="barcode-scanner-screen"
-        >
-          <View className="flex-row items-center px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-            <View className="flex-1 mr-3">
-              <Text className="text-gray-900 dark:text-white text-lg font-bold">Scan barcode</Text>
-              <Text className="text-gray-600 dark:text-gray-400 text-xs">
-                Find packaged foods by product code
-              </Text>
+        {/* Native modals need a provider in their own view hierarchy to measure insets. */}
+        <SafeAreaProvider>
+          <SafeAreaView
+            className="flex-1 bg-gray-50 dark:bg-gray-950"
+            testID="barcode-scanner-screen"
+          >
+            <View className="flex-row items-center px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+              <View className="flex-1 mr-3">
+                <Text className="text-gray-900 dark:text-white text-lg font-bold">
+                  Scan barcode
+                </Text>
+                <Text className="text-gray-600 dark:text-gray-400 text-xs">
+                  Find packaged foods by product code
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={closeBarcodeScanner}
+                className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-800 items-center justify-center"
+                accessibilityLabel="Close barcode scanner"
+                accessibilityRole="button"
+              >
+                <Text className="text-gray-700 dark:text-gray-200 text-lg">{'✕'}</Text>
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={closeBarcodeScanner}
-              className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-800 items-center justify-center"
-              accessibilityLabel="Close barcode scanner"
-              accessibilityRole="button"
-            >
-              <Text className="text-gray-700 dark:text-gray-200 text-lg">{'✕'}</Text>
-            </TouchableOpacity>
-          </View>
 
-          <View className="flex-1 px-4 py-5">
-            {Platform.OS !== 'web' && cameraPermission?.granted && !barcodeScannerError ? (
-              <View className="rounded-2xl overflow-hidden bg-gray-200 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 mb-4">
-                <CameraView
-                  ref={barcodeCameraRef}
-                  style={{ height: 340 }}
-                  facing="back"
-                  active={showBarcodeScanner && !barcodePhotoPickerActive}
-                  animateShutter={false}
-                  barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
-                  onBarcodeScanned={barcodeScannerPopup ? undefined : handleBarcodeScanned}
-                  onCameraReady={() => setBarcodeCameraReady(true)}
-                  onMountError={() => {
-                    setBarcodeCameraReady(false);
-                    setBarcodeScannerError(CAMERA_UNAVAILABLE_MESSAGE);
-                    setBarcodeScannerPopup(
-                      barcodeScanFailure(
-                        'The camera could not start. Try again or enter the barcode number manually.'
-                      )
-                    );
-                  }}
-                />
-                <View
-                  pointerEvents="none"
-                  className="absolute inset-x-5 top-5 bottom-5 items-center justify-between"
-                >
-                  <View className="rounded-full bg-gray-50/90 dark:bg-gray-900/90 px-4 py-2">
-                    <Text className="text-gray-900 dark:text-white text-sm font-semibold text-center">
-                      Point at a barcode — scanning is automatic
+            <View className="flex-1 px-4 py-5">
+              {Platform.OS !== 'web' && cameraPermission?.granted && !barcodeScannerError ? (
+                <View className="rounded-2xl overflow-hidden bg-gray-200 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 mb-4">
+                  <CameraView
+                    ref={barcodeCameraRef}
+                    style={{ height: 340 }}
+                    facing="back"
+                    active={showBarcodeScanner && !barcodePhotoPickerActive}
+                    animateShutter={false}
+                    barcodeScannerSettings={{ barcodeTypes: [...BARCODE_SCANNER_TYPES] }}
+                    onBarcodeScanned={barcodeScannerPopup ? undefined : handleBarcodeScanned}
+                    onCameraReady={() => setBarcodeCameraReady(true)}
+                    onMountError={() => {
+                      setBarcodeCameraReady(false);
+                      setBarcodeScannerError(CAMERA_UNAVAILABLE_MESSAGE);
+                      setBarcodeScannerPopup(
+                        barcodeScanFailure(
+                          'The camera could not start. Try again or enter the barcode number manually.'
+                        )
+                      );
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    className="absolute inset-x-5 top-5 bottom-5 items-center justify-between"
+                  >
+                    <View className="rounded-full bg-gray-50/90 dark:bg-gray-900/90 px-4 py-2">
+                      <Text className="text-gray-900 dark:text-white text-sm font-semibold text-center">
+                        Point at a barcode — scanning is automatic
+                      </Text>
+                    </View>
+                    <View className="h-32 w-full rounded-2xl border-2 border-emerald-600 dark:border-emerald-400" />
+                    <Text className="text-gray-800 dark:text-gray-200 text-xs text-center bg-gray-50/90 dark:bg-gray-900/90 rounded-full px-3 py-1.5">
+                      Keep the code inside the guide
                     </Text>
                   </View>
-                  <View className="h-32 w-full rounded-2xl border-2 border-emerald-600 dark:border-emerald-400" />
-                  <Text className="text-gray-800 dark:text-gray-200 text-xs text-center bg-gray-50/90 dark:bg-gray-900/90 rounded-full px-3 py-1.5">
-                    Keep the code inside the guide
+                </View>
+              ) : (
+                <View className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 px-4 py-8 items-center mb-4">
+                  <Text className="text-gray-700 dark:text-gray-300 text-sm text-center">
+                    {barcodeScannerError ?? CAMERA_PERMISSION_REQUIRED_MESSAGE}
                   </Text>
                 </View>
-              </View>
-            ) : (
-              <View className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 px-4 py-8 items-center mb-4">
-                <Text className="text-gray-700 dark:text-gray-300 text-sm text-center">
-                  {barcodeScannerError ?? CAMERA_PERMISSION_REQUIRED_MESSAGE}
-                </Text>
-              </View>
-            )}
+              )}
 
-            {Platform.OS !== 'web' && (
-              <View className="flex-row mb-4">
-                <TouchableOpacity
-                  onPress={handleTakeBarcodePhoto}
-                  disabled={barcodePhotoDisabled}
-                  className={`flex-1 rounded-xl py-3.5 mr-2 flex-row items-center justify-center ${
-                    barcodePhotoDisabled
-                      ? 'bg-gray-200 dark:bg-gray-800'
-                      : 'bg-emerald-600 dark:bg-emerald-500'
-                  }`}
-                  accessibilityRole="button"
-                  accessibilityLabel="Take photo and scan barcode"
-                >
-                  {barcodeImageLoading && !barcodePhotoPickerActive ? (
-                    <ActivityIndicator size="small" color={barcodePhotoIconColor} />
-                  ) : (
-                    <Ionicons name="camera-outline" size={20} color={barcodePhotoIconColor} />
-                  )}
-                  <Text
-                    className={`font-bold ml-2 ${barcodePhotoDisabled ? 'text-gray-700 dark:text-white' : 'text-white'}`}
+              {Platform.OS !== 'web' && (
+                <View className="flex-row mb-4">
+                  <TouchableOpacity
+                    onPress={handleTakeBarcodePhoto}
+                    disabled={barcodePhotoDisabled}
+                    className={`flex-1 rounded-xl py-3.5 mr-2 flex-row items-center justify-center ${
+                      barcodePhotoDisabled
+                        ? 'bg-gray-200 dark:bg-gray-800'
+                        : 'bg-emerald-600 dark:bg-emerald-500'
+                    }`}
+                    accessibilityRole="button"
+                    accessibilityLabel="Take photo and scan barcode"
                   >
-                    {barcodeImageLoading && !barcodePhotoPickerActive ? 'Scanning…' : 'Take Photo'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handlePickBarcodeImage}
-                  disabled={barcodeImageLoading || barcodeLookupLoading}
-                  className="flex-1 border border-gray-300 dark:border-gray-700 rounded-xl py-3.5 ml-2 flex-row items-center justify-center"
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose barcode image"
-                >
-                  {barcodePhotoPickerActive ? (
-                    <ActivityIndicator size="small" color={isDark ? '#d1d5db' : '#374151'} />
-                  ) : (
-                    <Ionicons
-                      name="images-outline"
-                      size={19}
-                      color={isDark ? '#d1d5db' : '#374151'}
-                    />
-                  )}
-                  <Text className="text-gray-700 dark:text-gray-200 font-semibold ml-2">
-                    {barcodePhotoPickerActive ? 'Scanning…' : 'Photos'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {barcodeLookupLoading && (
-              <View className="py-3 items-center">
-                <ActivityIndicator size="small" color={isDark ? '#34d399' : '#059669'} />
-                <Text className="text-gray-600 dark:text-gray-400 text-sm mt-2">
-                  Searching product barcode…
-                </Text>
-              </View>
-            )}
-
-            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Barcode number
-            </Text>
-            <TextInput
-              className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 rounded-xl px-4 py-3 text-gray-900 dark:text-white mb-3"
-              placeholder="e.g. 737628064502"
-              placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
-              value={manualBarcodeInput}
-              onChangeText={(value) => {
-                setManualBarcodeInput(value);
-                setBarcodeScannerPopup(null);
-                setBarcodeScanned(false);
-              }}
-              keyboardType="numeric"
-              returnKeyType="search"
-              onSubmitEditing={() => lookupBarcode(manualBarcodeInput)}
-              accessibilityLabel="Manual barcode number"
-            />
-
-            <TouchableOpacity
-              onPress={() => lookupBarcode(manualBarcodeInput)}
-              disabled={barcodeLookupLoading}
-              className={`rounded-xl py-4 items-center ${
-                barcodeLookupLoading
-                  ? 'bg-gray-200 dark:bg-gray-800'
-                  : 'bg-emerald-600 dark:bg-emerald-500'
-              }`}
-              accessibilityRole="button"
-              accessibilityLabel="Search scanned barcode"
-            >
-              <Text
-                className={`font-bold text-base ${barcodeLookupLoading ? 'text-gray-700 dark:text-gray-200' : 'text-white'}`}
-              >
-                Search barcode
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {barcodeScannerPopup && (
-            <Pressable
-              className="absolute inset-0 justify-center bg-gray-900/50 dark:bg-black/70 px-5"
-              onPress={dismissBarcodeScannerPopup}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss barcode error"
-              testID="barcode-error-backdrop"
-            >
-              <Pressable
-                className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-5"
-                onPress={(event) => event.stopPropagation()}
-                accessibilityViewIsModal
-                accessibilityLiveRegion="assertive"
-                testID="barcode-error-popup"
-              >
-                <View className="mb-3 flex-row items-start">
-                  <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950">
-                    <Ionicons
-                      name="warning-outline"
-                      size={23}
-                      color={isDark ? '#fbbf24' : '#b45309'}
-                    />
-                  </View>
-                  <View className="flex-1">
+                    {barcodeImageLoading && !barcodePhotoPickerActive ? (
+                      <ActivityIndicator size="small" color={barcodePhotoIconColor} />
+                    ) : (
+                      <Ionicons name="camera-outline" size={20} color={barcodePhotoIconColor} />
+                    )}
                     <Text
-                      className="text-xl font-bold text-gray-900 dark:text-white"
-                      accessibilityRole="header"
+                      className={`font-bold ml-2 ${barcodePhotoDisabled ? 'text-gray-700 dark:text-white' : 'text-white'}`}
                     >
-                      {barcodeScannerPopup.title}
+                      {barcodeImageLoading && !barcodePhotoPickerActive
+                        ? 'Scanning…'
+                        : 'Take Photo'}
                     </Text>
-                    <Text className="mt-2 text-sm leading-5 text-gray-700 dark:text-gray-300">
-                      {barcodeScannerPopup.message}
-                    </Text>
-                  </View>
-                </View>
+                  </TouchableOpacity>
 
-                {barcodeScannerPopup.kind === 'no_database' ? (
                   <TouchableOpacity
-                    onPress={installBrandedDatabase}
-                    className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
+                    onPress={handlePickBarcodeImage}
+                    disabled={barcodeImageLoading || barcodeLookupLoading}
+                    className="flex-1 border border-gray-300 dark:border-gray-700 rounded-xl py-3.5 ml-2 flex-row items-center justify-center"
                     accessibilityRole="button"
-                    accessibilityLabel="Install branded database"
+                    accessibilityLabel="Choose barcode image"
                   >
-                    <Text className="font-bold text-white">Install database</Text>
+                    {barcodePhotoPickerActive ? (
+                      <ActivityIndicator size="small" color={isDark ? '#d1d5db' : '#374151'} />
+                    ) : (
+                      <Ionicons
+                        name="images-outline"
+                        size={19}
+                        color={isDark ? '#d1d5db' : '#374151'}
+                      />
+                    )}
+                    <Text className="text-gray-700 dark:text-gray-200 font-semibold ml-2">
+                      {barcodePhotoPickerActive ? 'Scanning…' : 'Photos'}
+                    </Text>
                   </TouchableOpacity>
-                ) : barcodeScannerPopup.kind === 'not_found' ? (
-                  <TouchableOpacity
-                    onPress={searchManuallyAfterBarcodeFailure}
-                    className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
-                    accessibilityRole="button"
-                    accessibilityLabel="Search foods manually"
-                  >
-                    <Text className="font-bold text-white">Search manually</Text>
-                  </TouchableOpacity>
-                ) : null}
-                <TouchableOpacity
-                  onPress={dismissBarcodeScannerPopup}
-                  className="mt-3 items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
-                  accessibilityRole="button"
-                  accessibilityLabel="Close barcode error"
+                </View>
+              )}
+
+              {barcodeLookupLoading && (
+                <View className="py-3 items-center">
+                  <ActivityIndicator size="small" color={isDark ? '#34d399' : '#059669'} />
+                  <Text className="text-gray-600 dark:text-gray-400 text-sm mt-2">
+                    Searching product barcode…
+                  </Text>
+                </View>
+              )}
+
+              <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Barcode number
+              </Text>
+              <TextInput
+                className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 rounded-xl px-4 py-3 text-gray-900 dark:text-white mb-3"
+                placeholder="e.g. 737628064502"
+                placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
+                value={manualBarcodeInput}
+                onChangeText={(value) => {
+                  setManualBarcodeInput(value);
+                  setBarcodeScannerPopup(null);
+                  setBarcodeScanned(false);
+                }}
+                keyboardType="numeric"
+                returnKeyType="search"
+                onSubmitEditing={() => lookupBarcode(manualBarcodeInput)}
+                accessibilityLabel="Manual barcode number"
+              />
+
+              <TouchableOpacity
+                onPress={() => lookupBarcode(manualBarcodeInput)}
+                disabled={barcodeLookupLoading}
+                className={`rounded-xl py-4 items-center ${
+                  barcodeLookupLoading
+                    ? 'bg-gray-200 dark:bg-gray-800'
+                    : 'bg-emerald-600 dark:bg-emerald-500'
+                }`}
+                accessibilityRole="button"
+                accessibilityLabel="Search scanned barcode"
+              >
+                <Text
+                  className={`font-bold text-base ${barcodeLookupLoading ? 'text-gray-700 dark:text-gray-200' : 'text-white'}`}
                 >
-                  <Text className="font-semibold text-gray-700 dark:text-gray-200">Close</Text>
-                </TouchableOpacity>
+                  Search barcode
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {barcodeScannerPopup && (
+              <Pressable
+                className="absolute inset-0 justify-center bg-gray-900/50 dark:bg-black/70 px-5"
+                onPress={dismissBarcodeScannerPopup}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss barcode error"
+                testID="barcode-error-backdrop"
+              >
+                <Pressable
+                  className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-5"
+                  onPress={(event) => event.stopPropagation()}
+                  accessibilityViewIsModal
+                  accessibilityLiveRegion="assertive"
+                  testID="barcode-error-popup"
+                >
+                  <View className="mb-3 flex-row items-start">
+                    <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950">
+                      <Ionicons
+                        name="warning-outline"
+                        size={23}
+                        color={isDark ? '#fbbf24' : '#b45309'}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Text
+                        className="text-xl font-bold text-gray-900 dark:text-white"
+                        accessibilityRole="header"
+                      >
+                        {barcodeScannerPopup.title}
+                      </Text>
+                      <Text className="mt-2 text-sm leading-5 text-gray-700 dark:text-gray-300">
+                        {barcodeScannerPopup.message}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {barcodeScannerPopup.kind === 'no_database' ? (
+                    <TouchableOpacity
+                      onPress={installBrandedDatabase}
+                      className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Install branded database"
+                    >
+                      <Text className="font-bold text-white">Install database</Text>
+                    </TouchableOpacity>
+                  ) : barcodeScannerPopup.kind === 'not_found' ? (
+                    <TouchableOpacity
+                      onPress={searchManuallyAfterBarcodeFailure}
+                      className="mt-2 items-center rounded-xl bg-emerald-600 dark:bg-emerald-500 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel="Search foods manually"
+                    >
+                      <Text className="font-bold text-white">Search manually</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={dismissBarcodeScannerPopup}
+                    className="mt-3 items-center rounded-xl border border-gray-300 dark:border-gray-700 py-3.5"
+                    accessibilityRole="button"
+                    accessibilityLabel="Close barcode error"
+                  >
+                    <Text className="font-semibold text-gray-700 dark:text-gray-200">Close</Text>
+                  </TouchableOpacity>
+                </Pressable>
               </Pressable>
-            </Pressable>
-          )}
-        </SafeAreaView>
+            )}
+          </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
 
       {/* Edit entry modal */}

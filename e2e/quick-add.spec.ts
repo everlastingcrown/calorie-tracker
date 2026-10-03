@@ -124,6 +124,8 @@ test.describe('Quick Add Calories', () => {
     await openScanFromRadial(page);
     await expect(page.getByText('Scan barcode')).toBeVisible();
     await expect(page.getByText('Camera barcode scanning is not supported on web')).toBeVisible();
+    await page.getByRole('button', { name: 'Close barcode scanner' }).click();
+    await expect(page.getByTestId('barcode-scanner-screen')).toHaveCount(0);
   });
 
   test('rethemes barcode scanner after the system theme changes', async ({ page }) => {
