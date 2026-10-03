@@ -77,10 +77,10 @@ the command is shut down on exit unless `--keep-simulator-running` is supplied. 
 override is cleared on exit; light appearance remains selected.
 
 Follow the terminal prompts to set English, portrait orientation and Brisbane time zone, finish
-onboarding without health connection or optional database installation, and download the two
-fictional JSON backups in Simulator Safari. The script serves only those files over a temporary
-loopback HTTP server. Choose Safari Downloads **On My iPhone** and find them in Files → On My iPhone
-→ Downloads. Import the main backup with **Overwrite all data**, then the branded backup with
+onboarding without health connection or optional database installation. The script uploads the two
+fictional JSON backups directly into the simulator's Files shared local storage. In the app's import
+file picker, choose Browse → On My iPhone → Calorie Tracker Screenshots.
+Import the main backup with **Overwrite all data**, then the branded backup with
 **Add missing only** in Settings → Sync & backup. This replaces existing app data, so use a dedicated
 screenshot simulator. Use a fresh app installation if Apple Health consent was already recorded;
 importing a backup does not reset device-only permission consent. The fixtures contain seven days ending on the current Brisbane date and

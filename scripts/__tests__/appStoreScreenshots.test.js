@@ -14,7 +14,7 @@ const {
 const {
   parseArgs,
   selectSimulator,
-  serveFixtures,
+  uploadFixtures,
   captureSession,
   validateEnvironment,
   capture,
@@ -114,37 +114,51 @@ it('imports seven days of manual exercise without provider claims', () => {
   ).toBe(3);
 });
 
-it('serves only the fictional JSON downloads with attachment headers', async () => {
-  let handler;
-  const server = {
-    once: jest.fn(),
-    listen: jest.fn((_port, _host, ready) => ready()),
-    address: () => ({ port: 12345 }),
-  };
-  const createServer = (callback) => {
-    handler = callback;
-    return server;
-  };
-  const result = await serveFixtures({ [DEMO_FILENAME]: '{"version":8}' }, createServer);
-  expect(result.baseUrl).toBe('http://127.0.0.1:12345');
-  expect(server.listen).toHaveBeenCalledWith(0, '127.0.0.1', expect.any(Function));
-  const response = () => {
-    const res = { writeHead: jest.fn(), end: jest.fn() };
-    res.writeHead.mockReturnValue(res);
-    return res;
-  };
-  const download = response();
-  handler({ method: 'GET', url: `/${DEMO_FILENAME}` }, download);
-  expect(download.writeHead).toHaveBeenCalledWith(
-    200,
-    expect.objectContaining({ 'Content-Disposition': `attachment; filename="${DEMO_FILENAME}"` })
+it('uploads both backups into Files shared storage without changing existing files', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'simulator-files-'));
+  const container = path.join(root, 'Shared AppGroup');
+  const directory = path.join(container, 'File Provider Storage', 'Calorie Tracker Screenshots');
+  const simctl = jest.fn(
+    async () =>
+      `group.other.provider\t/other/container\ngroup.com.apple.FileProvider.LocalStorage\t${container}\n`
   );
-  expect(download.end).toHaveBeenCalledWith('{"version":8}');
-  for (const url of ['/package.json', '/../package.json', '/toString']) {
-    const denied = response();
-    handler({ method: 'GET', url }, denied);
-    expect(denied.writeHead).toHaveBeenCalledWith(404);
+  const fixtures = {
+    [DEMO_FILENAME]: JSON.stringify(createIosFixture('2026-10-02')),
+    'branded-demo.json': JSON.stringify(createBrandedFixture('2026-10-02')),
+  };
+  try {
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, 'existing.json'), 'preserve');
+    await fs.writeFile(path.join(directory, DEMO_FILENAME), 'old fixture');
+    expect(await uploadFixtures(simctl, device.udid, fixtures)).toBe(directory);
+    expect(simctl).toHaveBeenCalledTimes(1);
+    expect(simctl).toHaveBeenCalledWith([
+      'get_app_container',
+      device.udid,
+      'com.apple.DocumentsApp',
+      'groups',
+    ]);
+    for (const [filename, contents] of Object.entries(fixtures)) {
+      expect(await fs.readFile(path.join(directory, filename), 'utf8')).toBe(contents);
+    }
+    expect(await fs.readFile(path.join(directory, 'existing.json'), 'utf8')).toBe('preserve');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+it.each([
+  '',
+  'group.other.provider\t/other/container',
+  'group.com.apple.FileProvider.LocalStorage\trelative/path',
+])('rejects missing or invalid Files storage: %s', async (groups) => {
+  await expect(
+    uploadFixtures(
+      jest.fn(async () => groups),
+      device.udid,
+      {}
+    )
+  ).rejects.toThrow('Cannot locate the Files app local storage container');
 });
 
 describe.each([

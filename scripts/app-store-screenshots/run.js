@@ -2,7 +2,6 @@
 /* global __dirname */
 const { execFile } = require('node:child_process');
 const fs = require('node:fs/promises');
-const http = require('node:http');
 const path = require('node:path');
 const readline = require('node:readline/promises');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -64,26 +63,22 @@ function selectSimulator(list, selector) {
   return candidates[0];
 }
 
-// Serve only the two fictional backups; no directory browsing or other project files.
-async function serveFixtures(fixtures, createServer = http.createServer) {
-  const server = createServer((request, response) => {
-    const filename = request.url?.slice(1);
-    if (request.method !== 'GET' || !Object.hasOwn(fixtures, filename)) {
-      response.writeHead(404).end();
-      return;
-    }
-    response.writeHead(200, {
-      'Content-Type': 'application/json',
-      'Content-Disposition': `attachment; filename="${filename}"`,
-      'Cache-Control': 'no-store',
-    });
-    response.end(fixtures[filename]);
-  });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
+// Files exposes this shared provider storage as Browse > On My iPhone.
+async function uploadFixtures(simctl, udid, fixtures) {
+  const groups = await simctl(['get_app_container', udid, 'com.apple.DocumentsApp', 'groups']);
+  const container = groups
+    .split('\n')
+    .map((line) => line.trim().match(/^group\.com\.apple\.FileProvider\.LocalStorage\s+(.+)$/))
+    .find(Boolean)?.[1];
+  if (!container || !path.isAbsolute(container)) {
+    throw new Error('Cannot locate the Files app local storage container in this simulator.');
+  }
+  const directory = path.join(container, 'File Provider Storage', 'Calorie Tracker Screenshots');
+  await fs.mkdir(directory, { recursive: true });
+  for (const [filename, contents] of Object.entries(fixtures)) {
+    await fs.writeFile(path.join(directory, filename), contents);
+  }
+  return directory;
 }
 
 async function capture(simctl, udid, file, expected) {
@@ -185,7 +180,6 @@ async function main() {
   };
   let device;
   let started = false;
-  let fixtureServer;
   let statusOverridden = false;
   try {
     device = selectSimulator(
@@ -241,22 +235,16 @@ async function main() {
     };
     for (const [filename, contents] of Object.entries(fixtures))
       await fs.writeFile(path.join(outputRoot, filename), contents);
-    fixtureServer = await serveFixtures(fixtures);
+    const fixtureDirectory = await uploadFixtures(simctl, device.udid, fixtures);
+    await log(`Demo backups uploaded to ${fixtureDirectory}`);
     await step(
       'Prepare Simulator',
-      `Use English, portrait orientation, and the Brisbane time zone in Simulator Settings. The status-bar time override does not change the actual date (${demoDate}). In Safari settings, choose Downloads > On My iPhone to keep fictional files local. Finish onboarding in Calorie Tracker, skip the optional database download and health connection. Existing data will be replaced when you import the demo backup.`
+      `Use English, portrait orientation, and the Brisbane time zone in Simulator Settings. The status-bar time override does not change the actual date (${demoDate}). Finish onboarding in Calorie Tracker, skip the optional database download and health connection. Existing data will be replaced when you import the demo backup.`
     );
-    for (const filename of Object.keys(fixtures)) {
-      await simctl(['openurl', device.udid, `${fixtureServer.baseUrl}/${filename}`]);
-      await step(
-        'Download demo backup',
-        `In Safari, download ${filename}. Find it in Files > On My iPhone > Downloads. Keep it available for the app import.`
-      );
-    }
     await simctl(['launch', device.udid, appId]);
     await step(
       'Import fictional data',
-      `In Settings > Sync & backup import ${DEMO_FILENAME} with Overwrite all data, then ${BRANDED_DEMO_FILENAME} with Add missing only. Select Light theme. Check Diary date ${demoDate}. For dark-theme QA, select Settings > Theme > Dark, review Diary and a serving sheet, then return to Light before capturing.`
+      `In Settings > Sync & backup, choose Import from JSON backup. In the file picker, browse to On My iPhone > Calorie Tracker Screenshots and import ${DEMO_FILENAME} with Overwrite all data, then ${BRANDED_DEMO_FILENAME} with Add missing only. Select Light theme. Check Diary date ${demoDate}. For dark-theme QA, select Settings > Theme > Dark, review Diary and a serving sheet, then return to Light before capturing.`
     );
     const dimensions = await captureSession({ simctl, udid: device.udid, rawDir, step });
     const runtime = JSON.parse(await simctl(['list', 'runtimes', '--json'])).runtimes.find(
@@ -301,7 +289,6 @@ async function main() {
     process.exitCode = 1;
   } finally {
     terminal.close();
-    if (fixtureServer) await new Promise((resolve) => fixtureServer.server.close(resolve));
     if (device && statusOverridden)
       await simctl(['status_bar', device.udid, 'clear']).catch(() => {});
     if (started && !options.keepSimulatorRunning)
@@ -317,7 +304,7 @@ if (require.main === module)
 module.exports = {
   parseArgs,
   selectSimulator,
-  serveFixtures,
+  uploadFixtures,
   capture,
   captureSession,
   validateEnvironment,
