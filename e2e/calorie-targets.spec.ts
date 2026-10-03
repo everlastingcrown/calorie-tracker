@@ -2,6 +2,43 @@ import { test, expect } from '@playwright/test';
 import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
+  for (const theme of ['Light', 'Dark']) {
+    test(`loads calculator and bodyweight lock assets in ${theme.toLowerCase()} theme`, async ({
+      page,
+    }, testInfo) => {
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+      await page.goto('/settings/goals');
+      const cog = page.getByTestId('target-calculator-cog-icon');
+      await expect(cog).toBeVisible();
+      const imageLoaded = (element: HTMLElement) => {
+        const image = element.querySelector('img');
+        return !!image && image.complete && image.naturalWidth > 0;
+      };
+      await expect.poll(() => cog.evaluate(imageLoaded)).toBe(true);
+      await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+      await page.getByRole('button', { name: 'Use Bodyweight macro approach' }).click();
+      for (const field of ['protein', 'carbs', 'fat']) {
+        const icon = page.getByTestId(`macro-${field}-lock-icon`);
+        await expect(icon).toBeVisible();
+        await expect.poll(() => icon.evaluate(imageLoaded)).toBe(true);
+        const button = page.getByRole('button', { name: new RegExp(`^(Lock|Unlock) ${field}$`) });
+        const label = await button.getAttribute('aria-label');
+        await button.click();
+        await expect(button).toHaveAttribute(
+          'aria-label',
+          label === `Unlock ${field}` ? `Lock ${field}` : `Unlock ${field}`
+        );
+        await expect.poll(() => icon.evaluate(imageLoaded)).toBe(true);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`calculator-icons-${theme.toLowerCase()}.png`),
+      });
+      await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+      await expect(page.getByTestId('target-calorie-calculator-modal')).toBeVisible();
+    });
+  }
+
   test('starts with 2000 kcal, Grams and Standard, and saves without manual input', async ({
     page,
   }) => {
