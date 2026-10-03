@@ -891,6 +891,18 @@ test.describe('Diary food database search', () => {
     expect(onlineFoodRequests).toBe(0);
   });
 
+  test('closes the scanner opened from the food library and returns to search', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await openFoodSearch(page);
+    await page.getByRole('button', { name: /scan product barcode/i }).click();
+    await expect(page.getByTestId('barcode-scanner-screen')).toBeVisible();
+    await page.getByRole('button', { name: 'Close barcode scanner' }).click();
+    await expect(page.getByTestId('barcode-scanner-screen')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /scan product barcode/i })).toBeVisible();
+  });
+
   test('looks up a barcode from an installed local food', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
