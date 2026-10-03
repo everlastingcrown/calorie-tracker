@@ -1,11 +1,24 @@
-Calorie Tracker is local-first and has no account or login. No demo credentials are required. On first launch, accept the informational health disclaimer, choose units/country, and continue. The bundled food database supports offline testing immediately.
+No account, sign-in or demo credentials are required for calorie tracking. Data is stored on-device; the bundled food database and core logging work offline.
 
-Core test: On Diary, tap + and add a quick calorie entry or food. Food Library searches installed databases locally. Tap Barcode to enter a barcode manually. If camera access is denied, manual barcode entry and all other food logging remain available.
+First launch (5 steps):
+1. Welcome: tap Get started.
+2. Daily target: enter a calorie target and tap Save, or tap Skip for now. The optional calculator uses body details entered on-device; a target is not required to proceed.
+3. Offline food data: tap Skip for now to use the bundled database immediately. Download now optionally installs branded foods for the selected country; downloads need internet and may take a few minutes. You can install these later.
+4. Optional connections: tap Continue or Skip for now. Apple Health is connected from Settings after setup, not on this screen.
+5. Health notice: read the disclaimer, select "I have read and accept this health disclaimer," then tap Accept and start tracking. Scroll if needed to reach the controls.
 
-Apple Health is optional and read-only. Go to Settings > Integrations > Apple Health and tap Connect. Before the Apple authorization sheet, the app explains that it reads only Active Energy Burned and Basal Energy Burned to calculate and import daily calorie burn. It requests no write types. Allow either/both types to test import. Deny or cancel to verify that manual diary and burn logging remain usable. Apple does not expose an app-level permission revocation API; Disconnect disables Calorie Tracker sync, and access can be changed in iOS Settings or Health.
+Main review flow:
+- In Diary, tap + to search for a food (e.g. banana), select a result, choose the serving and meal, and add it. Tap a logged entry to edit or delete it.
+- Hold + to reveal shortcuts; drag to a highlighted option and release. Quick logs calories directly, Exercise logs manual calorie burn, and Scan opens the barcode camera. Recent and Meals provide meal shortcuts.
+- To review barcode lookup, open Scan from the Add Food Diary page (or Scan from shortcuts) and point the camera at a packaged product barcode. To try it without camera permission, enter the digits in Barcode number and tap Search barcode. If the product is found, choose a serving and add it to the diary. A product may not be found unless its country/branded database is installed (see Optional databases below). Denying camera access still allows typed barcode lookup and manual logging. Barcode camera images are processed on-device and are not uploaded.
 
-Optional database download: Go to Settings > Display & food > Data sources and databases. The bundled database is already installed. Any country/branded database is optional; its size is shown before the user taps Install, and an in-progress install can be cancelled.
+Apple Health (optional, read-only):
+Open Settings > Integrations and tap Connect Apple Health. The app first explains the data use; tap Continue to Apple Health to open the iOS permission sheet. It reads Active Energy Burned and Basal Energy Burned to calculate and import calorie burn, with no write access. Grant either or both read permissions, or deny/cancel; manual logging remains available. Imported burn depends on existing Health data. Tap Disconnect Apple Health to stop the app's Health sync; manage read permissions in iOS Settings or the Health app.
 
-Manual backup: Go to Settings > Sync & backup. Export data as JSON invokes the iOS share sheet; Import from JSON backup invokes the document picker. iOS v1 does not use iCloud or Google Drive backup.
+Optional databases:
+Settings > Display & food > Data sources and databases. The bundled database is already installed. Additional country/branded databases show their download size before installation and allow cancellation.
 
-The camera is used only to decode barcodes on-device; images are not uploaded. The app has no advertising, analytics, tracking, purchases, subscriptions, or primary account system.
+Manual backup:
+Settings > Sync & backup > Export data as JSON or Import from JSON backup. Export opens the iOS share sheet; import opens the document picker. No account is needed for JSON backup.
+
+Calorie Tracker provides calorie estimates and general information, not medical advice.
