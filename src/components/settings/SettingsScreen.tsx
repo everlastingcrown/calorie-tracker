@@ -346,6 +346,13 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     null
   );
   const nativeHealthConnected = activeHealthProvider === nativeHealthProvider;
+  const manualHealthSyncDisabled =
+    manualHealthSyncing ||
+    !activeHealthProvider ||
+    Boolean(
+      preferences.preferredHealthSource &&
+      !healthDataOrigins.some((origin) => origin.id === preferences.preferredHealthSource)
+    );
   const [healthDisclosureProvider, setHealthDisclosureProvider] =
     useState<HealthPermissionDisclosureProvider | null>(null);
   const healthDisclosureResolverRef = useRef<((accepted: boolean) => void) | null>(null);
@@ -1929,30 +1936,12 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
               ) : null}
               <Pressable
                 onPress={() => void handleManualHealthSync()}
-                disabled={
-                  manualHealthSyncing ||
-                  !activeHealthProvider ||
-                  Boolean(
-                    preferences.preferredHealthSource &&
-                    !healthDataOrigins.some(
-                      (origin) => origin.id === preferences.preferredHealthSource
-                    )
-                  )
-                }
+                disabled={manualHealthSyncDisabled}
                 className="bg-blue-600 rounded-xl py-3 px-5 items-center"
+                style={manualHealthSyncDisabled ? { opacity: 0.5 } : undefined}
                 accessibilityRole="button"
                 accessibilityLabel="Sync health data now"
-                accessibilityState={{
-                  disabled:
-                    manualHealthSyncing ||
-                    !activeHealthProvider ||
-                    Boolean(
-                      preferences.preferredHealthSource &&
-                      !healthDataOrigins.some(
-                        (origin) => origin.id === preferences.preferredHealthSource
-                      )
-                    ),
-                }}
+                accessibilityState={{ disabled: manualHealthSyncDisabled }}
               >
                 <View className="flex-row items-center justify-center">
                   {manualHealthSyncing ? (
