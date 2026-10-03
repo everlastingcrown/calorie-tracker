@@ -10,6 +10,7 @@
     "prestart": "npm run sync:food-seed-assets",
     "android": "expo run:android",
     "screenshots:play-store": "node scripts/play-store-screenshots/run.js",
+    "screenshots:app-store": "node scripts/app-store-screenshots/run.js",
     "preandroid": "npm run sync:food-seed-assets",
     "ios": "expo run:ios",
     "preios": "npm run sync:food-seed-assets",
