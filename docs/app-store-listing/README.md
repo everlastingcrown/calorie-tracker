@@ -4,6 +4,9 @@ This directory is the versioned source of truth for Calorie Tracker's iOS App St
 It contains paste-ready English (U.S.) copy and the release-owner evidence checklist. It does **not**
 claim that private App Store Connect fields are complete.
 
+Start with the [App Store publishing guide](../release/app-store-publishing.md) for
+account/signing setup, asset sizes, reuse decisions, and a completed review-packet example.
+
 ## Paste-ready files
 
 - `description.txt` — iOS-specific product description; no Android, Health Connect, Google Drive, or

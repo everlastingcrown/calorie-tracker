@@ -123,6 +123,10 @@ tracks without rebuilding. See [`docs/android-release.md`](docs/android-release.
 for the supported tag, OIDC credentials, environment approvals, and rollout
 procedure. Expo Cloud and EAS Build are not used for releases.
 
+For iPhone releases, see the [iOS build/signing runbook](docs/ios-release.md) and
+[Apple App Store publishing guide](docs/release/app-store-publishing.md) for
+account setup, metadata, assets, localization, and reviewer handoff.
+
 ### Android release checklist
 
 1. Confirm the release scope and update the changelog or release notes.
