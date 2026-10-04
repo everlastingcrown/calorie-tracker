@@ -82,6 +82,68 @@ test.describe('Calorie targets', () => {
     });
   }
 
+  for (const theme of ['Light', 'Dark']) {
+    for (const approach of ['Grams', 'Percentage', 'Bodyweight']) {
+      test(`disables Save after restoring effective ${approach.toLowerCase()} targets in ${theme.toLowerCase()} theme`, async ({
+        page,
+      }) => {
+        await page.goto('/settings/display');
+        await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+        await page.goto('/settings/goals');
+        const save = page.getByRole('button', { name: 'Save', exact: true });
+        const calories = page.getByRole('textbox', { name: /daily calorie target input/i });
+        await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+        await page.getByRole('button', { name: `Use ${approach} macro approach` }).click();
+        if (approach === 'Bodyweight') {
+          await page.getByRole('textbox', { name: /bodyweight in kilograms/i }).fill('80');
+          await calories.fill('2400');
+        }
+        await save.click();
+        await expect(save).toBeDisabled();
+        const startingCalories = await calories.inputValue();
+        const startingTargets = await page.getByTestId('adjusted-calorie-target').textContent();
+        const startingMacros = await Promise.all(
+          ['protein', 'carbs', 'fat'].map((field) =>
+            page.getByTestId(`adjusted-${field}-target`).textContent()
+          )
+        );
+        for (const goal of ['Gain', 'Lose']) {
+          const chooseGoal = async (label: string) => {
+            await page.getByRole('button', { name: 'Goals dropdown' }).click();
+            await page.getByRole('button', { name: `Calculator goal ${label} weight` }).click();
+          };
+          await chooseGoal(goal);
+          const rate = page.getByRole('textbox', { name: 'Calculator weekly rate input' });
+          await rate.fill('0.0001');
+          await expect(save).toBeDisabled();
+          await chooseGoal('None / maintain');
+          await expect(save).toBeDisabled();
+          await chooseGoal(goal);
+          await expect(save).toBeDisabled();
+          await rate.fill('0.2');
+          await expect(save).toBeEnabled();
+          await chooseGoal('None / maintain');
+          await expect(save).toBeDisabled();
+          await expect(page.getByTestId('adjusted-calorie-target')).toHaveText(startingTargets!);
+          for (const [index, field] of ['protein', 'carbs', 'fat'].entries()) {
+            await expect(page.getByTestId(`adjusted-${field}-target`)).toHaveText(
+              startingMacros[index]!
+            );
+          }
+        }
+        await calories.fill(String(Number(startingCalories) + 100));
+        await expect(save).toBeEnabled();
+        await calories.fill(startingCalories);
+        await expect(save).toBeDisabled();
+        await calories.fill(String(Number(startingCalories) + 100));
+        await save.click();
+        await page.reload();
+        await expect(calories).toHaveValue(String(Number(startingCalories) + 100));
+        await expect(save).toBeDisabled();
+      });
+    }
+  }
+
   test('starts with 2000 kcal, Grams and Standard, and saves without manual input', async ({
     page,
   }) => {
