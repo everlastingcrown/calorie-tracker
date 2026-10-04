@@ -7,6 +7,7 @@ const mockFoodRepository = {
   create: jest.fn(),
   delete: jest.fn(),
   findAllPortable: jest.fn(),
+  findCustom: jest.fn(),
   findByBarcode: jest.fn(),
   findByIds: jest.fn(),
   findFrequent: jest.fn(),
@@ -68,6 +69,35 @@ describe('foodStore library foods', () => {
     mockFoodRepository.getUsageStat.mockReturnValue(null);
     mockFoodRepository.getUsageStats.mockReturnValue(new Map());
     mockFoodRepository.search.mockReturnValue([]);
+  });
+
+  it('pages custom foods without loading the installed library', () => {
+    const store = loadFoodStore('android');
+    mockFoodRepository.findCustom.mockReturnValue([food('user')]);
+    expect(store.getState().findCustomFoods(40, 80)).toEqual([food('user')]);
+    expect(mockFoodRepository.findCustom).toHaveBeenCalledWith(40, 80);
+    expect(mockFoodRepository.findAllPortable).not.toHaveBeenCalled();
+  });
+
+  it('adds a previously uncached edited food so diary rows immediately use its new nutrition', () => {
+    const store = loadFoodStore('android');
+    const edited = { ...food('user'), caloriesPer100g: 250 };
+    store.getState().updateFood(edited);
+    expect(store.getState().allFoods).toEqual([edited]);
+    expect(store.getState().foods).toEqual([edited]);
+  });
+
+  it('updates cached nutrition without sorting unrelated foods', () => {
+    const store = loadFoodStore('android');
+    const cached = [
+      { ...food('user'), id: 'z', name: 'Zucchini' },
+      { ...food('user'), id: 'a', name: 'Apple' },
+    ];
+    store.setState({ foods: cached, allFoods: cached });
+    const edited = { ...cached[0], caloriesPer100g: 250 };
+    store.getState().updateFood(edited);
+    expect(store.getState().allFoods).toEqual([edited, cached[1]]);
+    expect(store.getState().foods).toEqual([edited, cached[1]]);
   });
 
   it('finds a food by barcode without loading the food library', () => {

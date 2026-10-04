@@ -93,6 +93,7 @@ export interface BurnEntryStorage {
 export interface FoodStorage {
   create(food: Food): void;
   findAllPortable(): Food[];
+  findCustom(limit?: number, offset?: number): Food[];
   findByBarcode(barcode: string): Food | null;
   findByIds(ids: string[]): Food[];
   search(query: string, limit?: number, offset?: number): Food[];
@@ -416,6 +417,12 @@ class WebFoodStorage implements FoodStorage {
     return findAllWebFoodsIncludingQuickAdd();
   }
 
+  findCustom(limit = 40, offset = 0): Food[] {
+    return findAllWebFoods()
+      .filter((food) => food.source === 'user')
+      .slice(offset, offset + limit);
+  }
+
   findByBarcode(barcode: string): Food | null {
     return findWebFoodByBarcode(barcode);
   }
@@ -490,6 +497,10 @@ class NativeFoodStorage implements FoodStorage {
 
   findAllPortable(): Food[] {
     return this.repository().findAllPortable();
+  }
+
+  findCustom(limit?: number, offset?: number): Food[] {
+    return this.repository().findCustom(limit, offset);
   }
 
   findByBarcode(barcode: string): Food | null {

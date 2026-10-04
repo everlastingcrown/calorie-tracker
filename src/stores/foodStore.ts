@@ -11,6 +11,7 @@ interface FoodState {
   hiddenRecentFoodIds: string[];
   usageStats: Map<string, FoodUsageStat>;
   loadFoods: () => void;
+  findCustomFoods: (limit?: number, offset?: number) => Food[];
   loadFoodsByIds: (ids: string[]) => void;
   getFoodsByIds: (ids: string[]) => Food[];
   findFoodByBarcode: (barcode: string) => Food | null;
@@ -44,6 +45,16 @@ function mergeFoodCache(currentFoods: Food[], loadedFoods: Food[]): Food[] {
   return [...foodsById.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+function upsertCachedFood(currentFoods: Food[], food: Food): Food[] {
+  let found = false;
+  const nextFoods = currentFoods.map((cached) => {
+    if (cached.id !== food.id) return cached;
+    found = true;
+    return food;
+  });
+  return found ? nextFoods : [...nextFoods, food];
+}
+
 export const useFoodStore = create<FoodState>((set, get) => ({
   foods: [],
   allFoods: [],
@@ -51,6 +62,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   recentFoods: [],
   hiddenRecentFoodIds: [],
   usageStats: new Map(),
+  findCustomFoods: (limit, offset) => foodStorage.findCustom(limit, offset),
   loadFoods: () => {
     // Branded and bundled rows are searched in bounded repository windows and
     // referenced rows are loaded by id. Hydrating them here would make every
@@ -86,8 +98,8 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   updateFood: (food) => {
     foodStorage.update(food);
     set((state) => ({
-      foods: state.foods.map((f) => (f.id === food.id ? food : f)),
-      allFoods: state.allFoods.map((f) => (f.id === food.id ? food : f)),
+      foods: food.source === 'quick_add' ? state.foods : upsertCachedFood(state.foods, food),
+      allFoods: upsertCachedFood(state.allFoods, food),
       frequentFoods: state.frequentFoods.map((f) => (f.id === food.id ? food : f)),
       recentFoods: state.recentFoods.map((f) => (f.id === food.id ? food : f)),
     }));

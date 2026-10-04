@@ -1,3 +1,4 @@
+import { CustomFoodManager } from './CustomFoodManager';
 import { HealthDaySyncButton } from './HealthDaySyncButton';
 import { FoodLogMealFields } from './FoodLogMealFields';
 import { FoodLogFields } from './FoodLogFields';
@@ -338,6 +339,7 @@ export function DiaryScreenContent() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
+  const [showCustomFoods, setShowCustomFoods] = useState(false);
   const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [showPickerFilters, setShowPickerFilters] = useState(false);
   const [showQuickAddModal, setShowQuickAddModal] = useState(false);
@@ -4263,13 +4265,19 @@ export function DiaryScreenContent() {
         animationType="slide"
         transparent
         onDismiss={handleLibraryFoodModalDismissed}
-        onRequestClose={() => setShowLibraryFoodModal(false)}
+        onRequestClose={() => {
+          setShowCustomFoods(false);
+          setShowLibraryFoodModal(false);
+        }}
       >
         <ModalKeyboardView>
           <TouchableOpacity
             style={modalKeyboardBackdropStyle}
             activeOpacity={1}
-            onPress={() => setShowLibraryFoodModal(false)}
+            onPress={() => {
+              setShowCustomFoods(false);
+              setShowLibraryFoodModal(false);
+            }}
           />
           <View
             className="bg-white dark:bg-gray-800 rounded-t-3xl px-4 pt-2 pb-3"
@@ -4282,32 +4290,11 @@ export function DiaryScreenContent() {
                   Food Library
                 </Text>
               </View>
-              {!selectedLibraryFood && (
-                <>
-                  <TouchableOpacity
-                    onPress={openBarcodeScannerFromLibrary}
-                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
-                    accessibilityLabel="Scan product barcode"
-                    accessibilityRole="button"
-                  >
-                    <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
-                      Scan
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={openManualFoodModal}
-                    className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
-                    accessibilityLabel="Create new food manually"
-                    accessibilityRole="button"
-                  >
-                    <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
-                      New
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
               <TouchableOpacity
-                onPress={() => setShowLibraryFoodModal(false)}
+                onPress={() => {
+                  setShowCustomFoods(false);
+                  setShowLibraryFoodModal(false);
+                }}
                 className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 items-center justify-center"
                 accessibilityLabel="Close food library"
                 accessibilityRole="button"
@@ -4315,8 +4302,42 @@ export function DiaryScreenContent() {
                 <Text className="text-gray-500 dark:text-gray-300 text-lg">{'✕'}</Text>
               </TouchableOpacity>
             </View>
+            {!selectedLibraryFood && !showCustomFoods && (
+              <View className="flex-row mb-2">
+                <TouchableOpacity
+                  onPress={openBarcodeScannerFromLibrary}
+                  className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                  accessibilityLabel="Scan product barcode"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                    Scan
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowCustomFoods(true)}
+                  className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                  accessibilityLabel="Manage custom foods"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                    Custom
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={openManualFoodModal}
+                  className="border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 mr-2"
+                  accessibilityLabel="Create new food manually"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-gray-700 dark:text-gray-200 font-semibold text-sm">
+                    New
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
-            {!selectedLibraryFood && (
+            {!selectedLibraryFood && !showCustomFoods && (
               <>
                 <ClearableSearchInput
                   containerClassName="relative mb-1"
@@ -4450,7 +4471,9 @@ export function DiaryScreenContent() {
                 )}
               </>
             )}
-            {selectedLibraryFood ? (
+            {showCustomFoods ? (
+              <CustomFoodManager onBack={() => setShowCustomFoods(false)} />
+            ) : selectedLibraryFood ? (
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -4524,7 +4547,10 @@ export function DiaryScreenContent() {
                   <Text className="text-white font-bold text-base">Add to diary</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => setShowLibraryFoodModal(false)}
+                  onPress={() => {
+                    setShowCustomFoods(false);
+                    setShowLibraryFoodModal(false);
+                  }}
                   className="py-3 items-center"
                 >
                   <Text className="text-gray-500 dark:text-gray-400">Cancel</Text>
