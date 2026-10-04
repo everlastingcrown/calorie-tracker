@@ -1,5 +1,6 @@
 import {
   calculateBmr,
+  canApplyCalculatedCalories,
   calculateGoalTargetCalories,
   calculateSafeGoalTargetCalories,
   calorieTargetMeasurementCopy,
@@ -649,5 +650,29 @@ describe('calorie target utilities', () => {
         expect(convertedResult).toEqual(metricResult);
       });
     });
+  });
+});
+
+describe('canApplyCalculatedCalories', () => {
+  it.each([
+    ['', '1584', true],
+    ['   ', '1584', true],
+    ['2000', '1584', true],
+    ['1583.9', '1584', true],
+    ['1584', '1584', false],
+    [' 1584 ', '1584', false],
+    ['01584.0', '1584', false],
+    ['6627', '6627', false], // Rounded kJ input, compared in displayed units.
+    ['6628', '6627', true],
+    ['invalid', '1584', true],
+    ['1584', null, false],
+    ['', null, false],
+    ['1584', '', false],
+    ['1584', 'NaN', false],
+    ['1584', 'Infinity', false],
+    ['1584', '0', false],
+    ['1584', '-1', false],
+  ])('entered %j, calculated %j: enabled %j', (entered, calculated, enabled) => {
+    expect(canApplyCalculatedCalories(entered, calculated)).toBe(enabled);
   });
 });

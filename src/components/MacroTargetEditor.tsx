@@ -4,8 +4,12 @@ import { Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import type { MacroTargetEditorState } from '@/hooks/useMacroTargetEditor';
 import { MACRO_PROFILE_OPTIONS } from '@/utils/macroProfiles';
 import { macroAdjustmentSteps } from '@/utils/macroAdjustmentSteps';
-import type { TargetCalculatorActivity } from '@/utils/calorieTargets';
-import { formatEnergy, usePreferencesStore } from '@/stores/preferencesStore';
+import { canApplyCalculatedCalories, type TargetCalculatorActivity } from '@/utils/calorieTargets';
+import {
+  formatEnergy,
+  formatEnergyInputValue,
+  usePreferencesStore,
+} from '@/stores/preferencesStore';
 
 interface Props {
   children?: ReactNode;
@@ -71,7 +75,10 @@ export function MacroTargetEditor({
       : editor.approach === 'bodyweight'
         ? editor.bodyweightMacros
         : editor.macros;
-  const isCalculatorDisabled = calculatorDisabled;
+  const bmrMatchesTarget =
+    bmrCalories != null &&
+    !canApplyCalculatedCalories(editor.calories, formatEnergyInputValue(bmrCalories, units));
+  const isCalculatorDisabled = calculatorDisabled || bmrCalories == null || bmrMatchesTarget;
 
   return (
     <View>
@@ -134,6 +141,7 @@ export function MacroTargetEditor({
                   : `Apply BMR: ${formatEnergy(bmrCalories, units)}`
               }
               accessibilityState={{ disabled: isCalculatorDisabled }}
+              accessibilityHint={bmrMatchesTarget ? 'Target calories already match BMR' : undefined}
             >
               <Text className="font-semibold" style={{ color: inputStyle.color }}>
                 {bmrCalories == null

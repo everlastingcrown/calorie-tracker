@@ -1,3 +1,14 @@
+/** Compares the entered target with the formatted value the apply action would write. */
+export function canApplyCalculatedCalories(
+  enteredCalories: string,
+  calculatedCalories: string | null
+): boolean {
+  if (calculatedCalories == null) return false;
+  const calculated = Number(calculatedCalories);
+  if (!calculatedCalories.trim() || !Number.isFinite(calculated) || calculated <= 0) return false;
+  return !enteredCalories.trim() || Number(enteredCalories) !== calculated;
+}
+
 export type CalorieTargetStatus = 'on_track' | 'approaching' | 'over';
 
 export interface CalorieTargetProgress {
