@@ -40,3 +40,28 @@ appId: com.github.everlastingcrown.calorietracker
     element: 'Save diary entry changes'
     direction: DOWN
 - tapOn: 'Save diary entry changes'
+
+# Named servings keep the multiplier separate from the original portion label.
+- tapOn: 'Add food to diary'
+- tapOn: 'Create new food manually'
+- tapOn: 'Food name'
+- inputText: 'Named serving sample'
+- tapOn: 'Calories'
+- inputText: '100'
+- tapOn: 'Serving unit serving'
+- tapOn: 'Quantity'
+- eraseText
+- inputText: '1'
+- hideKeyboard
+- tapOn: 'Add to diary'
+- assertVisible: '1x 1 serving.*'
+- tapOn: 'Edit Named serving sample diary entry'
+- tapOn: 'Edit food quantity'
+- eraseText
+- inputText: '2.2'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Save diary entry changes'
+    direction: DOWN
+- tapOn: 'Save diary entry changes'
+- assertVisible: '2.2x 1 serving.*'

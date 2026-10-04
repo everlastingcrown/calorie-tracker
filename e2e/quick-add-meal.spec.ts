@@ -290,6 +290,6 @@ test.describe('Quick Add Meal', () => {
     await expect(breakfastSection.getByText('Quick Meal Oats').first()).toBeVisible();
     await expect(breakfastSection.getByText(/270 kcal/).first()).toBeVisible();
     await expect(breakfastSection.getByText('Quick Meal Toast').first()).toBeVisible();
-    await expect(breakfastSection.getByText(/0.5 serving/).first()).toBeVisible();
+    await expect(breakfastSection.getByText(/0.5x 1 slice \(40 g\)/).first()).toBeVisible();
   });
 });
