@@ -11,7 +11,10 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Settings'
 - tapOn: 'Open Goals & targets settings'
 - assertVisible: 'Daily calorie and macro targets'
+- assertVisible: 'Disclaimer'
+- tapOn: 'Disclaimer'
 - assertVisible: 'Calorie targets disclaimer'
+- tapOn: 'Close calorie targets disclaimer'
 - assertVisible: '2000'
 - assertVisible: 'Grams.*'
 - assertVisible: 'Standard.*'
@@ -82,7 +85,9 @@ appId: com.github.everlastingcrown.calorietracker
 - scrollUntilVisible:
     element: 'Daily calorie target input (kcal)'
     direction: UP
+- tapOn: 'Disclaimer'
 - assertVisible: 'Disclaimer accepted'
+- tapOn: 'Close calorie targets disclaimer'
 - tapOn: 'Daily calorie target input (kcal)'
 - eraseText
 - inputText: '2100'
