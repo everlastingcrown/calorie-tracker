@@ -87,6 +87,19 @@ describe('foodStore library foods', () => {
     expect(store.getState().foods).toEqual([edited]);
   });
 
+  it('updates cached nutrition without sorting unrelated foods', () => {
+    const store = loadFoodStore('android');
+    const cached = [
+      { ...food('user'), id: 'z', name: 'Zucchini' },
+      { ...food('user'), id: 'a', name: 'Apple' },
+    ];
+    store.setState({ foods: cached, allFoods: cached });
+    const edited = { ...cached[0], caloriesPer100g: 250 };
+    store.getState().updateFood(edited);
+    expect(store.getState().allFoods).toEqual([edited, cached[1]]);
+    expect(store.getState().foods).toEqual([edited, cached[1]]);
+  });
+
   it('finds a food by barcode without loading the food library', () => {
     const useFoodStore = loadFoodStore('android');
     const libraryFood = { ...food('user'), barcode: '012345678905' };
