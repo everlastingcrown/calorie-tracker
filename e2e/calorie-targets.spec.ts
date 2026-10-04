@@ -484,6 +484,43 @@ test.describe('Calorie targets', () => {
     await expect(page.getByTestId('diary-calorie-progress-over-target')).toBeVisible();
   });
 
+  for (const theme of ['Light', 'Dark']) {
+    test(`disables matching BMR targets immediately in ${theme.toLowerCase()} theme`, async ({
+      page,
+    }) => {
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+      await page.goto('/settings/goals');
+      await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+      const surface = page.getByTestId('target-calorie-calculator-modal');
+      await surface.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
+      await surface
+        .getByRole('textbox', { name: /calculator height centimeters input/i })
+        .fill('180');
+      await surface.getByRole('textbox', { name: /calculator age input/i }).fill('36');
+      await surface.getByRole('button', { name: 'Save BMR inputs' }).click();
+      const targetInput = page.getByRole('textbox', { name: /daily calorie target input/i });
+      const bmrButton = page.getByRole('button', { name: 'Apply BMR: 1584 kcal' });
+      await targetInput.fill('');
+      await expect(bmrButton).toBeEnabled();
+      await bmrButton.click();
+      await expect(targetInput).toHaveValue('1584');
+      await expect(bmrButton).toBeDisabled();
+      await expect(bmrButton).toHaveCSS('opacity', '0.5');
+      await targetInput.fill('2000');
+      await expect(bmrButton).toBeEnabled();
+      await targetInput.fill('1584');
+      await expect(bmrButton).toBeDisabled();
+      await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
+      await surface.getByRole('textbox', { name: /calculator age input/i }).fill('37');
+      await surface.getByRole('button', { name: 'Save BMR inputs' }).click();
+      const updatedButton = page.getByRole('button', { name: 'Apply BMR: 1579 kcal' });
+      await expect(updatedButton).toBeEnabled();
+      await targetInput.fill('1579');
+      await expect(updatedButton).toBeDisabled();
+    });
+  }
+
   test('calculates and saves a calorie target from body metrics', async ({ page }) => {
     await page.goto('/settings/goals');
     const targetInput = page.getByRole('textbox', { name: /daily calorie target input/i });

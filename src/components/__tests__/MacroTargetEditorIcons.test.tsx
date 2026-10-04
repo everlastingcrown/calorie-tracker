@@ -8,6 +8,7 @@ jest.mock('@/stores/preferencesStore', () => ({
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
     selector({ preferences: { units: 'imperial' } }),
   formatEnergy: (value: number) => `${value} kcal`,
+  formatEnergyInputValue: (value: number) => String(value),
 }));
 
 function Editor({ color, onOpen }: { color: string; onOpen: () => void }) {
