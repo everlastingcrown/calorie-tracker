@@ -5,6 +5,7 @@ import {
   defaultServingQuantityString,
   foodSearchServing,
   formatServingAmount,
+  diaryServingDescription,
   servingCalories,
   servingDescription,
   servingDescriptionQualityLabel,
@@ -343,9 +344,9 @@ describe('serving display helpers', () => {
 
   it('uses the source serving description for diary entries', () => {
     for (const [description, singular, plural] of [
-      ['1 slice', '1 slice', '3 slices'],
-      ['1 piece', '1 piece', '3 pieces'],
-      ['1 slice of bread', '1 slice of bread', '3 slices of bread'],
+      ['1 slice', '1x 1 slice', '3x 1 slice'],
+      ['1 piece', '1x 1 piece', '3x 1 piece'],
+      ['1 slice of bread', '1x 1 slice of bread', '3x 1 slice of bread'],
     ]) {
       const food = { servingDescription: description };
       expect(
@@ -375,7 +376,7 @@ describe('serving display helpers', () => {
         food: { servingDescription: '1 cup (240 g)' },
         locale: 'en',
       })
-    ).toBe('1.5 cups (360 g)');
+    ).toBe('1.5x 1 cup (240 g)');
     expect(
       formatServingAmount({
         servingQuantity: 2,
@@ -384,7 +385,40 @@ describe('serving display helpers', () => {
         food: { servingDescription: 'large bar' },
         locale: 'en',
       })
-    ).toBe('2 × large bar');
+    ).toBe('2x large bar');
+  });
+
+  it.each([
+    ['35g (1 bar)', 1, 35, '1x 35g (1 bar)'],
+    ['17 crackers (25g)', 2.2, 55, '2.2x 17 crackers (25g)'],
+  ] as const)('preserves the portion description %s', (description, quantity, grams, expected) => {
+    expect(
+      formatServingAmount({
+        servingQuantity: quantity,
+        servingUnit: 'serving',
+        quantityG: grams,
+        food: { servingDescription: description },
+      })
+    ).toBe(expected);
+  });
+
+  it('recovers an alternate source portion instead of using the default description', () => {
+    const entry = {
+      servingQuantity: 1.5,
+      servingUnit: 'serving' as const,
+      quantityG: 135,
+      food: {
+        servingDescription: '1 bar (45 g)',
+        servingSizes: [
+          { description: '1 bar (45 g)', grams: 45, quantity: 1, unit: 'bar' },
+          { description: '2 bars (90 g)', grams: 90, quantity: 1, unit: 'bar' },
+        ],
+      },
+    };
+    expect(diaryServingDescription(entry)).toBe('2 bars (90 g)');
+    expect(formatServingAmount(entry)).toBe('1.5x 2 bars (90 g)');
+    expect(diaryServingDescription({ ...entry, servingUnit: 'g' })).toBeNull();
+    expect(diaryServingDescription({ ...entry, servingQuantity: null })).toBeNull();
   });
 
   it('uses the current locale for serving names and plural rules', () => {
@@ -404,7 +438,7 @@ describe('serving display helpers', () => {
         food: { servingDescription: '1 slice' },
         locale: 'fr',
       })
-    ).toBe('2 tranches');
+    ).toBe('2x 1 slice');
   });
 
   it('formats older branded and generic diary entries without Intl.PluralRules', () => {
@@ -419,7 +453,7 @@ describe('serving display helpers', () => {
           food: { servingDescription: '1 bar (45 g)' },
           locale: 'en',
         })
-      ).toBe('1 bar (45 g)');
+      ).toBe('1x 1 bar (45 g)');
       expect(
         formatServingAmount({
           servingQuantity: 1.5,

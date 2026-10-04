@@ -505,7 +505,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
-    await expect(page.getByText(/1.5 bars \(67.5 g\)/).first()).toBeVisible();
+    await expect(page.getByText(/1.5x 1 bar \(45 g\)/).first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('270');
   });
 
@@ -588,7 +588,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
-    await expect(page.getByText(/1.5 bars \(135 g\)/).first()).toBeVisible();
+    await expect(page.getByText(/1.5x 2 bars \(90 g\)/).first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('540');
   });
 
@@ -687,7 +687,7 @@ test.describe('Meal templates', () => {
     await page.getByRole('button', { name: /^add to diary$/i }).click();
 
     await expect(page.getByText('Template Protein Bar').first()).toBeVisible();
-    await expect(page.getByText(/0.5 bars \(22.5 g\)/).first()).toBeVisible();
+    await expect(page.getByText(/0.5x 1 bar \(45 g\)/).first()).toBeVisible();
     await expect(page.getByTestId('diary-current-energy-value')).toHaveText('90');
   });
 

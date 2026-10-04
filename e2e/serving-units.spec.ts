@@ -77,11 +77,11 @@ test.describe('Serving units', () => {
     await expect(
       page.getByRole('button', { name: /edit nut butter hillcrest diary entry/i })
     ).toBeVisible();
-    await expect(page.getByText(/^1 bar \(40 g\) ·/)).toBeVisible();
+    await expect(page.getByText(/^1x 1 bar \(40 g\) ·/)).toBeVisible();
     await page.getByRole('button', { name: /edit nut butter hillcrest diary entry/i }).click();
     await page.getByRole('textbox', { name: /edit food quantity/i }).fill('2');
     await page.getByRole('button', { name: /save diary entry changes/i }).click();
-    await expect(page.getByText(/^2 bars \(80 g\) ·/)).toBeVisible();
+    await expect(page.getByText(/^2x 1 bar \(40 g\) ·/)).toBeVisible();
 
     await page.getByRole('button', { name: /previous day/i }).click();
     await expect(
@@ -93,6 +93,71 @@ test.describe('Serving units', () => {
     await page.getByRole('button', { name: /save diary entry changes/i }).click();
     await expect(page.getByText(/^2 cups ·/)).toBeVisible();
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`separates serving multipliers from portion descriptions in ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const base = {
+          caloriesPer100g: 400,
+          proteinPer100g: 20,
+          carbsPer100g: 40,
+          fatPer100g: 10,
+          servingQuantity: 1,
+          servingUnit: 'serving',
+          barcode: null,
+          source: 'branded_database',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        };
+        window.localStorage.setItem(
+          'calorie-tracker:foods',
+          JSON.stringify([
+            {
+              ...base,
+              id: 'portion-bar',
+              name: 'Nut Butter Peanut Butter & Almond Bar',
+              servingSizeG: 35,
+              servingDescription: '35g (1 bar)',
+            },
+            {
+              ...base,
+              id: 'portion-crackers',
+              name: 'Portion Crackers',
+              servingSizeG: 25,
+              servingDescription: '17 crackers (25g)',
+            },
+          ])
+        );
+      });
+      await page.goto('/');
+      await page
+        .getByRole('tab', { name: /settings/i })
+        .first()
+        .click();
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: `Use ${theme} theme` }).click();
+      await page.goto('/');
+
+      for (const [name, quantity, description, macros] of [
+        ['Nut Butter Peanut Butter & Almond Bar', '1', '35g (1 bar)', 'P 7g · C 14g · F 3.5g'],
+        ['Portion Crackers', '2.2', '17 crackers (25g)', 'P 11g · C 22g · F 5.5g'],
+      ]) {
+        await page.getByRole('button', { name: /add food to diary/i }).click();
+        await page.getByRole('textbox', { name: /search food databases/i }).fill(name);
+        await page.getByRole('button', { name: `Select ${name}` }).click();
+        await page.getByRole('textbox', { name: /library food quantity/i }).fill(quantity);
+        await page.getByRole('button', { name: /add selected food to diary/i }).click();
+        const row = page.getByRole('button', { name: `Edit ${name} diary entry` });
+        await expect(row).toContainText(`${quantity}x ${description} · ${macros}`);
+        await expect(row.getByText(`${quantity}x`, { exact: true })).toHaveCSS(
+          'font-weight',
+          '600'
+        );
+      }
+      await expect(page.getByTestId('diary-current-energy-value')).toHaveText('360');
+    });
+  }
 
   test('explains by-weight and high, medium, and low serving quality', async ({ page }) => {
     await page.goto('/');
