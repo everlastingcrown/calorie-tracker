@@ -101,10 +101,10 @@ test.describe('Calorie targets', () => {
         await save.click();
         await expect(save).toBeDisabled();
         const startingCalories = await calories.inputValue();
-        const startingTargets = await page.getByTestId('adjusted-calorie-target').innerText();
+        const startingTargets = await page.getByTestId('adjusted-calorie-target').textContent();
         const startingMacros = await Promise.all(
           ['protein', 'carbs', 'fat'].map((field) =>
-            page.getByTestId(`adjusted-${field}-target`).innerText()
+            page.getByTestId(`adjusted-${field}-target`).textContent()
           )
         );
         for (const goal of ['Gain', 'Lose']) {
@@ -124,10 +124,10 @@ test.describe('Calorie targets', () => {
           await expect(save).toBeEnabled();
           await chooseGoal('None / maintain');
           await expect(save).toBeDisabled();
-          await expect(page.getByTestId('adjusted-calorie-target')).toHaveText(startingTargets);
+          await expect(page.getByTestId('adjusted-calorie-target')).toHaveText(startingTargets!);
           for (const [index, field] of ['protein', 'carbs', 'fat'].entries()) {
             await expect(page.getByTestId(`adjusted-${field}-target`)).toHaveText(
-              startingMacros[index]
+              startingMacros[index]!
             );
           }
         }
