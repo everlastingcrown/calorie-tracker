@@ -28,7 +28,7 @@ const en = {
   databaseLabel: 'Offline food data',
   databaseTitle: 'Add branded foods for packaged items',
   databaseBody:
-    'The standard database includes common whole foods and everyday ingredients. A branded database adds local packaged products, offline barcode coverage, and branded nutrient data.',
+    'The standard database includes common whole foods and everyday ingredients. A branded database adds off-the-shelf foods sold in your country. Downloading it is optional, but highly recommended: it is required for barcode scanning.',
   foodCountry: 'Food country',
   changeCountry: 'Change country',
   checkingDatabase: 'Checking for the recommended branded database…',
@@ -39,7 +39,8 @@ const en = {
   downloadNow: 'Download now',
   downloadDatabaseLabel: (country: string) => `Download ${country} branded food database now`,
   skipDatabaseLabel: 'Skip branded database download',
-  databaseSkipHint: 'You can install one later in Settings → Display & food.',
+  databaseSkipHint:
+    'You can install a branded database or add other countries anytime in Settings → Display & food.',
   retryLaterHint: 'You can retry later in Settings → Display & food.',
   retryDownload: 'Retry download',
   retry: 'Retry',
