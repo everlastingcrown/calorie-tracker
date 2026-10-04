@@ -1,3 +1,4 @@
+import type { BurnEntry } from '@/types';
 import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
@@ -75,6 +76,47 @@ export class HealthAutoSyncService {
     private nativeHealthService: IHealthService | null = healthService,
     private platform: typeof Platform.OS = Platform.OS
   ) {}
+
+  async canSyncDay(entry: BurnEntry): Promise<boolean> {
+    if (!entry.sourceType?.startsWith('synced_') || !entry.id.startsWith('health-')) return false;
+    const provider = await getActiveHealthProvider();
+    const entryProvider = entry.sourceName?.includes('Apple Health')
+      ? 'apple_health'
+      : 'health_connect';
+    if (
+      provider !== entryProvider ||
+      this.platform !== (provider === 'apple_health' ? 'ios' : 'android')
+    )
+      return false;
+    if (!this.nativeHealthService || !(await this.nativeHealthService.isAvailable())) return false;
+    // HealthKit deliberately does not expose read authorization status. The saved
+    // connection is only set after the user completes the authorization flow.
+    return this.nativeHealthService.hasPermissions
+      ? this.nativeHealthService.hasPermissions()
+      : true;
+  }
+
+  async syncDay(entry: BurnEntry): Promise<void> {
+    if (!(await this.canSyncDay(entry)))
+      throw new Error('Health integration is disconnected or not authorized.');
+    usePreferencesStore.getState().loadPreferences();
+    const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
+    const readings = await this.nativeHealthService!.getCaloriesBurned(entry.date, { dataOrigin });
+    // An empty response can mean denied HealthKit access. Preserve the previous
+    // snapshot rather than deleting it when there is no usable calorie reading.
+    if (
+      !readings.some(
+        (reading) =>
+          reading.date === entry.date &&
+          (reading.type === 'active_calories' || reading.type === 'total_calories') &&
+          Number.isFinite(reading.value) &&
+          reading.value !== 0
+      )
+    ) {
+      throw new Error('No calorie data returned. Check health permissions and try again.');
+    }
+    useBurnStore.getState().importHealthReadings(entry.date, readings, { force: true });
+  }
 
   async syncConnectedHealthApps(
     options: HealthAutoSyncOptions = {}

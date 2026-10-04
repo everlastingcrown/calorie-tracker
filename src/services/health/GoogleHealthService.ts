@@ -301,6 +301,13 @@ export class GoogleHealthService implements IHealthService {
     }
   }
 
+  async hasPermissions(): Promise<boolean> {
+    if (!(await this.isAvailable())) return false;
+    const { getGrantedPermissions } = await this.loadHealthConnect();
+    const granted = await getGrantedPermissions();
+    return CALORIE_PERMISSIONS.every(({ recordType }) => isPermissionGranted(granted, recordType));
+  }
+
   async requestPermissions(): Promise<boolean> {
     if (!(await this.isAvailable())) return false;
     const { requestPermission } = await this.loadHealthConnect();
