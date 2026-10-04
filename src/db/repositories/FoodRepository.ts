@@ -160,6 +160,17 @@ function foodSearchExpression(query: string): string | null {
 export class FoodRepository {
   constructor(private db: SQLiteDatabase) {}
 
+  findCustom(limit: number = 40, offset: number = 0): Food[] {
+    return withDatabaseErrorHandling('load custom foods', () =>
+      this.db
+        .getAllSync<FoodRow>(
+          "SELECT * FROM foods WHERE source = 'user' ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?",
+          [limit, offset]
+        )
+        .map(rowToFood)
+    );
+  }
+
   create(food: Food): void {
     withDatabaseErrorHandling('save food', () => {
       this.db.runSync(

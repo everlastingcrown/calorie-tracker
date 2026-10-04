@@ -41,6 +41,15 @@ describe('FoodRepository', () => {
     repo = new FoodRepository(mockDb);
   });
 
+  it('loads a bounded custom-only window in name order', () => {
+    (mockDb.getAllSync as jest.Mock).mockReturnValue([]);
+    expect(repo.findCustom(40, 80)).toEqual([]);
+    expect(mockDb.getAllSync).toHaveBeenCalledWith(
+      expect.stringContaining("WHERE source = 'user' ORDER BY name COLLATE NOCASE"),
+      [40, 80]
+    );
+  });
+
   describe('create', () => {
     it('inserts a food record into the database', () => {
       repo.create(mockFood);

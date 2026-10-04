@@ -138,6 +138,19 @@ describe('store storage repository factories', () => {
     expect(mockDiaryRepository.findLastServingForFood).toHaveBeenCalledWith('food-1');
   });
 
+  it('pages only user-created web foods', () => {
+    const { storeStorageTestUtils } = loadStorageRepositories('web');
+    mockWebFoodRepository.findAllWebFoods.mockReturnValue([
+      ...Array.from({ length: 45 }, (_, index) => food(`custom-${index}`, `Custom ${index}`)),
+      food('bundled', 'Bundled', undefined, 'usda'),
+      food('imported', 'Imported', undefined, 'openfoodfacts'),
+    ]);
+    const storage = storeStorageTestUtils.createWebFoodStorage();
+    expect(storage.findCustom(40)).toHaveLength(40);
+    expect(storage.findCustom(40, 40)).toHaveLength(5);
+    expect(storage.findCustom(40).every((row) => row.source === 'user')).toBe(true);
+  });
+
   it('searches large web food datasets within the local search budget', () => {
     const { storeStorageTestUtils } = loadStorageRepositories('web');
     const foods = Array.from({ length: 50_000 }, (_, index) =>

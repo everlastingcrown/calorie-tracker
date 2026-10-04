@@ -1,0 +1,39 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- runFlow:
+    when:
+      visible: 'Close diary tutorial'
+    commands:
+      - tapOn: 'Close diary tutorial'
+- tapOn: 'Add food to diary'
+- tapOn: 'Create new food manually'
+- tapOn: 'Food name'
+- inputText: 'Manager sample'
+- tapOn: 'Calories'
+- inputText: '200'
+- tapOn: 'Quantity'
+- eraseText
+- inputText: '50'
+- hideKeyboard
+- tapOn: 'Add to diary'
+- tapOn: 'Add food to diary'
+- tapOn: 'Manage custom foods'
+- assertVisible: 'Custom foods'
+- tapOn: 'Edit custom food Manager sample'
+- assertVisible: 'Nutrition is per serving.*'
+- assertVisible: 'Saving updates the name and nutrition.*'
+- tapOn: 'Energy per serving.*'
+- eraseText
+- inputText: '300'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Save custom food changes'
+    direction: DOWN
+- tapOn: 'Save custom food changes'
+- tapOn: 'Delete custom food Manager sample'
+- tapOn: 'Cancel'
+- assertVisible: 'Edit custom food Manager sample'
+- tapOn: 'Back to food library'
+- tapOn: 'Close food library'
+- assertVisible: 'Manager sample'

@@ -57,6 +57,10 @@ export function updateWebFood(food: Food): void {
 }
 
 export function removeWebFood(id: string): void {
+  const referenced = ['diary-entries', 'meal-combo-items'].some((key) =>
+    readWebStorageArray<{ foodId: string }>(key).some((entry) => entry.foodId === id)
+  );
+  if (referenced) throw new Error('Food is used by diary entries or saved meals.');
   writeWebStorageArray(
     STORAGE_KEY,
     readStoredWebFoods().filter((food) => food.id !== id)
