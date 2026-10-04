@@ -242,7 +242,6 @@ export default function RootLayout() {
   return (
     <ErrorBoundary restartApp={recoverApp}>
       <View style={{ flex: 1, backgroundColor }}>
-        <InAppBackupBanner isDark={isDark} />
         <FoodDatabaseUpdateBanner
           updates={
             notificationsEnabled && datasetUpdateStrategy === 'notify' ? foodDatabaseUpdates : []
@@ -265,6 +264,7 @@ export default function RootLayout() {
         />
         <Stack screenOptions={{ headerShown: false }} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
+        <InAppBackupBanner isDark={isDark} />
       </View>
     </ErrorBoundary>
   );

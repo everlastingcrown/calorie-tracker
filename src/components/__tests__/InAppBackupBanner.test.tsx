@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import React from 'react';
+import { Text } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { InAppBackupBanner } from '../InAppBackupBanner';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import {
@@ -7,20 +9,14 @@ import {
   useInAppNotificationStore,
 } from '@/stores/inAppNotificationStore';
 
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useEffect: jest.fn(),
-  useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
-  useDebugValue: () => undefined,
-  useCallback: (callback: unknown) => callback,
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 59, left: 24, right: 24, bottom: 34 }),
 }));
-
 jest.mock('@/db/database', () => ({ getDatabase: jest.fn() }));
 
 describe('InAppBackupBanner', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    (useEffect as jest.Mock).mockImplementation((effect) => effect());
     usePreferencesStore.setState({
       preferences: {
         ...usePreferencesStore.getState().preferences,
@@ -32,42 +28,64 @@ describe('InAppBackupBanner', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  it.each([false, true])('dismisses a non-modal banner in dark=%s', (isDark) => {
+  it.each([false, true])('overlays safe-area chrome and dismisses on tap in dark=%s', (isDark) => {
     notifyBackupResult('backup:1', 'Google Drive', { state: 'synced', lastError: null });
-    const banner = InAppBackupBanner({ isDark });
-    expect(banner?.props.title).toBe('Backup synced');
-    expect(banner?.props.isDark).toBe(isDark);
-    banner?.props.onAction();
-    expect(InAppBackupBanner({ isDark })).toBeNull();
+    const screen = render(<InAppBackupBanner isDark={isDark} />);
+    expect(screen.getByTestId('in-app-notification-overlay')).toHaveStyle({
+      position: 'absolute',
+      top: 63,
+      left: 32,
+      right: 32,
+      zIndex: 1000,
+      elevation: 20,
+    });
+    expect(screen.getByTestId('in-app-notification-overlay').props.pointerEvents).toBe('box-none');
+    expect(screen.getByText('Backup synced').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Your Google Drive backup is up to date.').props.numberOfLines).toBe(1);
+    expect(screen.getByTestId('in-app-backup-banner')).toHaveStyle({
+      paddingVertical: 6,
+      backgroundColor: isDark ? '#451a03' : '#fffbeb',
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Dismiss backup notification' }));
+    expect(screen.queryByTestId('in-app-notification-overlay')).toBeNull();
   });
 
-  it.each([false, true])(
-    'renders dataset completion with the correct dismiss label in dark=%s',
-    (isDark) => {
-      notifyDatasetApplied('off-us', 'United States', 'v2');
-      const banner = InAppBackupBanner({ isDark });
-      expect(banner?.props.title).toBe('Dataset updated');
-      expect(banner?.props.testID).toBe('in-app-dataset-banner');
-      expect(banner?.props.actionLabel).toBe('Dismiss dataset notification');
-      expect(banner?.props.isDark).toBe(isDark);
-      banner?.props.onAction();
-      expect(InAppBackupBanner({ isDark })).toBeNull();
-    }
-  );
-
-  it('expires results in order and immediately hides them on opt-out', () => {
-    notifyBackupResult('backup:1', 'Google Drive', { state: 'synced', lastError: null });
+  it('keeps the original timeout across root rerenders and advances queued results', () => {
+    notifyDatasetApplied('off-us', 'United States', 'v2');
     notifyBackupResult('backup:2', 'Google Drive', { state: 'error', lastError: null });
-    InAppBackupBanner({ isDark: false });
-    jest.advanceTimersByTime(6000);
-    expect(InAppBackupBanner({ isDark: false })?.props.title).toBe('Backup sync needs attention');
-    usePreferencesStore.setState({
-      preferences: {
-        ...usePreferencesStore.getState().preferences,
-        inAppNotificationsEnabled: false,
-      },
-    });
-    expect(InAppBackupBanner({ isDark: false })).toBeNull();
+    const screen = render(<InAppBackupBanner isDark={false} />);
+    expect(screen.getByRole('button', { name: 'Dismiss dataset notification' })).toBeTruthy();
+    act(() => jest.advanceTimersByTime(3000));
+    screen.rerender(<InAppBackupBanner isDark />);
+    act(() => jest.advanceTimersByTime(2999));
+    expect(screen.getByText('Dataset updated')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.getByText('Backup sync needs attention')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(6000));
+    expect(screen.queryByTestId('in-app-notification-overlay')).toBeNull();
+  });
+
+  it('immediately hides notifications on opt-out', () => {
+    notifyDatasetApplied('off-us', 'United States', 'v2');
+    const screen = render(<InAppBackupBanner isDark={false} />);
+    act(() =>
+      usePreferencesStore.setState({
+        preferences: {
+          ...usePreferencesStore.getState().preferences,
+          inAppNotificationsEnabled: false,
+        },
+      })
+    );
+    expect(screen.queryByTestId('in-app-notification-overlay')).toBeNull();
     expect(useInAppNotificationStore.getState().notifications).toEqual([]);
+  });
+
+  it('omits an empty body', () => {
+    useInAppNotificationStore
+      .getState()
+      .notify({ id: 'title-only', title: 'Complete', message: '' });
+    const screen = render(<InAppBackupBanner isDark={false} />);
+    expect(screen.getByText('Complete')).toBeTruthy();
+    expect(screen.UNSAFE_getAllByType(Text)).toHaveLength(1);
   });
 });
