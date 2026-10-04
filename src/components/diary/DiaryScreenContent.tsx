@@ -157,6 +157,7 @@ import {
   defaultServingQuantityG,
   defaultServingUnit,
   formatServingAmount,
+  diaryServingDescription,
   formatServingQuantity,
   foodSearchServing,
   servingQuantityFromGrams,
@@ -3278,6 +3279,7 @@ export function DiaryScreenContent() {
                       mealEntries.map((e, idx) => {
                         const displayBrand = brandedFoodDisplayBrand(e.food);
                         const showSource = revealedDiaryEntryId === e.id;
+                        const portionDescription = diaryServingDescription(e);
                         return (
                           <View
                             key={e.id}
@@ -3327,8 +3329,17 @@ export function DiaryScreenContent() {
                                   </Text>
                                 )}
                                 <Text className="text-gray-400 text-xs mt-0.5">
-                                  {formatServingAmount(e)} ·{' '}
-                                  {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
+                                  {portionDescription ? (
+                                    <>
+                                      <Text className="font-semibold text-gray-600 dark:text-gray-300">
+                                        {formatServingQuantity(e.servingQuantity!)}x
+                                      </Text>{' '}
+                                      {portionDescription}
+                                    </>
+                                  ) : (
+                                    formatServingAmount(e)
+                                  )}{' '}
+                                  · {e.macros ? formatMacroLine(e.macros) : 'Macros unknown'}
                                 </Text>
                                 <FoodSourceReveal food={e.food} visible={showSource} />
                               </View>

@@ -521,41 +521,41 @@ function diaryUnitLabel(unit: DiaryUnitName, quantity: number, locale: string): 
   return names[unit][singular ? 0 : 1];
 }
 
+interface DiaryServingAmount {
+  servingQuantity?: number | null;
+  servingUnit?: ServingUnit | null;
+  quantityG: number;
+  food?: Partial<Pick<Food, 'servingDescription' | 'servingSizes'>> | null;
+  locale?: string;
+}
+
+/** Recover the chosen portion using the same weight matching as the diary editor. */
+export function diaryServingDescription({
+  servingQuantity,
+  servingUnit,
+  quantityG,
+  food,
+}: DiaryServingAmount): string | null {
+  if (servingUnit !== 'serving' || servingQuantity == null || servingQuantity <= 0) return null;
+  const gramsPerUnit = quantityG / servingQuantity;
+  const sourceServing = validSourceServings(food).find(
+    (serving) =>
+      serving.unit !== 'g' && Math.abs(serving.grams / serving.quantity - gramsPerUnit) < 0.01
+  );
+  return sourceServing?.description.trim() || food?.servingDescription?.trim() || null;
+}
+
 export function formatServingAmount({
   servingQuantity,
   servingUnit,
   quantityG,
   food,
   locale,
-}: {
-  servingQuantity?: number | null;
-  servingUnit?: ServingUnit | null;
-  quantityG: number;
-  food?: Pick<Food, 'servingDescription'> | null;
-  locale?: string;
-}): string {
+}: DiaryServingAmount): string {
   if (servingQuantity != null && servingQuantity > 0 && servingUnit != null) {
     const currentLocale = diaryLocale(locale);
-    if (servingUnit === 'serving' && food?.servingDescription?.trim()) {
-      const description = food.servingDescription.trim();
-      const match = description.match(/^\d+(?:[.,]\d+)?\s+(.+?)(\s*\([^)]*\))?$/);
-      if (match) {
-        const words = match[1].split(' ');
-        const unitIndex = diaryUnitAliases[words[0].toLowerCase()] ? 0 : words.length - 1;
-        const unit = words[unitIndex].toLowerCase();
-        const canonical = diaryUnitAliases[unit];
-        words[unitIndex] = canonical
-          ? diaryUnitLabel(canonical, servingQuantity, currentLocale)
-          : servingQuantity === 1 || unit.endsWith('s')
-            ? unit
-            : `${unit}s`;
-        const detail = /^\s*\(\s*\d+(?:[.,]\d+)?\s*g\s*\)$/i.test(match[2] ?? '')
-          ? ` (${formatServingQuantity(quantityG)} g)`
-          : (match[2] ?? '');
-        return `${formatServingQuantity(servingQuantity)} ${words.join(' ')}${detail}`;
-      }
-      return `${formatServingQuantity(servingQuantity)} × ${description}`;
-    }
+    const description = diaryServingDescription({ servingQuantity, servingUnit, quantityG, food });
+    if (description) return `${formatServingQuantity(servingQuantity)}x ${description}`;
     const unit =
       servingUnit === 'tbsp' ? 'tablespoon' : servingUnit === 'tsp' ? 'teaspoon' : servingUnit;
     const canonical = diaryUnitAliases[unit];
