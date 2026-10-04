@@ -586,7 +586,9 @@ export function DailyCaloriesAndMacroTargets({
           Choose grams, percentage, bodyweight, or no macro targets.
         </Text>
         <Pressable
-          onPress={() => {
+          {...(Platform.OS === 'web' ? { href: '#calorie-targets-disclaimer' } : {})}
+          onPress={(event) => {
+            event?.preventDefault();
             Keyboard.dismiss();
             setDisclaimerVisible(true);
           }}
