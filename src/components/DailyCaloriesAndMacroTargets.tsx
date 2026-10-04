@@ -123,6 +123,12 @@ export function DailyCaloriesAndMacroTargets({
   const pendingSkip = useRef(false);
   const previousSkipRequest = useRef(skipRequest);
   const [pendingTarget, setPendingTarget] = useState<Target | null>(null);
+  const [disclaimerVisible, setDisclaimerVisible] = useState(false);
+
+  function closeDisclaimer() {
+    setPendingTarget(null);
+    setDisclaimerVisible(false);
+  }
   const isDirty =
     editor.isDirty || JSON.stringify(calculatorDraft) !== JSON.stringify(openedCalculatorDraft);
 
@@ -480,10 +486,10 @@ export function DailyCaloriesAndMacroTargets({
   return (
     <>
       <Modal
-        visible={pendingTarget !== null}
+        visible={disclaimerVisible || pendingTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setPendingTarget(null)}
+        onRequestClose={closeDisclaimer}
       >
         <View className="flex-1 justify-center bg-black/60 px-5">
           <View
@@ -498,30 +504,39 @@ export function DailyCaloriesAndMacroTargets({
               className="text-xl font-bold mb-3"
               style={cardTitleStyle}
             >
-              Before you save your targets
+              {pendingTarget ? 'Before you save your targets' : 'Calorie targets disclaimer'}
             </Text>
             <ScrollView style={{ maxHeight: 360 }}>
               <Text className="text-sm leading-5" style={labelStyle}>
                 {CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT}
               </Text>
             </ScrollView>
-            <Pressable
-              onPress={acceptAndSave}
-              accessibilityRole="button"
-              accessibilityLabel="Accept calorie targets disclaimer and save"
-              className="rounded-xl bg-emerald-600 py-3 items-center mt-5"
-            >
-              <Text className="text-white font-semibold">
-                I understand and accept — Save targets
+            {disclaimerAccepted ? (
+              <Text className="text-xs mt-2" style={labelStyle}>
+                Disclaimer accepted
               </Text>
-            </Pressable>
+            ) : null}
+            {pendingTarget ? (
+              <Pressable
+                onPress={acceptAndSave}
+                accessibilityRole="button"
+                accessibilityLabel="Accept calorie targets disclaimer and save"
+                className="rounded-xl bg-emerald-600 py-3 items-center mt-5"
+              >
+                <Text className="text-white font-semibold">
+                  I understand and accept — Save targets
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
-              onPress={() => setPendingTarget(null)}
+              onPress={closeDisclaimer}
               accessibilityRole="button"
-              accessibilityLabel="Cancel target save"
+              accessibilityLabel={
+                pendingTarget ? 'Cancel target save' : 'Close calorie targets disclaimer'
+              }
               className="py-3 items-center mt-2"
             >
-              <Text style={cardTitleStyle}>Cancel</Text>
+              <Text style={cardTitleStyle}>{pendingTarget ? 'Cancel' : 'Close'}</Text>
             </Pressable>
           </View>
         </View>
@@ -570,23 +585,21 @@ export function DailyCaloriesAndMacroTargets({
         <Text className="text-xs text-gray-400 mb-3">
           Choose grams, percentage, bodyweight, or no macro targets.
         </Text>
-        <View className="mb-4" testID="calorie-targets-disclaimer">
-          <Text
-            accessibilityRole="header"
-            className="text-sm font-semibold mb-1"
-            style={cardTitleStyle}
-          >
-            Calorie targets disclaimer
+        <Pressable
+          onPress={() => {
+            Keyboard.dismiss();
+            setDisclaimerVisible(true);
+          }}
+          accessibilityRole="link"
+          accessibilityLabel="Disclaimer"
+          accessibilityHint="Opens the calorie targets disclaimer"
+          className="self-start mb-4 py-2"
+          testID="calorie-targets-disclaimer"
+        >
+          <Text className="text-sm underline text-emerald-700 dark:text-emerald-400">
+            Disclaimer
           </Text>
-          <Text className="text-sm leading-5" style={labelStyle}>
-            {CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT}
-          </Text>
-          {disclaimerAccepted ? (
-            <Text className="text-xs mt-2" style={labelStyle}>
-              Disclaimer accepted
-            </Text>
-          ) : null}
-        </View>
+        </Pressable>
         <UnifiedTargetCalculator
           editor={editor}
           draft={calculatorDraft}

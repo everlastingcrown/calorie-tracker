@@ -590,7 +590,13 @@ test.describe('Calorie targets', () => {
     await page.getByRole('button', { name: 'Close target calorie calculator' }).click();
     const disclaimer = page.getByTestId('calorie-targets-disclaimer');
     await expect(disclaimer).toBeVisible();
-    await expect(disclaimer.getByText(/adults over 78 are not calculated/)).toBeVisible();
+    await disclaimer.click();
+    await expect(
+      page
+        .getByTestId('calorie-targets-disclaimer-prompt')
+        .getByText(/adults over 78 are not calculated/)
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close calorie targets disclaimer' }).click();
   });
 
   test('supports imperial body measurements when selected', async ({ page }) => {

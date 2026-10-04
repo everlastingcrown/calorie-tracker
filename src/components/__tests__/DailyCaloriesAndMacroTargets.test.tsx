@@ -166,6 +166,28 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     return DailyCaloriesAndMacroTargets({ ...styles, onboarding }) as ReactElement<TestProps>;
   };
 
+  it.each([false, true])(
+    'opens the disclaimer without saving or accepting (accepted=%s)',
+    (accepted) => {
+      mockDisclaimerAccepted = accepted;
+      const tree = renderSurface();
+      const link = findButton(tree, 'Disclaimer');
+      expect(link?.props).toMatchObject({ accessibilityRole: 'link' });
+      expect(findComponent(tree, Modal)?.props.visible).toBe(false);
+      link?.props.onPress?.();
+      const opened = renderSurface();
+      expect(findComponent(opened, Modal)?.props.visible).toBe(true);
+      expect(JSON.stringify(findComponent(opened, Modal))).toContain(
+        CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT
+      );
+      expect(findButton(opened, 'Accept calorie targets disclaimer and save')).toBeNull();
+      findButton(opened, 'Close calorie targets disclaimer')?.props.onPress?.();
+      expect(findComponent(renderSurface(), Modal)?.props.visible).toBe(false);
+      expect(mockAcceptDisclaimer).not.toHaveBeenCalled();
+      expect(mockSave).not.toHaveBeenCalled();
+    }
+  );
+
   it('keeps prefills unsaved on cancellation and saves edited targets only after acceptance', () => {
     mockDisclaimerAccepted = false;
     const tree = renderSurface();
