@@ -71,7 +71,12 @@ test.describe('First-run onboarding', () => {
 
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect(page.getByText(/standard database includes common whole foods/i)).toBeVisible();
-    await expect(page.getByText(/install one later in settings.*display & food/i)).toBeVisible();
+    await expect(page.getByText(/off-the-shelf foods sold in your country/i)).toBeVisible();
+    await expect(page.getByText(/optional, but highly recommended/i)).toBeVisible();
+    await expect(page.getByText(/required for barcode scanning/i)).toBeVisible();
+    await expect(
+      page.getByText(/add other countries anytime in settings.*display & food/i)
+    ).toBeVisible();
     const skipDatabase = page.getByRole('button', { name: /skip branded database download/i });
     await expect(skipDatabase).toBeEnabled();
     await skipDatabase.click();
@@ -322,6 +327,36 @@ test.describe('First-run onboarding', () => {
       'background-color',
       'rgb(31, 41, 55)'
     );
+  });
+
+  test('explains the optional barcode database on a phone after selecting dark theme', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 851 });
+    await reachDisclaimer(page);
+    await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();
+    await page.getByRole('button', { name: /finish onboarding/i }).click();
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: /use dark theme/i }).click();
+    await page.evaluate(() => {
+      window.localStorage.removeItem('calorie-tracker:onboarding-completed');
+    });
+    await reachTarget(page);
+    await page.getByRole('button', { name: /skip for now/i }).click();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByText(/off-the-shelf foods sold in your country/i)).toBeVisible();
+    await expect(page.getByText(/optional, but highly recommended/i)).toBeVisible();
+    await expect(page.getByText(/required for barcode scanning/i)).toBeVisible();
+    await expect(
+      page.getByText(/add other countries anytime in settings.*display & food/i)
+    ).toBeVisible();
+    await page.getByRole('button', { name: /skip branded database download/i }).click();
+    await expect(page.getByLabel('Optional integrations screen')).toBeVisible();
   });
 
   test('uses the calculator result and permits overriding it', async ({ page }) => {
