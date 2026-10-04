@@ -1,0 +1,25 @@
+appId: com.github.everlastingcrown.calorietracker
+# Fixture: authorized Health Connect with a daily calorie entry in today's diary.
+# Provider has readable calorie data; preserve local and Health Connect data.
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- back
+- tapOn: 'Diary'
+- scrollUntilVisible:
+    element: 'Sync this day from .*'
+    direction: DOWN
+- tapOn: 'Sync this day from .*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'health-day-sync-loading'
+    timeout: 15000
+- assertNotVisible: 'No calorie data returned.*'
+- tapOn: 'Settings'
+- tapOn: 'Open Integrations settings'
+- tapOn: 'Disconnect Health Connect'
+- back
+- tapOn: 'Diary'
+- assertNotVisible: 'Sync this day from .*'

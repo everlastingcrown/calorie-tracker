@@ -1,3 +1,4 @@
+import { HealthDaySyncButton } from './HealthDaySyncButton';
 import { FoodLogMealFields } from './FoodLogMealFields';
 import { FoodLogFields } from './FoodLogFields';
 import { resolveFoodLogServing } from '@/utils/foodLogServing';
@@ -3585,6 +3586,7 @@ export function DiaryScreenContent() {
                             <Text className="text-gray-300 dark:text-gray-500 text-sm mr-3">✎</Text>
                           )}
                         </TouchableOpacity>
+                        <HealthDaySyncButton entry={entry} />
                         <TouchableOpacity
                           onPress={() => handleDeleteBurnEntry(entry.id)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

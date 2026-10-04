@@ -4,6 +4,7 @@ const mockHealthConnect = {
   getSdkStatus: jest.fn(),
   initialize: jest.fn(),
   requestPermission: jest.fn(),
+  getGrantedPermissions: jest.fn(),
   revokeAllPermissions: jest.fn(),
   aggregateRecord: jest.fn(),
   readRecords: jest.fn(),
@@ -28,6 +29,19 @@ describe('GoogleHealthService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('checks existing read permissions without prompting', async () => {
+    mockHealthConnect.getGrantedPermissions.mockResolvedValue([
+      { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+      { accessType: 'read', recordType: 'TotalCaloriesBurned' },
+    ]);
+    await expect(service().hasPermissions()).resolves.toBe(true);
+    mockHealthConnect.getGrantedPermissions.mockResolvedValue([
+      { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+    ]);
+    await expect(service().hasPermissions()).resolves.toBe(false);
+    expect(mockHealthConnect.requestPermission).not.toHaveBeenCalled();
   });
 
   it('requests Health Connect calorie permissions', async () => {

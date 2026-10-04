@@ -637,3 +637,83 @@ describe('HealthAutoSyncService', () => {
     stop();
   });
 });
+
+describe('per-day health refresh', () => {
+  const entry = {
+    id: 'health-health-connect-2026-06-01',
+    date: '2026-06-01',
+    name: 'Health Connect active calories',
+    caloriesBurned: -100,
+    durationMinutes: 0,
+    createdAt: '2026-06-01T12:00:00Z',
+    sourceType: 'synced_active_calories' as const,
+    sourceName: 'Health Connect',
+  };
+  const importHealthReadings = jest.fn();
+  const service = new HealthAutoSyncService(nativeHealthService, 'android');
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : 'complete'
+    );
+    nativeHealthService.isAvailable.mockResolvedValue(true);
+    nativeHealthService.getCaloriesBurned.mockResolvedValue([
+      { date: entry.date, type: 'active_calories', value: -200, source: 'Health Connect' },
+    ]);
+    (useBurnStore.getState as jest.Mock).mockReturnValue({ importHealthReadings });
+  });
+  it('reads and imports exactly the requested day without updating global sync bookkeeping', async () => {
+    mockPreferences.preferredHealthSource = 'com.fitbit';
+    await service.syncDay(entry);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledWith(entry.date, {
+      dataOrigin: 'com.fitbit',
+    });
+    expect(importHealthReadings).toHaveBeenCalledWith(entry.date, expect.any(Array), {
+      force: true,
+    });
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+  it.each([
+    { readings: [] },
+    { readings: [{ date: '2026-05-31', type: 'active_calories', value: -300 }] },
+  ])('preserves the snapshot when usable readings are missing (%j)', async ({ readings }) => {
+    nativeHealthService.getCaloriesBurned.mockResolvedValue(readings);
+    await expect(service.syncDay(entry)).rejects.toThrow('No calorie data');
+    expect(importHealthReadings).not.toHaveBeenCalled();
+  });
+  it('preserves the snapshot after a provider error', async () => {
+    nativeHealthService.getCaloriesBurned.mockRejectedValue(new Error('Read failed'));
+    await expect(service.syncDay(entry)).rejects.toThrow('Read failed');
+    expect(importHealthReadings).not.toHaveBeenCalled();
+  });
+  it('hides manual, disconnected and other-platform imports', async () => {
+    await expect(service.canSyncDay({ ...entry, sourceType: 'manual' })).resolves.toBe(false);
+    await expect(service.canSyncDay({ ...entry, sourceName: 'Apple Health' })).resolves.toBe(false);
+    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
+    await expect(service.canSyncDay(entry)).resolves.toBe(false);
+    await expect(service.syncDay(entry)).rejects.toThrow('disconnected');
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+  });
+  it('refreshes an authorized Apple Health snapshot on iOS', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'apple_health' : 'complete'
+    );
+    const appleEntry = { ...entry, sourceName: 'Apple Health' };
+    await new HealthAutoSyncService(nativeHealthService, 'ios').syncDay(appleEntry);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(1);
+    expect(importHealthReadings).toHaveBeenCalledWith(entry.date, expect.any(Array), {
+      force: true,
+    });
+  });
+
+  it('checks existing permission grants without requesting access', async () => {
+    const hasPermissions = jest.fn().mockResolvedValue(false);
+    const guardedService = new HealthAutoSyncService(
+      { ...nativeHealthService, hasPermissions },
+      'android'
+    );
+    await expect(guardedService.canSyncDay(entry)).resolves.toBe(false);
+    expect(nativeHealthService.requestPermissions).not.toHaveBeenCalled();
+  });
+});
