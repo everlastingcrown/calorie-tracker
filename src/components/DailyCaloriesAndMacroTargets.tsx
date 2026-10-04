@@ -452,10 +452,8 @@ export function DailyCaloriesAndMacroTargets({
     !targetIsValid ||
     !!macroValidationMessage ||
     weeklyRateInvalid ||
-    (!onboarding && draftTarget
-      ? !hasPendingGoalChanges(currentTarget, draftTarget) &&
-        JSON.stringify(calculatorDraft) === JSON.stringify(openedCalculatorDraft)
-      : false);
+    !draftTarget ||
+    (!onboarding && !hasPendingGoalChanges(currentTarget, draftTarget));
 
   return (
     <>

@@ -1,5 +1,8 @@
 import React from 'react';
 import type { ReactElement } from 'react';
+import type { Target } from '@/types';
+
+let mockCurrentTarget: Target | null = null;
 import { DailyCaloriesAndMacroTargets } from '../DailyCaloriesAndMacroTargets';
 import { UnifiedTargetCalculator } from '../UnifiedTargetCalculator';
 import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
@@ -66,7 +69,7 @@ jest.mock('@/stores/preferencesStore', () => ({
 jest.mock('@/stores/targetsStore', () => ({
   useTargetsStore: (selector: (state: unknown) => unknown) =>
     selector({
-      currentTarget: null,
+      currentTarget: mockCurrentTarget,
       loadCurrentTarget: jest.fn(),
       targetInputDraft: null,
       setTargetInputDraft: jest.fn(),
@@ -133,6 +136,9 @@ const styles = {
 
 describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onboarding) => {
   beforeEach(() => {
+    mockCurrentTarget = null;
+    mockEditor.calories = '2000';
+    mockEditor.macros.protein = '120';
     mockSave.mockClear();
     mockSetCalories.mockClear();
     mockSaveDraft.mockClear();
@@ -199,6 +205,58 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
       }
     }
   );
+
+  if (!onboarding) {
+    it.each(['gain', 'lose'] as const)(
+      'ignores inactive %s rates while preserving real calorie and macro changes',
+      (goal) => {
+        findComponent(renderSurface(), UnifiedTargetCalculator)?.props.onSave?.();
+        mockCurrentTarget = mockSave.mock.calls[0][0];
+        mockSave.mockClear();
+        expect(findComponent(renderSurface(), UnifiedTargetCalculator)?.props.saveDisabled).toBe(
+          true
+        );
+
+        const changeDraft = (next: typeof mockDraft) => {
+          findComponent(renderSurface(), UnifiedTargetCalculator)?.props.onDraftChange?.(next);
+          return findComponent(renderSurface(), UnifiedTargetCalculator);
+        };
+        // A positive rate that rounds to zero changes the mode, but not the targets.
+        const unchangedRate = { ...mockDraft.metric, weeklyRate: '0.0001' };
+        expect(changeDraft({ ...mockDraft, goal, metric: unchangedRate })?.props.saveDisabled).toBe(
+          true
+        );
+        const editedRate = { ...mockDraft.metric, weeklyRate: '0.2' };
+        expect(changeDraft({ ...mockDraft, goal, metric: editedRate })?.props.saveDisabled).toBe(
+          false
+        );
+        const restored = changeDraft({ ...mockDraft, metric: editedRate });
+        expect(restored?.props.saveDisabled).toBe(true);
+        expect(restored?.props.finalCalories).toBe('2000 kcal');
+        expect(restored?.props.finalMacros).toEqual({ protein: 120, carbs: 250, fat: 60 });
+
+        mockEditor.calories = '2100';
+        expect(findComponent(renderSurface(), UnifiedTargetCalculator)?.props.saveDisabled).toBe(
+          false
+        );
+        mockEditor.calories = '2000';
+        expect(findComponent(renderSurface(), UnifiedTargetCalculator)?.props.saveDisabled).toBe(
+          true
+        );
+        mockEditor.macros.protein = '130';
+        const changedMacros = findComponent(renderSurface(), UnifiedTargetCalculator);
+        expect(changedMacros?.props.saveDisabled).toBe(false);
+        changedMacros?.props.onSave?.();
+        expect(mockSave).toHaveBeenCalledWith(
+          expect.objectContaining({ calories: 2000, proteinG: 130 }),
+          expect.anything(),
+          null,
+          'metric'
+        );
+        mockEditor.macros.protein = '120';
+      }
+    );
+  }
 
   it('saves BMR inputs without changing the daily target, then applies calories explicitly', () => {
     const surface = findComponent(renderSurface(), UnifiedTargetCalculator);
