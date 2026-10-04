@@ -12,6 +12,10 @@ test.describe('Data sources attribution', () => {
     test(`installs verified seeds with strategy=${strategy}, notifications=${enabled} and persists an older pin`, async ({
       page,
     }) => {
+      let releaseDownload: () => void = () => {};
+      const downloadReady = new Promise<void>((resolve) => {
+        releaseDownload = resolve;
+      });
       const latestVersionId = '2.1.0+20260720T080000Z';
       const olderVersionId = '2.0.0+20260719T091437Z';
       const version = (versionId: string, semver: string, runAt: string, sha256: string) => ({
@@ -93,7 +97,8 @@ test.describe('Data sources attribution', () => {
           body: JSON.stringify({ release: selected }),
         });
       });
-      await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, (route) => {
+      await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, async (route) => {
+        if (strategy === 'auto' && enabled) await downloadReady;
         const versionId =
           route
             .request()
@@ -129,22 +134,40 @@ test.describe('Data sources attribution', () => {
         { strategy, enabled, olderVersionId }
       );
       await page.goto('/');
+      const settingsTab = page.getByRole('tab', { name: /settings/i }).first();
+      await expect(settingsTab).toBeVisible();
+      const diaryHeader = page.getByTestId('diary-selected-day-header');
+      await expect(diaryHeader).toBeVisible();
+      const beforeNotification = await diaryHeader.boundingBox();
+      releaseDownload();
       if (strategy === 'auto') {
         await expect
           .poll(() =>
             page.evaluate(() => localStorage.getItem('calorie-tracker:food-seed-installed-version'))
           )
           .toBe(latestVersionId);
-        if (enabled)
-          await expect(page.getByTestId('in-app-dataset-banner')).toContainText('Dataset updated');
-        else await expect(page.getByTestId('in-app-dataset-banner')).toHaveCount(0);
+        if (enabled) {
+          const banner = page.getByTestId('in-app-dataset-banner');
+          await expect(banner).toContainText('Dataset updated');
+          expect(await diaryHeader.boundingBox()).toEqual(beforeNotification);
+          const bounds = await banner.boundingBox();
+          expect(bounds!.height).toBeLessThanOrEqual(60);
+          await expect(page.getByTestId('in-app-notification-overlay')).toHaveCSS(
+            'position',
+            'absolute'
+          );
+          await settingsTab.click();
+          await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+          await expect(banner).toBeVisible();
+          await page.getByRole('button', { name: 'Dismiss dataset notification' }).click();
+          await expect(banner).toHaveCount(0);
+        } else await expect(page.getByTestId('in-app-dataset-banner')).toHaveCount(0);
         await expect(page.getByTestId('food-database-update-banner')).toHaveCount(0);
       }
-      await page
-        .getByRole('tab', { name: /settings/i })
-        .first()
-        .click();
-      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      if (strategy !== 'auto' || !enabled) {
+        await settingsTab.click();
+        await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      }
       await page.getByRole('button', { name: /open data sources/i }).click();
 
       const browseSeedVersions = page.getByRole('button', { name: 'Browse seed versions' });
