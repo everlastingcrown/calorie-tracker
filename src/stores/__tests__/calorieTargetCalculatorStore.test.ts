@@ -89,6 +89,33 @@ describe('calorieTargetCalculatorStore', () => {
     expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(false);
   });
 
+  it('records and reloads disclaimer acceptance on Android without saving targets', () => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+    mockDb.getFirstSync.mockReturnValue(null);
+    const {
+      useCalorieTargetCalculatorStore,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION,
+    } = loadStoreModule('android');
+    useCalorieTargetCalculatorStore.getState().loadDraft();
+    expect(useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(false);
+    useCalorieTargetCalculatorStore.getState().acceptDisclaimer();
+    expect(mockDb.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY,
+      CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION,
+      expect.any(String),
+    ]);
+    mockDb.getFirstSync.mockImplementation((_sql: string, keys: string[]) =>
+      keys[0] === CALORIE_TARGET_CALCULATOR_DISCLAIMER_KEY
+        ? { value: CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION }
+        : null
+    );
+    jest.resetModules();
+    const reloaded = loadStoreModule('android');
+    reloaded.useCalorieTargetCalculatorStore.getState().loadDraft();
+    expect(reloaded.useCalorieTargetCalculatorStore.getState().disclaimerAccepted).toBe(true);
+  });
+
   it('migrates a legacy sedentary draft to the light option', () => {
     globalThis.localStorage.setItem(
       'calorie-tracker:calorieTargetCalculatorDraft',

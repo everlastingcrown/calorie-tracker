@@ -1,0 +1,3 @@
+// Bump CALORIE_TARGET_CALCULATOR_DISCLAIMER_VERSION when changing this copy.
+export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT =
+  'This adult calculator provides an estimate, not medical advice or a prescription. Mifflin-St Jeor was derived from people ages 19–78. Age 18 is accepted as the adult boundary but falls outside that sample; adults over 78 are not calculated. It excludes pregnancy or lactation and is not designed for competitive athletes, people with metabolic disease, or anyone with eating-disorder risk. If any of these apply to you, ask a qualified healthcare or sports-nutrition professional for individualized guidance before setting a calorie target.';
