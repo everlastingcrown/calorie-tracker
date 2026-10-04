@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation, usePreventRemove, type NavigationAction } from '@react-navigation/native';
 import { CalorieTargetCalculator } from '@/components/CalorieTargetCalculator';
 import { ModalKeyboardView, modalKeyboardBackdropStyle } from '@/components/ModalKeyboardView';
@@ -29,6 +29,7 @@ import {
   isCalorieTargetInRange,
   type TargetCalculatorResult,
 } from '@/utils/calorieTargets';
+import { CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT } from '@/utils/calorieTargetDisclaimer';
 import { localDateString } from '@/utils/date';
 import { saveUnifiedTarget } from '@/utils/saveUnifiedTarget';
 import { finalMacroGrams, finalTargetCalories } from '@/utils/finalMacros';
@@ -85,6 +86,8 @@ export function DailyCaloriesAndMacroTargets({
   const profileBodyWeightKg = useUserProfileStore((state) => state.profile?.bodyWeightKg ?? null);
   const loadProfile = useUserProfileStore((state) => state.loadProfile);
   const setProfileBodyWeightKg = useUserProfileStore((state) => state.setBodyWeightKg);
+  const disclaimerAccepted = useCalorieTargetCalculatorStore((state) => state.disclaimerAccepted);
+  const acceptDisclaimer = useCalorieTargetCalculatorStore((state) => state.acceptDisclaimer);
   const storedCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.draft);
   const loadCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
   const saveCalculatorDraft = useCalorieTargetCalculatorStore((state) => state.saveDraftNow);
@@ -119,6 +122,7 @@ export function DailyCaloriesAndMacroTargets({
   const pendingAction = useRef<NavigationAction | null>(null);
   const pendingSkip = useRef(false);
   const previousSkipRequest = useRef(skipRequest);
+  const [pendingTarget, setPendingTarget] = useState<Target | null>(null);
   const isDirty =
     editor.isDirty || JSON.stringify(calculatorDraft) !== JSON.stringify(openedCalculatorDraft);
 
@@ -401,12 +405,30 @@ export function DailyCaloriesAndMacroTargets({
 
   function handleSaveTarget() {
     const target = targetFromEditor();
-    if (target)
-      persistTarget({
-        ...target,
-        maintenanceCalories: calculatedResult?.tdee ?? currentTarget?.maintenanceCalories ?? null,
-        goalAdjustmentCalories: finalCalculation.goalAdjustmentCalories,
-      });
+    if (!target) return;
+    const targetToSave = {
+      ...target,
+      maintenanceCalories: calculatedResult?.tdee ?? currentTarget?.maintenanceCalories ?? null,
+      goalAdjustmentCalories: finalCalculation.goalAdjustmentCalories,
+    };
+    if (!disclaimerAccepted) {
+      Keyboard.dismiss();
+      setPendingTarget(targetToSave);
+      return;
+    }
+    persistTarget(targetToSave);
+  }
+
+  function acceptAndSave() {
+    if (!pendingTarget) return;
+    try {
+      acceptDisclaimer();
+    } catch {
+      Alert.alert('Unable to save', 'Could not record disclaimer acceptance. Please try again.');
+      return;
+    }
+    persistTarget(pendingTarget);
+    setPendingTarget(null);
   }
 
   function handleReset() {
@@ -457,6 +479,53 @@ export function DailyCaloriesAndMacroTargets({
 
   return (
     <>
+      <Modal
+        visible={pendingTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingTarget(null)}
+      >
+        <View className="flex-1 justify-center bg-black/60 px-5">
+          <View
+            className="rounded-2xl border p-5"
+            style={cardStyle}
+            accessibilityViewIsModal
+            accessibilityLabel="Calorie targets disclaimer"
+            testID="calorie-targets-disclaimer-prompt"
+          >
+            <Text
+              accessibilityRole="header"
+              className="text-xl font-bold mb-3"
+              style={cardTitleStyle}
+            >
+              Before you save your targets
+            </Text>
+            <ScrollView style={{ maxHeight: 360 }}>
+              <Text className="text-sm leading-5" style={labelStyle}>
+                {CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT}
+              </Text>
+            </ScrollView>
+            <Pressable
+              onPress={acceptAndSave}
+              accessibilityRole="button"
+              accessibilityLabel="Accept calorie targets disclaimer and save"
+              className="rounded-xl bg-emerald-600 py-3 items-center mt-5"
+            >
+              <Text className="text-white font-semibold">
+                I understand and accept — Save targets
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setPendingTarget(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel target save"
+              className="py-3 items-center mt-2"
+            >
+              <Text style={cardTitleStyle}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       <Modal visible={confirmOpen} transparent animationType="fade" onRequestClose={keepEditing}>
         <View className="flex-1 justify-center px-6 bg-black/50">
           <View className="rounded-2xl border p-5" style={cardStyle} accessibilityViewIsModal>
@@ -501,6 +570,23 @@ export function DailyCaloriesAndMacroTargets({
         <Text className="text-xs text-gray-400 mb-3">
           Choose grams, percentage, bodyweight, or no macro targets.
         </Text>
+        <View className="mb-4" testID="calorie-targets-disclaimer">
+          <Text
+            accessibilityRole="header"
+            className="text-sm font-semibold mb-1"
+            style={cardTitleStyle}
+          >
+            Calorie targets disclaimer
+          </Text>
+          <Text className="text-sm leading-5" style={labelStyle}>
+            {CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT}
+          </Text>
+          {disclaimerAccepted ? (
+            <Text className="text-xs mt-2" style={labelStyle}>
+              Disclaimer accepted
+            </Text>
+          ) : null}
+        </View>
         <UnifiedTargetCalculator
           editor={editor}
           draft={calculatorDraft}

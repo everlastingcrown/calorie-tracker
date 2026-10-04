@@ -587,9 +587,10 @@ test.describe('Calorie targets', () => {
     const dialog = page.getByTestId('target-calorie-calculator-modal');
     await expect(dialog.getByText('Activity level')).toHaveCount(0);
     await expect(dialog.getByText('Goal', { exact: true })).toHaveCount(0);
-    await dialog.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
-    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
-    await expect(page.getByText(/adults over 78 are not calculated/)).toBeVisible();
+    await page.getByRole('button', { name: 'Close target calorie calculator' }).click();
+    const disclaimer = page.getByTestId('calorie-targets-disclaimer');
+    await expect(disclaimer).toBeVisible();
+    await expect(disclaimer.getByText(/adults over 78 are not calculated/)).toBeVisible();
   });
 
   test('supports imperial body measurements when selected', async ({ page }) => {

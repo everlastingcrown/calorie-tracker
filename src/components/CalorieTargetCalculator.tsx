@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
 import { formatEnergy, formatSignedEnergy, usePreferencesStore } from '@/stores/preferencesStore';
 import { useUserProfileStore } from '@/stores/userProfileStore';
@@ -61,9 +61,6 @@ const GOAL_OPTIONS: Array<{ value: TargetCalculatorGoal; label: string }> = [
   { value: 'gain', label: 'Gain' },
 ];
 
-export const CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT =
-  'This adult calculator provides an estimate, not medical advice or a prescription. Mifflin-St Jeor was derived from people ages 19–78. Age 18 is accepted as the adult boundary but falls outside that sample; adults over 78 are not calculated. It excludes pregnancy or lactation and is not designed for competitive athletes, people with metabolic disease, or anyone with eating-disorder risk. If any of these apply to you, ask a qualified healthcare or sports-nutrition professional for individualized guidance before setting a calorie target.';
-
 interface CalorieTargetCalculatorProps {
   onResultChange?: (result: TargetCalculatorResult | null) => void;
   onApply?: (result: TargetCalculatorResult) => void;
@@ -103,14 +100,11 @@ export function CalorieTargetCalculator({
   const storedDraft = useCalorieTargetCalculatorStore((state) => state.draft);
   const loadDraft = useCalorieTargetCalculatorStore((state) => state.loadDraft);
   const saveDraft = useCalorieTargetCalculatorStore((state) => state.saveDraft);
-  const disclaimerAccepted = useCalorieTargetCalculatorStore((state) => state.disclaimerAccepted);
-  const acceptDisclaimer = useCalorieTargetCalculatorStore((state) => state.acceptDisclaimer);
   const draft = controlledDraft ?? storedDraft ?? createEmptyCalorieTargetCalculatorDraft();
   const measurements = usesMetricBodyUnits ? draft.metric : draft.imperial;
   const { weight, heightCm, heightFt, heightIn, weeklyRate } = measurements;
   const { age, sex, activity, goal } = draft;
   const [result, setResult] = useState<TargetCalculatorResult | null>(null);
-  const [disclaimerVisible, setDisclaimerVisible] = useState(false);
 
   useEffect(() => {
     if (!embedded) {
@@ -339,13 +333,6 @@ export function CalorieTargetCalculator({
         <Text className="text-sm font-semibold" style={{ color: labelColor }}>
           Target calorie calculator
         </Text>
-        <Pressable
-          onPress={() => setDisclaimerVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="View calorie calculator disclaimer"
-        >
-          <Text className="text-xs font-semibold text-emerald-600">View disclaimer</Text>
-        </Pressable>
       </View>
       <Text className="text-xs mb-3" style={{ color: mutedColor }}>
         Uses Mifflin-St Jeor for adults ages 18–78. Its study sample was ages 19–78.
@@ -605,51 +592,6 @@ export function CalorieTargetCalculator({
           ) : null}
         </View>
       ) : null}
-      <Modal
-        visible={(!embedded && !disclaimerAccepted) || disclaimerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={disclaimerAccepted ? () => setDisclaimerVisible(false) : undefined}
-      >
-        <View className="flex-1 justify-center bg-black/60 px-5">
-          <View
-            className="rounded-2xl border px-5 py-5"
-            style={{
-              backgroundColor: inputStyle.backgroundColor,
-              borderColor: inputStyle.borderColor,
-            }}
-            accessibilityLabel="Calorie calculator disclaimer"
-            accessibilityViewIsModal
-            testID="calorie-calculator-disclaimer"
-          >
-            <Text className="text-xl font-bold mb-3" style={{ color: inputStyle.color }}>
-              Before you use the calculator
-            </Text>
-            <ScrollView style={{ maxHeight: 360 }}>
-              <Text className="text-sm leading-5" style={{ color: labelColor }}>
-                {CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT}
-              </Text>
-            </ScrollView>
-            <Pressable
-              onPress={() => {
-                if (!disclaimerAccepted) acceptDisclaimer();
-                setDisclaimerVisible(false);
-              }}
-              className="rounded-xl bg-emerald-600 py-3 items-center mt-5"
-              accessibilityRole="button"
-              accessibilityLabel={
-                disclaimerAccepted
-                  ? 'Close calorie calculator disclaimer'
-                  : 'I understand calorie calculator disclaimer'
-              }
-            >
-              <Text className="text-white font-semibold">
-                {disclaimerAccepted ? 'Close' : 'I understand'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

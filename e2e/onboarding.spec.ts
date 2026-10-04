@@ -68,6 +68,7 @@ test.describe('First-run onboarding', () => {
     await expect(page.getByRole('textbox', { name: /carbs target input/i })).toHaveValue('180');
     await expect(page.getByRole('textbox', { name: /fat target input/i })).toHaveValue('60');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept calorie targets disclaimer and save' }).click();
 
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect(page.getByText(/standard database includes common whole foods/i)).toBeVisible();
@@ -205,6 +206,7 @@ test.describe('First-run onboarding', () => {
     await expect(calories).toHaveValue('2000');
     await expect(page.getByTestId('adjusted-calorie-target')).toContainText('3450 kcal/day');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept calorie targets disclaimer and save' }).click();
     await expect(page.getByLabel('Branded database screen')).toBeVisible();
     await expect
       .poll(() =>
@@ -235,6 +237,7 @@ test.describe('First-run onboarding', () => {
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('5000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept calorie targets disclaimer and save' }).click();
 
     await expect(page.getByText('United States', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /change country/i }).click();
@@ -301,6 +304,7 @@ test.describe('First-run onboarding', () => {
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('5000');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept calorie targets disclaimer and save' }).click();
     const skipDatabase = page.getByRole('button', { name: /skip branded database download/i });
     await expect(skipDatabase).toBeEnabled();
 
@@ -368,9 +372,9 @@ test.describe('First-run onboarding', () => {
     await page.getByRole('textbox', { name: /calculator weekly rate input/i }).fill('0.5');
     await page.getByRole('button', { name: 'Open target calorie calculator' }).click();
     const popup = page.getByTestId('target-calorie-calculator-modal');
-    await popup.getByRole('button', { name: /view calorie calculator disclaimer/i }).click();
-    await expect(page.getByTestId('calorie-calculator-disclaimer')).toBeVisible();
-    await page.getByRole('button', { name: /i understand calorie calculator disclaimer/i }).click();
+    await expect(
+      popup.getByRole('button', { name: /view calorie calculator disclaimer/i })
+    ).toHaveCount(0);
     await popup.getByRole('textbox', { name: /calculator current weight input/i }).fill('80');
     await popup.getByRole('textbox', { name: /calculator height centimeters input/i }).fill('180');
     await popup.getByRole('textbox', { name: /calculator age input/i }).fill('36');
@@ -386,6 +390,7 @@ test.describe('First-run onboarding', () => {
       .getByRole('textbox', { name: /onboarding daily calorie target input/i })
       .fill('2200');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept calorie targets disclaimer and save' }).click();
     await page.getByRole('button', { name: /skip branded database download/i }).click();
     await page.getByRole('button', { name: /skip for now/i }).click();
     await page.getByRole('checkbox', { name: /accept health disclaimer/i }).click();

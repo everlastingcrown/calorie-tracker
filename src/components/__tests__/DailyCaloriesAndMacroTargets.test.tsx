@@ -1,5 +1,7 @@
 import React from 'react';
 import type { ReactElement } from 'react';
+import { Modal } from 'react-native';
+import { CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT } from '@/utils/calorieTargetDisclaimer';
 import type { Target } from '@/types';
 
 let mockCurrentTarget: Target | null = null;
@@ -7,6 +9,8 @@ import { DailyCaloriesAndMacroTargets } from '../DailyCaloriesAndMacroTargets';
 import { UnifiedTargetCalculator } from '../UnifiedTargetCalculator';
 import { CalorieTargetCalculator } from '../CalorieTargetCalculator';
 
+let mockDisclaimerAccepted = true;
+const mockAcceptDisclaimer = jest.fn();
 const mockSave = jest.fn();
 const mockSetCalories = jest.fn();
 const mockSaveDraft = jest.fn();
@@ -83,7 +87,13 @@ jest.mock('@/stores/userProfileStore', () => ({
 jest.mock('@/stores/calorieTargetCalculatorStore', () => ({
   createEmptyCalorieTargetCalculatorDraft: () => mockDraft,
   useCalorieTargetCalculatorStore: (selector: (state: unknown) => unknown) =>
-    selector({ draft: mockDraft, loadDraft: jest.fn(), saveDraftNow: mockSaveDraft }),
+    selector({
+      draft: mockDraft,
+      loadDraft: jest.fn(),
+      saveDraftNow: mockSaveDraft,
+      disclaimerAccepted: mockDisclaimerAccepted,
+      acceptDisclaimer: mockAcceptDisclaimer,
+    }),
 }));
 jest.mock('@/utils/saveUnifiedTarget', () => ({
   saveUnifiedTarget: (...args: unknown[]) => mockSave(...args),
@@ -91,6 +101,8 @@ jest.mock('@/utils/saveUnifiedTarget', () => ({
 
 interface TestProps {
   children?: React.ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
   editor?: unknown;
   onOpenCalculator?: () => void;
   onApplyMacros?: () => void;
@@ -136,6 +148,8 @@ const styles = {
 
 describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onboarding) => {
   beforeEach(() => {
+    mockDisclaimerAccepted = true;
+    mockAcceptDisclaimer.mockReset();
     mockCurrentTarget = null;
     mockEditor.calories = '2000';
     mockEditor.macros.protein = '120';
@@ -151,6 +165,42 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     mockStateIndex = 0;
     return DailyCaloriesAndMacroTargets({ ...styles, onboarding }) as ReactElement<TestProps>;
   };
+
+  it('keeps prefills unsaved on cancellation and saves edited targets only after acceptance', () => {
+    mockDisclaimerAccepted = false;
+    const tree = renderSurface();
+    expect(JSON.stringify(tree)).toContain(CALORIE_TARGET_CALCULATOR_DISCLAIMER_TEXT);
+    expect(mockSave).not.toHaveBeenCalled();
+    findComponent(tree, UnifiedTargetCalculator)?.props.onSave?.();
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(findComponent(renderSurface(), Modal)?.props.visible).toBe(true);
+    findButton(renderSurface(), 'Cancel target save')?.props.onPress?.();
+    expect(findComponent(renderSurface(), Modal)?.props.visible).toBe(false);
+    expect(mockAcceptDisclaimer).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
+
+    mockEditor.calories = '2300';
+    findComponent(renderSurface(), UnifiedTargetCalculator)?.props.onSave?.();
+    findButton(renderSurface(), 'Accept calorie targets disclaimer and save')?.props.onPress?.();
+    expect(mockAcceptDisclaimer).toHaveBeenCalledTimes(1);
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({ calories: 2300, proteinG: 120 }),
+      expect.anything(),
+      null,
+      'metric'
+    );
+  });
+
+  it('does not save when recording acceptance fails', () => {
+    mockDisclaimerAccepted = false;
+    mockAcceptDisclaimer.mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    findComponent(renderSurface(), UnifiedTargetCalculator)?.props.onSave?.();
+    findButton(renderSurface(), 'Accept calorie targets disclaimer and save')?.props.onPress?.();
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(findComponent(renderSurface(), Modal)?.props.visible).toBe(true);
+  });
 
   it('uses the same editor, calculator trigger, and persistence path', () => {
     const onSaved = jest.fn();
@@ -288,3 +338,14 @@ describe.each([false, true])('DailyCaloriesAndMacroTargets onboarding=%s', (onbo
     expect(mockSetCalories).toHaveBeenCalledWith('2020');
   });
 });
+
+function findButton(tree: ReactElement<TestProps>, label: string): ReactElement<TestProps> | null {
+  if (tree.props.accessibilityLabel === label) return tree;
+  for (const child of React.Children.toArray(tree.props.children) as ReactElement<TestProps>[]) {
+    if (React.isValidElement(child)) {
+      const found = findButton(child, label);
+      if (found) return found;
+    }
+  }
+  return null;
+}

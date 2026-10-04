@@ -91,23 +91,10 @@ describe('CalorieTargetCalculator', () => {
     mockUnits = 'imperial';
   });
 
-  it('forces acceptance of the complete disclaimer before first use', () => {
+  it('leaves disclaimer acceptance to the main targets interface', () => {
     const calculator = CalorieTargetCalculator({});
-    const text = collectText(calculator).join(' ').replace(/\s+/g, ' ');
-
-    expect(text).toContain('estimate, not medical advice');
-    expect(text).toContain('pregnancy or lactation');
-    expect(text).toContain('competitive athletes');
-    expect(text).toContain('metabolic disease');
-    expect(text).toContain('eating-disorder risk');
-    expect(text).toContain('ages 19–78');
-    expect(text).toContain('adults over 78 are not calculated');
-
-    findByAccessibilityLabel(
-      calculator,
-      'I understand calorie calculator disclaimer'
-    )?.props.onPress?.();
-    expect(mockAcceptDisclaimer).toHaveBeenCalledTimes(1);
+    expect(findByAccessibilityLabel(calculator, 'View calorie calculator disclaimer')).toBeNull();
+    expect(mockAcceptDisclaimer).not.toHaveBeenCalled();
   });
 
   it('labels a valid result as an estimate and shows healthcare guidance', () => {
