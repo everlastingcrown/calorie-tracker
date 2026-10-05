@@ -591,23 +591,28 @@ export function DiaryScreenContent() {
         loadWeeklyData(date);
         loadWeeklyBurnData(date);
         loadCurrentTarget(date);
+        // Date navigation skips suggestion refreshes, but every visible diary
+        // entry still needs its food record in the bounded cache.
+        const diaryState = useDiaryStore.getState();
+        const foodIds = [
+          ...diaryState.entries.map((entry) => entry.foodId),
+          ...diaryState.weeklyEntries.map((entry) => entry.foodId),
+        ];
         if (includeStaticData) {
           loadFrequentAndRecent();
           loadFavorites();
           loadCombos();
-          const diaryState = useDiaryStore.getState();
           const favoriteState = useFavoriteFoodStore.getState();
           const comboState = useMealComboStore.getState();
           const foodState = useFoodStore.getState();
-          loadFoodsByIds([
-            ...diaryState.entries.map((entry) => entry.foodId),
-            ...diaryState.weeklyEntries.map((entry) => entry.foodId),
+          foodIds.push(
             ...favoriteState.favoriteFoodIds,
             ...comboState.comboItems.map((item) => item.foodId),
             ...foodState.frequentFoods.map((food) => food.id),
-            ...foodState.recentFoods.map((food) => food.id),
-          ]);
+            ...foodState.recentFoods.map((food) => food.id)
+          );
         }
+        loadFoodsByIds([...new Set(foodIds)]);
       } catch (error) {
         setDiaryLoadError(formatDatabaseErrorMessage(error, 'Could not load your diary.'));
       } finally {
