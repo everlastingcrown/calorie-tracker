@@ -48,6 +48,27 @@ describe.each(['ios', 'android'] as const)('calculator icon assets on %s', (plat
     }
   );
 
+  it('toggles macro calorie help without changing target values', () => {
+    const view = render(<Editor color="#111827" onOpen={jest.fn()} />);
+    const button = view.getByRole('button', { name: 'How calories are derived from macros' });
+    const caloriesBefore = view.getByLabelText('Daily calorie target').props.value;
+    const proteinBefore = view.getByLabelText('Protein target input (g)').props.value;
+    expect(button.props.accessibilityState).toEqual({ expanded: false });
+    expect(button).toHaveStyle({ minWidth: 44, minHeight: 44 });
+    expect(view.queryByTestId('macro-calories-info')).toBeNull();
+    expect(view.queryByText(/Base inputs/)).toBeNull();
+    fireEvent.press(button);
+    expect(button.props.accessibilityState).toEqual({ expanded: true });
+    expect(view.getByTestId('macro-calories-info')).toHaveTextContent(
+      /daily macro calories = protein × 4 \+ carbs × 4 \+ fat × 9/
+    );
+    expect(view.getByTestId('macro-calories-info')).toHaveTextContent(/1740 kcal\/day/);
+    expect(view.getByLabelText('Daily calorie target').props.value).toBe(caloriesBefore);
+    expect(view.getByLabelText('Protein target input (g)').props.value).toBe(proteinBefore);
+    fireEvent.press(button);
+    expect(view.queryByTestId('macro-calories-info')).toBeNull();
+  });
+
   it('renders bundled lock assets and preserves each lock toggle', () => {
     const view = render(<Editor color="#111827" onOpen={jest.fn()} />);
     fireEvent.press(view.getByRole('button', { name: 'Macro approach dropdown' }));

@@ -3,6 +3,27 @@ import { openQuickAddFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie targets', () => {
   for (const theme of ['Light', 'Dark']) {
+    test(`explains macro calories in ${theme.toLowerCase()} theme`, async ({ page }) => {
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+      await page.goto('/settings/goals');
+      const calories = page.getByRole('textbox', { name: /daily calorie target input/i });
+      const before = await calories.inputValue();
+      const info = page.getByRole('button', { name: 'How calories are derived from macros' });
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByText(/Base inputs/)).toHaveCount(0);
+      await info.focus();
+      await page.keyboard.press('Enter');
+      await expect(info).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('macro-calories-info')).toContainText(
+        'daily macro calories = protein × 4 + carbs × 4 + fat × 9'
+      );
+      await expect(page.getByTestId('macro-calories-info')).toContainText('1740 kcal/day');
+      await expect(calories).toHaveValue(before);
+      await info.click();
+      await expect(page.getByTestId('macro-calories-info')).toHaveCount(0);
+    });
+
     test(`loads calculator and bodyweight lock assets in ${theme.toLowerCase()} theme`, async ({
       page,
     }, testInfo) => {

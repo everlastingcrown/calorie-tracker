@@ -68,6 +68,7 @@ export function MacroTargetEditor({
   const units = usePreferencesStore((state) => state.preferences.units);
   const [openDropdown, setOpenDropdown] = useState<'approach' | 'profile' | null>(null);
   const [showBodyweightInfo, setShowBodyweightInfo] = useState(false);
+  const [showMacroCaloriesInfo, setShowMacroCaloriesInfo] = useState(false);
   const [openMacro, setOpenMacro] = useState<'protein' | 'carbs' | 'fat' | null>(null);
   const macros =
     editor.approach === 'percentage'
@@ -82,9 +83,34 @@ export function MacroTargetEditor({
 
   return (
     <View>
-      <Text className="text-sm font-medium" style={{ color: labelColor }}>
-        Daily target ({energyUnit})
-      </Text>
+      <View className="flex-row items-center justify-between">
+        <Text className="text-sm font-medium" style={{ color: labelColor }}>
+          Daily target ({energyUnit})
+        </Text>
+        <Pressable
+          onPress={() => setShowMacroCaloriesInfo((shown) => !shown)}
+          accessibilityRole="button"
+          accessibilityLabel="How calories are derived from macros"
+          accessibilityState={{ expanded: showMacroCaloriesInfo }}
+          aria-expanded={showMacroCaloriesInfo}
+          className="items-center justify-center"
+          style={{ minWidth: 44, minHeight: 44 }}
+        >
+          <Text className="text-lg text-gray-600 dark:text-gray-300">ⓘ</Text>
+        </Pressable>
+      </View>
+      {showMacroCaloriesInfo ? (
+        <Text
+          className="mt-2 text-sm text-gray-600 dark:text-gray-300"
+          accessibilityLiveRegion="polite"
+          testID="macro-calories-info"
+        >
+          Protein and carbs each provide 4 kcal per gram; fat provides 9 kcal per gram. Multiply
+          each daily target in grams by its rate, then add them: daily macro calories = protein × 4
+          + carbs × 4 + fat × 9. For example, 100g protein + 200g carbs + 60g fat = 1740 kcal/day. A
+          separately set calorie target can differ from this macro total.
+        </Text>
+      ) : null}
       <View className="mt-2 flex-row items-center gap-2">
         <TextInput
           value={editor.calories}
@@ -320,10 +346,7 @@ export function MacroTargetEditor({
               </View>
             ) : null}
 
-            <Text className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-              Base inputs → adjusted daily grams. Tap a final value for the calculation.
-            </Text>
-            <View className="flex-row mt-2">
+            <View className="flex-row mt-3">
               {(['protein', 'carbs', 'fat'] as const).map((field, index) => {
                 const label = field === 'protein' ? 'Protein' : field === 'carbs' ? 'Carbs' : 'Fat';
                 const unit =
