@@ -141,7 +141,10 @@ export default function RootLayout() {
     loadOnboardingStatus();
   }, [loadFoodLongPressHintStatus, loadOnboardingStatus, loadPreferences]);
 
-  useEffect(() => startHealthAutoSync(), []);
+  useEffect(() => {
+    if (onboardingReady && initialWidgetLink !== 'pending') return startHealthAutoSync();
+    return undefined;
+  }, [onboardingReady, initialWidgetLink]);
 
   useEffect(() => {
     if (Platform.OS === 'android') return startGoogleDriveAutoSync();

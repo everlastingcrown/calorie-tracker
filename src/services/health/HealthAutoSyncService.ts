@@ -1,5 +1,5 @@
 import type { BurnEntry } from '@/types';
-import { AppState, Platform } from 'react-native';
+import { AppState, InteractionManager, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useBurnStore } from '@/stores/burnStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
@@ -10,7 +10,6 @@ import { healthService, type IHealthService } from './index';
 
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
-export const HEALTH_APP_OPEN_DEBOUNCE_MS = 2 * 60 * 1000;
 export const HEALTH_SYNC_LOOKBACK_DAYS = 30;
 
 interface HealthAutoSyncStatus {
@@ -202,6 +201,19 @@ export class HealthAutoSyncService {
           error: `${providerLabel} is unavailable on this device.`,
         };
       }
+      if (
+        this.nativeHealthService.hasPermissions &&
+        !(await this.nativeHealthService.hasPermissions())
+      ) {
+        return {
+          provider,
+          attempted: false,
+          imported: false,
+          error: force
+            ? `${providerLabel} permissions are missing. Check permissions, then retry.`
+            : null,
+        };
+      }
       usePreferencesStore.getState().loadPreferences();
       const dataOrigin = usePreferencesStore.getState().preferences.preferredHealthSource;
       const completion = status.completion;
@@ -264,18 +276,30 @@ export class HealthAutoSyncService {
 
 export function startHealthAutoSync(): () => void {
   const service = new HealthAutoSyncService();
-  const syncOnOpen = () =>
-    service.syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
-  void syncOnOpen();
+  let appState = AppState.currentState;
+  let pendingOpen: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
+  const syncOnOpen = () => {
+    pendingOpen?.cancel();
+    pendingOpen = InteractionManager.runAfterInteractions(() => {
+      pendingOpen = undefined;
+      // An open must refresh today even if a sync just ran. Historical complete
+      // days are still skipped; force is reserved for the manual resync path.
+      void service.syncConnectedHealthApps({ minimumIntervalMs: 0 }).catch(() => undefined);
+    });
+  };
+  if (appState === 'active' || appState == null) syncOnOpen();
 
   const intervalId = setInterval(() => {
     void service.syncConnectedHealthApps();
   }, HEALTH_AUTO_SYNC_INTERVAL_MS);
 
   const subscription = AppState.addEventListener('change', (state) => {
-    if (state === 'active') {
-      void syncOnOpen();
+    if (state === 'active' && appState !== 'active') syncOnOpen();
+    if (state !== 'active') {
+      pendingOpen?.cancel();
+      pendingOpen = undefined;
     }
+    appState = state;
   });
   const unsubscribeTargetChanges = useTargetsStore.subscribe((state, previousState) => {
     if (state.targetRevision !== previousState.targetRevision) {
@@ -284,6 +308,7 @@ export function startHealthAutoSync(): () => void {
   });
 
   return () => {
+    pendingOpen?.cancel();
     clearInterval(intervalId);
     subscription.remove();
     unsubscribeTargetChanges();
