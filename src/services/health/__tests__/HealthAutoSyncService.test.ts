@@ -1,7 +1,9 @@
 jest.mock('react-native', () => ({
   AppState: {
+    currentState: 'active',
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),
   },
+  InteractionManager: { runAfterInteractions: jest.fn() },
   Platform: { OS: 'android' },
 }));
 
@@ -45,11 +47,10 @@ jest.mock('../index', () => ({
 }));
 
 import * as SecureStore from 'expo-secure-store';
-import { AppState } from 'react-native';
+import { AppState, InteractionManager } from 'react-native';
 import { useBurnStore } from '@/stores/burnStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import {
-  HEALTH_APP_OPEN_DEBOUNCE_MS,
   HEALTH_AUTO_SYNC_INTERVAL_MS,
   HEALTH_SYNC_LOOKBACK_DAYS,
   HealthAutoSyncService,
@@ -58,6 +59,7 @@ import {
 
 const nativeHealthService = {
   isAvailable: jest.fn(),
+  hasPermissions: jest.fn(),
   requestPermissions: jest.fn(),
   disconnect: jest.fn(),
   getDataOrigins: jest.fn(),
@@ -71,6 +73,12 @@ describe('HealthAutoSyncService', () => {
     mockPreferences.preferredHealthSource = null;
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
     nativeHealthService.isAvailable.mockResolvedValue(true);
+    nativeHealthService.hasPermissions.mockResolvedValue(true);
+    AppState.currentState = 'active';
+    (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation((callback) => {
+      const timer = setTimeout(callback, 0);
+      return { cancel: () => clearTimeout(timer) };
+    });
     nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
       { type: 'total_calories', value: 220, date, source: 'Health Connect' },
     ]);
@@ -101,7 +109,7 @@ describe('HealthAutoSyncService', () => {
     expect(result).toEqual({ skipped: true, results: [] });
   });
 
-  it('uses a shorter debounce for an app-open sync', async () => {
+  it('bypasses the scheduled interval for an app-open sync', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
       if (key === 'health-auto-sync-status') {
         return JSON.stringify({ lastAttemptedAt: '2026-06-02T11:55:00.000Z' });
@@ -112,13 +120,13 @@ describe('HealthAutoSyncService', () => {
     const result = await new HealthAutoSyncService(
       nativeHealthService,
       'android'
-    ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
+    ).syncConnectedHealthApps({ minimumIntervalMs: 0 });
 
     expect(result.skipped).toBe(false);
     expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(HEALTH_SYNC_LOOKBACK_DAYS);
   });
 
-  it('debounces app-open syncs within two minutes', async () => {
+  it('refreshes on app open even when the last sync was within two minutes', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => {
       if (key === 'health-auto-sync-status') {
         return JSON.stringify({ lastAttemptedAt: '2026-06-02T11:59:00.001Z' });
@@ -129,10 +137,10 @@ describe('HealthAutoSyncService', () => {
     const result = await new HealthAutoSyncService(
       nativeHealthService,
       'android'
-    ).syncConnectedHealthApps({ minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS });
+    ).syncConnectedHealthApps({ minimumIntervalMs: 0 });
 
-    expect(result).toEqual({ skipped: true, results: [] });
-    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+    expect(result.skipped).toBe(false);
+    expect(nativeHealthService.getCaloriesBurned).toHaveBeenCalledTimes(30);
   });
 
   it('returns safely without native credential storage on web', async () => {
@@ -143,6 +151,36 @@ describe('HealthAutoSyncService', () => {
 
     expect(result).toEqual({ skipped: false, results: [] });
     expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('silently skips missing permissions without reading or updating completion', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'health_connect' : null
+    );
+    nativeHealthService.hasPermissions.mockResolvedValue(false);
+
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ minimumIntervalMs: 0 });
+
+    expect(result.results).toEqual([
+      { provider: 'health_connect', attempted: false, imported: false, error: null },
+    ]);
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
+    expect(nativeHealthService.requestPermissions).not.toHaveBeenCalled();
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalledWith(
+      'health-auto-sync-status',
+      expect.any(String)
+    );
+    expect(useBurnStore.getState().importHealthReadings).not.toHaveBeenCalled();
+
+    const manual = await new HealthAutoSyncService(
+      nativeHealthService,
+      'android'
+    ).syncConnectedHealthApps({ force: true });
+    expect(manual.results[0].error).toContain('permissions are missing');
+    expect(nativeHealthService.getCaloriesBurned).not.toHaveBeenCalled();
   });
 
   it('does not sync until Health Connect is connected', async () => {
@@ -609,13 +647,18 @@ describe('HealthAutoSyncService', () => {
       .mockResolvedValue({ skipped: false, results: [] });
 
     const stop = startHealthAutoSync();
+    expect(sync).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(0);
     expect(sync).toHaveBeenNthCalledWith(1, {
-      minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS,
+      minimumIntervalMs: 0,
     });
 
+    appStateListeners[0]('background');
     appStateListeners[0]('active');
+    expect(sync).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(0);
     expect(sync).toHaveBeenNthCalledWith(2, {
-      minimumIntervalMs: HEALTH_APP_OPEN_DEBOUNCE_MS,
+      minimumIntervalMs: 0,
     });
 
     jest.advanceTimersByTime(HEALTH_AUTO_SYNC_INTERVAL_MS);
@@ -634,6 +677,43 @@ describe('HealthAutoSyncService', () => {
 
     expect(sync).toHaveBeenCalledTimes(1);
     expect(sync).toHaveBeenCalledWith({ force: true });
+    stop();
+  });
+
+  it('cancels deferred opens on background and cleanup, and ignores duplicate active events', () => {
+    let listener: (state: string) => void = () => undefined;
+    const remove = jest.fn();
+    (AppState.addEventListener as jest.Mock).mockImplementation((_event, callback) => {
+      listener = callback;
+      return { remove };
+    });
+    const sync = jest
+      .spyOn(HealthAutoSyncService.prototype, 'syncConnectedHealthApps')
+      .mockResolvedValue({ skipped: false, results: [] });
+    const stop = startHealthAutoSync();
+    listener('background');
+    jest.advanceTimersByTime(0);
+    expect(sync).not.toHaveBeenCalled();
+    listener('active');
+    listener('active');
+    jest.advanceTimersByTime(0);
+    expect(sync).toHaveBeenCalledTimes(1);
+    listener('background');
+    listener('active');
+    stop();
+    jest.advanceTimersByTime(HEALTH_AUTO_SYNC_INTERVAL_MS);
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for foreground when launched in the background', () => {
+    AppState.currentState = 'background';
+    const sync = jest
+      .spyOn(HealthAutoSyncService.prototype, 'syncConnectedHealthApps')
+      .mockResolvedValue({ skipped: false, results: [] });
+    const stop = startHealthAutoSync();
+    jest.advanceTimersByTime(0);
+    expect(sync).not.toHaveBeenCalled();
     stop();
   });
 });
