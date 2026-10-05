@@ -130,8 +130,10 @@ test.describe('Diary date navigation', () => {
       const list = page.getByTestId('diary-day-content');
 
       await expect(page.getByRole('button', { name: 'Selected day: Today' })).toBeVisible();
-      await expect(header).toHaveCSS('border-left-color', 'rgb(167, 243, 208)');
-      await expect(list).toHaveCSS('border-left-color', 'rgb(167, 243, 208)');
+      for (const surface of [header, list]) {
+        await expect(surface).toHaveCSS('border-left-width', '0px');
+        await expect(surface).toHaveCSS('border-right-width', '0px');
+      }
 
       const dateBox = await dateLabel.boundingBox();
       const summaryBox = await summary.boundingBox();

@@ -2602,7 +2602,7 @@ export function DiaryScreenContent() {
     >
       {/* Header: date nav + calorie summary + progress bar */}
       <View
-        className="border-x border-b border-emerald-200 bg-white px-4 pt-3 pb-4 dark:border-emerald-800 dark:bg-gray-800"
+        className="border-b border-emerald-200 bg-white px-4 pt-3 pb-4 dark:border-emerald-800 dark:bg-gray-800"
         testID="diary-selected-day-header"
       >
         <View className="flex-row items-center justify-between mb-2">
@@ -2900,10 +2900,7 @@ export function DiaryScreenContent() {
       )}
 
       {/* Meal sections */}
-      <View
-        className="flex-1 border-x border-emerald-200 dark:border-emerald-800"
-        testID="diary-day-content"
-      >
+      <View className="flex-1" testID="diary-day-content">
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 180 }}
