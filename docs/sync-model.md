@@ -169,3 +169,10 @@ notifications through the shared in-app queue. Availability prompts appear only 
 Notify mode. Both availability and completion honor `inAppNotificationsEnabled`;
 disabling notifications does not stop checks or automatic installation. Completion
 event IDs are separate from availability IDs so detection cannot suppress completion.
+
+Health burn snapshots (`synced_active_calories` and `synced_total_calories`) accept
+finite, nonnegative duration minutes on restore, including zero when interval
+metadata is absent or a short interval rounds down. Manual exercise entries still
+require a strictly positive duration. JSON and Drive share this validation; the
+backup version and SQLite schema are unchanged. Existing zero-duration health
+rows remain intact; no migration, deletion, or duration rewrite is needed.

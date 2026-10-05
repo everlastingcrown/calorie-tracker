@@ -440,6 +440,11 @@ function validateBurnEntry(item: unknown): BurnEntry {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid burn entry');
   const e = item as Record<string, unknown>;
   const sourceType = (e.sourceType as BurnEntry['sourceType']) ?? 'manual';
+  const isHealthSnapshot =
+    sourceType === 'synced_active_calories' || sourceType === 'synced_total_calories';
+  const validDuration = isHealthSnapshot
+    ? isNonnegativeNumber(e.durationMinutes)
+    : isPositiveNumber(e.durationMinutes);
   const validCalories =
     sourceType?.startsWith('synced_') && isNumber(e.caloriesBurned)
       ? e.caloriesBurned !== 0
@@ -448,7 +453,8 @@ function validateBurnEntry(item: unknown): BurnEntry {
     !isString(e.id) ||
     !isString(e.name) ||
     !isIsoDate(e.date) ||
-    !isPositiveNumber(e.durationMinutes) ||
+    !isNumber(e.durationMinutes) ||
+    !validDuration ||
     !validCalories ||
     !isIsoTimestamp(e.createdAt)
   ) {
