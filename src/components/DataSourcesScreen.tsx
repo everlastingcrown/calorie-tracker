@@ -1,3 +1,5 @@
+import { useBrandedDatabaseInstallStore } from '@/stores/brandedDatabaseInstallStore';
+import { useBrandedDatabaseInstallLeaveGuard } from '@/hooks/useBrandedDatabaseInstallLeaveGuard';
 import { notifyDatasetApplied } from '@/stores/inAppNotificationStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -91,6 +93,7 @@ interface DataSourcesScreenContentProps {
   showSeedVersions?: boolean;
   userCountryCode?: string | null;
   onBack?: () => void;
+  onOpenLink?: (url: string) => void;
   onCancelInstall: () => void;
   onInstallDatabase: (database: BrandedFoodDatabaseManifestItem) => void;
   onRemoveDatabase: (database: InstalledFoodDatabase) => void;
@@ -363,6 +366,7 @@ export function DataSourcesScreenContent({
   userCountryCode,
   onBack,
   onCancelInstall,
+  onOpenLink = (url) => void Linking.openURL(url),
   onInstallDatabase,
   onRemoveDatabase,
   onRetryDatabases,
@@ -1189,7 +1193,7 @@ export function DataSourcesScreenContent({
               ) : null}
               <View className="flex-row flex-wrap">
                 <Pressable
-                  onPress={() => Linking.openURL(source.licenseUrl)}
+                  onPress={() => onOpenLink(source.licenseUrl)}
                   className="py-1 pr-4 mb-1"
                   accessibilityRole="link"
                   accessibilityLabel={`Open ${source.name} license`}
@@ -1199,7 +1203,7 @@ export function DataSourcesScreenContent({
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => Linking.openURL(source.originalSourceUrl)}
+                  onPress={() => onOpenLink(source.originalSourceUrl)}
                   className="py-1 pr-4 mb-1"
                   accessibilityRole="link"
                   accessibilityLabel={source.sourceLinkLabel}
@@ -1209,7 +1213,7 @@ export function DataSourcesScreenContent({
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => Linking.openURL(source.derivedDatabaseUrl)}
+                  onPress={() => onOpenLink(source.derivedDatabaseUrl)}
                   className="py-1 mb-1"
                   accessibilityRole="link"
                   accessibilityLabel={source.derivedLinkLabel}
@@ -1264,9 +1268,11 @@ export function DataSourcesScreen({
   const [removingDatabaseId, setRemovingDatabaseId] = useState<string | null>(null);
   const [removalStatus, setRemovalStatus] = useState<DatabaseRemovalStatus | null>(null);
   const [installProgress, setInstallProgress] = useState<BrandedFoodDatabaseProgress | null>(null);
+  const activeInstall = useBrandedDatabaseInstallStore((state) => state.active);
+  const requestLeave = useBrandedDatabaseInstallLeaveGuard();
   const showSlowInstallMessage = useSlowInstallMessage(
-    installingDatabaseId !== null,
-    installProgress?.stage
+    installingDatabaseId !== null || activeInstall !== null,
+    activeInstall?.progress?.stage ?? installProgress?.stage
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
   const [showSeedVersions, setShowSeedVersions] = useState(
@@ -1302,6 +1308,16 @@ export function DataSourcesScreen({
   const [seedVersionError, setSeedVersionError] = useState<string | null>(null);
   const installAbortController = useRef<AbortController | null>(null);
   const removalInFlight = useRef(false);
+
+  useEffect(
+    () =>
+      useBrandedDatabaseInstallStore.subscribe((state, previous) => {
+        if (previous.active && !state.active) {
+          setInstalledDatabases(service.getInstalledDatabases());
+        }
+      }),
+    [service]
+  );
 
   useEffect(() => {
     const nextUpdateDatabaseIds = updateDatabaseIdsKey.split(',').filter(Boolean);
@@ -1401,7 +1417,7 @@ export function DataSourcesScreen({
   }, [loadSeedVersions]);
 
   const installDatabase = async (database: BrandedFoodDatabaseManifestItem) => {
-    if (installAbortController.current) return;
+    if (installAbortController.current || useBrandedDatabaseInstallStore.getState().active) return;
     const installed = installedDatabases.find((item) => item.id === database.id);
     if (
       installed &&
@@ -1446,13 +1462,22 @@ export function DataSourcesScreen({
   };
 
   const cancelInstallDatabase = () => {
+    if (useBrandedDatabaseInstallStore.getState().active) {
+      useBrandedDatabaseInstallStore.getState().active?.cancel();
+      return;
+    }
     if (!installAbortController.current) return;
     setInstallProgress({ stage: 'cancelling' });
     installAbortController.current?.abort();
   };
 
   const removeDatabase = async (database: InstalledFoodDatabase) => {
-    if (installAbortController.current || removalInFlight.current) return;
+    if (
+      installAbortController.current ||
+      useBrandedDatabaseInstallStore.getState().active ||
+      removalInFlight.current
+    )
+      return;
     if (!(await confirmBrandedDatabaseRemoval(database))) return;
     removalInFlight.current = true;
     setDatabaseError(null);
@@ -1489,11 +1514,14 @@ export function DataSourcesScreen({
       databaseError={databaseError}
       databaseInstallErrors={databaseInstallErrors}
       installedDatabases={installedDatabases}
-      installingDatabaseId={installingDatabaseId}
+      installingDatabaseId={
+        installingDatabaseId ??
+        (activeInstall ? brandedDatabaseOptionId(activeInstall.database) : null)
+      }
       removingDatabaseId={removingDatabaseId}
       removalStatus={removalStatus}
       showSlowInstallMessage={showSlowInstallMessage}
-      installProgress={installProgress}
+      installProgress={activeInstall?.progress ?? installProgress}
       loadingDatabases={loadingDatabases}
       refreshingDatabases={refreshingDatabases}
       databaseManifestUpdatedAt={databaseManifestUpdatedAt}
@@ -1516,6 +1544,7 @@ export function DataSourcesScreen({
       showSeedVersions={showSeedVersions}
       userCountryCode={userCountryCode}
       onBack={onBack}
+      onOpenLink={(url) => void requestLeave(() => void Linking.openURL(url))}
       onCancelInstall={cancelInstallDatabase}
       onInstallDatabase={(database) => void installDatabase(database)}
       onRemoveDatabase={(database) => void removeDatabase(database)}

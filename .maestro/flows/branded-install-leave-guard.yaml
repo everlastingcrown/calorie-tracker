@@ -1,0 +1,27 @@
+# Run on a device without a US branded dataset installed. Requires network access.
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- tapOn: 'Open data sources and databases'
+- tapOn: 'Manual update'
+- tapOn: 'Download United States branded food database version .*'
+- assertVisible: 'Cancel United States branded food database install'
+- back
+- assertVisible: 'Are you sure?'
+- assertVisible: '.*Leaving Data Sources will cancel.*'
+- tapOn: 'Stay'
+- assertVisible: 'Cancel United States branded food database install'
+- back
+- assertVisible: 'Are you sure?'
+- tapOn: 'Cancel install and leave'
+- extendedWaitUntil:
+    visible: 'Open data sources and databases'
+    timeout: 60000
+- tapOn: 'Open data sources and databases'
+- assertNotVisible: 'Cancel United States branded food database install'
+- assertVisible: 'Download United States branded food database version .*'
+- back
+- assertNotVisible: 'Are you sure?'

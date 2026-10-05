@@ -1,3 +1,4 @@
+import { trackBrandedDatabaseInstall } from '@/stores/brandedDatabaseInstallStore';
 import { z } from 'zod';
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
@@ -837,6 +838,11 @@ export class BrandedFoodDatabaseService {
   ): Promise<InstalledFoodDatabase> {
     const releaseMutation = beginMutation();
     const abortController = new AbortController();
+    const trackedInstall = trackBrandedDatabaseInstall(item, () => abortController.abort());
+    const reportProgress = (progress: BrandedFoodDatabaseProgress) => {
+      trackedInstall.updateProgress(progress);
+      onProgress?.(progress);
+    };
     const requestedSignal = options.signal;
     const forwardCancellation = () => {
       abortController.abort();
@@ -910,7 +916,11 @@ export class BrandedFoodDatabaseService {
       }
       throwIfInstallCancelled(signal);
 
-      onProgress?.({ stage: 'downloading', receivedBytes: 0, totalBytes: item.sizeBytes ?? null });
+      reportProgress({
+        stage: 'downloading',
+        receivedBytes: 0,
+        totalBytes: item.sizeBytes ?? null,
+      });
       let lastReportedDownloadBytes = 0;
       const reportDownloadProgress = (receivedBytes: number, totalBytes: number | null) => {
         const isFirstUpdate = lastReportedDownloadBytes === 0 && receivedBytes > 0;
@@ -919,7 +929,7 @@ export class BrandedFoodDatabaseService {
         const isComplete = totalBytes !== null && receivedBytes >= totalBytes;
         if (!isFirstUpdate && !crossedMinimumDelta && !isComplete) return;
         lastReportedDownloadBytes = receivedBytes;
-        onProgress?.({ stage: 'downloading', receivedBytes, totalBytes });
+        reportProgress({ stage: 'downloading', receivedBytes, totalBytes });
       };
       let download: DownloadBytesResult;
       try {
@@ -942,7 +952,7 @@ export class BrandedFoodDatabaseService {
                   item.url,
                   item.sizeBytes ?? null,
                   reportDownloadProgress,
-                  () => onProgress?.({ stage: 'processing' }),
+                  () => reportProgress({ stage: 'processing' }),
                   signal
                 )
               : this.usesDefaultFetcher &&
@@ -977,7 +987,7 @@ export class BrandedFoodDatabaseService {
       const processingStartedAt = this.nowMs();
 
       throwIfInstallCancelled(signal);
-      onProgress?.({ stage: 'processing' });
+      reportProgress({ stage: 'processing' });
       await waitForNextFrame();
       const expectedBytes = download.expectedBytes ?? item.sizeBytes ?? null;
       if (expectedBytes && expectedBytes > this.maxDownloadBytes) {
@@ -989,7 +999,7 @@ export class BrandedFoodDatabaseService {
       if (receivedBytes > this.maxDownloadBytes) {
         throw new Error('Database is larger than the configured storage limit.');
       }
-      onProgress?.({
+      reportProgress({
         stage: 'validating',
         receivedBytes,
         totalBytes: expectedBytes ?? receivedBytes,
@@ -1014,7 +1024,7 @@ export class BrandedFoodDatabaseService {
         }
       });
 
-      onProgress?.({ stage: 'decompressing' });
+      reportProgress({ stage: 'decompressing' });
       await waitForNextFrame();
       const compression: FoodSeedCompression =
         item.compression ?? (/\.gz(?:$|[?#])/i.test(item.url) ? 'gzip' : 'none');
@@ -1048,7 +1058,7 @@ export class BrandedFoodDatabaseService {
       bytes = new Uint8Array(0);
       download.bytes = bytes;
 
-      onProgress?.({
+      reportProgress({
         stage: 'parsing',
         completedItems: 0,
         ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
@@ -1072,7 +1082,7 @@ export class BrandedFoodDatabaseService {
         if (item.foodCount !== undefined && rawFoods.length !== item.foodCount) {
           throw new Error('Downloaded database food count did not match its manifest.');
         }
-        onProgress?.({
+        reportProgress({
           stage: 'parsing',
           completedItems: rawFoods.length,
           ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
@@ -1085,7 +1095,7 @@ export class BrandedFoodDatabaseService {
       diagnostics.durationsMs.normalization = 0;
 
       throwIfInstallCancelled(signal);
-      onProgress?.({ stage: 'installing' });
+      reportProgress({ stage: 'installing' });
       await waitForNextFrame();
       const now = this.clock().toISOString();
       const installed: InstalledFoodDatabase = {
@@ -1103,7 +1113,7 @@ export class BrandedFoodDatabaseService {
       };
       activeStage = 'sqliteWrites';
       const storageDiagnosticsEnabled = isInstallDiagnosticsEnabled();
-      onProgress?.({
+      reportProgress({
         stage: 'installing',
         completedItems: 0,
         ...(item.foodCount !== undefined ? { totalItems: item.foodCount } : {}),
@@ -1127,14 +1137,14 @@ export class BrandedFoodDatabaseService {
         nowMs: this.nowMs,
         throwIfCancelled: () => throwIfInstallCancelled(signal),
         onRowsProcessed: (completedItems, totalItems) => {
-          onProgress?.({
+          reportProgress({
             stage: 'installing',
             completedItems,
             ...(totalItems !== undefined ? { totalItems } : {}),
           });
         },
         onCommitStarted: () => {
-          onProgress?.({ stage: 'finalizing' });
+          reportProgress({ stage: 'finalizing' });
         },
         onCommitCompleted: () => {
           committedDatabase = installed;
@@ -1155,12 +1165,12 @@ export class BrandedFoodDatabaseService {
       });
       throwIfInstallCancelled(signal);
       diagnostics.totalProcessingMs ??= this.nowMs() - processingStartedAt;
-      onProgress?.({ stage: 'optimizing' });
+      reportProgress({ stage: 'optimizing' });
       await waitForNextFrame();
       throwIfInstallCancelled(signal);
       await timeStage('finalUiRefresh', () => options.finalizeAfterCommit?.());
       throwIfInstallCancelled(signal);
-      onProgress?.({ stage: 'complete' });
+      reportProgress({ stage: 'complete' });
       finishDiagnostics('complete');
       return installed;
     } catch (error) {
@@ -1184,6 +1194,7 @@ export class BrandedFoodDatabaseService {
         )
       );
       releaseMutation();
+      trackedInstall.finish();
     }
   }
 

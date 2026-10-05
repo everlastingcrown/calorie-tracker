@@ -1,3 +1,4 @@
+import { useBrandedDatabaseInstallStore } from '@/stores/brandedDatabaseInstallStore';
 import { AppState, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { gzipSync } from 'node:zlib';
@@ -1047,12 +1048,70 @@ describe('BrandedFoodDatabaseService', () => {
           source: 'Open Food Facts',
         },
         (progress) => {
-          if (progress.stage === stage) abortController.abort();
+          if (progress.stage === stage) {
+            const active = useBrandedDatabaseInstallStore.getState().active;
+            expect(active?.database.id).toBe('off-us');
+            expect(active?.progress?.stage).toBe(stage);
+            active?.cancel();
+          }
         },
         { signal: abortController.signal }
       )
     ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
     expect(repository.findInstalled()).toEqual([]);
+    expect(useBrandedDatabaseInstallStore.getState().active).toBeNull();
+  });
+
+  it('exposes cancellation and cleanup completion for automatic installs without a caller signal', async () => {
+    const repository = storage();
+    const service = new BrandedFoodDatabaseService({
+      fetcher: jest.fn().mockResolvedValue(response(databasePayload)),
+      repository,
+      getAvailableStorageBytes: () => null,
+    });
+    let finished: Promise<void> | undefined;
+    const unsubscribe = useBrandedDatabaseInstallStore.subscribe(({ active }) => {
+      if (active?.progress?.stage === 'finalizing') {
+        finished = active.finished;
+        active.cancel();
+      }
+    });
+    try {
+      await expect(
+        service.install({
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          url: 'https://example.com/us.json',
+          sha256: sha256Hex(databasePayload),
+          source: 'Open Food Facts',
+        })
+      ).rejects.toBeInstanceOf(BrandedFoodDatabaseInstallCancelledError);
+      expect(repository.ingestedFoods).toHaveLength(1);
+      expect(finished).toBeDefined();
+      await finished;
+      expect(useBrandedDatabaseInstallStore.getState().active).toBeNull();
+      // Finished includes mutation lock release: another database mutation is now legal.
+      await expect(
+        service.remove({
+          id: 'off-us',
+          countryCode: 'US',
+          countryName: 'United States',
+          version: '2026-06',
+          foodCount: 1,
+          source: 'Open Food Facts',
+          license: null,
+          sha256: 'a'.repeat(64),
+          sizeBytes: null,
+          installedAt: '2026-06-10T00:00:00.000Z',
+          updatedAt: '2026-06-10T00:00:00.000Z',
+        })
+      ).resolves.toBeUndefined();
+    } finally {
+      unsubscribe();
+    }
   });
 
   it('removes a committed install when cancellation arrives during final refresh', async () => {
