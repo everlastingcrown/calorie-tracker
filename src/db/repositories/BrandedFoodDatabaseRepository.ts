@@ -4,16 +4,17 @@ import type { Food, InstalledFoodDatabase } from '@/types';
 import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
 
 // The frozen-AU Android profile found 120 rows to be the fastest tested size: it reduced SQLite
-// time 37.9% versus 40 rows without a material sustained-memory increase. At 21 binds per row, the
-// 2,520-bind statement uses 7.7% of Expo SDK 55's bundled SQLITE_MAX_VARIABLE_NUMBER (32,766).
+// time 37.9% versus 40 rows without a material sustained-memory increase. Adding release provenance
+// raises each row to 22 binds; the
+// 2,640-bind statement uses 8.1% of Expo SDK 55's bundled SQLITE_MAX_VARIABLE_NUMBER (32,766).
 const FOOD_INSERT_BATCH_SIZE = 120;
-const FOOD_COLUMN_COUNT = 21;
+const FOOD_COLUMN_COUNT = 22;
 const FOOD_BIND_BUFFER_SIZE = FOOD_INSERT_BATCH_SIZE * FOOD_COLUMN_COUNT;
 const UPSERT_FOOD_PREFIX = `INSERT INTO foods
   (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
    fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
    serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
-   source_updated_at, created_at)
+   source_updated_at, created_at, dataset_release)
  VALUES `;
 const UPSERT_FOOD_SUFFIX = ` ON CONFLICT(id) DO UPDATE SET
    name=excluded.name,
@@ -34,7 +35,8 @@ const UPSERT_FOOD_SUFFIX = ` ON CONFLICT(id) DO UPDATE SET
    brand_name=excluded.brand_name,
    image_url=excluded.image_url,
    license=excluded.license,
-   source_updated_at=excluded.source_updated_at`;
+   source_updated_at=excluded.source_updated_at,
+   dataset_release=excluded.dataset_release`;
 
 interface InstalledFoodDatabaseRow {
   id: string;
@@ -81,6 +83,7 @@ function writeFoodBindParams(
   buffer[offset + 18] = food.license ?? database.license;
   buffer[offset + 19] = food.sourceUpdatedAt ?? null;
   buffer[offset + 20] = food.createdAt;
+  buffer[offset + 21] = database.version;
 }
 
 function batchedUpsertSql(rowCount: number): string {

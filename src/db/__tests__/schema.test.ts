@@ -7,6 +7,7 @@ type SchemaState =
   | 'previous'
   | 'previous10'
   | 'previous11'
+  | 'previous12'
   | 'current'
   | 'legacy-column'
   | 'pre-profile';
@@ -34,7 +35,9 @@ function createMockDb(state: SchemaState = 'fresh'): SQLiteDatabase {
                   ? 10
                   : state === 'previous11'
                     ? 11
-                    : CURRENT_SCHEMA_VERSION,
+                    : state === 'previous12'
+                      ? 12
+                      : CURRENT_SCHEMA_VERSION,
         };
       }
       return null;
@@ -68,7 +71,7 @@ describe('initialiseSchema', () => {
     initialiseSchema(db);
 
     const sql = canonicalSql(db);
-    expect(CURRENT_SCHEMA_VERSION).toBe(12);
+    expect(CURRENT_SCHEMA_VERSION).toBe(13);
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS foods');
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS installed_food_databases');
     expect(sql).toContain("macro_approach TEXT NOT NULL DEFAULT 'percentage'");
@@ -138,6 +141,18 @@ describe('initialiseSchema', () => {
     expect(db.runSync).toHaveBeenCalledWith(
       'ALTER TABLE targets ADD COLUMN macro_editor_state TEXT'
     );
+  });
+
+  it('upgrades version 12 with nullable row provenance and no inferred release', () => {
+    const db = createMockDb('previous12');
+    initialiseSchema(db);
+    expect((db.execSync as jest.Mock).mock.calls[0][0]).not.toContain('DROP TABLE');
+    expect(db.runSync).toHaveBeenCalledWith('ALTER TABLE foods ADD COLUMN dataset_release TEXT');
+    expect(
+      (db.runSync as jest.Mock).mock.calls.some(([sql]) =>
+        /UPDATE foods.*dataset_release/s.test(sql)
+      )
+    ).toBe(false);
   });
 
   it('adds the macro profile column without resetting current user data', () => {

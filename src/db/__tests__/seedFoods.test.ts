@@ -107,6 +107,7 @@ describe('seedBundledFoods', () => {
         'CC0-1.0',
         '2026-04-01T00:00:00.000Z',
         '2026-05-28T00:00:00.000Z',
+        '2.4.2+bundled',
       ]
     );
     expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('app_preferences'), [

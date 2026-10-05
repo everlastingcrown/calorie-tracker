@@ -4,7 +4,7 @@ import { buildGoogleDriveDiff } from '../GoogleDriveDiff';
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-21T00:00:00.000Z',
-    version: 8,
+    version: 9,
     foods: [],
     foodReferences: [],
     diaryEntries: [],
@@ -127,4 +127,42 @@ describe('buildGoogleDriveDiff', () => {
       ])
     );
   });
+});
+
+it('shows food release and nutrition changes in the conflict model', () => {
+  const reference = {
+    foodId: 'apple',
+    foodName: 'Apple',
+    databaseId: 'seed',
+    databaseName: 'Offline foods',
+    sourceType: 'bundled_seed' as const,
+    foodSource: 'usda' as const,
+    countryCode: 'US',
+    releaseVersion: 'old',
+    nutritionSignature: '[52,0.3,14,0.2]',
+  };
+  const local = { ...backup(), foodReferences: [reference] };
+  const remote = {
+    ...backup(),
+    foodReferences: [
+      { ...reference, releaseVersion: 'new', nutritionSignature: '[80,0.3,14,0.2]' },
+    ],
+  };
+  expect(buildGoogleDriveDiff(local, remote)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        label: 'Referenced foods',
+        changedCount: 1,
+        records: [
+          expect.objectContaining({
+            label: 'Apple',
+            fields: expect.arrayContaining([
+              expect.objectContaining({ field: 'releaseVersion' }),
+              expect.objectContaining({ field: 'nutritionSignature' }),
+            ]),
+          }),
+        ],
+      }),
+    ])
+  );
 });

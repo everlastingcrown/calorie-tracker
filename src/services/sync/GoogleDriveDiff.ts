@@ -126,6 +126,15 @@ export function buildGoogleDriveDiff(local: ExportData, remote: ExportData): Goo
 
   const groups: (GoogleDriveDiffItem | null)[] = [
     diffGroup(
+      'Referenced foods',
+      (local.foodReferences ?? []).map((item) =>
+        record(item.foodId, item, item.foodName ?? item.foodId)
+      ),
+      (remote.foodReferences ?? []).map((item) =>
+        record(item.foodId, item, item.foodName ?? item.foodId)
+      )
+    ),
+    diffGroup(
       'Diary entries',
       (local.diaryEntries ?? []).map((item) => record(item.id, item)),
       (remote.diaryEntries ?? []).map((item) => record(item.id, item))

@@ -3,6 +3,7 @@ import { ExportService, type ExportData } from '@/services/export/ExportService'
 import {
   ImportService,
   type ImportMode,
+  type FoodRestorePolicy,
   type ImportResult,
   type RawExport,
 } from '@/services/import/ImportService';
@@ -32,8 +33,12 @@ export class BackupSerializer {
     return this.importer.parse(json);
   }
 
-  restore(data: RawExport, mode: ImportMode): ImportResult {
-    return this.importer.importData(data, mode);
+  restore(
+    data: RawExport,
+    mode: ImportMode,
+    foodPolicy: FoodRestorePolicy = 'abort'
+  ): ImportResult {
+    return this.importer.importData(data, mode, foodPolicy);
   }
 
   restoreJson(json: string, mode: ImportMode): ImportResult {

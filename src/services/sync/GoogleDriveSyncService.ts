@@ -7,7 +7,8 @@ import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { GoogleDriveTransport } from '@/services/backup/GoogleDriveTransport';
 import { CURRENT_BACKUP_VERSION, type ExportData } from '@/services/export/ExportService';
 import type { CloudBackupToken } from './CloudBackupSyncService';
-import type { MissingFoodSource } from '@/services/import/ImportService';
+import { restoreWithFoodReview } from '@/services/backup/restoreWithFoodReview';
+import type { FoodReferenceReview, MissingFoodSource } from '@/services/import/ImportService';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 import { GoogleDriveStorageError, GoogleDriveStorageProvider } from './GoogleDriveStorageProvider';
 import { buildGoogleDriveDiff, type GoogleDriveDiffItem } from './GoogleDriveDiff';
@@ -89,6 +90,7 @@ interface DevicePlatformConstants {
 }
 
 interface GoogleDriveSyncOptions {
+  reviewFoodReferences?: FoodReferenceReview;
   clock?: () => Date;
   deviceModel?: () => string;
   generateDeviceId?: () => string;
@@ -266,7 +268,7 @@ function isEnvelope(value: unknown): value is GoogleDriveBackupEnvelope {
     typeof record.exportedAt === 'string' &&
     typeof record.fingerprint === 'string' &&
     Boolean(record.sourceDevice) &&
-    record.data?.version === CURRENT_BACKUP_VERSION
+    (record.data?.version === CURRENT_BACKUP_VERSION || record.data?.version === 8)
   );
 }
 
@@ -299,7 +301,7 @@ export class GoogleDriveSyncService {
 
   constructor(
     private db: SQLiteDatabase,
-    options: GoogleDriveSyncOptions = {}
+    private options: GoogleDriveSyncOptions = {}
   ) {
     this.clock = options.clock ?? (() => new Date());
     this.deviceModel = options.deviceModel ?? defaultDeviceModel;
@@ -521,7 +523,7 @@ export class GoogleDriveSyncService {
       // restore candidate, not an independently edited copy, so recover Drive before considering
       // the two sides a conflict. Real local diary/custom-food data is still protected.
       if (!previous.lastSyncedFingerprint && !hasLocalContentToProtect(local)) {
-        this.importData(remote.data);
+        await this.importData(remote.data, ensureActive);
         const status = this.syncedStatus(
           attemptStatus,
           remote.fingerprint,
@@ -535,7 +537,7 @@ export class GoogleDriveSyncService {
       const localChanged = previous.lastSyncedFingerprint !== localFingerprint;
       const remoteChanged = previous.lastSyncedFingerprint !== remote.fingerprint;
       if (previous.lastSyncedFingerprint && remoteChanged && !localChanged) {
-        this.importData(remote.data);
+        await this.importData(remote.data, ensureActive);
         const status = this.syncedStatus(
           attemptStatus,
           remote.fingerprint,
@@ -624,7 +626,7 @@ export class GoogleDriveSyncService {
       if (choice === 'keep_remote') {
         if (!existingFile) throw new Error('The Google Drive backup no longer exists.');
         const remote = parseRemoteBackup(await transport.pull(existingFile));
-        this.importData(remote.data);
+        await this.importData(remote.data);
         const status: GoogleDriveSyncStatus = {
           ...this.syncedStatus(previous, remote.fingerprint, remote.sourceDevice, 'remote'),
           lastResolution: { choice, resolvedAt },
@@ -662,8 +664,16 @@ export class GoogleDriveSyncService {
     return new BackupSerializer(this.db).createData(this.clock().toISOString());
   }
 
-  private importData(data: ExportData): void {
-    new BackupSerializer(this.db).restoreJson(JSON.stringify(data), 'overwrite');
+  private async importData(
+    data: ExportData,
+    ensureActive: () => void = () => undefined
+  ): Promise<void> {
+    const serializer = new BackupSerializer(this.db);
+    const raw = serializer.deserialize(JSON.stringify(data));
+    await restoreWithFoodReview((policy) => {
+      ensureActive();
+      return serializer.restore(raw, 'overwrite', policy);
+    }, this.options.reviewFoodReferences);
     refreshStoresAfterRestore();
   }
 

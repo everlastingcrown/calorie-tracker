@@ -90,11 +90,39 @@ describe('OneDriveSyncService', () => {
 
     const status = await new OneDriveSyncService(mockDb).syncNow('token-1');
 
-    expect(importData).toHaveBeenCalledWith({ version: 8 }, 'merge');
+    expect(importData).toHaveBeenCalledWith({ version: 8 }, 'merge', undefined);
     expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(global.fetch).toHaveBeenCalledTimes(3);
     expect(status.state).toBe('synced');
   });
+
+  it.each(['abort', 'skip', 'use_installed'] as const)(
+    'reviews food differences before a OneDrive upload: %s',
+    async (policy) => {
+      const error = Object.assign(new Error('Food review required'), {
+        name: 'MissingFoodSourcesError',
+        missingSources: [],
+      });
+      const importData = jest.fn().mockImplementationOnce(() => {
+        throw error;
+      });
+      (ImportService as jest.Mock).mockImplementation(() => ({
+        parse: jest.fn().mockReturnValue({ version: 9 }),
+        importData,
+      }));
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce(response({ json: jest.fn().mockResolvedValue({ id: 'file-1' }) }))
+        .mockResolvedValueOnce(response({ text: jest.fn().mockResolvedValue('{"version":9}') }))
+        .mockResolvedValueOnce(response());
+      const review = jest.fn().mockResolvedValue(policy);
+      const status = await new OneDriveSyncService(mockDb, review).syncNow('token-1');
+      expect(status.state).toBe(policy === 'abort' ? 'error' : 'synced');
+      expect(importData).toHaveBeenCalledTimes(policy === 'abort' ? 1 : 2);
+      expect(global.fetch).toHaveBeenCalledTimes(policy === 'abort' ? 2 : 3);
+      if (policy !== 'abort')
+        expect(importData).toHaveBeenLastCalledWith({ version: 9 }, 'merge', policy);
+    }
+  );
 
   it('preserves the last successful sync time when a OneDrive request fails', async () => {
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(

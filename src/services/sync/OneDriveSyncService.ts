@@ -1,3 +1,4 @@
+import type { FoodReferenceReview } from '@/services/import/ImportService';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   CloudBackupSyncService,
@@ -12,7 +13,7 @@ export type OneDriveSyncState = CloudBackupSyncState;
 export type OneDriveSyncStatus = CloudBackupSyncStatus;
 
 export class OneDriveSyncService extends CloudBackupSyncService {
-  constructor(db: SQLiteDatabase) {
-    super(db, new OneDriveStorageProvider());
+  constructor(db: SQLiteDatabase, reviewFoodReferences?: FoodReferenceReview) {
+    super(db, new OneDriveStorageProvider(), reviewFoodReferences);
   }
 }

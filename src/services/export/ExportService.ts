@@ -16,7 +16,7 @@ import type {
   DeletedHealthBurnEntry,
 } from '@/types';
 
-export const CURRENT_BACKUP_VERSION = 8 as const;
+export const CURRENT_BACKUP_VERSION = 9 as const;
 
 export interface ExportData {
   exportedAt: string;
@@ -37,6 +37,11 @@ export type FoodReferenceSourceType = 'bundled_seed' | 'branded_database';
 
 export interface FoodReference {
   foodId: string;
+  foodName?: string;
+  /** Null means the row predates provenance tracking; never infer from the installed release. */
+  releaseVersion?: string | null;
+  datasetSource?: string | null;
+  nutritionSignature?: string;
   databaseId: string;
   databaseName: string;
   sourceType: FoodReferenceSourceType;
@@ -48,6 +53,8 @@ interface InstalledDatabaseRow {
   id: string;
   country_code: string;
   country_name: string;
+  version: string;
+  source: string;
 }
 
 const PORTABLE_FOOD_SOURCES = new Set<Food['source']>(['user', 'quick_add']);
@@ -145,25 +152,38 @@ export class ExportService {
     }
   }
 
-  private buildFoodReferences(foods: Food[]): FoodReference[] {
+  buildFoodReferences(foods: Food[]): FoodReference[] {
     if (foods.length === 0) return [];
     const installedDatabases = this.db.getAllSync<InstalledDatabaseRow>(
-      'SELECT id, country_code, country_name FROM installed_food_databases'
+      'SELECT id, country_code, country_name, version, source FROM installed_food_databases'
     );
     const installedByCountry = new Map(
       installedDatabases.map((database) => [database.country_code.toUpperCase(), database])
     );
-    const seedVersion =
-      this.db.getFirstSync<{ value: string | null }>(
-        "SELECT value FROM app_preferences WHERE key = 'foods_seed_schema_version'"
-      )?.value ?? 'bundled';
-
+    const releases = new Map<string, string | null>();
+    // Bound SQL parameters and avoid one native bridge call per referenced food.
+    for (let offset = 0; offset < foods.length; offset += 500) {
+      const ids = foods.slice(offset, offset + 500).map((food) => food.id);
+      const rows = this.db.getAllSync<{ id: string; dataset_release: string | null }>(
+        `SELECT id, dataset_release FROM foods WHERE id IN (${ids.map(() => '?').join(',')})`,
+        ids
+      );
+      for (const row of rows) releases.set(row.id, row.dataset_release);
+    }
     return foods.map((food) => {
+      const releaseVersion = releases.get(food.id) ?? null;
+      const identity = {
+        foodName: food.name,
+        releaseVersion,
+        nutritionSignature: nutritionSignature(food),
+      };
       if (BUNDLED_FOOD_SOURCES.has(food.source)) {
         return {
           foodId: food.id,
-          databaseId: `food-seed:${seedVersion}`,
-          databaseName: `Bundled offline food database (${seedVersion})`,
+          ...identity,
+          datasetSource: food.source,
+          databaseId: `food-seed:${releaseVersion ?? 'unknown'}`,
+          databaseName: `Bundled offline food database (${releaseVersion ?? 'unknown'})`,
           sourceType: 'bundled_seed',
           foodSource: food.source,
           countryCode: food.countryCode ?? null,
@@ -174,6 +194,8 @@ export class ExportService {
       const database = countryCode ? installedByCountry.get(countryCode) : undefined;
       return {
         foodId: food.id,
+        ...identity,
+        datasetSource: database?.source ?? null,
         databaseId: database?.id ?? `branded:${countryCode ?? 'unknown'}`,
         databaseName:
           database?.country_name ??
@@ -184,4 +206,14 @@ export class ExportService {
       };
     });
   }
+}
+
+/** Exact canonical comparison token; no rounding or probabilistic hash collisions. */
+export function nutritionSignature(food: Food): string {
+  return JSON.stringify([
+    food.caloriesPer100g,
+    food.proteinPer100g,
+    food.carbsPer100g,
+    food.fatPer100g,
+  ]);
 }

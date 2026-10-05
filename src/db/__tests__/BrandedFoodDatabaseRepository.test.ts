@@ -149,15 +149,15 @@ describe('BrandedFoodDatabaseRepository', () => {
 
     expect(db.prepareAsync).toHaveBeenCalledTimes(1);
     expect(foodUpsertStatement.executeAsync).toHaveBeenCalledTimes(2);
-    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(120 * 21);
-    expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(120 * 21);
+    expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(120 * 22);
+    expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(120 * 22);
     expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toBe(
       foodUpsertStatement.executeAsync.mock.calls[1][0]
     );
     expect(executedParams[0][0]).toBe(`${food.id}-0`);
-    expect(executedParams[0][119 * 21]).toBe(`${food.id}-119`);
+    expect(executedParams[0][119 * 22]).toBe(`${food.id}-119`);
     expect(executedParams[1][0]).toBe(`${food.id}-120`);
-    expect(executedParams[1][119 * 21]).toBe(`${food.id}-120`);
+    expect(executedParams[1][119 * 22]).toBe(`${food.id}-120`);
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
   });
 

@@ -1,3 +1,4 @@
+import { showMissingFoodSourcesPrompt, reviewFoodReferences } from './foodRestoreReview';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -37,7 +38,11 @@ import {
 } from '@/services/auth/GoogleNativeAuthService';
 import { BackupSerializer } from '@/services/backup/BackupSerializer';
 import { FileTransport } from '@/services/backup/FileTransport';
-import type { ImportMode, MissingFoodSource } from '@/services/import/ImportService';
+import type {
+  ImportMode,
+  FoodRestorePolicy,
+  MissingFoodSource,
+} from '@/services/import/ImportService';
 import { getDatabase } from '@/db/database';
 import { useSettingsNavigation } from '@/hooks/useSettingsNavigation';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
@@ -121,40 +126,6 @@ async function getDriveAccessToken(
   );
 }
 
-function showMissingFoodSourcesPrompt(
-  sources: MissingFoodSource[],
-  openSettings: ReturnType<typeof useSettingsNavigation>
-): void {
-  if (sources.length === 0) return;
-  const hasBundled = sources.some((source) => source.sourceType === 'bundled_seed');
-  const hasBranded = sources.some((source) => source.sourceType === 'branded_database');
-  const sourceNames = sources.map((source) => source.databaseName).join(', ');
-  const actions: Array<{
-    text: string;
-    style?: 'default' | 'cancel' | 'destructive';
-    onPress?: () => void;
-  }> = [{ text: 'Cancel', style: 'cancel' }];
-  if (hasBundled) {
-    actions.push({
-      text: 'Restore offline foods',
-      style: 'default' as const,
-      onPress: () => openSettings('/settings/data-sources'),
-    });
-  }
-  if (hasBranded) {
-    actions.push({
-      text: 'Install branded DB',
-      style: 'default' as const,
-      onPress: () => openSettings('/settings/data-sources'),
-    });
-  }
-  Alert.alert(
-    'Food database required',
-    `This backup references ${sourceNames}. Restore the named source, then retry sync. Your local data has not changed.`,
-    actions
-  );
-}
-
 WebBrowser.maybeCompleteAuthSession();
 
 function getInitialOnlineState(): boolean {
@@ -220,11 +191,12 @@ function executeImport(
   mode: ImportMode,
   onStart: () => void,
   onDone: () => void,
-  openSettings: ReturnType<typeof useSettingsNavigation>
+  openSettings: ReturnType<typeof useSettingsNavigation>,
+  foodPolicy: FoodRestorePolicy = 'abort'
 ): void {
   onStart();
   try {
-    const result = service.restore(rawData, mode);
+    const result = service.restore(rawData, mode, foodPolicy);
     refreshStoresAfterRestore();
     Alert.alert(
       'Import complete',
@@ -234,7 +206,8 @@ function executeImport(
     if ((err as { name?: string })?.name === 'MissingFoodSourcesError') {
       showMissingFoodSourcesPrompt(
         (err as { missingSources?: MissingFoodSource[] }).missingSources ?? [],
-        openSettings
+        openSettings,
+        (policy) => executeImport(service, rawData, mode, onStart, onDone, openSettings, policy)
       );
       return;
     }
@@ -384,7 +357,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       });
       readLastExportDate().then(setLastExportedAt);
       if (Platform.OS === 'android') {
-        const service = new GoogleDriveSyncService(getDatabase());
+        const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
         Promise.all([service.getStatus(), service.getStoredToken()]).then(([status, token]) => {
           setDriveStatus(status);
           setDriveSignedIn(Boolean(token));
@@ -401,7 +374,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         });
       }
       if (ONEDRIVE_SYNC_ENABLED) {
-        const oneDriveService = new OneDriveSyncService(getDatabase());
+        const oneDriveService = new OneDriveSyncService(getDatabase(), reviewFoodReferences);
         oneDriveService.getStatus().then(setOneDriveStatus);
         oneDriveService.getStoredToken().then((token) => setOneDriveSignedIn(Boolean(token)));
       }
@@ -605,7 +578,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         return;
       }
 
-      const service = new GoogleDriveSyncService(getDatabase());
+      const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
       const cachedAccessToken = forceReauthorization
         ? (await service.getStoredToken())?.accessToken
         : undefined;
@@ -801,7 +774,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
   const handleDriveSync = useCallback(
     async (providedAccessToken?: string) => {
-      const service = new GoogleDriveSyncService(getDatabase());
+      const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
       const token = providedAccessToken ?? (await getDriveAccessToken(service, googleOAuthConfig));
       if (!token) {
         await handleGoogleSignIn();
@@ -842,7 +815,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
   const handleDriveConflictResolution = useCallback(
     async (choice: 'keep_local' | 'keep_remote') => {
-      const service = new GoogleDriveSyncService(getDatabase());
+      const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
       const token = await getDriveAccessToken(service, googleOAuthConfig);
       if (!token) {
         await handleGoogleSignIn();
@@ -869,7 +842,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
 
   const handleOneDriveSync = useCallback(
     async (providedAccessToken?: string) => {
-      const service = new OneDriveSyncService(getDatabase());
+      const service = new OneDriveSyncService(getDatabase(), reviewFoodReferences);
       const token = providedAccessToken ?? (await service.getStoredToken())?.accessToken;
       if (!token) {
         await handleOneDriveSignIn();
@@ -895,7 +868,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   );
 
   const handleDriveSignOut = useCallback(async () => {
-    const service = new GoogleDriveSyncService(getDatabase());
+    const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
     await service.signOut();
     setDriveSignedIn(false);
     setDriveStatus(await service.getStatus());
@@ -914,7 +887,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   }, [handleDriveSignOut]);
 
   const handleDriveRemoval = useCallback(async () => {
-    const service = new GoogleDriveSyncService(getDatabase());
+    const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
     const token = await getDriveAccessToken(service, googleOAuthConfig);
     if (!token) {
       Alert.alert(
@@ -951,7 +924,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
   }, [handleDriveRemoval]);
 
   const handleOneDriveSignOut = useCallback(async () => {
-    const service = new OneDriveSyncService(getDatabase());
+    const service = new OneDriveSyncService(getDatabase(), reviewFoodReferences);
     await service.signOut();
     setOneDriveSignedIn(false);
     setOneDriveStatus({ state: 'signed_out', lastSyncedAt: null, lastError: null });
@@ -992,7 +965,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         ? new Date((authentication.issuedAt + authentication.expiresIn) * 1000).toISOString()
         : null;
 
-    const service = new GoogleDriveSyncService(getDatabase());
+    const service = new GoogleDriveSyncService(getDatabase(), { reviewFoodReferences });
     service
       .saveToken({ accessToken: authentication.accessToken, expiresAt })
       .then(() => {
@@ -1032,7 +1005,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
           authentication.expiresIn != null
             ? new Date((authentication.issuedAt + authentication.expiresIn) * 1000).toISOString()
             : null;
-        const service = new OneDriveSyncService(getDatabase());
+        const service = new OneDriveSyncService(getDatabase(), reviewFoodReferences);
         await service.saveToken({
           accessToken: authentication.accessToken,
           refreshToken: authentication.refreshToken ?? null,

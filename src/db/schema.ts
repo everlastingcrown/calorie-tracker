@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 
 interface TableNameRow {
   name: string;
@@ -58,6 +58,7 @@ function hasLegacySchemaMarkers(db: SQLiteDatabase): boolean {
   // Production versions 9 and 10 can be upgraded in place.
   if (
     recordedVersion !== CURRENT_SCHEMA_VERSION &&
+    recordedVersion !== 12 &&
     recordedVersion !== 11 &&
     recordedVersion !== 10 &&
     recordedVersion !== 9
@@ -296,6 +297,9 @@ export function initialiseSchema(db: SQLiteDatabase): void {
   `);
 
   const foodColumns = db.getAllSync<TableInfoRow>('PRAGMA table_info(foods)');
+  if (!foodColumns.some((column) => column.name === 'dataset_release')) {
+    db.runSync('ALTER TABLE foods ADD COLUMN dataset_release TEXT');
+  }
   if (!foodColumns.some((column) => column.name === 'quick_add_protein')) {
     db.runSync('ALTER TABLE foods ADD COLUMN quick_add_protein REAL');
   }

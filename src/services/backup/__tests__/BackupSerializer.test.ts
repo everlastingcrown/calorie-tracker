@@ -9,7 +9,7 @@ jest.mock('@/services/import/ImportService', () => ({ ImportService: jest.fn() }
 
 const exportedAt = '2026-08-05T09:00:00.000Z';
 const fixture: ExportData = {
-  version: 8,
+  version: 9,
   exportedAt,
   foods: [
     {
@@ -49,6 +49,10 @@ const fixture: ExportData = {
   foodReferences: [
     {
       foodId: 'usda-apple',
+      foodName: 'Apple',
+      releaseVersion: '2026-08',
+      datasetSource: 'usda',
+      nutritionSignature: '[52,0.3,14,0.2]',
       databaseId: 'food-seed:2026-08',
       databaseName: 'Bundled offline food database (2026-08)',
       sourceType: 'bundled_seed',

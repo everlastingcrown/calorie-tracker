@@ -14,8 +14,8 @@ const UPSERT_FOOD_SQL = `INSERT INTO foods
   (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
    fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
    serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
-   source_updated_at, created_at)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+   source_updated_at, created_at, dataset_release)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
  ON CONFLICT(id) DO UPDATE SET
    name=excluded.name,
    calories_per_100g=excluded.calories_per_100g,
@@ -35,7 +35,8 @@ const UPSERT_FOOD_SQL = `INSERT INTO foods
    brand_name=excluded.brand_name,
    image_url=excluded.image_url,
    license=excluded.license,
-   source_updated_at=excluded.source_updated_at`;
+   source_updated_at=excluded.source_updated_at,
+   dataset_release=excluded.dataset_release`;
 const DELETE_STALE_SEED_FOODS_SQL = `DELETE FROM foods
   WHERE source IN ('usda', 'afcd', 'ausnut')
     AND NOT EXISTS (SELECT 1 FROM next_bundled_food_ids next WHERE next.id = foods.id)
@@ -121,7 +122,7 @@ export function replaceBundledFoods(db: SQLiteDatabase, seedVersion: string, foo
 
     for (const food of foods) {
       db.runSync('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [food.id]);
-      db.runSync(UPSERT_FOOD_SQL, foodBindParams(food));
+      db.runSync(UPSERT_FOOD_SQL, [...foodBindParams(food), seedVersion]);
     }
 
     // Keep removed seed rows that are referenced by diary entries or meal combos. This preserves
@@ -159,7 +160,7 @@ export async function replaceBundledFoodsAsync(
     db.withTransactionSync(() => {
       for (const food of batch) {
         db.runSync('INSERT INTO next_bundled_food_ids (id) VALUES (?)', [food.id]);
-        db.runSync(UPSERT_FOOD_SQL, foodBindParams(food));
+        db.runSync(UPSERT_FOOD_SQL, [...foodBindParams(food), seedVersion]);
       }
     });
     await yieldToUserActions();
