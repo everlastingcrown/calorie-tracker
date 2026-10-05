@@ -26,6 +26,14 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Quantity'
 - eraseText
 - inputText: '100'
+- tapOn: 'Protein per 100g'
+- inputText: '-1'
+- hideKeyboard
+- tapOn: 'Add to diary'
+- assertVisible: 'Enter finite, non-negative numbers for protein, carbs, and fat.*'
+- tapOn: 'Protein per 100g'
+- eraseText
+- inputText: '12.5'
 - hideKeyboard
 - tapOn: 'Add to diary'
 - tapOn: 'Edit Shared fields sample diary entry'

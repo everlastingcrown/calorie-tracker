@@ -1,3 +1,4 @@
+import { parseMacroInput } from '@/utils/foodNutritionValidation';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFoodStore } from '@/stores/foodStore';
@@ -72,17 +73,20 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
   function save() {
     if (!editing) return;
     const grams = Number(form.grams);
-    const values = [form.energy, form.protein, form.carbs, form.fat].map(Number);
+    const values = [form.energy, form.protein, form.carbs, form.fat].map((value) =>
+      parseMacroInput(value)
+    );
     if (
       !form.name.trim() ||
       !form.energy.trim() ||
       !Number.isFinite(grams) ||
       grams <= 0 ||
-      values.some((value) => !Number.isFinite(value) || value < 0)
+      values.some((value) => value === undefined)
     ) {
       setError('Enter a name, positive serving weight, and non-negative nutrition values.');
       return;
     }
+    const [energy, protein, carbs, fat] = values as number[];
     try {
       const sameServing = grams === editing.servingSizeG;
       updateFood({
@@ -97,19 +101,17 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
         caloriesPer100g:
           sameServing && form.energy === initialForm.energy
             ? editing.caloriesPer100g
-            : (preferredEnergyInputToKcal(values[0], units) * 100) / grams,
+            : (preferredEnergyInputToKcal(energy, units) * 100) / grams,
         proteinPer100g:
           sameServing && form.protein === initialForm.protein
             ? editing.proteinPer100g
-            : (values[1] * 100) / grams,
+            : (protein * 100) / grams,
         carbsPer100g:
           sameServing && form.carbs === initialForm.carbs
             ? editing.carbsPer100g
-            : (values[2] * 100) / grams,
+            : (carbs * 100) / grams,
         fatPer100g:
-          sameServing && form.fat === initialForm.fat
-            ? editing.fatPer100g
-            : (values[3] * 100) / grams,
+          sameServing && form.fat === initialForm.fat ? editing.fatPer100g : (fat * 100) / grams,
       });
       useDiaryStore.getState().refreshAfterExternalMutation();
       refreshAndroidCalorieWidget();
