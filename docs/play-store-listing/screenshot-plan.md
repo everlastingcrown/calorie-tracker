@@ -1,5 +1,9 @@
 # Phone screenshot plan
 
+See the [proposed screenshot plan refresh](screenshot-plan-proposal.md) for a reviewed eight-shot
+sequence emphasizing saved meals and simulator-safe manual barcode lookup. The proposal is not yet
+implemented; the ordered shots below remain the active capture contract.
+
 ## Capture setup
 
 - Capture on the same modern Android phone profile in portrait orientation and light theme.

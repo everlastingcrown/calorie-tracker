@@ -1,5 +1,9 @@
 # Final-candidate iPhone screenshot plan
 
+See the [proposed screenshot plan refresh](../play-store-listing/screenshot-plan-proposal.md) for a
+reviewed eight-shot sequence emphasizing saved meals and simulator-safe manual barcode lookup.
+The proposal is not yet implemented; the ordered shots below remain the active capture contract.
+
 For local layout preparation, use the [manual simulator screenshot process](README.md#local-manual-simulator-screenshots).
 It defaults to iPhone SE (3rd generation); SE assets do not fulfill the 6.9-inch final-candidate
 contract below.
