@@ -337,8 +337,7 @@ export default function SetupScreen() {
               body={strings.welcomeBody}
             />
             <View className="mt-10 rounded-2xl border px-5 py-6" style={cardStyle}>
-              <Text className="text-5xl">◎</Text>
-              <Text className="text-lg font-semibold mt-4" style={{ color: titleColor }}>
+              <Text className="text-lg font-semibold" style={{ color: titleColor }}>
                 {strings.appName}
               </Text>
               <Text className="text-sm mt-2" style={{ color: mutedColor }}>

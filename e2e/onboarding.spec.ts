@@ -5,6 +5,12 @@ test.use({ storageState: { cookies: [], origins: [] } });
 async function reachTarget(page: import('@playwright/test').Page) {
   await page.goto('/');
   await expect(page.getByLabel('Welcome screen')).toBeVisible();
+  const welcome = page.getByLabel('Welcome screen');
+  await expect(welcome.getByText('Calorie Tracker', { exact: true })).toBeVisible();
+  await expect(welcome.getByText('◎', { exact: true })).toHaveCount(0);
+  await expect(
+    welcome.getByText('Local-first calorie tracking with no account required.')
+  ).toBeVisible();
   await page.getByRole('button', { name: /get started/i }).click();
   await expect(page.getByLabel('Daily calorie target screen')).toBeVisible();
 }
