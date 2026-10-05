@@ -96,17 +96,34 @@ export async function reauthorizeWithGoogleNative(
 export async function getExistingGoogleNativeAccessToken(
   config: GoogleNativeAuthConfig,
   scopes: string[],
-  platform: typeof Platform.OS = Platform.OS
+  platform: typeof Platform.OS = Platform.OS,
+  cachedAccessToken?: string
 ): Promise<GoogleNativeAuthToken | null> {
   if (platform === 'web') return null;
 
   configureGoogleSignin(config, scopes);
+  if (platform === 'android') {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: false });
+  }
 
-  // Restore the SDK session after a process restart without showing account consent. On
-  // Android, getTokens() refreshes an expired access token using Google Play Services.
-  const response = await GoogleSignin.signInSilently();
-  if (response.type === 'noSavedCredentialFound') return null;
+  // Restore the selected account after a process restart without interactive sign-in.
+  try {
+    const response = await GoogleSignin.signInSilently();
+    if (response.type === 'noSavedCredentialFound') return null;
+  } catch (error) {
+    // Android getTokens() reads the last signed-in account directly. A transient
+    // silent-sign-in failure must not block renewal if that account still has our
+    // scopes. Missing credentials/consent remain on the explicit reconnect path.
+    const account = platform === 'android' ? GoogleSignin.getCurrentUser() : null;
+    if (!account || !scopes.every((scope) => account.scopes.includes(scope))) throw error;
+  }
 
+  // Android's getTokens() may return a cached access token even after Drive rejects it.
+  // Evict our previous token before requesting a fresh one from Google Play Services;
+  // this preserves the account/grant and does not require signing out or new consent.
+  if (platform === 'android' && cachedAccessToken) {
+    await GoogleSignin.clearCachedAccessToken(cachedAccessToken);
+  }
   const tokens = await GoogleSignin.getTokens();
   return tokens.accessToken ? { accessToken: tokens.accessToken } : null;
 }

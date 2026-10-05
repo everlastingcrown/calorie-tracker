@@ -28,6 +28,8 @@ jest.mock('../GoogleDriveSyncService', () => ({
 
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
+import { getGoogleOAuthConfig } from '@/components/settings/settingsAuth';
+import { getExistingGoogleNativeAccessToken } from '@/services/auth/GoogleNativeAuthService';
 import type { GoogleDriveSyncStatus } from '../GoogleDriveSyncService';
 import {
   GOOGLE_DRIVE_AUTO_SYNC_INTERVAL_MS,
@@ -48,7 +50,8 @@ describe('GoogleDriveAutoSyncService', () => {
   const refreshAccessToken = jest.fn();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    (getGoogleOAuthConfig as jest.Mock).mockReturnValue({});
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
     (SecureStore.setItemAsync as jest.Mock).mockResolvedValue(undefined);
     getAccessToken.mockResolvedValue('drive-token');
@@ -76,6 +79,29 @@ describe('GoogleDriveAutoSyncService', () => {
       JSON.stringify({ lastAttemptedAt: now.toISOString() })
     );
     expect(syncNow).toHaveBeenCalledWith('drive-token');
+  });
+
+  it.each([2, 7, 30])('refreshes the previous token on day %i without user input', async (day) => {
+    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
+      JSON.stringify({ lastAttemptedAt: '2026-09-01T12:00:00.000Z' })
+    );
+    (getExistingGoogleNativeAccessToken as jest.Mock).mockResolvedValue({
+      accessToken: `day-${day}-token`,
+    });
+    getAccessToken.mockImplementation(async (refresh) => refresh('previous-day-token'));
+    const autoSync = new GoogleDriveAutoSyncService({
+      clock: () => new Date(Date.UTC(2026, 8, day, 12)),
+      createSyncService: () => ({ getAccessToken, syncNow }),
+    });
+
+    await expect(autoSync.syncOnAppOpen()).resolves.toMatchObject({ skipped: false });
+    expect(getExistingGoogleNativeAccessToken).toHaveBeenCalledWith(
+      {},
+      expect.any(Array),
+      expect.any(String),
+      'previous-day-token'
+    );
+    expect(syncNow).toHaveBeenCalledWith(`day-${day}-token`);
   });
 
   it('does not sync again inside the one-hour minimum interval', async () => {

@@ -220,6 +220,33 @@ describe('GoogleDriveSyncService', () => {
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
   });
 
+  it.each(['no saved credential', 'silent restore error'])(
+    'keeps Drive as the auth authority after %s',
+    async (reason) => {
+      secureValues.set(
+        'google-drive-sync-token',
+        JSON.stringify({ accessToken: 'cached-token', expiresAt: null })
+      );
+      const refresh = jest.fn(async () => {
+        if (reason === 'silent restore error') throw new Error('Network unavailable');
+        return null;
+      });
+      const syncService = service();
+      const token = await syncService.getAccessToken(refresh);
+      expect(refresh).toHaveBeenCalledWith('cached-token');
+      expect(token).toBe('cached-token');
+
+      (global.fetch as jest.Mock).mockResolvedValueOnce(
+        response({ ok: false, status: 401, text: jest.fn().mockResolvedValue('Unauthorized') })
+      );
+      await expect(syncService.syncNow(token!)).resolves.toMatchObject({
+        state: 'error',
+        failureCode: 'authentication',
+        retryable: false,
+      });
+    }
+  );
+
   it('reconnects after a revoked token without creating a recovery conflict', async () => {
     const remote = backup();
     const baselineFingerprint = fingerprint(remote);
