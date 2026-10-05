@@ -21,8 +21,6 @@ export function isOneDriveSyncEnabled(value: string | undefined): boolean {
 export const ONEDRIVE_SYNC_ENABLED = isOneDriveSyncEnabled(
   process.env.EXPO_PUBLIC_ONEDRIVE_SYNC_ENABLED
 );
-export const OPEN_SOURCE_REPOSITORY_ENABLED =
-  process.env.EXPO_PUBLIC_OPEN_SOURCE_REPOSITORY_ENABLED === 'true';
 export const PRIVACY_POLICY_URL = 'https://everlastingcrown.github.io/calorie-tracker/privacy/';
 export const SUPPORT_URL = 'https://everlastingcrown.github.io/calorie-tracker/support/';
 

@@ -8,6 +8,45 @@ function localDate(offsetDays: number): string {
 }
 
 test.describe('Settings preferences', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`opens the source repository in ${theme} theme without an availability message`, async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await page
+        .getByRole('tab', { name: /settings/i })
+        .first()
+        .click();
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: new RegExp(`use ${theme} theme`, 'i') }).click();
+      await page.goto('/settings/about');
+
+      const repositoryLink = page.getByRole('link', {
+        name: 'Open source repository',
+        exact: true,
+      });
+      await expect(repositoryLink).toBeVisible();
+      await expect(repositoryLink).toBeEnabled();
+      await expect(
+        page.getByText('The repository will be available when the app is released to production.')
+      ).toHaveCount(0);
+      await page.evaluate(() => {
+        window.open = (url) => {
+          (window as Window & { openedRepositoryUrl?: string }).openedRepositoryUrl = String(url);
+          return null;
+        };
+      });
+      await repositoryLink.click();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as Window & { openedRepositoryUrl?: string }).openedRepositoryUrl
+          )
+        )
+        .toBe('https://github.com/everlastingcrown/calorie-tracker');
+    });
+  }
+
   test('validates and persists automatic meal-type ranges with save feedback', async ({ page }) => {
     await page.goto('/');
     await page

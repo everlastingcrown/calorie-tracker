@@ -2,14 +2,10 @@ import React from 'react';
 import { Linking } from 'react-native';
 
 import { AboutSection } from '../AboutSection';
-import {
-  OPEN_SOURCE_REPOSITORY_ENABLED,
-  PRIVACY_POLICY_URL,
-  SUPPORT_URL,
-} from '../settingsOptions';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '../settingsOptions';
 
 describe('AboutSection', () => {
-  it('keeps the repository link visible but disabled until production release', () => {
+  it('opens the source repository in the platform browser without an availability message', () => {
     const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const screen = AboutSection({
       cardStyle: {},
@@ -19,17 +15,17 @@ describe('AboutSection', () => {
     const repositoryLink = findByAccessibilityLabel(screen, 'Open source repository');
     const text = collectText(screen).join(' ');
 
-    expect(OPEN_SOURCE_REPOSITORY_ENABLED).toBe(false);
     expect(repositoryLink).toBeTruthy();
-    expect(repositoryLink?.props.disabled).toBe(true);
-    expect(repositoryLink?.props.accessibilityState).toEqual({ disabled: true });
-    expect(repositoryLink?.props.accessibilityHint).toContain('released to production');
-    expect(repositoryLink?.props.onPress).toBeUndefined();
+    expect(repositoryLink?.props.disabled).not.toBe(true);
+    expect(repositoryLink?.props.accessibilityState?.disabled).not.toBe(true);
+    expect(repositoryLink?.props.accessibilityHint).toBeUndefined();
+    expect(repositoryLink?.props.accessibilityRole).toBe('link');
     expect(text).toContain('Open source repository');
-    expect(text).toContain(
+    expect(text).not.toContain(
       'The repository will be available when the app is released to production.'
     );
-    expect(openUrl).not.toHaveBeenCalled();
+    repositoryLink?.props.onPress?.();
+    expect(openUrl).toHaveBeenCalledWith('https://github.com/everlastingcrown/calorie-tracker');
 
     openUrl.mockRestore();
   });

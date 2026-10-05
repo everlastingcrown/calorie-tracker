@@ -1,0 +1,22 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open About, privacy & data settings'
+- scrollUntilVisible:
+    element: 'Open source repository'
+- assertVisible:
+    text: 'Open source repository'
+    enabled: true
+- assertNotVisible: 'The repository will be available when the app is released to production.'
+- back
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- back
+- tapOn: 'Open About, privacy & data settings'
+- scrollUntilVisible:
+    element: 'Open source repository'
+- assertVisible:
+    text: 'Open source repository'
+    enabled: true
+- assertNotVisible: 'The repository will be available when the app is released to production.'
