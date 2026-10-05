@@ -1,3 +1,4 @@
+import { parseMacroInput } from '@/utils/foodNutritionValidation';
 import { CustomFoodManager } from './CustomFoodManager';
 import { HealthDaySyncButton } from './HealthDaySyncButton';
 import { FoodLogMealFields } from './FoodLogMealFields';
@@ -337,6 +338,7 @@ export function DiaryScreenContent() {
   const barcodeAutoScanGate = useRef(createBarcodeAutoScanGate());
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [newFoodError, setNewFoodError] = useState<string | null>(null);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
   const [showCustomFoods, setShowCustomFoods] = useState(false);
@@ -1069,17 +1071,17 @@ export function DiaryScreenContent() {
 
   function handleAddEntry() {
     const name = form.name.trim();
-    const enteredEnergy = parseFloat(form.calories);
-    const servingQuantity = parseFloat(form.servingQuantity);
+    const enteredEnergy = parseMacroInput(form.calories);
+    const servingQuantity = parseMacroInput(form.servingQuantity);
 
     if (
       !name ||
-      isNaN(enteredEnergy) ||
+      enteredEnergy == null ||
       enteredEnergy <= 0 ||
-      isNaN(servingQuantity) ||
+      servingQuantity == null ||
       servingQuantity <= 0
     ) {
-      Alert.alert('Invalid input', 'Please fill in all fields with valid values.');
+      setNewFoodError('Enter a name, positive finite energy, and positive finite quantity.');
       return;
     }
 
@@ -1090,9 +1092,23 @@ export function DiaryScreenContent() {
     });
     const calories = preferredEnergyInputToKcal(enteredEnergy, units);
     const caloriesPer100g = (calories / quantityG) * 100;
-    const proteinPer100g = parseFloat(form.proteinPer100g) || 0;
-    const carbsPer100g = parseFloat(form.carbsPer100g) || 0;
-    const fatPer100g = parseFloat(form.fatPer100g) || 0;
+    const macros = [form.proteinPer100g, form.carbsPer100g, form.fatPer100g].map((value) =>
+      parseMacroInput(value)
+    );
+    if (!Number.isFinite(caloriesPer100g)) {
+      setNewFoodError(
+        'Energy and quantity must produce finite nutrition per 100g. Reduce energy or increase quantity.'
+      );
+      return;
+    }
+    if (macros.some((value) => value === undefined)) {
+      setNewFoodError(
+        'Enter finite, non-negative numbers for protein, carbs, and fat. Leave optional macros blank for zero.'
+      );
+      return;
+    }
+    const [proteinPer100g, carbsPer100g, fatPer100g] = macros as number[];
+    setNewFoodError(null);
     const now = new Date().toISOString();
     const foodId = generateId();
 
@@ -1152,11 +1168,9 @@ export function DiaryScreenContent() {
       return;
     }
 
-    const optionalMacros = [quickForm.protein, quickForm.carbs, quickForm.fat].map((value) => {
-      if (!value.trim()) return null;
-      const parsed = parseFloat(value);
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-    });
+    const optionalMacros = [quickForm.protein, quickForm.carbs, quickForm.fat].map((value) =>
+      parseMacroInput(value, null)
+    );
     if (optionalMacros.some((value) => value === undefined)) {
       Alert.alert('Invalid input', 'Please enter valid non-negative macro amounts.');
       return;
@@ -1352,6 +1366,7 @@ export function DiaryScreenContent() {
   );
 
   function openManualFoodModal() {
+    setNewFoodError(null);
     setShowLibraryFoodModal(false);
     setForm((current) => ({ ...current, mealType: libraryFoodMealType }));
     setShowAddModal(true);
@@ -4236,6 +4251,15 @@ export function DiaryScreenContent() {
               </View>
             </View>
 
+            {newFoodError && (
+              <Text
+                testID="new-food-validation-error"
+                accessibilityRole="alert"
+                className="text-red-600 dark:text-red-400 mb-3"
+              >
+                {newFoodError}
+              </Text>
+            )}
             <FoodLogMealFields
               mealType={form.mealType}
               onMealTypeChange={(mealType) => setForm((f) => ({ ...f, mealType }))}

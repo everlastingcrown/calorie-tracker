@@ -50,6 +50,18 @@ describe('FoodRepository', () => {
     );
   });
 
+  describe.each(['create', 'update'] as const)('%s nutrition validation', (method) => {
+    it.each(['caloriesPer100g', 'proteinPer100g', 'carbsPer100g', 'fatPer100g'] as const)(
+      'rejects invalid %s before executing SQL',
+      (field) => {
+        for (const value of [-1, NaN, Infinity, -Infinity, null, undefined, '12']) {
+          expect(() => repo[method]({ ...mockFood, [field]: value } as Food)).toThrow();
+          expect(mockDb.runSync).not.toHaveBeenCalled();
+        }
+      }
+    );
+  });
+
   describe('create', () => {
     it('inserts a food record into the database', () => {
       repo.create(mockFood);

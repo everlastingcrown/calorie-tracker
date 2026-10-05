@@ -1,3 +1,4 @@
+import { validateFoodNutrition } from '@/utils/foodNutritionValidation';
 import type { Food } from '@/types';
 import {
   clearWebStorageKeyForTests,
@@ -43,12 +44,14 @@ export function findWebFoodByBarcode(barcode: string): Food | null {
 }
 
 export function addWebFood(food: Food): void {
+  validateFoodNutrition(food);
   const byId = new Map(readStoredWebFoods().map((storedFood) => [storedFood.id, storedFood]));
   byId.set(food.id, food);
   writeWebStorageArray(STORAGE_KEY, sortFoodsByName([...byId.values()]));
 }
 
 export function updateWebFood(food: Food): void {
+  validateFoodNutrition(food);
   const storedFoods = readStoredWebFoods();
   const nextFoods = storedFoods.some((storedFood) => storedFood.id === food.id)
     ? storedFoods.map((storedFood) => (storedFood.id === food.id ? food : storedFood))

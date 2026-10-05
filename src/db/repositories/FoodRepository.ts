@@ -1,3 +1,4 @@
+import { validateFoodNutrition } from '@/utils/foodNutritionValidation';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { withDatabaseErrorHandling } from '@/db/errors';
 import type { Food, ServingUnit } from '@/types';
@@ -172,6 +173,7 @@ export class FoodRepository {
   }
 
   create(food: Food): void {
+    validateFoodNutrition(food);
     withDatabaseErrorHandling('save food', () => {
       this.db.runSync(
         `INSERT INTO foods
@@ -311,6 +313,7 @@ export class FoodRepository {
   }
 
   update(food: Food): void {
+    validateFoodNutrition(food);
     withDatabaseErrorHandling('update food', () => {
       this.db.runSync(
         `UPDATE foods
