@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "icon": "./docs/play-store-listing/app-icon-512.png",
+      "icon": "./docs/app-store-listing/app-icon-1024.png",
       "bundleIdentifier": "com.github.everlastingcrown.calorietracker",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false

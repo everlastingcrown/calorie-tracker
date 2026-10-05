@@ -122,12 +122,21 @@ Fixed: [Concrete problem and corrected behavior]
 
 Reuse the emerald bowl/flame identity and provenance in the
 [Play listing bundle](../play-store-listing/README.md#visual-direction-and-provenance).
-The currently configured `app.json` iOS icon points to the **512×512** Play PNG.
-Before release, supply a reviewed **1024×1024** opaque square iOS raster master
-with no baked-in rounded corners, and configure the iOS icon to use it in a
-separate implementation change. Re-export from original artwork when available;
-verify sharpness rather than assuming an enlarged Play PNG is a finished master.
-This guide does not create or replace artwork.
+The **1024×1024** opaque RGB iOS PNG is
+[app-icon-1024.png](../app-store-listing/app-icon-1024.png), configured by
+`app.json` → `expo.ios.icon`. Expo prebuild consumes it for both local archives
+and the iOS release workflow; App Store Connect receives the icon in the uploaded
+binary. Both dry-run and signed archive cache keys include the icon assets.
+The unchanged **512×512** [Play PNG](../play-store-listing/app-icon-512.png)
+remains the default, Android adaptive foreground, web favicon, and Play listing icon.
+
+The iOS asset is a Lanczos3 2× resize of the existing Play artwork, with no new
+symbol, crop, mask, or rounded corners. The original higher-resolution generated
+artwork is not available in this repository. See the
+[iOS listing package](../app-store-listing/README.md#app-icon) for provenance and
+reproduction. Inspect sharpness in the archive and on a device before submission;
+if original artwork becomes available, re-export from it and compare both sizes
+before replacing either asset.
 
 For the current raster asset-catalog route, check generated icons at these sizes:
 
@@ -191,7 +200,7 @@ A Play feature graphic or external video link is not an App Store preview.
 
 | Item                             | Decision / canonical source                                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Brand, icon concept, color       | Reuse Play identity/provenance; newly export the iOS 1024 master and generated icon sizes                      |
+| Brand, icon concept, color       | Reuse Play identity/provenance; use the committed iOS 1024 PNG and generate catalog sizes                      |
 | Play feature graphic             | Android only; no Apple equivalent required                                                                     |
 | Screenshots                      | Reuse fictional data, story order, and shared capture assembly; newly capture iOS UI at Apple dimensions       |
 | Description and subtitle         | Reuse product positioning; retain existing iOS-specific files, rather than creating a second English copy here |

@@ -120,3 +120,24 @@ Simulator runs are preparation assets. Their manifest explicitly records `finalS
 false` and `ipaSha256: null`. The final signed physical-device candidate checks, IPA digest, and upload
 record required by [screenshot-plan.md](screenshot-plan.md) and [ios-release.md](../ios-release.md)
 remain the submission evidence contract.
+
+## App icon
+
+[app-icon-1024.png](app-icon-1024.png) is the opaque 1024×1024 RGB PNG used by
+`expo.ios.icon` for Expo/Xcode asset-catalog generation and App Store submission.
+It preserves the bowl/flame artwork, full square background, and framing of the
+unchanged [512×512 Android icon](../play-store-listing/app-icon-512.png).
+The Play listing continues to use the 512px file.
+
+Only the 512px derivative of the original generated artwork is committed. The
+iOS PNG was resized with the repository's Sharp dependency using Lanczos3; it
+does not add source detail. Reproduce it from the repository root with:
+
+```sh
+node -e "require('sharp')('docs/play-store-listing/app-icon-512.png').resize(1024, 1024, { kernel: 'lanczos3' }).removeAlpha().png().toFile('docs/app-store-listing/app-icon-1024.png')"
+```
+
+Review the icon at full size and at home-screen size before submission. Preserve
+this design when re-exporting from higher-resolution original artwork if it
+becomes available. Original generation provenance and prompt remain in the
+[Play listing bundle](../play-store-listing/README.md#visual-direction-and-provenance).
