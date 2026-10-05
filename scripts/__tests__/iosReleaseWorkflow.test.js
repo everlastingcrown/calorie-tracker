@@ -65,8 +65,8 @@ describe('iOS GitHub Actions release workflow contract', () => {
       )
     ).toHaveLength(2);
     expect(workflow.match(/name: Stamp generated iOS version/g)).toHaveLength(2);
-    expect(workflow).toContain('ios-dry-archive-v2-');
-    expect(workflow).toContain('ios-signed-archive-v2-');
+    expect(workflow).toContain('ios-dry-archive-v3-');
+    expect(workflow).toContain('ios-signed-archive-v3-');
     expect(workflow.match(/'scripts\/manageIosBundleVersion\.sh'/g)).toHaveLength(2);
   });
 
@@ -194,7 +194,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
     );
 
     expect(dryBuild).toContain('id: restore-ios-dry-archive');
-    expect(dryBuild).toContain('ios-dry-archive-v2-');
+    expect(dryBuild).toContain('ios-dry-archive-v3-');
     expect(dryBuild).toContain('uses: actions/cache/restore@v4');
     expect(dryBuild).toContain('uses: actions/cache/save@v4');
     expect(dryBuild).toContain('steps.restore-ios-dry-archive.outputs.cache-primary-key');

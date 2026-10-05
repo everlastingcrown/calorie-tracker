@@ -199,11 +199,12 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-dry-archive-v2-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-dry-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.dry-archive-cache-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'docs/app-store-listing/app-icon-1024.png', 'docs/play-store-listing/app-icon-512.png',
             'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
             'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
             'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
@@ -399,11 +400,12 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-signed-archive-v2-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-signed-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.archive-cache-compatibility.outputs.value }}-${{ hashFiles(
             'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
+            'docs/app-store-listing/app-icon-1024.png', 'docs/play-store-listing/app-icon-512.png',
             'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
             'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
             'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
