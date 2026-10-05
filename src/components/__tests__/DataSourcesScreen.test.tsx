@@ -85,6 +85,37 @@ describe('DataSourcesScreen', () => {
     mockLoadFrequentAndRecent.mockClear();
   });
 
+  it('routes every external source link through the install leave guard callback', () => {
+    const onOpenLink = jest.fn();
+    const screen = DataSourcesScreenContent({
+      attributions,
+      availableDatabases: brandedDatabases,
+      databaseError: null,
+      installedDatabases: [],
+      installingDatabaseId: 'off-us:2026-06',
+      installProgress: { stage: 'installing' },
+      loadingDatabases: false,
+      onOpenLink,
+      onCancelInstall: jest.fn(),
+      onInstallDatabase: jest.fn(),
+      onRemoveDatabase: jest.fn(),
+      onRetryDatabases: jest.fn(),
+    });
+    for (const label of [
+      'Open Open Food Facts license',
+      attributions[0].sourceLinkLabel,
+      attributions[0].derivedLinkLabel,
+    ]) {
+      const link = findByAccessibilityLabel(screen, label);
+      (link?.props as { onPress: () => void }).onPress();
+    }
+    expect(onOpenLink.mock.calls).toEqual([
+      [attributions[0].licenseUrl],
+      [attributions[0].originalSourceUrl],
+      [attributions[0].derivedDatabaseUrl],
+    ]);
+  });
+
   it('explains that referenced foods remain usable before database removal', async () => {
     const confirm = jest.fn().mockReturnValue(true);
     Object.defineProperty(globalThis, 'confirm', { configurable: true, value: confirm });

@@ -271,7 +271,7 @@ test.describe('Data sources attribution', () => {
                 setTimeout(() => {
                   controller.enqueue(encoder.encode(bodyChunks[1]));
                   controller.close();
-                }, 500);
+                }, 3000);
               },
             }),
             {
@@ -456,6 +456,47 @@ test.describe('Data sources attribution', () => {
 
     await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
     await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
+
+    const stayDialog = new Promise<void>((resolve) => {
+      page.once('dialog', async (dialog) => {
+        expect(dialog.message()).toContain('Are you sure?');
+        expect(dialog.message()).toContain('cancel the branded food database install');
+        await dialog.dismiss();
+        resolve();
+      });
+    });
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await stayDialog;
+    await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await expect(page.getByTestId('install-progress-off-us')).toBeVisible();
+
+    const leaveDialog = new Promise<void>((resolve) => {
+      page.once('dialog', async (dialog) => {
+        expect(dialog.message()).toContain('Are you sure?');
+        await dialog.accept();
+        resolve();
+      });
+    });
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await leaveDialog;
+    await expect(page.getByTestId('data-sources-screen')).toHaveCount(0);
+    await page.getByRole('button', { name: /open data sources/i }).click();
+    await expect(page.getByTestId('install-progress-off-us')).toHaveCount(0);
+    // Install errors belong to the screen session; recreate the failed Australia
+    // install after returning so the remaining disclosure/retry checks retain it.
+    await page.getByLabel(/show all branded databases/i).click();
+    await page
+      .getByRole('button', {
+        name: `Download Australia branded food database version ${brandedVersion.versionId}`,
+      })
+      .click();
+    await expect(australiaInstallError).toBeVisible();
+    await page.getByLabel(/show all branded databases/i).click();
+    await page
+      .getByRole('button', {
+        name: `Download United States branded food database version ${brandedVersion.versionId}`,
+      })
+      .click();
 
     await expect(
       page.getByLabel(
