@@ -174,9 +174,18 @@ describe('GoogleNativeAuthService', () => {
   it('renews from the saved Android account when silent restore fails transiently', async () => {
     mockedGoogleSignin.signInSilently.mockRejectedValue(new Error('Network unavailable'));
     mockedGoogleSignin.getCurrentUser.mockReturnValue({
-      user: { id: 'user-1', email: 'test@example.com' },
+      user: {
+        id: 'user-1',
+        email: 'test@example.com',
+        name: 'Test User',
+        photo: null,
+        familyName: null,
+        givenName: null,
+      },
+      idToken: null,
+      serverAuthCode: null,
       scopes: ['scope'],
-    } as GoogleSigninModule.User);
+    });
 
     await expect(
       getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'cached-token')
@@ -189,9 +198,18 @@ describe('GoogleNativeAuthService', () => {
   it('does not bypass missing scope consent after silent restore fails', async () => {
     mockedGoogleSignin.signInSilently.mockRejectedValue(new Error('Consent required'));
     mockedGoogleSignin.getCurrentUser.mockReturnValue({
-      user: { id: 'user-1', email: 'test@example.com' },
+      user: {
+        id: 'user-1',
+        email: 'test@example.com',
+        name: 'Test User',
+        photo: null,
+        familyName: null,
+        givenName: null,
+      },
+      idToken: null,
+      serverAuthCode: null,
       scopes: [],
-    } as GoogleSigninModule.User);
+    });
 
     await expect(
       getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'cached-token')
