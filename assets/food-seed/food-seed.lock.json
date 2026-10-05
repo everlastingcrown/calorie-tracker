@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "releaseTag": "food-seed-v2.4.2-20260823T012227Z",
+  "sha256": {
+    "foods.seed.json.gz": "7d479c64a6c93ee8ff9ab07007171300468544eca6ee2595a8284a5aa6cdbd72",
+    "foods.manifest.json": "855c923b51e5db839191f4174e0d6be2579cbaf8c30ac1704cf2bcc98115000c"
+  }
+}

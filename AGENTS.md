@@ -48,8 +48,8 @@ Principles:
   serving units, chart data, and UI label helpers.
 - `modules/calorie-widget/`: Android native widget module; JS wrapper is
   `src/services/widget/CalorieWidget.ts`.
-- `assets/foods.seed.json` and `assets/foods.manifest.json`: generated food seed
-  assets copied by `scripts/sync-food-seed-assets.ts` from `generated/food-seed/`.
+- `assets/food-seed/`: vendored compressed seed, manifest, and SHA256 lock.
+  `scripts/sync-food-seed-assets.ts` prepares `generated/food-seed/` offline.
 - `e2e/`: Playwright specs. `.maestro/flows/`: Android Maestro flows.
 
 ## Data and Performance Context
@@ -115,7 +115,9 @@ exclusions live in `docs/sync-model.md`.
 - Compile Android widget module: `npm run test:calorie-widget-native`
 
 `prestart`, `pretest`, `pretype-check`, and E2E scripts sync food seed assets
-first. If generated seed inputs change, run `npm run sync:food-seed-assets`.
+first, entirely offline. To upgrade the vendored seed, run
+`npm run update:food-seed-assets -- --release-tag <tag>` and commit all three
+`assets/food-seed/` files together (see `README.md`).
 
 ## Testing and Validation
 

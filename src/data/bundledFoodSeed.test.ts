@@ -3,9 +3,7 @@ import { createHash } from 'node:crypto';
 import { bundledFoodSeed, loadBundledFoodSeed } from './foodSeed';
 import manifest from '../../generated/food-seed/foods.manifest.json';
 
-const { BUNDLED_FOOD_SEED_RELEASE_TAG } = require('../../scripts/sync-food-seed-assets') as {
-  BUNDLED_FOOD_SEED_RELEASE_TAG: string;
-};
+import seedLock from '../../assets/food-seed/food-seed.lock.json';
 
 describe('bundledFoodSeed', () => {
   it('includes a generated generic food seed for offline search', () => {
@@ -39,7 +37,7 @@ describe('bundledFoodSeed', () => {
   it('vendors the expanded USDA release', () => {
     const usdaFoods = bundledFoodSeed.filter((food) => food.source === 'usda');
 
-    expect(manifest.release.releaseTag).toBe(BUNDLED_FOOD_SEED_RELEASE_TAG);
+    expect(manifest.release.releaseTag).toBe(seedLock.releaseTag);
     expect(usdaFoods.length).toBeGreaterThan(300);
   });
 

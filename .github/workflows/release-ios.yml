@@ -72,7 +72,7 @@ jobs:
           path: |
             node_modules
             generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
       - name: Install dependencies and sync food seed assets
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -159,7 +159,7 @@ jobs:
           path: |
             node_modules
             generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
       - name: Install dependencies and sync food seed assets
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -215,7 +215,7 @@ jobs:
           path: |
             node_modules
             generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
       - name: Install dry-build dependencies
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -415,7 +415,7 @@ jobs:
           path: |
             node_modules
             generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts') }}
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
       - name: Install build dependencies
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev

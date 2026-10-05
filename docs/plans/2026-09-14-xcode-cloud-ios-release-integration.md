@@ -162,9 +162,10 @@ cd ios
 pod install
 ```
 
-`npm ci` invokes the existing `postinstall` food-seed synchronization. If anonymous GitHub API
-limits make that unreliable, configure a read-only `FOOD_SEED_GITHUB_TOKEN` as a secret Xcode Cloud
-environment variable. Do not copy GitHub Actions' ephemeral `GITHUB_TOKEN` into Xcode Cloud.
+`npm ci` invokes the `postinstall` food-seed preparation, which validates committed
+vendored assets and generates working copies entirely offline. Xcode Cloud does
+not need a GitHub token for this step. Seed upgrades use the explicit maintainer
+command documented in the README.
 
 Apple provides CocoaPods in Xcode Cloud, but requires `Podfile` and `Podfile.lock` to be committed
 when `Pods/` is excluded and requires `pod install` to run from a custom post-clone script.

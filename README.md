@@ -350,9 +350,41 @@ npm run format        # format with Prettier
 
 ## `scripts/setup.sh`
 
-The setup script installs the locked dependency tree and runs the pinned food-seed
-sync through the package postinstall hook. Valid local seed artifacts skip GitHub
-entirely. GitHub release and Actions artifact requests share a one-request-per-second
-default throttle; tune it with `EXPO_PUBLIC_GITHUB_ARTIFACT_MIN_INTERVAL_MS`. See
-[GitHub artifact retrieval](docs/github-artifact-retrieval.md) for the audited paths,
-configuration, and before/after request-rate measurements.
+The setup script installs the locked dependency tree. The package postinstall hook
+runs `sync:food-seed-assets` entirely offline using the committed bundled seed.
+
+## Maintaining the bundled food seed
+
+The production pipeline remains in `calorie-tracker-data`. This app vendors only
+the small bundled generic seed under `assets/food-seed/`: `foods.seed.json.gz`,
+`foods.manifest.json`, and `food-seed.lock.json` (release tag and SHA256 hashes).
+Raw source datasets and optional branded databases remain outside this repository.
+
+`npm ci --include=dev` and the dev/test/build preparation hooks validate these
+files and generate the ignored `generated/food-seed/` assets locally. They make
+no GitHub requests and need no GitHub token. Corrupt or missing vendored inputs
+fail explicitly; preparation never falls back to a network download or stale cache.
+
+To upgrade the bundled seed as a maintainer:
+
+```sh
+npm run update:food-seed-assets -- --release-tag food-seed-vX.Y.Z-TIMESTAMP
+npm test -- --runTestsByPath scripts/sync-food-seed-assets.test.ts scripts/update-food-seed-assets.test.ts src/data/bundledFoodSeed.test.ts
+npm run type-check
+```
+
+Select an explicit compatible release from `calorie-tracker-data`. The update
+command fetches release metadata and the compressed seed and manifest, requires
+matching GitHub SHA256 digests, and validates release identity, supported schema,
+food records, counts, and unique ids before replacing the vendored set. Failed
+downloads or validation leave the existing files intact. It then prepares the
+local generated assets. Review the source/license metadata and seed changes, and
+commit all three vendored files together in a pull request. Do not edit hashes
+by hand or commit the generated TypeScript module.
+
+For authenticated metadata retrieval, set `FOOD_SEED_GITHUB_TOKEN`, `GITHUB_TOKEN`,
+or `GH_TOKEN` in your shell; never commit a token. The old `FOOD_SEED_RELEASE_URL`,
+`FOOD_SEED_FORCE_SYNC`, `--release-url`, and `--force` overrides no longer select
+the bundled seed. Release upgrades use the explicit update command above.
+See [food seed pipeline](docs/food-seed-pipeline.md) and
+[GitHub artifact retrieval](docs/github-artifact-retrieval.md) for details.

@@ -79,13 +79,14 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow.match(/IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS: 600/g)).toHaveLength(2);
   });
 
-  it('caches npm installs together with synchronized food seed assets', () => {
+  it('invalidates cached npm installs and prepared assets when the vendored seed changes', () => {
     expect(workflow.match(/name: Cache npm install and food seed assets/g)).toHaveLength(4);
     expect(workflow.match(/uses: actions\/cache@v4/g)).toHaveLength(4);
     expect(workflow.match(/npm-ci-v1-node-24-/g)).toHaveLength(4);
     expect(workflow.match(/^\s+node_modules$/gm)).toHaveLength(4);
     expect(workflow.match(/^\s+generated\/food-seed$/gm)).toHaveLength(4);
     expect(workflow.match(/scripts\/sync-food-seed-assets\.ts/g)).toHaveLength(4);
+    expect(workflow.match(/'assets\/food-seed\/\*\*'/g)).toHaveLength(4);
     expect(workflow.match(/steps\.cache-npm-ci\.outputs\.cache-hit != 'true'/g)).toHaveLength(4);
     expect(workflow.match(/run: npm ci --include=dev/g)).toHaveLength(4);
   });

@@ -18,6 +18,7 @@
     "web": "expo start --web",
     "preweb": "npm run sync:food-seed-assets",
     "sync:food-seed-assets": "node --experimental-strip-types scripts/sync-food-seed-assets.ts",
+    "update:food-seed-assets": "node --experimental-strip-types scripts/update-food-seed-assets.ts",
     "pretest": "npm run sync:food-seed-assets",
     "test": "jest --watchAll=false --silent --reporters=summary",
     "test:calorie-widget-native": "tools/calorie-widget-android-check/gradlew -p tools/calorie-widget-android-check :calorie-widget:compileDebugKotlin",

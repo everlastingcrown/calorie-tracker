@@ -54,29 +54,35 @@ release.
 
 ## App Repository Sync
 
-This app consumes the pinned `food-seed-v2.4.2-20260823T012227Z` GitHub release
-from `everlastingcrown/calorie-tracker-data`. Pinning the release keeps fresh
-installs reproducible and makes seed upgrades explicit in app pull requests. The
-release must include:
-
-- `foods.seed.json`
-- `foods.manifest.json`
-
-To refresh this app's local generated seed assets from the pinned
-`calorie-tracker-data` release, run:
+This app vendors a pinned release from `everlastingcrown/calorie-tracker-data`
+under `assets/food-seed/`. `food-seed.lock.json` records the release tag and SHA256
+hashes of `foods.seed.json.gz` and `foods.manifest.json`. All three files are
+committed together; generated TypeScript and working copies remain ignored under
+`generated/food-seed/`.
 
 ```sh
 npm run sync:food-seed-assets
 ```
 
-The install, dev, start, platform run, test, e2e, and type-check scripts run
-this sync step automatically. Override the release endpoint with
-`FOOD_SEED_RELEASE_URL` or `--release-url` when testing a non-pinned release.
+This command validates the vendored hashes, release identity, and payload schema,
+then prepares the generated assets entirely offline. Install, dev, start,
+platform run, test, e2e, and type-check hooks run it automatically. Generated
+caches never override the committed seed, and missing or corrupt inputs fail
+without network fallback.
 
-The synced files are written to ignored local files under `generated/food-seed/`.
-To re-vendor a later release, update `BUNDLED_FOOD_SEED_RELEASE_TAG` in
-`scripts/sync-food-seed-assets.ts`; the sync replaces otherwise-valid local
-assets whose manifest belongs to an older pinned release.
+Maintainers upgrade the seed explicitly:
+
+```sh
+npm run update:food-seed-assets -- --release-tag food-seed-vX.Y.Z-TIMESTAMP
+```
+
+The release must include `foods.seed.json.gz` and `foods.manifest.json` with
+GitHub SHA256 digests. The update validates both before replacing the vendored
+set and preparing generated assets. Download or validation failures preserve the
+previous files. Review and commit the seed, manifest, and lock together.
+See [maintainer instructions](../README.md#maintaining-the-bundled-food-seed)
+for authentication and validation commands. The previous release URL and force
+sync environment/CLI overrides are no longer used.
 
 ## Outputs
 

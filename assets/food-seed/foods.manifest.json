@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-23T01:22:27.000Z",
+  "release": {
+    "versionId": "2.4.2+20260823T012227Z",
+    "semver": "2.4.2",
+    "compatibility": "compatible",
+    "runAt": "2026-08-23T01:22:27.000Z",
+    "verified": false,
+    "releaseTag": "food-seed-v2.4.2-20260823T012227Z",
+    "compression": {
+      "codec": "gzip",
+      "mediaType": "application/gzip",
+      "fileExtension": ".gz"
+    },
+    "assets": {
+      "generic": "foods.seed.json.gz",
+      "brandedTemplate": "foods-{country}.branded.json.gz",
+      "manifest": "foods.manifest.json"
+    }
+  },
+  "stagingSchemaVersion": 2,
+  "sources": [
+    {
+      "sourceId": "usda-foundation",
+      "provider": "usda",
+      "releaseDate": "2019-04-01",
+      "license": "public-domain",
+      "files": [
+        {
+          "path": "food.csv",
+          "sha256": "c1c9a97d5bb3319dacb69d5b3183bef95bfe4c90455fe92484cf5ca72566ac2a",
+          "sizeBytes": 7229830
+        },
+        {
+          "path": "food_nutrient.csv",
+          "sha256": "2b8eeb9d1f2104f09641041a025b7ab58be1653f4c10a52e047f2024ef42c480",
+          "sizeBytes": 10089141
+        },
+        {
+          "path": "food_portion.csv",
+          "sha256": "7af765126593f2bc3ca7befff30af23c5b4921714c51848b9424150c52f68bab",
+          "sizeBytes": 714051
+        },
+        {
+          "path": "measure_unit.csv",
+          "sha256": "62cde43ede7257a7748bb03d1b62f6905fab3ee0014efd41c9a040ac404da4d6",
+          "sizeBytes": 1969
+        }
+      ],
+      "stagingRecordCount": 377,
+      "rejectedRowCount": 92
+    },
+    {
+      "sourceId": "usda-sr-legacy",
+      "provider": "usda",
+      "releaseDate": null,
+      "license": "public-domain",
+      "files": [
+        {
+          "path": "food.csv",
+          "sha256": "c1c9a97d5bb3319dacb69d5b3183bef95bfe4c90455fe92484cf5ca72566ac2a",
+          "sizeBytes": 7229830
+        },
+        {
+          "path": "food_nutrient.csv",
+          "sha256": "2b8eeb9d1f2104f09641041a025b7ab58be1653f4c10a52e047f2024ef42c480",
+          "sizeBytes": 10089141
+        },
+        {
+          "path": "food_portion.csv",
+          "sha256": "7af765126593f2bc3ca7befff30af23c5b4921714c51848b9424150c52f68bab",
+          "sizeBytes": 714051
+        },
+        {
+          "path": "measure_unit.csv",
+          "sha256": "62cde43ede7257a7748bb03d1b62f6905fab3ee0014efd41c9a040ac404da4d6",
+          "sizeBytes": 1969
+        }
+      ],
+      "stagingRecordCount": 0,
+      "rejectedRowCount": 0
+    },
+    {
+      "sourceId": "afcd-release-3",
+      "provider": "afcd",
+      "releaseDate": "2025-12-23",
+      "license": "CC BY 4.0",
+      "files": [
+        {
+          "path": "food details.xlsx",
+          "sha256": "69aa096c45cb0699db60a9c544442312e9ff09af587b99c42dc78bc26f689629",
+          "sizeBytes": 1137444
+        },
+        {
+          "path": "nutrient profiles.xlsx",
+          "sha256": "14cb3e73dbf58987b440e6299624c0fefd7a4e61591fc1f753995d9534e0efc9",
+          "sizeBytes": 2107021
+        },
+        {
+          "path": "ausnut food measures.xlsx",
+          "sha256": "58bee1204610efb72bb831dc7fb65acc23db540b51d056f83c6ac0ce84590475",
+          "sizeBytes": 1485360
+        }
+      ],
+      "stagingRecordCount": 1588,
+      "rejectedRowCount": 0
+    },
+    {
+      "sourceId": "openfoodfacts-jsonl",
+      "provider": "openfoodfacts",
+      "releaseDate": null,
+      "license": "ODbL",
+      "files": [
+        {
+          "path": "openfoodfacts-products.jsonl.gz",
+          "sha256": "4647ea6d058ac03abcc9ef00b4a2775f041a23cab4de147e89f530eb6583c28a",
+          "sizeBytes": 12725142044
+        }
+      ],
+      "stagingRecordCount": 3345728,
+      "rejectedRowCount": 1012892
+    }
+  ],
+  "totals": {
+    "stagingRecordCount": 3347693,
+    "seedCount": 2668931,
+    "genericSeedCount": 1906,
+    "brandedSeedCount": 2667025,
+    "brandedSeedCountsByCountry": {
+      "at": 17483,
+      "au": 59529,
+      "be": 68818,
+      "br": 25052,
+      "ca": 92668,
+      "ch": 55980,
+      "de": 184386,
+      "dk": 16875,
+      "en": 3,
+      "es": 167639,
+      "fr": 651727,
+      "gb": 121189,
+      "hk": 2999,
+      "ie": 57498,
+      "in": 7754,
+      "it": 159020,
+      "jp": 12563,
+      "kr": 1995,
+      "mx": 11333,
+      "nl": 45575,
+      "nz": 9952,
+      "se": 20082,
+      "unknown": 254059,
+      "us": 622846
+    },
+    "rejectedRowCount": 1012984,
+    "duplicateGroupCount": 247484
+  }
+}
