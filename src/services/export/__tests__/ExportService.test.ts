@@ -116,9 +116,11 @@ describe('ExportService', () => {
       },
       { id: 'seed-food', source: 'usda', countryCode: 'US' },
     ]);
-    mockDb.getAllSync.mockReturnValue([
-      { id: 'off-gb-2026', country_code: 'GB', country_name: 'United Kingdom' },
-    ]);
+    mockDb.getAllSync.mockImplementation((sql: string) =>
+      sql.includes('dataset_release')
+        ? [{ id: 'seed-food', dataset_release: 'seed-2026-08' }]
+        : [{ id: 'off-gb-2026', country_code: 'GB', country_name: 'United Kingdom' }]
+    );
     mockDb.getFirstSync.mockImplementation((sql: string) =>
       sql.includes('foods_seed_schema_version') ? { value: 'seed-2026-08' } : null
     );
@@ -145,7 +147,7 @@ describe('ExportService', () => {
 
     const data = JSON.parse(service.exportAsJson());
 
-    expect(data.version).toBe(8);
+    expect(data.version).toBe(9);
     expect(mockBurnRepository.findAll).toHaveBeenCalled();
     expect(data.burnEntries).toEqual(mockBurnRepository.findAll.mock.results[0].value);
     expect(data.deletedHealthBurnEntries).toEqual(

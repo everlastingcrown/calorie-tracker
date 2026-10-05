@@ -2,7 +2,7 @@
 
 Last audited: 2026-09-13 ([FIT-1440](/FIT/issues/FIT-1440)).
 
-Google Drive, OneDrive, and manual JSON backup use the same version 8 `ExportData`
+Google Drive, OneDrive, and manual JSON backup use the same version 9 `ExportData`
 payload. Google Drive wraps it with device and fingerprint metadata rather than
 defining a second entity shape. “Yes” below means the value survives an export/import
 round-trip, not merely that it appears in serialized JSON. iOS v1 intentionally has no
@@ -18,7 +18,8 @@ Transport adapters implement `SyncTransport` and treat that JSON as opaque:
 - `GoogleDriveTransport` locates, downloads, and uploads the Drive backup.
 
 Cloud-specific conflict and device metadata remains an envelope around the same
-canonical data. Version 8 is the only accepted portable shape. Versions 1–7 and
+canonical data. New exports use version 9; version 8 remains importable with explicit
+review of unverifiable authored-food references. Versions 1–7 and
 pre-consolidation cloud envelopes are rejected with a start-fresh instruction;
 they are never normalized, merged, or replayed.
 
@@ -176,3 +177,16 @@ metadata is absent or a short interval rounds down. Manual exercise entries stil
 require a strictly positive duration. JSON and Drive share this validation; the
 backup version and SQLite schema are unchanged. Existing zero-duration health
 rows remain intact; no migration, deletion, or duration rewrite is needed.
+
+## Authored food reference verification (backup version 9)
+
+Dataset foods remain references rather than full portable records. References now
+carry row release provenance, source identity, food name, and a compact exact
+nutrition comparison token. JSON, Google Drive, and OneDrive restore all validate
+these before writes and require review for missing foods, nutrition changes,
+release differences, or legacy unverifiable references. Abort, skip affected
+records, and explicit installed-nutrition substitution share the same importer;
+missing IDs cannot be substituted. References participate in whole-export
+fingerprints and the **Referenced foods** conflict group. SQLite provenance is
+nullable and filled only by incoming dataset rows; retained old rows never inherit
+a newer installed release. See [compatibility and migration plan](backup-food-reference-migration.md).

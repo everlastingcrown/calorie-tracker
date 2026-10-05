@@ -33,7 +33,7 @@ const now = new Date('2026-08-03T12:00:00.000Z');
 function backup(overrides: Partial<ExportData> = {}): ExportData {
   return {
     exportedAt: '2026-08-03T10:00:00.000Z',
-    version: 8,
+    version: 9,
     foods: [],
     foodReferences: [],
     diaryEntries: [],
@@ -451,7 +451,7 @@ describe('GoogleDriveSyncService', () => {
     const status = await service().syncNow('token-1');
 
     expect(baseline.lastSyncedFingerprint).toBeTruthy();
-    expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(importData).toHaveBeenCalledWith(remote, 'overwrite', 'abort');
     expect(refreshStoresAfterRestore).toHaveBeenCalledTimes(1);
     expect(status).toMatchObject({
       state: 'synced',
@@ -495,7 +495,7 @@ describe('GoogleDriveSyncService', () => {
     const syncService = service();
     const firstStatus = await syncService.syncNow('token-1');
 
-    expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(importData).toHaveBeenCalledWith(remote, 'overwrite', 'abort');
     expect(importData.mock.calls[0][0].appPreferences).toMatchObject({
       mealReminderEnabled: 'true',
       mealReminderTime: '07:45',
@@ -633,7 +633,7 @@ describe('GoogleDriveSyncService', () => {
 
     const status = await service().resolveConflict('token-1', 'keep_remote');
 
-    expect(importData).toHaveBeenCalledWith(remote, 'overwrite');
+    expect(importData).toHaveBeenCalledWith(remote, 'overwrite', 'abort');
     expect(status).toMatchObject({
       state: 'synced',
       authoritativeSide: 'remote',
@@ -832,6 +832,46 @@ describe('GoogleDriveSyncService', () => {
       ],
     });
   });
+  it.each(['abort', 'skip', 'use_installed'] as const)(
+    'reviews food differences before a Drive restore: %s',
+    async (policy) => {
+      const remote = backup({ diaryEntries: [{ id: 'remote-entry' } as never] });
+      const sources = [
+        {
+          databaseId: 'seed',
+          databaseName: 'Offline foods',
+          sourceType: 'bundled_seed',
+          countryCode: null,
+          missingFoodIds: ['apple'],
+        },
+      ];
+      const error = Object.assign(new Error('Food review required'), {
+        name: 'MissingFoodSourcesError',
+        missingSources: sources,
+      });
+      importData.mockImplementationOnce(() => {
+        throw error;
+      });
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce(
+          response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+        )
+        .mockResolvedValueOnce(
+          response({ text: jest.fn().mockResolvedValue(envelope(remote, fingerprint(remote))) })
+        );
+      const reviewFoodReferences = jest.fn().mockResolvedValue(policy);
+      const status = await new GoogleDriveSyncService(mockDb, { reviewFoodReferences }).syncNow(
+        'token-1'
+      );
+      expect(reviewFoodReferences).toHaveBeenCalledWith(sources);
+      expect(status.state).toBe(policy === 'abort' ? 'error' : 'synced');
+      expect(importData).toHaveBeenCalledTimes(policy === 'abort' ? 1 : 2);
+      if (policy !== 'abort')
+        expect(importData).toHaveBeenLastCalledWith(remote, 'overwrite', policy);
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it('still uploads a backup when in-app notifications are disabled', async () => {
     usePreferencesStore.setState({
       preferences: {

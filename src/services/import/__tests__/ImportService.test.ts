@@ -630,7 +630,8 @@ describe('ImportService', () => {
         })
       );
 
-      const result = service.importData(raw, 'overwrite');
+      expect(() => service.importData(raw, 'overwrite')).toThrow(MissingFoodSourcesError);
+      const result = service.importData(raw, 'overwrite', 'use_installed');
 
       expect(result.diaryEntriesImported).toBe(1);
       expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);

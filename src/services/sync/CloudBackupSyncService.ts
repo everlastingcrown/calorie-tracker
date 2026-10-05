@@ -2,6 +2,8 @@ import { nextBackupNotificationId, notifyBackupResult } from '@/stores/inAppNoti
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { ExportService } from '@/services/export/ExportService';
+import { restoreWithFoodReview } from '@/services/backup/restoreWithFoodReview';
+import type { FoodReferenceReview } from '@/services/import/ImportService';
 import { ImportService } from '@/services/import/ImportService';
 import { refreshStoresAfterRestore } from '@/stores/refreshAfterRestore';
 
@@ -54,7 +56,8 @@ export class CloudBackupSyncService {
 
   constructor(
     private db: SQLiteDatabase,
-    private provider: CloudBackupStorageProvider
+    private provider: CloudBackupStorageProvider,
+    private reviewFoodReferences?: FoodReferenceReview
   ) {
     this.tokenKey = `${provider.id}-sync-token`;
     this.statusKey = `${provider.id}-sync-status`;
@@ -111,7 +114,11 @@ export class CloudBackupSyncService {
       if (existingFile) {
         const json = await this.provider.downloadBackup(accessToken, existingFile);
         const importService = new ImportService(this.db);
-        importService.importData(importService.parse(json), 'merge');
+        const raw = importService.parse(json);
+        await restoreWithFoodReview(
+          (policy) => importService.importData(raw, 'merge', policy),
+          this.reviewFoodReferences
+        );
         refreshStoresAfterRestore();
       }
 

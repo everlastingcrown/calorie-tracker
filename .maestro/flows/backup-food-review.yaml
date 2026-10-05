@@ -1,0 +1,13 @@
+# Manual fixture flow: on an isolated Android test install, select Theme -> Dark,
+# then import a version-9 backup with a referenced food from an older release.
+# Start this flow once the "Review backup foods" native alert is visible.
+# File-picker fixture provisioning stays manual; do not clear the pending alert.
+appId: com.github.everlastingcrown.calorietracker
+tags:
+  - manual-fixture
+---
+- assertVisible: 'Review backup foods'
+- assertVisible: 'Abort restore'
+- assertVisible: 'Skip affected foods'
+- tapOn: 'Abort restore'
+- assertNotVisible: 'Import complete'

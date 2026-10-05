@@ -23,12 +23,16 @@ import type {
 } from '@/types';
 import {
   CURRENT_BACKUP_VERSION,
+  ExportService,
+  nutritionSignature,
   type FoodReference,
   type FoodReferenceSourceType,
 } from '@/services/export/ExportService';
 import { isValidMealTypeTimeBucket } from '@/utils/mealTypeTimeBuckets';
 
 export type ImportMode = 'overwrite' | 'merge';
+export type FoodRestorePolicy = 'abort' | 'skip' | 'use_installed';
+export type FoodReferenceReview = (sources: MissingFoodSource[]) => Promise<FoodRestorePolicy>;
 
 export interface ImportResult {
   foodsImported: number;
@@ -62,6 +66,7 @@ export interface MissingFoodSource {
   sourceType: FoodReferenceSourceType;
   countryCode: string | null;
   missingFoodIds: string[];
+  foodIssues?: { foodId: string; foodName: string; reason: string; missing: boolean }[];
 }
 
 export class MissingFoodSourcesError extends Error {
@@ -76,6 +81,10 @@ export class MissingFoodSourcesError extends Error {
           : 'Install the named branded food database';
     super(`${action} before restoring this backup. No local data was changed.`);
     this.name = 'MissingFoodSourcesError';
+    if (missingSources.some((source) => source.foodIssues?.length)) {
+      this.message =
+        'Food references differ from this backup. Review the affected foods before restoring. No local data was changed.';
+    }
   }
 }
 
@@ -718,6 +727,20 @@ function validateArray<T>(raw: unknown, validate: (item: unknown) => T): T[] {
   return raw.map(validate);
 }
 
+function isValidNutritionSignature(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    const values: unknown = JSON.parse(value);
+    return (
+      Array.isArray(values) &&
+      values.length === 4 &&
+      values.every((number) => typeof number === 'number' && Number.isFinite(number) && number >= 0)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function validateFoodReference(item: unknown): FoodReference {
   if (typeof item !== 'object' || item === null) throw new Error('Invalid food reference');
   const reference = item as Record<string, unknown>;
@@ -727,11 +750,21 @@ function validateFoodReference(item: unknown): FoodReference {
     !isString(reference.databaseName) ||
     (reference.sourceType !== 'bundled_seed' && reference.sourceType !== 'branded_database') ||
     !FOOD_SOURCES.includes(reference.foodSource as Food['source']) ||
-    !isNullOrString(reference.countryCode)
+    !isNullOrString(reference.countryCode) ||
+    (reference.foodName !== undefined && !isString(reference.foodName)) ||
+    (reference.releaseVersion !== undefined && !isNullOrString(reference.releaseVersion)) ||
+    (reference.datasetSource !== undefined && !isNullOrString(reference.datasetSource)) ||
+    (reference.nutritionSignature !== undefined &&
+      !isValidNutritionSignature(reference.nutritionSignature))
   ) {
     throw new Error(`Invalid food reference: ${String(reference.foodId ?? '?')}`);
   }
-  return reference as unknown as FoodReference;
+  return {
+    ...reference,
+    ...(reference.nutritionSignature !== undefined
+      ? { nutritionSignature: JSON.stringify(JSON.parse(reference.nutritionSignature as string)) }
+      : {}),
+  } as unknown as FoodReference;
 }
 
 export class ImportService {
@@ -768,7 +801,7 @@ export class ImportService {
       throw new Error('Not a valid calorie-tracker backup file.');
     }
     const version = data.version;
-    if (version !== CURRENT_BACKUP_VERSION) {
+    if (version !== CURRENT_BACKUP_VERSION && version !== 8) {
       throw new Error(
         `Backup version ${String(version)} is deprecated. Start fresh with the current app; older backups cannot be imported.`
       );
@@ -776,10 +809,16 @@ export class ImportService {
     return parsed as RawExport;
   }
 
-  importData(raw: RawExport, mode: ImportMode): ImportResult {
+  importData(
+    raw: RawExport,
+    mode: ImportMode,
+    foodPolicy: FoodRestorePolicy = 'abort'
+  ): ImportResult {
+    if (!['abort', 'skip', 'use_installed'].includes(foodPolicy))
+      throw new Error('Invalid food restore policy.');
     const foods = validateArray(raw.foods, validateFood);
     const foodReferences = validateArray(raw.foodReferences, validateFoodReference);
-    const diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
+    let diaryEntries = validateArray(raw.diaryEntries, validateDiaryEntry);
     const burnEntries = validateArray(raw.burnEntries, validateBurnEntry);
     const deletedHealthBurnEntries = validateArray(
       raw.deletedHealthBurnEntries,
@@ -788,17 +827,41 @@ export class ImportService {
     const targets = validateArray(raw.targets, validateTarget);
     const userProfile = raw.userProfile != null ? validateUserProfile(raw.userProfile) : null;
     const mealCombos = validateArray(raw.mealCombos, validateMealCombo);
-    const mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
+    let mealComboItems = validateArray(raw.mealComboItems, validateMealComboItem);
     const appPreferences = validateAppPreferences(raw.appPreferences);
 
     if (foods.some((food) => food.source !== 'user' && food.source !== 'quick_add')) {
       throw new Error('Backups may only contain user-created food records.');
     }
-    this.assertFoodReferencesAvailable(
-      [...diaryEntries.map((entry) => entry.foodId), ...mealComboItems.map((item) => item.foodId)],
+    const sources = this.findFoodReferenceIssues(
+      [
+        ...diaryEntries.map((entry) => entry.foodId),
+        ...mealComboItems.map((item) => item.foodId),
+        ...foodReferences.map((reference) => reference.foodId),
+      ],
       foods,
       foodReferences
     );
+    if (sources.length) {
+      if (
+        foodPolicy === 'abort' ||
+        (foodPolicy === 'use_installed' &&
+          sources.some((source) => source.foodIssues?.some((issue) => issue.missing)))
+      )
+        throw new MissingFoodSourcesError(sources);
+      if (foodPolicy === 'skip') {
+        const skipped = new Set(sources.flatMap((source) => source.missingFoodIds));
+        diaryEntries = diaryEntries.filter((entry) => !skipped.has(entry.foodId));
+        mealComboItems = mealComboItems.filter((item) => !skipped.has(item.foodId));
+        for (const key of ['favoriteFoodIds', 'hiddenRecentFoodIds'] as const) {
+          if (appPreferences?.[key]) {
+            appPreferences[key] = JSON.stringify(
+              (JSON.parse(appPreferences[key]) as string[]).filter((id) => !skipped.has(id))
+            );
+          }
+        }
+      }
+    }
 
     const result: ImportResult = {
       foodsImported: 0,
@@ -903,40 +966,91 @@ export class ImportService {
     return result;
   }
 
-  private assertFoodReferencesAvailable(
+  private findFoodReferenceIssues(
     referencedFoodIds: string[],
     foods: Food[],
     references: FoodReference[]
-  ): void {
+  ): MissingFoodSource[] {
     const importedIds = new Set(foods.map((food) => food.id));
     const requiredIds = [...new Set(referencedFoodIds)].filter((id) => !importedIds.has(id));
-    const availableIds = new Set(this.foodRepo.findByIds(requiredIds).map((food) => food.id));
-    const missingIds = requiredIds.filter((id) => !availableIds.has(id));
-    if (missingIds.length === 0) return;
-
-    const referenceByFoodId = new Map(references.map((reference) => [reference.foodId, reference]));
-    const missingWithoutMetadata = missingIds.find((id) => !referenceByFoodId.has(id));
-    if (missingWithoutMetadata) {
-      throw new Error(`Backup is missing source metadata for food ${missingWithoutMetadata}.`);
-    }
-
+    const availableFoods = this.foodRepo.findByIds(requiredIds);
+    const available = new Map(availableFoods.map((food) => [food.id, food]));
+    const localReferences = new Map(
+      new ExportService(this.db)
+        .buildFoodReferences(availableFoods)
+        .map((reference) => [reference.foodId, reference])
+    );
+    const referenceById = new Map(references.map((reference) => [reference.foodId, reference]));
+    const seedRelease = this.db.getFirstSync<{ value: string | null }>(
+      "SELECT value FROM app_preferences WHERE key = 'foods_seed_schema_version'"
+    )?.value;
+    const installed = this.db.getAllSync<{ id: string; version: string; source: string }>(
+      'SELECT id, version, source FROM installed_food_databases'
+    );
     const grouped = new Map<string, MissingFoodSource>();
-    for (const foodId of missingIds) {
-      const reference = referenceByFoodId.get(foodId)!;
-      const existing = grouped.get(reference.databaseId);
-      if (existing) {
-        existing.missingFoodIds.push(foodId);
-      } else {
-        grouped.set(reference.databaseId, {
+    for (const foodId of requiredIds) {
+      const reference = referenceById.get(foodId);
+      const food = available.get(foodId);
+      if (!reference) throw new Error(`Backup is missing source metadata for food ${foodId}.`);
+      const local = localReferences.get(foodId);
+      const database = installed.find((item) => item.id === reference.databaseId);
+      const installedRelease =
+        reference.sourceType === 'bundled_seed' ? seedRelease : database?.version;
+      const reasons: string[] = [];
+      if (!food) reasons.push('missing on this device');
+      else {
+        if (!reference.nutritionSignature)
+          reasons.push('legacy backup: nutrition cannot be verified');
+        else if (reference.nutritionSignature !== nutritionSignature(food))
+          reasons.push('calories or macros changed');
+        if (
+          food.source !== reference.foodSource ||
+          local?.datasetSource !== reference.datasetSource ||
+          (reference.sourceType === 'branded_database' &&
+            local?.databaseId !== reference.databaseId)
+        ) {
+          reasons.push('food source differs or cannot be verified');
+        }
+        if (
+          local?.releaseVersion &&
+          installedRelease &&
+          local.releaseVersion !== installedRelease
+        ) {
+          reasons.push('not present in installed release: retained older row');
+        }
+        if (
+          !reference.releaseVersion ||
+          !installedRelease ||
+          reference.releaseVersion !== installedRelease ||
+          reference.releaseVersion !== local?.releaseVersion
+        ) {
+          reasons.push(
+            `release ${reference.releaseVersion ?? 'unknown'} → ${installedRelease ?? 'unknown'}`
+          );
+        }
+      }
+      if (!reasons.length) continue;
+      let source = grouped.get(reference.databaseId);
+      if (!source) {
+        source = {
           databaseId: reference.databaseId,
           databaseName: reference.databaseName,
           sourceType: reference.sourceType,
           countryCode: reference.countryCode,
-          missingFoodIds: [foodId],
-        });
+          missingFoodIds: [],
+          foodIssues: [],
+        };
+        grouped.set(reference.databaseId, source);
       }
+      source.missingFoodIds.push(foodId);
+      source.foodIssues!.push({
+        foodId,
+        foodName: reference.foodName ?? food?.name ?? foodId,
+        reason: reasons.join('; '),
+        missing: !food,
+      });
     }
-    throw new MissingFoodSourcesError([...grouped.values()]);
+    return [...grouped.values()];
   }
 
   private clearAll(): void {
