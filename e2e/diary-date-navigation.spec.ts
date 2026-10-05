@@ -17,6 +17,103 @@ function diaryDateLabel(date: Date): string {
 }
 
 test.describe('Diary date navigation', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`hydrates uncached older-day and week foods via calendar and arrows in ${theme} theme`, async ({
+      page,
+    }) => {
+      const selected = dateOffset(-14);
+      const previous = dateOffset(-15);
+      const weekOnly = dateOffset(-20);
+      const dates = [selected, previous, weekOnly, dateOffset(-21)].map(formatDate);
+      await page.addInitScript(
+        ({ dates }) => {
+          const foods = [
+            'Old calendar meal',
+            'Old arrow meal',
+            'Old weekly meal',
+            'Old week boundary meal',
+          ].map((name, index) => ({
+            id: `old-food-${index}`,
+            name,
+            caloriesPer100g: (index + 1) * 100,
+            proteinPer100g: 0,
+            carbsPer100g: 0,
+            fatPer100g: 0,
+            servingSizeG: 100,
+            barcode: null,
+            source: 'openfoodfacts',
+            createdAt: `${dates[index]}T12:00:00.000Z`,
+          }));
+          localStorage.setItem('calorie-tracker:foods', JSON.stringify(foods));
+          localStorage.setItem(
+            'calorie-tracker:diary-entries',
+            JSON.stringify(
+              foods.map((food, index) => ({
+                id: `old-entry-${index}`,
+                foodId: food.id,
+                date: dates[index],
+                mealType: 'lunch',
+                quantityG: 100,
+                createdAt: food.createdAt,
+              }))
+            )
+          );
+          // Web normally caches the whole library at startup. Simulate native's
+          // bounded initial cache: the older foods become queryable after mount,
+          // without refreshing suggestions or the in-memory food library.
+          const getItem = Storage.prototype.getItem;
+          Storage.prototype.getItem = function (key) {
+            if (
+              key === 'calorie-tracker:foods' &&
+              !getItem.call(this, 'test:older-foods-queryable')
+            ) {
+              return '[]';
+            }
+            return getItem.call(this, key);
+          };
+        },
+        { dates }
+      );
+      await page.goto('/');
+      await expect(page.getByTestId('diary-date-label')).toHaveText('Today');
+      await page.evaluate(() => localStorage.setItem('test:older-foods-queryable', '1'));
+
+      await page.getByRole('tab', { name: /settings/i }).click();
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: new RegExp(`use ${theme} theme`, 'i') }).click();
+      await page.goBack();
+      await page.getByRole('tab', { name: /diary/i }).click();
+      await page.getByRole('button', { name: /selected day:/i }).click();
+      if (!(await page.getByTestId(`diary-calendar-day-${dates[0]}`).count())) {
+        await page.getByRole('button', { name: /previous month/i }).click();
+      }
+      await page.getByTestId(`diary-calendar-day-${dates[0]}`).click();
+      await expect(
+        page.getByRole('button', { name: /edit old calendar meal diary entry/i })
+      ).toBeVisible();
+      await expect(page.getByTestId('diary-summary-swipe-area')).toContainText('100');
+
+      await page.getByRole('button', { name: /show weekly diary summary/i }).click();
+      const week = page.getByTestId('diary-weekly-details');
+      await expect(week.getByRole('button', { name: /100 kcal.*selected/ })).toBeVisible();
+      await expect(week.getByRole('button', { name: /200 kcal/ })).toBeVisible();
+      await expect(week.getByRole('button', { name: /300 kcal/ })).toBeVisible();
+      await expect(week).toContainText('200 kcal/day');
+
+      // The previous day comes from the prefetch cache and must retain its food.
+      await page.getByRole('button', { name: 'Previous day' }).click();
+      await expect(
+        page.getByRole('button', { name: /edit old arrow meal diary entry/i })
+      ).toBeVisible();
+      await expect(week.getByRole('button', { name: /400 kcal/ })).toBeVisible();
+      await expect(week).toContainText('300 kcal/day');
+      await page.getByRole('button', { name: 'Next day' }).click();
+      await expect(
+        page.getByRole('button', { name: /edit old calendar meal diary entry/i })
+      ).toBeVisible();
+    });
+  }
+
   for (const viewport of [
     { name: 'compact', width: 320, height: 640 },
     { name: 'wide', width: 768, height: 800 },
