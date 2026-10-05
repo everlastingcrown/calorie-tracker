@@ -16,14 +16,16 @@ interface GoogleDriveAutoSyncStatus {
 }
 
 interface DriveSyncService {
-  getAccessToken(refreshAccessToken?: () => Promise<string | null>): Promise<string | null>;
+  getAccessToken(
+    refreshAccessToken?: (cachedAccessToken: string) => Promise<string | null>
+  ): Promise<string | null>;
   syncNow(accessToken: string): Promise<GoogleDriveSyncStatus>;
 }
 
 interface GoogleDriveAutoSyncDependencies {
   clock?: () => Date;
   createSyncService?: () => DriveSyncService;
-  refreshAccessToken?: () => Promise<string | null>;
+  refreshAccessToken?: (cachedAccessToken: string) => Promise<string | null>;
 }
 
 export interface GoogleDriveAutoSyncResult {
@@ -62,18 +64,24 @@ async function writeAutoSyncStatus(status: GoogleDriveAutoSyncStatus): Promise<v
   }
 }
 
-async function refreshNativeAccessToken(): Promise<string | null> {
+async function refreshNativeAccessToken(cachedAccessToken: string): Promise<string | null> {
   if (Platform.OS === 'web') return null;
   return (
-    (await getExistingGoogleNativeAccessToken(getGoogleOAuthConfig(), GOOGLE_DRIVE_SCOPES))
-      ?.accessToken ?? null
+    (
+      await getExistingGoogleNativeAccessToken(
+        getGoogleOAuthConfig(),
+        GOOGLE_DRIVE_SCOPES,
+        Platform.OS,
+        cachedAccessToken
+      )
+    )?.accessToken ?? null
   );
 }
 
 export class GoogleDriveAutoSyncService {
   private clock: () => Date;
   private createSyncService: () => DriveSyncService;
-  private refreshAccessToken: () => Promise<string | null>;
+  private refreshAccessToken: (cachedAccessToken: string) => Promise<string | null>;
 
   constructor(dependencies: GoogleDriveAutoSyncDependencies = {}) {
     this.clock = dependencies.clock ?? (() => new Date());

@@ -8,6 +8,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
     addScopes: jest.fn(),
     getTokens: jest.fn(),
     signInSilently: jest.fn(),
+    getCurrentUser: jest.fn(),
     clearCachedAccessToken: jest.fn(),
     signOut: jest.fn(),
   },
@@ -26,7 +27,7 @@ const mockedGoogleSignin = GoogleSignin as jest.Mocked<typeof GoogleSignin>;
 
 describe('GoogleNativeAuthService', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     mockedGoogleSignin.hasPlayServices.mockResolvedValue(true);
     mockedGoogleSignin.signIn.mockResolvedValue({
       type: 'success',
@@ -110,6 +111,116 @@ describe('GoogleNativeAuthService', () => {
     expect(mockedGoogleSignin.signInSilently.mock.invocationCallOrder[0]).toBeLessThan(
       mockedGoogleSignin.getTokens.mock.invocationCallOrder[0]
     );
+  });
+
+  it('evicts the previous Android token before obtaining fresh credentials', async () => {
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'day-one-token')
+    ).resolves.toEqual({ accessToken: 'access-token' });
+
+    expect(mockedGoogleSignin.hasPlayServices).toHaveBeenCalledWith({
+      showPlayServicesUpdateDialog: false,
+    });
+    expect(mockedGoogleSignin.clearCachedAccessToken).toHaveBeenCalledWith('day-one-token');
+    expect(mockedGoogleSignin.signInSilently.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.clearCachedAccessToken.mock.invocationCallOrder[0]
+    );
+    expect(mockedGoogleSignin.clearCachedAccessToken.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedGoogleSignin.getTokens.mock.invocationCallOrder[0]
+    );
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signOut).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.addScopes).not.toHaveBeenCalled();
+  });
+
+  it('replaces an Android token that the SDK would otherwise keep returning across days', async () => {
+    let sdkCachedToken = 'day-one-token';
+    mockedGoogleSignin.getTokens.mockImplementation(async () => ({
+      idToken: 'id-token',
+      accessToken: sdkCachedToken,
+    }));
+    mockedGoogleSignin.clearCachedAccessToken.mockImplementation(async (oldToken) => {
+      expect(oldToken).toBe(sdkCachedToken);
+      sdkCachedToken = `fresh-${oldToken}`;
+      return null;
+    });
+
+    let storedToken = 'day-one-token';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const refreshed = await getExistingGoogleNativeAccessToken(
+        {},
+        ['scope'],
+        'android',
+        storedToken
+      );
+      expect(refreshed?.accessToken).not.toBe(storedToken);
+      storedToken = refreshed!.accessToken;
+    }
+    expect(mockedGoogleSignin.clearCachedAccessToken).toHaveBeenCalledTimes(3);
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signOut).not.toHaveBeenCalled();
+  });
+
+  it('propagates silent restore errors without starting interactive sign-in', async () => {
+    mockedGoogleSignin.signInSilently.mockRejectedValue(new Error('Network unavailable'));
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'cached-token')
+    ).rejects.toThrow('Network unavailable');
+    expect(mockedGoogleSignin.clearCachedAccessToken).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+  });
+
+  it('renews from the saved Android account when silent restore fails transiently', async () => {
+    mockedGoogleSignin.signInSilently.mockRejectedValue(new Error('Network unavailable'));
+    mockedGoogleSignin.getCurrentUser.mockReturnValue({
+      user: { id: 'user-1', email: 'test@example.com' },
+      scopes: ['scope'],
+    } as GoogleSigninModule.User);
+
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'cached-token')
+    ).resolves.toEqual({ accessToken: 'access-token' });
+    expect(mockedGoogleSignin.clearCachedAccessToken).toHaveBeenCalledWith('cached-token');
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.signOut).not.toHaveBeenCalled();
+  });
+
+  it('does not bypass missing scope consent after silent restore fails', async () => {
+    mockedGoogleSignin.signInSilently.mockRejectedValue(new Error('Consent required'));
+    mockedGoogleSignin.getCurrentUser.mockReturnValue({
+      user: { id: 'user-1', email: 'test@example.com' },
+      scopes: [],
+    } as GoogleSigninModule.User);
+
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'cached-token')
+    ).rejects.toThrow('Consent required');
+    expect(mockedGoogleSignin.getTokens).not.toHaveBeenCalled();
+  });
+
+  it('propagates a revoked grant after evicting the old token', async () => {
+    mockedGoogleSignin.getTokens.mockRejectedValue(new Error('Access revoked'));
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'android', 'revoked-token')
+    ).rejects.toThrow('Access revoked');
+    expect(mockedGoogleSignin.clearCachedAccessToken).toHaveBeenCalledWith('revoked-token');
+    expect(mockedGoogleSignin.signIn).not.toHaveBeenCalled();
+  });
+
+  it('keeps iOS token retrieval unchanged', async () => {
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'ios', 'cached-token')
+    ).resolves.toEqual({ accessToken: 'access-token' });
+    expect(mockedGoogleSignin.clearCachedAccessToken).not.toHaveBeenCalled();
+    expect(mockedGoogleSignin.hasPlayServices).not.toHaveBeenCalled();
+  });
+
+  it('does not use native credential refresh on web', async () => {
+    await expect(
+      getExistingGoogleNativeAccessToken({}, ['scope'], 'web', 'cached-token')
+    ).resolves.toBeNull();
+    expect(mockedGoogleSignin.configure).not.toHaveBeenCalled();
   });
 
   it('does not prompt when no previous native credential exists', async () => {

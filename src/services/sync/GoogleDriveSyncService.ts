@@ -320,13 +320,15 @@ export class GoogleDriveSyncService {
     }
   }
 
-  async getAccessToken(refreshAccessToken?: () => Promise<string | null>): Promise<string | null> {
+  async getAccessToken(
+    refreshAccessToken?: (cachedAccessToken: string) => Promise<string | null>
+  ): Promise<string | null> {
     const storedToken = await this.getStoredToken();
     if (!storedToken) return null;
     if (!refreshAccessToken) return storedToken.accessToken;
 
     try {
-      const refreshedAccessToken = await refreshAccessToken();
+      const refreshedAccessToken = await refreshAccessToken(storedToken.accessToken);
       if (!refreshedAccessToken) return storedToken.accessToken;
       if (refreshedAccessToken !== storedToken.accessToken) {
         await this.saveToken({

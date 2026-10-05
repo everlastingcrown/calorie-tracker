@@ -109,9 +109,15 @@ async function getDriveAccessToken(
   return service.getAccessToken(
     Platform.OS === 'web'
       ? undefined
-      : async () =>
-          (await getExistingGoogleNativeAccessToken(config, GOOGLE_DRIVE_SCOPES))?.accessToken ??
-          null
+      : async (cachedAccessToken) =>
+          (
+            await getExistingGoogleNativeAccessToken(
+              config,
+              GOOGLE_DRIVE_SCOPES,
+              Platform.OS,
+              cachedAccessToken
+            )
+          )?.accessToken ?? null
   );
 }
 
