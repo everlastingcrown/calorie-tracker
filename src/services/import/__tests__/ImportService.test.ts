@@ -215,6 +215,37 @@ describe('ImportService', () => {
       }
     );
 
+    it.each(['synced_active_calories', 'synced_total_calories'] as const)(
+      'accepts finite nonnegative duration for %s snapshots',
+      (sourceType) => {
+        for (const durationMinutes of [0, 0.25, 45]) {
+          const burn = { ...validV2Backup.burnEntries[0], sourceType, durationMinutes };
+          const raw = service.parse(JSON.stringify({ ...validV2Backup, burnEntries: [burn] }));
+          expect(service.importData(raw, 'merge').burnEntriesImported).toBe(1);
+        }
+      }
+    );
+
+    it.each(['manual', undefined, 'synced_unknown'])(
+      'rejects zero duration for source %s',
+      (sourceType) => {
+        const burn = { ...validV2Backup.burnEntries[0], sourceType, durationMinutes: 0 };
+        const raw = service.parse(JSON.stringify({ ...validV2Backup, burnEntries: [burn] }));
+        expect(() => service.importData(raw, 'merge')).toThrow('Invalid burn entry');
+      }
+    );
+
+    it.each(['synced_active_calories', 'synced_total_calories', 'manual', undefined])(
+      'rejects invalid durations for source %s',
+      (sourceType) => {
+        for (const durationMinutes of [-1, NaN, Infinity, -Infinity, '0', null]) {
+          const burn = { ...validV2Backup.burnEntries[0], sourceType, durationMinutes };
+          const raw = service.parse(JSON.stringify({ ...validV2Backup, burnEntries: [burn] }));
+          expect(() => service.importData(raw, 'merge')).toThrow('Invalid burn entry');
+        }
+      }
+    );
+
     it('throws on invalid JSON', () => {
       expect(() => service.parse('not json')).toThrow('not valid JSON');
     });
