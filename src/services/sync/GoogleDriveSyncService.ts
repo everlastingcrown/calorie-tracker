@@ -125,6 +125,15 @@ const DEFAULT_STATUS: GoogleDriveSyncStatus = {
 
 const MAX_CLEAR_AUDIT_ENTRIES = 20;
 
+// Settings and automatic sync create separate services for the same database.
+const driveOperations = new WeakMap<SQLiteDatabase, Promise<unknown>>();
+
+class LocalDataChangedError extends Error {
+  constructor(readonly local: ExportData) {
+    super('Local data changed while restoring Google Drive.');
+  }
+}
+
 class SyncInterruptedError extends Error {
   constructor() {
     super('Sync interrupted');
@@ -370,6 +379,10 @@ export class GoogleDriveSyncService {
   }
 
   async clearRemoteData(accessToken: string): Promise<GoogleDriveSyncStatus> {
+    return this.runExclusive(() => this.performClearRemoteData(accessToken));
+  }
+
+  private async performClearRemoteData(accessToken: string): Promise<GoogleDriveSyncStatus> {
     const previous = await this.safeGetStatus();
     const attemptedAt = this.clock().toISOString();
 
@@ -436,7 +449,7 @@ export class GoogleDriveSyncService {
   async syncNow(accessToken: string): Promise<GoogleDriveSyncStatus> {
     const notificationId = nextBackupNotificationId('Google Drive');
     try {
-      const status = await this.performSyncNow(accessToken);
+      const status = await this.runExclusive(() => this.performSyncNow(accessToken));
       notifyBackupResult(notificationId, 'Google Drive', status);
       return status;
     } catch (error) {
@@ -522,30 +535,13 @@ export class GoogleDriveSyncService {
       // target before the user can return to Settings. An otherwise-empty local database is a
       // restore candidate, not an independently edited copy, so recover Drive before considering
       // the two sides a conflict. Real local diary/custom-food data is still protected.
-      if (!previous.lastSyncedFingerprint && !hasLocalContentToProtect(local)) {
-        await this.importData(remote.data, ensureActive);
-        const status = this.syncedStatus(
-          attemptStatus,
-          remote.fingerprint,
-          remote.sourceDevice,
-          'remote'
-        );
-        await this.safeSaveStatus(status);
-        return status;
-      }
-
       const localChanged = previous.lastSyncedFingerprint !== localFingerprint;
       const remoteChanged = previous.lastSyncedFingerprint !== remote.fingerprint;
-      if (previous.lastSyncedFingerprint && remoteChanged && !localChanged) {
-        await this.importData(remote.data, ensureActive);
-        const status = this.syncedStatus(
-          attemptStatus,
-          remote.fingerprint,
-          remote.sourceDevice,
-          'remote'
-        );
-        await this.safeSaveStatus(status);
-        return status;
+      if (
+        (!previous.lastSyncedFingerprint && !hasLocalContentToProtect(local)) ||
+        (previous.lastSyncedFingerprint && remoteChanged && !localChanged)
+      ) {
+        return await this.restoreRemote(remote, localFingerprint, attemptStatus, ensureActive);
       }
       if (previous.lastSyncedFingerprint && localChanged && !remoteChanged) {
         return await this.uploadLocal(
@@ -560,20 +556,7 @@ export class GoogleDriveSyncService {
         );
       }
 
-      const status: GoogleDriveSyncStatus = {
-        ...attemptStatus,
-        state: 'conflict',
-        lastError: null,
-        authoritativeSide: null,
-        conflict: {
-          localModifiedAt: local.exportedAt,
-          remoteModifiedAt: remote.exportedAt,
-          remoteDevice: remote.sourceDevice,
-          differences: buildGoogleDriveDiff(local, remote.data),
-        },
-      };
-      await this.safeSaveStatus(status);
-      return status;
+      return await this.saveConflict(attemptStatus, this.exportData(), remote);
     } catch (error) {
       const failure = classifySyncFailure(error);
       const status: GoogleDriveSyncStatus = {
@@ -605,7 +588,9 @@ export class GoogleDriveSyncService {
   ): Promise<GoogleDriveSyncStatus> {
     const notificationId = nextBackupNotificationId('Google Drive');
     try {
-      const status = await this.performResolveConflict(accessToken, choice);
+      const status = await this.runExclusive(() =>
+        this.performResolveConflict(accessToken, choice)
+      );
       notifyBackupResult(notificationId, 'Google Drive', status);
       return status;
     } catch (error) {
@@ -621,14 +606,16 @@ export class GoogleDriveSyncService {
     const previous = await this.safeGetStatus();
     const resolvedAt = this.clock().toISOString();
     try {
+      const localFingerprint = fingerprintExport(this.exportData());
       const transport = new GoogleDriveTransport(accessToken, this.provider);
       const existingFile = await transport.locate();
       if (choice === 'keep_remote') {
         if (!existingFile) throw new Error('The Google Drive backup no longer exists.');
         const remote = parseRemoteBackup(await transport.pull(existingFile));
-        await this.importData(remote.data);
+        const restored = await this.restoreRemote(remote, localFingerprint, previous);
+        if (restored.state === 'conflict') return restored;
         const status: GoogleDriveSyncStatus = {
-          ...this.syncedStatus(previous, remote.fingerprint, remote.sourceDevice, 'remote'),
+          ...restored,
           lastResolution: { choice, resolvedAt },
         };
         await this.safeSaveStatus(status);
@@ -658,6 +645,67 @@ export class GoogleDriveSyncService {
       await this.safeSaveStatus(status);
       return status;
     }
+  }
+
+  private runExclusive<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = driveOperations.get(this.db) ?? Promise.resolve();
+    const result = previous.catch(() => undefined).then(operation);
+    driveOperations.set(this.db, result);
+    void result
+      .finally(() => {
+        if (driveOperations.get(this.db) === result) driveOperations.delete(this.db);
+      })
+      .catch(() => undefined);
+    return result;
+  }
+
+  private async saveConflict(
+    previous: GoogleDriveSyncStatus,
+    local: ExportData,
+    remote: GoogleDriveBackupEnvelope
+  ): Promise<GoogleDriveSyncStatus> {
+    const status: GoogleDriveSyncStatus = {
+      ...previous,
+      state: 'conflict',
+      lastError: null,
+      authoritativeSide: null,
+      remoteBackupExists: true,
+      conflict: {
+        localModifiedAt: local.exportedAt,
+        remoteModifiedAt: remote.exportedAt,
+        remoteDevice: remote.sourceDevice,
+        differences: buildGoogleDriveDiff(local, remote.data),
+      },
+    };
+    await this.safeSaveStatus(status);
+    return status;
+  }
+
+  private async restoreRemote(
+    remote: GoogleDriveBackupEnvelope,
+    expectedFingerprint: string,
+    previous: GoogleDriveSyncStatus,
+    ensureActive: () => void = () => undefined
+  ): Promise<GoogleDriveSyncStatus> {
+    try {
+      await this.importData(remote.data, () => {
+        ensureActive();
+        // This callback runs again after any asynchronous food review. Export and
+        // overwrite are synchronous, so diary writes cannot interleave with the guard.
+        const current = this.exportData();
+        if (fingerprintExport(current) !== expectedFingerprint) {
+          throw new LocalDataChangedError(current);
+        }
+      });
+    } catch (error) {
+      if (error instanceof LocalDataChangedError) {
+        return this.saveConflict(previous, error.local, remote);
+      }
+      throw error;
+    }
+    const status = this.syncedStatus(previous, remote.fingerprint, remote.sourceDevice, 'remote');
+    await this.safeSaveStatus(status);
+    return status;
   }
 
   private exportData(): ExportData {
