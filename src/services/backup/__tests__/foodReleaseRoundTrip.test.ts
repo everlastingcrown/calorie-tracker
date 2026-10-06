@@ -1,4 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openSqliteTestDatabase } from '@/db/testing/sqliteTestDatabase';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { initialiseSchema } from '@/db/schema';
 import { replaceBundledFoods, replaceBundledFoodsAsync } from '@/db/seedFoods';
@@ -9,9 +13,14 @@ import { BackupSerializer } from '../BackupSerializer';
 import { MissingFoodSourcesError } from '@/services/import/ImportService';
 import type { Food, InstalledFoodDatabase } from '@/types';
 
+const stagingDatabases = new WeakMap<SQLiteDatabase, SQLiteDatabase>();
+
 // Exercise the production SQL, FTS triggers, FK restrictions, and transaction rollback.
 function createDatabase() {
-  const sqlite = new DatabaseSync(':memory:');
+  const directory = mkdtempSync(join(tmpdir(), 'release-staging-'));
+  const appPath = join(directory, 'app.db');
+  const sqlite = new DatabaseSync(appPath);
+  const staging = openSqliteTestDatabase(join(directory, 'staging.db'));
   sqlite.exec('PRAGMA foreign_keys = ON');
   const transaction = (callback: () => void) => {
     sqlite.exec('BEGIN');
@@ -24,6 +33,7 @@ function createDatabase() {
     }
   };
   const db = {
+    databasePath: appPath,
     execSync: (sql: string) => sqlite.exec(sql),
     runSync: jest.fn((sql: string, params: never[] = []) => sqlite.prepare(sql).run(...params)),
     getFirstAsync: async (sql: string, params: never[] = []) =>
@@ -49,7 +59,15 @@ function createDatabase() {
   } as unknown as SQLiteDatabase;
   initialiseSchema(db);
   (db.runSync as jest.Mock).mockClear();
-  return { db, close: () => sqlite.close() };
+  stagingDatabases.set(db, staging.db);
+  return {
+    db,
+    close: () => {
+      sqlite.close();
+      staging.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
 }
 const sample: Food = {
   id: 'authored-food',
@@ -88,7 +106,10 @@ async function install(
     async function* chunks() {
       yield foods;
     }
-    await new BrandedFoodDatabaseRepository(db).install({ ...branded, version }, chunks());
+    await new BrandedFoodDatabaseRepository(db, () => stagingDatabases.get(db)!).install(
+      { ...branded, version },
+      chunks()
+    );
   }
 }
 function addReferences(db: SQLiteDatabase) {

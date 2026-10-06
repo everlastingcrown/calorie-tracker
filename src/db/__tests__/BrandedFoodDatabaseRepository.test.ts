@@ -11,7 +11,10 @@ const foodUpsertStatement = {
   finalizeAsync: jest.fn().mockResolvedValue(undefined),
 };
 const db = {
+  databasePath: '/app.db',
   getAllSync: jest.fn(),
+  getFirstSync: jest.fn(() => ({ sql: 'CREATE TABLE foods (id TEXT PRIMARY KEY)' })),
+  execSync: jest.fn(),
   getFirstAsync: jest.fn(),
   runAsync: transaction.runAsync,
   runSync: jest.fn(),
@@ -20,6 +23,19 @@ const db = {
   withTransactionAsync: jest.fn(async (callback: () => Promise<void>) => callback()),
   withExclusiveTransactionAsync: jest.fn(),
 } as unknown as SQLiteDatabase;
+
+const staging = {
+  databasePath: '/staging.db',
+  runSync: jest.fn(),
+  withTransactionSync: jest.fn((callback: () => void) => callback()),
+  execSync: jest.fn(),
+  execAsync: jest.fn().mockResolvedValue(undefined),
+  closeAsync: jest.fn(),
+  closeSync: jest.fn(),
+  prepareAsync: jest.fn().mockResolvedValue(foodUpsertStatement),
+  withTransactionAsync: jest.fn(async (callback: () => Promise<void>) => callback()),
+} as unknown as SQLiteDatabase;
+const repository = () => new BrandedFoodDatabaseRepository(db, () => staging);
 
 const database: InstalledFoodDatabase = {
   id: 'off-us',
@@ -63,11 +79,13 @@ async function* chunks(foods: Food[], chunkSize = foods.length || 1): AsyncGener
 describe('BrandedFoodDatabaseRepository', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (db.runSync as jest.Mock).mockReset();
+    (staging.runSync as jest.Mock).mockReset();
     transaction.execAsync.mockResolvedValue(undefined);
     transaction.runAsync.mockResolvedValue(undefined);
     foodUpsertStatement.executeAsync.mockResolvedValue(undefined);
     foodUpsertStatement.finalizeAsync.mockResolvedValue(undefined);
-    (db.prepareAsync as jest.Mock).mockResolvedValue(foodUpsertStatement);
+    (staging.prepareAsync as jest.Mock).mockResolvedValue(foodUpsertStatement);
     (db.withTransactionAsync as jest.Mock).mockImplementation(
       async (callback: () => Promise<void>) => callback()
     );
@@ -79,18 +97,29 @@ describe('BrandedFoodDatabaseRepository', () => {
     });
   });
 
-  it('bulk upserts foods on the long-lived connection and avoids the crashing exclusive connection close', async () => {
-    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]));
+  it('stages foods separately and publishes synchronously without an exclusive connection close', async () => {
+    await repository().install(database, chunks([food]));
 
-    expect(db.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(staging.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(db.withTransactionAsync).not.toHaveBeenCalled();
+    expect(staging.withTransactionSync).toHaveBeenCalledTimes(1);
     expect(db.withExclusiveTransactionAsync).not.toHaveBeenCalled();
     expect(transaction.execAsync).not.toHaveBeenCalled();
-    expect(transaction.runAsync).toHaveBeenCalledWith(
-      expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
+    expect(db.prepareAsync).not.toHaveBeenCalled();
+    expect(db.runAsync).not.toHaveBeenCalled();
+    expect(staging.runSync).toHaveBeenCalledWith('ATTACH DATABASE ? AS app_install', ['/app.db']);
+    expect(staging.execSync).toHaveBeenCalledWith('DETACH DATABASE app_install');
+    expect(db.runSync).not.toHaveBeenCalled();
+    expect(db.withTransactionSync).not.toHaveBeenCalled();
+    expect(staging.execAsync).toHaveBeenCalledWith('DROP TABLE IF EXISTS foods');
+    expect(staging.closeAsync).not.toHaveBeenCalled();
+    expect(staging.closeSync).not.toHaveBeenCalled();
+    expect(staging.runSync).toHaveBeenCalledWith(
+      expect.stringContaining('NOT EXISTS (SELECT 1 FROM app_install.diary_entries'),
       [database.countryCode, database.id]
     );
-    expect(db.prepareAsync).toHaveBeenCalledTimes(1);
-    expect(db.prepareAsync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'));
+    expect(staging.prepareAsync).toHaveBeenCalledTimes(1);
+    expect(staging.prepareAsync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO foods'));
     expect(foodUpsertStatement.executeAsync).toHaveBeenCalledWith(
       expect.arrayContaining([
         food.id,
@@ -117,7 +146,7 @@ describe('BrandedFoodDatabaseRepository', () => {
       ])
     );
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
-    expect(transaction.runAsync).toHaveBeenCalledWith(
+    expect(staging.runSync).toHaveBeenCalledWith(
       expect.stringContaining('installed_food_databases'),
       [
         database.id,
@@ -145,9 +174,9 @@ describe('BrandedFoodDatabaseRepository', () => {
       executedParams.push([...params]);
     });
 
-    await new BrandedFoodDatabaseRepository(db).install(database, chunks(foods));
+    await repository().install(database, chunks(foods));
 
-    expect(db.prepareAsync).toHaveBeenCalledTimes(1);
+    expect(staging.prepareAsync).toHaveBeenCalledTimes(1);
     expect(foodUpsertStatement.executeAsync).toHaveBeenCalledTimes(2);
     expect(foodUpsertStatement.executeAsync.mock.calls[0][0]).toHaveLength(120 * 22);
     expect(foodUpsertStatement.executeAsync.mock.calls[1][0]).toHaveLength(120 * 22);
@@ -164,7 +193,7 @@ describe('BrandedFoodDatabaseRepository', () => {
   it('reports processed and total rows through the install callback', async () => {
     const onRowsProcessed = jest.fn();
 
-    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
+    await repository().install(database, chunks([food]), {
       totalItems: 1,
       onRowsProcessed,
     });
@@ -176,10 +205,10 @@ describe('BrandedFoodDatabaseRepository', () => {
     const diagnostics = jest.fn();
     const onCommitCompleted = jest.fn();
     let elapsedMs = 0;
-    transaction.runAsync.mockImplementation(async () => {
+    (staging.runSync as jest.Mock).mockImplementation(() => {
       elapsedMs += 2;
     });
-    (db.prepareAsync as jest.Mock).mockImplementation(async () => {
+    (staging.prepareAsync as jest.Mock).mockImplementation(async () => {
       elapsedMs += 2;
       return foodUpsertStatement;
     });
@@ -189,19 +218,12 @@ describe('BrandedFoodDatabaseRepository', () => {
     foodUpsertStatement.finalizeAsync.mockImplementation(async () => {
       elapsedMs += 2;
     });
-    (db.withTransactionAsync as jest.Mock).mockImplementation(
-      async (callback: () => Promise<void>) => {
-        elapsedMs += 1;
-        await callback();
-        elapsedMs += 3;
-      }
-    );
     async function* delayedChunks(): AsyncGenerator<Food[]> {
       elapsedMs += 100;
       yield [food];
     }
 
-    await new BrandedFoodDatabaseRepository(db).install(database, delayedChunks(), {
+    await repository().install(database, delayedChunks(), {
       nowMs: () => elapsedMs,
       onDiagnostics: diagnostics,
       onCommitCompleted,
@@ -240,13 +262,13 @@ describe('BrandedFoodDatabaseRepository', () => {
       });
 
     await expect(
-      new BrandedFoodDatabaseRepository(db).install(database, chunks(foods), {
+      repository().install(database, chunks(foods), {
         throwIfCancelled,
       })
     ).rejects.toThrow('Could not install branded food database');
 
-    expect(transaction.runAsync).not.toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO installed_food_databases'),
+    expect(staging.runSync).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO app_install.installed_food_databases'),
       expect.anything()
     );
     expect(foodUpsertStatement.finalizeAsync).toHaveBeenCalledTimes(1);
@@ -255,7 +277,7 @@ describe('BrandedFoodDatabaseRepository', () => {
   it('keeps cancellation active until the final transaction write completes', async () => {
     const events: string[] = [];
 
-    await new BrandedFoodDatabaseRepository(db).install(database, chunks([food]), {
+    await repository().install(database, chunks([food]), {
       throwIfCancelled: () => events.push('cancel-check'),
       onCommitStarted: () => events.push('commit-started'),
     });
@@ -263,8 +285,26 @@ describe('BrandedFoodDatabaseRepository', () => {
     expect(events.slice(-3)).toEqual(['cancel-check', 'commit-started', 'cancel-check']);
   });
 
+  it('rejects overlapping repository installs before they can overwrite staging', async () => {
+    const overlapping = jest.fn();
+    async function* overlappingChunks() {
+      await expect(repository().install(database, chunks([food]))).rejects.toThrow(
+        'Could not install branded food database'
+      );
+      overlapping();
+      yield [food];
+    }
+    await repository().install(database, overlappingChunks());
+    expect(overlapping).toHaveBeenCalledTimes(1);
+    expect(staging.execSync).toHaveBeenCalledWith('DROP TABLE IF EXISTS foods');
+    expect(staging.prepareAsync).toHaveBeenCalledTimes(1);
+    // The guard releases after cleanup and permits the next attempt.
+    await repository().install(database, chunks([food]));
+    expect(staging.prepareAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('removes orphaned metadata left without branded foods on launch', () => {
-    new BrandedFoodDatabaseRepository(db).recoverInterruptedInstallations();
+    repository().recoverInterruptedInstallations();
 
     expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('NOT EXISTS'));
     expect(db.runSync).toHaveBeenCalledWith(
@@ -273,7 +313,7 @@ describe('BrandedFoodDatabaseRepository', () => {
   });
 
   it('rolls back a committed install without deleting foods referenced by user history', () => {
-    new BrandedFoodDatabaseRepository(db).rollbackInstall(database);
+    repository().rollbackInstall(database);
 
     expect(db.runSync).toHaveBeenCalledWith(
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
@@ -293,11 +333,11 @@ describe('BrandedFoodDatabaseRepository', () => {
       throw new Error('invalid row');
     }
 
-    await expect(
-      new BrandedFoodDatabaseRepository(db).install(database, failingChunks())
-    ).rejects.toThrow('Could not install branded food database');
+    await expect(repository().install(database, failingChunks())).rejects.toThrow(
+      'Could not install branded food database'
+    );
 
-    expect(transaction.runAsync).not.toHaveBeenCalledWith(
+    expect(db.runSync).not.toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO installed_food_databases'),
       expect.anything()
     );
@@ -308,10 +348,10 @@ describe('BrandedFoodDatabaseRepository', () => {
       new Error('SQLITE_FULL: database or disk is full')
     );
 
-    await expect(
-      new BrandedFoodDatabaseRepository(db).install(database, chunks([food]))
-    ).rejects.toThrow('Please check device storage space and try again.');
-    expect(transaction.runAsync).not.toHaveBeenCalledWith(
+    await expect(repository().install(database, chunks([food]))).rejects.toThrow(
+      'Please check device storage space and try again.'
+    );
+    expect(db.runSync).not.toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO installed_food_databases'),
       expect.anything()
     );
@@ -335,21 +375,22 @@ describe('BrandedFoodDatabaseRepository', () => {
       },
     ]);
 
-    expect(new BrandedFoodDatabaseRepository(db).findInstalled()).toEqual([database]);
+    expect(repository().findInstalled()).toEqual([database]);
   });
 
   it('removes unreferenced branded foods while keeping diary and saved-meal foods', async () => {
-    await new BrandedFoodDatabaseRepository(db).remove(database);
+    await repository().remove(database);
 
-    expect(db.withTransactionAsync).toHaveBeenCalledTimes(1);
-    expect(db.runAsync).toHaveBeenCalledWith(
+    expect(db.withTransactionSync).toHaveBeenCalledTimes(1);
+    expect(db.withTransactionAsync).not.toHaveBeenCalled();
+    expect(db.runSync).toHaveBeenCalledWith(
       expect.stringContaining('NOT EXISTS (SELECT 1 FROM diary_entries'),
       [database.countryCode]
     );
-    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('meal_combo_items'), [
+    expect(db.runSync).toHaveBeenCalledWith(expect.stringContaining('meal_combo_items'), [
       database.countryCode,
     ]);
-    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM installed_food_databases WHERE id = ?', [
+    expect(db.runSync).toHaveBeenCalledWith('DELETE FROM installed_food_databases WHERE id = ?', [
       database.id,
     ]);
   });

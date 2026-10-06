@@ -292,6 +292,15 @@ describe('BrandedFoodDatabaseService', () => {
     expect(requirement.compressedAssetBytes).toBe(item.sizeBytes);
     expect(requirement.expectedDecompressedBytes).toBeGreaterThan(item.sizeBytes);
     expect(requirement.expectedDatabaseGrowthBytes).toBeGreaterThan(0);
+    expect(requirement.stagingDatabaseBytes).toBe(requirement.expectedDatabaseGrowthBytes);
+    expect(requirement.totalBytes).toBe(
+      requirement.compressedAssetBytes +
+        requirement.expectedDecompressedBytes +
+        requirement.expectedDatabaseGrowthBytes +
+        requirement.stagingDatabaseBytes +
+        requirement.sqliteTransactionTemporaryBytes +
+        requirement.safetyBytes
+    );
     expect(requirement.sqliteTransactionTemporaryBytes).toBe(
       requirement.expectedDatabaseGrowthBytes
     );
