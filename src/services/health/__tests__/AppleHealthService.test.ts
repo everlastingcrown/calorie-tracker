@@ -7,7 +7,12 @@ const mockHealthKit = {
   requestAuthorization: jest.fn(),
   querySources: jest.fn(),
   queryQuantitySamples: jest.fn(),
+  queryStatisticsCollectionForQuantity: jest.fn(),
 };
+
+function statistics(quantity: number, date = '2026-04-14') {
+  return [{ startDate: new Date(`${date}T00:00:00`), sumQuantity: { quantity, unit: 'kcal' } }];
+}
 
 function service(): AppleHealthService {
   return new AppleHealthService(async () => mockHealthKit as never);
@@ -35,6 +40,7 @@ describe('AppleHealthService', () => {
     mockHealthKit.requestAuthorization.mockResolvedValue(true);
     mockHealthKit.querySources.mockResolvedValue([]);
     mockHealthKit.queryQuantitySamples.mockResolvedValue([]);
+    mockHealthKit.queryStatisticsCollectionForQuantity.mockResolvedValue([]);
   });
 
   afterEach(() => jest.useRealTimers());
@@ -89,6 +95,9 @@ describe('AppleHealthService', () => {
   });
 
   it('imports active plus basal energy as total calories with source details', async () => {
+    mockHealthKit.queryStatisticsCollectionForQuantity
+      .mockResolvedValueOnce(statistics(125))
+      .mockResolvedValueOnce(statistics(900));
     mockHealthKit.queryQuantitySamples
       .mockResolvedValueOnce([
         sample(100),
@@ -121,6 +130,9 @@ describe('AppleHealthService', () => {
   });
 
   it('filters calories to the selected HealthKit source', async () => {
+    mockHealthKit.queryStatisticsCollectionForQuantity
+      .mockResolvedValueOnce(statistics(250))
+      .mockResolvedValueOnce([]);
     mockHealthKit.querySources.mockResolvedValue([appleWatch, fitnessApp]);
     mockHealthKit.queryQuantitySamples
       .mockResolvedValueOnce([sample(250, fitnessApp)])
@@ -135,6 +147,16 @@ describe('AppleHealthService', () => {
         source: 'Fitness App via Apple Health',
       }),
     ]);
+    expect(mockHealthKit.queryStatisticsCollectionForQuantity).toHaveBeenCalledWith(
+      'HKQuantityTypeIdentifierActiveEnergyBurned',
+      ['cumulativeSum'],
+      new Date('2026-04-14T00:00:00'),
+      { day: 1 },
+      expect.objectContaining({
+        filter: expect.objectContaining({ sources: [fitnessApp] }),
+        unit: 'kcal',
+      })
+    );
     expect(mockHealthKit.queryQuantitySamples).toHaveBeenCalledWith(
       'HKQuantityTypeIdentifierActiveEnergyBurned',
       expect.objectContaining({
@@ -152,5 +174,126 @@ describe('AppleHealthService', () => {
       service().getCaloriesBurned('2026-04-14', { dataOrigin: 'com.example.missing' })
     ).resolves.toEqual([]);
     expect(mockHealthKit.queryQuantitySamples).not.toHaveBeenCalled();
+  });
+  it('uses the merged daily aggregate for mirrored same-interval samples', async () => {
+    mockHealthKit.queryQuantitySamples.mockResolvedValueOnce([
+      sample(300, appleWatch),
+      sample(300, fitnessApp),
+    ]);
+    mockHealthKit.queryStatisticsCollectionForQuantity.mockResolvedValueOnce(statistics(300));
+
+    const readings = await service().getCaloriesBurned('2026-04-14');
+    expect(readings[0]).toMatchObject({ type: 'active_calories', value: -300 });
+    expect(readings[0].syncDetails).toEqual([
+      expect.objectContaining({
+        calories: 300,
+        usedInImport: true,
+        recordType: 'ActiveEnergyBurned (HealthKit daily aggregate)',
+      }),
+      expect.objectContaining({ calories: 300, source: appleWatch.name, usedInImport: false }),
+      expect.objectContaining({ calories: 300, source: fitnessApp.name, usedInImport: false }),
+    ]);
+    expect(mockHealthKit.queryStatisticsCollectionForQuantity).toHaveBeenCalledWith(
+      'HKQuantityTypeIdentifierActiveEnergyBurned',
+      ['cumulativeSum'],
+      new Date('2026-04-14T00:00:00'),
+      { day: 1 },
+      {
+        filter: {
+          date: {
+            startDate: new Date('2026-04-14T00:00:00'),
+            endDate: new Date('2026-04-14T12:00:00.000Z'),
+            strictStartDate: false,
+            strictEndDate: false,
+          },
+        },
+        unit: 'kcal',
+      }
+    );
+  });
+
+  it('uses only the requested daily bucket for overlapping cross-midnight samples', async () => {
+    jest.setSystemTime(new Date('2026-04-16T12:00:00.000Z'));
+    const crossingSamples = [
+      sample(600, appleWatch, '2026-04-13T23:00:00.000Z', '2026-04-14T01:00:00.000Z'),
+      sample(600, fitnessApp, '2026-04-13T23:00:00.000Z', '2026-04-14T01:00:00.000Z'),
+      sample(400, fitnessApp, '2026-04-14T23:00:00.000Z', '2026-04-15T01:00:00.000Z'),
+    ];
+    mockHealthKit.queryQuantitySamples.mockResolvedValue(crossingSamples);
+    mockHealthKit.queryStatisticsCollectionForQuantity
+      .mockResolvedValueOnce([
+        ...statistics(300, '2026-04-13'),
+        ...statistics(500),
+        ...statistics(200, '2026-04-15'),
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([...statistics(300, '2026-04-13'), ...statistics(500)])
+      .mockResolvedValueOnce([]);
+
+    await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
+      expect.objectContaining({
+        value: -500,
+        endAt: new Date('2026-04-15T00:00:00').toISOString(),
+        sourceSyncedAt: new Date('2026-04-15T00:00:00').toISOString(),
+      }),
+    ]);
+    await expect(service().getCaloriesBurned('2026-04-13')).resolves.toEqual([
+      expect.objectContaining({ value: -300 }),
+    ]);
+    expect(mockHealthKit.queryQuantitySamples).toHaveBeenCalledWith(
+      'HKQuantityTypeIdentifierActiveEnergyBurned',
+      expect.objectContaining({
+        filter: {
+          date: {
+            startDate: new Date('2026-04-14T00:00:00'),
+            endDate: new Date('2026-04-15T00:00:00'),
+            strictStartDate: false,
+            strictEndDate: false,
+          },
+        },
+      })
+    );
+  });
+
+  it.each([
+    [[], [], []],
+    [statistics(200), [], [expect.objectContaining({ type: 'active_calories', value: -200 })]],
+    [[], statistics(900), [expect.objectContaining({ type: 'total_calories', value: -900 })]],
+    [[{ startDate: new Date('2026-04-14T00:00:00') }], [], []],
+    [statistics(NaN), [], []],
+  ])(
+    'handles empty or partially permitted statistics without summing raw samples (%#)',
+    async (active, basal, expected) => {
+      mockHealthKit.queryQuantitySamples.mockResolvedValue([sample(300)]);
+      mockHealthKit.queryStatisticsCollectionForQuantity
+        .mockResolvedValueOnce(active)
+        .mockResolvedValueOnce(basal);
+      await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual(expected);
+    }
+  );
+
+  it('merges basal energy independently from active energy', async () => {
+    mockHealthKit.queryQuantitySamples
+      .mockResolvedValueOnce([sample(300), sample(300, fitnessApp)])
+      .mockResolvedValueOnce([sample(900), sample(900, fitnessApp)]);
+    mockHealthKit.queryStatisticsCollectionForQuantity
+      .mockResolvedValueOnce(statistics(300))
+      .mockResolvedValueOnce(statistics(900));
+    await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([
+      expect.objectContaining({ type: 'total_calories', value: -1200 }),
+    ]);
+  });
+
+  it('propagates statistics failures instead of falling back to inflated raw totals', async () => {
+    mockHealthKit.queryQuantitySamples.mockResolvedValue([sample(300), sample(300, fitnessApp)]);
+    mockHealthKit.queryStatisticsCollectionForQuantity.mockRejectedValue(new Error('locked'));
+    await expect(service().getCaloriesBurned('2026-04-14')).rejects.toThrow('locked');
+  });
+
+  it('does not query a future day or an empty current-day window', async () => {
+    jest.setSystemTime(new Date('2026-04-14T00:00:00'));
+    await expect(service().getCaloriesBurned('2026-04-14')).resolves.toEqual([]);
+    await expect(service().getCaloriesBurned('2026-04-15')).resolves.toEqual([]);
+    expect(mockHealthKit.queryStatisticsCollectionForQuantity).not.toHaveBeenCalled();
   });
 });
