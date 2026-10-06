@@ -39,8 +39,10 @@ aggregate produces a total-calorie reading, including when only basal is readabl
 access produces an active-calorie reading. Empty/missing or nonfinite aggregate values contribute
 nothing; statistics errors propagate. There is no raw-sum fallback on empty reads or errors.
 HealthKit does not reveal whether an empty read reflects denied permissions or absent data.
-Existing snapshot-preservation behavior in automatic sync remains responsible for empty reads
-(the audit's M-04); reconciliation does not bypass that path or mutate stored entries itself.
+Automatic-sync snapshot preservation on empty reads is tracked separately in
+[FIT-1735](/FIT/issues/FIT-1735) (the audit's M-04) and is still pending. Reconciliation
+returns no readings on empty aggregates; it does not mutate stored entries or implement that
+snapshot policy itself.
 
 Sync details mark the authoritative daily aggregate as used. Raw source samples are retained as
 diagnostic evidence with `usedInImport: false`; they may include overlaps and whole cross-midnight
