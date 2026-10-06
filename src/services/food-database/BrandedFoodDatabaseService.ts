@@ -216,6 +216,7 @@ export interface BrandedFoodDatabaseStorageRequirement {
   compressedAssetBytes: number;
   expectedDecompressedBytes: number;
   expectedDatabaseGrowthBytes: number;
+  stagingDatabaseBytes: number;
   sqliteTransactionTemporaryBytes: number;
   safetyBytes: number;
   totalBytes: number;
@@ -255,6 +256,7 @@ export function calculateBrandedFoodDatabaseStorageRequirement(
     expectedDecompressedBytes,
     (item.foodCount ?? 0) * ESTIMATED_DATABASE_BYTES_PER_FOOD
   );
+  const stagingDatabaseBytes = expectedDatabaseGrowthBytes;
   // SQLite may need close to the resulting database growth again for its rollback journal/WAL.
   const sqliteTransactionTemporaryBytes = expectedDatabaseGrowthBytes;
   const safetyBytes = MIN_STORAGE_SAFETY_BYTES;
@@ -262,12 +264,14 @@ export function calculateBrandedFoodDatabaseStorageRequirement(
     compressedAssetBytes,
     expectedDecompressedBytes,
     expectedDatabaseGrowthBytes,
+    stagingDatabaseBytes,
     sqliteTransactionTemporaryBytes,
     safetyBytes,
     totalBytes:
       compressedAssetBytes +
       expectedDecompressedBytes +
       expectedDatabaseGrowthBytes +
+      stagingDatabaseBytes +
       sqliteTransactionTemporaryBytes +
       safetyBytes,
   };

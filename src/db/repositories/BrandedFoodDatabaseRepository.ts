@@ -1,4 +1,5 @@
 import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite';
+import { getBrandedInstallDatabase } from '@/db/brandedInstallDatabase';
 import { withDatabaseErrorHandling, withDatabaseErrorHandlingAsync } from '@/db/errors';
 import type { Food, InstalledFoodDatabase } from '@/types';
 import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-database/BrandedFoodDatabaseService';
@@ -10,12 +11,11 @@ import type { BrandedFoodDatabaseStorageInstallOptions } from '@/services/food-d
 const FOOD_INSERT_BATCH_SIZE = 120;
 const FOOD_COLUMN_COUNT = 22;
 const FOOD_BIND_BUFFER_SIZE = FOOD_INSERT_BATCH_SIZE * FOOD_COLUMN_COUNT;
-const UPSERT_FOOD_PREFIX = `INSERT INTO foods
-  (id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
+const FOOD_COLUMNS = `(id, name, calories_per_100g, protein_per_100g, carbs_per_100g,
    fat_per_100g, quality, serving_size_g, serving_quantity, serving_unit, serving_description,
    serving_weights_g, serving_sizes, barcode, source, country_code, brand_name, image_url, license,
-   source_updated_at, created_at, dataset_release)
- VALUES `;
+   source_updated_at, created_at, dataset_release)`;
+const UPSERT_FOOD_PREFIX = `INSERT INTO foods ${FOOD_COLUMNS} VALUES `;
 const UPSERT_FOOD_SUFFIX = ` ON CONFLICT(id) DO UPDATE SET
    name=excluded.name,
    calories_per_100g=excluded.calories_per_100g,
@@ -110,7 +110,12 @@ function rowToInstalledDatabase(row: InstalledFoodDatabaseRow): InstalledFoodDat
 }
 
 export class BrandedFoodDatabaseRepository {
-  constructor(private db: SQLiteDatabase) {}
+  private static installInProgress = false;
+
+  constructor(
+    private db: SQLiteDatabase,
+    private getStagingDatabase: () => SQLiteDatabase = getBrandedInstallDatabase
+  ) {}
 
   findInstalled(): InstalledFoodDatabase[] {
     return withDatabaseErrorHandling('load installed food databases', () => {
@@ -139,75 +144,100 @@ export class BrandedFoodDatabaseRepository {
           sqliteWritesMs += nowMs() - startedAt;
         }
       };
-      // Do not use withExclusiveTransactionAsync here. Expo SQLite implements that helper with a
-      // temporary native connection and closes it after COMMIT. On Android (Expo SDK 55), closing
-      // that connection after this import can double-finalize a SQLite statement and abort the
-      // process even though the transaction committed successfully. Keep the transaction on the
-      // app's long-lived connection instead.
-      let processedRows = 0;
-      let sqliteBatchCount = 0;
-      let firstFood: Food | undefined;
-      const foodBindBuffer = new Array<SQLiteBindValue>(FOOD_BIND_BUFFER_SIZE);
-      const transactionStartedAt = options.onDiagnostics ? nowMs() : 0;
-      let transactionBodyFinishedAt = transactionStartedAt;
-      await this.db.withTransactionAsync(async () => {
-        if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionStartedAt;
-        const foodUpsertStatement = await measureSqliteCall(() =>
-          this.db.prepareAsync(batchedUpsertSql(FOOD_INSERT_BATCH_SIZE))
+      if (BrandedFoodDatabaseRepository.installInProgress) {
+        throw new Error('A branded food database installation is already in progress');
+      }
+      BrandedFoodDatabaseRepository.installInProgress = true;
+      let staging: SQLiteDatabase | undefined;
+      try {
+        const stage = this.getStagingDatabase();
+        staging = stage;
+        // Copy the current foods schema, including additive migrations, but no app data or FTS.
+        // Recreate it before every install so interrupted staging and older schemas are discarded.
+        const foodSchema = this.db.getFirstSync<{ sql: string }>(
+          "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'foods'"
         );
-        try {
-          // Keep FTS in sync incrementally so a large payload and a second full index build do not
-          // occupy native memory at the same time on resource-constrained devices.
-          await measureSqliteCall(() =>
-            this.db.runAsync(
-              `DELETE FROM foods
-               WHERE source = 'branded_database'
-                 AND UPPER(country_code) = UPPER(?)
-                 AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
-                 AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
-                 AND NOT EXISTS (
-                   SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
-                 )`,
-              [database.countryCode, database.id]
-            )
+        if (!foodSchema) throw new Error('Food table schema is missing');
+        stage.execSync('DROP TABLE IF EXISTS foods');
+        stage.execSync(foodSchema.sql);
+        let processedRows = 0;
+        let sqliteBatchCount = 0;
+        let firstFood: Food | undefined;
+        const foodBindBuffer = new Array<SQLiteBindValue>(FOOD_BIND_BUFFER_SIZE);
+        const stagingTransactionStartedAt = options.onDiagnostics ? nowMs() : 0;
+        let stagingBodyFinishedAt = stagingTransactionStartedAt;
+        // This open transaction belongs to a different file and cannot enlist app writes.
+        await stage.withTransactionAsync(async () => {
+          if (options.onDiagnostics) sqliteWritesMs += nowMs() - stagingTransactionStartedAt;
+          const foodUpsertStatement = await measureSqliteCall(() =>
+            stage.prepareAsync(batchedUpsertSql(FOOD_INSERT_BATCH_SIZE))
           );
-
-          for await (const chunk of foodChunks) {
-            for (let offset = 0; offset < chunk.length; offset += FOOD_INSERT_BATCH_SIZE) {
-              options.throwIfCancelled?.();
-              const batchLength = Math.min(FOOD_INSERT_BATCH_SIZE, chunk.length - offset);
-              firstFood ??= chunk[offset];
-              for (let rowIndex = 0; rowIndex < batchLength; rowIndex += 1) {
-                writeFoodBindParams(
-                  foodBindBuffer,
-                  rowIndex * FOOD_COLUMN_COUNT,
-                  chunk[offset + rowIndex],
-                  database
-                );
-              }
-
-              // The fixed-size statement is prepared once. Pad its final partial batch by copying
-              // the last row's already-serialized values; repeated upserts leave the same final row.
-              const lastRowOffset = (batchLength - 1) * FOOD_COLUMN_COUNT;
-              for (let rowIndex = batchLength; rowIndex < FOOD_INSERT_BATCH_SIZE; rowIndex += 1) {
-                const targetOffset = rowIndex * FOOD_COLUMN_COUNT;
-                for (let columnIndex = 0; columnIndex < FOOD_COLUMN_COUNT; columnIndex += 1) {
-                  foodBindBuffer[targetOffset + columnIndex] =
-                    foodBindBuffer[lastRowOffset + columnIndex];
+          try {
+            for await (const chunk of foodChunks) {
+              for (let offset = 0; offset < chunk.length; offset += FOOD_INSERT_BATCH_SIZE) {
+                options.throwIfCancelled?.();
+                const batchLength = Math.min(FOOD_INSERT_BATCH_SIZE, chunk.length - offset);
+                firstFood ??= chunk[offset];
+                for (let rowIndex = 0; rowIndex < batchLength; rowIndex += 1) {
+                  writeFoodBindParams(
+                    foodBindBuffer,
+                    rowIndex * FOOD_COLUMN_COUNT,
+                    chunk[offset + rowIndex],
+                    database
+                  );
                 }
+
+                // The fixed-size statement is prepared once. Pad its final partial batch by copying
+                // the last row's already-serialized values; repeated upserts leave the same final row.
+                const lastRowOffset = (batchLength - 1) * FOOD_COLUMN_COUNT;
+                for (let rowIndex = batchLength; rowIndex < FOOD_INSERT_BATCH_SIZE; rowIndex += 1) {
+                  const targetOffset = rowIndex * FOOD_COLUMN_COUNT;
+                  for (let columnIndex = 0; columnIndex < FOOD_COLUMN_COUNT; columnIndex += 1) {
+                    foodBindBuffer[targetOffset + columnIndex] =
+                      foodBindBuffer[lastRowOffset + columnIndex];
+                  }
+                }
+
+                await measureSqliteCall(() => foodUpsertStatement.executeAsync(foodBindBuffer));
+                processedRows += batchLength;
+                sqliteBatchCount += 1;
               }
-
-              await measureSqliteCall(() => foodUpsertStatement.executeAsync(foodBindBuffer));
-              processedRows += batchLength;
-              sqliteBatchCount += 1;
+              options.onRowsProcessed?.(processedRows, options.totalItems);
             }
-            options.onRowsProcessed?.(processedRows, options.totalItems);
+          } finally {
+            await measureSqliteCall(() => foodUpsertStatement.finalizeAsync());
           }
+          if (options.onDiagnostics) stagingBodyFinishedAt = nowMs();
+        });
+        if (options.onDiagnostics) sqliteWritesMs += nowMs() - stagingBodyFinishedAt;
 
-          options.throwIfCancelled?.();
-          options.onCommitStarted?.();
-          await measureSqliteCall(() =>
-            this.db.runAsync(
+        options.throwIfCancelled?.();
+        options.onCommitStarted?.();
+        const commitStartedAt = options.onDiagnostics ? nowMs() : 0;
+        // Publish without yielding: every app mutation uses this same JS-owned connection, so no
+        // diary/health write can enter the transaction before COMMIT/ROLLBACK. A separate-file
+        // staging connection alone is insufficient if publication awaits work on the app DB.
+        this.db.runSync('ATTACH DATABASE ? AS branded_install', [stage.databasePath]);
+        try {
+          this.db.withTransactionSync(() => {
+            this.db.runSync(
+              `DELETE FROM foods
+             WHERE source = 'branded_database'
+               AND UPPER(country_code) = UPPER(?)
+               AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
+               AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+               AND NOT EXISTS (
+                 SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+               )`,
+              [database.countryCode, database.id]
+            );
+            // WHERE avoids SQLite's INSERT SELECT / ON CONFLICT parser ambiguity. Preserve the
+            // existing conflict updates and FTS triggers, including referenced food identities.
+            this.db.runSync(
+              `INSERT INTO foods ${FOOD_COLUMNS} SELECT ${FOOD_COLUMNS.slice(1, -1)}
+             FROM branded_install.foods WHERE 1 ${UPSERT_FOOD_SUFFIX}`
+            );
+            this.db.runSync(
               `INSERT INTO installed_food_databases
                 (id, country_code, country_name, version, food_count, source, license, sha256,
                  size_bytes, installed_at, updated_at)
@@ -235,45 +265,51 @@ export class BrandedFoodDatabaseRepository {
                 database.installedAt,
                 database.updatedAt,
               ]
-            )
-          );
-          // Cancellation can arrive while the final metadata write is awaiting native SQLite.
-          // Throwing before the transaction callback returns keeps the entire install atomic.
-          options.throwIfCancelled?.();
+            );
+            options.throwIfCancelled?.();
+          });
         } finally {
-          await measureSqliteCall(() => foodUpsertStatement.finalizeAsync());
+          this.db.execSync('DETACH DATABASE branded_install');
+          if (options.onDiagnostics) sqliteWritesMs += nowMs() - commitStartedAt;
         }
-        if (options.onDiagnostics) transactionBodyFinishedAt = nowMs();
-      });
-      if (options.onDiagnostics) sqliteWritesMs += nowMs() - transactionBodyFinishedAt;
-      options.onCommitCompleted?.();
+        options.onCommitCompleted?.();
 
-      if (options.onDiagnostics) {
-        const databaseSizeAfterBytes = await this.databaseSizeBytes();
-        const ftsStartedAt = nowMs();
-        let firstValidFtsSearchSucceeded = processedRows === 0;
-        if (firstFood) {
-          const quotedName = `"${firstFood.name.replace(/"/g, '""')}"`;
-          const result = await this.db.getFirstAsync<{ id: string }>(
-            `SELECT foods.id
+        if (options.onDiagnostics) {
+          const databaseSizeAfterBytes = await this.databaseSizeBytes();
+          const ftsStartedAt = nowMs();
+          let firstValidFtsSearchSucceeded = processedRows === 0;
+          if (firstFood) {
+            const quotedName = `"${firstFood.name.replace(/"/g, '""')}"`;
+            const result = await this.db.getFirstAsync<{ id: string }>(
+              `SELECT foods.id
              FROM foods_fts
              JOIN foods ON foods.rowid = foods_fts.rowid
              WHERE foods_fts MATCH ? AND foods.id = ?
              LIMIT 1`,
-            [quotedName, firstFood.id]
-          );
-          firstValidFtsSearchSucceeded = result?.id === firstFood.id;
+              [quotedName, firstFood.id]
+            );
+            firstValidFtsSearchSucceeded = result?.id === firstFood.id;
+          }
+          options.onDiagnostics({
+            sqliteWritesMs,
+            sqliteBatchSize: FOOD_INSERT_BATCH_SIZE,
+            sqliteBatchCount,
+            sqliteRowCount: processedRows,
+            databaseSizeBeforeBytes,
+            databaseSizeAfterBytes,
+            firstValidFtsSearchMs: nowMs() - ftsStartedAt,
+            firstValidFtsSearchSucceeded,
+          });
         }
-        options.onDiagnostics({
-          sqliteWritesMs,
-          sqliteBatchSize: FOOD_INSERT_BATCH_SIZE,
-          sqliteBatchCount,
-          sqliteRowCount: processedRows,
-          databaseSizeBeforeBytes,
-          databaseSizeAfterBytes,
-          firstValidFtsSearchMs: nowMs() - ftsStartedAt,
-          firstValidFtsSearchSucceeded,
-        });
+      } finally {
+        // Cleanup failure cannot turn a committed install into an apparent failure. The next
+        // attempt recreates the staging table before reading/writing it, including after a crash.
+        try {
+          await staging?.execAsync('DROP TABLE IF EXISTS foods');
+        } catch {
+          // Best effort after disk failure. This device-only file is never exported or read by UI.
+        }
+        BrandedFoodDatabaseRepository.installInProgress = false;
       }
     });
   }
@@ -300,8 +336,8 @@ export class BrandedFoodDatabaseRepository {
 
   async remove(database: InstalledFoodDatabase): Promise<void> {
     await withDatabaseErrorHandlingAsync('remove branded food database', async () => {
-      await this.db.withTransactionAsync(async () => {
-        await this.db.runAsync(
+      this.db.withTransactionSync(() => {
+        this.db.runSync(
           `DELETE FROM foods
            WHERE source = 'branded_database'
              AND UPPER(country_code) = UPPER(?)
@@ -311,7 +347,7 @@ export class BrandedFoodDatabaseRepository {
              )`,
           [database.countryCode]
         );
-        await this.db.runAsync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
+        this.db.runSync('DELETE FROM installed_food_databases WHERE id = ?', [database.id]);
       });
     });
   }
