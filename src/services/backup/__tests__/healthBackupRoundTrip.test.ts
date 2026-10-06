@@ -49,7 +49,10 @@ async function readings(platform: 'android' | 'ios', mode: string) {
         ? `${date}T10:00:10.000Z`
         : `${date}T11:00:00.000Z`;
   const activeOnly = mode === 'active-only';
-  const options = mode === 'all-source' || activeOnly ? {} : { dataOrigin: origin };
+  const options =
+    ['all-source', 'mirrored', 'cross-midnight'].includes(mode) || activeOnly
+      ? {}
+      : { dataOrigin: origin };
   if (platform === 'android') {
     const record = {
       startTime: start,
@@ -74,6 +77,23 @@ async function readings(platform: 'android' | 'ios', mode: string) {
   const native = {
     isHealthDataAvailable: () => true,
     querySources: async () => [source],
+    queryStatisticsCollectionForQuantity: async (type: string) =>
+      type.includes('Basal') && activeOnly
+        ? []
+        : [
+            ...(mode === 'cross-midnight'
+              ? [
+                  {
+                    startDate: new Date('2026-04-13T00:00:00'),
+                    sumQuantity: { quantity: 150, unit: 'kcal' },
+                  },
+                ]
+              : []),
+            {
+              startDate: new Date(`${date}T00:00:00`),
+              sumQuantity: { quantity: type.includes('Basal') ? 2100 : 300, unit: 'kcal' },
+            },
+          ],
     queryQuantitySamples: async (type: string) =>
       type.includes('Basal') && activeOnly
         ? []
@@ -84,18 +104,37 @@ async function readings(platform: 'android' | 'ios', mode: string) {
               endDate: new Date(end),
               sourceRevision: { source },
             },
+            ...(['mirrored', 'cross-midnight'].includes(mode)
+              ? [
+                  {
+                    quantity: mode === 'cross-midnight' ? 600 : type.includes('Basal') ? 2100 : 300,
+                    startDate: new Date(
+                      mode === 'cross-midnight' ? '2026-04-13T23:00:00.000Z' : start
+                    ),
+                    endDate: new Date(mode === 'cross-midnight' ? '2026-04-14T01:00:00.000Z' : end),
+                    sourceRevision: {
+                      source: { name: 'Mirroring App', bundleIdentifier: 'com.example.mirror' },
+                    },
+                  },
+                ]
+              : []),
           ],
   };
   return new AppleHealthService(async () => native as never).getCaloriesBurned(date, options);
 }
 
 const cases = (['android', 'ios'] as const).flatMap((platform) =>
-  ['all-source', 'selected-source', 'active-only', 'short-interval', 'zero-interval'].map(
-    (mode) => ({
-      platform,
-      mode,
-    })
-  )
+  [
+    'all-source',
+    'selected-source',
+    'active-only',
+    'short-interval',
+    'zero-interval',
+    ...(platform === 'ios' ? ['mirrored', 'cross-midnight'] : []),
+  ].map((mode) => ({
+    platform,
+    mode,
+  }))
 );
 
 describe('health backup round-trips', () => {
@@ -123,6 +162,7 @@ describe('health backup round-trips', () => {
       .importHealthReadings(date, await readings(platform, mode));
     expect(entry).not.toBeNull();
     const expectedDuration =
+      platform === 'ios' ||
       mode === 'short-interval' ||
       mode === 'zero-interval' ||
       (platform === 'android' && mode !== 'selected-source')
@@ -132,6 +172,27 @@ describe('health backup round-trips', () => {
     expect(entry!.sourceType).toBe(
       mode === 'active-only' ? 'synced_active_calories' : 'synced_total_calories'
     );
+
+    if (platform === 'ios') {
+      expect(entry!.caloriesBurned).toBe(mode === 'active-only' ? -300 : -2400);
+      expect(entry!.syncDetails).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            recordType: 'ActiveEnergyBurned (HealthKit daily aggregate)',
+            calories: 300,
+            usedInImport: true,
+          }),
+          expect.objectContaining({ source: source.name, usedInImport: false }),
+        ])
+      );
+      if (['mirrored', 'cross-midnight'].includes(mode)) {
+        expect(entry!.syncDetails).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ source: 'Mirroring App', usedInImport: false }),
+          ])
+        );
+      }
+    }
 
     const json = new ExportService(db).exportAsJson();
     // Export is read-only, including for existing zero-duration database records.

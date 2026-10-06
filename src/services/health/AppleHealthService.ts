@@ -29,6 +29,22 @@ type HealthKitSample = {
   endDate: Date;
   sourceRevision: { source: HealthKitSource };
 };
+type HealthKitStatistics = {
+  startDate?: Date;
+  sumQuantity?: { quantity: number };
+};
+type HealthKitQueryOptions = {
+  filter: {
+    date: {
+      startDate: Date;
+      endDate: Date;
+      strictStartDate: boolean;
+      strictEndDate: boolean;
+    };
+    sources?: HealthKitSource[];
+  };
+  unit: 'kcal';
+};
 type HealthKitModule = {
   isHealthDataAvailable(): boolean;
   requestAuthorization(options: {
@@ -37,20 +53,15 @@ type HealthKitModule = {
   querySources(identifier: (typeof CALORIE_TYPES)[number]): Promise<readonly HealthKitSource[]>;
   queryQuantitySamples(
     identifier: (typeof CALORIE_TYPES)[number],
-    options: {
-      filter: {
-        date: {
-          startDate: Date;
-          endDate: Date;
-          strictStartDate: boolean;
-          strictEndDate: boolean;
-        };
-        sources?: HealthKitSource[];
-      };
-      limit: number;
-      unit: 'kcal';
-    }
+    options: HealthKitQueryOptions & { limit: number }
   ): Promise<readonly HealthKitSample[]>;
+  queryStatisticsCollectionForQuantity(
+    identifier: (typeof CALORIE_TYPES)[number],
+    statistics: readonly ['cumulativeSum'],
+    anchorDate: Date,
+    intervalComponents: { day: number },
+    options: HealthKitQueryOptions
+  ): Promise<readonly HealthKitStatistics[]>;
 };
 
 function dateBounds(date: string): { start: Date; end: Date } {
@@ -69,19 +80,22 @@ function uniqueSources(sourceGroups: readonly (readonly HealthKitSource[])[]): H
   );
 }
 
-function sumCalories(samples: readonly HealthKitSample[]): number {
-  return samples.reduce(
-    (total, sample) => total + (Number.isFinite(sample.quantity) ? sample.quantity : 0),
-    0
-  );
+function dailyCalories(statistics: readonly HealthKitStatistics[], start: Date): number {
+  // The bridge can return adjacent buckets for samples spanning midnight.
+  // Only HealthKit's bucket for this local calendar day belongs in this import.
+  const quantity = statistics.find((bucket) => bucket.startDate?.getTime() === start.getTime())
+    ?.sumQuantity?.quantity;
+  return typeof quantity === 'number' && Number.isFinite(quantity) ? quantity : 0;
 }
 
-function latestSampleEnd(samples: readonly HealthKitSample[]): string | null {
+function latestSampleEnd(samples: readonly HealthKitSample[], end: Date): string | null {
   const timestamps = samples
     .map((sample) => new Date(sample.endDate).getTime())
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
-  return timestamps.length ? new Date(timestamps[timestamps.length - 1]).toISOString() : null;
+  return timestamps.length
+    ? new Date(Math.min(timestamps[timestamps.length - 1], end.getTime())).toISOString()
+    : null;
 }
 
 function syncDetails(
@@ -94,7 +108,7 @@ function syncDetails(
     endTime: new Date(sample.endDate).toISOString(),
     calories: sample.quantity,
     source: sample.sourceRevision.source.name,
-    usedInImport: true,
+    usedInImport: false,
   }));
 }
 
@@ -155,34 +169,67 @@ export class AppleHealthService implements IHealthService {
       if (!selectedSources.length) return [];
     }
 
+    if (end.getTime() <= start.getTime()) return [];
+
     const queryOptions = {
       filter: {
         date: {
           startDate: start,
           endDate: end,
-          strictStartDate: true,
-          strictEndDate: true,
+          strictStartDate: false,
+          strictEndDate: false,
         },
         ...(selectedSources ? { sources: selectedSources } : {}),
       },
       limit: 0,
       unit: 'kcal' as const,
     };
-    const [activeSamples, basalSamples] = await Promise.all([
+    // Do not separate by source: HealthKit merges overlapping cumulative data.
+    // A selected source restricts the same aggregation, including day splitting.
+    const statisticsOptions = { filter: queryOptions.filter, unit: queryOptions.unit };
+    const [activeStatistics, basalStatistics, activeSamples, basalSamples] = await Promise.all([
+      healthKit.queryStatisticsCollectionForQuantity(
+        ACTIVE_ENERGY,
+        ['cumulativeSum'],
+        start,
+        { day: 1 },
+        statisticsOptions
+      ),
+      healthKit.queryStatisticsCollectionForQuantity(
+        BASAL_ENERGY,
+        ['cumulativeSum'],
+        start,
+        { day: 1 },
+        statisticsOptions
+      ),
       healthKit.queryQuantitySamples(ACTIVE_ENERGY, queryOptions),
       healthKit.queryQuantitySamples(BASAL_ENERGY, queryOptions),
     ]);
-    const activeCalories = sumCalories(activeSamples);
-    const basalCalories = sumCalories(basalSamples);
+    const activeCalories = dailyCalories(activeStatistics, start);
+    const basalCalories = dailyCalories(basalStatistics, start);
     const allSamples = [...activeSamples, ...basalSamples];
     const source = selectedSources?.[0]
       ? `${selectedSources[0].name} via Apple Health`
       : 'Apple Health';
+    const aggregateDetail = (
+      recordType: 'ActiveEnergyBurned' | 'BasalEnergyBurned',
+      calories: number
+    ): HealthSyncDetail[] =>
+      calories !== 0
+        ? [
+            {
+              recordType: `${recordType} (HealthKit daily aggregate)`,
+              calories,
+              source,
+              usedInImport: true,
+            },
+          ]
+        : [];
     const common = {
       date,
       source,
       endAt: end.toISOString(),
-      sourceSyncedAt: latestSampleEnd(allSamples),
+      sourceSyncedAt: latestSampleEnd(allSamples, end),
     };
 
     if (basalCalories !== 0 && activeCalories + basalCalories !== 0) {
@@ -192,6 +239,8 @@ export class AppleHealthService implements IHealthService {
           type: 'total_calories',
           value: calorieOffset(activeCalories + basalCalories),
           syncDetails: [
+            ...aggregateDetail('ActiveEnergyBurned', activeCalories),
+            ...aggregateDetail('BasalEnergyBurned', basalCalories),
             ...syncDetails(activeSamples, 'ActiveEnergyBurned'),
             ...syncDetails(basalSamples, 'BasalEnergyBurned'),
           ],
@@ -204,7 +253,10 @@ export class AppleHealthService implements IHealthService {
             ...common,
             type: 'active_calories',
             value: calorieOffset(activeCalories),
-            syncDetails: syncDetails(activeSamples, 'ActiveEnergyBurned'),
+            syncDetails: [
+              ...aggregateDetail('ActiveEnergyBurned', activeCalories),
+              ...syncDetails(activeSamples, 'ActiveEnergyBurned'),
+            ],
           },
         ]
       : [];
