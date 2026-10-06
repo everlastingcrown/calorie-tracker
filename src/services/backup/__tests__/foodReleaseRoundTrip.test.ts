@@ -17,8 +17,9 @@ const stagingDatabases = new WeakMap<SQLiteDatabase, SQLiteDatabase>();
 
 // Exercise the production SQL, FTS triggers, FK restrictions, and transaction rollback.
 function createDatabase() {
-  const sqlite = new DatabaseSync(':memory:');
   const directory = mkdtempSync(join(tmpdir(), 'release-staging-'));
+  const appPath = join(directory, 'app.db');
+  const sqlite = new DatabaseSync(appPath);
   const staging = openSqliteTestDatabase(join(directory, 'staging.db'));
   sqlite.exec('PRAGMA foreign_keys = ON');
   const transaction = (callback: () => void) => {
@@ -32,6 +33,7 @@ function createDatabase() {
     }
   };
   const db = {
+    databasePath: appPath,
     execSync: (sql: string) => sqlite.exec(sql),
     runSync: jest.fn((sql: string, params: never[] = []) => sqlite.prepare(sql).run(...params)),
     getFirstAsync: async (sql: string, params: never[] = []) =>

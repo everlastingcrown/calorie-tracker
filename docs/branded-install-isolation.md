@@ -7,13 +7,15 @@ can await streamed chunks without opening a transaction or holding a write lock
 on `calorie_tracker.db`. Manual and automatic installs use this same repository.
 
 After every chunk has validated and the staging transaction has committed, the
-repository attaches the staging file to the app connection. One synchronous
+repository attaches the app file to the staging connection. One synchronous
 transaction replaces unreferenced old foods, upserts the staged rows, and writes
-installed-dataset metadata. All publication queries use synchronous SQLite APIs;
-there are no awaits inside the app transaction. Diary and health mutations on the
-JS thread therefore execute before BEGIN or after COMMIT/ROLLBACK and cannot be
-enlisted in the installation transaction. Publication failure restores the old
-foods, FTS index and dataset metadata while preserving earlier user writes.
+installed-dataset metadata. All publication queries run on the staging connection
+using synchronous SQLite APIs; the singleton app connection never enters an
+install transaction. Diary and health mutations on the JS thread therefore
+execute before BEGIN or after COMMIT/ROLLBACK and cannot be enlisted in the
+installation transaction or run while its write lock is held. Publication failure
+restores the old foods, FTS index and dataset metadata while preserving earlier
+user writes.
 Diary and saved-meal references retain the existing deletion restrictions.
 
 The repository detaches staging after publication. It drops the staging table
@@ -37,7 +39,7 @@ The device evidence is recorded in
 Both platforms instead use ordinary `openDatabaseSync` connections kept alive
 for the process lifetime. The prepared staging statement is finalized exactly
 once, before the staging transaction commits, and neither connection is closed
-per installation. ATTACH/DETACH adds/removes a file from the existing app
+per installation. ATTACH/DETACH adds/removes a file from the existing staging
 connection; it does not create and close an Expo native connection. iOS uses the
 same SQLite transaction and attachment APIs, without platform-specific branches.
 This avoids the known Android close path; actual device results are still required
