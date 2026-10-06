@@ -460,6 +460,195 @@ describe('GoogleDriveSyncService', () => {
     });
   });
 
+  it.each([
+    ['automatic', 'addition'],
+    ['automatic', 'edit'],
+    ['automatic', 'deletion'],
+    ['automatic', 'first-device addition'],
+    ['manual', 'addition'],
+    ['manual', 'edit'],
+    ['manual', 'deletion'],
+    ['manual', 'first-device addition'],
+  ])('protects a diary %s restore from a delayed-download %s', async (mode, mutation) => {
+    local = backup({
+      diaryEntries:
+        mutation === 'first-device addition'
+          ? []
+          : [{ id: 'entry-original', calories: 100 } as never],
+    });
+    if (mutation !== 'first-device addition') {
+      secureValues.set(
+        'google-drive-sync-status',
+        JSON.stringify({ state: 'synced', lastSyncedFingerprint: fingerprint(local) })
+      );
+    }
+    const remote = backup({ diaryEntries: [{ id: 'entry-remote' } as never] });
+    let finishDownload!: (body: string) => void;
+    let downloadStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      downloadStarted = resolve;
+    });
+    const download = new Promise<string>((resolve) => {
+      finishDownload = resolve;
+    });
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(
+        response({
+          text: jest.fn(() => {
+            downloadStarted();
+            return download;
+          }),
+        })
+      );
+
+    const syncService = service();
+    const pending =
+      mode === 'automatic'
+        ? syncService.syncNow('token-1')
+        : syncService.resolveConflict('token-1', 'keep_remote');
+    await started;
+    local = backup({
+      diaryEntries:
+        mutation === 'deletion'
+          ? []
+          : mutation === 'edit'
+            ? [{ id: 'entry-original', calories: 250 } as never]
+            : [...local.diaryEntries, { id: 'entry-recent', calories: 300 } as never],
+    });
+    const current = local;
+    finishDownload(envelope(remote, fingerprint(remote)));
+    const status = await pending;
+
+    expect(status.state).toBe('conflict');
+    expect(status.lastSyncedFingerprint).not.toBe(fingerprint(remote));
+    expect(status.lastResolution).toBeFalsy();
+    expect(status.conflict?.differences.map((item) => item.label)).toContain('Diary entries');
+    expect(importData).not.toHaveBeenCalled();
+    expect(refreshStoresAfterRestore).not.toHaveBeenCalled();
+    expect(local).toEqual(current);
+    expect(useInAppNotificationStore.getState().notifications).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: 'Review the Google Drive backup conflict in Settings.',
+        }),
+      ])
+    );
+
+    // The existing Settings recovery path keeps the newly logged meal on both sides.
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+      )
+      .mockResolvedValueOnce(response());
+    const resolved = await service().resolveConflict('token-1', 'keep_local');
+    expect(resolved).toMatchObject({ state: 'synced', authoritativeSide: 'local' });
+    expect((global.fetch as jest.Mock).mock.calls[3][1].body).toContain(
+      `"diaryEntries":${JSON.stringify(current.diaryEntries)}`
+    );
+    expect(importData).not.toHaveBeenCalled();
+  });
+
+  it.each(['sync', 'keep_local'] as const)(
+    'queues manual %s behind an automatic download across service instances',
+    async (operation) => {
+      local = backup({ diaryEntries: [{ id: 'original' } as never] });
+      secureValues.set(
+        'google-drive-sync-status',
+        JSON.stringify({
+          state: 'synced',
+          lastSyncedFingerprint: fingerprint(local),
+        })
+      );
+      const remote = backup({ diaryEntries: [{ id: 'remote' } as never] });
+      let finishDownload!: (body: string) => void;
+      let downloadStarted!: () => void;
+      const started = new Promise<void>((resolve) => {
+        downloadStarted = resolve;
+      });
+      const download = new Promise<string>((resolve) => {
+        finishDownload = resolve;
+      });
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce(
+          response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+        )
+        .mockResolvedValueOnce(
+          response({
+            text: jest.fn(() => {
+              downloadStarted();
+              return download;
+            }),
+          })
+        )
+        .mockResolvedValueOnce(
+          response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+        )
+        .mockResolvedValueOnce(
+          operation === 'sync'
+            ? response({ text: jest.fn().mockResolvedValue(envelope(remote, fingerprint(remote))) })
+            : response()
+        );
+      const automatic = service().syncNow('token-1');
+      await started;
+      local = backup({ diaryEntries: [...local.diaryEntries, { id: 'recent' } as never] });
+      const manual =
+        operation === 'sync'
+          ? service().syncNow('token-1')
+          : service().resolveConflict('token-1', 'keep_local');
+      await Promise.resolve();
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      finishDownload(envelope(remote, fingerprint(remote)));
+      expect((await automatic).state).toBe('conflict');
+      expect((await manual).state).toBe(operation === 'sync' ? 'conflict' : 'synced');
+      if (operation === 'keep_local') {
+        expect((await service().getStatus()).authoritativeSide).toBe('local');
+        expect((global.fetch as jest.Mock).mock.calls[3][1].body).toContain(
+          `"diaryEntries":${JSON.stringify(local.diaryEntries)}`
+        );
+      } else {
+        expect((await service().getStatus()).state).toBe('conflict');
+        expect(local.diaryEntries).toContainEqual({ id: 'recent' });
+      }
+      expect(importData).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['automatic', 'manual'])(
+    'rechecks local data after food review for %s restore',
+    async (mode) => {
+      const remote = backup({ diaryEntries: [{ id: 'remote' } as never] });
+      importData.mockImplementationOnce(() => {
+        throw Object.assign(new Error('Review required'), {
+          name: 'MissingFoodSourcesError',
+          missingSources: [],
+        });
+      });
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce(
+          response({ json: jest.fn().mockResolvedValue({ files: [{ id: 'drive-file-1' }] }) })
+        )
+        .mockResolvedValueOnce(
+          response({ text: jest.fn().mockResolvedValue(envelope(remote, fingerprint(remote))) })
+        );
+      const reviewFoodReferences = jest.fn(async () => {
+        local = backup({ diaryEntries: [{ id: 'recent' } as never] });
+        return 'skip' as const;
+      });
+      const syncService = new GoogleDriveSyncService(mockDb, { reviewFoodReferences });
+      const status =
+        mode === 'automatic'
+          ? await syncService.syncNow('token-1')
+          : await syncService.resolveConflict('token-1', 'keep_remote');
+      expect(status.state).toBe('conflict');
+      expect(importData).toHaveBeenCalledTimes(1); // Read-only validation failed before review.
+      expect(refreshStoresAfterRestore).not.toHaveBeenCalled();
+      expect(local.diaryEntries).toContainEqual({ id: 'recent' });
+    }
+  );
+
   it('round-trips app A Drive data through a fresh app B to equivalent state', async () => {
     local = backup({
       targets: [{ id: 'new-setup-target' } as never],
