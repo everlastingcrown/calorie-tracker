@@ -158,6 +158,7 @@ export class BrandedFoodDatabaseRepository {
           "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'foods'"
         );
         if (!foodSchema) throw new Error('Food table schema is missing');
+        stage.execSync('PRAGMA foreign_keys = ON');
         stage.execSync('DROP TABLE IF EXISTS foods');
         stage.execSync(foodSchema.sql);
         let processedRows = 0;
@@ -214,31 +215,31 @@ export class BrandedFoodDatabaseRepository {
         options.throwIfCancelled?.();
         options.onCommitStarted?.();
         const commitStartedAt = options.onDiagnostics ? nowMs() : 0;
-        // Publish without yielding: every app mutation uses this same JS-owned connection, so no
-        // diary/health write can enter the transaction before COMMIT/ROLLBACK. A separate-file
-        // staging connection alone is insufficient if publication awaits work on the app DB.
-        this.db.runSync('ATTACH DATABASE ? AS branded_install', [stage.databasePath]);
+        // Publish through staging too: the singleton app connection never enters an install
+        // transaction. Do not yield while writing the attached app file, so JS diary/health
+        // mutations cannot run until the publication lock is released by COMMIT/ROLLBACK.
+        stage.runSync('ATTACH DATABASE ? AS app_install', [this.db.databasePath]);
         try {
-          this.db.withTransactionSync(() => {
-            this.db.runSync(
-              `DELETE FROM foods
+          stage.withTransactionSync(() => {
+            stage.runSync(
+              `DELETE FROM app_install.foods
              WHERE source = 'branded_database'
                AND UPPER(country_code) = UPPER(?)
-               AND EXISTS (SELECT 1 FROM installed_food_databases WHERE id = ?)
-               AND NOT EXISTS (SELECT 1 FROM diary_entries WHERE diary_entries.food_id = foods.id)
+               AND EXISTS (SELECT 1 FROM app_install.installed_food_databases WHERE id = ?)
+               AND NOT EXISTS (SELECT 1 FROM app_install.diary_entries WHERE diary_entries.food_id = foods.id)
                AND NOT EXISTS (
-                 SELECT 1 FROM meal_combo_items WHERE meal_combo_items.food_id = foods.id
+                 SELECT 1 FROM app_install.meal_combo_items WHERE meal_combo_items.food_id = foods.id
                )`,
               [database.countryCode, database.id]
             );
             // WHERE avoids SQLite's INSERT SELECT / ON CONFLICT parser ambiguity. Preserve the
             // existing conflict updates and FTS triggers, including referenced food identities.
-            this.db.runSync(
-              `INSERT INTO foods ${FOOD_COLUMNS} SELECT ${FOOD_COLUMNS.slice(1, -1)}
-             FROM branded_install.foods WHERE 1 ${UPSERT_FOOD_SUFFIX}`
+            stage.runSync(
+              `INSERT INTO app_install.foods ${FOOD_COLUMNS} SELECT ${FOOD_COLUMNS.slice(1, -1)}
+             FROM main.foods WHERE 1 ${UPSERT_FOOD_SUFFIX}`
             );
-            this.db.runSync(
-              `INSERT INTO installed_food_databases
+            stage.runSync(
+              `INSERT INTO app_install.installed_food_databases
                 (id, country_code, country_name, version, food_count, source, license, sha256,
                  size_bytes, installed_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -269,7 +270,7 @@ export class BrandedFoodDatabaseRepository {
             options.throwIfCancelled?.();
           });
         } finally {
-          this.db.execSync('DETACH DATABASE branded_install');
+          stage.execSync('DETACH DATABASE app_install');
           if (options.onDiagnostics) sqliteWritesMs += nowMs() - commitStartedAt;
         }
         options.onCommitCompleted?.();

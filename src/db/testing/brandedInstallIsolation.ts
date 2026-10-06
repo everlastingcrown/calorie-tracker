@@ -129,6 +129,7 @@ export async function checkBrandedInstallIsolation(
   try {
     await repo.install({ ...metadata, version: 'new', foodCount: 2 }, incoming(), {
       throwIfCancelled: () => {
+        check(!db.isInTransactionSync(), 'singleton enlisted in installation transaction');
         if (cancelled) throw new Error('Cancelled');
       },
       onCommitStarted: () => {
@@ -184,9 +185,9 @@ export async function checkBrandedInstallIsolation(
   );
   check(!db.isInTransactionSync() && !staging.isInTransactionSync(), 'transaction leaked');
   check(
-    !db
+    !staging
       .getAllSync<{ name: string }>('PRAGMA database_list')
-      .some((row) => row.name === 'branded_install'),
+      .some((row) => row.name === 'app_install'),
     'attachment leaked'
   );
   if (scenario === 'publication database failure')
