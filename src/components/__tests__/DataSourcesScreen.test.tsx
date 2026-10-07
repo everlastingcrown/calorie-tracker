@@ -21,16 +21,9 @@ jest.mock('@/hooks/useResolvedTheme', () => ({
   useResolvedTheme: () => ({ isDark: false }),
 }));
 
-const mockLoadFoods = jest.fn();
-const mockLoadFrequentAndRecent = jest.fn();
-
-jest.mock('@/stores/foodStore', () => ({
-  useFoodStore: {
-    getState: () => ({
-      loadFoods: mockLoadFoods,
-      loadFrequentAndRecent: mockLoadFrequentAndRecent,
-    }),
-  },
+const mockRefreshStores = jest.fn();
+jest.mock('@/stores/refreshAfterDatasetCommit', () => ({
+  refreshStoresAfterDatasetCommit: () => mockRefreshStores(),
 }));
 
 const attributions: FoodSourceAttribution[] = [
@@ -81,8 +74,7 @@ const brandedDatabases: BrandedFoodDatabaseManifestItem[] = [
 
 describe('DataSourcesScreen', () => {
   beforeEach(() => {
-    mockLoadFoods.mockClear();
-    mockLoadFrequentAndRecent.mockClear();
+    mockRefreshStores.mockClear();
   });
 
   it('routes every external source link through the install leave guard callback', () => {
@@ -1067,11 +1059,10 @@ describe('DataSourcesScreen', () => {
     });
   });
 
-  it('refreshes bounded food suggestions without loading the full library after an install', () => {
+  it('reconciles nutrition stores after a manual dataset commit', () => {
     refreshFoodLibraryAfterDatabaseInstall();
 
-    expect(mockLoadFrequentAndRecent).toHaveBeenCalledTimes(1);
-    expect(mockLoadFoods).not.toHaveBeenCalled();
+    expect(mockRefreshStores).toHaveBeenCalledTimes(1);
   });
 
   it('removes a selected installed branded database', () => {

@@ -71,6 +71,27 @@ describe('foodStore library foods', () => {
     mockFoodRepository.search.mockReturnValue([]);
   });
 
+  it('replaces updated cached rows and evicts removed rows using only referenced IDs', () => {
+    const store = loadFoodStore('android');
+    const cached = food('usda');
+    const quickAdd = food('quick_add');
+    const updated = { ...cached, caloriesPer100g: 250, proteinPer100g: 12 };
+    store.setState({ allFoods: [cached, quickAdd, { ...cached, id: 'removed' }], foods: [cached] });
+    mockFoodRepository.findByIds.mockReturnValue([updated, quickAdd]);
+
+    store.getState().reloadCachedFoods([cached.id, 'weekly-reference']);
+
+    expect(mockFoodRepository.findByIds).toHaveBeenCalledWith([
+      cached.id,
+      quickAdd.id,
+      'removed',
+      'weekly-reference',
+    ]);
+    expect(store.getState().allFoods).toEqual([updated, quickAdd]);
+    expect(store.getState().foods).toEqual([updated]);
+    expect(mockFoodRepository.findAllPortable).not.toHaveBeenCalled();
+  });
+
   it('pages custom foods without loading the installed library', () => {
     const store = loadFoodStore('android');
     mockFoodRepository.findCustom.mockReturnValue([food('user')]);

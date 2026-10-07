@@ -13,6 +13,7 @@ interface FoodState {
   loadFoods: () => void;
   findCustomFoods: (limit?: number, offset?: number) => Food[];
   loadFoodsByIds: (ids: string[]) => void;
+  reloadCachedFoods: (referencedIds: string[]) => void;
   getFoodsByIds: (ids: string[]) => Food[];
   findFoodByBarcode: (barcode: string) => Food | null;
   searchFoods: (query: string, limit?: number, offset?: number) => Food[];
@@ -82,6 +83,13 @@ export const useFoodStore = create<FoodState>((set, get) => ({
         foods: allFoods.filter((food) => food.source !== 'quick_add'),
       };
     });
+  },
+  reloadCachedFoods: (referencedIds) => {
+    // Dataset commits may update or remove rows. Replace the cache from bounded
+    // ID lookups so stale nutrition cannot survive and removed rows are evicted.
+    const ids = [...new Set([...get().allFoods.map((food) => food.id), ...referencedIds])];
+    const allFoods = foodStorage.findByIds(ids);
+    set({ allFoods, foods: allFoods.filter((food) => food.source !== 'quick_add') });
   },
   getFoodsByIds: (ids) => foodStorage.findByIds(ids),
   findFoodByBarcode: (barcode) => foodStorage.findByBarcode(barcode),

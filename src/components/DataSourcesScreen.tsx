@@ -39,7 +39,7 @@ import {
   isFoodSeedVersionSupported,
   type FoodSeedVersion,
 } from '@/services/food-seed/FoodSeedVersionService';
-import { useFoodStore } from '@/stores/foodStore';
+import { refreshStoresAfterDatasetCommit } from '@/stores/refreshAfterDatasetCommit';
 import { usePreferencesStore, type DatasetUpdateStrategy } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
 import {
@@ -324,10 +324,7 @@ export function filterAndSortBrandedDatabaseVersions(
 }
 
 export function refreshFoodLibraryAfterDatabaseInstall(): void {
-  // Food search reads from the repository, so installed rows are immediately available without
-  // materializing the full (potentially 100,000+ row) library in JS. Only refresh the bounded
-  // suggestions that can be stale after a database install, update, or removal.
-  useFoodStore.getState().loadFrequentAndRecent();
+  refreshStoresAfterDatasetCommit();
 }
 
 export function DataSourcesScreenContent({
