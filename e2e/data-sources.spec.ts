@@ -33,10 +33,10 @@ test.describe('Data sources attribution', () => {
           sha256,
         },
       });
-      const seedFood = (id: string, name: string) => ({
+      const seedFood = (id: string, name: string, caloriesPer100g = 100) => ({
         id,
         name,
-        caloriesPer100g: 100,
+        caloriesPer100g,
         proteinPer100g: 4,
         carbsPer100g: 16,
         fatPer100g: 2,
@@ -46,8 +46,14 @@ test.describe('Data sources attribution', () => {
         createdAt: '2026-07-20T08:00:00.000Z',
       });
       const assets = new Map([
-        [latestVersionId, gzipSync(JSON.stringify([seedFood('latest-seed', 'Latest seed food')]))],
-        [olderVersionId, gzipSync(JSON.stringify([seedFood('older-seed', 'Older seed food')]))],
+        [
+          latestVersionId,
+          gzipSync(JSON.stringify([seedFood('referenced-seed', 'Referenced seed food', 250)])),
+        ],
+        [
+          olderVersionId,
+          gzipSync(JSON.stringify([seedFood('referenced-seed', 'Referenced seed food')])),
+        ],
       ]);
       const latest = version(
         latestVersionId,
@@ -98,7 +104,7 @@ test.describe('Data sources attribution', () => {
         });
       });
       await page.route(/https:\/\/example\.test\/(.+)\.seed\.json\.gz/, async (route) => {
-        if (strategy === 'auto' && enabled) await downloadReady;
+        if (strategy === 'auto') await downloadReady;
         const versionId =
           route
             .request()
@@ -118,7 +124,7 @@ test.describe('Data sources attribution', () => {
       );
 
       await page.addInitScript(
-        ({ strategy, enabled, olderVersionId }) => {
+        ({ strategy, enabled, olderVersionId, initialFood }) => {
           if (!localStorage.getItem('calorie-tracker:app-preferences')) {
             localStorage.setItem(
               'calorie-tracker:app-preferences',
@@ -129,9 +135,30 @@ test.describe('Data sources attribution', () => {
               })
             );
             localStorage.setItem('calorie-tracker:food-seed-installed-version', olderVersionId);
+            localStorage.setItem('calorie-tracker:foods', JSON.stringify([initialFood]));
+            const now = new Date();
+            const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            localStorage.setItem(
+              'calorie-tracker:diary-entries',
+              JSON.stringify([
+                {
+                  id: 'referenced-entry',
+                  foodId: initialFood.id,
+                  date,
+                  mealType: 'breakfast',
+                  quantityG: 100,
+                  createdAt: now.toISOString(),
+                },
+              ])
+            );
           }
         },
-        { strategy, enabled, olderVersionId }
+        {
+          strategy,
+          enabled,
+          olderVersionId,
+          initialFood: seedFood('referenced-seed', 'Referenced seed food'),
+        }
       );
       await page.goto('/');
       const settingsTab = page.getByRole('tab', { name: /settings/i }).first();
@@ -139,6 +166,7 @@ test.describe('Data sources attribution', () => {
       const diaryHeader = page.getByTestId('diary-selected-day-header');
       await expect(diaryHeader).toBeVisible();
       const beforeNotification = await diaryHeader.boundingBox();
+      await expect(page.getByTestId('meal-section-breakfast')).toContainText('100 kcal');
       releaseDownload();
       if (strategy === 'auto') {
         await expect
@@ -191,6 +219,17 @@ test.describe('Data sources attribution', () => {
       await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();
       await expect(latestButton).toContainText('Selected');
+      await page.getByRole('button', { name: 'Back to settings' }).click();
+      await page.getByRole('button', { name: 'Back to settings' }).click();
+      await page.getByRole('tab', { name: /diary/i }).first().click();
+      await expect(page.getByTestId('meal-section-breakfast')).toContainText('250 kcal');
+      await page
+        .getByRole('tab', { name: /settings/i })
+        .first()
+        .click();
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: /open data sources/i }).click();
+      await page.getByRole('button', { name: 'Browse seed versions' }).click();
       await olderButton.click();
       await expect(olderButton).toContainText('Selected');
       await expect(page.getByLabel(`Active food seed version ${olderVersionId}`)).toBeVisible();
@@ -228,6 +267,28 @@ test.describe('Data sources attribution', () => {
       source: 'openfoodfacts',
       createdAt: '2026-06-10T00:00:00.000Z',
     }));
+    await page.addInitScript(
+      (initialFood) => {
+        if (localStorage.getItem('calorie-tracker:diary-entries')) return;
+        localStorage.setItem('calorie-tracker:foods', JSON.stringify([initialFood]));
+        const now = new Date();
+        const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        localStorage.setItem(
+          'calorie-tracker:diary-entries',
+          JSON.stringify([
+            {
+              id: 'branded-entry',
+              foodId: initialFood.id,
+              date,
+              mealType: 'breakfast',
+              quantityG: 100,
+              createdAt: now.toISOString(),
+            },
+          ])
+        );
+      },
+      { ...foods[0], caloriesPer100g: 100 }
+    );
     const databasePayload = JSON.stringify({
       foods,
     });
@@ -594,7 +655,9 @@ test.describe('Data sources attribution', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: /back to settings/i }).click();
-    await page.goto('/');
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await expect(page.getByTestId('meal-section-breakfast')).toContainText('380 kcal');
     await page.getByRole('button', { name: /add food to diary/i }).click();
     await page.getByRole('textbox', { name: /search food databases/i }).fill('E2E Branded Cereal');
 
@@ -602,7 +665,7 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /select e2e branded cereal/i }).click();
     await page.getByRole('button', { name: /add selected food to diary/i }).click();
     await expect(
-      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal')
+      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal').first()
     ).toBeVisible();
 
     await page
@@ -640,7 +703,7 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByRole('button', { name: /select e2e branded cereal/i })).toBeVisible();
     await page.getByRole('button', { name: /close food library/i }).click();
     await expect(
-      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal')
+      page.getByTestId('meal-section-breakfast').getByText('E2E Branded Cereal').first()
     ).toBeVisible();
   });
 });

@@ -1,6 +1,8 @@
-jest.mock('@/stores/foodStore', () => ({
-  useFoodStore: { getState: () => ({ loadFrequentAndRecent: jest.fn() }) },
+const mockRefreshStores = jest.fn();
+jest.mock('@/stores/refreshAfterDatasetCommit', () => ({
+  refreshStoresAfterDatasetCommit: () => mockRefreshStores(),
 }));
+beforeEach(() => mockRefreshStores.mockClear());
 jest.mock('@/stores/preferencesStore', () => ({
   usePreferencesStore: { getState: () => ({ setFoodSeedVersionPreference: jest.fn() }) },
 }));
@@ -152,10 +154,12 @@ describe('FoodDatabaseUpdateService', () => {
       applied
     ).check('auto');
     expect(seedSource.installVersion).toHaveBeenCalledWith(latestSeed);
+    expect(mockRefreshStores).toHaveBeenCalledTimes(1);
     expect(applied).toHaveBeenCalledWith(
       expect.objectContaining({ databaseId: 'bundled-food-seed' })
     );
     applied.mockClear();
+    mockRefreshStores.mockClear();
     seedSource.installVersion.mockResolvedValue(false);
     await new FoodDatabaseUpdateService(
       source,
@@ -165,6 +169,7 @@ describe('FoodDatabaseUpdateService', () => {
       applied
     ).check('auto');
     expect(applied).not.toHaveBeenCalled();
+    expect(mockRefreshStores).not.toHaveBeenCalled();
   });
 
   it('debounces checks for 24 hours', async () => {
@@ -258,6 +263,7 @@ describe('dataset update strategies', () => {
     await expect(service.check('auto')).resolves.toEqual({ updates: [], skipped: false });
     expect(source.install).toHaveBeenCalledTimes(1);
     expect(source.install).toHaveBeenCalledWith(item);
+    expect(mockRefreshStores).toHaveBeenCalledTimes(1);
     expect(applied).toHaveBeenCalledWith(expect.objectContaining({ databaseId: 'off-us' }));
   });
 
@@ -373,6 +379,7 @@ describe('dataset update strategies', () => {
     );
     await expect(service.check('auto')).rejects.toThrow('offline');
     expect(applied).not.toHaveBeenCalled();
+    expect(mockRefreshStores).not.toHaveBeenCalled();
     await service.check('auto');
     expect(source.install).toHaveBeenCalledTimes(2);
     expect(applied).toHaveBeenCalledTimes(1);

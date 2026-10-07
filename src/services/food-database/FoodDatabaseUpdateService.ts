@@ -1,4 +1,4 @@
-import { useFoodStore } from '@/stores/foodStore';
+import { refreshStoresAfterDatasetCommit } from '@/stores/refreshAfterDatasetCommit';
 import { usePreferencesStore, type DatasetUpdateStrategy } from '@/stores/preferencesStore';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -253,7 +253,7 @@ export class FoodDatabaseUpdateService {
             throw new Error('Database installer is unavailable.');
           await this.source.install(candidate);
         }
-        useFoodStore.getState().loadFrequentAndRecent();
+        refreshStoresAfterDatasetCommit();
         this.onApplied(update);
       }
     }
