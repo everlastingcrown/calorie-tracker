@@ -171,3 +171,48 @@ test('manual strategy makes no startup dataset requests', async ({ page }) => {
   expect(requests).toEqual([]);
   await expect(page.getByTestId('food-database-update-banner')).toHaveCount(0);
 });
+
+test('strategy changes immediately check despite a recent foreground check', async ({ page }) => {
+  const previousCheck = Date.now() - 1000;
+  await page.addInitScript((lastCheckedAt) => {
+    localStorage.setItem(
+      'calorie-tracker:app-preferences',
+      JSON.stringify({ datasetUpdateStrategy: 'notify', theme: 'dark' })
+    );
+    localStorage.setItem(
+      'calorie-tracker:food-database-update-status',
+      JSON.stringify({ lastCheckedAt })
+    );
+  }, previousCheck);
+  await page.route('**/foods.versions.json', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: '2026-08-01T00:00:00.000Z',
+        latestVerified: null,
+        versions: [],
+      }),
+    })
+  );
+  const checkedAt = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('calorie-tracker:food-database-update-status') ?? '{}')
+          .lastCheckedAt
+    );
+  await page.goto('/settings/data-sources');
+  await expect(page.getByRole('radio', { name: 'Notify when available' })).toBeChecked();
+  expect(await checkedAt()).toBe(previousCheck);
+  await page.getByRole('radio', { name: 'Auto update', exact: true }).click();
+  await expect.poll(checkedAt).toBeGreaterThan(previousCheck);
+  const autoCheck = await checkedAt();
+  await page.getByRole('radio', { name: 'Manual update', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Manual update', exact: true })).toBeChecked();
+  expect(await checkedAt()).toBe(autoCheck);
+  await page.getByRole('radio', { name: 'Auto update', exact: true }).click();
+  await expect.poll(checkedAt).toBeGreaterThan(autoCheck);
+  const secondAutoCheck = await checkedAt();
+  await page.getByRole('radio', { name: 'Notify when available', exact: true }).click();
+  await expect.poll(checkedAt).toBeGreaterThan(secondAutoCheck);
+});

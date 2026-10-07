@@ -234,7 +234,10 @@ describe('dataset update strategies', () => {
     const storage = { read: jest.fn(), write: jest.fn() };
     const seed = { installedVersionId: jest.fn(), fetchIndex: jest.fn() };
     const service = new FoodDatabaseUpdateService(source, storage, Date.now, seed);
-    await expect(service.check('manual')).resolves.toEqual({ updates: [], skipped: true });
+    await expect(service.check('manual', { bypassDebounce: true })).resolves.toEqual({
+      updates: [],
+      skipped: true,
+    });
     expect(storage.read).not.toHaveBeenCalled();
     expect(source.fetchManifest).not.toHaveBeenCalled();
     expect(seed.fetchIndex).not.toHaveBeenCalled();
@@ -272,6 +275,87 @@ describe('dataset update strategies', () => {
     await service.check('auto');
     expect(source.install).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['notify', 'manual'] as const)(
+    'switching from %s to auto bypasses a recent check and applies updates',
+    async (previousStrategy) => {
+      const storage = memoryStorage(JSON.stringify({ lastCheckedAt: 500 }));
+      const source = {
+        getInstalledDatabases: () => [installed],
+        fetchManifest: jest.fn(async () => ({ databases: [available()] })),
+        install: jest.fn(async () => installed),
+      };
+      const service = new FoodDatabaseUpdateService(source, storage, () => 1000);
+      await service.check(previousStrategy);
+      expect(source.fetchManifest).not.toHaveBeenCalled();
+      await expect(service.check('auto', { bypassDebounce: true })).resolves.toEqual({
+        skipped: false,
+        updates: [],
+      });
+      expect(source.fetchManifest).toHaveBeenCalledWith({ forceRefresh: true });
+      expect(source.install).toHaveBeenCalledWith(available());
+      expect(JSON.parse(storage.value!).lastCheckedAt).toBe(1000);
+      await expect(service.check('auto')).resolves.toEqual({ skipped: true, updates: [] });
+      expect(source.install).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([true, false])(
+    'notify still honors snooze/dismiss after a strategy change (snoozed=%s)',
+    async (snoozed) => {
+      const storage = memoryStorage(
+        JSON.stringify({
+          lastCheckedAt: 500,
+          snoozedUntil: snoozed ? 2000 : null,
+          dismissedUpdates: ['off-us:2026-08'],
+        })
+      );
+      const source = {
+        getInstalledDatabases: () => [installed],
+        fetchManifest: jest.fn(async () => ({ databases: [available()] })),
+        install: jest.fn(),
+      };
+      const service = new FoodDatabaseUpdateService(source, storage, () => 1000);
+      await expect(service.check('notify', { bypassDebounce: true })).resolves.toEqual({
+        skipped: snoozed,
+        updates: [],
+      });
+      expect(source.fetchManifest).toHaveBeenCalledTimes(snoozed ? 0 : 1);
+      expect(source.install).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([false, true])(
+    'runs a strategy change after an in-flight check (failed=%s)',
+    async (failed) => {
+      let complete!: (value: { databases: BrandedFoodDatabaseManifestItem[] }) => void;
+      let fail!: (error: Error) => void;
+      const pending = new Promise<{ databases: BrandedFoodDatabaseManifestItem[] }>(
+        (resolve, reject) => {
+          complete = resolve;
+          fail = reject;
+        }
+      );
+      const source = {
+        getInstalledDatabases: () => [installed],
+        fetchManifest: jest
+          .fn()
+          .mockReturnValueOnce(pending)
+          .mockResolvedValue({ databases: [available()] }),
+        install: jest.fn(async () => installed),
+      };
+      const service = new FoodDatabaseUpdateService(source, memoryStorage(), () => 1000);
+      const notify = service.check('notify').catch(() => undefined);
+      const auto = service.check('auto', { bypassDebounce: true });
+      expect(source.install).not.toHaveBeenCalled();
+      if (failed) fail(new Error('offline'));
+      else complete({ databases: [available()] });
+      await notify;
+      await expect(auto).resolves.toEqual({ skipped: false, updates: [] });
+      expect(source.fetchManifest).toHaveBeenCalledTimes(2);
+      expect(source.install).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('leaves failed auto installs eligible for retry and does not report completion', async () => {
     const source = {
