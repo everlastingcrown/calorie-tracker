@@ -18,6 +18,8 @@ const CALORIE_PERMISSIONS = [
 // record provenance so inactive sources remain selectable.
 const DATA_ORIGIN_LOOKBACK_DAYS = 365;
 const DATA_ORIGIN_PAGE_SIZE = 1000;
+const MAX_RECORD_PAGES = 100;
+const RECORD_READ_TIMEOUT_MS = 15_000;
 
 type HealthConnectModule = typeof import('react-native-health-connect');
 type HealthConnectRecordType = 'ActiveCaloriesBurned' | 'TotalCaloriesBurned';
@@ -227,20 +229,66 @@ function healthConnectCaloriesError(
   );
 }
 
+// Both discovery and daily import must exhaust pagination or fail without using
+// partial data. Bound native calls too, including a provider that never resolves.
+async function forEachCaloriePage(
+  readRecords: HealthConnectModule['readRecords'],
+  recordType: HealthConnectRecordType,
+  timeRangeFilter: HealthConnectTimeRangeFilter,
+  dataOrigin: HealthCaloriesOptions['dataOrigin'],
+  pageSize: number,
+  onPage: (records: CalorieRecord[]) => void
+): Promise<void> {
+  const deadline = Date.now() + RECORD_READ_TIMEOUT_MS;
+  let pageToken: string | undefined;
+  const seenTokens = new Set<string>();
+
+  for (let page = 0; page < MAX_RECORD_PAGES; page += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) throw healthConnectCaloriesError('read', dataOrigin);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let result: { records: CalorieRecord[]; pageToken?: string };
+    try {
+      result = await Promise.race([
+        readRecords(recordType, {
+          timeRangeFilter,
+          pageSize,
+          ...(dataOrigin ? { dataOriginFilter: [dataOrigin] } : {}),
+          ...(pageToken ? { pageToken } : {}),
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(healthConnectCaloriesError('read', dataOrigin)),
+            remainingMs
+          );
+        }),
+      ]);
+    } catch {
+      throw healthConnectCaloriesError('read', dataOrigin);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+    if (Date.now() >= deadline) throw healthConnectCaloriesError('read', dataOrigin);
+    onPage(result.records);
+    pageToken = result.pageToken;
+    if (!pageToken) return;
+    if (seenTokens.has(pageToken)) throw healthConnectCaloriesError('read', dataOrigin);
+    seenTokens.add(pageToken);
+  }
+  throw healthConnectCaloriesError('read', dataOrigin);
+}
+
 async function readCalorieRecords(
   readRecords: HealthConnectModule['readRecords'],
   recordType: HealthConnectRecordType,
   timeRangeFilter: HealthConnectTimeRangeFilter,
   dataOrigin: HealthCaloriesOptions['dataOrigin']
 ): Promise<{ records: CalorieRecord[] }> {
-  try {
-    return await readRecords(recordType, {
-      timeRangeFilter,
-      pageSize: 500,
-    });
-  } catch {
-    throw healthConnectCaloriesError('read', dataOrigin);
-  }
+  const records: CalorieRecord[] = [];
+  await forEachCaloriePage(readRecords, recordType, timeRangeFilter, dataOrigin, 500, (page) => {
+    records.push(...page);
+  });
+  return { records };
 }
 
 async function readCalorieDataOrigins(
@@ -249,23 +297,14 @@ async function readCalorieDataOrigins(
   timeRangeFilter: HealthConnectTimeRangeFilter
 ): Promise<string[]> {
   const origins = new Set<string>();
-  let pageToken: string | undefined;
-
-  do {
-    let result: { records: CalorieRecord[]; pageToken?: string };
-    try {
-      result = await readRecords(recordType, {
-        timeRangeFilter,
-        pageSize: DATA_ORIGIN_PAGE_SIZE,
-        ...(pageToken ? { pageToken } : {}),
-      });
-    } catch {
-      throw healthConnectCaloriesError('read', null);
-    }
-    originsFromRecords(result.records).forEach((origin) => origins.add(origin));
-    pageToken = result.pageToken;
-  } while (pageToken);
-
+  await forEachCaloriePage(
+    readRecords,
+    recordType,
+    timeRangeFilter,
+    null,
+    DATA_ORIGIN_PAGE_SIZE,
+    (records) => originsFromRecords(records).forEach((origin) => origins.add(origin))
+  );
   return Array.from(origins);
 }
 
@@ -367,7 +406,8 @@ export class GoogleHealthService implements IHealthService {
 
     if (
       options.dataOrigin &&
-      !originsFromRecords(activeRecords.records, totalRecords.records).includes(options.dataOrigin)
+      !filterRecordsByOrigins([...activeRecords.records, ...totalRecords.records], dataOriginFilter)
+        .length
     ) {
       return [];
     }
@@ -400,6 +440,26 @@ export class GoogleHealthService implements IHealthService {
       ? selectNonOverlappingRecords(filteredTotalRecords)
       : { totalCalories: 0, selectedRecords: [] };
     const recordTotalCalories = selectedTotals.totalCalories;
+    if (dataOriginFilter && recordTotalCalories !== 0) {
+      const fullAggregate = await aggregateCalories(
+        aggregateRecord,
+        { recordType: 'TotalCaloriesBurned', timeRangeFilter },
+        options.dataOrigin
+      );
+      const providerTotal = totalAggregate.ENERGY_TOTAL?.inKilocalories ?? 0;
+      const fullProviderTotal = fullAggregate.ENERGY_TOTAL?.inKilocalories ?? 0;
+      // Keep the existing latest-overlapping-record policy, but make a material
+      // disagreement visible instead of silently overriding provider totals.
+      const disagrees = (value: number) =>
+        Math.abs(recordTotalCalories - value) > Math.max(1, Math.abs(value) * 0.05);
+      if (disagrees(providerTotal) || disagrees(fullProviderTotal)) {
+        console.warn('Health Connect calorie totals differ from selected records', {
+          selectedRecordCalories: recordTotalCalories,
+          sourceAggregateCalories: providerTotal,
+          fullAggregateCalories: fullProviderTotal,
+        });
+      }
+    }
     const totalCalories =
       recordTotalCalories !== 0
         ? recordTotalCalories
