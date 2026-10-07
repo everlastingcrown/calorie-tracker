@@ -155,9 +155,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!onboardingCompleted || !disclaimerAccepted) return;
-    const check = () => {
+    const check = (bypassDebounce = false) => {
       void foodDatabaseUpdateService
-        .check(usePreferencesStore.getState().preferences.datasetUpdateStrategy)
+        .check(usePreferencesStore.getState().preferences.datasetUpdateStrategy, { bypassDebounce })
         .then((result) => {
           if (!result.skipped) {
             const updates = claimDatasetUpdates(result.updates);
@@ -170,7 +170,15 @@ export default function RootLayout() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') check();
     });
-    return () => subscription.remove();
+    const unsubscribe = usePreferencesStore.subscribe((state, previous) => {
+      if (state.preferences.datasetUpdateStrategy !== previous.preferences.datasetUpdateStrategy) {
+        check(true);
+      }
+    });
+    return () => {
+      subscription.remove();
+      unsubscribe();
+    };
   }, [disclaimerAccepted, foodDatabaseUpdateService, onboardingCompleted]);
 
   useEffect(

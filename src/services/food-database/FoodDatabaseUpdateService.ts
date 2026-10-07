@@ -148,23 +148,34 @@ export class FoodDatabaseUpdateService {
   }
 
   check(
-    strategy: DatasetUpdateStrategy = 'notify'
+    strategy: DatasetUpdateStrategy = 'notify',
+    options: { bypassDebounce?: boolean } = {}
   ): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
     if (strategy === 'manual') return Promise.resolve({ updates: [], skipped: true });
-    if (this.checkInFlight) return this.checkInFlight;
-    this.checkInFlight = this.performCheck(strategy).finally(() => {
-      this.checkInFlight = null;
-    });
+    if (this.checkInFlight) {
+      // A strategy change must run under the new strategy after the current check finishes.
+      if (options.bypassDebounce) {
+        return this.checkInFlight.catch(() => undefined).then(() => this.check(strategy, options));
+      }
+      return this.checkInFlight;
+    }
+    this.checkInFlight = this.performCheck(strategy, options.bypassDebounce ?? false).finally(
+      () => {
+        this.checkInFlight = null;
+      }
+    );
     return this.checkInFlight;
   }
 
   private async performCheck(
-    strategy: DatasetUpdateStrategy
+    strategy: DatasetUpdateStrategy,
+    bypassDebounce: boolean
   ): Promise<{ updates: FoodDatabaseUpdate[]; skipped: boolean }> {
     const status = readStatus(await this.storage.read().catch(() => null));
     const now = this.now();
     if (
-      (status.lastCheckedAt !== null &&
+      (!bypassDebounce &&
+        status.lastCheckedAt !== null &&
         now - status.lastCheckedAt < FOOD_DATABASE_UPDATE_CHECK_INTERVAL_MS) ||
       (strategy === 'notify' && status.snoozedUntil !== null && now < status.snoozedUntil)
     ) {

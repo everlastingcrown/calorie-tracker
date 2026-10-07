@@ -159,7 +159,12 @@ or dataset deletion is needed. Installed releases, check timestamps, and prompt
 dismissals remain device-local.
 
 Automatic updates currently run on the next foreground check, at most once per
-day after a successful check. They reuse the verified seed installer and validated
+day after a successful check. Changing the strategy triggers an immediate check
+that bypasses the previous 24-hour check debounce, including when a check is
+already running (the new check follows it). Notify still respects snoozes and
+dismissed versions; manual still performs no check. This override is transient
+and does not change the portable preference or device-local status format.
+They reuse the verified seed installer and validated
 branded installer; only installed branded countries are updated. Manual mode
 performs no background checks; Data Sources retains explicit refresh and install.
 The bundled offline seed remains available without a network download.
