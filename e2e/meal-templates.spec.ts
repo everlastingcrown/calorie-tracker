@@ -70,6 +70,8 @@ test.describe('Meal templates', () => {
     await dialog.getByRole('button', { name: 'Save meal' }).click();
     await expect(dialog.getByText('Saved Meals', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Updated Breakfast', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('listitem')).toHaveCount(1);
+    await expect(dialog.getByRole('listitem')).toHaveAccessibleName('Saved Meal Toast');
     await expect(dialog.getByRole('button', { name: 'Edit Updated Breakfast' })).toBeVisible();
 
     await dialog.getByText('Close', { exact: true }).click();
@@ -262,6 +264,18 @@ test.describe('Meal templates', () => {
     await page.getByRole('textbox', { name: /^search foods$/i }).fill('New Branded Cracker');
     await page.getByRole('button', { name: /add new branded cracker/i }).click();
     await page.getByRole('button', { name: /save meal/i }).click();
+
+    const items = page.getByRole('dialog').getByRole('listitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toHaveAccessibleName(
+      'Biscuit, savoury, from white wheat flour, flaky cracker style'
+    );
+    await expect(items.nth(1)).toHaveAccessibleName('New Branded Cracker');
+    const firstRow = await items.nth(0).boundingBox();
+    const secondRow = await items.nth(1).boundingBox();
+    expect(firstRow).not.toBeNull();
+    expect(secondRow).not.toBeNull();
+    expect(secondRow!.y).toBeGreaterThanOrEqual(firstRow!.y + firstRow!.height);
 
     await expect(page.getByText('1335 kcal')).toBeVisible();
     await page.getByRole('button', { name: /edit cracker pair/i }).click();

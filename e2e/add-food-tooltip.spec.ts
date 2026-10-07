@@ -52,7 +52,7 @@ test('shows hold progress while pressing and reveals extra actions on a hold', a
   if (!indicatorBox) throw new Error('Hold indicator was not measurable');
   expect(indicatorBox.x + indicatorBox.width).toBeLessThan(box.x - 12);
   await page.waitForTimeout(450);
-  await expect(page.getByRole('button', { name: /^quick$/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^quick add calories$/i })).toBeVisible();
   await page.mouse.up();
   await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
 });
@@ -70,5 +70,5 @@ test('releasing before the hold threshold keeps the tap action', async ({ page }
 
   await expect(page.getByTestId('add-food-hold-indicator')).toHaveCount(0);
   await expect(page.getByText('Food Library')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^quick$/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^quick add calories$/i })).toHaveCount(0);
 });

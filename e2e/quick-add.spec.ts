@@ -28,7 +28,7 @@ test.describe('Quick Add Calories', () => {
   test('single add button exposes quick-add through the radial menu', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /add food to diary/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^quick$/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^quick add calories$/i })).toHaveCount(0);
 
     const addButton = page.getByRole('button', { name: /add food to diary/i });
     const addBox = await addButton.boundingBox();
@@ -37,7 +37,7 @@ test.describe('Quick Add Calories', () => {
     await page.mouse.move(addBox.x + addBox.width / 2, addBox.y + addBox.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(450);
-    await expect(page.getByRole('button', { name: /^quick$/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^quick add calories$/i })).toBeVisible();
     await page.mouse.up();
     await expect(quickAddModal(page)).not.toBeVisible();
   });
@@ -71,15 +71,16 @@ test.describe('Quick Add Calories', () => {
       await page.waitForTimeout(450);
 
       const actions = [
-        ['add-radial-quick-add', 'Quick'],
-        ['add-radial-quick-add-meal', 'Recent'],
-        ['add-radial-templates', 'Meals'],
-        ['add-radial-scan', 'Scan'],
-        ['add-radial-exercise', 'Exercise'],
+        ['add-radial-quick-add', 'Quick', 'Quick add calories'],
+        ['add-radial-quick-add-meal', 'Recent', 'Recent meals'],
+        ['add-radial-templates', 'Meals', 'Saved meals'],
+        ['add-radial-scan', 'Scan', 'Scan product barcode'],
+        ['add-radial-exercise', 'Exercise', 'Add exercise burn'],
       ] as const;
       const boxes = [];
-      for (const [testId, label] of actions) {
+      for (const [testId, label, accessibilityLabel] of actions) {
         const action = page.getByTestId(testId);
+        await expect(action).toHaveAccessibleName(accessibilityLabel);
         const labelText = action.getByText(label, { exact: true });
         await expect(labelText).toBeVisible();
         const box = await action.boundingBox();
