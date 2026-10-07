@@ -6,9 +6,9 @@ const en = {
   templates: 'Meals',
   scan: 'Scan',
   exercise: 'Exercise',
-  quickAddAccessibility: 'Quick',
-  quickAddMealAccessibility: 'Recent',
-  templatesAccessibility: 'Meals',
+  quickAddAccessibility: 'Quick add calories',
+  quickAddMealAccessibility: 'Recent meals',
+  templatesAccessibility: 'Saved meals',
   scanAccessibility: 'Scan product barcode',
   exerciseAccessibility: 'Add exercise burn',
 };

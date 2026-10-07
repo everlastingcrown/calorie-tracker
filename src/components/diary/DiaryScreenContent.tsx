@@ -5350,10 +5350,25 @@ export function DiaryScreenContent() {
                             {formatEnergy(combo.totalCalories, units)}
                           </Text>
                         </View>
-                        <FoodNameText
-                          name={combo.items.map((i) => i.food.name).join(', ')}
-                          className="text-sm text-gray-500 dark:text-gray-400 mb-3"
-                        />
+                        <View accessibilityRole="list" className="mb-3">
+                          {combo.items.map((item) => (
+                            <View
+                              key={item.id}
+                              accessible
+                              role="listitem"
+                              accessibilityLabel={item.food.name}
+                              className="flex-row items-start mt-1"
+                            >
+                              <Text accessible={false} className="text-sm text-gray-400 mr-2">
+                                •
+                              </Text>
+                              <FoodNameText
+                                name={item.food.name}
+                                className="flex-1 text-sm text-gray-500 dark:text-gray-400"
+                              />
+                            </View>
+                          ))}
+                        </View>
                         <View className="flex-row">
                           <TouchableOpacity
                             onPress={() =>
