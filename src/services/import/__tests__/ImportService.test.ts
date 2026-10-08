@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Target } from '@/types';
 import { BurnRepository } from '@/db/repositories/BurnRepository';
-import { ImportService, MissingFoodSourcesError } from '../ImportService';
+import { ImportService, MissingFoodSourcesError, MergeImportError } from '../ImportService';
 
 const mockDb = {
   execSync: jest.fn(),
@@ -816,7 +816,7 @@ describe('ImportService', () => {
   });
 
   describe('importData — merge mode', () => {
-    it('does not clear tables and does not use a transaction', () => {
+    it('does not clear tables and wraps the merge in a transaction', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
       service.importData(raw, 'merge');
 
@@ -825,7 +825,7 @@ describe('ImportService', () => {
           typeof call[0] === 'string' && (call[0] as string).startsWith('DELETE FROM')
       );
       expect(deleteCalls).toHaveLength(0);
-      expect(mockDb.withTransactionSync).not.toHaveBeenCalled();
+      expect(mockDb.withTransactionSync).toHaveBeenCalledTimes(1);
     });
 
     it('skips records that throw on insert (duplicate IDs)', () => {
@@ -838,7 +838,62 @@ describe('ImportService', () => {
       const raw = service.parse(JSON.stringify(validV2Backup));
       const result = service.importData(raw, 'merge');
       expect(result.foodsImported).toBe(0);
-      // diary entries depend on food — they may also fail, but import continues
+      expect(result.duplicateIdsSkipped).toBe(1);
+      expect(result.diaryEntriesImported).toBe(1);
+    });
+  });
+
+  describe('merge failure details', () => {
+    it.each([
+      ['foods', 'food', 'disk full'],
+      ['diary_entries', 'diary entry', 'attempt to write a readonly database'],
+      ['meal_combo_items', 'saved meal item', 'FOREIGN KEY constraint failed'],
+      ['burn_entries', 'burn entry', 'disk I/O error'],
+      ['targets', 'calorie target', 'UNIQUE constraint failed: targets.effective_from'],
+      ['user_profiles', 'user profile', 'write failed'],
+      ['app_preferences', 'app preference', 'write failed'],
+      ['meal_combos', 'saved meal', 'write failed'],
+    ])('surfaces %s failures with context', (table, entity, reason) => {
+      (mockDb.runSync as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes(`INSERT INTO ${table}`)) throw new Error(reason);
+      });
+      try {
+        service.importData(validV2Backup, 'merge');
+        throw new Error('Expected merge to fail');
+      } catch (error) {
+        expect(error).toBeInstanceOf(MergeImportError);
+        expect((error as Error).message).toContain(`Could not merge ${entity}`);
+        expect((error as Error).message).toContain(reason);
+        expect((error as Error).message).toContain('No changes were saved');
+      }
+    });
+
+    it.each([
+      'foods',
+      'diary_entries',
+      'burn_entries',
+      'targets',
+      'meal_combos',
+      'meal_combo_items',
+    ])('skips only primary-key conflicts for %s, including native error prefixes', (table) => {
+      (mockDb.runSync as jest.Mock).mockImplementation((sql: string) => {
+        if (sql.includes(`INSERT INTO ${table}`)) {
+          throw new Error(`Call to function failed: UNIQUE constraint failed: ${table}.id`);
+        }
+      });
+      expect(service.importData(validV2Backup, 'merge').duplicateIdsSkipped).toBe(1);
+    });
+
+    it('does not suppress an ID constraint from another table or a composite unique constraint', () => {
+      for (const reason of [
+        'UNIQUE constraint failed: unrelated.id',
+        'UNIQUE constraint failed: foods.id, foods.name',
+      ]) {
+        (mockDb.runSync as jest.Mock).mockImplementation(() => {
+          throw new Error(reason);
+        });
+        expect(() => service.importData(validV2Backup, 'merge')).toThrow(reason);
+      }
     });
   });
 

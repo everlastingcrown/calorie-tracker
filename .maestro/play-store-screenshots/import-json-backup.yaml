@@ -19,7 +19,7 @@ appId: com.github.everlastingcrown.calorietracker
     timeout: 10000
 - tapOn: '${IMPORT_ACTION}'
 - extendedWaitUntil:
-    visible: 'Import complete'
+    visible: '(Import|Merge) complete'
     timeout: 15000
 - tapOn: 'OK'
 - assertNotVisible: 'Import failed'
