@@ -24,6 +24,32 @@ test.describe('Calorie targets', () => {
       await expect(page.getByTestId('macro-calories-info')).toHaveCount(0);
     });
 
+    test(`exposes bodyweight help accessibly in ${theme.toLowerCase()} theme`, async ({ page }) => {
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: `Use ${theme} theme`, exact: true }).click();
+      await page.goto('/settings/goals');
+      await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+      const info = page.getByRole('button', { name: 'About bodyweight macro approach' });
+      const copy = page.getByTestId('bodyweight-macro-info');
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+      const bounds = await info.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      await info.focus();
+      await page.keyboard.press('Enter');
+      await expect(info).toHaveAttribute('aria-expanded', 'true');
+      await expect(copy).toHaveAttribute('aria-live', 'polite');
+      await expect(copy).toContainText('source of truth');
+      await info.click();
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+      await expect(copy).toHaveCount(0);
+      await info.click();
+      await page.getByRole('button', { name: 'Use Percentage macro approach' }).click();
+      await expect(copy).toHaveCount(0);
+      await page.getByRole('button', { name: 'Macro approach dropdown' }).click();
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+    });
+
     test(`loads calculator and bodyweight lock assets in ${theme.toLowerCase()} theme`, async ({
       page,
     }, testInfo) => {

@@ -69,6 +69,31 @@ describe.each(['ios', 'android'] as const)('calculator icon assets on %s', (plat
     expect(view.queryByTestId('macro-calories-info')).toBeNull();
   });
 
+  it('exposes bodyweight help state and clears it when switching approach', () => {
+    const view = render(<Editor color="#111827" onOpen={jest.fn()} />);
+    fireEvent.press(view.getByRole('button', { name: 'Macro approach dropdown' }));
+    const button = view.getByRole('button', { name: 'About bodyweight macro approach' });
+    expect(button.props.accessibilityState).toEqual({ expanded: false });
+    expect(button).toHaveStyle({ minWidth: 44, minHeight: 44 });
+    expect(view.queryByTestId('bodyweight-macro-info')).toBeNull();
+
+    fireEvent.press(button);
+    expect(button.props.accessibilityState).toEqual({ expanded: true });
+    expect(view.getByTestId('bodyweight-macro-info').props.accessibilityLiveRegion).toBe('polite');
+    expect(view.getByTestId('bodyweight-macro-info')).toHaveTextContent(/source of truth/);
+
+    fireEvent.press(button);
+    expect(button.props.accessibilityState).toEqual({ expanded: false });
+    expect(view.queryByTestId('bodyweight-macro-info')).toBeNull();
+
+    fireEvent.press(button);
+    fireEvent.press(view.getByRole('button', { name: 'Use Percentage macro approach' }));
+    expect(view.queryByTestId('bodyweight-macro-info')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Macro approach dropdown' }));
+    const reopenedButton = view.getByRole('button', { name: 'About bodyweight macro approach' });
+    expect(reopenedButton.props.accessibilityState).toEqual({ expanded: false });
+  });
+
   it('renders bundled lock assets and preserves each lock toggle', () => {
     const view = render(<Editor color="#111827" onOpen={jest.fn()} />);
     fireEvent.press(view.getByRole('button', { name: 'Macro approach dropdown' }));
