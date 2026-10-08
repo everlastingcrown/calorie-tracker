@@ -14,6 +14,7 @@ const DOCUMENTED_FEATURES = [
   'nutrition-summary',
   'history-trends',
   'health-connect',
+  'health-sync-refresh',
   'cloud-sync',
   'json-backup',
   'backup-food-review',
@@ -96,6 +97,7 @@ describe('HelpScreen', () => {
 
     expect(routesByFeature.get('calorie-targets')).toBe('/settings/goals');
     expect(routesByFeature.get('health-connect')).toBe('/settings/integrations');
+    expect(routesByFeature.get('health-sync-refresh')).toBe('/settings/health-sync-help');
     expect(routesByFeature.get('cloud-sync')).toBe('/settings/sync');
     expect(routesByFeature.get('json-backup')).toBe('/settings/sync');
     expect(routesByFeature.get('display-preferences')).toBe('/settings/display');

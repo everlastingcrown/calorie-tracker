@@ -1924,6 +1924,16 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
                   </Text>
                 </View>
               </Pressable>
+              <Pressable
+                onPress={() => openSettings('/settings/health-sync-help')}
+                accessibilityRole="link"
+                accessibilityLabel="Read the health sync guide"
+                className="self-start py-3 mt-1"
+              >
+                <Text className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 underline">
+                  Read the health sync guide →
+                </Text>
+              </Pressable>
             </View>
           </>
         )}

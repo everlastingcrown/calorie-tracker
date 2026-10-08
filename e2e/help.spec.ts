@@ -32,6 +32,7 @@ const helpCoverage = [
     category: 'Sync & data',
     features: [
       'Apple Health and Health Connect',
+      'Health sync frequency and refresh',
       'Cloud sync',
       'Manual backup and restore',
       'Review backup foods',
@@ -52,6 +53,55 @@ const helpCoverage = [
 ];
 
 test.describe('In-app help', () => {
+  test('opens the health refresh guide from integrations and help in both themes', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    for (const theme of ['light', 'dark']) {
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: new RegExp(`use ${theme} theme`, 'i') }).click();
+      await page.getByRole('button', { name: /back to settings/i }).click();
+      await page.getByRole('button', { name: 'Open Integrations settings' }).click();
+      await expect(page.getByRole('button', { name: 'Sync health data now' })).toBeVisible();
+      await page.getByRole('link', { name: 'Read the health sync guide' }).click();
+      const guide = page.getByTestId('health-sync-help-screen');
+      await expect(guide).toHaveCSS(
+        'background-color',
+        theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)'
+      );
+      for (const text of [
+        'Follow the calories',
+        'When calories refresh',
+        'Google Fit, Garmin, and other source apps',
+        'What Sync Now refreshes',
+        'Why a recent sync can show old data',
+        'Refresh Health Connect: start at the source',
+        'Find where the update stopped',
+        'If calorie totals differ',
+      ]) {
+        await expect(guide.getByText(text, { exact: true })).toBeVisible();
+      }
+      await expect(guide.getByText(/every 10 minutes/)).toBeVisible();
+      await expect(guide.getByText(/previous 29 days/)).toBeVisible();
+      await expect(guide.getByText(/complete the watch sync/)).toBeVisible();
+      await expect(guide.getByText(/not steps or weight/)).toBeVisible();
+      await page.getByRole('button', { name: 'Back to previous screen' }).click();
+      await expect(page).toHaveURL(/\/settings\/integrations$/);
+      await page.getByRole('button', { name: /back to settings/i }).click();
+    }
+    await page.getByRole('button', { name: 'Open Help & guides settings' }).click();
+    await page.getByRole('link', { name: 'Jump to Sync & data', exact: true }).click();
+    await page.getByRole('link', { name: 'Read the health sync guide' }).click();
+    await expect(page.getByTestId('health-sync-help-screen')).toBeVisible();
+    await page.getByRole('link', { name: 'Open health integrations' }).click();
+    await expect(page.getByRole('button', { name: 'Sync health data now' })).toBeVisible();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await expect(page.getByTestId('health-sync-help-screen')).toBeVisible();
+  });
   test('opens the offline backup foods guide before restore in both themes', async ({ page }) => {
     await page.goto('/');
     await page

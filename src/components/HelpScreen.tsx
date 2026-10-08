@@ -12,6 +12,7 @@ export type HelpRoute =
   | '/settings/sync'
   | '/settings/integrations'
   | '/settings/about'
+  | '/settings/health-sync-help'
   | '/settings/backup-foods-help'
   | '/settings/data-sources';
 
@@ -149,6 +150,13 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         description:
           'On iOS, connect Apple Health; on supported Android devices, connect Health Connect. Choose one upstream source—or all sources—for calorie burn. Sync runs automatically and can be started manually.',
         action: { label: 'Open sync settings', route: '/settings/integrations' },
+      },
+      {
+        feature: 'health-sync-refresh',
+        title: 'Health sync frequency and refresh',
+        description:
+          'Learn when calories refresh, why recently synced data can still be old, and how to refresh Garmin or Google Fit data through Health Connect.',
+        action: { label: 'Read the health sync guide', route: '/settings/health-sync-help' },
       },
       {
         feature: 'cloud-sync',

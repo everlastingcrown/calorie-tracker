@@ -1,0 +1,30 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- tapOn: 'Back to settings'
+- tapOn: 'Open Integrations settings'
+- scrollUntilVisible:
+    element: 'Read the health sync guide'
+    direction: DOWN
+- tapOn: 'Read the health sync guide'
+- assertVisible: 'Health sync frequency and refresh'
+- assertVisible: 'Follow the calories'
+- scrollUntilVisible:
+    element: 'Refresh Health Connect: start at the source'
+    direction: DOWN
+- assertVisible: 'Refresh Health Connect: start at the source'
+- scrollUntilVisible:
+    element: 'Back to previous screen'
+    direction: UP
+- tapOn: 'Back to previous screen'
+- tapOn: 'Back to settings'
+- tapOn: 'Open Help & guides settings'
+- tapOn: 'Jump to Sync & data'
+- scrollUntilVisible:
+    element: 'Read the health sync guide'
+    direction: DOWN
+- tapOn: 'Read the health sync guide'
+- assertVisible: 'Health sync frequency and refresh'
