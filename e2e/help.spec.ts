@@ -34,6 +34,7 @@ const helpCoverage = [
       'Apple Health and Health Connect',
       'Cloud sync',
       'Manual backup and restore',
+      'Review backup foods',
       'History CSV export',
     ],
   },
@@ -51,6 +52,50 @@ const helpCoverage = [
 ];
 
 test.describe('In-app help', () => {
+  test('opens the offline backup foods guide before restore in both themes', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    for (const theme of ['light', 'dark']) {
+      await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+      await page.getByRole('button', { name: new RegExp(`use ${theme} theme`, 'i') }).click();
+      await page.getByRole('button', { name: /back to settings/i }).click();
+      await page.getByRole('button', { name: 'Open Sync & backup settings' }).click();
+      await page.getByRole('link', { name: 'Read the backup foods guide' }).click();
+      const guide = page.getByTestId('backup-foods-help-screen');
+      await expect(guide).toHaveCSS(
+        'background-color',
+        theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)'
+      );
+      for (const title of [
+        'Review backup foods',
+        'Before restoring',
+        'Abort restore',
+        'Skip affected foods',
+        'Use installed nutrition',
+        'Keep a separate backup',
+      ]) {
+        await expect(guide.getByText(title, { exact: true })).toBeVisible();
+      }
+      await expect(guide.getByText(/Saved meals remain, but may be empty/)).toBeVisible();
+      await expect(guide.getByText(/only prevents silent substitution/)).toBeVisible();
+      await page.getByRole('button', { name: 'Back to previous screen' }).click();
+      await expect(page).toHaveURL(/\/settings\/sync$/);
+      await page.getByRole('button', { name: /back to settings/i }).click();
+    }
+    await page.getByRole('button', { name: 'Open Help & guides settings' }).click();
+    await page.getByRole('link', { name: 'Jump to Sync & data', exact: true }).click();
+    await page.getByRole('link', { name: 'Read the backup foods guide' }).click();
+    await expect(page.getByTestId('backup-foods-help-screen')).toBeVisible();
+    await page.getByRole('link', { name: 'Manage food databases' }).click();
+    await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await page.getByRole('button', { name: /back to settings/i }).click();
+    await expect(page.getByTestId('backup-foods-help-screen')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to previous screen' }).click();
+    await expect(page).toHaveURL(/\/settings\/help$/);
+  });
   test('organises every documented feature into jump-linked sections', async ({ page }) => {
     await page.goto('/');
     await page

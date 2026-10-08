@@ -1,0 +1,27 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- tapOn: 'Back to settings'
+- tapOn: 'Open Sync & backup settings'
+- tapOn: 'Read the backup foods guide'
+- assertVisible: 'Review backup foods'
+- scrollUntilVisible:
+    element: 'Abort restore'
+    direction: DOWN
+- scrollUntilVisible:
+    element: 'Skip affected foods'
+    direction: DOWN
+- scrollUntilVisible:
+    element: 'Use installed nutrition'
+    direction: DOWN
+- scrollUntilVisible:
+    element: 'Keep a separate backup'
+    direction: DOWN
+- scrollUntilVisible:
+    element: 'Manage food databases'
+    direction: DOWN
+- tapOn: 'Manage food databases'
+- assertVisible: 'Branded food databases'
