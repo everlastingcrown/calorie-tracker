@@ -252,7 +252,10 @@ export function MacroTargetEditor({
                       onPress={() => setShowBodyweightInfo((shown) => !shown)}
                       accessibilityRole="button"
                       accessibilityLabel="About bodyweight macro approach"
-                      className="px-3 py-2"
+                      accessibilityState={{ expanded: showBodyweightInfo }}
+                      aria-expanded={showBodyweightInfo}
+                      className="items-center justify-center px-3 py-2"
+                      style={{ minWidth: 44, minHeight: 44 }}
                     >
                       <Text className="text-emerald-700 dark:text-emerald-300">ⓘ</Text>
                     </Pressable>
@@ -265,6 +268,7 @@ export function MacroTargetEditor({
         {showBodyweightInfo ? (
           <Text
             className="mt-2 text-xs text-gray-600 dark:text-gray-300"
+            accessibilityLiveRegion="polite"
             testID="bodyweight-macro-info"
           >
             Macros start from your bodyweight and selected profile. Activity level and weight gain
