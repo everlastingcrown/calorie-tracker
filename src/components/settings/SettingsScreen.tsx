@@ -1444,6 +1444,16 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
             ) : null}
             {/* prettier-ignore */}
             <SyncBackupSection sectionTitleStyle={sectionTitleStyle}>
+        <Pressable
+          onPress={() => openSettings('/settings/backup-foods-help')}
+          accessibilityRole="link"
+          accessibilityLabel="Read the backup foods guide"
+          className="self-start py-3 mb-2"
+        >
+          <Text className="text-sm text-emerald-700 dark:text-emerald-300 underline">
+            Before restoring: read the backup foods guide
+          </Text>
+        </Pressable>
         <FileBackupSection
           cardStyle={cardStyle}
           cardTitleStyle={cardTitleStyle}

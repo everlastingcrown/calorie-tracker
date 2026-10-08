@@ -12,6 +12,7 @@ export type HelpRoute =
   | '/settings/sync'
   | '/settings/integrations'
   | '/settings/about'
+  | '/settings/backup-foods-help'
   | '/settings/data-sources';
 
 interface HelpScreenProps {
@@ -162,6 +163,13 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         description:
           'Export a portable JSON backup before changing devices or clearing app data. Import can merge records or replace local data.',
         action: { label: 'Open data settings', route: '/settings/sync' },
+      },
+      {
+        feature: 'backup-food-review',
+        title: 'Review backup foods',
+        description:
+          'Before restoring, learn why some foods need review and how each choice affects your diary, saved meals, and favourites.',
+        action: { label: 'Read the backup foods guide', route: '/settings/backup-foods-help' },
       },
       {
         feature: 'csv-export',

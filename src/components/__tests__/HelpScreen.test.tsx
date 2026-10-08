@@ -16,6 +16,7 @@ const DOCUMENTED_FEATURES = [
   'health-connect',
   'cloud-sync',
   'json-backup',
+  'backup-food-review',
   'csv-export',
   'display-preferences',
   'diary-flags',
