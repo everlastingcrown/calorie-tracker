@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { DatabaseOperationError } from '@/db/errors';
 import { FoodRepository } from '@/db/repositories/FoodRepository';
 import { DiaryRepository } from '@/db/repositories/DiaryRepository';
 import { TargetsRepository } from '@/db/repositories/TargetsRepository';
@@ -35,6 +36,7 @@ export type FoodRestorePolicy = 'abort' | 'skip' | 'use_installed';
 export type FoodReferenceReview = (sources: MissingFoodSource[]) => Promise<FoodRestorePolicy>;
 
 export interface ImportResult {
+  duplicateIdsSkipped?: number;
   foodsImported: number;
   diaryEntriesImported: number;
   burnEntriesImported: number;
@@ -43,6 +45,22 @@ export interface ImportResult {
   userProfileImported: number;
   mealCombosImported: number;
   mealComboItemsImported: number;
+}
+
+/** Merge errors escape the transaction; successful counts are never returned after rollback. */
+export class MergeImportError extends Error {
+  constructor(
+    readonly entity: string,
+    readonly entityId: string,
+    readonly cause: unknown
+  ) {
+    const original = cause instanceof DatabaseOperationError ? cause.cause : cause;
+    const reason = original instanceof Error ? original.message : String(original);
+    super(
+      `Could not merge ${entity} (${entityId}): ${reason}. No changes were saved. Fix the problem and import the same backup again.`
+    );
+    this.name = 'MergeImportError';
+  }
 }
 
 export interface RawExport {
@@ -875,7 +893,13 @@ export class ImportService {
     };
 
     const insertAll = (skipDuplicates: boolean) => {
-      const insert = (operation: () => void, onSuccess: () => void) => {
+      const insert = (
+        entity: string,
+        entityId: string,
+        duplicateTable: string | null,
+        operation: () => void,
+        onSuccess: () => void
+      ) => {
         if (!skipDuplicates) {
           operation();
           onSuccess();
@@ -884,30 +908,53 @@ export class ImportService {
         try {
           operation();
           onSuccess();
-        } catch {
-          // Merge mode is best-effort because an existing record ID is expected.
+        } catch (error) {
+          const original = error instanceof DatabaseOperationError ? error.cause : error;
+          const message = original instanceof Error ? original.message : String(original);
+          // Match only this insert's primary-key conflict, never other UNIQUE constraints,
+          // foreign keys, or a constraint raised by a trigger on another table.
+          if (
+            duplicateTable &&
+            new RegExp(`\\bUNIQUE constraint failed: ${duplicateTable}\\.id\\s*$`).test(message)
+          ) {
+            result.duplicateIdsSkipped = (result.duplicateIdsSkipped ?? 0) + 1;
+            return;
+          }
+          throw new MergeImportError(entity, entityId, error);
         }
       };
       for (const food of foods) {
         insert(
+          'food',
+          food.id,
+          'foods',
           () => this.foodRepo.create(food),
           () => result.foodsImported++
         );
       }
       for (const entry of diaryEntries) {
         insert(
+          'diary entry',
+          entry.id,
+          'diary_entries',
           () => this.diaryRepo.create(entry),
           () => result.diaryEntriesImported++
         );
       }
       for (const entry of burnEntries) {
         insert(
+          'burn entry',
+          entry.id,
+          'burn_entries',
           () => this.burnRepo.create(entry),
           () => result.burnEntriesImported++
         );
       }
       for (const tombstone of deletedHealthBurnEntries) {
         insert(
+          'deleted health burn entry',
+          tombstone.id,
+          null,
           () => {
             this.burnRepo.delete(tombstone.id);
             this.burnRepo.markHealthEntryDeleted(tombstone.id, tombstone.deletedAt);
@@ -917,22 +964,38 @@ export class ImportService {
       }
       for (const target of targets) {
         insert(
+          'calorie target',
+          target.id,
+          'targets',
           () => this.targetsRepo.save(target),
           () => result.targetsImported++
         );
       }
       if (userProfile) {
-        this.profileRepo.save(userProfile);
-        result.userProfileImported = 1;
+        insert(
+          'user profile',
+          userProfile.id,
+          null,
+          () => this.profileRepo.save(userProfile),
+          () => {
+            result.userProfileImported = 1;
+          }
+        );
       }
       for (const combo of mealCombos) {
         insert(
+          'saved meal',
+          combo.id,
+          'meal_combos',
           () => this.comboRepo.create(combo),
           () => result.mealCombosImported++
         );
       }
       for (const item of mealComboItems) {
         insert(
+          'saved meal item',
+          item.id,
+          'meal_combo_items',
           () => this.comboRepo.addItem(item),
           () => result.mealComboItemsImported++
         );
@@ -940,11 +1003,18 @@ export class ImportService {
       if (appPreferences) {
         const updatedAt = new Date().toISOString();
         for (const [key, value] of Object.entries(appPreferences)) {
-          this.db.runSync(
-            `INSERT INTO app_preferences (key, value, updated_at)
+          insert(
+            'app preference',
+            key,
+            null,
+            () =>
+              this.db.runSync(
+                `INSERT INTO app_preferences (key, value, updated_at)
              VALUES (?, ?, ?)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-            [key, value, updatedAt]
+                [key, value, updatedAt]
+              ),
+            () => {}
           );
         }
       }
@@ -960,7 +1030,7 @@ export class ImportService {
         insertAll(false);
       });
     } else {
-      insertAll(true);
+      this.db.withTransactionSync(() => insertAll(true));
     }
 
     return result;

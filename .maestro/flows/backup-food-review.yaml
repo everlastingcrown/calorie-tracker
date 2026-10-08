@@ -11,3 +11,4 @@ tags:
 - assertVisible: 'Skip affected foods'
 - tapOn: 'Abort restore'
 - assertNotVisible: 'Import complete'
+- assertNotVisible: 'Merge complete'
