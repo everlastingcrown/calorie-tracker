@@ -1,4 +1,5 @@
 import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
 
 import {
@@ -80,6 +81,7 @@ describe('DataSourcesScreen', () => {
   it('routes every external source link through the install leave guard callback', () => {
     const onOpenLink = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions,
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -134,6 +136,7 @@ describe('DataSourcesScreen', () => {
   it('shows the selected strategy and forwards each dataset choice', () => {
     const onDatasetUpdateStrategyChange = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [],
       databaseError: null,
@@ -168,6 +171,7 @@ describe('DataSourcesScreen', () => {
 
   it('renders attribution, available branded databases, and links', async () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions,
       availableDatabases: [
         {
@@ -281,6 +285,7 @@ describe('DataSourcesScreen', () => {
     const onRefreshDatabases = jest.fn();
     const onRefreshSeedVersions = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [],
       databaseError: null,
@@ -326,6 +331,7 @@ describe('DataSourcesScreen', () => {
       },
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [],
       databaseError: null,
@@ -355,6 +361,7 @@ describe('DataSourcesScreen', () => {
 
   it('clearly refuses a seed schema this app cannot load', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [],
       databaseError: null,
@@ -419,6 +426,7 @@ describe('DataSourcesScreen', () => {
       false
     );
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [],
       databaseError: null,
@@ -470,6 +478,7 @@ describe('DataSourcesScreen', () => {
     };
     const onShowSeedVersionsChange = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: false,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -578,6 +587,7 @@ describe('DataSourcesScreen', () => {
     expect(onShowAllChange).toHaveBeenCalledWith(true);
 
     const filteredScreen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       ...baseProps,
       seedVersionFilter: '2.0.1',
     });
@@ -613,6 +623,7 @@ describe('DataSourcesScreen', () => {
 
   it('shows only the suggested country database by default when the user country matches', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -640,6 +651,7 @@ describe('DataSourcesScreen', () => {
 
   it('shows all databases with the suggested country first when the toggle is enabled', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -680,6 +692,7 @@ describe('DataSourcesScreen', () => {
       version: '2026-05',
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [...brandedDatabases, olderVersion],
       databaseError: null,
@@ -714,6 +727,7 @@ describe('DataSourcesScreen', () => {
 
   it('shows all branded databases as before when no user country is set', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -747,6 +761,7 @@ describe('DataSourcesScreen', () => {
       source: 'Open Food Facts',
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [database],
       databaseError: null,
@@ -772,6 +787,7 @@ describe('DataSourcesScreen', () => {
   it('renders download progress for the active branded database', async () => {
     const onCancelInstall = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [
         {
@@ -826,6 +842,7 @@ describe('DataSourcesScreen', () => {
   it('keeps cancellation enabled while the atomic install commit finishes', () => {
     const onCancelInstall = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
       databaseError: null,
@@ -851,6 +868,7 @@ describe('DataSourcesScreen', () => {
 
   it('shows immediate feedback while cancellation cleanup is in flight', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
       databaseError: null,
@@ -873,6 +891,7 @@ describe('DataSourcesScreen', () => {
 
   it('shows only determinate progress while download bytes have a total', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
       databaseError: null,
@@ -897,6 +916,7 @@ describe('DataSourcesScreen', () => {
 
   it('advances to an equal stage boundary and announces indeterminate work', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [brandedDatabases[0]],
       databaseError: null,
@@ -924,6 +944,7 @@ describe('DataSourcesScreen', () => {
   it('renders each install failure beside its dataset with a local retry action', () => {
     const onInstallDatabase = jest.fn();
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -963,6 +984,7 @@ describe('DataSourcesScreen', () => {
   it('keeps a failed alternate version visible when the country is collapsed', () => {
     const alternateVersion = { ...brandedDatabases[0], version: '2026-05' };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [brandedDatabases[0], alternateVersion],
       databaseError: null,
@@ -988,6 +1010,7 @@ describe('DataSourcesScreen', () => {
 
   it('renders record progress with a compact completed-download step', async () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [
         {
@@ -1037,6 +1060,7 @@ describe('DataSourcesScreen', () => {
 
   it('renders increasing saved-food progress when the release has no declared total', () => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [{ ...brandedDatabases[0], foodCount: undefined }],
       databaseError: null,
@@ -1081,6 +1105,7 @@ describe('DataSourcesScreen', () => {
       updatedAt: '2026-06-10T00:00:00.000Z',
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -1116,6 +1141,7 @@ describe('DataSourcesScreen', () => {
       updatedAt: '2026-06-10T00:00:00.000Z',
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -1149,6 +1175,7 @@ describe('DataSourcesScreen', () => {
     ['error', 'Could not remove database.'],
   ] as const)('shows the database removal %s state', (type, message) => {
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: brandedDatabases,
       databaseError: null,
@@ -1191,6 +1218,7 @@ describe('DataSourcesScreen', () => {
       updatedAt: installedDatabase.updatedAt,
     };
     const screen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       attributions: [],
       availableDatabases: [current, older],
       databaseError: null,
@@ -1287,6 +1315,7 @@ describe('DataSourcesScreen', () => {
     expect(onShowAllChange).toHaveBeenCalledWith('off-us', true);
 
     const filteredScreen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       ...baseProps,
       brandedDatabaseVersionFilters: { 'off-us': '1,001' },
     });
@@ -1295,6 +1324,7 @@ describe('DataSourcesScreen', () => {
     expect(filteredText).not.toContain('Version release-7');
 
     const oldestFirstScreen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       ...baseProps,
       brandedDatabaseVersionSorts: { 'off-us': 'oldest' },
     });
@@ -1307,6 +1337,7 @@ describe('DataSourcesScreen', () => {
     );
 
     const showAllScreen = DataSourcesScreenContent({
+      showTechnicalDetails: true,
       ...baseProps,
       showAllBrandedDatabaseVersionIds: ['off-us'],
     });
@@ -1434,3 +1465,53 @@ function expandDatabaseVersionList(node: unknown): unknown {
   if (!React.isValidElement(node) || node.type !== DatabaseVersionList) return node;
   return DatabaseVersionList(node.props as never);
 }
+
+it('hides technical metadata by default and lets users reveal and hide it', () => {
+  const version = {
+    versionId: '2.0.0+20260719T091437Z',
+    semver: '2.0.0',
+    compatibility: 'compatible' as const,
+    runAt: '2026-07-19T09:14:37.000Z',
+    verified: true,
+    releaseTag: 'food-seed-v2.0.0-20260719T091437Z',
+    compression: { codec: 'gzip', mediaType: 'application/gzip', fileExtension: '.gz' },
+    assets: { generic: '', brandedTemplate: '', manifest: '', sha256: '' },
+  };
+  function Screen() {
+    const [show, setShow] = React.useState(false);
+    return (
+      <DataSourcesScreenContent
+        attributions={[]}
+        availableDatabases={[
+          { ...brandedDatabases[0], version: version.versionId, updatedAt: version.runAt },
+        ]}
+        databaseError={null}
+        installedDatabases={[]}
+        installingDatabaseId={null}
+        installProgress={null}
+        loadingDatabases={false}
+        seedVersions={[version]}
+        selectedSeedVersionId={version.versionId}
+        showSeedVersions
+        showTechnicalDetails={show}
+        onShowTechnicalDetailsChange={setShow}
+        onCancelInstall={jest.fn()}
+        onInstallDatabase={jest.fn()}
+        onRemoveDatabase={jest.fn()}
+        onRetryDatabases={jest.fn()}
+      />
+    );
+  }
+  const screen = render(<Screen />);
+  expect(screen.queryAllByText(version.versionId)).toHaveLength(0);
+  expect(screen.queryByText('Backward-compatible schema')).toBeNull();
+  expect(screen.getAllByText('Version 2.0.0').length).toBeGreaterThan(0);
+  expect(screen.queryByLabelText(`Use food seed ${version.versionId}`)).toBeNull();
+  fireEvent.press(screen.getByText('Show technical details'));
+  expect(screen.getAllByText(version.versionId).length).toBeGreaterThan(0);
+  expect(screen.getByText('Backward-compatible schema')).toBeTruthy();
+  expect(screen.getByText(`Version ${version.versionId}`)).toBeTruthy();
+  fireEvent.press(screen.getByText('Hide technical details'));
+  expect(screen.queryAllByText(version.versionId)).toHaveLength(0);
+  expect(screen.queryByText('Backward-compatible schema')).toBeNull();
+});

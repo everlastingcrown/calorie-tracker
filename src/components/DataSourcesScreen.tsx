@@ -42,6 +42,7 @@ import {
 import { refreshStoresAfterDatasetCommit } from '@/stores/refreshAfterDatasetCommit';
 import { usePreferencesStore, type DatasetUpdateStrategy } from '@/stores/preferencesStore';
 import type { InstalledFoodDatabase } from '@/types';
+import { foodDatabaseVersionLabel } from '@/utils/foodDatabaseVersionLabel';
 import {
   formatInstallProgressDetail,
   formatInstallProgressLabel,
@@ -91,6 +92,8 @@ interface DataSourcesScreenContentProps {
   showAllBrandedDatabaseVersionIds?: string[];
   showAllDatabases?: boolean;
   showSeedVersions?: boolean;
+  showTechnicalDetails?: boolean;
+  onShowTechnicalDetailsChange?: (show: boolean) => void;
   userCountryCode?: string | null;
   onBack?: () => void;
   onOpenLink?: (url: string) => void;
@@ -156,7 +159,6 @@ function SmoothProgressFill({ percent }: { percent: number }) {
 
 const seedRunAtFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
-  timeStyle: 'short',
 });
 
 const databaseReleaseDateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -199,7 +201,7 @@ function confirmBrandedDatabaseDowngrade(
   selected: BrandedFoodDatabaseManifestItem,
   installed: InstalledFoodDatabase
 ): Promise<boolean> {
-  const message = `Version ${selected.version} is older than installed version ${installed.version}. Your diary, custom foods, and settings will be kept. Continue?`;
+  const message = `Version ${foodDatabaseVersionLabel(selected.version)}${selected.updatedAt ? ` (${formatManifestUpdatedAt(selected.updatedAt)})` : ''} is older than installed version ${foodDatabaseVersionLabel(installed.version)} (${formatManifestUpdatedAt(installed.updatedAt)}). Your diary, custom foods, and settings will be kept. Continue?`;
   if (typeof globalThis.confirm === 'function') {
     return Promise.resolve(globalThis.confirm(message));
   }
@@ -272,7 +274,6 @@ function formatManifestUpdatedAt(updatedAt: string | null | undefined): string |
   if (!Number.isFinite(parsed)) return null;
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
-    timeStyle: 'short',
   }).format(parsed);
 }
 
@@ -360,6 +361,8 @@ export function DataSourcesScreenContent({
   showAllBrandedDatabaseVersionIds = [],
   showAllDatabases = false,
   showSeedVersions = false,
+  showTechnicalDetails = false,
+  onShowTechnicalDetailsChange,
   userCountryCode,
   onBack,
   onCancelInstall,
@@ -390,6 +393,8 @@ export function DataSourcesScreenContent({
   const labelColor = isDark ? '#d1d5db' : '#4b5563';
   const mutedColor = isDark ? '#9ca3af' : '#6b7280';
   const databaseMutationInFlight = installingDatabaseId !== null || removingDatabaseId !== null;
+  const versionLabel = (version: string) =>
+    showTechnicalDetails ? version : foodDatabaseVersionLabel(version);
   const activeSeedVersion = seedVersions.find(
     (version) => version.versionId === selectedSeedVersionId
   );
@@ -504,6 +509,18 @@ export function DataSourcesScreenContent({
           Food search and bundled foods use these source databases and licenses.
         </Text>
 
+        <Pressable
+          onPress={() => onShowTechnicalDetailsChange?.(!showTechnicalDetails)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showTechnicalDetails }}
+          className="rounded-xl border px-3 py-3 mb-4"
+          style={cardStyle}
+        >
+          <Text className="text-sm font-semibold" style={{ color: titleColor }}>
+            {showTechnicalDetails ? 'Hide technical details' : 'Show technical details'}
+          </Text>
+        </Pressable>
+
         <View className="rounded-2xl px-4 py-4 mb-4 border" style={cardStyle}>
           <View className="flex-row items-start justify-between mb-1">
             <Text className="text-base font-semibold flex-1 pr-3" style={{ color: titleColor }}>
@@ -537,7 +554,7 @@ export function DataSourcesScreenContent({
                 borderColor: isDark ? '#047857' : '#a7f3d0',
                 backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
               }}
-              accessibilityLabel={`Active food seed version ${activeSeedVersion.versionId}`}
+              accessibilityLabel={`Active food seed version ${versionLabel(activeSeedVersion.versionId)}`}
             >
               <Text
                 className="text-xs font-semibold uppercase"
@@ -548,14 +565,11 @@ export function DataSourcesScreenContent({
               <Text className="text-xl font-bold mt-1" style={{ color: titleColor }}>
                 {activeSeedVersion.semver}
               </Text>
-              <Text
-                className="text-xs mt-1"
-                style={{ color: labelColor }}
-                numberOfLines={2}
-                ellipsizeMode="middle"
-              >
-                {activeSeedVersion.versionId}
-              </Text>
+              {showTechnicalDetails ? (
+                <Text className="text-xs mt-1" style={{ color: labelColor }} selectable>
+                  {activeSeedVersion.versionId}
+                </Text>
+              ) : null}
               <Text className="text-xs mt-1" style={{ color: labelColor }}>
                 Last updated {formatSeedRunAt(activeSeedVersion.runAt)}
               </Text>
@@ -588,7 +602,7 @@ export function DataSourcesScreenContent({
                 borderColor: isDark ? '#1d4ed8' : '#bfdbfe',
                 backgroundColor: isDark ? '#172554' : '#eff6ff',
               }}
-              accessibilityLabel={`Verified food seed update available ${latestVerifiedSeedVersion.versionId}`}
+              accessibilityLabel={`Verified food seed update available ${versionLabel(latestVerifiedSeedVersion.versionId)}`}
             >
               <Text
                 className="text-sm font-semibold"
@@ -643,14 +657,11 @@ export function DataSourcesScreenContent({
                       <Text className="text-sm font-semibold" style={{ color: titleColor }}>
                         Version {version.semver}
                       </Text>
-                      <Text
-                        className="text-xs mt-1"
-                        style={{ color: mutedColor }}
-                        numberOfLines={2}
-                        ellipsizeMode="middle"
-                      >
-                        {version.versionId}
-                      </Text>
+                      {showTechnicalDetails ? (
+                        <Text className="text-xs mt-1" style={{ color: mutedColor }} selectable>
+                          {version.versionId}
+                        </Text>
+                      ) : null}
                     </View>
                     <View className="items-end">
                       <Text
@@ -668,13 +679,15 @@ export function DataSourcesScreenContent({
                     </View>
                   </View>
                   <Text className="text-xs mt-1" style={{ color: mutedColor }}>
-                    Run {formatSeedRunAt(version.runAt)}
+                    Last updated {formatSeedRunAt(version.runAt)}
                   </Text>
-                  <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
-                    {version.compatibility === 'non-backward-compatible'
-                      ? 'Breaking schema release'
-                      : 'Backward-compatible schema'}
-                  </Text>
+                  {showTechnicalDetails ? (
+                    <Text className="text-xs mt-1 mb-2" style={{ color: mutedColor }}>
+                      {version.compatibility === 'non-backward-compatible'
+                        ? 'Breaking schema release'
+                        : 'Backward-compatible schema'}
+                    </Text>
+                  ) : null}
                   {version.changelog?.length ? (
                     <View className="mb-2">
                       {version.changelog.map((change) => (
@@ -693,7 +706,7 @@ export function DataSourcesScreenContent({
                       backgroundColor: selected ? '#059669' : 'transparent',
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Use food seed ${version.versionId}`}
+                    accessibilityLabel={`Use food seed ${versionLabel(version.versionId)}${showTechnicalDetails ? '' : `, updated ${formatSeedRunAt(version.runAt)}`}`}
                     accessibilityState={{
                       disabled: selected || !selectable || installingSeedVersionId !== null,
                       selected,
@@ -849,7 +862,7 @@ export function DataSourcesScreenContent({
                           borderColor: isDark ? '#047857' : '#a7f3d0',
                           backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
                         }}
-                        accessibilityLabel={`Active ${group.countryName} branded food database version ${installed.version}`}
+                        accessibilityLabel={`Active ${group.countryName} branded food database version ${versionLabel(installed.version)}`}
                       >
                         <Text
                           className="text-xs font-semibold uppercase"
@@ -858,7 +871,7 @@ export function DataSourcesScreenContent({
                           Active version
                         </Text>
                         <Text className="text-lg font-bold mt-1" style={{ color: titleColor }}>
-                          {installed.version}
+                          {versionLabel(installed.version)}
                         </Text>
                         <Text className="text-xs mt-1 mb-3" style={{ color: labelColor }}>
                           {installed.foodCount.toLocaleString()} foods
@@ -867,7 +880,8 @@ export function DataSourcesScreenContent({
                           Last updated {formatManifestUpdatedAt(installed.updatedAt)}
                         </Text>
                         <Text className="text-xs mt-1" style={{ color: labelColor }}>
-                          Available version {latestAvailable?.version ?? installed.version}
+                          Available version{' '}
+                          {versionLabel(latestAvailable?.version ?? installed.version)}
                         </Text>
                         <Text
                           className="text-xs font-semibold mt-2"
@@ -956,7 +970,7 @@ export function DataSourcesScreenContent({
                             style={{ borderColor: cardStyle.borderColor }}
                           >
                             <Text className="text-sm font-semibold" style={{ color: titleColor }}>
-                              Version {database.version}
+                              Version {versionLabel(database.version)}
                             </Text>
                             <Text
                               className="text-xs mt-1 mb-2"
@@ -1068,7 +1082,7 @@ export function DataSourcesScreenContent({
                                 backgroundColor: isInstalling ? '#d1d5db' : '#059669',
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${database.version}`}
+                              accessibilityLabel={`${installed ? 'Use' : 'Download'} ${group.countryName} branded food database version ${versionLabel(database.version)}${!showTechnicalDetails && database.updatedAt ? `, updated ${formatManifestUpdatedAt(database.updatedAt)}` : ''}`}
                               accessibilityState={{
                                 disabled: isInstalling || databaseMutationInFlight,
                               }}
@@ -1085,14 +1099,15 @@ export function DataSourcesScreenContent({
                                   backgroundColor: isDark ? '#450a0a' : '#fef2f2',
                                 }}
                                 accessibilityLiveRegion="assertive"
-                                accessibilityLabel={`${group.countryName} branded food database version ${database.version} install failed: ${installError}`}
+                                accessibilityLabel={`${group.countryName} branded food database version ${versionLabel(database.version)} install failed: ${installError}`}
                                 testID={`install-error-${database.id}-${database.version}`}
                               >
                                 <Text
                                   className="text-sm font-semibold"
                                   style={{ color: '#dc2626' }}
                                 >
-                                  {group.countryName} version {database.version} failed to install
+                                  {group.countryName} version {versionLabel(database.version)}{' '}
+                                  failed to install
                                 </Text>
                                 <Text className="text-sm mt-1 mb-2" style={{ color: '#dc2626' }}>
                                   {installError}
@@ -1103,7 +1118,7 @@ export function DataSourcesScreenContent({
                                   className="rounded-xl px-3 py-2 self-start border"
                                   style={{ borderColor: '#dc2626' }}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Retry ${group.countryName} branded food database version ${database.version} install`}
+                                  accessibilityLabel={`Retry ${group.countryName} branded food database version ${versionLabel(database.version)} install`}
                                   accessibilityState={{ disabled: databaseMutationInFlight }}
                                 >
                                   <Text
@@ -1272,6 +1287,7 @@ export function DataSourcesScreen({
     activeInstall?.progress?.stage ?? installProgress?.stage
   );
   const [showAllDatabases, setShowAllDatabases] = useState(false);
+  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   const [showSeedVersions, setShowSeedVersions] = useState(
     updateDatabaseIds.includes(BUNDLED_FOOD_SEED_DATABASE_ID)
   );
@@ -1538,6 +1554,8 @@ export function DataSourcesScreen({
       brandedDatabaseVersionSorts={brandedDatabaseVersionSorts}
       showAllBrandedDatabaseVersionIds={showAllBrandedDatabaseVersionIds}
       showAllDatabases={showAllDatabases}
+      showTechnicalDetails={showTechnicalDetails}
+      onShowTechnicalDetailsChange={setShowTechnicalDetails}
       showSeedVersions={showSeedVersions}
       userCountryCode={userCountryCode}
       onBack={onBack}
