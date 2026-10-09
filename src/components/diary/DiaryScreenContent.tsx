@@ -1,5 +1,6 @@
 import { parseMacroInput } from '@/utils/foodNutritionValidation';
 import { CustomFoodManager } from './CustomFoodManager';
+import { useWidgetDiaryAction } from './useWidgetDiaryAction';
 import { HealthDaySyncButton } from './HealthDaySyncButton';
 import { FoodLogMealFields } from './FoodLogMealFields';
 import { FoodLogFields } from './FoodLogFields';
@@ -445,7 +446,6 @@ export function DiaryScreenContent() {
     label: '',
     mealType: 'snack',
   });
-  const handledWidgetAction = useRef<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
   const [deletedDiaryEntryUndo, setDeletedDiaryEntryUndo] = useState<DeletedDiaryEntryUndo | null>(
     null
@@ -1565,16 +1565,9 @@ export function DiaryScreenContent() {
     }
   }
 
-  useEffect(() => {
-    const action = params.widgetAction;
-    if (!action) {
-      handledWidgetAction.current = null;
-      return;
-    }
-    if (handledWidgetAction.current === action) return;
-
-    handledWidgetAction.current = action;
-    const openWidgetAction = setTimeout(() => {
+  useWidgetDiaryAction(
+    params.widgetAction,
+    (action) => {
       if (action === 'scan') {
         setLibraryFoodMealType(mealTypeForTime(new Date(), mealTypeTimeBuckets));
         void openBarcodeScanner();
@@ -1583,19 +1576,9 @@ export function DiaryScreenContent() {
       } else if (action === 'quick-add') {
         openQuickAddModal();
       }
-
-      router.setParams({ widgetAction: undefined });
-    }, 0);
-
-    return () => clearTimeout(openWidgetAction);
-  }, [
-    mealTypeTimeBuckets,
-    openBarcodeScanner,
-    openFoodSearchModal,
-    openQuickAddModal,
-    params.widgetAction,
-    router,
-  ]);
+    },
+    () => router.setParams({ widgetAction: undefined })
+  );
 
   function showBarcodeLookupResult(food: Food, barcode: string) {
     setLibraryFoodQuery(barcode);
