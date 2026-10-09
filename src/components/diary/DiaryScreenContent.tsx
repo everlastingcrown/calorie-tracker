@@ -2942,7 +2942,17 @@ export function DiaryScreenContent() {
             </TouchableOpacity>
             {!savedMealsCollapsed && (
               <>
-                <View className="flex-row justify-end mb-1.5 px-1">
+                <View className="flex-row items-center justify-end gap-4 mb-1.5 px-1">
+                  {enrichedCombos.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => openMealCombosModal('list')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Manage saved meals"
+                    >
+                      <Text className="text-xs text-emerald-500 font-medium">Manage</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     onPress={() => openMealCombosModal('edit')}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2990,13 +3000,6 @@ export function DiaryScreenContent() {
                         </TouchableOpacity>
                       ))}
                     </ScrollView>
-                    <TouchableOpacity
-                      onPress={() => openMealCombosModal('list')}
-                      className="mt-2"
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text className="text-xs text-gray-400 text-center">Manage saved meals</Text>
-                    </TouchableOpacity>
                   </>
                 )}
               </>

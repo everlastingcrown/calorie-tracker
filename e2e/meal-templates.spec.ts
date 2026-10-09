@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openTemplatesFromRadial } from './helpers/diaryActions';
 
 test.describe('Meal templates', () => {
-  test('returns to saved meals after cancelling or saving an edit', async ({ page }) => {
+  test('groups saved meal actions and returns to the manager after editing', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'calorie-tracker:app-preferences',
@@ -55,9 +55,41 @@ test.describe('Meal templates', () => {
       );
     });
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await openTemplatesFromRadial(page);
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: 'Use Light theme' }).click();
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await page.getByRole('button', { name: 'Expand Saved Meals' }).click();
+    const section = page.getByTestId('quick-add-saved-meals-category');
+    const manage = section.getByRole('button', { name: 'Manage saved meals' });
+    const create = section.getByRole('button', { name: 'Create saved meal' });
+    await expect(manage).toHaveText('Manage');
+    const manageBox = await manage.boundingBox();
+    const createBox = await create.boundingBox();
+    expect(manageBox).not.toBeNull();
+    expect(createBox).not.toBeNull();
+    expect(manageBox!.y).toBe(createBox!.y);
+    expect(createBox!.x - (manageBox!.x + manageBox!.width)).toBeCloseTo(16, 0);
+    await manage.click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Saved Meals', { exact: true })).toBeVisible();
+    await dialog.getByText('Close', { exact: true }).click();
+
+    await page
+      .getByRole('tab', { name: /settings/i })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await page.getByRole('button', { name: 'Use Dark theme' }).click();
+    await page.getByRole('button', { name: 'Back to settings' }).click();
+    await page.getByRole('tab', { name: /diary/i }).first().click();
+    await manage.click();
     await dialog.getByRole('button', { name: 'Edit Saved Breakfast' }).click();
     await dialog.getByRole('textbox', { name: 'Meal name input' }).fill('Discarded Name');
     await dialog.getByText('Cancel', { exact: true }).click();
@@ -75,8 +107,7 @@ test.describe('Meal templates', () => {
     await expect(dialog.getByRole('button', { name: 'Edit Updated Breakfast' })).toBeVisible();
 
     await dialog.getByText('Close', { exact: true }).click();
-    await page.getByRole('button', { name: 'Expand Saved Meals' }).click();
-    await page.getByRole('button', { name: 'Create saved meal' }).click();
+    await create.click();
     await expect(dialog.getByText('New Meal', { exact: true })).toBeVisible();
     await dialog.getByText('Cancel', { exact: true }).click();
     await expect(dialog).toHaveCount(0);
