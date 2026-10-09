@@ -203,6 +203,11 @@ test.describe('Data sources attribution', () => {
       await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
       await browseSeedVersions.click();
       await expect(page.getByRole('button', { name: 'Hide seed versions' })).toBeVisible();
+      await expect(page.getByText(latestVersionId, { exact: true })).toHaveCount(0);
+      await expect(page.getByText(olderVersionId, { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
+      await expect(page.getByText('Version 2.1.0', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Show technical details' }).click();
       const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
       const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
       if (strategy !== 'auto') {
@@ -229,6 +234,7 @@ test.describe('Data sources attribution', () => {
         .click();
       await page.getByRole('button', { name: 'Open Display & food settings' }).click();
       await page.getByRole('button', { name: /open data sources/i }).click();
+      await page.getByRole('button', { name: 'Show technical details' }).click();
       await page.getByRole('button', { name: 'Browse seed versions' }).click();
       await olderButton.click();
       await expect(olderButton).toContainText('Selected');
@@ -245,6 +251,7 @@ test.describe('Data sources attribution', () => {
         .toBe(olderVersionId);
 
       await page.reload();
+      await page.getByRole('button', { name: 'Show technical details' }).click();
       await page.getByRole('button', { name: 'Browse seed versions' }).click();
       await expect(
         page.getByRole('button', { name: `Use food seed ${olderVersionId}` })
@@ -451,6 +458,22 @@ test.describe('Data sources attribution', () => {
     await page.getByRole('button', { name: /open data sources/i }).click();
 
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
+    await expect(page.getByText(brandedVersion.versionId, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByText(`Version ${brandedVersion.versionId}`, { exact: true })
+    ).toHaveCount(0);
+    await expect(page.getByText('Version 2.0.0', { exact: true }).first()).toBeVisible();
+    const technicalDetails = page.getByRole('button', { name: 'Show technical details' });
+    await expect(technicalDetails).toHaveCSS('background-color', 'rgb(31, 41, 55)');
+    await technicalDetails.click();
+    await expect(
+      page.getByText(`Version ${brandedVersion.versionId}`, { exact: true }).first()
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Hide technical details' }).click();
+    await expect(
+      page.getByText(`Version ${brandedVersion.versionId}`, { exact: true })
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show technical details' }).click();
     const darkSeedDisclosure = page.getByRole('button', { name: 'Browse seed versions' });
     await expect(darkSeedDisclosure).toBeVisible();
     await expect(darkSeedDisclosure).toHaveCSS('border-color', 'rgb(55, 65, 81)');
