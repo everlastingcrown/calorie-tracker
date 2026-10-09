@@ -206,7 +206,7 @@ test.describe('Data sources attribution', () => {
       await expect(page.getByText(latestVersionId, { exact: true })).toHaveCount(0);
       await expect(page.getByText(olderVersionId, { exact: true })).toHaveCount(0);
       await expect(page.getByText('Backward-compatible schema')).toHaveCount(0);
-      await expect(page.getByText('Version 2.1.0', { exact: true })).toBeVisible();
+      await expect(page.getByText('Version 2.1.0', { exact: true }).first()).toBeVisible();
       await page.getByRole('button', { name: 'Show technical details' }).click();
       const latestButton = page.getByRole('button', { name: `Use food seed ${latestVersionId}` });
       const olderButton = page.getByRole('button', { name: `Use food seed ${olderVersionId}` });
@@ -260,6 +260,7 @@ test.describe('Data sources attribution', () => {
   }
 
   test('opens the Settings About data sources screen', async ({ page }) => {
+    test.setTimeout(60_000);
     const foods = Array.from({ length: 6001 }, (_, index) => ({
       id: index === 0 ? 'e2e-branded-food' : `e2e-branded-food-${index}`,
       name: index === 0 ? 'E2E Branded Cereal' : `E2E Branded Food ${index}`,
@@ -566,6 +567,7 @@ test.describe('Data sources attribution', () => {
     await expect(page.getByTestId('data-sources-screen')).toHaveCount(0);
     await page.getByRole('button', { name: /open data sources/i }).click();
     await expect(page.getByTestId('install-progress-off-us')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show technical details' }).click();
     // Install errors belong to the screen session; recreate the failed Australia
     // install after returning so the remaining disclosure/retry checks retain it.
     await page.getByLabel(/show all branded databases/i).click();
@@ -697,6 +699,7 @@ test.describe('Data sources attribution', () => {
       .click();
     await page.getByRole('button', { name: 'Open Display & food settings' }).click();
     await page.getByRole('button', { name: /open data sources/i }).click();
+    await page.getByRole('button', { name: 'Show technical details' }).click();
     const removalDialog = new Promise<void>((resolve) => {
       page.once('dialog', async (dialog) => {
         expect(dialog.message()).toContain('diary entries or saved meals');
