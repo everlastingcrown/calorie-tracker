@@ -1,0 +1,43 @@
+appId: com.github.everlastingcrown.calorietracker
+---
+- clearState
+- launchApp
+- tapOn: 'Get started'
+- tapOn: 'Skip for now'
+- tapOn: 'Skip branded database download'
+- tapOn: 'Skip for now'
+- tapOn: 'Accept health disclaimer'
+- tapOn: 'Accept and start tracking'
+- tapOn: 'Close diary tutorial'
+# Exercise the exact widget URI with the app stopped and already running.
+- stopApp
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=scan'
+- runFlow:
+    when:
+      visible: 'While using the app'
+    commands:
+      - tapOn: 'While using the app'
+- assertVisible: 'Scan barcode'
+- back
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=scan'
+- runFlow:
+    when:
+      visible: 'While using the app'
+    commands:
+      - tapOn: 'While using the app'
+- assertVisible: 'Scan barcode'
+- back
+- stopApp
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=add'
+- assertVisible: 'Food Library'
+- back
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=add'
+- assertVisible: 'Food Library'
+- back
+- stopApp
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=quick-add'
+- assertVisible: 'Log calories without a food item'
+- back
+- openLink: 'com.github.everlastingcrown.calorietracker:///?widgetAction=quick-add'
+- assertVisible: 'Log calories without a food item'
+- back
