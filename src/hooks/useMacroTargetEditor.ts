@@ -91,7 +91,7 @@ export function useMacroTargetEditor(
             bodyweightInputsForTarget(initialTarget)
           )
         : initialTarget
-          ? macroInputsForTarget(initialTarget, initialCalories)
+          ? macroInputsForTarget(initialTarget, toKcalInput(initialCalories))
           : macroGramsFromCalories(toKcalInput(initialCalories), 'standard');
   const resolvedInitialCalories = initialCalories;
   const [calories, setCaloriesState] = useState(resolvedInitialCalories);
@@ -309,7 +309,7 @@ export function useMacroTargetEditor(
       target?.macroApproach === 'bodyweight' && target.macroEditorState
         ? target.macroEditorState.chosenGrams
         : target
-          ? macroInputsForTarget(target, value)
+          ? macroInputsForTarget(target, toKcalInput(value))
           : macroGramsFromCalories(toKcalInput(value), 'standard');
     const nextCalories = value;
     setCaloriesState(nextCalories);

@@ -227,8 +227,11 @@ export function profileForTarget(target: Target | null): MacroProfile {
   return 'custom';
 }
 
-export function macroInputsForTarget(target: Target | null, caloriesInput: string): MacroInputs {
-  if (!target) return macroGramsFromCalories(caloriesInput, 'standard');
+export function macroInputsForTarget(
+  target: Target | null,
+  caloriesKcalInput: string
+): MacroInputs {
+  if (!target) return macroGramsFromCalories(caloriesKcalInput, 'standard');
   if (approachForTarget(target) === 'none') return { ...EMPTY_MACROS };
   const profile = profileForTarget(target);
   if (target.proteinG != null || target.carbsG != null || target.fatG != null) {
@@ -245,7 +248,7 @@ export function macroInputsForTarget(target: Target | null, caloriesInput: strin
       fat: target.fatPercent,
     });
   }
-  return macroGramsFromCalories(caloriesInput, profile);
+  return macroGramsFromCalories(caloriesKcalInput, profile);
 }
 
 export function percentageInputsForTarget(target: Target | null): MacroInputs {
