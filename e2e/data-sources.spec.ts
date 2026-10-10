@@ -224,6 +224,16 @@ test.describe('Data sources attribution', () => {
       await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Use food seed unverified' })).toBeDisabled();
       await expect(latestButton).toContainText('Selected');
+      // Clear completion notices before reaching the persistent update notice beneath them.
+      const completion = page.getByTestId('in-app-dataset-banner');
+      while (await completion.isVisible()) await completion.click();
+      if (strategy === 'notify' && enabled) {
+        await page.getByRole('button', { name: 'Show food database update options' }).click();
+        await page
+          .getByRole('button', { name: 'Remind me later about food database updates' })
+          .click();
+        await expect(page.getByTestId('food-database-update-banner')).toHaveCount(0);
+      }
       await page.getByRole('button', { name: 'Back to settings' }).click();
       await page.getByRole('button', { name: 'Back to settings' }).click();
       await page.getByRole('tab', { name: /diary/i }).first().click();

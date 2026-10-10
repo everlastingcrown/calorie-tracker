@@ -84,17 +84,30 @@ for (const enabled of [true, false]) {
         })
     );
 
-    await page.route('https://example.test/update.manifest.json', (route) =>
-      route.fulfill({
+    let releaseManifest!: () => void;
+    const manifestReady = new Promise<void>((resolve) => {
+      releaseManifest = resolve;
+    });
+    await page.route('https://example.test/update.manifest.json', async (route) => {
+      await manifestReady;
+      await route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
           schemaVersion: 1,
           totals: { brandedSeedCountsByCountry: { us: 10 } },
         }),
-      })
-    );
+      });
+    });
 
-    await page.goto('/');
+    await page.goto('/settings/display');
+    const content = page.getByRole('switch', { name: 'In-app notifications', exact: true });
+    await expect(content).toBeVisible();
+    if (enabled) {
+      await page.getByRole('button', { name: /use dark theme/i }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
+    const before = await content.boundingBox();
+    releaseManifest();
     const banner = page.getByTestId('food-database-update-banner');
     if (!enabled) {
       await expect
@@ -110,9 +123,19 @@ for (const enabled of [true, false]) {
       await expect(banner).toHaveCount(0);
       return;
     }
+    await expect(banner).toBeVisible();
+    expect(await content.boundingBox()).toEqual(before);
+    expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(72);
+    await page.getByRole('button', { name: 'Show food database update options' }).click();
+    expect(await content.boundingBox()).toEqual(before);
     await expect(banner).toContainText('United States: 2.0.0+20260601T000000Z');
     await expect(banner).toContainText(versionId);
 
+    await page.getByRole('button', { name: 'Hide food database update options' }).click();
+    expect(await content.boundingBox()).toEqual(before);
+    // Controls outside the overlay remain reachable.
+    await page.getByRole('button', { name: /use light theme/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.getByRole('button', { name: 'View food database updates' }).click();
     await expect(page).toHaveURL(/\/settings\/data-sources\?updates=off-us/);
     await expect(page.getByTestId('data-sources-screen')).toBeVisible();
@@ -121,11 +144,7 @@ for (const enabled of [true, false]) {
     ).toBeVisible({ timeout: 15_000 });
     // Navigate within the app to keep session deduplication alive.
     await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
-    await page
-      .getByRole('tab', { name: /settings/i })
-      .first()
-      .click();
-    await page.getByRole('button', { name: 'Open Display & food settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/display$/);
     const toggle = page.getByRole('switch', { name: 'In-app notifications', exact: true });
     await toggle.click();
     await expect(toggle).not.toBeChecked();
