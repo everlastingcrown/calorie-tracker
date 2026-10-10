@@ -67,19 +67,26 @@ for (const version of [null, '0']) {
   });
 }
 
-test('gates onboarding target save independently of the onboarding health notice', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await page.evaluate(() => {
-    localStorage.removeItem('calorie-tracker:onboarding-completed');
-    localStorage.removeItem('calorie-tracker:calorieTargetCalculatorDisclaimerVersion');
+test.describe('Onboarding target disclaimer', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('gates onboarding target save independently of the onboarding health notice', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/setup$/);
+    await expect(page.getByLabel('Welcome screen')).toBeVisible();
+    await page.getByRole('button', { name: /get started/i }).click();
+    await expect(page.getByLabel('Daily calorie target screen')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('calorie-targets-disclaimer-prompt')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'))).toBeNull();
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem('calorie-tracker:health-disclaimer-accepted-version')
+      )
+    ).toBeNull();
+    await page.getByRole('button', { name: 'Cancel target save' }).click();
+    expect(await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'))).toBeNull();
   });
-  await page.goto('/setup');
-  await page.getByRole('button', { name: /get started/i }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByTestId('calorie-targets-disclaimer-prompt')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'))).toBeNull();
-  await page.getByRole('button', { name: 'Cancel target save' }).click();
-  expect(await page.evaluate(() => localStorage.getItem('calorie-tracker:targets'))).toBeNull();
 });
