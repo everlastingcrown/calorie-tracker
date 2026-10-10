@@ -32,6 +32,54 @@ test.describe('First-run onboarding', () => {
     });
   });
 
+  test('keeps Get started responsive when database initialization finishes during a press', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'calorie-tracker:app-preferences',
+        JSON.stringify({ countryCode: 'US' })
+      );
+    });
+    let finishManifest: (() => void) | undefined;
+    const manifestCanFinish = new Promise<void>((resolve) => {
+      finishManifest = resolve;
+    });
+    let manifestRequested: (() => void) | undefined;
+    const manifestStarted = new Promise<void>((resolve) => {
+      manifestRequested = resolve;
+    });
+    await page.route('**/foods.versions.json', async (route) => {
+      manifestRequested?.();
+      await manifestCanFinish;
+      await route.fulfill({ status: 500, body: 'Manifest unavailable' });
+    });
+    await page.goto('/');
+    await expect(page.getByLabel('Welcome screen')).toBeVisible();
+    await manifestStarted;
+    const start = page.getByRole('button', { name: /get started/i });
+    const button = await start.elementHandle();
+    const bounds = await start.boundingBox();
+    if (!button || !bounds) throw new Error('Welcome button is missing');
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    // Observe the actual setup rerender after the background request, without a sleep.
+    await page.evaluate(() => {
+      const original = document.querySelector('[aria-label="Welcome screen"]')?.firstChild;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[aria-label="Welcome screen"]')?.firstChild !== original) {
+          observer.disconnect();
+          document.documentElement.dataset.setupRerendered = 'true';
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    finishManifest?.();
+    await expect(page.locator('html')).toHaveAttribute('data-setup-rerendered', 'true');
+    await page.mouse.up();
+    await expect(page.getByLabel('Daily calorie target screen')).toBeVisible();
+  });
+
   test('warns before skipping an edited target', async ({ page }) => {
     await reachTarget(page);
     const input = page.getByRole('textbox', { name: /onboarding daily calorie target input/i });

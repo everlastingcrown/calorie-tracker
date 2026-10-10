@@ -91,6 +91,31 @@ export function formatSetupDatabaseSize(sizeBytes?: number | null): string | nul
   return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
 }
 
+function PrimaryButton({
+  label,
+  onPress,
+  accessibilityLabel,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="mt-6 rounded-xl px-4 py-4 items-center"
+      style={{ backgroundColor: disabled ? '#9ca3af' : '#059669' }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+    >
+      <Text className="text-white font-semibold text-base">{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function SetupScreen() {
   const strings = getOnboardingStrings();
   const { isDark } = useResolvedTheme();
@@ -236,29 +261,6 @@ export default function SetupScreen() {
         </Text>
       ) : null}
     </View>
-  );
-
-  const PrimaryButton = ({
-    label,
-    onPress,
-    accessibilityLabel,
-    disabled = false,
-  }: {
-    label: string;
-    onPress: () => void;
-    accessibilityLabel?: string;
-    disabled?: boolean;
-  }) => (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      className="mt-6 rounded-xl px-4 py-4 items-center"
-      style={{ backgroundColor: disabled ? '#9ca3af' : '#059669' }}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-    >
-      <Text className="text-white font-semibold text-base">{label}</Text>
-    </Pressable>
   );
 
   const SkipButton = ({
