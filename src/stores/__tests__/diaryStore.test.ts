@@ -12,7 +12,7 @@ const mockDiaryRepository = {
   update: jest.fn(),
 };
 
-function loadDiaryModules(platform: 'android' | 'web'): {
+function loadDiaryModules(platform: 'android' | 'ios' | 'web'): {
   DiaryRepository: jest.Mock;
   useDiaryStore: typeof import('../diaryStore').useDiaryStore;
 } {
@@ -61,6 +61,26 @@ describe('diaryStore history data', () => {
   beforeEach(() => {
     Object.values(mockDiaryRepository).forEach((mock) => mock.mockReset());
   });
+
+  it.each(['android', 'ios'] as const)(
+    'appends new entries and preserves an edited entry position on %s',
+    (platform) => {
+      const { useDiaryStore } = loadDiaryModules(platform);
+      const first = entry('first');
+      const second = entry('second');
+      const added = { ...entry('added'), createdAt: '2026-04-14T13:00:00.000Z' };
+      useDiaryStore.setState({ selectedDate: first.date, entries: [first, second] });
+
+      useDiaryStore.getState().addEntry(added);
+      expect(useDiaryStore.getState().entries).toEqual([first, second, added]);
+
+      const edited = { ...first, quantityG: 250 };
+      useDiaryStore.getState().updateEntry(edited);
+      expect(useDiaryStore.getState().entries).toEqual([edited, second, added]);
+      expect(mockDiaryRepository.findByDate).not.toHaveBeenCalled();
+      expect(mockDiaryRepository.update).toHaveBeenCalledWith(edited);
+    }
+  );
 
   it('refreshes native history from the repository after diary mutations', () => {
     const { DiaryRepository, useDiaryStore } = loadDiaryModules('android');

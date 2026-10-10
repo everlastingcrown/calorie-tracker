@@ -707,8 +707,7 @@ export function DiaryScreenContent() {
         const macros = getEntryMacroTotals(entry, food);
         return { ...entry, food, totalCalories, macros };
       })
-      .filter((e): e is EnrichedEntryWithMacros => e !== null)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .filter((e): e is EnrichedEntryWithMacros => e !== null);
   }, [entries, foodMap]);
 
   const totalCalories = useMemo(
