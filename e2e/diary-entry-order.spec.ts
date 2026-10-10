@@ -6,6 +6,7 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
+      if (window.localStorage.getItem('calorie-tracker:diary-entries')) return;
       const today = new Date();
       const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       const foods = Array.from({ length: 21 }, (_, index) => ({
@@ -56,7 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('textbox', { name: /food name/i }).fill('Newest order food');
     await page.getByRole('textbox', { name: /calories/i }).fill('150');
     await page.getByRole('textbox', { name: /^quantity$/i }).fill('100');
-    await page.getByRole('button', { name: 'Snack', exact: true }).click();
+    await page.getByRole('button', { name: 'Snacks', exact: true }).click();
     await page.getByText('Add to diary', { exact: true }).click();
 
     const appendedOrder = [...originalOrder, 'Edit Newest order food diary entry'];
