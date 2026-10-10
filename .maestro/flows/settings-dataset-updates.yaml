@@ -15,3 +15,15 @@ appId: com.github.everlastingcrown.calorietracker
 - tapOn: 'Open data sources and databases'
 - assertVisible: 'Dataset updates'
 - tapOn: 'Notify when available'
+
+# An installed outdated dataset is needed for this conditional banner check.
+- runFlow:
+    when:
+      visible: 'Show food database update options'
+    commands:
+      - tapOn: 'Show food database update options'
+      - assertVisible: 'Remind me later about food database updates'
+      - assertVisible: "Don't ask again for these food database updates"
+      - tapOn: 'Hide food database update options'
+      - tapOn: 'View food database updates'
+      - assertVisible: 'Dataset updates'
