@@ -1,1 +1,1 @@
-Fast, local-first calorie tracking with offline food search and health sync.
+Local calorie tracking with offline food search and health sync
