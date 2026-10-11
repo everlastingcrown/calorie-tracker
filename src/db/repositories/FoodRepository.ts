@@ -158,8 +158,40 @@ function foodSearchExpression(query: string): string | null {
   return tokens.map(ftsTokenExpression).join(' AND ');
 }
 
+export interface FoodReference {
+  kind: 'diary' | 'meal';
+  id: string;
+  label: string;
+  date: string | null;
+}
+
+export interface FoodReferenceWindow {
+  total: number;
+  items: FoodReference[];
+}
+
+const REFERENCE_QUERY = `SELECT 'diary' AS kind, id, date || ' · ' || meal_type AS label, date
+  FROM diary_entries WHERE food_id = ?
+  UNION ALL
+  SELECT 'meal' AS kind, id, name AS label, NULL AS date
+  FROM meal_combos WHERE id IN (SELECT combo_id FROM meal_combo_items WHERE food_id = ?)`;
+
 export class FoodRepository {
   constructor(private db: SQLiteDatabase) {}
+
+  findReferences(foodId: string, limit = 5): FoodReferenceWindow {
+    return withDatabaseErrorHandling('load food references', () => ({
+      total:
+        this.db.getFirstSync<{ total: number }>(
+          `SELECT COUNT(*) AS total FROM (${REFERENCE_QUERY})`,
+          [foodId, foodId]
+        )?.total ?? 0,
+      items: this.db.getAllSync<FoodReference>(
+        `SELECT * FROM (${REFERENCE_QUERY}) ORDER BY kind, date DESC, label, id LIMIT ?`,
+        [foodId, foodId, limit]
+      ),
+    }));
+  }
 
   findCustom(limit: number = 40, offset: number = 0): Food[] {
     return withDatabaseErrorHandling('load custom foods', () =>

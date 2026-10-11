@@ -342,6 +342,8 @@ export function DiaryScreenContent() {
   const [newFoodError, setNewFoodError] = useState<string | null>(null);
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [showLibraryFoodModal, setShowLibraryFoodModal] = useState(false);
+  const returnToCustomFoods = useRef(false);
+  const [customFoodsRevision, setCustomFoodsRevision] = useState(0);
   const [showCustomFoods, setShowCustomFoods] = useState(false);
   const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [showPickerFilters, setShowPickerFilters] = useState(false);
@@ -1147,7 +1149,7 @@ export function DiaryScreenContent() {
       showDatabaseError(error, 'Could not save entry. Please try again.');
       return;
     }
-    setShowAddModal(false);
+    closeManualFoodModal();
     setForm({
       name: '',
       calories: '',
@@ -1363,6 +1365,16 @@ export function DiaryScreenContent() {
     },
     [mealTypeTimeBuckets]
   );
+
+  function closeManualFoodModal() {
+    setShowAddModal(false);
+    if (returnToCustomFoods.current) {
+      returnToCustomFoods.current = false;
+      setCustomFoodsRevision((revision) => revision + 1);
+      setShowCustomFoods(true);
+      setShowLibraryFoodModal(true);
+    }
+  }
 
   function openManualFoodModal() {
     setNewFoodError(null);
@@ -4081,13 +4093,13 @@ export function DiaryScreenContent() {
         visible={showAddModal}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowAddModal(false)}
+        onRequestClose={closeManualFoodModal}
       >
         <ModalKeyboardView>
           <TouchableOpacity
             style={modalKeyboardBackdropStyle}
             activeOpacity={1}
-            onPress={() => setShowAddModal(false)}
+            onPress={closeManualFoodModal}
           />
           <ScrollView
             className="bg-white dark:bg-gray-800 rounded-t-3xl"
@@ -4259,7 +4271,7 @@ export function DiaryScreenContent() {
               <Text className="text-white font-bold text-base">Add to diary</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setShowAddModal(false)}
+              onPress={closeManualFoodModal}
               className="py-3 items-center"
               accessibilityLabel="Cancel add food"
               accessibilityRole="button"
@@ -4483,7 +4495,34 @@ export function DiaryScreenContent() {
               </>
             )}
             {showCustomFoods ? (
-              <CustomFoodManager onBack={() => setShowCustomFoods(false)} />
+              <CustomFoodManager
+                key={customFoodsRevision}
+                onBack={() => setShowCustomFoods(false)}
+                onCreate={() => {
+                  returnToCustomFoods.current = true;
+                  openManualFoodModal();
+                }}
+                onOpenReference={(reference) => {
+                  setShowLibraryFoodModal(false);
+                  setShowCustomFoods(false);
+                  if (reference.kind === 'diary' && reference.date) {
+                    navigateToDate(reference.date);
+                    const entry = useDiaryStore
+                      .getState()
+                      .entries.find((item) => item.id === reference.id);
+                    if (entry) {
+                      setDiarySectionCollapsed(entry.mealType, false);
+                      openEditModal(entry);
+                    }
+                  } else {
+                    const combo = enrichedCombos.find((item) => item.id === reference.id);
+                    if (combo) {
+                      openEditCombo(combo);
+                      setShowMealCombosModal(true);
+                    }
+                  }
+                }}
+              />
             ) : selectedLibraryFood ? (
               <ScrollView
                 showsVerticalScrollIndicator={false}

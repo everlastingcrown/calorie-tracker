@@ -631,3 +631,22 @@ describe('FoodRepository', () => {
     });
   });
 });
+
+it('counts all blocking entries and unique meals while returning a bounded window', () => {
+  (mockDb.getFirstSync as jest.Mock).mockReturnValue({ total: 100 });
+  (mockDb.getAllSync as jest.Mock).mockReturnValue([
+    { kind: 'meal', id: 'm', label: 'Lunch', date: null },
+  ]);
+  const result = new FoodRepository(mockDb).findReferences('food-1', 25);
+  expect(result.total).toBe(100);
+  expect(result.items).toHaveLength(1);
+  expect(mockDb.getAllSync).toHaveBeenLastCalledWith(expect.stringContaining('LIMIT ?'), [
+    'food-1',
+    'food-1',
+    25,
+  ]);
+  expect(mockDb.getFirstSync).toHaveBeenLastCalledWith(
+    expect.stringContaining('WHERE id IN (SELECT combo_id'),
+    ['food-1', 'food-1']
+  );
+});
