@@ -1,3 +1,5 @@
+import { findFoodReferences } from '@/services/foodReferences';
+import type { FoodReference, FoodReferenceWindow } from '@/db/repositories/FoodRepository';
 import { parseMacroInput } from '@/utils/foodNutritionValidation';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -16,7 +18,35 @@ import type { Food } from '@/types';
 const PAGE_SIZE = 40;
 const buttonClass = 'border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2';
 
-export function CustomFoodManager({ onBack }: { onBack: () => void }) {
+export function CustomFoodManager({
+  onBack,
+  onCreate,
+  onOpenReference,
+}: {
+  onBack: () => void;
+  onCreate?: () => void;
+  onOpenReference?: (reference: FoodReference) => void;
+}) {
+  const [blocking, setBlocking] = useState<{
+    foodId: string;
+    window: FoodReferenceWindow;
+    limit: number;
+  } | null>(null);
+  function loadReferences(foodId: string, limit = 5) {
+    try {
+      const window = findFoodReferences(foodId, limit);
+      setBlocking(window.total ? { foodId, window, limit } : null);
+      if (window.total)
+        setError('Could not delete this food. Remove the references below, then try again.');
+    } catch (cause) {
+      setError(
+        formatDatabaseErrorMessage(
+          cause,
+          'Could not load blocking references. Please try deleting again.'
+        )
+      );
+    }
+  }
   const { findCustomFoods, updateFood, removeFood } = useFoodStore();
   const units = usePreferencesStore((state) => state.preferences.units);
   function readWindow(nextLimit: number): { foods: Food[]; error: string | null } {
@@ -123,6 +153,7 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
   }
 
   function deleteFood(food: Food) {
+    setBlocking(null);
     const message = `Delete "${food.name}"? Foods used by diary entries or saved meals cannot be deleted. Remove those references first.`;
     const confirm = () => {
       try {
@@ -132,6 +163,7 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
         setError(
           'Could not delete this food. If it is used by diary entries or saved meals, remove those references first and try again.'
         );
+        loadReferences(food.id);
       }
     };
     if (Platform.OS === 'web') {
@@ -168,6 +200,37 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
         <Text accessibilityRole="alert" className="text-red-600 dark:text-red-400 mb-3">
           {error}
         </Text>
+      )}
+      {blocking && (
+        <View className="mb-4">
+          <Text className="text-gray-900 dark:text-gray-50 font-semibold mb-2">
+            {blocking.window.total} blocking references
+          </Text>
+          {blocking.window.items.map((reference) => (
+            <TouchableOpacity
+              key={`${reference.kind}-${reference.id}`}
+              onPress={() => onOpenReference?.(reference)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${reference.kind === 'diary' ? 'diary entry' : 'saved meal'} ${reference.label}`}
+              className="py-3"
+            >
+              <Text className="text-emerald-600 dark:text-emerald-400">
+                {reference.kind === 'meal' ? 'Saved meal: ' : ''}
+                {reference.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+          {blocking.window.items.length < blocking.window.total && (
+            <TouchableOpacity
+              onPress={() => loadReferences(blocking.foodId, blocking.limit + 20)}
+              accessibilityRole="button"
+              accessibilityLabel="Show more blocking references"
+              className="py-3"
+            >
+              <Text className="text-emerald-600 dark:text-emerald-400">Show more references</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
       {editing ? (
         <>
@@ -215,9 +278,17 @@ export function CustomFoodManager({ onBack }: { onBack: () => void }) {
       ) : (
         <>
           {foods.length === 0 && !error && (
-            <Text className="text-gray-500 dark:text-gray-400">
-              No custom foods yet. Use New to create one.
-            </Text>
+            <View>
+              <Text className="text-gray-500 dark:text-gray-400 mb-3">No custom foods yet.</Text>
+              <TouchableOpacity
+                onPress={onCreate}
+                accessibilityRole="button"
+                accessibilityLabel="Create custom food"
+                className="bg-emerald-500 rounded-xl py-4 items-center"
+              >
+                <Text className="text-white font-bold">Create custom food</Text>
+              </TouchableOpacity>
+            </View>
           )}
           {foods.map((food) => (
             <View key={food.id} className="border-b border-gray-100 dark:border-gray-700 py-3">

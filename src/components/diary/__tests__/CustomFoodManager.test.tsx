@@ -4,6 +4,10 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { CustomFoodManager } from '../CustomFoodManager';
 import type { Food } from '@/types';
 
+const mockReferences = jest.fn();
+jest.mock('@/services/foodReferences', () => ({
+  findFoodReferences: (...args: unknown[]) => mockReferences(...args),
+}));
 const mockFind = jest.fn();
 const mockUpdate = jest.fn();
 const mockRemove = jest.fn();
@@ -46,6 +50,7 @@ const food: Food = {
 beforeEach(() => {
   jest.clearAllMocks();
   mockUnits = 'imperial';
+  mockReferences.mockReturnValue({ total: 0, items: [] });
   mockFind.mockReturnValue([food]);
   mockUpdate.mockImplementation(() => {});
   mockRemove.mockImplementation(() => {});
@@ -156,3 +161,41 @@ it('recovers from a failed manager load', () => {
   fireEvent.press(screen.getByLabelText('Retry custom foods'));
   expect(screen.getByLabelText('Edit custom food Oats')).toBeTruthy();
 });
+
+it('offers the existing create flow from the empty state', () => {
+  mockFind.mockReturnValue([]);
+  const create = jest.fn();
+  const screen = render(<CustomFoodManager onBack={jest.fn()} onCreate={create} />);
+  fireEvent.press(screen.getByLabelText('Create custom food'));
+  expect(create).toHaveBeenCalledTimes(1);
+});
+it.each(['android', 'ios'])(
+  'opens blocking references and expands a bounded list on %s',
+  (platform) => {
+    Object.defineProperty(Platform, 'OS', { value: platform, configurable: true });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const diary = {
+      kind: 'diary',
+      id: 'entry',
+      date: '2026-10-01',
+      label: '2026-10-01 · breakfast',
+    };
+    const meal = { kind: 'meal', id: 'meal', date: null, label: 'My bowl' };
+    mockReferences.mockReturnValue({ total: 7, items: [diary, meal] });
+    mockRemove.mockImplementation(() => {
+      throw new Error('foreign key');
+    });
+    const open = jest.fn();
+    const screen = render(<CustomFoodManager onBack={jest.fn()} onOpenReference={open} />);
+    fireEvent.press(screen.getByLabelText('Delete custom food Oats'));
+    act(() => alert.mock.calls[0][2]!.find((button) => button.text === 'Delete')!.onPress!());
+    expect(screen.getByText('7 blocking references')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Open diary entry 2026-10-01 · breakfast'));
+    expect(open).toHaveBeenLastCalledWith(diary);
+    fireEvent.press(screen.getByLabelText('Open saved meal My bowl'));
+    expect(open).toHaveBeenLastCalledWith(meal);
+    fireEvent.press(screen.getByLabelText('Show more blocking references'));
+    expect(mockReferences).toHaveBeenLastCalledWith('custom', 25);
+    alert.mockRestore();
+  }
+);
