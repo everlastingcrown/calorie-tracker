@@ -1,3 +1,8 @@
+const mockNotify = jest.fn();
+jest.mock('@/stores/inAppNotificationStore', () => ({
+  useInAppNotificationStore: { getState: () => ({ notify: mockNotify }) },
+}));
+
 jest.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
@@ -51,6 +56,7 @@ import { AppState, InteractionManager } from 'react-native';
 import { useBurnStore } from '@/stores/burnStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import {
+  HEALTH_EMPTY_READ_MESSAGE,
   HEALTH_AUTO_SYNC_INTERVAL_MS,
   HEALTH_SYNC_LOOKBACK_DAYS,
   HealthAutoSyncService,
@@ -632,6 +638,114 @@ describe('HealthAutoSyncService', () => {
       '2026-05-30',
       '2026-05-29',
     ]);
+  });
+
+  it.each(['revoked permissions', 'partial permissions', 'granted permissions with no data'])(
+    'preserves Apple snapshots and retries after an empty read with %s',
+    async () => {
+      const storage = new Map<string, string>([['active-health-sync-provider', 'apple_health']]);
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(
+        async (key: string) => storage.get(key) ?? null
+      );
+      (SecureStore.setItemAsync as jest.Mock).mockImplementation(
+        async (key: string, value: string) => {
+          storage.set(key, value);
+        }
+      );
+      const snapshot = {
+        id: 'health-apple-health-2026-06-02',
+        date: '2026-06-02',
+        sourceType: 'synced_total_calories' as const,
+        caloriesBurned: -400,
+      };
+      const snapshots = new Map([[snapshot.date, snapshot]]);
+      const importReadings = jest.fn((date: string, readings: Array<{ value: number }>) => {
+        snapshots.delete(date);
+        if (!readings.length) return null;
+        const updated = { ...snapshot, date, caloriesBurned: readings[0].value };
+        snapshots.set(date, updated);
+        return updated;
+      });
+      (useBurnStore.getState as jest.Mock).mockReturnValue({
+        getEntriesByDateRange: () => Array.from(snapshots.values()),
+        importHealthReadings: importReadings,
+      });
+      // All three OS states look identical to the Apple adapter: no permission
+      // query is available and HealthKit returns no usable calorie readings.
+      const { hasPermissions: _hasPermissions, ...appleService } = nativeHealthService;
+      nativeHealthService.getCaloriesBurned.mockResolvedValue([]);
+      const service = new HealthAutoSyncService(appleService, 'ios');
+      const onProgress = jest.fn();
+      const result = await service.syncConnectedHealthApps({ onProgress });
+      expect(result.results[0]).toMatchObject({
+        imported: false,
+        error: HEALTH_EMPTY_READ_MESSAGE,
+      });
+      expect(importReadings).not.toHaveBeenCalled();
+      expect(snapshots.get(snapshot.date)).toBe(snapshot);
+      expect(JSON.parse(storage.get('health-auto-sync-status')!).completion.dates).toEqual([]);
+      expect(onProgress).toHaveBeenLastCalledWith(30, 30);
+      expect(mockNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: HEALTH_EMPTY_READ_MESSAGE })
+      );
+      const entry = {
+        ...snapshot,
+        sourceName: 'Apple Health',
+        name: 'Health',
+        durationMinutes: 0,
+        createdAt: '2026-06-02',
+      };
+      await expect(service.syncDay(entry)).rejects.toThrow(HEALTH_EMPTY_READ_MESSAGE);
+      await service.syncConnectedHealthApps({ force: true });
+      expect(snapshots.get(snapshot.date)).toBe(snapshot);
+      expect(importReadings).not.toHaveBeenCalled();
+
+      // Re-granting before the next foreground must refresh without waiting for
+      // the scheduled interval, even with a previously preserved snapshot.
+      nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) => [
+        { date, type: 'total_calories', value: -500, source: 'Apple Health' },
+      ]);
+      await service.syncConnectedHealthApps({ minimumIntervalMs: 0 });
+      expect(snapshots.get(snapshot.date)?.caloriesBurned).toBe(-500);
+      expect(JSON.parse(storage.get('health-auto-sync-status')!).completion.dates).toHaveLength(29);
+    }
+  );
+
+  it.each([
+    [{ date: '2026-06-02', type: 'total_calories', value: 0 }],
+    [{ date: '2026-06-02', type: 'active_calories', value: NaN }],
+    [{ date: '2026-06-02', type: 'steps', value: 500 }],
+    [{ date: '2026-01-01', type: 'total_calories', value: -500 }],
+  ])('preserves snapshots for unusable automatic readings (%j)', async (reading) => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'apple_health' : null
+    );
+    nativeHealthService.getCaloriesBurned.mockResolvedValue([reading]);
+    await new HealthAutoSyncService(nativeHealthService, 'ios').syncConnectedHealthApps();
+    expect(useBurnStore.getState().importHealthReadings).not.toHaveBeenCalled();
+  });
+
+  it('keeps importing usable Apple days after an empty day and reports the retry message', async () => {
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'active-health-sync-provider' ? 'apple_health' : null
+    );
+    nativeHealthService.getCaloriesBurned.mockImplementation(async (date: string) =>
+      date === '2026-06-02'
+        ? []
+        : [{ date, type: 'total_calories', value: -500, source: 'Apple Health' }]
+    );
+    const result = await new HealthAutoSyncService(
+      nativeHealthService,
+      'ios'
+    ).syncConnectedHealthApps();
+    expect(useBurnStore.getState().importHealthReadings).toHaveBeenCalledTimes(29);
+    expect(useBurnStore.getState().importHealthReadings).not.toHaveBeenCalledWith(
+      '2026-06-02',
+      expect.anything(),
+      expect.anything()
+    );
+    expect(result.results[0]).toMatchObject({ imported: true, error: HEALTH_EMPTY_READ_MESSAGE });
+    expect(mockNotify).toHaveBeenCalledTimes(1);
   });
 
   it('triggers on cold start and foreground while keeping the schedule interval', () => {

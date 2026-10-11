@@ -1,12 +1,26 @@
-import type { BurnEntry } from '@/types';
+import type { BurnEntry, HealthReading } from '@/types';
 import { AppState, InteractionManager, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { useInAppNotificationStore } from '@/stores/inAppNotificationStore';
 import { useBurnStore } from '@/stores/burnStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useTargetsStore } from '@/stores/targetsStore';
 import { dateOffset, localDateString } from '@/utils/date';
 import { getActiveHealthProvider, type HealthSyncProvider } from './ActiveHealthProviderStore';
 import { healthService, type IHealthService } from './index';
+
+export const HEALTH_EMPTY_READ_MESSAGE =
+  'No calorie data returned. Check or re-grant health permissions and try again.';
+
+function hasUsableCalories(date: string, readings: HealthReading[]): boolean {
+  return readings.some(
+    (reading) =>
+      reading.date === date &&
+      (reading.type === 'active_calories' || reading.type === 'total_calories') &&
+      Number.isFinite(reading.value) &&
+      reading.value !== 0
+  );
+}
 
 const AUTO_SYNC_STATUS_KEY = 'health-auto-sync-status';
 export const HEALTH_AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
@@ -103,16 +117,8 @@ export class HealthAutoSyncService {
     const readings = await this.nativeHealthService!.getCaloriesBurned(entry.date, { dataOrigin });
     // An empty response can mean denied HealthKit access. Preserve the previous
     // snapshot rather than deleting it when there is no usable calorie reading.
-    if (
-      !readings.some(
-        (reading) =>
-          reading.date === entry.date &&
-          (reading.type === 'active_calories' || reading.type === 'total_calories') &&
-          Number.isFinite(reading.value) &&
-          reading.value !== 0
-      )
-    ) {
-      throw new Error('No calorie data returned. Check health permissions and try again.');
+    if (!hasUsableCalories(entry.date, readings)) {
+      throw new Error(HEALTH_EMPTY_READ_MESSAGE);
     }
     useBurnStore.getState().importHealthReadings(entry.date, readings, { force: true });
   }
@@ -242,12 +248,28 @@ export class HealthAutoSyncService {
       );
       status.completion = { provider, dataOrigin, dates: Array.from(completedDates) };
       let imported = false;
+      let emptyRead = false;
       onProgress?.(0, pendingDates.length);
       for (const [index, date] of pendingDates.entries()) {
         // Invalidate before reading so failures and empty responses remain retryable.
         completedDates.delete(date);
         status.completion.dates = Array.from(completedDates);
         const readings = await this.nativeHealthService.getCaloriesBurned(date, { dataOrigin });
+        // HealthKit cannot distinguish denied access from a day without samples.
+        // Apply the manual-sync policy before the store can replace a snapshot.
+        if (!hasUsableCalories(date, readings)) {
+          if (!emptyRead && !force) {
+            // The existing notification store deduplicates this warning per session.
+            useInAppNotificationStore.getState().notify({
+              id: `health-sync-empty:${provider}`,
+              title: `${providerLabel} sync needs attention`,
+              message: HEALTH_EMPTY_READ_MESSAGE,
+            });
+          }
+          emptyRead = true;
+          onProgress?.(index + 1, pendingDates.length);
+          continue;
+        }
         const entry = useBurnStore.getState().importHealthReadings(date, readings, { force });
         imported = Boolean(entry) || imported;
         // Today is still changing. Active-only fallback may later acquire total calories.
@@ -261,7 +283,7 @@ export class HealthAutoSyncService {
         provider,
         attempted: true,
         imported,
-        error: null,
+        error: emptyRead ? HEALTH_EMPTY_READ_MESSAGE : null,
       };
     } catch (error) {
       return {
