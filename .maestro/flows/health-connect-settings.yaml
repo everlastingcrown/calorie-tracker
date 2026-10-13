@@ -16,3 +16,13 @@ appId: com.github.everlastingcrown.calorietracker
 - assertVisible: 'Health Connect'
 - assertVisible: 'Connect Health Connect'
 - assertNotVisible: 'Garmin via bridge'
+- tapOn: 'Connect Health Connect'
+- assertVisible: 'Before Health Connect opens'
+- assertVisible: '.*ActiveCaloriesBurned.*'
+- assertVisible: '.*TotalCaloriesBurned.*'
+- scrollUntilVisible:
+    element: '.*We use both together.*'
+    direction: DOWN
+- assertVisible: '.*Tap a synced exercise entry.*calorie target adjustment is calculated.*'
+- tapOn: 'Cancel health data permission'
+- assertVisible: 'Connect Health Connect'
