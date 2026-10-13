@@ -52,7 +52,9 @@ describe('HealthPermissionDisclosureModal', () => {
       expect(paragraphs).toContain(
         'We use both together. Tap a synced exercise entry in your Diary to see active and total calories side by side and how your calorie target adjustment is calculated.'
       );
-      expect(collectText(screen).join(' ')).not.toMatch(/steps|weight|Basal Energy|iCloud/);
+      expect(collectText(screen).join(' ')).not.toMatch(
+        /steps|weight|Basal Energy|iOS|iCloud|Apple Health/i
+      );
     }
   );
 
