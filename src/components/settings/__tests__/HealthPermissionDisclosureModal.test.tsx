@@ -1,8 +1,5 @@
 import React from 'react';
-import {
-  HEALTH_PERMISSION_DISCLOSURE_TEXT,
-  HealthPermissionDisclosureModal,
-} from '../HealthPermissionDisclosureModal';
+import { HealthPermissionDisclosureModal } from '../HealthPermissionDisclosureModal';
 
 describe('HealthPermissionDisclosureModal', () => {
   it('discloses the calorie data flow and requires an affirmative action', () => {
@@ -16,11 +13,10 @@ describe('HealthPermissionDisclosureModal', () => {
     });
     const text = collectText(screen).join(' ');
 
-    expect(text).toContain(HEALTH_PERMISSION_DISCLOSURE_TEXT);
-    expect(text).toContain('Active Calories Burned');
-    expect(text).toContain('Total Calories Burned');
-    expect(text).toContain('every ten minutes while the app is active');
-    expect(text).toContain('stored locally on this device');
+    expect(text).toContain('Active calories burned (ActiveCaloriesBurned)');
+    expect(text).toContain('Total calories burned (TotalCaloriesBurned)');
+    expect(text).toContain('about every ten minutes');
+    expect(text).toContain('stay on this device');
     expect(text).toContain('JSON export');
     expect(findByAccessibilityLabel(screen, 'Continue to Health Connect')).toBeTruthy();
     expect(findByAccessibilityLabel(screen, 'Cancel health data permission')).toBeTruthy();
@@ -32,6 +28,33 @@ describe('HealthPermissionDisclosureModal', () => {
     findByAccessibilityLabel(screen, 'Continue to Health Connect')?.props.onPress?.();
     expect(onAccept).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    'explains what, where, and why for both calorie types (dark: %s)',
+    (isDark) => {
+      const screen = HealthPermissionDisclosureModal({
+        isDark,
+        onAccept: jest.fn(),
+        onDismiss: jest.fn(),
+        provider: 'health_connect',
+      });
+      const paragraphs = collectText(screen).join(' ').split('\n\n');
+      const active = paragraphs.find((text) => text.includes('ActiveCaloriesBurned'));
+      const total = paragraphs.find((text) => text.includes('TotalCaloriesBurned'));
+
+      expect(active).toContain('walking, exercise, and other movement');
+      expect(active).toContain('excluding calories burned at rest');
+      expect(active).toContain('Your Diary shows these in a synced exercise entry');
+      expect(active).toContain('see how much you burned through activity');
+      expect(total).toContain('activity plus calories burned at rest');
+      expect(total).toContain('Your Diary uses this total to adjust your remaining calorie target');
+      expect(total).toContain('so it reflects your daily burn');
+      expect(paragraphs).toContain(
+        'We use both together. Tap a synced exercise entry in your Diary to see active and total calories side by side and how your calorie target adjustment is calculated.'
+      );
+      expect(collectText(screen).join(' ')).not.toMatch(/steps|weight|Basal Energy|iCloud/);
+    }
+  );
 
   it('uses Apple Health calorie types and connection labels on iOS', () => {
     const screen = HealthPermissionDisclosureModal({
