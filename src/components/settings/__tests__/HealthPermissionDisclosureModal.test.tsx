@@ -50,7 +50,7 @@ describe('HealthPermissionDisclosureModal', () => {
       expect(total).toContain('Your Diary uses this total to adjust your remaining calorie target');
       expect(total).toContain('so it reflects your daily burn');
       expect(paragraphs).toContain(
-        'We use both together. Tap a synced exercise entry in your Diary to see active and total calories side by side and how your calorie target adjustment is calculated.'
+        'We use both together. Tap a synced exercise entry in your Diary to see active and total calories side by side and how your calorie target adjustment is calculated. Both permissions are required for this calculation view.'
       );
       expect(collectText(screen).join(' ')).not.toMatch(
         /steps|weight|Basal Energy|iOS|iCloud|Apple Health/i

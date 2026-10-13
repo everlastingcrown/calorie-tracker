@@ -24,5 +24,6 @@ appId: com.github.everlastingcrown.calorietracker
     element: '.*We use both together.*'
     direction: DOWN
 - assertVisible: '.*Tap a synced exercise entry.*calorie target adjustment is calculated.*'
+- assertVisible: '.*Both permissions are required for this calculation view.*'
 - tapOn: 'Cancel health data permission'
 - assertVisible: 'Connect Health Connect'

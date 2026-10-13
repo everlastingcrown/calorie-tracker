@@ -1,0 +1,15 @@
+appId: com.github.everlastingcrown.calorietracker
+# Opens the Android <=13 rationale entry point; available on newer Android too.
+# No health access is requested and existing user data is preserved.
+---
+- openLink: 'intent:#Intent;action=androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE;package=com.github.everlastingcrown.calorietracker;end'
+- assertVisible: 'Why Calorie Tracker needs calorie access'
+- assertVisible: '.*ActiveCaloriesBurned.*'
+- scrollUntilVisible:
+    element: '.*TotalCaloriesBurned.*'
+    direction: DOWN
+- scrollUntilVisible:
+    element: '.*Both permissions are required for this calculation view.*'
+    direction: DOWN
+- assertVisible: '.*calorie target adjustment is calculated.*'
+- tapOn: 'Back to Health Connect'
