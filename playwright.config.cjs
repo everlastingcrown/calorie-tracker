@@ -22,6 +22,9 @@ module.exports = defineConfig({
   quiet: !isCI, // Reduces tokens for agents
   use: {
     baseURL,
+    launchOptions: {
+      args: ['--no-zygote'],
+    },
     storageState: {
       cookies: [],
       origins: [
