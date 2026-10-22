@@ -1,0 +1,25 @@
+appId: com.github.everlastingcrown.calorietracker
+# Fixture: today and yesterday each contain a synced-total entry named
+# 'Synced baseline exercise', with a calorie target set. Preserve device data.
+---
+- launchApp
+- tapOn: 'Settings'
+- tapOn: 'Open Display & food settings'
+- tapOn: 'Use Dark theme'
+- back
+- tapOn: 'Diary'
+- scrollUntilVisible:
+    element: 'Synced baseline exercise details'
+    direction: DOWN
+- tapOn: 'Synced baseline exercise details'
+- assertVisible: 'Goal-excluded target to sync time'
+- assertNotVisible: 'End-of-day goal-excluded target'
+- tapOn: 'Close exercise details'
+- tapOn: 'Previous day'
+- scrollUntilVisible:
+    element: 'Synced baseline exercise details'
+    direction: DOWN
+- tapOn: 'Synced baseline exercise details'
+- assertVisible: 'End-of-day goal-excluded target'
+- assertNotVisible: 'Goal-excluded target to sync time'
+- tapOn: 'Close exercise details'

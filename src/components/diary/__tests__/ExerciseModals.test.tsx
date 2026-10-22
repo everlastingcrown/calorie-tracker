@@ -34,7 +34,8 @@ function exerciseDetailsName(node: unknown): string | null {
 function renderExerciseDetails(
   entry: BurnEntry,
   maintenanceCalories: number | null = null,
-  targetExclusionNote: string | null = null
+  targetExclusionNote: string | null = null,
+  calculationTime = new Date('2026-08-26T00:01:00')
 ) {
   const screen = ExerciseModals({
     applyExercisePreset: jest.fn(),
@@ -43,7 +44,10 @@ function renderExerciseDetails(
     exerciseDetailsBreakdownMaxHeight: 400,
     exerciseForm: { name: '', durationMinutes: '30', calories: '', presetId: null },
     handleAddExercise: jest.fn(),
-    selectedBurnDetails: { entry, details: getBurnDisplayDetails(entry, maintenanceCalories) },
+    selectedBurnDetails: {
+      entry,
+      details: getBurnDisplayDetails(entry, maintenanceCalories, 'imperial', calculationTime),
+    },
     targetExclusionNote,
     setExerciseForm: jest.fn(),
     setSelectedBurnDetails: jest.fn(),
@@ -139,7 +143,7 @@ describe('ExerciseModals', () => {
           "Not provided",
           "Synced total burn",
           "2600 kcal",
-          "Goal-excluded target to sync time",
+          "End-of-day goal-excluded target",
           "2400 kcal",
           "Calculation date",
           "2026-08-25",
@@ -155,6 +159,28 @@ describe('ExerciseModals', () => {
         "name": "Google Fit TDEE offset",
       }
     `);
+  });
+
+  it('keeps the sync-time label and interpolated value for the current day', () => {
+    const entry: BurnEntry = {
+      id: 'health-current-day',
+      name: 'Google Fit TDEE offset',
+      date: '2026-08-25',
+      durationMinutes: 0,
+      caloriesBurned: 2600,
+      createdAt: '2026-08-25T12:00:00.000Z',
+      sourceType: 'synced_total_calories',
+      syncedAt: '2026-08-25T12:00:00.000Z',
+      sourceName: 'Google Fit',
+    };
+    const contents = collectText(
+      renderExerciseDetails(entry, 2400, null, new Date('2026-08-25T23:00:00'))
+    );
+
+    expect(contents).toEqual(
+      expect.arrayContaining(['Goal-excluded target to sync time', '1200 kcal', '1400 kcal'])
+    );
+    expect(contents).not.toContain('End-of-day goal-excluded target');
   });
 });
 

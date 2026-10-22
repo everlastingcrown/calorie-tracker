@@ -119,8 +119,8 @@ export function getBurnDisplayDetails(
     };
   }
 
-  const baselineTime =
-    entry.date < localDateString(calculationTime) ? dateEnd(entry.date).toISOString() : syncedAt;
+  const isFinalized = entry.date < localDateString(calculationTime);
+  const baselineTime = isFinalized ? dateEnd(entry.date).toISOString() : syncedAt;
   const interpolated = interpolateTdeeToSyncTime(goalExcludedCalories, entry.date, baselineTime);
   const displayCalories = getBurnCalorieAdjustment(entry, goalExcludedCalories, calculationTime);
 
@@ -143,7 +143,9 @@ export function getBurnDisplayDetails(
       { label: 'Duration', value: burnDuration(entry) },
       { label: 'Synced total burn', value: formatEnergy(syncedTotalCalories, units) },
       {
-        label: 'Goal-excluded target to sync time',
+        label: isFinalized
+          ? 'End-of-day goal-excluded target'
+          : 'Goal-excluded target to sync time',
         value: formatEnergy(interpolated.calories, units),
       },
       { label: 'Calculation date', value: entry.date },
