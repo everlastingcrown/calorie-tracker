@@ -115,6 +115,13 @@ describe('tdeeOffset', () => {
       syncRatio: 1,
       syncedAt: '2026-04-14T12:00:00.000Z',
     });
+    expect(details.breakdown).toContainEqual({
+      label: 'End-of-day goal-excluded target',
+      value: '2400 kcal',
+    });
+    expect(details.breakdown.map(({ label }) => label)).not.toContain(
+      'Goal-excluded target to sync time'
+    );
   });
 
   it('keeps the sync-time baseline during the entry day', () => {

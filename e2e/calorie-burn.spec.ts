@@ -3,6 +3,53 @@ import { readFile } from 'node:fs/promises';
 import { openExerciseFromRadial } from './helpers/diaryActions';
 
 test.describe('Calorie burn manual entry', () => {
+  for (const finalized of [false, true]) {
+    test(`labels the ${finalized ? 'finalized' : 'in-progress'} synced baseline in dark theme`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-09-19T18:00:00'));
+      await page.addInitScript((finalized) => {
+        const date = finalized ? '2026-09-18' : '2026-09-19';
+        window.localStorage.setItem(
+          'calorie-tracker:targets',
+          JSON.stringify([{ id: 'baseline-target', calories: 2400, effectiveFrom: date }])
+        );
+        window.localStorage.setItem(
+          'calorie-tracker:burn-entries',
+          JSON.stringify([
+            {
+              id: 'baseline-burn',
+              name: 'Synced baseline exercise',
+              date,
+              durationMinutes: 0,
+              caloriesBurned: 2600,
+              createdAt: `${date}T12:00:00`,
+              syncedAt: `${date}T12:00:00`,
+              sourceType: 'synced_total_calories',
+              sourceName: 'Health Connect',
+            },
+          ])
+        );
+      }, finalized);
+
+      await page.goto('/settings/display');
+      await page.getByRole('button', { name: 'Use Dark theme' }).click();
+      await page.goto('/');
+      if (finalized) await page.getByRole('button', { name: 'Previous day' }).click();
+      await page.getByRole('button', { name: 'Synced baseline exercise details' }).click();
+
+      const label = finalized
+        ? 'End-of-day goal-excluded target'
+        : 'Goal-excluded target to sync time';
+      const otherLabel = finalized
+        ? 'Goal-excluded target to sync time'
+        : 'End-of-day goal-excluded target';
+      const baselineRow = page.getByText(label, { exact: true }).locator('..');
+      await expect(baselineRow).toContainText(finalized ? '2400 kcal' : '1200 kcal');
+      await expect(page.getByText(otherLabel, { exact: true })).toHaveCount(0);
+    });
+  }
+
   for (const increase of [false, true]) {
     for (const reduce of [false, true]) {
       test(`scopes health suppression with increase=${increase} and reduce=${reduce}`, async ({
