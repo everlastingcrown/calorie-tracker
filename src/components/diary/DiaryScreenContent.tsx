@@ -104,6 +104,7 @@ import {
   ADD_RADIAL_OPTIONS,
   ADD_RADIAL_PRESS_RETENTION_OFFSET,
   ADD_RADIAL_QUICK_ADD_ICON_NAME,
+  ADD_RADIAL_QUICK_ADD_MEAL_ICON_NAME,
   type AddRadialAction,
 } from '@/utils/addRadialMenu';
 import {
@@ -3729,13 +3730,11 @@ export function DiaryScreenContent() {
               shadowRadius: 5,
             }}
           >
-            <Text
-              className={`text-lg leading-5 font-bold ${
-                addRadialActiveAction === 'quick_add_meal' ? 'text-white' : 'text-emerald-600'
-              }`}
-            >
-              ↺
-            </Text>
+            <Ionicons
+              name={ADD_RADIAL_QUICK_ADD_MEAL_ICON_NAME}
+              size={20}
+              color={addRadialActiveAction === 'quick_add_meal' ? '#ffffff' : '#059669'}
+            />
             <Text
               className={`text-xs leading-3 font-semibold text-center ${
                 addRadialActiveAction === 'quick_add_meal'

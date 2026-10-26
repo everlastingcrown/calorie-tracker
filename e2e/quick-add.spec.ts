@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import ioniconsGlyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json';
 import { openQuickAddFromRadial, openScanFromRadial } from './helpers/diaryActions';
 
 function quickAddModal(page: import('@playwright/test').Page) {
@@ -69,6 +70,12 @@ test.describe('Quick Add Calories', () => {
       await page.mouse.move(addBox.x + addBox.width / 2, addBox.y + addBox.height / 2);
       await page.mouse.down();
       await page.waitForTimeout(450);
+
+      const recentMealIcon = page
+        .getByTestId('add-radial-quick-add-meal')
+        .getByText(String.fromCodePoint(ioniconsGlyphMap['sync-outline']), { exact: true });
+      await expect(recentMealIcon).toBeVisible();
+      await expect(recentMealIcon).toHaveCSS('font-family', /ionicons/i);
 
       const actions = [
         ['add-radial-quick-add', 'Quick', 'Quick add calories'],
