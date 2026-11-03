@@ -14,8 +14,8 @@ function resolveAndroidReleaseTag(tag) {
     parsedVersion.patch * 10 +
     VERSION_CODE_SUFFIX;
 
-  if (versionCode > 2_147_483_647) {
-    throw new Error('Release version produces an Android version code above 2147483647.');
+  if (versionCode > 2_100_000_000) {
+    throw new Error('Release version produces an Android version code above 2100000000.');
   }
 
   return {

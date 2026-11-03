@@ -262,6 +262,23 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
   return {
     async uploadCandidate({ bundlePath, version, versionCode }) {
       return inEdit(async (editId) => {
+        const params = { packageName, editId };
+        const [bundles, apks, tracks] = await Promise.all([
+          androidPublisher.edits.bundles.list(params),
+          androidPublisher.edits.apks.list(params),
+          androidPublisher.edits.tracks.list(params),
+        ]);
+        const codes = [
+          ...(bundles.data.bundles || []).map((item) => Number(item.versionCode)),
+          ...(apks.data.apks || []).map((item) => Number(item.versionCode)),
+          ...(tracks.data.tracks || []).flatMap((track) =>
+            (track.releases || []).flatMap(releaseVersionCodes)
+          ),
+        ];
+        if (codes.some((code) => code >= versionCode))
+          throw new Error(
+            `Version code ${versionCode} is consumed or does not advance Play history. Promote the existing artifact or create a higher release version; never re-upload it.`
+          );
         const upload = await androidPublisher.edits.bundles.upload({
           packageName,
           editId,
@@ -296,6 +313,12 @@ function createPlayPublisher(androidPublisher, packageName = PACKAGE_NAME) {
         const source = await getTrack(editId, rule.source);
         const sourceRelease = requireVersionOnTrack(source, versionCode);
         const destination = await getTrack(editId, rule.destination);
+        if (
+          (destination.releases || [])
+            .flatMap(releaseVersionCodes)
+            .some((code) => code > versionCode)
+        )
+          throw new Error('Cannot promote a lower version code over a newer store release.');
         if (rule.destination === 'production') {
           assertNoActiveProductionRollout(destination, versionCode);
         }

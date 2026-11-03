@@ -10,8 +10,9 @@ describe('resolveAndroidReleaseTag', () => {
     });
   });
 
-  it('accepts the largest version that fits the Android signed integer limit', () => {
-    expect(resolveAndroidReleaseTag('android-v214.748.364').versionCode).toBe(2147483641);
+  it('accepts the largest version that fits the Google Play version-code limit', () => {
+    expect(resolveAndroidReleaseTag('android-v209.999.999').versionCode).toBe(2099999991);
+    expect(() => resolveAndroidReleaseTag('android-v210.0.0')).toThrow('2100000000');
   });
 
   it.each([

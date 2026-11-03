@@ -18,6 +18,17 @@ on:
   #     - 'scripts/withAndroidReleaseSigning.js'
   workflow_dispatch:
     inputs:
+      action:
+        description: Validate by default; publish only an explicitly reviewed hotfix
+        type: choice
+        options: [validate, publish_hotfix]
+        default: validate
+      expected_source_sha:
+        description: Full reviewed app source SHA required for hotfix publish
+        type: string
+      base_tag:
+        description: Released platform base tag for a hotfix
+        type: string
       release_tag:
         description: Candidate tag to validate in a non-publishing dry run
         required: true
@@ -37,11 +48,16 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       dry_run: ${{ steps.mode.outputs.dry_run }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      base_tag: ${{ steps.source.outputs.base_tag }}
+      release_tag: ${{ steps.source.outputs.release_tag }}
+      orchestration_sha: ${{ steps.source.outputs.orchestration_sha }}
       version: ${{ steps.release.outputs.version }}
       version_code: ${{ steps.release.outputs.version_code }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || 'main' }}
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
@@ -60,19 +76,24 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || github.event_name == 'workflow_dispatch' && inputs.release_tag || 'android-v1.0.0' }}
         run: node scripts/resolveAndroidReleaseTag.js "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Require tagged commit on main
-        if: github.event_name == 'push'
+      - name: Resolve immutable app source
+        id: source
+        env:
+          RELEASE_PLATFORM: android
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          RELEASE_ACTION: ${{ inputs.action || 'validate' }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+          BASE_TAG: ${{ inputs.base_tag }}
         run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::The tagged commit must belong to main."
-            exit 1
-          fi
+          git fetch origin main 'refs/tags/android-v*:refs/tags/android-v*'
+          node scripts/resolveReleaseSource.js
 
       - name: Resolve execution mode
         id: mode
+        env:
+          RELEASE_ACTION: ${{ inputs.action }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] || [ "$RELEASE_ACTION" = publish_hotfix ]; then
             echo "dry_run=false" >> "$GITHUB_OUTPUT"
           else
             echo "dry_run=true" >> "$GITHUB_OUTPUT"
@@ -82,13 +103,33 @@ jobs:
     name: Verify candidate
     needs: resolve
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    env:
+      SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+      BASE_TAG: ${{ needs.resolve.outputs.base_tag }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      ORCHESTRATION_SHA: ${{ needs.resolve.outputs.orchestration_sha }}
+      NODE_PATH: ${{ github.workspace }}/source/node_modules
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js android
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: source/package-lock.json
 
       - name: Install dependencies
         run: npm ci --include=dev
@@ -116,13 +157,33 @@ jobs:
     needs: [resolve, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: source
+    env:
+      SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+      BASE_TAG: ${{ needs.resolve.outputs.base_tag }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      ORCHESTRATION_SHA: ${{ needs.resolve.outputs.orchestration_sha }}
+      NODE_PATH: ${{ github.workspace }}/source/node_modules
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js android
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: source/package-lock.json
 
       - name: Install dependencies
         run: npm ci --include=dev
@@ -169,7 +230,7 @@ jobs:
         run: cd android && ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 
       - name: Verify release mapping artifact
-        run: node scripts/recordAndroidCandidateArtifacts.js --check-only
+        run: node ../scripts/recordAndroidCandidateArtifacts.js --check-only
 
   build-and-upload:
     name: Build once and upload to internal
@@ -181,13 +242,33 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    defaults:
+      run:
+        working-directory: source
+    env:
+      SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+      BASE_TAG: ${{ needs.resolve.outputs.base_tag }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      ORCHESTRATION_SHA: ${{ needs.resolve.outputs.orchestration_sha }}
+      NODE_PATH: ${{ github.workspace }}/source/node_modules
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js android
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: source/package-lock.json
 
       - name: Install dependencies
         run: npm ci --include=dev
@@ -257,7 +338,7 @@ jobs:
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
           VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
-        run: node scripts/recordAndroidCandidateArtifacts.js >> "$GITHUB_ENV"
+        run: node ../scripts/recordAndroidCandidateArtifacts.js >> "$GITHUB_ENV"
 
       - name: Stage immutable candidate artifact
         run: |
@@ -285,7 +366,7 @@ jobs:
           service_account: ${{ secrets.GCP_PLAY_SERVICE_ACCOUNT }}
 
       - name: Upload candidate to Play internal testing
-        run: node scripts/playPublisher.js upload --version "${{ needs.resolve.outputs.version }}" --bundle "$AAB_PATH"
+        run: node ../scripts/playPublisher.js upload --version "${{ needs.resolve.outputs.version }}" --bundle "$AAB_PATH"
 
       - name: Summarize candidate
         run: |
@@ -294,5 +375,5 @@ jobs:
             echo
             echo "| Track | Version | Version code | Commit | AAB SHA-256 | Mapping SHA-256 | Workflow run |"
             echo "| --- | --- | --- | --- | --- | --- | --- |"
-            echo "| internal | ${{ needs.resolve.outputs.version }} | ${{ needs.resolve.outputs.version_code }} | $GITHUB_SHA | $AAB_SHA256 | $MAPPING_SHA256 | $GITHUB_RUN_ID |"
+            echo "| internal | ${{ needs.resolve.outputs.version }} | ${{ needs.resolve.outputs.version_code }} | $SOURCE_SHA | $AAB_SHA256 | $MAPPING_SHA256 | $GITHUB_RUN_ID |"
           } >> "$GITHUB_STEP_SUMMARY"

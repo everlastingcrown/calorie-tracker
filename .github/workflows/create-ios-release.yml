@@ -3,6 +3,23 @@ name: Create iOS release
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Normal main release or isolated hotfix
+        type: choice
+        options: [normal, hotfix]
+        default: normal
+      base_tag:
+        description: Released platform tag containing the original version
+        type: string
+      source_ref:
+        description: Maintenance branch or full commit SHA
+        type: string
+      release_version:
+        description: Optional store-compatible version (required for hotfix publish)
+        type: string
+      expected_source_sha:
+        description: Full source SHA from hotfix preview (required for publish)
+        type: string
       dry_run:
         description: Resolve the version and preview notes without creating a tag or release
         required: true
@@ -13,6 +30,7 @@ on:
 # Tag pushes made with GITHUB_TOKEN do not trigger Build iOS candidate.
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: create-ios-release
@@ -53,6 +71,7 @@ jobs:
 
       - name: Resolve next release
         id: release
+        if: inputs.mode != 'hotfix'
         run: |
           node scripts/prepareIosRelease.js \
             --target origin/main \
@@ -61,11 +80,27 @@ jobs:
             --summary-file "$RUNNER_TEMP/ios-release-summary.md" \
             >> "$GITHUB_OUTPUT"
 
+      - name: Preview or publish isolated hotfix
+        if: inputs.mode == 'hotfix'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PLATFORM: ios
+          DRY_RUN: ${{ inputs.dry_run }}
+          BASE_TAG: ${{ inputs.base_tag }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+          NOTES_FILE: ${{ runner.temp }}/hotfix-notes.md
+        run: |
+          gh auth setup-git
+          node scripts/createHotfixRelease.js
+
       - name: Publish preview to workflow summary
+        if: inputs.mode != 'hotfix'
         run: cat "${{ steps.release.outputs.summary_file }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify release target and tag availability
-        if: inputs.dry_run == false
+        if: inputs.dry_run == false && inputs.mode != 'hotfix'
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           TARGET_SHA: ${{ steps.release.outputs.target_sha }}
@@ -83,7 +118,7 @@ jobs:
           fi
 
       - name: Validate release token
-        if: inputs.dry_run == false
+        if: inputs.dry_run == false && inputs.mode != 'hotfix'
         env:
           IOS_RELEASE_TOKEN: ${{ secrets.IOS_RELEASE_TOKEN }}
         run: |
@@ -93,7 +128,7 @@ jobs:
           fi
 
       - name: Create annotated tag and GitHub pre-release
-        if: inputs.dry_run == false
+        if: inputs.dry_run == false && inputs.mode != 'hotfix'
         env:
           GH_TOKEN: ${{ secrets.IOS_RELEASE_TOKEN }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}

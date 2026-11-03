@@ -52,7 +52,7 @@ major * 10,000,000 + minor * 10,000 + patch * 10 + 1
 ```
 
 Minor and patch components must be at most 999, and the result must not exceed
-Android's signed 32-bit limit (`2147483647`). For example, every track uses
+Android's signed 32-bit limit (`2100000000`). For example, every track uses
 version code `10020031` for version `1.2.3`.
 
 The candidate workflow verifies that the tagged commit belongs to `main`, then
@@ -334,3 +334,92 @@ track state; it will reference the bundle already stored by Play. For candidate
 build or upload failures, use a new patch tag if Play may have accepted the code.
 Compare the workflow artifact's `android-candidate.json` with the run summary and
 Play Console before each promotion.
+
+## Isolated hotfix from a released tag
+
+Create a maintenance branch from `android-v1.2.3`, apply only the patch and
+explicitly required build compatibility changes, and review a PR targeting that
+maintenance branch. Never merge main into the branch. Forward-port the fix to main
+in a separate PR when applicable.
+
+Preview using the creation workflow on main (normal releases retain their existing
+PAT/tag-push route and conventional-commit version calculation):
+
+```sh
+gh workflow run create-android-release.yml --ref main \
+  -f mode=hotfix -f dry_run=true \
+  -f base_tag=android-v1.2.3 -f source_ref=maintenance/android-1.2
+```
+
+Review the full source SHA, base, complete changed commit list, notes, new tag,
+and store identity in the summary. Default selection is the next unused patch on
+the base major/minor line. All platform release tags reserve their versions,
+including prereleases. The version must advance the entire platform release
+history. If a newer release prevents an old-line patch, preview again with
+`-f release_version=2.0.1` (or another higher compatible label) for that same old
+source. This changes the label, not the application source. Lower maintenance
+versions are not installable downgrades.
+
+Publish only after review, supplying both the preview version and full 40-character
+source SHA:
+
+```sh
+gh workflow run create-android-release.yml --ref main \
+  -f mode=hotfix -f dry_run=false \
+  -f base_tag=android-v1.2.3 -f source_ref=maintenance/android-1.2 \
+  -f release_version=1.2.4 -f expected_source_sha=FULL_PREVIEW_SHA
+```
+
+Publication rejects a moved branch, creates a new annotated platform tag and GitHub
+prerelease using `GITHUB_TOKEN`, then dispatches `release-android.yml` on main
+with `action=publish_hotfix`. Token-created tag pushes do not start the historical
+workflow; the explicit dispatch is the single candidate pipeline. Creation needs
+Contents write and Actions write. Dry-run creates no tag/release/store writes.
+Never move, delete, reuse, or overwrite a published tag.
+
+Candidate orchestration and release helpers come from main at a recorded SHA;
+verification, dependencies, food assets, app configuration, native integration,
+and build commands come from a separate checkout of the exact selected tag SHA.
+Missing historical build integration fails with instructions to cherry-pick the
+required compatibility changes onto the maintenance branch. No main application
+files are overlaid. Metadata records source/base, orchestration SHA/run, release
+identity, and artifact hashes. iOS archive keys include both immutable SHAs and
+toolchain/configuration identity. Android uses its existing Gradle dependency
+cache and builds from the selected source.
+
+For non-publishing candidate validation, dispatch `release-android.yml` on main
+with `action=validate`, `release_tag`, and (for a hotfix) `base_tag`. Validation
+resolves the requested tag rather than the dispatch commit. Candidate validation
+can run native builds, so do not dispatch it while operating under a no-build
+restriction.
+
+If publication partially fails, retain the tag. Inspect the existing candidate
+runs and store state before recovery. Recreate a missing GitHub prerelease using
+the retained tag and reviewed notes if necessary, then dispatch exactly that tag:
+
+```sh
+gh workflow run release-android.yml --ref main \
+  -f action=publish_hotfix -f release_tag=android-v1.2.4 \
+  -f base_tag=android-v1.2.3 -f expected_source_sha=FULL_PREVIEW_SHA
+```
+
+Do not rerun creation to manufacture another version automatically. If the build
+identity was already uploaded, promote the existing candidate through the existing
+protected environments instead of uploading it again. A consumed identity or a
+newer store version fails with guidance to promote the existing artifact or create
+a higher version. Store APIs expose current state, not a complete ledger of every
+removed historical identity; the upload API remains authoritative. Do not retry a
+store duplicate error with the same build identity.
+
+All signing environments, release-owner gates, concurrency, and promotion stages
+remain in force. Hotfix dispatch uses main, so the internal environment must allow
+main in addition to the existing normal tag policy. Do not broaden deployment
+policies automatically; have the release owner inspect/approve any necessary
+policy adjustment. Native build compatibility for historical source remains
+unverified until a separately authorized candidate build runs.
+
+Google Play caps version codes at **2,100,000,000**. The deterministic SemVer encoding and its minor/patch limits remain unchanged.
+
+Policy inspection on November 3, 2026 found `play-internal` permits only the
+`android-v*.*.*` tag pattern. Hotfix publication is blocked there until the release
+owner approves and adds the `main` branch entry. No policy was changed by this work.
