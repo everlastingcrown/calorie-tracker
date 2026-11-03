@@ -17,9 +17,18 @@ export class AppleHealthEntitlementError extends Error {
   }
 }
 
+export class AppleHealthUnavailableError extends Error {
+  constructor() {
+    super(
+      'HealthKit is unavailable on this device. Use an iPhone or iPad with Apple Health enabled and check device restrictions in Settings.'
+    );
+    this.name = 'AppleHealthUnavailableError';
+  }
+}
+
 function isMissingHealthKitEntitlement(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /missing.*com[.]apple[.]developer[.]healthkit.*entitlement/i.test(message);
+  return /healthkit/i.test(message) && /entitlement|capability/i.test(message);
 }
 
 type HealthKitSource = { bundleIdentifier: string; name: string };
@@ -127,14 +136,15 @@ export class AppleHealthService implements IHealthService {
   }
 
   async requestPermissions(): Promise<boolean> {
-    if (!(await this.isAvailable())) return false;
     try {
-      return await (await this.loadHealthKit()).requestAuthorization({ toRead: CALORIE_TYPES });
+      const healthKit = await this.loadHealthKit();
+      if (!healthKit.isHealthDataAvailable()) throw new AppleHealthUnavailableError();
+      return await healthKit.requestAuthorization({ toRead: CALORIE_TYPES });
     } catch (error) {
       if (isMissingHealthKitEntitlement(error)) {
         throw new AppleHealthEntitlementError();
       }
-      return false;
+      throw error;
     }
   }
 
