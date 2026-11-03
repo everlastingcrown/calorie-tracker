@@ -1,4 +1,6 @@
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { prepareHotfix, resolveRef } = require('./release/hotfixRelease');
 const { buildSummary } = require('./prepareAndroidRelease');
@@ -40,6 +42,18 @@ function main(env = process.env) {
     )
   );
   if (!publish) return result;
+  let policy;
+  if (platform === 'android') {
+    try {
+      policy = execFileSync('git', ['show', `${result.targetSha}:docs/privacy-policy.html`], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch {
+      throw new Error(
+        `Android hotfix source ${result.targetSha} lacks docs/privacy-policy.html; add the policy before publishing.`
+      );
+    }
+  }
   run('git', ['config', 'user.name', 'github-actions[bot]']);
   run('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
   run('git', [
@@ -52,7 +66,15 @@ function main(env = process.env) {
   ]);
   run('git', ['push', 'origin', `refs/tags/${result.tag}`]);
   // Never delete the tag on partial failure. Recovery dispatch uses this exact identity.
+  let assetDir;
   try {
+    const assets = [];
+    if (policy !== undefined) {
+      assetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hotfix-policy-'));
+      const policyAsset = path.join(assetDir, `privacy-policy-${result.tag}.html`);
+      fs.writeFileSync(policyAsset, policy);
+      assets.push(policyAsset);
+    }
     run('gh', [
       'release',
       'create',
@@ -65,6 +87,7 @@ function main(env = process.env) {
       env.NOTES_FILE,
       '--prerelease',
       '--verify-tag',
+      ...assets,
     ]);
     run('gh', [
       'workflow',
@@ -87,6 +110,8 @@ function main(env = process.env) {
     const recovery = `Tag ${result.tag} is retained. Recover on main: gh workflow run release-${platform}.yml --ref main -f action=publish_hotfix -f release_tag=${result.tag} -f expected_source_sha=${result.targetSha} -f base_tag=${result.baseTag}. Check existing runs/store consumption first; never retag.`;
     fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${recovery}\n`);
     throw new Error(`${recovery}\n${error.message}`);
+  } finally {
+    if (assetDir) fs.rmSync(assetDir, { recursive: true, force: true });
   }
   return result;
 }

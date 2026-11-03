@@ -45,6 +45,8 @@ beforeEach(() => {
   git('init', '-b', 'main');
   git('config', 'user.name', 'Test');
   git('config', 'user.email', 'test@example.com');
+  fs.mkdirSync(path.join(dir, 'docs'));
+  fs.writeFileSync(path.join(dir, 'docs/privacy-policy.html'), '<p>Released policy</p>\n\n');
   commit('feat: released app');
   git('tag', 'android-v1.2.3');
   git('tag', 'ios-v1.2.3');
@@ -138,10 +140,12 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
     const log = path.join(dir, 'gh.log');
     fs.writeFileSync(
       path.join(bin, 'gh'),
-      `#!${process.execPath}\nconst fs=require('node:fs');fs.appendFileSync(process.env.GH_LOG,JSON.stringify(process.argv.slice(2))+'\\n');if(process.env.FAIL_DISPATCH==='true' && process.argv[2]==='workflow')process.exit(1);\n`,
+      `#!${process.execPath}\nconst fs=require('node:fs');const args=process.argv.slice(2);fs.appendFileSync(process.env.GH_LOG,JSON.stringify(args)+'\\n');if(args[0]==='release' && args.at(-1).endsWith('.html'))fs.copyFileSync(args.at(-1),process.env.GH_LOG+'.policy');if(process.env.FAIL_DISPATCH==='true' && args[0]==='workflow')process.exit(1);\n`,
       { mode: 0o755 }
     );
     const sha = git('rev-parse', 'fix-branch');
+    // The orchestration checkout can carry a different policy from the app source.
+    fs.writeFileSync(path.join(dir, 'docs/privacy-policy.html'), '<p>Unrelated main policy</p>');
     function create(extra = {}) {
       return spawnSync(process.execPath, [path.join(root, 'scripts/createHotfixRelease.js')], {
         cwd: dir,
@@ -180,6 +184,15 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
       .split('\n')
       .map((line) => JSON.parse(line));
     expect(calls.filter((args) => args[0] === 'workflow')).toHaveLength(1);
+    const policyAsset = calls[0].find((arg) => arg.endsWith('.html'));
+    if (platform === 'android') {
+      expect(path.basename(policyAsset)).toBe('privacy-policy-android-v1.2.4.html');
+      expect(fs.readFileSync(`${log}.policy`, 'utf8')).toBe('<p>Released policy</p>\n\n');
+      expect(fs.existsSync(policyAsset)).toBe(false);
+    } else {
+      expect(policyAsset).toBeUndefined();
+      expect(fs.existsSync(`${log}.policy`)).toBe(false);
+    }
     expect(calls[1]).toContain('action=publish_hotfix');
     expect(calls[1]).toContain(`expected_source_sha=${sha}`);
     expect(
@@ -194,4 +207,33 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
     expect(result.stdout).toContain(`tag=${platform}-v1.3.0`);
     expect(prepare(platform, ['--mode', 'normal']).stderr).toContain('not reachable from main');
   });
+});
+
+it('requires an Android source policy before creating a tag or release', () => {
+  fs.unlinkSync(path.join(dir, 'docs/privacy-policy.html'));
+  const sha = commit('fix: historical source without a policy');
+  fs.writeFileSync(path.join(dir, 'docs/privacy-policy.html'), '<p>Checkout policy</p>');
+  const remote = path.join(dir, 'remote.git');
+  git('clone', '--bare', dir, remote);
+  git('remote', 'add', 'origin', remote);
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts/createHotfixRelease.js')], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      RELEASE_PLATFORM: 'android',
+      DRY_RUN: 'false',
+      BASE_TAG: 'android-v1.2.3',
+      SOURCE_REF: 'fix-branch',
+      EXPECTED_SOURCE_SHA: sha,
+      RELEASE_VERSION: '1.2.4',
+      GITHUB_REPOSITORY: 'example/app',
+      NOTES_FILE: path.join(dir, 'notes.md'),
+      GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+    },
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain(`source ${sha} lacks docs/privacy-policy.html`);
+  expect(git('tag', '--list', 'android-v1.2.4')).toBe('');
+  expect(git('ls-remote', '--tags', 'origin', 'android-v1.2.4')).toBe('');
 });
