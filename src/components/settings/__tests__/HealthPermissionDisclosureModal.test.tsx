@@ -33,6 +33,22 @@ describe('HealthPermissionDisclosureModal', () => {
     expect(onAccept).toHaveBeenCalledTimes(1);
   });
 
+  it('forwards the native dismissal event separately from cancel', () => {
+    const onModalDismiss = jest.fn();
+    const onDismiss = jest.fn();
+    const screen = HealthPermissionDisclosureModal({
+      isDark: false,
+      provider: null,
+      onAccept: jest.fn(),
+      onDismiss,
+      onModalDismiss,
+    });
+    expect(screen.props.visible).toBe(false);
+    screen.props.onDismiss();
+    expect(onModalDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it('uses Apple Health calorie types and connection labels on iOS', () => {
     const screen = HealthPermissionDisclosureModal({
       isDark: true,

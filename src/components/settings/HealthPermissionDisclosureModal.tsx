@@ -19,6 +19,7 @@ interface HealthPermissionDisclosureModalProps {
   isDark: boolean;
   onAccept: () => void;
   onDismiss: () => void;
+  onModalDismiss?: () => void;
   provider: HealthPermissionDisclosureProvider | null;
 }
 
@@ -26,6 +27,7 @@ export function HealthPermissionDisclosureModal({
   isDark,
   onAccept,
   onDismiss,
+  onModalDismiss,
   provider,
 }: HealthPermissionDisclosureModalProps) {
   const textColor = isDark ? '#f3f4f6' : '#1f2937';
@@ -35,7 +37,13 @@ export function HealthPermissionDisclosureModal({
   const providerLabel = provider === 'apple_health' ? 'Apple Health' : 'Health Connect';
 
   return (
-    <Modal visible={provider !== null} transparent animationType="fade" onRequestClose={onDismiss}>
+    <Modal
+      visible={provider !== null}
+      transparent
+      animationType="fade"
+      onRequestClose={onDismiss}
+      onDismiss={onModalDismiss}
+    >
       <View className="flex-1 justify-center bg-black/60 px-5">
         <View
           className="rounded-2xl border px-5 py-5"

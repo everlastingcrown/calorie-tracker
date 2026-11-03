@@ -1,4 +1,8 @@
-import { AppleHealthEntitlementError, AppleHealthService } from '../AppleHealthService';
+import {
+  AppleHealthEntitlementError,
+  AppleHealthUnavailableError,
+  AppleHealthService,
+} from '../AppleHealthService';
 
 const appleWatch = { name: 'Alex’s Apple Watch', bundleIdentifier: 'com.apple.health.watch' };
 const fitnessApp = { name: 'Fitness App', bundleIdentifier: 'com.example.fitness' };
@@ -50,14 +54,38 @@ describe('AppleHealthService', () => {
     });
   });
 
-  it('fails safely when HealthKit is unavailable or permission requests fail', async () => {
+  it('preserves unavailable and rejected authorization errors', async () => {
     mockHealthKit.isHealthDataAvailable.mockReturnValue(false);
-    await expect(service().requestPermissions()).resolves.toBe(false);
+    await expect(service().requestPermissions()).rejects.toBeInstanceOf(
+      AppleHealthUnavailableError
+    );
     expect(mockHealthKit.requestAuthorization).not.toHaveBeenCalled();
 
     mockHealthKit.isHealthDataAvailable.mockReturnValue(true);
     mockHealthKit.requestAuthorization.mockRejectedValue(new Error('restricted'));
+    await expect(service().requestPermissions()).rejects.toThrow('restricted');
+  });
+
+  it('preserves bridge loading failures rather than treating them as unavailable', async () => {
+    const error = new Error('HealthKit native module is not registered');
+    const brokenService = new AppleHealthService(async () => {
+      throw error;
+    });
+    await expect(brokenService.requestPermissions()).rejects.toBe(error);
+  });
+
+  it('preserves an incomplete authorization result', async () => {
+    mockHealthKit.requestAuthorization.mockResolvedValue(false);
     await expect(service().requestPermissions()).resolves.toBe(false);
+  });
+
+  it('recognizes alternate HealthKit entitlement errors', async () => {
+    mockHealthKit.requestAuthorization.mockRejectedValue(
+      new Error('HealthKit capability is missing')
+    );
+    await expect(service().requestPermissions()).rejects.toBeInstanceOf(
+      AppleHealthEntitlementError
+    );
   });
 
   it('surfaces a missing HealthKit entitlement as a specific actionable error', async () => {
