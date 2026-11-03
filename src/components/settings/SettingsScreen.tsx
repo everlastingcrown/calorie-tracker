@@ -28,7 +28,7 @@ import {
   type HealthSyncProvider,
 } from '@/services/health/ActiveHealthProviderStore';
 import { healthService } from '@/services/health';
-import { AppleHealthEntitlementError } from '@/services/health/AppleHealthService';
+import { connectAppleHealth } from './appleHealthConnection';
 import type { HealthDataOrigin } from '@/services/health/HealthService';
 import { HealthAutoSyncService } from '@/services/health/HealthAutoSyncService';
 import {
@@ -96,8 +96,7 @@ import {
   UNIT_OPTIONS,
 } from './settingsOptions';
 import { formatSyncStatus, padTwo } from './settingsUtils';
-import type { HealthPermissionDisclosureProvider } from '@/services/health/HealthPermissionConsentStore';
-import { continueHealthPermissionDisclosure } from './healthPermissionDisclosureFlow';
+import { useHealthPermissionDisclosure } from './useHealthPermissionDisclosure';
 
 const PORTABLE_BACKUP_COVERAGE_COPY =
   'Backups include diary and exercise entries, custom foods, food-source links, saved meals, targets, profile, and preferences. Installed food databases, credentials, permissions, connection status, and diagnostics stay on this device.';
@@ -299,9 +298,13 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       preferences.preferredHealthSource &&
       !healthDataOrigins.some((origin) => origin.id === preferences.preferredHealthSource)
     );
-  const [healthDisclosureProvider, setHealthDisclosureProvider] =
-    useState<HealthPermissionDisclosureProvider | null>(null);
-  const healthDisclosureResolverRef = useRef<((accepted: boolean) => void) | null>(null);
+  const {
+    healthDisclosureProvider,
+    requestHealthPermissionConsent,
+    dismissHealthPermissionDisclosure,
+    acceptHealthPermissionDisclosure,
+    finishHealthPermissionDisclosure,
+  } = useHealthPermissionDisclosure();
   const handledOneDriveCodeRef = useRef<string | null>(null);
   useEffect(() => {
     loadPreferences();
@@ -656,34 +659,12 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
     ]
   );
 
-  const requestHealthPermissionConsent = useCallback(
-    (provider: HealthPermissionDisclosureProvider): Promise<boolean> => {
-      healthDisclosureResolverRef.current?.(false);
-      return new Promise((resolve) => {
-        healthDisclosureResolverRef.current = resolve;
-        setHealthDisclosureProvider(provider);
-      });
-    },
-    []
-  );
-
-  const dismissHealthPermissionDisclosure = useCallback(() => {
-    healthDisclosureResolverRef.current?.(false);
-    healthDisclosureResolverRef.current = null;
-    setHealthDisclosureProvider(null);
-  }, []);
-
-  const acceptHealthPermissionDisclosure = useCallback(async () => {
-    if (!healthDisclosureProvider) return;
-    await continueHealthPermissionDisclosure(healthDisclosureProvider, () => {
-      healthDisclosureResolverRef.current?.(true);
-    });
-    healthDisclosureResolverRef.current = null;
-    setHealthDisclosureProvider(null);
-  }, [healthDisclosureProvider]);
-
   const handleNativeHealthConnect = useCallback(async () => {
-    if (Platform.OS === 'web' || !healthService || !(await healthService.isAvailable())) {
+    if (
+      Platform.OS === 'web' ||
+      !healthService ||
+      (Platform.OS !== 'ios' && !(await healthService.isAvailable()))
+    ) {
       Alert.alert(
         `${nativeHealthLabel} is unavailable`,
         `${nativeHealthLabel} calorie sync requires a supported ${nativeHealthPlatform} device.`
@@ -691,28 +672,26 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
       return;
     }
 
-    if (!(await requestHealthPermissionConsent(nativeHealthProvider))) return;
-
-    let granted: boolean;
-    try {
-      granted = await healthService.requestPermissions();
-    } catch (error) {
-      if (error instanceof AppleHealthEntitlementError) {
-        Alert.alert('Apple Health capability missing', error.message);
+    if (Platform.OS === 'ios') {
+      if (
+        !(await connectAppleHealth(
+          healthService,
+          () => requestHealthPermissionConsent(nativeHealthProvider),
+          () => activateHealthProvider(nativeHealthProvider)
+        ))
+      )
+        return;
+    } else {
+      if (!(await requestHealthPermissionConsent(nativeHealthProvider))) return;
+      if (!(await healthService.requestPermissions())) {
+        Alert.alert(
+          'Permission required',
+          'Allow active and total calorie access in Health Connect to enable sync.'
+        );
         return;
       }
-      throw error;
+      await activateHealthProvider(nativeHealthProvider);
     }
-    if (!granted) {
-      Alert.alert(
-        'Permission required',
-        Platform.OS === 'ios'
-          ? 'Allow active and basal energy access in Apple Health to enable sync.'
-          : 'Allow active and total calorie access in Health Connect to enable sync.'
-      );
-      return;
-    }
-    await activateHealthProvider(nativeHealthProvider);
     try {
       setHealthDataOrigins(await healthService.getDataOrigins());
       setManualHealthSyncError(false);
@@ -1982,6 +1961,7 @@ export function SettingsScreen({ section }: { section: SettingsSection }) {
         isDark={isDark}
         onAccept={acceptHealthPermissionDisclosure}
         onDismiss={dismissHealthPermissionDisclosure}
+        onModalDismiss={finishHealthPermissionDisclosure}
       />
     </SafeAreaView>
   );
