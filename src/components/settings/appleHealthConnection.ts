@@ -10,8 +10,9 @@ export async function connectAppleHealth(
   requestConsent: () => Promise<boolean>,
   activate: () => Promise<void>
 ): Promise<boolean> {
-  if (!(await requestConsent())) return false;
   try {
+    if (!(await service.isAvailable())) throw new AppleHealthUnavailableError();
+    if (!(await requestConsent())) return false;
     if (!(await service.requestPermissions())) {
       Alert.alert(
         'Apple Health permission not granted',

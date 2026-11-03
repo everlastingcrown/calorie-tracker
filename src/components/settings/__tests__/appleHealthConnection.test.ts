@@ -18,6 +18,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
 });
+afterEach(() => {
+  jest.useRealTimers();
+});
 afterAll(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
   alert.mockRestore();
@@ -35,7 +38,7 @@ it('waits for native modal dismissal before authorizing and activating Apple Hea
   const activate = jest.fn().mockResolvedValue(undefined);
   const { result } = renderHook(useHealthPermissionDisclosure);
   let connection!: Promise<boolean>;
-  act(() => {
+  await act(async () => {
     connection = connectAppleHealth(
       service,
       () => result.current.requestHealthPermissionConsent('apple_health'),
@@ -60,11 +63,14 @@ it('waits for native modal dismissal before authorizing and activating Apple Hea
 });
 
 it('cancel leaves Apple Health disconnected even after modal dismissal', async () => {
-  const service = { requestPermissions: jest.fn() } as unknown as AppleHealthService;
+  const service = {
+    isAvailable: jest.fn().mockResolvedValue(true),
+    requestPermissions: jest.fn(),
+  } as unknown as AppleHealthService;
   const activate = jest.fn();
   const { result } = renderHook(useHealthPermissionDisclosure);
   let connection!: Promise<boolean>;
-  act(() => {
+  await act(async () => {
     connection = connectAppleHealth(
       service,
       () => result.current.requestHealthPermissionConsent('apple_health'),
@@ -92,11 +98,16 @@ it('continues Android consent immediately without waiting for Modal.onDismiss', 
 });
 
 it.each([
-  [new AppleHealthUnavailableError(), 'Apple Health is unavailable', /device restrictions/],
+  [
+    new AppleHealthUnavailableError(),
+    'Apple Health is unavailable',
+    /device that supports HealthKit/,
+  ],
   [new AppleHealthEntitlementError(), 'Apple Health capability missing', /freshly signed/],
   [new Error('presentation failed'), 'Unable to connect Apple Health', /presentation failed/],
 ])('shows actionable authorization error %s', async (error, title, message) => {
   const service = {
+    isAvailable: jest.fn().mockResolvedValue(true),
     requestPermissions: jest.fn().mockRejectedValue(error),
   } as unknown as AppleHealthService;
   const activate = jest.fn();
@@ -107,6 +118,7 @@ it.each([
 
 it('shows instructions when authorization resolves false', async () => {
   const service = {
+    isAvailable: jest.fn().mockResolvedValue(true),
     requestPermissions: jest.fn().mockResolvedValue(false),
   } as unknown as AppleHealthService;
   await expect(connectAppleHealth(service, async () => true, jest.fn())).resolves.toBe(false);
@@ -158,4 +170,92 @@ it('coalesces repeated Continue taps while consent is being stored', async () =>
     ]);
   });
   expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
+});
+
+it('checks availability before showing disclosure or recording consent', async () => {
+  const requestConsent = jest.fn();
+  const service = new AppleHealthService(
+    async () =>
+      ({
+        isHealthDataAvailable: () => false,
+        requestAuthorization: jest.fn(),
+      }) as never
+  );
+  await expect(connectAppleHealth(service, requestConsent, jest.fn())).resolves.toBe(false);
+  expect(requestConsent).not.toHaveBeenCalled();
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  expect(alert).toHaveBeenCalledWith(
+    'Apple Health is unavailable',
+    expect.stringContaining('device that supports HealthKit')
+  );
+});
+
+it('reports availability check errors without requesting consent', async () => {
+  const requestConsent = jest.fn();
+  const service = {
+    isAvailable: jest.fn().mockRejectedValue(new Error('bridge failed')),
+  } as unknown as AppleHealthService;
+  await expect(connectAppleHealth(service, requestConsent, jest.fn())).resolves.toBe(false);
+  expect(requestConsent).not.toHaveBeenCalled();
+  expect(alert).toHaveBeenCalledWith(
+    'Unable to connect Apple Health',
+    expect.stringContaining('bridge failed')
+  );
+});
+
+it('times out missing native dismissal, ignores late events, and allows retry', async () => {
+  jest.useFakeTimers();
+  const { result } = renderHook(useHealthPermissionDisclosure);
+  const service = {
+    isAvailable: jest.fn().mockResolvedValue(true),
+    requestPermissions: jest.fn().mockResolvedValue(true),
+  } as unknown as AppleHealthService;
+  const activate = jest.fn().mockResolvedValue(undefined);
+  let connection!: Promise<boolean>;
+  const connect = () =>
+    connectAppleHealth(
+      service,
+      () => result.current.requestHealthPermissionConsent('apple_health'),
+      activate
+    );
+  await act(async () => {
+    connection = connect();
+  });
+  await act(() => result.current.acceptHealthPermissionDisclosure());
+  await act(async () => {
+    jest.advanceTimersByTime(3000);
+  });
+  await expect(connection).resolves.toBe(false);
+  expect(alert).toHaveBeenCalledWith(
+    'Unable to open Apple Health',
+    expect.stringContaining('try again')
+  );
+  act(() => result.current.finishHealthPermissionDisclosure());
+  expect(service.requestPermissions).not.toHaveBeenCalled();
+  await act(async () => {
+    connection = connect();
+  });
+  await act(() => result.current.acceptHealthPermissionDisclosure());
+  await act(async () => {
+    result.current.finishHealthPermissionDisclosure();
+    await expect(connection).resolves.toBe(true);
+    jest.advanceTimersByTime(3000);
+  });
+  expect(service.requestPermissions).toHaveBeenCalledTimes(1);
+  expect(activate).toHaveBeenCalledTimes(1);
+  expect(alert).toHaveBeenCalledTimes(1);
+});
+
+it('clears the dismissal timeout and pending consent on unmount', async () => {
+  jest.useFakeTimers();
+  const { result, unmount } = renderHook(useHealthPermissionDisclosure);
+  let consent!: Promise<boolean>;
+  act(() => {
+    consent = result.current.requestHealthPermissionConsent('apple_health');
+  });
+  await act(() => result.current.acceptHealthPermissionDisclosure());
+  unmount();
+  await expect(consent).resolves.toBe(false);
+  act(() => jest.advanceTimersByTime(3000));
+  expect(alert).not.toHaveBeenCalled();
 });

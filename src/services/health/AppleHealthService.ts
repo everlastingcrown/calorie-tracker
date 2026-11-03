@@ -20,7 +20,7 @@ export class AppleHealthEntitlementError extends Error {
 export class AppleHealthUnavailableError extends Error {
   constructor() {
     super(
-      'HealthKit is unavailable on this device. Use an iPhone or iPad with Apple Health enabled and check device restrictions in Settings.'
+      'HealthKit is unavailable on this device. Connect on a device that supports HealthKit to sync Apple Health calories.'
     );
     this.name = 'AppleHealthUnavailableError';
   }
