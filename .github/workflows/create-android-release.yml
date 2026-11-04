@@ -81,10 +81,21 @@ jobs:
             --summary-file "$RUNNER_TEMP/android-release-summary.md" \
             >> "$GITHUB_OUTPUT"
 
+      - name: Validate release token
+        if: inputs.dry_run == false
+        env:
+          ANDROID_RELEASE_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$ANDROID_RELEASE_TOKEN" ]; then
+            echo "::error::ANDROID_RELEASE_TOKEN is not configured; see docs/android-release.md."
+            exit 1
+          fi
+
       - name: Preview or publish isolated hotfix
         if: inputs.mode == 'hotfix'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG_TOKEN: ${{ !inputs.dry_run && secrets.ANDROID_RELEASE_TOKEN || '' }}
           RELEASE_PLATFORM: android
           DRY_RUN: ${{ inputs.dry_run }}
           BASE_TAG: ${{ inputs.base_tag }}
@@ -115,16 +126,6 @@ jobs:
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
             echo "::error::Release tag $RELEASE_TAG already exists on origin."
-            exit 1
-          fi
-
-      - name: Validate release token
-        if: inputs.dry_run == false && inputs.mode != 'hotfix'
-        env:
-          ANDROID_RELEASE_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN }}
-        run: |
-          if [ -z "$ANDROID_RELEASE_TOKEN" ]; then
-            echo "::error::ANDROID_RELEASE_TOKEN is not configured; see docs/android-release.md."
             exit 1
           fi
 

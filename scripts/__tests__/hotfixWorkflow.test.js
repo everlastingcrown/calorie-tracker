@@ -16,6 +16,13 @@ describe.each(['android', 'ios'])('%s hotfix workflow invariants', (platform) =>
     );
     expect(hotfix.if).toBe("inputs.mode == 'hotfix'");
     expect(hotfix.env.GH_TOKEN).toBe('${{ github.token }}');
+    expect(hotfix.env.RELEASE_TAG_TOKEN).toBe(
+      '${{ !inputs.dry_run && secrets.' + platform.toUpperCase() + "_RELEASE_TOKEN || '' }}"
+    );
+    const steps = creation.jobs['create-release'].steps;
+    const validation = steps.find((s) => s.name === 'Validate release token');
+    expect(validation.if).toBe('inputs.dry_run == false');
+    expect(steps.indexOf(validation)).toBeLessThan(steps.indexOf(hotfix));
     expect(hotfix.env.EXPECTED_SOURCE_SHA).toBe('${{ inputs.expected_source_sha }}');
     expect(creation.permissions.actions).toBe('write');
     expect(candidate.on.workflow_dispatch.inputs.action.default).toBe('validate');

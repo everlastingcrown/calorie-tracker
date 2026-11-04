@@ -371,10 +371,16 @@ gh workflow run create-android-release.yml --ref main \
 ```
 
 Publication rejects a moved branch, creates a new annotated platform tag and GitHub
-prerelease using `GITHUB_TOKEN`, then dispatches `release-android.yml` on main
-with `action=publish_hotfix`. Token-created tag pushes do not start the historical
-workflow; the explicit dispatch is the single candidate pipeline. Creation needs
-Contents write and Actions write. Dry-run creates no tag/release/store writes.
+prerelease, then dispatches `release-android.yml` on main
+with `action=publish_hotfix`. Only the tag push uses `ANDROID_RELEASE_TOKEN`, whose owner must be allowed
+to create protected release tags and have Contents write permission. Release creation
+and dispatch use `GITHUB_TOKEN` with Contents write and Actions write permissions. Before publication, remove the
+`push` trigger from `.github/workflows/release-android.yml` **on the maintenance
+branch**, keeping `workflow_dispatch`. Commit that change and run a fresh preview
+so the confirmed source SHA includes it. Publication checks this before creating
+any tag: a PAT push must never start the historical candidate pipeline. Main keeps
+its normal tag trigger; the explicit main dispatch is the single hotfix pipeline.
+Dry runs use `GITHUB_TOKEN` and create no tag/release/store writes.
 Never move, delete, reuse, or overwrite a published tag.
 
 Candidate orchestration and release helpers come from main at a recorded SHA;

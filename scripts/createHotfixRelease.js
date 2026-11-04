@@ -1,13 +1,15 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const yaml = require('js-yaml');
 const { execFileSync } = require('node:child_process');
 const { prepareHotfix, resolveRef } = require('./release/hotfixRelease');
 const { buildSummary } = require('./prepareAndroidRelease');
 
-function run(command, args) {
+function run(command, args, env = process.env) {
   return execFileSync(command, args, {
     encoding: 'utf8',
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 }
@@ -42,6 +44,25 @@ function main(env = process.env) {
     )
   );
   if (!publish) return result;
+  if (!env.RELEASE_TAG_TOKEN)
+    throw new Error('Publishing requires RELEASE_TAG_TOKEN for protected tag creation.');
+  // A PAT tag push can execute workflows from the historical source. Refuse
+  // publication until that source disables automatic candidate orchestration.
+  const workflowPath = `.github/workflows/release-${platform}.yml`;
+  let sourceWorkflow;
+  try {
+    sourceWorkflow = yaml.load(run('git', ['show', `${result.targetSha}:${workflowPath}`]));
+  } catch {
+    throw new Error(
+      `Cannot inspect ${workflowPath} at the selected source; preview again after fixing the maintenance workflow.`
+    );
+  }
+  const triggers = sourceWorkflow?.on;
+  if (!triggers || typeof triggers !== 'object' || Array.isArray(triggers) || 'push' in triggers) {
+    throw new Error(
+      `Remove the push trigger from ${workflowPath} on the maintenance branch before publishing a hotfix. Keep workflow_dispatch, commit the change, then preview again and confirm the new source SHA. No tag was created.`
+    );
+  }
   let policy;
   if (platform === 'android') {
     try {
@@ -64,7 +85,12 @@ function main(env = process.env) {
     '--message',
     `${platform} ${result.version}\n\nHotfix base: ${result.baseTag}`,
   ]);
-  run('git', ['push', 'origin', `refs/tags/${result.tag}`]);
+  // Only tag creation needs the admin-backed token. Keep release creation and
+  // main dispatch on GITHUB_TOKEN; the PAT needs no Actions permission.
+  run('git', ['push', 'origin', `refs/tags/${result.tag}`], {
+    ...env,
+    GH_TOKEN: env.RELEASE_TAG_TOKEN,
+  });
   // Never delete the tag on partial failure. Recovery dispatch uses this exact identity.
   let assetDir;
   try {

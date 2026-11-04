@@ -16,6 +16,7 @@ function releaseEnv(overrides = {}, inherited = process.env) {
     'RELEASE_VERSION',
     'RELEASE_PLATFORM',
     'RELEASE_TAG',
+    'RELEASE_TAG_TOKEN',
     'RELEASE_ACTION',
     'DRY_RUN',
     'NOTES_FILE',
@@ -70,6 +71,13 @@ beforeEach(() => {
   git('config', 'user.email', 'test@example.com');
   fs.mkdirSync(path.join(dir, 'docs'));
   fs.writeFileSync(path.join(dir, 'docs/privacy-policy.html'), '<p>Released policy</p>\n\n');
+  fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+  for (const platform of ['android', 'ios']) {
+    fs.writeFileSync(
+      path.join(dir, `.github/workflows/release-${platform}.yml`),
+      'on:\n  workflow_dispatch:\n'
+    );
+  }
   commit('feat: released app');
   git('tag', 'android-v1.2.3');
   git('tag', 'ios-v1.2.3');
@@ -157,12 +165,17 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
     const remote = path.join(dir, 'remote.git');
     git('clone', '--bare', dir, remote);
     git('remote', 'add', 'origin', remote);
+    fs.writeFileSync(
+      path.join(remote, 'hooks/pre-receive'),
+      `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(path.join(dir, 'push-token'))}, process.env.GH_TOKEN);\n`,
+      { mode: 0o755 }
+    );
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
     const log = path.join(dir, 'gh.log');
     fs.writeFileSync(
       path.join(bin, 'gh'),
-      `#!${process.execPath}\nconst fs=require('node:fs');const args=process.argv.slice(2);fs.appendFileSync(process.env.GH_LOG,JSON.stringify(args)+'\\n');if(args[0]==='release' && args.at(-1).endsWith('.html'))fs.copyFileSync(args.at(-1),process.env.GH_LOG+'.policy');if(process.env.FAIL_DISPATCH==='true' && args[0]==='workflow')process.exit(1);\n`,
+      `#!${process.execPath}\nconst fs=require('node:fs');const args=process.argv.slice(2);fs.appendFileSync(process.env.GH_LOG+'.tokens',process.env.GH_TOKEN+'\\n');fs.appendFileSync(process.env.GH_LOG,JSON.stringify(args)+'\\n');if(args[0]==='release' && args.at(-1).endsWith('.html'))fs.copyFileSync(args.at(-1),process.env.GH_LOG+'.policy');if(process.env.FAIL_DISPATCH==='true' && args[0]==='workflow')process.exit(1);\n`,
       { mode: 0o755 }
     );
     const sha = git('rev-parse', 'fix-branch');
@@ -176,12 +189,14 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
           PATH: bin + path.delimiter + process.env.PATH,
           RELEASE_PLATFORM: platform,
           DRY_RUN: 'true',
+          RELEASE_TAG_TOKEN: 'test-tag-token',
           BASE_TAG: `${platform}-v1.2.3`,
           SOURCE_REF: 'fix-branch',
           GITHUB_REPOSITORY: 'example/app',
           NOTES_FILE: path.join(dir, 'notes.md'),
           GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
           GH_LOG: log,
+          GH_TOKEN: 'test-workflow-token',
           ...extra,
         }),
       });
@@ -190,8 +205,17 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
     expect(git('tag', '--list', `${platform}-v1.2.4`)).toBe('');
     expect(fs.existsSync(log)).toBe(false);
     expect(create({ DRY_RUN: 'false' }).status).not.toBe(0);
+    expect(
+      create({
+        DRY_RUN: 'false',
+        EXPECTED_SOURCE_SHA: sha,
+        RELEASE_VERSION: '1.2.4',
+        RELEASE_TAG_TOKEN: '',
+      }).stderr
+    ).toContain('requires RELEASE_TAG_TOKEN');
     const result = create({
       DRY_RUN: 'false',
+      RELEASE_TAG_TOKEN: 'test-tag-token',
       EXPECTED_SOURCE_SHA: sha,
       RELEASE_VERSION: '1.2.4',
       FAIL_DISPATCH: 'true',
@@ -214,12 +238,55 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
       expect(policyAsset).toBeUndefined();
       expect(fs.existsSync(`${log}.policy`)).toBe(false);
     }
+    expect(fs.readFileSync(path.join(dir, 'push-token'), 'utf8')).toBe('test-tag-token');
+    expect(fs.readFileSync(`${log}.tokens`, 'utf8').trim().split('\n')).toEqual([
+      'test-workflow-token',
+      'test-workflow-token',
+    ]);
     expect(calls[1]).toContain('action=publish_hotfix');
     expect(calls[1]).toContain(`expected_source_sha=${sha}`);
     expect(
       create({ DRY_RUN: 'false', EXPECTED_SOURCE_SHA: sha, RELEASE_VERSION: '1.2.4' }).stderr
     ).toContain('already exists');
     expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+
+  it.each([
+    'on:\n  push:\n    tags: ["*"]\n',
+    'on: [push, workflow_dispatch]\n',
+    'on: push\n',
+    'on: [\n',
+    '',
+  ])('rejects unsafe historical workflow %s before creating any tag', (workflow) => {
+    fs.writeFileSync(path.join(dir, `.github/workflows/release-${platform}.yml`), workflow);
+    const sha = commit('fix: unsafe historical workflow');
+    const remote = path.join(dir, 'remote.git');
+    git('clone', '--bare', dir, remote);
+    git('remote', 'add', 'origin', remote);
+    const result = spawnSync(
+      process.execPath,
+      [path.join(root, 'scripts/createHotfixRelease.js')],
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        env: releaseEnv({
+          RELEASE_PLATFORM: platform,
+          DRY_RUN: 'false',
+          RELEASE_TAG_TOKEN: 'test-tag-token',
+          BASE_TAG: `${platform}-v1.2.3`,
+          SOURCE_REF: 'fix-branch',
+          EXPECTED_SOURCE_SHA: sha,
+          RELEASE_VERSION: '1.2.4',
+          GITHUB_REPOSITORY: 'example/app',
+          NOTES_FILE: path.join(dir, 'notes.md'),
+          GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+        }),
+      }
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/Remove the push trigger|Cannot inspect/);
+    expect(git('tag', '--list', `${platform}-v1.2.4`)).toBe('');
+    expect(git('ls-remote', '--tags', 'origin', `${platform}-v1.2.4`)).toBe('');
   });
 
   it('normal preparation still resolves main conventional bumps and rejects off-main fixes', () => {
@@ -243,6 +310,7 @@ it('requires an Android source policy before creating a tag or release', () => {
     env: releaseEnv({
       RELEASE_PLATFORM: 'android',
       DRY_RUN: 'false',
+      RELEASE_TAG_TOKEN: 'test-tag-token',
       BASE_TAG: 'android-v1.2.3',
       SOURCE_REF: 'fix-branch',
       EXPECTED_SOURCE_SHA: sha,
