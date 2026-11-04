@@ -13,7 +13,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow).toContain("'ios-v*.*.*'");
     expect(workflow).toContain('workflow_dispatch:');
     expect(workflow).toContain('Manual iOS release actions must be dispatched from main.');
-    expect(workflow).toContain('git merge-base --is-ancestor');
+    expect(workflow).toContain('node scripts/resolveReleaseSource.js');
     expect(workflow).toContain('bypass_archive_cache:');
     expect(workflow).toMatch(/bypass_archive_cache:\n(?:.*\n){0,4}\s+default: false/);
     expect(workflow).toContain('verbose_build_logging:');
@@ -65,9 +65,9 @@ describe('iOS GitHub Actions release workflow contract', () => {
       )
     ).toHaveLength(2);
     expect(workflow.match(/name: Stamp generated iOS version/g)).toHaveLength(2);
-    expect(workflow).toContain('ios-dry-archive-v3-');
-    expect(workflow).toContain('ios-signed-archive-v3-');
-    expect(workflow.match(/'scripts\/manageIosBundleVersion\.sh'/g)).toHaveLength(2);
+    expect(workflow).toContain('ios-dry-archive-v4-');
+    expect(workflow).toContain('ios-signed-archive-v4-');
+    expect(workflow.match(/'source\/scripts\/manageIosBundleVersion\.sh'/g)).toHaveLength(2);
   });
 
   it('keeps the release keychain unlocked and fails fast when signing or Xcode stalls', () => {
@@ -83,12 +83,12 @@ describe('iOS GitHub Actions release workflow contract', () => {
     expect(workflow.match(/name: Cache npm install and food seed assets/g)).toHaveLength(4);
     expect(workflow.match(/uses: actions\/cache@v4/g)).toHaveLength(4);
     expect(workflow.match(/npm-ci-v1-node-24-/g)).toHaveLength(4);
-    expect(workflow.match(/^\s+node_modules$/gm)).toHaveLength(4);
-    expect(workflow.match(/^\s+generated\/food-seed$/gm)).toHaveLength(4);
+    expect(workflow.match(/^\s+(source\/)?node_modules$/gm)).toHaveLength(4);
+    expect(workflow.match(/^\s+(source\/)?generated\/food-seed$/gm)).toHaveLength(4);
     expect(workflow.match(/scripts\/sync-food-seed-assets\.ts/g)).toHaveLength(4);
-    expect(workflow.match(/'assets\/food-seed\/\*\*'/g)).toHaveLength(4);
+    expect(workflow.match(/'(source\/)?assets\/food-seed\/\*\*'/g)).toHaveLength(4);
     expect(workflow.match(/steps\.cache-npm-ci\.outputs\.cache-hit != 'true'/g)).toHaveLength(4);
-    expect(workflow.match(/run: npm ci --include=dev/g)).toHaveLength(4);
+    expect(workflow.match(/run: npm ci --include=dev/g)).toHaveLength(6);
   });
 
   it('keeps PR signing credential-free and release signing protected', () => {
@@ -194,7 +194,7 @@ describe('iOS GitHub Actions release workflow contract', () => {
     );
 
     expect(dryBuild).toContain('id: restore-ios-dry-archive');
-    expect(dryBuild).toContain('ios-dry-archive-v3-');
+    expect(dryBuild).toContain('ios-dry-archive-v4-');
     expect(dryBuild).toContain('uses: actions/cache/restore@v4');
     expect(dryBuild).toContain('uses: actions/cache/save@v4');
     expect(dryBuild).toContain('steps.restore-ios-dry-archive.outputs.cache-primary-key');

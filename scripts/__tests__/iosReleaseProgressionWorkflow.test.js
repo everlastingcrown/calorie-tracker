@@ -25,7 +25,9 @@ describe('iOS staged release workflow contracts', () => {
   });
 
   it('uses one immutable internal upload and explicit external and production promotions', () => {
-    expect(release).toContain('options: [validate, promote_external, promote_production]');
+    expect(release).toContain(
+      'options: [validate, publish_hotfix, promote_external, promote_production]'
+    );
     expect(release).toContain('environment: app-store-connect-internal');
     expect(release).toContain('environment: app-store-connect-external');
     expect(release).toContain('environment: app-store-connect-production');

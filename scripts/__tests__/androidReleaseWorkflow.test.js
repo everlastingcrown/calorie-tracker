@@ -12,9 +12,9 @@ describe('Android release workflow contracts', () => {
   const creation = fs.readFileSync(creationPath, 'utf8');
   const releaseWorkflows = `${candidate}\n${promotion}`;
 
-  it('creates candidates only from canonical tags whose commits belong to main', () => {
+  it('resolves canonical tags through the shared ancestry and source guard', () => {
     expect(candidate).toContain("- 'android-v*.*.*'");
-    expect(candidate).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
+    expect(candidate).toContain('node scripts/resolveReleaseSource.js');
     expect(candidate).toContain('node scripts/resolveAndroidReleaseTag.js');
   });
 
@@ -64,7 +64,7 @@ describe('Android release workflow contracts', () => {
 
   it('builds one signed release bundle and uploads it only to internal', () => {
     expect(candidate.match(/Build signed candidate AAB/g)).toHaveLength(1);
-    expect(candidate).toContain('node scripts/playPublisher.js upload');
+    expect(candidate).toContain('node ../scripts/playPublisher.js upload');
     expect(candidate).toContain('environment: play-internal');
     expect(candidate).toContain('AAB_SHA256');
     expect(candidate).not.toContain('track: beta');

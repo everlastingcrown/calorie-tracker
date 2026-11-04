@@ -84,9 +84,10 @@ function writeCandidateMetadata({ projectRoot = process.cwd() } = {}) {
     platform: 'android',
     version: process.env.VERSION,
     buildNumber: process.env.VERSION_CODE,
-    commitSha: process.env.GITHUB_SHA,
+    commitSha: process.env.SOURCE_SHA || process.env.GITHUB_SHA,
   });
   const candidateJson = {
+    ...identity,
     commit: identity.commitSha,
     aabSha256: identity.sha256,
     mappingSha256: candidate.mappingSha256,

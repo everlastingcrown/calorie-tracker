@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const { URLSearchParams } = require('node:url');
 const { parseCanonicalReleaseTag } = require('./release/releaseCommon');
 
+const semver = require('semver');
+
 const API_BASE = 'https://api.appstoreconnect.apple.com/v1';
 
 function base64url(value) {
@@ -37,7 +39,7 @@ function parseArguments(args) {
     }
     options[rest[index].slice(2)] = rest[index + 1];
   }
-  if (!['promote-external', 'promote-production'].includes(action)) {
+  if (!['check-upload', 'promote-external', 'promote-production'].includes(action)) {
     throw new Error('Action must be promote-external or promote-production.');
   }
   parseCanonicalReleaseTag(`ios-v${options.version ?? ''}`, 'ios');
@@ -64,6 +66,56 @@ function createClient({ token, fetchImpl = fetch }) {
     }
     return payload;
   };
+}
+
+async function listAll(request, endpoint) {
+  const data = [];
+  let next = endpoint;
+  while (next) {
+    const page = await request(next.startsWith(API_BASE) ? next.slice(API_BASE.length) : next);
+    data.push(...page.data);
+    next = page.links?.next;
+  }
+  return data;
+}
+
+async function checkEligibility(request, { appId, version, upload = false }) {
+  const versions = await listAll(
+    request,
+    `/apps/${appId}/appStoreVersions?filter%5Bplatform%5D=IOS&limit=200`
+  );
+  const editable = new Set([
+    'PREPARE_FOR_SUBMISSION',
+    'DEVELOPER_REJECTED',
+    'REJECTED',
+    'METADATA_REJECTED',
+  ]);
+  for (const item of versions) {
+    const current = item.attributes.versionString;
+    if (semver.valid(current) && semver.gt(current, version))
+      throw new Error(
+        `iOS ${version} is below existing App Store version ${current}; choose a higher release label.`
+      );
+    if (current === version && !editable.has(item.attributes.appStoreState))
+      throw new Error(
+        `App Store version ${version} is not editable; create a higher release version.`
+      );
+  }
+  if (upload) {
+    const builds = await listAll(
+      request,
+      `/builds?filter%5Bapp%5D=${encodeURIComponent(appId)}&limit=200`
+    );
+    if (
+      builds.some(
+        (build) =>
+          semver.valid(build.attributes.version) && semver.gte(build.attributes.version, version)
+      )
+    )
+      throw new Error(
+        `iOS build identity ${version} is consumed or does not advance build history. Promote the existing build or create a higher release version.`
+      );
+  }
 }
 
 async function findBuild(request, { appId, version }) {
@@ -129,6 +181,12 @@ async function promoteProduction(request, { appId, buildId, betaGroupId, version
       `Expected exactly one editable App Store version ${version}; found ${versions.data.length}.`
     );
   }
+  if (
+    !['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'].includes(
+      versions.data[0].attributes?.appStoreState
+    )
+  )
+    throw new Error(`App Store version ${version} is not editable.`);
   const appStoreVersionId = versions.data[0].id;
   await request(`/appStoreVersions/${appStoreVersionId}/relationships/build`, {
     method: 'PATCH',
@@ -179,6 +237,15 @@ async function main() {
     privateKey,
   });
   const request = createClient({ token });
+  await checkEligibility(request, {
+    appId,
+    version: options.version,
+    upload: options.action === 'check-upload',
+  });
+  if (options.action === 'check-upload') {
+    process.stdout.write(`iOS ${options.version} is eligible for upload.\n`);
+    return;
+  }
   const buildId = await findBuild(request, { appId, version: options.version });
   if (options.action === 'promote-external') {
     await promoteExternal(request, {
@@ -205,6 +272,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  checkEligibility,
   createClient,
   createToken,
   findBuild,

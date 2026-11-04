@@ -20,8 +20,14 @@ on:
         description: Validate/build a candidate or explicitly promote an existing build
         required: true
         type: choice
-        options: [validate, promote_external, promote_production]
+        options: [validate, publish_hotfix, promote_external, promote_production]
         default: validate
+      expected_source_sha:
+        description: Full reviewed app source SHA required for hotfix publish
+        type: string
+      base_tag:
+        description: Released platform base tag for a hotfix
+        type: string
       release_tag:
         description: Candidate tag to validate without uploading to TestFlight
         required: true
@@ -56,13 +62,19 @@ jobs:
     outputs:
       dry_run: ${{ steps.mode.outputs.dry_run }}
       pr_dry_run: ${{ steps.mode.outputs.pr_dry_run }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      base_tag: ${{ steps.source.outputs.base_tag }}
+      release_tag: ${{ steps.source.outputs.release_tag }}
+      orchestration_sha: ${{ steps.source.outputs.orchestration_sha }}
       version: ${{ steps.release.outputs.version }}
       build_number: ${{ steps.release.outputs.build_number }}
       is_build: ${{ steps.mode.outputs.is_build }}
       action: ${{ steps.mode.outputs.action }}
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || 'main' }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - name: Cache npm install and food seed assets
@@ -88,34 +100,26 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || github.event_name == 'workflow_dispatch' && inputs.release_tag || 'ios-v1.0.0' }}
         run: node scripts/resolveIosReleaseTag.js "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-      - name: Fetch main and iOS release tags
-        if: github.event_name != 'pull_request'
-        run: git fetch --force origin main 'refs/tags/ios-v*:refs/tags/ios-v*'
-      - name: Resolve target commit
-        id: target
+      - name: Resolve immutable app source
+        id: source
         env:
+          RELEASE_PLATFORM: ios
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          RELEASE_ACTION: ${{ inputs.action || 'validate' }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+          BASE_TAG: ${{ inputs.base_tag }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ inputs.action }}" = validate ]; then
-            target_sha="$GITHUB_SHA"
-          else
-            target_sha=$(git rev-parse "$RELEASE_TAG^{commit}")
-          fi
-          echo "sha=$target_sha" >> "$GITHUB_OUTPUT"
-      - name: Require candidate commit on main
-        run: |
-          git merge-base --is-ancestor "${{ steps.target.outputs.sha }}" origin/main || {
-            echo "::error::The iOS candidate commit must belong to main."
-            exit 1
-          }
+          git fetch origin main 'refs/tags/ios-v*:refs/tags/ios-v*'
+          node scripts/resolveReleaseSource.js
+
       - name: Prepare shared release notes
-        if: github.event_name == 'push' || inputs.action == 'validate'
+        if: (github.event_name == 'push' || inputs.action == 'validate' || inputs.action == 'publish_hotfix') && steps.source.outputs.base_tag == ''
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
-          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_SHA: ${{ steps.source.outputs.source_sha }}
         run: node scripts/prepareIosRelease.js --tag "$RELEASE_TAG" --target "$TARGET_SHA" --repository "$GITHUB_REPOSITORY" --notes-file release-notes.md
       - name: Upload release notes
-        if: github.event_name == 'push' || inputs.action == 'validate'
+        if: github.event_name == 'push' || inputs.action == 'validate' || inputs.action == 'publish_hotfix'
         uses: actions/upload-artifact@v4
         with:
           name: ios-release-notes-${{ steps.release.outputs.version }}
@@ -124,6 +128,8 @@ jobs:
           retention-days: 14
       - name: Resolve execution mode
         id: mode
+        env:
+          RELEASE_ACTION: ${{ inputs.action }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             action=upload_internal
@@ -134,9 +140,10 @@ jobs:
             dry_run=true
             is_build=true
           else
-            action="${{ inputs.action }}"
+            action="$RELEASE_ACTION"
             dry_run=true
-            if [ "$action" = validate ]; then is_build=true; else is_build=false; fi
+            if [ "$action" = validate ] || [ "$action" = publish_hotfix ]; then is_build=true; else is_build=false; fi
+            if [ "$action" = publish_hotfix ]; then dry_run=false; fi
           fi
           echo "action=$action" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
@@ -148,18 +155,31 @@ jobs:
     if: needs.resolve.outputs.is_build == 'true'
     needs: resolve
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js ios
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24, cache: npm, cache-dependency-path: source/package-lock.json }
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
         uses: actions/cache@v4
         with:
           path: |
-            node_modules
-            generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
+            source/node_modules
+            source/generated/food-seed
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('source/package.json', 'source/package-lock.json', 'source/scripts/sync-food-seed-assets.ts', 'source/assets/food-seed/**') }}
       - name: Install dependencies and sync food seed assets
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -178,13 +198,31 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     env:
+      SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+      BASE_TAG: ${{ needs.resolve.outputs.base_tag }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      ORCHESTRATION_SHA: ${{ needs.resolve.outputs.orchestration_sha }}
+      NODE_PATH: ${{ github.workspace }}/source/node_modules
       # Tag builds always retain normal logs; manual dispatch can opt into concise logs.
       IOS_VERBOSE_BUILD_LOGGING: ${{ github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging }}
       IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS: 600
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js ios
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24, cache: npm, cache-dependency-path: source/package-lock.json }
       - name: Resolve dry-run archive cache compatibility
         id: dry-archive-cache-compatibility
         if: inputs.bypass_archive_cache != true
@@ -199,24 +237,24 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-dry-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-dry-archive-v4-${{ needs.resolve.outputs.source_sha }}-${{ needs.resolve.outputs.orchestration_sha }}-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.dry-archive-cache-compatibility.outputs.value }}-${{ hashFiles(
-            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
-            'docs/app-store-listing/app-icon-1024.png', 'docs/play-store-listing/app-icon-512.png',
-            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
-            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
-            'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
-            'scripts/sync-food-seed-assets.*') }}
+            'source/app/**', 'source/src/**', 'source/assets/**', 'source/generated/food-seed/**', 'source/modules/**',
+            'source/docs/app-store-listing/app-icon-1024.png', 'source/docs/play-store-listing/app-icon-512.png',
+            'source/app.json', 'source/package.json', 'source/package-lock.json', 'source/babel.config.js',
+            'source/metro.config.js', 'source/tailwind.config.js', 'source/global.css', 'source/tsconfig.json',
+            'source/expo-env.d.ts', 'source/scripts/with*', 'source/scripts/manageIosBundleVersion.sh',
+            'source/scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
         uses: actions/cache@v4
         with:
           path: |
-            node_modules
-            generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
+            source/node_modules
+            source/generated/food-seed
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('source/package.json', 'source/package-lock.json', 'source/scripts/sync-food-seed-assets.ts', 'source/assets/food-seed/**') }}
       - name: Install dry-build dependencies
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -290,14 +328,6 @@ jobs:
           ditto "$app" "$staging/Payload/$(basename "$app")"
           (cd "$staging" && zip -qry "calorie-tracker-ios-$RELEASE_VERSION.ipa" Payload)
           echo "IPA_PATH=$staging/calorie-tracker-ios-$RELEASE_VERSION.ipa" >> "$GITHUB_ENV"
-      - name: Record and verify dry-run artifact
-        env:
-          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
-          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
-        run: |
-          node scripts/recordIosCandidateArtifact.js
-          test -s ios-candidate.json
-          unzip -t "$IPA_PATH"
       - name: Package dry-run Xcode archive
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
@@ -305,13 +335,21 @@ jobs:
           archive_artifact="$RUNNER_TEMP/calorie-tracker-ios-$RELEASE_VERSION-dry.xcarchive.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/CalorieTracker.xcarchive" "$archive_artifact"
           echo "ARCHIVE_ARTIFACT_PATH=$archive_artifact" >> "$GITHUB_ENV"
+      - name: Record and verify dry-run artifact
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
+        run: |
+          node ../scripts/recordIosCandidateArtifact.js
+          test -s ios-candidate.json
+          unzip -t "$IPA_PATH"
       - name: Upload dry-run candidate
         uses: actions/upload-artifact@v4
         with:
           name: ios-dry-candidate-${{ needs.resolve.outputs.version }}
           path: |
             ${{ env.IPA_PATH }}
-            ios-candidate.json
+            source/ios-candidate.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload dry-run Xcode archive
@@ -330,13 +368,31 @@ jobs:
     environment: app-store-connect-internal
     permissions: { contents: write }
     env:
+      SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+      BASE_TAG: ${{ needs.resolve.outputs.base_tag }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+      ORCHESTRATION_SHA: ${{ needs.resolve.outputs.orchestration_sha }}
+      NODE_PATH: ${{ github.workspace }}/source/node_modules
       # Tag builds always retain normal logs; manual dispatch can opt into concise logs.
       IOS_VERBOSE_BUILD_LOGGING: ${{ github.event_name != 'workflow_dispatch' || inputs.verbose_build_logging }}
       IOS_XCODEBUILD_INACTIVITY_TIMEOUT_SECONDS: 600
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+      - name: Require source build integration
+        run: node ../scripts/checkReleaseSourceCompatibility.js ios
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24, cache: npm, cache-dependency-path: source/package-lock.json }
       - name: Validate Apple release secrets
         env:
           IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
@@ -400,24 +456,24 @@ jobs:
           path: ${{ runner.temp }}/CalorieTracker.xcarchive
           # Bump the cache version when the prebuild/archive commands or input list changes.
           key: >-
-            ios-signed-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{
+            ios-signed-archive-v4-${{ needs.resolve.outputs.source_sha }}-${{ needs.resolve.outputs.orchestration_sha }}-${{ runner.os }}-${{ runner.arch }}-${{
             needs.resolve.outputs.version }}-${{ needs.resolve.outputs.build_number }}-${{
             env.IOS_BUNDLE_IDENTIFIER }}-${{ env.IOS_SCHEME }}-${{
             steps.archive-cache-compatibility.outputs.value }}-${{ hashFiles(
-            'app/**', 'src/**', 'assets/**', 'generated/food-seed/**', 'modules/**',
-            'docs/app-store-listing/app-icon-1024.png', 'docs/play-store-listing/app-icon-512.png',
-            'app.json', 'package.json', 'package-lock.json', 'babel.config.js',
-            'metro.config.js', 'tailwind.config.js', 'global.css', 'tsconfig.json',
-            'expo-env.d.ts', 'scripts/with*', 'scripts/manageIosBundleVersion.sh',
-            'scripts/sync-food-seed-assets.*') }}
+            'source/app/**', 'source/src/**', 'source/assets/**', 'source/generated/food-seed/**', 'source/modules/**',
+            'source/docs/app-store-listing/app-icon-1024.png', 'source/docs/play-store-listing/app-icon-512.png',
+            'source/app.json', 'source/package.json', 'source/package-lock.json', 'source/babel.config.js',
+            'source/metro.config.js', 'source/tailwind.config.js', 'source/global.css', 'source/tsconfig.json',
+            'source/expo-env.d.ts', 'source/scripts/with*', 'source/scripts/manageIosBundleVersion.sh',
+            'source/scripts/sync-food-seed-assets.*') }}
       - name: Cache npm install and food seed assets
         id: cache-npm-ci
         uses: actions/cache@v4
         with:
           path: |
-            node_modules
-            generated/food-seed
-          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/sync-food-seed-assets.ts', 'assets/food-seed/**') }}
+            source/node_modules
+            source/generated/food-seed
+          key: npm-ci-v1-node-24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('source/package.json', 'source/package-lock.json', 'source/scripts/sync-food-seed-assets.ts', 'source/assets/food-seed/**') }}
       - name: Install build dependencies
         if: steps.cache-npm-ci.outputs.cache-hit != 'true'
         run: npm ci --include=dev
@@ -512,13 +568,6 @@ jobs:
           ditto -c -k --keepParent "$RUNNER_TEMP/CalorieTracker.xcarchive/dSYMs" "$candidate_dir/calorie-tracker-ios-$RELEASE_VERSION-dSYMs.zip"
           echo "CANDIDATE_DIR=$candidate_dir" >> "$GITHUB_ENV"
           echo "IPA_PATH=$ipa_path" >> "$GITHUB_ENV"
-      - name: Record immutable candidate metadata
-        env:
-          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
-          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
-        run: |
-          node scripts/recordIosCandidateArtifact.js >> "$GITHUB_ENV"
-          cp ios-candidate.json "$CANDIDATE_DIR/"
       - name: Package signed Xcode archive
         env:
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
@@ -526,6 +575,13 @@ jobs:
           archive_artifact="$RUNNER_TEMP/calorie-tracker-ios-$RELEASE_VERSION.xcarchive.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/CalorieTracker.xcarchive" "$archive_artifact"
           echo "ARCHIVE_ARTIFACT_PATH=$archive_artifact" >> "$GITHUB_ENV"
+      - name: Record immutable candidate metadata
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          IOS_BUILD_NUMBER: ${{ needs.resolve.outputs.build_number }}
+        run: |
+          node ../scripts/recordIosCandidateArtifact.js >> "$GITHUB_ENV"
+          cp ios-candidate.json "$CANDIDATE_DIR/"
       - name: Upload signed candidate
         uses: actions/upload-artifact@v4
         with:
@@ -554,6 +610,15 @@ jobs:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
         run: xcrun altool --validate-app --file "$IPA_PATH" --type ios --apiKey "$APP_STORE_CONNECT_API_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID"
+      - name: Reject consumed or ineligible store identity
+        if: needs.resolve.outputs.dry_run == 'false'
+        env:
+          APP_STORE_CONNECT_APP_ID: ${{ secrets.APP_STORE_CONNECT_APP_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+        run: |
+          export APP_STORE_CONNECT_API_KEY_PATH="$API_PRIVATE_KEYS_DIR/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8"
+          node ../scripts/appStoreConnectPublisher.js check-upload --version "${{ needs.resolve.outputs.version }}"
       - name: Upload candidate to TestFlight
         if: needs.resolve.outputs.dry_run == 'false'
         env:
@@ -570,6 +635,7 @@ jobs:
         if: needs.resolve.outputs.dry_run == 'false'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.resolve.outputs.release_tag }}
           name: iOS ${{ needs.resolve.outputs.version }}
           body_path: ${{ runner.temp }}/release-notes/release-notes.md
           files: |
@@ -591,6 +657,14 @@ jobs:
     environment: app-store-connect-external
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - name: Install trusted promotion dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Restore App Store Connect API key
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -616,6 +690,14 @@ jobs:
     environment: app-store-connect-production
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.orchestration_sha }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - name: Install trusted promotion dependencies
+        run: npm ci --include=dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Restore App Store Connect API key
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}

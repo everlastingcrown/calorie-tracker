@@ -33,10 +33,13 @@ function mockApi(
         return { data: {} };
       }),
       delete: jest.fn(async () => ({ data: {} })),
+      apks: { list: jest.fn(async () => ({ data: { apks: [] } })) },
       bundles: {
+        list: jest.fn(async () => ({ data: { bundles: [] } })),
         upload: jest.fn(async () => ({ data: { versionCode: uploadVersionCode } })),
       },
       tracks: {
+        list: jest.fn(async () => ({ data: { tracks: [] } })),
         get: jest.fn(async ({ track }) => ({ data: tracks[track] ?? { track, releases: [] } })),
         update: jest.fn(async ({ track, requestBody }) => {
           if (
@@ -66,6 +69,23 @@ const release = {
 };
 
 describe('Play Publisher', () => {
+  it('rejects consumed bundles, APKs and non-advancing track identities before uploading', async () => {
+    for (const source of ['bundles', 'apks', 'tracks']) {
+      const api = mockApi({});
+      const data =
+        source === 'tracks'
+          ? { tracks: [{ releases: [{ versionCodes: [String(versionCode + 1)] }] }] }
+          : { [source]: [{ versionCode }] };
+      api.edits[source].list.mockResolvedValue({ data });
+      await expect(
+        createPlayPublisher(api).uploadCandidate({ bundlePath, version: '1.2.3', versionCode })
+      ).rejects.toThrow('consumed or does not advance');
+      expect(api.edits.bundles.upload).not.toHaveBeenCalled();
+      expect(api.edits.commit).not.toHaveBeenCalled();
+      expect(api.edits.delete).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('uploads one bundle to internal and verifies its embedded version code', async () => {
     const tracks = { internal: { track: 'internal', releases: [] } };
     const api = mockApi(tracks);

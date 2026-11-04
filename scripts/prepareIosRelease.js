@@ -34,6 +34,10 @@ function buildSummary(result, repository) {
 | --- | --- | --- | --- |
 | ${result.previousTag ?? 'none (initial release)'} | **${result.tag}** | \`${result.targetSha.slice(0, 12)}\` | **${result.bump}** |
 
+Source SHA: \`${result.targetSha}\`
+
+Base tag: ${result.baseTag ?? 'main release'}; store identity: ${result.storeIdentity ?? 'derived from version'}.
+
 ### Bump evidence
 
 ${evidence}
@@ -58,7 +62,11 @@ function resolveVersion(previousTag, commits) {
   return { bump, tag: `ios-v${version}`, version };
 }
 
-function prepareIosRelease({ tag, target = tag ?? 'origin/main', repository }) {
+function prepareIosRelease(options) {
+  if (options.mode === 'hotfix')
+    return require('./release/hotfixRelease').prepareHotfix('ios', options);
+  if (options.mode && options.mode !== 'normal') throw new Error('Invalid release mode.');
+  const { tag, target = tag ?? 'origin/main', repository } = options;
   const targetSha = git(['rev-parse', `${target}^{commit}`]);
   try {
     execFileSync('git', ['merge-base', '--is-ancestor', targetSha, 'origin/main'], {
@@ -93,6 +101,14 @@ function prepareIosRelease({ tag, target = tag ?? 'origin/main', repository }) {
   if (!tag && git(['tag', '--list', resolvedTag])) {
     throw new Error(`Release tag ${resolvedTag} already exists.`);
   }
+  if (!tag)
+    require('./release/hotfixRelease').assertAdvancingVersion(
+      'ios',
+      version,
+      require('./release/hotfixRelease')
+        .platformTags('ios')
+        .filter((candidate) => candidate !== tag)
+    );
   const links = {
     pullRequest: (number) => `https://github.com/${repository}/pull/${number}`,
     commit: (hash) => `https://github.com/${repository}/commit/${hash}`,
@@ -127,6 +143,7 @@ if (require.main === module) {
       if (!options[required]) throw new Error(`Missing --${required}.`);
     }
     const result = prepareIosRelease({
+      ...options,
       tag: options.tag,
       target: options.target,
       repository: options['repository'],

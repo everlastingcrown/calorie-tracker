@@ -48,11 +48,11 @@ describe('release icon assets', () => {
 
   it('invalidates both iOS archive caches when icon artwork changes', () => {
     const workflow = fs.readFileSync('.github/workflows/release-ios.yml', 'utf8');
-    const archiveKeys = workflow.match(/ios-(?:dry|signed)-archive-v3-[\s\S]*?\) }}/g);
+    const archiveKeys = workflow.match(/ios-(?:dry|signed)-archive-v4-[\s\S]*?\) }}/g);
     expect(archiveKeys).toHaveLength(2);
     for (const key of archiveKeys) {
-      expect(key).toContain(`'${iosIcon}'`);
-      expect(key).toContain(`'${androidIcon}'`);
+      expect(key).toContain(`'source/${iosIcon}'`);
+      expect(key).toContain(`'source/${androidIcon}'`);
     }
   });
 });

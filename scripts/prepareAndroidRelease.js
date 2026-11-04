@@ -64,6 +64,10 @@ function buildSummary(result, repository) {
 | --- | --- | --- | --- |
 | ${result.previousTag ?? 'none (initial release)'} | **${result.tag}** | \`${result.targetSha.slice(0, 12)}\` | **${result.bump}** |
 
+Source SHA: \`${result.targetSha}\`
+
+Base tag: ${result.baseTag ?? 'main release'}; store identity: ${result.storeIdentity ?? 'derived from version'}.
+
 ### Bump evidence
 
 ${evidence}
@@ -75,7 +79,11 @@ function analyzeCommits(rawCommits) {
   return releaseCommon.analyzeCommits(rawCommits);
 }
 
-async function resolveRelease({ target, repository }) {
+async function resolveRelease(options) {
+  if (options.mode === 'hotfix')
+    return require('./release/hotfixRelease').prepareHotfix('android', options);
+  if (options.mode && options.mode !== 'normal') throw new Error('Invalid release mode.');
+  const { target, repository } = options;
   const targetSha = git(['rev-parse', `${target}^{commit}`]);
   try {
     execFileSync('git', ['merge-base', '--is-ancestor', targetSha, 'origin/main'], {
@@ -126,6 +134,11 @@ async function resolveRelease({ target, repository }) {
   const tag = `android-v${version}`;
   if (git(['tag', '--list', tag])) throw new Error(`Release tag ${tag} already exists.`);
 
+  require('./release/hotfixRelease').assertAdvancingVersion(
+    'android',
+    version,
+    require('./release/hotfixRelease').platformTags('android')
+  );
   return {
     bump,
     commits: releaseCommits,
@@ -171,4 +184,5 @@ module.exports = {
   commitBump,
   nextVersion,
   parseGitLog,
+  resolveRelease,
 };
