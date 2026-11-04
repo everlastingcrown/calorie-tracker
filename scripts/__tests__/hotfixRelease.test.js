@@ -5,6 +5,29 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { beforeEach, afterEach, describe, expect, it } = require('@jest/globals');
 const root = process.cwd();
 let dir;
+
+// Keep runner release inputs and output files out of temporary repository fixtures.
+function releaseEnv(overrides = {}, inherited = process.env) {
+  const env = { ...inherited };
+  for (const key of [
+    'BASE_TAG',
+    'SOURCE_REF',
+    'EXPECTED_SOURCE_SHA',
+    'RELEASE_VERSION',
+    'RELEASE_PLATFORM',
+    'RELEASE_TAG',
+    'RELEASE_ACTION',
+    'DRY_RUN',
+    'NOTES_FILE',
+    'GITHUB_OUTPUT',
+    'GITHUB_STEP_SUMMARY',
+    'FAIL_DISPATCH',
+    'GH_LOG',
+  ]) {
+    delete env[key];
+  }
+  return { ...env, ...overrides };
+}
 function git(...args) {
   return execFileSync('git', args, {
     cwd: dir,
@@ -37,7 +60,7 @@ function prepare(platform, extra = []) {
       path.join(dir, 'summary.md'),
       ...extra,
     ],
-    { cwd: dir, encoding: 'utf8' }
+    { cwd: dir, encoding: 'utf8', env: releaseEnv() }
   );
 }
 beforeEach(() => {
@@ -108,8 +131,7 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
       return spawnSync(process.execPath, [path.join(root, 'scripts/resolveReleaseSource.js')], {
         cwd: dir,
         encoding: 'utf8',
-        env: {
-          ...process.env,
+        env: releaseEnv({
           RELEASE_PLATFORM: platform,
           RELEASE_TAG: `${platform}-v1.2.4`,
           GITHUB_EVENT_NAME: 'workflow_dispatch',
@@ -118,7 +140,7 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
           RELEASE_ACTION: 'publish_hotfix',
           GITHUB_OUTPUT: path.join(dir, 'outputs'),
           ...extra,
-        },
+        }),
       });
     }
     expect(resolve().status).toBe(0);
@@ -150,8 +172,7 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
       return spawnSync(process.execPath, [path.join(root, 'scripts/createHotfixRelease.js')], {
         cwd: dir,
         encoding: 'utf8',
-        env: {
-          ...process.env,
+        env: releaseEnv({
           PATH: bin + path.delimiter + process.env.PATH,
           RELEASE_PLATFORM: platform,
           DRY_RUN: 'true',
@@ -162,7 +183,7 @@ describe.each(['android', 'ios'])('%s isolated hotfix policy', (platform) => {
           GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
           GH_LOG: log,
           ...extra,
-        },
+        }),
       });
     }
     expect(create().status).toBe(0);
@@ -219,8 +240,7 @@ it('requires an Android source policy before creating a tag or release', () => {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts/createHotfixRelease.js')], {
     cwd: dir,
     encoding: 'utf8',
-    env: {
-      ...process.env,
+    env: releaseEnv({
       RELEASE_PLATFORM: 'android',
       DRY_RUN: 'false',
       BASE_TAG: 'android-v1.2.3',
@@ -230,10 +250,28 @@ it('requires an Android source policy before creating a tag or release', () => {
       GITHUB_REPOSITORY: 'example/app',
       NOTES_FILE: path.join(dir, 'notes.md'),
       GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
-    },
+    }),
   });
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(`source ${sha} lacks docs/privacy-policy.html`);
   expect(git('tag', '--list', 'android-v1.2.4')).toBe('');
   expect(git('ls-remote', '--tags', 'origin', 'android-v1.2.4')).toBe('');
+});
+
+it('isolates fixture inputs and output files from the publishing environment', () => {
+  const inherited = {
+    PATH: '/test/bin',
+    NODE_PATH: '/test/node_modules',
+    BASE_TAG: 'android-v9.9.9',
+    EXPECTED_SOURCE_SHA: 'a'.repeat(40),
+    RELEASE_VERSION: '9.9.10',
+    GITHUB_OUTPUT: '/runner/output',
+    GITHUB_STEP_SUMMARY: '/runner/summary',
+  };
+  expect(releaseEnv({}, inherited)).toEqual({
+    PATH: '/test/bin',
+    NODE_PATH: '/test/node_modules',
+  });
+  expect(releaseEnv({ BASE_TAG: 'ios-v1.2.3' }, inherited).BASE_TAG).toBe('ios-v1.2.3');
+  expect(inherited.BASE_TAG).toBe('android-v9.9.9');
 });
