@@ -7,10 +7,13 @@ const workflow = fs.readFileSync(
   'utf8'
 );
 const appConfig = require('../../app.json');
+const yaml = require('js-yaml');
 
 describe('iOS GitHub Actions release workflow contract', () => {
-  it('supports canonical tags and protected manual dry-runs while PR builds are disabled', () => {
-    expect(workflow).toContain("'ios-v*.*.*'");
+  it('disables historical tag builds on the maintenance branch and retains protected manual dry-runs', () => {
+    const triggers = yaml.load(workflow).on;
+    expect(triggers).not.toHaveProperty('push');
+    expect(triggers).toHaveProperty('workflow_dispatch');
     expect(workflow).toContain('workflow_dispatch:');
     expect(workflow).toContain('Manual iOS release actions must be dispatched from main.');
     expect(workflow).toContain('git merge-base --is-ancestor');

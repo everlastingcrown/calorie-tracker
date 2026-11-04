@@ -1,10 +1,10 @@
 name: Build iOS candidate
 
 # Operator setup and staged promotion guide: docs/ios-release.md
+# Maintenance branch: tag pushes must not run historical orchestration.
+# Create iOS release on main dispatches the hotfix candidate from main instead.
 
 on:
-  push:
-    tags: ['ios-v*.*.*']
   # Disabled automatic dry run to reduce costs until stable
   # pull_request:
   #   paths:
