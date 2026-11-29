@@ -1,6 +1,9 @@
 # Calorie Tracker
 
-A local-first calorie tracking app for Android (web and iOS planned). All data is stored on-device — no account required.
+A local-first calorie tracking app for Android and iOS. All data is stored on-device — no account required.
+
+[![Download on the App Store](https://img.shields.io/badge/Download_on_the-App_Store-black?logo=apple&logoColor=white)](https://apps.apple.com/us/app/calorie-tracker-local-open/id6811280107)
+[![Get it on Google Play](https://img.shields.io/badge/Get_it_on-Google_Play-414141?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.github.everlastingcrown.calorietracker)
 
 ## AI-assisted development
 
